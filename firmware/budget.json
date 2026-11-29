@@ -6,27 +6,27 @@
     "heap": 20480
   },
   "release": {
-    "tag": "v2026.11.3",
+    "tag": "v2026.11.7",
     "flash": {
-      "moonhub75": 3016768,
-      "moonhub75-2panel": 3016800,
-      "scoreboard75": 2992992,
-      "waveshare": 3036416
+      "moonhub75": 3194096,
+      "moonhub75-2panel": 3194112,
+      "scoreboard75": 3167840,
+      "waveshare": 3219136
     },
     "allowance_flash": 524288
   },
   "firmware": {
     "moonhub75": {
-      "static_ram": 145157
+      "static_ram": 143389
     },
     "moonhub75-2panel": {
-      "static_ram": 156816
+      "static_ram": 143389
     },
     "scoreboard75": {
-      "static_ram": 144349
+      "static_ram": 142277
     },
     "waveshare": {
-      "static_ram": 151088
+      "static_ram": 149440
     }
   },
   "host": {
