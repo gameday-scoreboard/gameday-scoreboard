@@ -7,6 +7,8 @@ sidebar:
 
 The controller has one button, the boot button. A quick press turns the panel on or off. Holding it shows the panel's address or resets it, so you can get back in without the app or the device page.
 
+A scoreboard with a button on the top of its case works the same way: that button does everything the boot button does, and either one works.
+
 ## Presses and holds
 
 | Press or hold | What happens |

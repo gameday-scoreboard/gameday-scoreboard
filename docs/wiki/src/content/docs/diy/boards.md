@@ -19,6 +19,8 @@ It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build
 
 The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, and holding it shows the panel's address and resets Wi-Fi, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
 
+To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
+
 :::caution
 The board has no fuse and no reverse-polarity protection. Check the power leads before you plug them in.
 :::
