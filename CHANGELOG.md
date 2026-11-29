@@ -43,6 +43,7 @@ Effects play in your team's colors, and with After the game on Show effects, hol
 
 - 🎨 Effects start on your team's colors, with your opponent's during a live game
 - 🎄 **Holiday effects** under **After the game**: fireworks on July 4, ghosts on Halloween and snow December 24 to 26 when **Show effects** is picked
+- 🔘 A button on top of the case works like the boot button: press to turn the panel on or off, hold for its address or a reset
 
 ### 🐛 Fixes
 
