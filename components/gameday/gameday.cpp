@@ -538,6 +538,10 @@ void GamedayComponent::setup() {
   this->settle_update_mark_();
   this->team_cache_pref_ =
       global_preferences->make_preference<::espn::TeamCache>(fnv1_hash("gameday_team_cache_v1"));
+  this->live_cache_pref_ =
+      global_preferences->make_preference<::espn::LiveCache>(fnv1_hash("gameday_live_cache_v1"));
+  if (!this->live_cache_pref_.load(&this->live_saved_))
+    this->live_saved_ = ::espn::LiveCache{};
   this->load_wake_();
   this->rebuild_favorites_(false);
   this->apply_timezone_();
@@ -1104,16 +1108,30 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
   // Any of the four changing while a playlist plays is somebody picking by
   // hand (the device page, the app, Home Assistant), unless the player is
   // writing them itself (the guard flag, fx_playlists.h fx_hand_pick).
-  auto hand = [this]() {
+  // palette: the pick was the palette itself.
+  auto hand = [this](bool palette) {
+    // The panel's own team palette and holiday writes aren't a pick.
+    if (this->fx_theme_writing_)
+      return;
+    if (::espn::holiday_hand_pick(this->fx_hol_)) {
+      ESP_LOGI(TAG, "Holiday effect off: an effect setting was picked by hand, so it stays until the next stretch "
+                    "between games");
+      // The holiday's palette on the screen isn't the owner's pick: unless
+      // the pick was the palette, the team palette goes back on next tick.
+      if (palette)
+        this->fx_pal_auto_ = false;
+      else if (this->fx_pal_auto_)
+        this->fx_pal_set_ = false;
+    }
     if (::espn::fx_hand_pick(this->fx_player_)) {
       ESP_LOGI(TAG, "Effect playlist off: an effect setting was picked by hand");
       this->fx_changed_();
     }
   };
-  effect->add_on_state_callback([hand](size_t) { hand(); });
-  palette->add_on_state_callback([hand](size_t) { hand(); });
-  speed->add_on_state_callback([hand](float) { hand(); });
-  intensity->add_on_state_callback([hand](float) { hand(); });
+  effect->add_on_state_callback([hand](size_t) { hand(false); });
+  palette->add_on_state_callback([hand](size_t) { hand(true); });
+  speed->add_on_state_callback([hand](float) { hand(false); });
+  intensity->add_on_state_callback([hand](float) { hand(false); });
   // Showing left Effects, whoever moved it (a hand pick, or the panel taking
   // the screen back for a banner, the night or Wi-Fi): the playlist ends
   // with the effect, which never comes back on its own.
@@ -1164,6 +1182,13 @@ void GamedayComponent::fx_between_tick_() {
   if (now - this->fx_between_ms_ < 250)
     return;
   this->fx_between_ms_ = now;
+  this->fx_between_check_(now);
+  // After the check, so a holiday is on an effect the panel just put up
+  // before its first frame.
+  this->fx_theme_tick_();
+}
+
+void GamedayComponent::fx_between_check_(uint32_t now) {
   const FxState *f = this->fx_state_;
   if (f == nullptr || f->page == nullptr || !this->clock_set_())
     return;  // before pages/effects.yaml set up, or no clock to say what is between games
@@ -1207,6 +1232,127 @@ void GamedayComponent::fx_between_tick_() {
     this->fx_set_page_("Scoreboard");
   }
   this->fx_ours_ = false;
+}
+
+// ---- Team colors and holiday effects (fx_theme.h) ---------------------------------
+
+// Writes the Effects page's own entities, so Home Assistant and the device
+// page follow, inside the guard that keeps them from counting as a pick.
+void GamedayComponent::fx_theme_write_(const char *effect, const char *palette, int palette_index, int speed,
+                                       int intensity) {
+  FxState &f = this->fx_();
+  this->fx_theme_writing_ = true;
+  if (effect != nullptr && f.effect != nullptr && f.effect->has_option(effect))
+    f.effect->make_call().set_option(effect).perform();
+  if (f.palette != nullptr) {
+    if (palette != nullptr && f.palette->has_option(palette))
+      f.palette->make_call().set_option(palette).perform();
+    else if (palette_index >= 0 && (size_t) palette_index < f.palette->size())
+      f.palette->make_call().set_index(palette_index).perform();
+  }
+  if (speed >= 0 && f.speed != nullptr)
+    f.speed->make_call().set_value(speed).perform();
+  if (intensity >= 0 && f.intensity != nullptr)
+    f.intensity->make_call().set_value(intensity).perform();
+  this->fx_theme_writing_ = false;
+}
+
+void GamedayComponent::fx_theme_tick_() {
+  const FxState *f = this->fx_state_;
+  const ::espn::FxHooks &h = ::espn::fx_hooks();
+  if (f == nullptr || f->effect == nullptr || f->palette == nullptr || h.slots == nullptr)
+    return;  // before pages/effects.yaml set up, or a build without effects
+  // The holiday: only on the Effects page After the game put up between games.
+  int today = -1;
+  if (this->clock_set_()) {
+    ESPTime t = this->time_->now();
+    if (t.is_valid())
+      today = ::espn::holiday_on(t.month, t.day_of_month);
+  }
+  int to = -1;
+  const bool ours = this->fx_ours_ && this->fx_page_is_("Effects");
+  switch (::espn::holiday_step(this->fx_hol_, this->wake_.noholiday == 0, ours, today, to)) {
+    case ::espn::HolStep::START: {
+      // What the owner had, to put back after
+      auto e = f->effect->active_index(), p = f->palette->active_index();
+      snprintf(this->fx_saved_effect_, sizeof(this->fx_saved_effect_), "%s",
+               e.has_value() ? f->effect->option_at(*e) : "");
+      this->fx_saved_palette_ = p.has_value() ? (int) *p : -1;
+      this->fx_saved_speed_ = f->speed != nullptr && f->speed->has_state() ? (int) f->speed->state : -1;
+      this->fx_saved_intensity_ =
+          f->intensity != nullptr && f->intensity->has_state() ? (int) f->intensity->state : -1;
+    }
+      // fall through
+    case ::espn::HolStep::SWITCH: {
+      const ::espn::Holiday &hd = ::espn::kHolidays[to];
+      ESP_LOGI(TAG, "Holiday effect: %s, %s", hd.name, hd.effect);
+      this->fx_theme_write_(hd.effect, hd.palette, -1, hd.speed, hd.intensity);
+      break;
+    }
+    case ::espn::HolStep::END:
+      ESP_LOGI(TAG, "Holiday effect off: %s", ours ? "the day is over or Holiday effects was turned off"
+                                                   : "the effect between games is down");
+      this->fx_theme_write_(this->fx_saved_effect_[0] == '\0' ? nullptr : this->fx_saved_effect_, nullptr,
+                            this->fx_saved_palette_, this->fx_saved_speed_, this->fx_saved_intensity_);
+      break;
+    default:
+      break;
+  }
+  const bool team = this->fallback_team_() != nullptr;
+  // Live games with a game on the board that isn't the owner's: that game's
+  // colors are someone else's (the countdown screen goes neutral for it).
+  const bool others = this->live_mode_() && !this->live_fallback_;
+  // The team palette, until somebody picks another (it then stays theirs).
+  if (this->fx_pal_auto_ && this->fx_hol_.up < 0) {
+    auto p = f->palette->active_index();
+    const char *now = p.has_value() ? f->palette->option_at(*p) : "";
+    if (this->fx_pal_set_ && strcmp(now, ::espn::kFxTeamPalette) != 0) {
+      ESP_LOGI(TAG, "Effects: palette %s picked, so the team palette no longer comes back on its own", now);
+      this->fx_pal_auto_ = false;
+    } else if (team && !this->fx_pal_set_ && this->fx_player_.list == 0) {
+      ESP_LOGI(TAG, "Effects: the team's colors, on the %s palette", ::espn::kFxTeamPalette);
+      this->fx_theme_write_(nullptr, ::espn::kFxTeamPalette, -1, -1, -1);
+      this->fx_pal_set_ = true;
+    } else if (!team && this->fx_pal_set_) {
+      // The team was taken away: the effects' own palettes again.
+      if (h.palette_unpin != nullptr) {
+        this->fx_theme_writing_ = true;
+        h.palette_unpin();
+        this->fx_theme_writing_ = false;
+      }
+      this->fx_pal_set_ = false;
+    }
+  }
+  // The color slots: the holiday's, the team's, or WLED's own with no team.
+  ::espn::FxSlots want;
+  if (this->fx_hol_.up >= 0) {
+    for (int i = 0; i < 3; i++)
+      want.c[i] = ::espn::kHolidays[this->fx_hol_.up].c[i];
+  } else if (team) {
+    const GameSnapshot &g = this->game_;
+    const bool owners = g.valid && !others;
+    const bool live = owners && g.state == GameState::IN;
+    // The board's game, else the team's schedule, else (Favorites) the
+    // favorite on the board, as the countdown screen picks it.
+    const std::string *color = owners ? &g.team_color : &this->schedule_.team_color;
+    if (!owners && this->favorites_mode_() && !this->fav_.empty())
+      color = &this->fav_[this->fav_shown_ >= 0 && (size_t) this->fav_shown_ < this->fav_.size() ? this->fav_shown_ : 0]
+                   .sched.team_color;
+    // No color until ESPN's first read: keep what the slots have rather
+    // than draw the team white for a moment.
+    if (color->empty())
+      want = this->fx_slots_;
+    else
+      want = ::espn::fx_team_slots(::espn::parse_color(*color), live, ::espn::parse_color(g.opp_color),
+                                   h.bg_slot != nullptr && h.bg_slot());
+  } else {
+    want = ::espn::fx_wled_slots();
+  }
+  if (want != this->fx_slots_) {
+    ESP_LOGD(TAG, "Effects colors: %06X %06X %06X", (unsigned) want.c[0], (unsigned) want.c[1], (unsigned) want.c[2]);
+    h.slots(want.c);
+    this->fx_slots_ = want;
+  }
 }
 
 void GamedayComponent::fx_between_end_(const char *why) {
@@ -2555,10 +2701,20 @@ void GamedayComponent::loop() {
   // A picked Weather page reads the owner's games for its bottom row, as
   // seldom as a dark screen does (standby_read_due_()).
   const bool watch = picked && this->wxp_watch_() && !this->standby_;
-  if ((picked && !watch) || ((this->standby_ || watch) && !this->standby_read_due_()))
+  const bool away = picked || this->standby_;
+  // A picked page other than Weather reads nothing for night mode or Wake.
+  const bool due = !(picked && !watch) && (this->standby_ || watch) && this->standby_read_due_();
+  // Away with the board's game live: that game once a minute, so the
+  // Scoreboard is current when it is back (showing.h, kAwayWatchMs). The
+  // Weather page's own reads already cover its games.
+  const bool keep = away && !watch && this->away_watch_due_();
+  if (away && !due && !keep)
     return;
-  if (this->standby_ || watch)
+  if (due)
     this->standby_ms_ = millis();
+  if (away)
+    this->away_read_ms_ = millis();
+  this->job_away_ = keep && !due;
   this->start_job_();
 }
 
@@ -3174,8 +3330,8 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
   this->wake_ = p;
   this->wake_pref_.save(&this->wake_);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s", p.on ? "on" : "off",
-           (unsigned) p.lead, ::espn::after_word(p.after));
+  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s",
+           p.on ? "on" : "off", (unsigned) p.lead, ::espn::after_word(p.after), p.noholiday ? "off" : "on");
   this->wake_tick_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -3640,6 +3796,7 @@ void GamedayComponent::apply_timezone_() {
 }
 
 void GamedayComponent::reset_game_() {
+  this->live_restored_ = false;  // the board follows something else now
   this->rebuild_favorites_(true);
   this->lingered_event_.clear();
   this->linger_backoff_ms_ = 0;
@@ -3721,10 +3878,20 @@ void GamedayComponent::showing_tick_() {
   const ::espn::Showing was = this->showing_;
   this->showing_ = now;
   if (now == ::espn::Showing::PICKED) {
-    ESP_LOGI(TAG, "Showing %s: no ESPN reads and no game states to Home Assistant until the Scoreboard is back",
+    ESP_LOGI(TAG,
+             "Showing %s: no ESPN reads but a live game's once a minute, and no game states to Home "
+             "Assistant, until the Scoreboard is back",
              ::espn::showing_word(now));
+    if (this->away_ms_ == 0) {
+      this->away_ms_ = millis() == 0 ? 1 : millis();
+      this->away_read_ms_ = millis();
+    }
     return;
   }
+  // A page After the game put up keeps the board's reads, so the board is
+  // current again unless the screen is dark.
+  if ((now == ::espn::Showing::AUTO || was != ::espn::Showing::PICKED) && !this->standby_)
+    this->away_ms_ = 0;
   if (now == ::espn::Showing::AUTO) {
     ESP_LOGI(TAG, "Showing %s: no game states to Home Assistant until the Scoreboard is back",
              ::espn::showing_word(now));
@@ -3734,14 +3901,52 @@ void GamedayComponent::showing_tick_() {
     ESP_LOGI(TAG, "Back on the Scoreboard from %s", ::espn::showing_word(was));
     return;
   }
-  // Nothing was read while the picked page was up, so every card is as old as
-  // the page: start over as a team change does, the boot screen's "Looking
-  // for" up until the first fresh read, and no old score on the board.
-  ESP_LOGI(TAG, "Back on the Scoreboard from a picked page: reading everything again");
+  this->back_on_board_("a picked page");
+}
+
+// The board follows a game that was live at its last read.
+bool GamedayComponent::board_live_() const {
+  if (this->game_.valid && this->game_.state == GameState::IN)
+    return true;
+  if (this->favorites_mode_())
+    for (const auto &e : this->fav_)
+      if (!this->fav_off_(e) && e.game.valid && e.game.state == GameState::IN)
+        return true;
+  return false;
+}
+
+bool GamedayComponent::away_watch_due_() const {
+  return this->away_ms_ != 0 && this->board_live_() && millis() - this->away_read_ms_ >= ::espn::kAwayWatchMs;
+}
+
+// Lit again, or back from a picked page (showing.h, board_resumes): the same
+// game, read now, or a fresh start after a long time away with nothing live.
+void GamedayComponent::back_on_board_(const char *from) {
+  const uint32_t now = millis();
+  const uint32_t away = this->away_ms_ == 0 ? 0 : now - this->away_ms_;
+  this->away_ms_ = 0;
+  // No game event for a score from while it was away.
   this->ha_tracker_.clear();
-  this->board_ready_ = false;
-  this->board_pending_ms_ = millis() == 0 ? 1 : millis();
-  this->restart_board_(false, false);
+  if (!this->board_ready_)
+    return;  // the board's first read is still to come
+  if (!::espn::board_resumes(away, this->board_live_())) {
+    // Every card is as old as the time away: start over as a team change
+    // does, the boot screen's "Looking for" up until the first fresh read.
+    ESP_LOGI(TAG, "Back on the Scoreboard from %s after %u min: reading everything again", from,
+             (unsigned) (away / MINUTE));
+    this->board_ready_ = false;
+    this->board_pending_ms_ = now == 0 ? 1 : now;
+    this->restart_board_(false, false);
+    return;
+  }
+  ESP_LOGI(TAG, "Back on the Scoreboard from %s after %u min: the same board, reading it now", from,
+           (unsigned) (away / MINUTE));
+  // Live games: the game it follows gets a full Switch every from here,
+  // rather than moving on the moment the board is back.
+  if (this->live_mode_() && this->schedule_.valid && !this->live_none_ && !this->live_fallback_ && !this->recap_on_)
+    this->live_started_ms_ = now == 0 ? 1 : now;
+  this->end_backoff_wait_();
+  this->schedule_next_(0);
 }
 
 std::string GamedayComponent::looking_for() const {
@@ -3773,24 +3978,27 @@ void GamedayComponent::standby_tick_() {
   this->fire_action_("screen");  // pages/guard.yaml pauses or resumes LVGL
   if (dark) {
     this->standby_ms_ = now;  // what the panel knew was fresh a moment ago
+    if (this->away_ms_ == 0) {
+      this->away_ms_ = now == 0 ? 1 : now;
+      this->away_read_ms_ = now;
+    }
     ESP_LOGI(TAG, "Screen dark: no cards, side reads or game states to Home Assistant, and only the reads "
-                  "that could light it again");
+                  "that could light it again or keep a live game current");
     return;
   }
-  // The board is as old as the dark: start over as a team change does, with
-  // the boot screen's "Looking for", no old score on the board, and no event
-  // for a score from while it was dark. A return from a picked page this
-  // same loop already did (showing_tick_), and a page After the game put
-  // up has no board to show.
-  if (this->showing_ != ::espn::Showing::BOARD || !this->board_ready_) {
+  // Under a picked page the board waits for that page to go (showing_tick_),
+  // which this same loop may already have done. A page After the game put
+  // up keeps its reads, so its board is current when it goes.
+  if (this->showing_ == ::espn::Showing::PICKED || this->away_ms_ == 0) {
     ESP_LOGI(TAG, "Screen lit");
     return;
   }
-  ESP_LOGI(TAG, "Screen lit: reading everything again");
-  this->ha_tracker_.clear();
-  this->board_ready_ = false;
-  this->board_pending_ms_ = now == 0 ? 1 : now;
-  this->restart_board_(false, false);
+  if (this->showing_ == ::espn::Showing::AUTO) {
+    this->away_ms_ = 0;
+    ESP_LOGI(TAG, "Screen lit");
+    return;
+  }
+  this->back_on_board_("a dark screen");
 }
 
 // While dark, a read only when it could light the screen again (showing.h,
@@ -3807,10 +4015,7 @@ bool GamedayComponent::standby_read_due_() const {
   const int64_t kick = this->owner_next_kick_(epoch);
   // A game last read live, however long ago: the next read says whether it
   // still is.
-  bool live = this->game_.valid && this->game_.state == GameState::IN;
-  if (this->favorites_mode_())
-    for (const auto &e : this->fav_)
-      live = live || (!this->fav_off_(e) && e.game.valid && e.game.state == GameState::IN);
+  const bool live = this->board_live_();
   if (watch) {
     // The Weather page counts from the last game read that came in, so one
     // put up (or back after a restart) with nothing read lately reads at
@@ -4323,6 +4528,33 @@ void GamedayComponent::start_job_() {
   }
   if (this->start_scan_rest_(j))
     return;
+  // After a restart, Live games reads the game it followed before first
+  // (startup.h, LiveCache), the way a scan's pick is read: the first read
+  // says whether it is still on (apply_job_).
+  if (this->live_mode_() && !this->live_cache_tried_ && !this->schedule_.valid && this->clock_set_()) {
+    this->live_cache_tried_ = true;
+    Schedule s;
+    uint32_t away = 0;
+    bool listed = false;
+    if (::espn::live_cache_load(this->live_saved_, (int64_t) this->time_->timestamp_now(), s, away))
+      for (League l : this->live_leagues_())
+        listed = listed || (uint8_t) l == s.league;
+    if (listed) {
+      ESP_LOGI(TAG, "Live games: reading game %s first, the one it followed before the restart", s.event_id.c_str());
+      this->schedule_ = s;
+      this->schedule_fetched_ms_ = now == 0 ? 1 : now;
+      this->live_away_id_ = away;
+      this->live_fav_ = -1;
+      this->live_none_ = false;
+      this->live_fallback_ = false;
+      this->recap_on_ = false;
+      this->live_started_ms_ = now == 0 ? 1 : now;
+      this->live_restored_ = true;
+      // The read names its side from live_away_id_, taken above before it
+      // was set: without the side the game doesn't parse.
+      j.our_id = this->orient_id_();
+    }
+  }
   if (this->live_mode_() && this->recap_on_) {
     // The finals rotation is up: read the days it still needs one by one,
     // then rescan for a live game when the wait is over.
@@ -4368,7 +4600,9 @@ void GamedayComponent::start_job_() {
         bool brk = ::espn::pick_break(this->game_);
         if (!brk)
           this->break_looked_ = false;  // play is on again: the next break gets its look
-        bool rotate = this->live_started_ms_ != 0 &&
+        // Nobody sees a move to another game while it is away, so the board
+        // keeps the one it follows until it is back (back_on_board_).
+        bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
                       ::espn::rotate_due(now - this->live_started_ms_,
                                          (uint32_t) this->prefs2_.rotate_minutes * MINUTE, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
@@ -4763,7 +4997,10 @@ void GamedayComponent::run_job_() {
 void GamedayComponent::apply_job_() {
   Job &j = this->job_;
   const ::espn::JobKind kind = this->job_kind_();
-  if (kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM)
+  // The once-a-minute read while away (job_away_) keeps the board current,
+  // but doesn't make a game the owner left count as on for night mode or
+  // the automatic update (followed_game_live_).
+  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_)
     this->game_read_ms_ = millis();
   if (j.need_msg) {
     this->apply_msg_job_();  // whatever the board follows, the card is the same
@@ -4897,6 +5134,7 @@ void GamedayComponent::apply_job_() {
         this->live_none_ = true;
         this->live_fallback_ = true;
         this->live_started_ms_ = now == 0 ? 1 : now;  // start the rescan clock
+        this->save_live_cache_();  // nothing live to come back to
         // No freshness marking here on purpose. What is on the board in the
         // fallback is favorite #1's card, and only a poll of that card can
         // say how old it is. Marking a scan good here reset misses_ every
@@ -4933,6 +5171,7 @@ void GamedayComponent::apply_job_() {
       this->live_fallback_ = false;
       this->live_started_ms_ = now == 0 ? 1 : now;
       this->schedule_ = Schedule{};
+      this->save_live_cache_();  // nothing live to come back to
       ::espn::reset_in_place(this->prev_);
       // The scan itself came back clean, so there is no run of failures to
       // report: clear the miss count. last_good_ms_ stays where it was,
@@ -5032,6 +5271,7 @@ void GamedayComponent::apply_job_() {
     this->live_started_ms_ = now == 0 ? 1 : now;
     ::espn::reset_in_place(this->game_);
     ::espn::reset_in_place(this->prev_);
+    this->save_live_cache_();  // a restart during it comes back to it
     this->schedule_next_(0);  // poll the chosen game right away
     return;
   }
@@ -5082,6 +5322,21 @@ void GamedayComponent::apply_job_() {
       this->schedule_next_(0);
       return;
     }
+  }
+  // The game Live games followed before a restart (start_job_): still on, it
+  // keeps the board; over, or not read, the scan picks as at any start.
+  if (this->live_restored_) {
+    this->live_restored_ = false;
+    if (!j.game_ok || j.game.state != GameState::IN) {
+      ESP_LOGI(TAG, "The game from before the restart is %s: scanning", j.game_ok ? "over" : "not read");
+      this->schedule_ = Schedule{};
+      this->schedule_fetched_ms_ = 0;
+      this->live_away_id_ = 0;
+      this->schedule_next_(0);
+      return;
+    }
+    ESP_LOGI(TAG, "Back on %s vs %s, the game it followed before the restart", j.game.team_abbr.c_str(),
+             j.game.opp_abbr.c_str());
   }
   if (!j.game_ok) {
     this->count_miss_();
@@ -5349,6 +5604,11 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
                                                        this->opponent_splashes(), this->big_plays());
   // Only a fresh read shows a three or a big play; this emit_ also runs for redraws.
   if (::espn::celeb_latched(celeb.kind) && !this->celeb_latch_.take(g, celeb.kind, millis()))
+    celeb = ::espn::CelebPlan{};
+  // A score read while the screen is dark or another page is up (the watch
+  // while away) is one nobody saw: no celebration for it when the board is
+  // back. The picked Weather page shows the owner's games, so it keeps them.
+  if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
   // A walk-off in the same read as the final: the walk-off plays now and the
   // win screen when it ends (loop() calls back with walk_off_release_ set).
@@ -6925,6 +7185,22 @@ void GamedayComponent::save_team_cache_(const ::espn::Team *team) {
   this->team_cache_pref_.save(&c);
 }
 
+// Live games: the game the board follows now, or a blank record when it
+// follows none. Written only when that changes, at most once a Switch every
+// (1 minute at the least), and ESPHome batches the flash writes.
+void GamedayComponent::save_live_cache_() {
+  const bool following = this->live_mode_() && !this->live_none_ && !this->live_fallback_ && !this->recap_on_;
+  const ::espn::LiveCache c =
+      following && this->time_ != nullptr
+          ? ::espn::live_cache_save(this->schedule_, this->live_away_id_, (int64_t) this->time_->timestamp_now())
+          : ::espn::LiveCache{};
+  if (memcmp(c.event_id, this->live_saved_.event_id, sizeof(c.event_id)) == 0 && c.league == this->live_saved_.league)
+    return;
+  this->live_saved_ = c;
+  this->live_cache_pref_.save(&c);
+  ESP_LOGD(TAG, "Live games: kept game %.16s for a restart", c.event_id[0] != '\0' ? c.event_id : "(none)");
+}
+
 // ---- device page routes -----------------------------------------------------
 
 static void put_team(JsonObject o, uint8_t league, uint32_t id) {
@@ -7138,6 +7414,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wake"] = this->wake_.on != 0;
   doc["wakelead"] = this->wake_.lead;
   doc["after"] = ::espn::after_word(this->wake_.after);
+  doc["holidayfx"] = this->wake_.noholiday == 0;
   doc["wake_now"] =
       ::espn::wake_word(this->wake_state_.asleep, this->wake_clock_, this->wake_smart_, this->wake_fx_, this->wake_fl_,
                         this->wake_wxp_);
@@ -9293,6 +9570,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::AFTER:
         wake.after = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::HOLIDAYFX:
+        wake.noholiday = op.on ? 0 : 1;
         break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;

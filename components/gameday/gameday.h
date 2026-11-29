@@ -70,6 +70,7 @@
 #include "settings_change.h"
 #include "startup.h"
 #include "wake.h"
+#include "fx_theme.h"
 #include "smart_board.h"
 #include "showing.h"
 #include "update_nudge.h"
@@ -1298,6 +1299,24 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_yielding_{false};
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
+  void fx_between_check_(uint32_t now);
+  // Team colors and holiday effects (fx_theme.h), ticked with the effect
+  // between games. fx_slots_ is what the color slots were last loaded with;
+  // fx_pal_auto_ stays true until somebody picks a palette, fx_pal_set_
+  // says the team palette is on; fx_theme_writing_ marks the panel's own
+  // writes, which aren't a pick. fx_saved_* is the owner's effect, palette,
+  // speed and intensity while a holiday has them.
+  ::espn::FxSlots fx_slots_{::espn::fx_wled_slots()};
+  bool fx_pal_auto_{true};
+  bool fx_pal_set_{false};
+  bool fx_theme_writing_{false};
+  ::espn::HolState fx_hol_{};
+  char fx_saved_effect_[40]{};  // the longest effect name is 16 letters
+  int fx_saved_palette_{-1};
+  int fx_saved_speed_{-1};
+  int fx_saved_intensity_{-1};
+  void fx_theme_tick_();
+  void fx_theme_write_(const char *effect, const char *palette, int palette_index, int speed, int intensity);
   bool fx_page_is_(const char *name) const;
   void fx_set_page_(const char *name);
   // What Showing has up (showing.h). showing_ is what loop() last acted on;
@@ -1325,6 +1344,24 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
   void standby_tick_();
   bool standby_read_due_() const;
+  // Away from the Scoreboard, a dark screen or a picked page (showing.h,
+  // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
+  // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
+  // job in flight as only that watch, which doesn't count as a game read for
+  // night mode or the automatic update (game_read_ms_). All main loop only.
+  uint32_t away_ms_{0};
+  uint32_t away_read_ms_{0};
+  bool job_away_{false};
+  bool board_live_() const;      // the game the board follows was live at its last read
+  bool away_watch_due_() const;  // away, that game live, and a minute since the last read
+  void back_on_board_(const char *from);  // keep the board, or start over (board_resumes)
+  // Live games: the followed game kept across a restart (startup.h,
+  // LiveCache). live_restored_ until the first read of it says if it's on.
+  ESPPreferenceObject live_cache_pref_;
+  ::espn::LiveCache live_saved_{};
+  bool live_cache_tried_{false};
+  bool live_restored_{false};
+  void save_live_cache_();
   // Somebody picked a team, a mode or the favorites: the effect between
   // games ends until after the next game's final, as a remote press does.
   void fx_between_end_(const char *why);

@@ -35,6 +35,21 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## v2026.11.7
+
+Effects play in your team's colors, and with After the game on Show effects, holiday effects come on for July 4, Halloween and Christmas.
+
+### ✨ New
+
+- 🎨 Effects start on your team's colors, with your opponent's during a live game
+- 🎄 **Holiday effects** under **After the game**: fireworks on July 4, ghosts on Halloween and snow December 24 to 26 when **Show effects** is picked
+- 🔘 A button on top of the case works like the boot button: press to turn the panel on or off, hold for its address or a reset
+
+### 🐛 Fixes
+
+- 🔁 The Clock and Effects pages come back after a restart or a power cut, as the Smart board, Flights and Weather do, with the effect playlist that was playing
+- 📺 Turned back on, or back on the Scoreboard from another page, the panel stays on the game it was showing with the score current, instead of looking for a game again; in Live games a restart mid-game comes back to it too
+
 ## v2026.11.6
 
 A new Flights page shows the planes over your home, women's college basketball and volleyball join in, it can play an effect whenever no game of yours is on, a Game Day card shows a QR code between games, and Add network lists nearby Wi-Fi.
@@ -58,7 +73,6 @@ A new Flights page shows the planes over your home, women's college basketball a
 
 ### 🐛 Fixes
 
-- 🎨 Team logos keep their thin outlines and letters: each LED takes one of the logo's own colors, where thin lines could break into specks
 - 🏀 Basketball's two bottom rows tell the story on a 128-wide board: the team in its color and what's happening ("USA on a 16-2 run", "FAMU scoreless 4:24", "FAMU three"), then the detail under it ("7 of 13 shooting", "Baker Jr. from 25 feet"). A timeout brings both teams' shooting, threes and rebounds, players checking in stay off the ticker, and a missed shot no longer shows as the last basket
 - 🏙️ A town typed for Weather while the Clock, Effects or the Smart board is up is looked up right away, instead of waiting for the Scoreboard
 - ⏱️ The device page's Weather card counts up the time since the last forecast read, where it could stay on the same number for minutes
