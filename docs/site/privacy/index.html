@@ -40,13 +40,13 @@
 
   <div class="card">
     <h2>The short version</h2>
-    <p>There's no account, no cloud service, and nothing tracking you. The app and the panel talk to each other over your home network. The panel talks to ESPN for scores and to GitHub for firmware updates, and, if you turn them on, to a weather service and a flight tracker for your town. That's the whole picture.</p>
+    <p>There's no account, no cloud service, and nothing tracking you. The app and the panel talk to each other over your home network. The panel talks to ESPN for scores, to GitHub for firmware updates, and to a weather service for game-day forecasts, plus, if you turn them on, the weather and a flight tracker for your town. That's the whole picture.</p>
   </div>
 
   <div class="card">
     <h2>What the panel does</h2>
     <p>The panel asks ESPN's public site for your team's schedule, scores and headlines, and downloads team logos from ESPN's image servers. It checks this site for firmware updates every six hours. None of that carries any information about you, only the team you picked and a request for the current schedule.</p>
-    <p>If you set a town for the weather, the panel sends that town (or ZIP code) to Open-Meteo, which answers with its forecast. If you turn on flights, the panel asks adsb.lol for the planes around your town, sending the town's location rounded to about a kilometer, and asks adsbdb for a plane's route by its flight number. Your street address never goes out. A message list from a web address and game events go only to the addresses you type in.</p>
+    <p>When ESPN has no forecast for an outdoor game coming up, the panel asks Open-Meteo for the weather at kickoff, sending the stadium's city and the hour of the game, nothing about you. If you set a town for the weather, the panel sends that town (or ZIP code) and your time zone to Open-Meteo, which answers with its forecast. If you turn on flights, the panel asks adsb.lol for the planes around your town, sending the town's location rounded to about a kilometer, and asks adsbdb for a plane's route by its flight number. Your street address never goes out. A message list from a web address and game events go only to the addresses you type in.</p>
     <p>The panel's own web page, opened in your browser, asks ESPN for today's games and team logos and GitHub for release notes, so those sites see your browser's address the way any website does. Nothing about you goes with it.</p>
   </div>
 
