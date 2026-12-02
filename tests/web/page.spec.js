@@ -3304,6 +3304,47 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await expect(lines.nth(0)).toHaveText("Empty");
 });
 
+test("the board names the page the panel shows instead of its game message", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const view = page.locator("#pageView");
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(view).toBeHidden();
+  const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"]];
+  for (const [name, words] of pages) {
+    await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
+    await expect(view).toHaveText(words);
+    await expect(view).toBeVisible();
+    await expect(page.locator("#msg")).toBeHidden();
+    await expect(page.locator("#tA")).toBeHidden();
+    await expect(page.locator("#ticker")).toBeHidden();
+    await expect(page.locator("#sbView")).toBeHidden();
+  }
+  // The Smart board draws its rows, not a name
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(page.locator("#sbView")).toBeVisible();
+  await expect(view).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(view).toBeHidden();
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
+test("a live game on the board gives way to the page the panel shows", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#gstate")).toBeVisible();
+  await expect(page.locator("#tA")).toBeVisible();
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(page.locator("#pageView")).toHaveText("Showing the clock");
+  await expect(page.locator("#gstate")).toBeHidden();
+  await expect(page.locator("#tA")).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
 test("an empty Smart board says where its rows come from", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");

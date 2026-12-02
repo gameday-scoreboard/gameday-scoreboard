@@ -107,6 +107,7 @@
         <div class="team" id="tB"><img alt=""><div class="abbr">---</div><div class="rec"></div><div class="pips"><i></i><i></i><i></i></div></div>
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
+      <div class="pageview" id="pageView" hidden></div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -982,9 +983,20 @@
     const e = ents[byName[name]];
     return e ? (e.value ?? e.state ?? "") : "";
   };
-  const renderSmart = () => {
-    const on = entValue("Select Page") === "Smart board";
-    $("#board").classList.toggle("smart", on);
+  // What the board says while the panel shows a page other than the
+  // Scoreboard, by the page's name in Select Page. A page without a line here
+  // reads "Showing <its name>".
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
+  // The board stands in for the panel's screen: its game on the Scoreboard,
+  // the Smart board's rows on that page, and the page's name on any other.
+  // Before the entity arrives (or on the Scoreboard) it draws the game.
+  const renderPage = () => {
+    const page = entValue("Select Page");
+    const away = !!page && page !== "Scoreboard";
+    const on = page === "Smart board";
+    $("#board").classList.toggle("away", away);
+    $("#pageView").hidden = !away || on;
+    $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
     $("#sbView").hidden = !on;
     if (!on) return;
     let any = false;
@@ -1004,7 +1016,7 @@
 
   const renderBoard = () => {
     const b = $("#board");
-    renderSmart();
+    renderPage();
     const g = game;
     const st = $("#gstate");
     const msg = $("#msg");
@@ -4360,7 +4372,7 @@
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderSmart();
+    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {
