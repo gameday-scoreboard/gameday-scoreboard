@@ -117,6 +117,10 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
 :::note[Coming in the next app update]
+In both apps, **Settings > App icon**, under **Team logos**, changes the Game Day icon on your home screen. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone, a message says the icon changed. On Android, changing it can close the app; open it again from the new icon.
+:::
+
+:::note[Coming in the next app update]
 On Android, **Setup** has **Walk through the settings again** too. It opens the walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone.
 :::
 
