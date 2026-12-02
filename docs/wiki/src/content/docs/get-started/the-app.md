@@ -90,6 +90,8 @@ Each league tab in the chooser starts with that league's games today, under the 
 
 :::note[Coming in the next app update]
 On iPhone, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team in each, once the panel runs firmware with them. Both leagues are in **Live games**, a playlist's **Sports** and the remote buttons' lists too. During a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1.
+
+On iPhone, the chooser also has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is in **Live games**, a playlist's **Sports** and the **Hockey** group of the remote buttons' lists too. A college game can end in a tie after overtime, and the Board then shows **Final** with the level score, like 2-2.
 :::
 
 - **Playing** and **Playlists**, for groups of your favorites. See [Playlists](/using/favorites/#playlists).
