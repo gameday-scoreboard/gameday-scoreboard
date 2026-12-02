@@ -83,9 +83,9 @@ On Android, during a volleyball match the Board shows the points in the set bein
 :::
 
 :::note[Coming in the next app update]
-On Android, the chooser has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Hockey** group after the NHL.
+On iPhone and Android, the chooser has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Hockey** group after the NHL.
 
-On Android, a college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
+On iPhone and Android, a college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
 :::
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
@@ -96,8 +96,6 @@ Each league tab in the chooser starts with that league's games today, under the 
 
 :::note[Coming in the next app update]
 On iPhone, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team in each, once the panel runs firmware with them. Both leagues are in **Live games**, a playlist's **Sports** and the remote buttons' lists too. During a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1.
-
-On iPhone, the chooser also has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is in **Live games**, a playlist's **Sports** and the **Hockey** group of the remote buttons' lists too. A college game can end in a tie after overtime, and the Board then shows **Final** with the level score, like 2-2.
 :::
 
 - **Playing** and **Playlists**, for groups of your favorites. See [Playlists](/using/favorites/#playlists).
