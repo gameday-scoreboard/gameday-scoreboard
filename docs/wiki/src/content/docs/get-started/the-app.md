@@ -82,6 +82,12 @@ On Android, the chooser has an **NCAAW** tab for women's college basketball and 
 On Android, during a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like **Set 3 1-1**. The final shows the sets, like 3-1.
 :::
 
+:::note[Coming in the next app update]
+On Android, the chooser has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Hockey** group after the NHL.
+
+On Android, a college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
+:::
+
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
 :::note[Coming in the next app update]
