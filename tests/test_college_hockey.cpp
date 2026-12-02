@@ -12,6 +12,7 @@
 #include "ArduinoJson.h"
 #include "best_game.h"
 #include "celeb_hockey.h"
+#include "game_leaders.h"
 #include "ha_events.h"
 #include "line_score.h"
 #include "recap.h"
@@ -198,6 +199,11 @@ static void test_finals() {
   GameSnapshot before = playing(t, 4, "0:01", "0:01 - OT");
   CHECK(hockey_splash(before, t, true, false).text.empty());
   CHECK(hockey_splash(before, t, true, true).text.empty());
+  // ESPN's college summary has no leaders and an empty box score, so the
+  // Game leaders card has nothing to show and stays off.
+  GameLeaders gl;
+  CHECK(parse_summary_str(slurp("summary_mchk_tie.json"), Sport::HOCKEY, kFerrisSt, "401904610", LeadersStage::FINAL, gl));
+  CHECK(gl.valid && !gl.any());
 
   // UVM 2, UML 1 in overtime on 11/21.
   GameSnapshot o = event("event_mchk_ot.json", kVermont);
