@@ -58,6 +58,12 @@ is the short version.
   `crash_report.py` and `tests/web/mock_device.py`. The last checks the device page's mock
   against `tests/fixtures/set_cases.json`, the same table the host tests
   run through `components/gameday/set_request.h`.
+- The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
+  fails when the firmware's `/gameday/*` API differs from it (`test_api`),
+  and when `firmware/web/app.js` uses an ESPHome entity or select option
+  that `entities.json` lacks, or the file lists one the page or firmware
+  dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
+  panel). A change there is an API change for the apps.
 - A struct saved with `make_preference<T>` keeps its size: on ESP32 a blob
   of another length fails to load, so every setting in it resets at the
   update. Use its spare bytes, or save the new fields under a new

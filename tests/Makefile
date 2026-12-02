@@ -10,11 +10,14 @@ CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -I../components/gameday -I.
 ifeq ($(OS),Windows_NT)
 LDFLAGS += -static
 endif
+# The entity fixture check (fixtures/api/entities.json) is a Python script.
+PYTHON ?= python3
 
 all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
+	$(PYTHON) ../scripts/entity_fixture.py
 	./build/test_settings
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
