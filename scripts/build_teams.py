@@ -279,7 +279,7 @@ def main():
         "  uint32_t group;  // conference group id for the college scoreboard, 0 otherwise",
         "};",
         "",
-        "constexpr Team kTeams[] = {",
+        "inline constexpr Team kTeams[] = {",
     ]
     for lg, _path in table:
         for league, tid, abbr, name, group in by_league.get(lg, []):
@@ -287,7 +287,7 @@ def main():
     lines += [
         "};",
         "",
-        "constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);",
+        "inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);",
         "",
         "}  // namespace espn",
         "",

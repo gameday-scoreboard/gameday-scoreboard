@@ -15,7 +15,7 @@ struct Team {
   uint32_t group;  // conference group id for the college scoreboard, 0 otherwise
 };
 
-constexpr Team kTeams[] = {
+inline constexpr Team kTeams[] = {
     {League::NFL, 22, "ARI", "Arizona Cardinals", 0},
     {League::NFL, 1, "ATL", "Atlanta Falcons", 0},
     {League::NFL, 33, "BAL", "Baltimore Ravens", 0},
@@ -1483,6 +1483,6 @@ constexpr Team kTeams[] = {
     {League::MCHK, 43, "YALE", "Yale Bulldogs", 0},
 };
 
-constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);
+inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);
 
 }  // namespace espn
