@@ -54,6 +54,10 @@ When **Showing** is on **Effects** and the panel has [effect playlists](/using/e
 On iPhone and Android, when **Showing** is on **Weather**, the line under it says the page stays up until you pick another one and names the place its forecast is for. With no town set, it asks you to set your town first, in **Display > Weather**. On iPhone, **Set your town** (or **Change your town**, once one is set) under **Showing** opens it. It shows once the panel runs firmware with the Weather page.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, when **Showing** is on anything but **Scoreboard**, the top of the Board says what the panel is showing in place of the game, like "Showing the clock", "Showing effects", "Showing flights" or "Showing the weather". On **Smart board** it draws your [Smart board](/using/smart-board/) rows in their colors, or says "Send rows from Home Assistant" while every row is empty. The rows are read only here: change them from Home Assistant or the device page. Pick **Scoreboard** and the game is back.
+:::
+
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of the Board until it's back. If the panel doesn't answer at all, the Board says **Can't reach** and the panel's name, with what to check.
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
