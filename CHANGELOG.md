@@ -37,7 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+Men's college hockey joins the panel, and the device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+
+### ✨ New
+
+- 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
 
 ### 🐛 Fixes
 

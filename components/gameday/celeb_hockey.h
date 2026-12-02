@@ -44,8 +44,8 @@ inline CelebPlan big_play_hockey(const GameSnapshot &prev, const GameSnapshot &c
                                  bool neutral, bool opp_splashes) {
   (void) splash;  // a goal's splash is the lamp this takes over
   CelebPlan none;
-  if (cur.period >= 5 && !cur.nhl.playoffs)
-    return none;  // the shootout: its goals aren't goals
+  if (cur.period >= 5 && !hockey_overtimes(cur.nhl))
+    return none;  // the NHL's shootout: its goals aren't goals
   if (cur.team_score < prev.team_score || cur.opp_score < prev.opp_score)
     return none;  // a goal taken back
   bool ours;

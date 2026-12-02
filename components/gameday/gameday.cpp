@@ -5532,8 +5532,8 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     // Shots on goal and the latest goal on the situation row
     f.situation = ::espn::hockey_situation(g, this->goal_holds_.find(g.event_id));
     // "30-12-10" is a character too wide for the label under a logo.
-    f.team_record = ::espn::hockey_board_record(g.team_record);
-    f.opponent_record = ::espn::hockey_board_record(g.opp_record);
+    f.team_record = ::espn::hockey_board_record(g.team_record, g.nhl.college);
+    f.opponent_record = ::espn::hockey_board_record(g.opp_record, g.nhl.college);
   }
   // The field strip on a wide board's situation row (game_viz.h), and the
   // text lines the row takes turns showing (row_text.h). The strip is off at
@@ -8826,7 +8826,7 @@ void GamedayComponent::season_tick_() {
     const std::string abbr = panel_text(t.team->abbr);
     if (c == ::espn::SeasonCard::RECAP) {
       this->season_show_(::espn::recap_header(abbr, e->read.year),
-                         panel_text(::espn::recap_body(e->read, info->sport, t.record)));
+                         panel_text(::espn::recap_body(e->read, info->sport, t.record, info->league == League::MCHK)));
       return;
     }
     const bool wide = this->top25_cols_ == 2;  // the page's layout (tt_apply_layout)
@@ -8916,7 +8916,7 @@ void GamedayComponent::apply_season_job_() {
     e->reads++;
   e->read = std::move(j.season_read);
   ESP_LOGI(TAG, "Season: team %u, %u: %s, %u games ahead, playoffs: %s (%u bytes in %u ms, read %u)", (unsigned) e->id,
-           (unsigned) e->read.year, ::espn::season_record(e->read, ::espn::league_sport(e->league), "").c_str(),
+           (unsigned) e->read.year, ::espn::season_record(e->read, ::espn::league_sport(e->league), "", e->league == League::MCHK).c_str(),
            (unsigned) e->read.next.size(), e->read.post ? ::espn::season_post_line(e->read).c_str() : "none",
            (unsigned) j.season_bytes, (unsigned) j.season_ms, (unsigned) e->reads);
 }

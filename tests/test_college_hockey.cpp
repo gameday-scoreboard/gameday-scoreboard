@@ -1,0 +1,279 @@
+// Host tests for men's college hockey on the NHL's board (sport_hockey.cpp
+// and the hockey rules other files keep), on recorded ESPN documents. A
+// college game can end tied after overtime, never shows a shootout, and
+// plays 20-minute overtimes in a tournament. Build with `make` in tests/.
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "ArduinoJson.h"
+#include "best_game.h"
+#include "celeb_hockey.h"
+#include "ha_events.h"
+#include "line_score.h"
+#include "recap.h"
+#include "score_log.h"
+#include "season.h"
+#include "set_request.h"
+
+using namespace espn;
+using espn::detail::line_extra_name;
+using espn::detail::line_period_cols;
+using espn::detail::LineCol;
+using espn::detail::score_period;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+#define CHECK_EQ(a, b)                                    \
+  do {                                                    \
+    checks++;                                             \
+    auto av = (a);                                        \
+    decltype(av) bv = (b);                                \
+    if (!(av == bv)) {                                    \
+      failures++;                                         \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #a); \
+      show(av);                                           \
+      show(bv);                                           \
+    }                                                     \
+  } while (0)
+static void show(const std::string &s) { printf("  [%s]\n", s.c_str()); }
+static void show(int64_t v) { printf("  [%lld]\n", (long long) v); }
+
+static std::string slurp(const std::string &path) {
+  std::ifstream f("fixtures/" + path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+constexpr uint32_t kFerrisSt = 2222, kNMich = 128, kLowell = 2349, kVermont = 261, kMichigan = 130, kDenver = 2172,
+                   kUConn = 41, kBC = 103, kStonehill = 284, kYale = 43;
+
+static GameSnapshot event(const char *file, uint32_t team) {
+  GameSnapshot s;
+  CHECK(parse_event_str(slurp(file), Sport::HOCKEY, team, s));
+  return s;
+}
+
+// A game under way, by hand, from a recorded final: the period, ESPN's
+// clock and its words for it.
+static GameSnapshot playing(GameSnapshot g, int period, const char *clock, const char *detail) {
+  g.state = GameState::IN;
+  g.completed = false;
+  g.period = (uint8_t) period;
+  g.display_clock = clock;
+  g.short_detail = detail;
+  return g;
+}
+
+static void test_league() {
+  const LeagueInfo *l = league_by_key("mchk");
+  CHECK(l != nullptr && l->league == League::MCHK && l->sport == Sport::HOCKEY && l->logo_by_id && l->season_list);
+  CHECK_EQ((int) League::MCHK, 14);  // saved on panels: never renumbered
+  CHECK_EQ(std::string(l->prefix), std::string("NCAAH"));
+  CHECK_EQ(std::string(league_path(League::MCHK)), std::string("mens-college-hockey"));
+  CHECK_EQ(league_live_name(League::MCHK), std::string("men's college hockey"));
+  const std::string base = "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey";
+  CHECK_EQ(team_url(League::MCHK, kMichigan), base + "/teams/130");
+  CHECK_EQ(event_url(League::MCHK, "401904849"), base + "/scoreboard/401904849");
+  // All of Division I is on the plain scoreboard (27 games on 11/21, the
+  // same as group 51's), and no conference group narrows a team's day.
+  CHECK_EQ(scan_url(League::MCHK, parse_iso8601_z("2026-11-22T02:00Z")), base + "/scoreboard?dates=20261121");
+  CHECK_EQ(team_day_url(League::MCHK, 52, parse_iso8601_z("2026-12-05T00:00Z")), base + "/scoreboard?dates=20261204");
+  CHECK_EQ(team_logo_url(League::MCHK, kMichigan, "MICH"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500-dark/130.png&w=64&h=64"));
+
+  // Every Division I team, by its team list name.
+  int n = 0;
+  bool alaska = false, union_ = false, stonehill = false;
+  for (const auto &t : kTeams) {
+    if (t.league != League::MCHK)
+      continue;
+    n++;
+    if (t.espn_id == 298)
+      alaska = std::string(t.name) == "Alaska Nanooks";
+    if (t.espn_id == 2785)
+      union_ = std::string(t.name) == "Union Garnet Chargers";
+    if (t.espn_id == kStonehill)
+      stonehill = std::string(t.abbr) == "STO";
+    if (t.espn_id == kMichigan)
+      CHECK_EQ(team_option(t), std::string("NCAAH: Michigan Wolverines"));
+  }
+  CHECK(n >= 60 && alaska && union_ && stonehill);
+
+  CHECK_EQ((int) kLeagueCount, 15);
+  CHECK_EQ((int) game_league_slot((uint8_t) League::MCHK), 11);
+  CHECK(recap_bit((uint8_t) League::MCHK) == (1u << 14));
+
+  SetOp op;
+  CHECK(parse_set("favs", "mchk:130,nhl:25", op, 16));
+  CHECK_EQ((int) op.teams.size(), 2);
+  CHECK(parse_set("live", "mchk,nhl", op, 16));
+  CHECK_EQ((int) op.mask, (1 << 14) | (1 << 3));
+
+  // Three 20-minute periods, as the NHL's.
+  CHECK_EQ(game_progress(League::MCHK, 2, 600), game_progress(League::NHL, 2, 600));
+  CHECK(in_overtime(League::MCHK, 4));
+  CHECK(!in_overtime(League::MCHK, 3));
+}
+
+static void test_team_and_season() {
+  // ESPN's college team document names the next game but carries no color
+  // and no record.
+  Schedule s;
+  CHECK(parse_team_str(slurp("team_mchk_sto.json"), s));
+  CHECK_EQ(s.event_id, std::string("401904964"));
+  CHECK_EQ(s.kickoff_epoch, parse_iso8601_z("2026-12-06T00:00Z"));
+  CHECK_EQ(s.opp_abbr, std::string("YALE"));
+  CHECK_EQ(s.team_record, std::string(""));
+
+  // Ferris State through 11/29: 1 win, 10 losses (two in overtime) and 3
+  // ties, as ESPN writes it. The NHL's rule would make it 1-8-2.
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_mchk_frst.json"), kFerrisSt, r));
+  CHECK_EQ((int) r.wins, 1);
+  CHECK_EQ((int) r.losses, 10);
+  CHECK_EQ((int) r.ties, 3);
+  CHECK_EQ((int) r.late_losses, 2);
+  CHECK_EQ(season_record(r, Sport::HOCKEY, "", true), std::string("1-10-3"));
+  CHECK_EQ(season_record(r, Sport::HOCKEY, ""), std::string("1-8-2"));  // the NHL's reading
+  CHECK_EQ(recap_body(r, Sport::HOCKEY, "", true), std::string("1-10-3"));
+  CHECK_EQ((int) r.next.size(), 4);
+  CHECK_EQ(r.next[0].opp, std::string("LSS"));
+  CHECK(r.next[0].home);
+}
+
+static void test_pre() {
+  GameSnapshot p = event("event_mchk_pre.json", kYale);
+  CHECK(p.state == GameState::PRE);
+  CHECK(p.nhl.college && !p.nhl.playoffs);
+  // ESPN spells Stonehill out on its events; the board takes the team
+  // list's three letters, the way a logo's label fits them.
+  CHECK_EQ(p.opp_abbr, std::string("STO"));
+  CHECK_EQ(p.team_abbr, std::string("YALE"));
+  CHECK_EQ(p.team_record, std::string("5-4-0"));
+  CHECK_EQ(hockey_board_record(p.team_record, p.nhl.college), std::string("5-4-0"));
+  CHECK_EQ(hockey_board_record("20-12-10", true), std::string("20-12-10"));  // no NHL points for ties
+  CHECK_EQ(hockey_board_record("20-12-10"), std::string("50 pts"));
+  CHECK_EQ(p.team_color, std::string(""));  // ESPN gives college hockey no colors
+  GameSnapshot q = event("event_mchk_pre.json", kStonehill);
+  CHECK_EQ(q.team_abbr, std::string("STO"));
+  CHECK_EQ(q.opp_abbr, std::string("YALE"));
+
+  // The NHL's events stay NHL.
+  GameSnapshot nhl;
+  CHECK(parse_event_str(slurp("event_nhl_live.json"), Sport::HOCKEY, 28, nhl));
+  CHECK(nhl.valid && !nhl.nhl.college);
+}
+
+static void test_finals() {
+  // FRST 1, NMI 1 on 11/21: tied after the 5-minute overtime. ESPN shows no
+  // shootout: period 4, "Final/OT", neither side the winner.
+  GameSnapshot t = event("event_mchk_tie.json", kFerrisSt);
+  CHECK(t.state == GameState::POST && t.completed);
+  CHECK(t.nhl.college);
+  CHECK_EQ((int) t.period, 4);
+  CHECK_EQ(t.team_score, 1);
+  CHECK_EQ(t.opp_score, 1);
+  CHECK(!t.team_winner);
+  CHECK_EQ(status_text(t, TickerOptions(), ""), std::string("Final/OT | FRST 1-8-3 | NMI 6-7-1"));
+  CHECK_EQ(ha_status_text(t, ""), std::string("Final | FRST 1, NMI 1"));
+  std::vector<LineCol> cols = line_period_cols(t);
+  CHECK_EQ((int) cols.size(), 5);
+  CHECK_EQ(cols[3].head, std::string("OT"));
+  CHECK_EQ(cols[3].a + "-" + cols[3].b, std::string("0-0"));
+  // A tie splashes no winner, either way the board looks at it.
+  GameSnapshot before = playing(t, 4, "0:01", "0:01 - OT");
+  CHECK(hockey_splash(before, t, true, false).text.empty());
+  CHECK(hockey_splash(before, t, true, true).text.empty());
+
+  // UVM 2, UML 1 in overtime on 11/21.
+  GameSnapshot o = event("event_mchk_ot.json", kVermont);
+  CHECK(o.state == GameState::POST && o.team_winner);
+  CHECK_EQ(status_text(o, TickerOptions(), "").substr(0, 8), std::string("Final/OT"));
+  CHECK_EQ(hockey_splash(playing(o, 4, "1:10", "1:10 - OT"), o, true, false).text, std::string("UVM WINS!"));
+
+  // DEN 4, MICH 3 in the Frozen Four, 4/9/26: period 5 is the second
+  // overtime, never a shootout.
+  GameSnapshot f = event("event_mchk_2ot.json", kMichigan);
+  CHECK(f.nhl.college && f.nhl.playoffs);
+  CHECK_EQ((int) f.period, 5);
+  CHECK_EQ(status_text(f, TickerOptions(), "").substr(0, 9), std::string("Final/2OT"));
+  CHECK_EQ(std::string(line_extra_name(f, 5)), std::string("OT"));
+  CHECK_EQ(score_period(f), std::string("2OT"));
+
+  // BC at UConn in the Hockey East semifinal, 3/20/26: a conference
+  // tournament is still season type 2, but plays its overtime to a goal.
+  GameSnapshot c = event("event_mchk_confot.json", kUConn);
+  CHECK(c.nhl.college && !c.nhl.playoffs);
+  CHECK(c.team_winner);
+  CHECK_EQ((int) c.period, 4);
+}
+
+static void test_live_periods() {
+  const GameSnapshot base = event("event_mchk_confot.json", kUConn);
+  // The regulation periods read like the NHL's.
+  CHECK_EQ(hockey_clock_text(playing(base, 2, "12:34", "12:34 - 2nd")), std::string("12:34 2nd"));
+  CHECK_EQ(hockey_clock_text(playing(base, 4, "3:10", "3:10 - OT")), std::string("3:10 OT"));
+  // A second overtime in a conference tournament (type 2): the NHL's
+  // regular season would call period 5 the shootout.
+  GameSnapshot ot2 = playing(base, 5, "14:02", "14:02 - 2OT");
+  CHECK_EQ(hockey_clock_text(ot2), std::string("14:02 2OT"));
+  CHECK_EQ(score_period(ot2), std::string("2OT"));
+  CHECK_EQ(ha_period_name(ot2, 5), std::string("2nd overtime"));
+  CHECK_EQ(ha_period_text(ot2), std::string("2nd overtime"));
+  ot2.team_line_count = ot2.opp_line_count = 5;
+  CHECK_EQ(std::string(line_extra_name(ot2, 5)), std::string("OT"));
+  GameSnapshot nhl_so = ot2;
+  nhl_so.nhl.college = false;
+  CHECK_EQ(hockey_clock_text(nhl_so), std::string("SO"));
+  CHECK_EQ(score_period(nhl_so), std::string("SO"));
+  CHECK_EQ(ha_period_name(nhl_so, 5), std::string("shootout"));
+  CHECK_EQ(std::string(line_extra_name(nhl_so, 5)), std::string("SO"));
+
+  // A goal in a second overtime is a goal, and a hat trick counts.
+  GameSnapshot prev = playing(base, 5, "15:00", "15:00 - 2OT");
+  GameSnapshot cur = prev;
+  cur.team_score++;
+  CHECK_EQ(hockey_splash(prev, cur, true, false).text, std::string("GOAL!"));
+
+  // Between periods: ESPN's words, and the late part of a 20-minute
+  // overtime's intermission in a tournament, and a 5-minute one's in the
+  // regular season.
+  GameSnapshot end2 = playing(base, 2, "0:00", "End of 2nd");
+  CHECK_EQ(hockey_clock_text(end2), std::string("End of 2nd"));
+  CHECK_EQ(ha_period_text(end2), std::string("End of 2nd"));
+  GameSnapshot late = playing(base, 5, "20:00", "20:00 - 2OT");
+  late.last_play = "End of 1st Overtime";
+  CHECK(hockey_late_intermission(late));
+  CHECK_EQ(hockey_intermission_text(late), std::string("End of OT"));
+  late = playing(base, 4, "20:00", "20:00 - OT");
+  late.last_play = "End of 3rd Period";
+  CHECK(hockey_late_intermission(late));
+  late = playing(base, 4, "5:00", "5:00 - OT");
+  late.last_play = "End of 3rd Period";
+  CHECK(hockey_late_intermission(late));
+  CHECK_EQ(hockey_intermission_text(late), std::string("End of 3rd"));
+}
+
+int main() {
+  test_league();
+  test_team_and_season();
+  test_pre();
+  test_finals();
+  test_live_periods();
+  printf("%d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}
