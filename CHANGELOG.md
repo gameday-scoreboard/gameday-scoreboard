@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+The device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+
+### 🐛 Fixes
+
+- 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+
 ## v2026.11.7
 
 Effects play in your team's colors, and with After the game on Show effects, holiday effects come on for July 4, Halloween and Christmas.

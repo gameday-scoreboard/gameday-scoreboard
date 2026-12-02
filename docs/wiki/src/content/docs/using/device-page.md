@@ -27,6 +27,8 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
+When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights** or **Showing the weather**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+
 Two warnings can appear on the board:
 
 - **data stale**: the panel has missed three reads from ESPN in a row, so the score may be old.
