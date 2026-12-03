@@ -344,6 +344,17 @@ struct F1PageState {
 
 // The page select moved to or from F1 because the panel did it (the boot's
 // restore), not somebody's pick: pages/f1.yaml's callback skips it.
+// sin(a) to within 0.06, from two parabolas: enough for a 3 pixel wave, and
+// the double sin it stands in for links about 3.5 KB of libm.
+inline float f1_wave(float a) {
+  constexpr float kPi = 3.14159265f;
+  a -= 2 * kPi * std::floor(a / (2 * kPi));
+  const float sign = a > kPi ? -1.0f : 1.0f;
+  if (a > kPi)
+    a -= kPi;
+  return sign * 4 * a * (kPi - a) / (kPi * kPi);
+}
+
 struct F1Flags {
   bool own_change{false};
 };
@@ -878,7 +889,7 @@ inline void f1_moment_screen(F1Frame &f, const F1PageIn &in) {
       if (age < 5000) {
         // A waving chequered flag, and the winner
         for (int gx = 0; gx < f.w; gx += 8) {
-          const int off = (int) std::lround(3 * std::sin(gx / 18.0 + age / 250.0));
+          const int off = (int) std::lround(3 * f1_wave(gx / 18.0f + age / 250.0f));
           for (int gy = -8; gy < f.h + 8; gy += 8)
             if (((gx / 8) + ((gy + 8) / 8)) % 2 == 0)
               f1_rect(f, gx, gy + off, gx + 7, gy + off + 7, kF1White);

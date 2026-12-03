@@ -785,6 +785,22 @@ static void test_settings() {
   CHECK(!f1_code_ok(nullptr));
 }
 
+// The flag's wave stands in for sin: within 0.06 of the host's sin over
+// several turns, both signs, and the same pixel offset nearly everywhere.
+static void test_wave() {
+  int same = 0, n = 0;
+  for (int i = -2000; i <= 4000; i++) {
+    const float a = i / 100.0f;
+    CHECK(std::fabs(espn::f1_wave(a) - std::sin((double) a)) < 0.06);
+    same += std::lround(3 * espn::f1_wave(a)) == std::lround(3 * std::sin((double) a));
+    n++;
+  }
+  CHECK(same * 100 >= n * 90);
+  CHECK(espn::f1_wave(0) == 0.0f);
+  CHECK(std::fabs(espn::f1_wave(3.14159265f / 2) - 1.0f) < 1e-5f);
+  CHECK(std::fabs(espn::f1_wave(-3.14159265f / 2) + 1.0f) < 1e-5f);
+}
+
 int main() {
   test_names();
   test_parsers();
@@ -796,6 +812,7 @@ int main() {
   test_overtake_rules();
   test_schedule();
   test_settings();
+  test_wave();
   printf("test_racing: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
