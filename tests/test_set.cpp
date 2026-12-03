@@ -88,6 +88,11 @@ struct Settings {
   // adsb.lol key, which the state gives back only as flkey_set.
   int flrad{kFlRadiusDefault}, flface{0};
   std::string flrx, flkey;
+  // The F1 page (racing_settings.h): its scenes as bits, moments, the
+  // followed driver.
+  int f1scenes{kF1AllScenes};
+  bool f1moments{true};
+  std::string f1driver;
   int msgevery{kMsgEveryDefault};
   int pregame{kPregameDefault};
   NightPrefs night{night_defaults()};
@@ -205,6 +210,12 @@ void load(Settings &s, JsonObjectConst o) {
   num("flface", s.flface);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
+  if (o["f1scenes"].is<const char *>())
+    s.f1scenes = f1_scenes_from(o["f1scenes"].as<const char *>());
+  if (o["f1moments"].is<bool>())
+    s.f1moments = o["f1moments"].as<bool>();
+  if (o["f1driver"].is<const char *>())
+    s.f1driver = o["f1driver"].as<const char *>();
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
@@ -488,6 +499,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::FL_FACE: s.flface = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
+    case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
+    case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
+    case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::NIGHT: s.night.on = op.on ? 1 : 0; break;
     case SetKind::NIGHT_START: s.night.start = (uint16_t) op.value; break;
     case SetKind::NIGHT_END: s.night.end = (uint16_t) op.value; break;
@@ -634,6 +648,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["flface"] = s.flface;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
+  {
+    char scenes[40];
+    f1_scenes_text((uint8_t) s.f1scenes, scenes, sizeof(scenes));
+    doc["f1scenes"] = scenes;
+  }
+  doc["f1moments"] = s.f1moments;
+  doc["f1driver"] = s.f1driver;
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
   doc["nightend"] = night_time_text(s.night.end);

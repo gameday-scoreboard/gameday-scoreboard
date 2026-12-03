@@ -37,7 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+F1 comes to the panel: a page under Showing with a live track map, the gaps, the closest battle and your driver, all weekend long.
+
+### ✨ New
+
+- 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 
 ### 🐛 Fixes
 
