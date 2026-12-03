@@ -370,7 +370,8 @@ template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1We
   }
   // The next Grand Prix: the first on the calendar still to end that starts
   // after this weekend's race (the event's end date is its race's start).
-  for (JsonObjectConst x : doc["leagues"][0]["calendar"].as<JsonArrayConst>()) {
+  JsonArrayConst calendar = doc["leagues"][0]["calendar"];
+  for (JsonObjectConst x : calendar) {
     const int64_t race = detail::f1_time(x["endDate"] | (const char *) nullptr);
     const int64_t first = detail::f1_time(x["startDate"] | (const char *) nullptr);
     if (race <= now || (end != 0 && first <= end))
@@ -477,7 +478,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
   if (err || !doc["splits"]["categories"].is<JsonArrayConst>())
     return false;
   F1Stat s;
-  for (JsonObjectConst cat : doc["splits"]["categories"].as<JsonArrayConst>())
+  JsonArrayConst cats = doc["splits"]["categories"];
+  for (JsonObjectConst cat : cats)
     for (JsonObjectConst x : cat["stats"].as<JsonArrayConst>()) {
       const char *name = x["name"] | "";
       const double v = x["value"] | -1.0;
@@ -872,7 +874,7 @@ inline bool f1_scene_fits(const F1Race &r, F1Scene s, int follow) {
           return true;
       return false;
     case F1Scene::BATTLE:
-      if (!f1_racing(r.kind) || !live)
+      if (!f1_racing(r.kind) || !live || r.flag == F1Flag::CHECKER)
         return false;
       for (uint8_t i = 0; i + 1 < r.n && i + 1 < 10; i++)
         if (f1_gap(r, i) >= 0 && f1_gap(r, i + 1) >= 0)

@@ -16,6 +16,7 @@
 
 #include "miniz.h"
 #include "racing.h"
+#include "racing_page.h"
 
 using namespace espn;
 
@@ -236,6 +237,85 @@ static void test_parsers() {
   CHECK(!parse_f1_stat_from(se, x));
 }
 
+// ---- Frames ------------------------------------------------------------------
+
+static uint16_t g_px[128 * 64];
+static int frames_drawn = 0;
+
+// Every text on the panel, none clipped at an edge, none over another.
+static void check_frame(const F1Frame &f, const char *what) {
+  frames_drawn++;
+  for (uint8_t i = 0; i < f.nt; i++) {
+    const F1Text &t = f.t[i];
+    const int w = f1_text_w(t.s, t.font), h = f1_cell_h(t.font);
+    const bool inside = t.x >= 0 && t.y >= 0 && t.x + w <= f.w && t.y + h <= f.h;
+    if (!inside)
+      printf("  %s %dx%d: \"%s\" at %d,%d (w %d) is off the panel\n", what, f.w, f.h, t.s, t.x, t.y, w);
+    CHECK(inside);
+    for (uint8_t j = 0; j < i; j++) {
+      const F1Text &u = f.t[j];
+      const int uw = f1_text_w(u.s, u.font), uh = f1_cell_h(u.font);
+      const bool apart = t.x + w <= u.x || u.x + uw <= t.x || t.y + h <= u.y || u.y + uh <= t.y;
+      if (!apart)
+        printf("  %s %dx%d: \"%s\" overlaps \"%s\"\n", what, f.w, f.h, t.s, u.s);
+      CHECK(apart);
+    }
+  }
+}
+
+// Every scene and moment at both widths, at this point in the race.
+static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms) {
+  static F1PageState ps[2];
+  for (int wide = 0; wide < 2; wide++) {
+    F1Frame f;
+    f.w = wide ? 128 : 64;
+    f.h = 64;
+    f.px = g_px;
+    F1Director d;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_generic_outline();
+    in.follow = follow;
+    in.now_ms = now_ms;
+    in.live = true;
+    in.session = "RACE";
+    static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "order"};
+    for (uint8_t s = 0; s <= (uint8_t) F1Scene::COUNT; s++) {
+      d.scene = (F1Scene) s;
+      f1_draw(f, in, ps[wide]);
+      check_frame(f, kNames[s]);
+    }
+    static const F1MomentKind kKinds[] = {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH};
+    for (F1MomentKind k : kKinds)
+      for (uint32_t age : {0u, 2500u, 4000u, 6000u, 12000u}) {
+        d.playing.kind = k;
+        d.playing.pos = 3;
+        d.playing.a = r.n > 3 ? r.car[2].id : 0;
+        d.playing.b = r.n > 3 ? r.car[3].id : 0;
+        for (int i = 0; i < 3 && i < r.n; i++)
+          d.playing.podium[i] = r.car[i].id;
+        d.play_ms = now_ms - age;
+        CHECK(f1_draw(f, in, ps[wide]) == F1Screen::MOMENT);
+        check_frame(f, "moment");
+      }
+    d.playing = F1Moment{};
+    // Between sessions, and a message
+    F1PageIn idle;
+    idle.next_title = "SAUDI ARABIAN GRAND PRIX";
+    idle.next_what = "SPRINT QUALI";
+    idle.next_when = "FRI 12:30 PM";
+    idle.next_in_s = 3 * 86400 + 5 * 3600;
+    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::NEXT);
+    check_frame(f, "next");
+    idle.msg_title = "Can't reach ESPN";
+    idle.msg_sub = "Trying again";
+    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::MESSAGE);
+    check_frame(f, "message");
+  }
+}
+
 // ---- The whole race, replayed ----------------------------------------------
 
 struct TapeRow {
@@ -354,6 +434,8 @@ static void test_replay() {
         gap_bad++;
       floor = g;
     }
+    if (rounds % 6 == 0)
+      draw_all(r, w, follow_idx, now_ms);
     if (first_lap_len == 0 && r.lap >= 3)
       first_lap_len = r.lap_len_ms;
     while (r.nm > 0) {
@@ -372,7 +454,7 @@ static void test_replay() {
       f1_pop_moment(r);
     }
   }
-  printf("replay: %d rounds, %d overtakes told\n", rounds, overtakes);
+  printf("replay: %d rounds, %d overtakes told, %d frames drawn\n", rounds, overtakes, frames_drawn);
   CHECK_EQ(lights, 1);
   CHECK_EQ(finish, 1);
   // The result: Antonelli, Russell, Piastri (the recorded final order)
