@@ -285,7 +285,10 @@ static void test_field_places() {
   field.clear();
   CHECK(golf_test::each_golfer(json.data(), json.size(), [](const GolfCompetitor &g) { return field.add(g); }));
   CHECK_EQ(field.size(), 147);
-  CHECK_EQ(sizeof(GolfField), 1282);
+  CHECK(!field.complete());
+  field.finish();
+  CHECK(field.complete());
+  CHECK_EQ(sizeof(GolfField), 1412);
   GolfCompetitor g;
 
   CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));  // Marco Penge, won the playoff
@@ -326,10 +329,12 @@ static void test_field_places() {
   GolfCompetitor hossler = find("6011");
   CHECK_EQ(total_after(hossler, 1), -6);
   CHECK_EQ(total_after(hossler, 2), kNoTotal);
-  GolfField live;
+  static GolfField live;
+  live.clear();
   CHECK(live.add(hossler));
   CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
   CHECK(live.add(g));
+  live.finish();
   check_place(live, hossler, 1, 1, false, __LINE__);  // -6 against Penge's -4
   check_place(live, hossler, 2, 0, false, __LINE__);
   check_place(live, g, 2, 1, false, __LINE__);  // Penge alone has a round 2 total
@@ -340,13 +345,35 @@ static void test_field_places() {
   CHECK_EQ(total_after(g, 5), kNoTotal);
   check_place(field, g, 5, 0, false, __LINE__);
 
-  // A full field takes no more golfers.
-  GolfField full;
+  // A read that broke off after 40 golfers never calls finish(): no places
+  // from a part of the field (Penge is 1st of those 40 after round 1).
+  static GolfField part;
+  part.clear();
+  int taken = 0;
+  golf_test::each_golfer(json.data(), json.size(), [&](const GolfCompetitor &x) {
+    part.add(x);
+    return ++taken < 40;
+  });
+  CHECK_EQ(part.size(), 40);
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+  check_place(part, g, 1, 0, false, __LINE__);
+
+  // A full field takes no more golfers and can't be finished, so it gives
+  // no places either; clear() starts over.
+  static GolfField full;
+  full.clear();
   for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
   CHECK(!full.add(g));
   CHECK_EQ(full.size(), GolfField::kFieldMax);
+  full.finish();
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
   full.clear();
   CHECK_EQ(full.size(), 0);
+  CHECK(full.add(g));
+  full.finish();
+  CHECK(full.complete());
+  check_place(full, g, 1, 1, false, __LINE__);
 }
 
 // Values ESPN could send that a round can't hold.
