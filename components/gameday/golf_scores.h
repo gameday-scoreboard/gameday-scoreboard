@@ -82,11 +82,14 @@ namespace detail {
 
 // A filter's object for every element of the list parent[key]: the one
 // already there, else a new one. (`parent[key][0]` alone adds nothing to an
-// empty list.)
+// empty list.) A list or element the filter already keeps whole (`true`)
+// stays whole: the null object returned takes no keys.
 inline JsonObject filter_element(JsonObject parent, const char *key) {
+  if (parent[key] == true) return JsonObject();
   JsonArray list = parent[key].is<JsonArray>() ? parent[key].as<JsonArray>() : parent[key].to<JsonArray>();
   if (list.size() == 0) return list.add<JsonObject>();
   JsonVariant first = list[0];
+  if (first == true) return JsonObject();
   return first.is<JsonObject>() ? first.as<JsonObject>() : first.to<JsonObject>();
 }
 
@@ -142,12 +145,18 @@ constexpr int16_t kNoTotal = INT16_MIN;
 
 // Total to par through `round` (1 to 4): the sum of rounds 1 to `round`.
 // kNoTotal when any of them wasn't played (a missed cut, a withdrawal, a
-// round not started).
+// round not started) or is still being played: some holes in, not all 18.
+// A round sent with no holes at all (the LPGA's) counts as soon as it has a
+// to-par, so for those tours ask only about rounds the competition's status
+// says are over.
 inline int16_t total_after(const GolfCompetitor &g, int round) {
   if (round < 1 || round > kRounds) return kNoTotal;
   int16_t total = 0;
   for (int r = 0; r < round; r++) {
     if (g.round_to_par[r] == kNotPlayed) return kNoTotal;
+    int holes = 0;
+    for (uint8_t strokes : g.strokes[r]) holes += strokes > 0;
+    if (holes > 0 && holes < kHoles) return kNoTotal;
     total = static_cast<int16_t>(total + g.round_to_par[r]);
   }
   return total;
@@ -161,7 +170,8 @@ struct GolfPlace {
 
 // Every golfer's total after each round, for places after each round (the
 // climb chart): add each golfer as the scoreboard read hands them over, then
-// ask for the drawn golfers' places. 2 bytes a round a golfer, no ids, so
+// ask for the drawn golfers' places. During a round, the place after it
+// counts only the golfers who have finished it (total_after). 2 bytes a round a golfer, no ids, so
 // the whole field is 1,282 B; kFieldMax covers The Open's 156.
 class GolfField {
  public:

@@ -240,6 +240,28 @@ static void test_filter_into_existing() {
   CHECK_EQ(g.strokes[3][16], 2);  // round 4, the 17th
   CHECK_EQ(g.current_round, 4);
   CHECK_EQ(g.thru, 18);
+
+  // A filter that already keeps every hole field whole (`true`) keeps them
+  // all: the helper doesn't cut it down to period and value.
+  JsonDocument whole_holes;
+  JsonObject w = whole_holes.to<JsonObject>();
+  w["linescores"].to<JsonArray>().add<JsonObject>()["linescores"] = true;
+  fill_golf_competitor_filter(w);
+  CHECK(w["linescores"][0]["linescores"] == true);
+  CHECK(w["linescores"][0]["displayValue"] == true);
+  JsonDocument kept;
+  CHECK(!deserializeJson(kept, one, DeserializationOption::Filter(whole_holes)));
+  CHECK(kept["linescores"][0]["linescores"][0]["scoreType"]["displayValue"] == "E");
+  CHECK(parse_golf_competitor(kept.as<JsonObjectConst>(), g));
+  CHECK_EQ(g.thru, 18);
+
+  // The same with the whole rounds list kept.
+  JsonDocument whole_rounds;
+  JsonObject wr = whole_rounds.to<JsonObject>();
+  wr["linescores"] = true;
+  fill_golf_competitor_filter(wr);
+  CHECK(wr["linescores"] == true);
+  CHECK(wr["id"] == true);
 }
 
 // Places after each round over the whole RSM Classic field (147 golfers,
@@ -297,6 +319,21 @@ static void test_field_places() {
   CHECK(golf_test::find_golfer(json.data(), json.size(), "11098", g));  // Cameron Champ, withdrew: round 1 only
   check_place(field, g, 1, 142, true, __LINE__);
   check_place(field, g, 2, 0, false, __LINE__);
+
+  // A round still being played has no total yet: Hossler is even through 13
+  // in round 2 (golf_competitors.json), so he has a place after round 1
+  // but none after round 2 until his 18th hole is in.
+  GolfCompetitor hossler = find("6011");
+  CHECK_EQ(total_after(hossler, 1), -6);
+  CHECK_EQ(total_after(hossler, 2), kNoTotal);
+  GolfField live;
+  CHECK(live.add(hossler));
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+  CHECK(live.add(g));
+  check_place(live, hossler, 1, 1, false, __LINE__);  // -6 against Penge's -4
+  check_place(live, hossler, 2, 0, false, __LINE__);
+  check_place(live, g, 2, 1, false, __LINE__);  // Penge alone has a round 2 total
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11098", g));
 
   // Rounds outside 1 to 4 have no total.
   CHECK_EQ(total_after(g, 0), kNoTotal);
