@@ -180,11 +180,14 @@ inline void fill_outline(CamCanvas &c, const ShotHole &h, const PackedShape &s, 
 // rough, the fairway along the center line, water, bunkers, the green and
 // its fringe, a real hole's outlines on top, trees down the sides and the
 // tee box. Slow (every pixel against every part of the hole), so it runs
-// once per replay.
-inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
+// once per replay, and in pieces on the panel (cam_paint_step): rows
+// [y0, y1) of the ground first, then paint_hole_top once every row is down.
+inline void paint_hole_rows(CamCanvas &bg, const ShotHole &h, int y0, int y1) {
   const int w = bg.w, ht = bg.h;
   if (w <= 0 || ht <= 0 || h.path_len < 2) return;
-  for (int y = 0; y < ht; y++)
+  y0 = y0 < 0 ? 0 : y0;
+  y1 = y1 > ht ? ht : y1;
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < w; x++) {
       const float fx = static_cast<float>(x), fy = static_cast<float>(y);
       uint32_t c = ((x / 2 + y / 2) % 2) ? kCamRough2 : kCamRough;
@@ -206,6 +209,13 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
         c = kCamFringe;
       bg.put(x, y, c);
     }
+}
+
+// What goes over the ground: a real hole's outlines, the trees and the tee
+// box. Fast next to the ground; it needs every row painted first.
+inline void paint_hole_top(CamCanvas &bg, const ShotHole &h) {
+  const int w = bg.w, ht = bg.h;
+  if (w <= 0 || ht <= 0 || h.path_len < 2) return;
   if (h.course && h.packed) {
     static constexpr ShapeKind kOrder[5] = {ShapeKind::WATER, ShapeKind::STREAM, ShapeKind::BUNKER, ShapeKind::TEE,
                                             ShapeKind::GREEN};
@@ -227,11 +237,19 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
   cam_rect(bg, tx - 1, ty - 2, tx + 2, ty + 2, kCamTee);
 }
 
+inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
+  paint_hole_rows(bg, h, 0, bg.h);
+  paint_hole_top(bg, h);
+}
+
 // The green close-up into `gbg`, a canvas the size of the drawing area at
 // `a`: the green, its fringe and rough round it, striped, and the bunkers
-// beside the green. The cup and flag go on per frame.
-inline void paint_green(CamCanvas &gbg, const ShotHole &h, const CamArea &a) {
-  for (int y = 0; y < a.h; y++)
+// beside the green. The cup and flag go on per frame. Rows [y0, y1) only,
+// so the panel can paint it in pieces too.
+inline void paint_green_rows(CamCanvas &gbg, const ShotHole &h, const CamArea &a, int y0, int y1) {
+  y0 = y0 < 0 ? 0 : y0;
+  y1 = y1 > a.h ? a.h : y1;
+  for (int y = y0; y < y1; y++)
     for (int x = 0; x < a.w; x++) {
       const int X = x + a.x, Y = y + a.y;  // the stripes follow the panel's pixels
       uint32_t c;
@@ -251,6 +269,35 @@ inline void paint_green(CamCanvas &gbg, const ShotHole &h, const CamArea &a) {
       }
       gbg.put(x, y, c);
     }
+}
+
+inline void paint_green(CamCanvas &gbg, const ShotHole &h, const CamArea &a) { paint_green_rows(gbg, h, a, 0, a.h); }
+
+// Paints a replay's two backgrounds `rows` rows a call: the hole's ground,
+// then the green close-up, then the hole's outlines, trees and tee. `step`
+// starts at 0 and is kept by the caller; true once both pictures are done.
+// On the ESP32-S3 (Waveshare, 128x56 area, measured 12/3 2026) the whole
+// hole took 31 to 61 ms and the green about 24 ms in one call, more than a
+// loop pass may take; 8 rows a call keeps each call near 9 ms or under.
+inline bool cam_paint_step(CamCanvas &hole, CamCanvas &green, const CamScene &s, int &step, int rows) {
+  const int ah = s.area.h;
+  rows = rows < 1 ? 1 : rows;
+  if (step < ah) {
+    paint_hole_rows(hole, s.hole, step, step + rows);
+    step = step + rows < ah ? step + rows : ah;
+    return false;
+  }
+  if (step < 2 * ah) {
+    const int y = step - ah;
+    paint_green_rows(green, s.hole, s.area, y, y + rows);
+    step = step + rows < 2 * ah ? step + rows : 2 * ah;
+    return false;
+  }
+  if (step == 2 * ah) {
+    paint_hole_top(hole, s.hole);
+    step++;
+  }
+  return true;
 }
 
 // ------------------------------------------------------------ the golfer

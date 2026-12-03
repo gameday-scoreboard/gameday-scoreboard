@@ -503,8 +503,71 @@ static void test_rounds() {
   }
 }
 
+// Painting in pieces (cam_paint_step, a few rows a loop pass on the panel)
+// gives the same two pictures as one paint_hole and one paint_green, pixel
+// for pixel, whatever the piece size; and it takes the number of calls the
+// row counts say.
+static void check_steps(const CamScene &s, const char *what) {
+  const int n = s.area.w * s.area.h;
+  std::vector<uint16_t> whole_h(n, 0x5555), whole_g(n, 0x5555);
+  CamCanvas wh{whole_h.data(), s.area.w, s.area.h, 0}, wg{whole_g.data(), s.area.w, s.area.h, 0};
+  paint_hole(wh, s.hole);
+  paint_green(wg, s.hole, s.area);
+  for (int rows : {1, 7, 8, s.area.h, 1000}) {
+    std::vector<uint16_t> ph(n, 0x5555), pg(n, 0x5555);
+    CamCanvas hc{ph.data(), s.area.w, s.area.h, 0}, gc{pg.data(), s.area.w, s.area.h, 0};
+    int step = 0, calls = 0;
+    while (!cam_paint_step(hc, gc, s, step, rows) && calls < 10000) calls++;
+    calls++;
+    // Hole rows, then green rows, each a ceiling of h / rows calls, then the
+    // outlines in the call that returns true.
+    const int r = rows < s.area.h ? rows : s.area.h;
+    const int want = 2 * ((s.area.h + r - 1) / r) + 1;
+    CHECK(calls == want, "%s rows %d: %d calls, want %d", what, rows, calls, want);
+    int diff_h = 0, diff_g = 0;
+    for (int i = 0; i < n; i++) {
+      diff_h += ph[i] != whole_h[i];
+      diff_g += pg[i] != whole_g[i];
+    }
+    CHECK(diff_h == 0, "%s rows %d: %d hole pixels differ from one paint", what, rows, diff_h);
+    CHECK(diff_g == 0, "%s rows %d: %d green pixels differ from one paint", what, rows, diff_g);
+    // Done stays done and paints nothing more.
+    const std::vector<uint16_t> before = ph;
+    CHECK(cam_paint_step(hc, gc, s, step, rows), "%s rows %d: still done", what, rows);
+    CHECK(ph == before, "%s rows %d: a call after done changed the hole", what, rows);
+  }
+  // Rows past the area and below zero are clipped, not written.
+  std::vector<uint16_t> ph(n, 0x5555);
+  CamCanvas hc{ph.data(), s.area.w, s.area.h, 0};
+  paint_hole_rows(hc, s.hole, -5, 0);
+  paint_hole_rows(hc, s.hole, s.area.h, s.area.h + 5);
+  int touched = 0;
+  for (int i = 0; i < n; i++) touched += ph[i] != 0x5555;
+  CHECK(touched == 0, "%s: rows outside the area painted %d pixels", what, touched);
+}
+
+static void test_paint_steps() {
+  char what[64];
+  for (int w : {128, 64}) {
+    std::snprintf(what, sizeof what, "Valimaki 11 at %d wide", w);
+    check_steps(cam_scene(gen_hole(11, 4, 437, kRsmSeed), 3, 4, w, 64), what);
+    const PackedCourse *c = find_course("augusta");
+    CHECK(c != nullptr, "augusta is packed");
+    if (!c) continue;
+    const PackedHole *ph = find_hole(*c, 13);
+    CHECK(ph != nullptr, "augusta has a 13th");
+    if (!ph) continue;
+    std::snprintf(what, sizeof what, "Augusta 13 at %d wide", w);
+    check_steps(cam_scene(*c, *ph, kMastersYards[12], 3, 13, w, 64), what);
+    // An island green (generated water all round) and a stream, if packed.
+    std::snprintf(what, sizeof what, "Augusta 12 at %d wide", w);
+    if (const PackedHole *p12 = find_hole(*c, 12)) check_steps(cam_scene(*c, *p12, kMastersYards[11], 3, 12, w, 64), what);
+  }
+}
+
 int main() {
   test_swing();
+  test_paint_steps();
   test_valimaki_birdie(128, 64);
   test_valimaki_birdie(64, 64);
   test_spieth_eagle(128, 64);
