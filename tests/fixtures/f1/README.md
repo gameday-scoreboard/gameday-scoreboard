@@ -1,0 +1,29 @@
+# F1 fixtures
+
+ESPN's public racing documents, recorded during the 2026 Qatar Grand Prix
+weekend, for `test_racing.cpp`.
+
+- `weekend_qatar_race.json`: the site scoreboard for `racing/f1`
+  (`site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard`) at
+  2026-11-29 16:41 UTC, with the race running.
+- `order_qatar_pre.json`, `order_qatar_mid.json`: the race's competition
+  document on the core API
+  (`sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057450/competitions/401839142`),
+  before the start (no `order` yet) and mid-race.
+- `status_qatar_in.json`, `status_qatar_final.json`: that competition's
+  `/status`, on lap 29 and after the flag.
+- `stat_qatar_gap.json`, `stat_qatar_leader.json`, `stat_qatar_lapped.json`:
+  one driver's `/competitors/<id>/statistics` each: with a gap to the
+  leader, the winner after the flag, and a car a lap down.
+- `qatar_race_tape.jsonl.z`: the whole race, zlib-compressed, one JSON line
+  per document as the recorder saw it change: `{"t": seconds from the first,
+  "k": "order" | "status" | "stat", "id": athlete id for a stat, "d": the
+  document}`. The order documents keep only `competitors` (id, order,
+  startOrder, vehicle), the statistics only place, gapToLeader,
+  lapsCompleted and pitsTaken, and each driver's statistics at most one
+  every 30 s.
+
+Values the tests expect were read from these files with Python's `json`
+module: the podium (Antonelli, Russell, Piastri), the retirements
+(Lindblad after 12 laps, Stroll after 26, Alonso after 36) and the lap
+changes come from the recording, not from the code under test.

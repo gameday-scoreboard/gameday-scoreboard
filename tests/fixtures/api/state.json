@@ -204,6 +204,20 @@
   "flface": 0,
   "flrx": "",
   "flkey_set": false,
+  "f1scenes": "track,ribbon,battle,driver",
+  "f1moments": true,
+  "f1driver": "NOR",
+  "f1": {
+    "on": true,
+    "gp": "QATAR GRAND PRIX",
+    "session": "RACE",
+    "lap": 34,
+    "cars": 22,
+    "read_s": 4,
+    "fails": 0,
+    "scene": "track",
+    "drivers": ["ANT", "RUS", "PIA", "NOR"]
+  },
   "fl": {
     "on": true,
     "src": "adsblol",
@@ -414,6 +428,7 @@
   "ages": {
     "wx_read_s": 312,
     "fl_read_s": -1,
-    "fl_wait_s": 0
+    "fl_wait_s": 0,
+    "f1_read_s": 4
   }
 }

@@ -96,6 +96,10 @@ TZS = [name for name, _posix, _iana in TZ_ROWS]
 
 # /gameday/set's keys in the order the firmware applies them, and its limits.
 SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
+# The F1 page's scenes in the panel's order (racing_settings.h), and the
+# drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
+F1_SCENES = ("track", "ribbon", "battle", "driver")
+F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 MESSAGE_H = (REPO / "components/gameday/message.h").read_text(encoding="utf-8")
 LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|size_t) (k\w+) = (\d+);",
@@ -201,6 +205,12 @@ INITIAL = {
     "flrad": FL_RADIUS_DEFAULT, "flface": 0, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
            "place": "", "radius": ""},
+    # The F1 page (racing.h): the scenes picked in the panel's order, moments,
+    # the followed driver, and f1, what the page is doing: rebuilt by
+    # state_doc() while it is up.
+    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
+    "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "fails": 0, "scene": "",
+           "drivers": []},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
@@ -242,7 +252,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "5", "value": "5",
      "min_value": "1", "max_value": "10", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -569,6 +579,16 @@ def state_doc():
             fl.update(n=8, heard=11, read_s=20)
         elif not fl["on"] and fl["read_s"] < 0:
             fl.update(n=0, heard=0)
+    f1 = STATE.get("f1")
+    if f1 is not None:
+        # Up on a lit screen it reads the Qatar race from the recording
+        # (tests/fixtures/f1): lap 34, the track map on screen. A test that
+        # sets gp, read_s or fails keeps its own.
+        light = next(e for e in ENTITIES if e["domain"] == "light")
+        f1["on"] = entity("Select Page")["value"] == "F1" and light["state"] == "ON"
+        if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
+            f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
+                      scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
     return STATE
 
 
@@ -1097,6 +1117,18 @@ def apply_set(kv):
             if fl_text_ok(v):
                 FL_KEY[0] = v
                 STATE["flkey_set"] = bool(v)
+        elif k == "f1scenes":
+            # racing_settings.h f1_scenes_from: the words in any order, at
+            # least one, no repeats; the state says them in the panel's order
+            words = v.split(",")
+            if v and all(w in F1_SCENES for w in words) and len(set(words)) == len(words):
+                STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
+        elif k == "f1moments":
+            STATE["f1moments"] = v == "1"
+        elif k == "f1driver":
+            # f1_code_ok: two or three letters, lower case read as upper, "" for none
+            if re.fullmatch(r"([A-Za-z]{2,3})?", v):
+                STATE["f1driver"] = v.upper()
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
