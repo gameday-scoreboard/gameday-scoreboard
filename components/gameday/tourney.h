@@ -149,10 +149,16 @@ inline std::string tourney_round(const std::string &headline) {
   return s;
 }
 
+// An end older than this is last season's: every window is under three
+// months, and the next one opens over 300 days after the last ended.
+constexpr int64_t kTourneyEndStale = 180 * 86400;
+
 // Does Playing offer row t now? Inside its window, and not past the end its
-// title game set (ended_at, 0 when no title final has been read).
+// title game set (ended_at, 0 when no title final has been read). A panel
+// that runs from one season into the next without a restart still has last
+// season's end: it no longer counts.
 inline bool tourney_offered(uint8_t t, int month, int day, int64_t now, int64_t ended_at) {
-  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at);
+  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at || now - ended_at > kTourneyEndStale);
 }
 
 // The rows offered now, a bit per row (bit t - 1).

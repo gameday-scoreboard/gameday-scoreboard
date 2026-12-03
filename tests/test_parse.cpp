@@ -10626,6 +10626,15 @@ void test_tourney() {
   CHECK_EQ((int) tourney_rows(7, 4, t0, ends), 0);
   ends[0] = t0 - 1;
   CHECK_EQ((int) tourney_rows(1, 10, t0, ends), 2);
+  // A panel up from one season into the next without a restart: last
+  // season's ends no longer count. Volleyball ended 12/23/2025; on
+  // 12/15/2026 both December rows are back.
+  const int64_t vb_end_2025 = 1766448000;  // 2025-12-23T00:00Z
+  const int64_t dec15_2026 = 1797292800;   // 2026-12-15T00:00Z
+  int64_t old_ends[kTourneyCount] = {t0 + kTourneyLinger, 0, vb_end_2025};
+  CHECK_EQ((int) tourney_rows(12, 15, dec15_2026, old_ends), 5);
+  CHECK(!tourney_offered(3, 12, 24, vb_end_2025 + 86400, vb_end_2025));  // the season it ended, still gone
+  CHECK(scan_url(League::NCAA, 0, false, 81).find("groups=81&") != std::string::npos);  // FCS
 
   // Which games count.
   CHECK(tourney_keeps(1, 2, ""));  // Army-Navy, regular season: Bowl season takes every game
