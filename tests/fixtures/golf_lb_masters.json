@@ -1,0 +1,317 @@
+{
+ "events": [
+  {
+   "id": "401811941",
+   "name": "Masters Tournament",
+   "tournament": {
+    "id": "15",
+    "displayName": "Masters Tournament",
+    "major": true,
+    "scoringSystem": {
+     "id": "1",
+     "name": "Medal"
+    },
+    "numberOfRounds": 4,
+    "cutRound": 2,
+    "cutScore": 4,
+    "cutCount": 50
+   },
+   "status": {
+    "type": {
+     "id": "3",
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "description": "Final"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401811941",
+     "status": {
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Complete"
+      }
+     },
+     "competitors": [
+      {
+       "id": "10140",
+       "sortOrder": 10,
+       "status": {
+        "displayValue": "F",
+        "period": 4,
+        "teeTime": "2026-04-12T16:57Z",
+        "hole": 18,
+        "startHole": 1,
+        "thru": 18,
+        "displayThru": "18",
+        "playoff": false,
+        "behindCurrentRound": false,
+        "detail": "-4(F)",
+        "type": {
+         "id": "2",
+         "name": "STATUS_FINISH",
+         "state": "post",
+         "completed": true,
+         "description": "Finish",
+         "detail": "Finish",
+         "shortDetail": "F"
+        },
+        "position": {
+         "id": "9",
+         "displayName": "T9",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 280.0,
+        "displayValue": "-8"
+       },
+       "linescores": [
+        {
+         "value": 70.0,
+         "displayValue": "-2",
+         "period": 1,
+         "inScore": 35,
+         "outScore": 35,
+         "currentPosition": 6,
+         "teeTime": "2026-04-09T14:07Z",
+         "hasStream": false,
+         "isPlayoff": false
+        },
+        {
+         "value": 72.0,
+         "displayValue": "E",
+         "period": 2,
+         "inScore": 37,
+         "outScore": 35,
+         "startPosition": 6,
+         "currentPosition": 16,
+         "teeTime": "2026-04-10T17:20Z",
+         "hasStream": false,
+         "isPlayoff": false
+        },
+        {
+         "value": 70.0,
+         "displayValue": "-2",
+         "period": 3,
+         "inScore": 35,
+         "outScore": 35,
+         "startPosition": 16,
+         "currentPosition": 15,
+         "teeTime": "2026-04-11T17:11Z",
+         "hasStream": false,
+         "isPlayoff": false
+        },
+        {
+         "value": 68.0,
+         "displayValue": "-4",
+         "period": 4,
+         "inScore": 33,
+         "outScore": 35,
+         "startPosition": 15,
+         "currentPosition": 9,
+         "teeTime": "2026-04-12T16:57Z",
+         "hasStream": false,
+         "isPlayoff": false
+        }
+       ],
+       "athlete": {
+        "displayName": "Xander Schauffele",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+         "alt": "USA"
+        }
+       }
+      },
+      {
+       "id": "10046",
+       "sortOrder": 61,
+       "status": {
+        "displayValue": "CUT",
+        "period": 2,
+        "hole": 18,
+        "startHole": 1,
+        "behindCurrentRound": true,
+        "detail": "+2(CUT)",
+        "type": {
+         "id": "3",
+         "name": "STATUS_CUT",
+         "state": "post",
+         "completed": false,
+         "description": "Missed Cut",
+         "detail": "Missed Cut",
+         "shortDetail": "CUT"
+        },
+        "position": {
+         "id": "60",
+         "displayName": "-",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 150.0,
+        "displayValue": "+6"
+       },
+       "linescores": [
+        {
+         "value": 76.0,
+         "displayValue": "+4",
+         "period": 1,
+         "inScore": 40,
+         "outScore": 36,
+         "currentPosition": 56,
+         "teeTime": "2026-04-09T14:07Z",
+         "hasStream": false,
+         "isPlayoff": false
+        },
+        {
+         "value": 74.0,
+         "displayValue": "+2",
+         "period": 2,
+         "inScore": 39,
+         "outScore": 35,
+         "startPosition": 56,
+         "currentPosition": 60,
+         "teeTime": "2026-04-10T17:20Z",
+         "hasStream": false,
+         "isPlayoff": false
+        },
+        {
+         "value": 0.0,
+         "displayValue": "-",
+         "period": 3,
+         "startPosition": 60,
+         "hasStream": false,
+         "isPlayoff": false
+        }
+       ],
+       "athlete": {
+        "displayName": "Bryson DeChambeau",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+         "alt": "USA"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "id": "21",
+     "name": "Augusta National Golf Club",
+     "totalYards": 7565,
+     "shotsToPar": 72,
+     "parIn": 36,
+     "parOut": 36,
+     "host": true,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 445
+      },
+      {
+       "number": 2,
+       "shotsToPar": 5,
+       "totalYards": 585
+      },
+      {
+       "number": 3,
+       "shotsToPar": 4,
+       "totalYards": 350
+      },
+      {
+       "number": 4,
+       "shotsToPar": 3,
+       "totalYards": 240
+      },
+      {
+       "number": 5,
+       "shotsToPar": 4,
+       "totalYards": 495
+      },
+      {
+       "number": 6,
+       "shotsToPar": 3,
+       "totalYards": 180
+      },
+      {
+       "number": 7,
+       "shotsToPar": 4,
+       "totalYards": 450
+      },
+      {
+       "number": 8,
+       "shotsToPar": 5,
+       "totalYards": 570
+      },
+      {
+       "number": 9,
+       "shotsToPar": 4,
+       "totalYards": 460
+      },
+      {
+       "number": 10,
+       "shotsToPar": 4,
+       "totalYards": 495
+      },
+      {
+       "number": 11,
+       "shotsToPar": 4,
+       "totalYards": 520
+      },
+      {
+       "number": 12,
+       "shotsToPar": 3,
+       "totalYards": 155
+      },
+      {
+       "number": 13,
+       "shotsToPar": 5,
+       "totalYards": 545
+      },
+      {
+       "number": 14,
+       "shotsToPar": 4,
+       "totalYards": 440
+      },
+      {
+       "number": 15,
+       "shotsToPar": 5,
+       "totalYards": 550
+      },
+      {
+       "number": 16,
+       "shotsToPar": 3,
+       "totalYards": 170
+      },
+      {
+       "number": 17,
+       "shotsToPar": 4,
+       "totalYards": 450
+      },
+      {
+       "number": 18,
+       "shotsToPar": 4,
+       "totalYards": 465
+      }
+     ],
+     "address": {
+      "city": "Augusta",
+      "state": "GA",
+      "country": "USA",
+      "zipCode": "30904"
+     }
+    }
+   ]
+  }
+ ]
+}
