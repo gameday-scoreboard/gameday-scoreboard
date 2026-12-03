@@ -289,6 +289,13 @@ static void test_rsm_replay(const Rsm &t) {
   CHECK_EQ(r.reads, 2466);  // 2464 holes and whole rounds, then the playoff and the winner
   CHECK_EQ(r.resent_fired, 0);
   CHECK_EQ(r.dropped, 0);
+  // How often each film would play over the week, for whoever tunes them.
+  int per_round[4] = {0, 0, 0, 0};
+  for (const Fired &f : r.fired) {
+    if (f.m.kind == GolfMomentKind::kNewLeader && f.round >= 1 && f.round <= 4) per_round[f.round - 1]++;
+  }
+  printf("RSM replay: %u moments; new leader by round %d, %d, %d, %d\n", (unsigned)r.fired.size(), per_round[0],
+         per_round[1], per_round[2], per_round[3]);
 
   // No ace that week.
   CHECK_EQ(of_kind(r, GolfMomentKind::kHoleInOne).size(), 0);
