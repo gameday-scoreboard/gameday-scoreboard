@@ -139,6 +139,11 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
           <p class="hint" id="flNow" hidden></p>
           <button class="linkbtn" id="flGo">Flights settings under Customize</button>
         </div>
+        <div id="f1Ctls" hidden>
+          <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
+          <p class="hint" id="f1Now" hidden></p>
+          <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -400,6 +405,19 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
           <p class="hint" id="flStatus"></p>
           <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
+        </div>
+      </div>
+      <div class="card" id="f1Card" hidden>
+        <h2>F1</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
+          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
+          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <p class="hint" id="f1Status"></p>
         </div>
       </div>
     </div>
@@ -716,6 +734,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     town: String, wxon: (v) => v === "1", wxunit: Number,
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
+    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     favs: (v) => v.split(",").filter(Boolean).map(ref),
     // Teams as places in favs, which is how the state document lists them.
@@ -783,6 +802,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;
           }
+          if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];
@@ -990,7 +1010,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1559,6 +1579,54 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
     $("#flStatus").textContent = $("#flNow").textContent = flStatus(f);
+  };
+  // ---- the F1 page (components/gameday/racing.h) ------------------------
+  // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
+  // what is posted reads back the same.
+  const F1_SCENES = ["track", "ribbon", "battle", "driver"];
+  const f1Picked = () => (S && S.f1scenes ? S.f1scenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(f1Picked());
+      if (on.has(sw.dataset.f1)) on.delete(sw.dataset.f1);
+      else on.add(sw.dataset.f1);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  const f1Driver = $("#f1Driver");
+  f1Driver.onchange = () => setGD({ f1driver: f1Driver.value });
+  $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
+  // What the page is doing, for the card and under Showing.
+  const f1Status = (f) => {
+    if (!f.on) return "Not reading: F1 isn't on screen";
+    if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
+    if (!f.gp) return "Loading the race weekend";
+    if (!f.session) return f.gp + ": between sessions";
+    if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
+    return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
+  };
+  let f1DriverSig = null;
+  const renderF1 = () => {
+    const f = S.f1;
+    $("#f1Card").hidden = !f;  // firmware from before the F1 page
+    $("#f1Now").hidden = !f;
+    if (!f) return;
+    const picked = f1Picked();
+    document.querySelectorAll(".sw[data-f1]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.f1), "aria-checked"));
+    // This weekend's drivers, and the one followed even when it isn't listed
+    const codes = (f.drivers || []).slice().sort();
+    if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
+    const sig = codes.join(",");
+    if (sig !== f1DriverSig) {
+      f1DriverSig = sig;
+      f1Driver.textContent = "";
+      f1Driver.add(new Option("Nobody", ""));
+      codes.forEach((c) => f1Driver.add(new Option(c, c)));
+    }
+    if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
+    $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
@@ -2469,6 +2537,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     $("#cdClear").hidden = !S.cdname && !S.cddate;
     renderWeather();
     renderFlights();
+    renderF1();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -2996,6 +3065,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
+      $("#f1Ctls").hidden = v !== "F1";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -4387,7 +4457,8 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       // (a hand pick, Showing leaving Effects): re-read which one plays.
       case "Effect playlist": if (S && S.fxlists !== undefined) scheduleState(150); break;
       // Flights reads only while it is up: re-read whether it is.
-      case "Select Page": if (S && S.fl) scheduleState(500); break;
+      // So does F1.
+      case "Select Page": if (S && (S.fl || S.f1)) scheduleState(500); break;
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
