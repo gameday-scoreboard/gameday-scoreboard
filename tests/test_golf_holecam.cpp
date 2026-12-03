@@ -514,10 +514,16 @@ int main() {
   test_lies();
   test_deterministic();
   test_counts();
-  std::printf("  static tables: golfer %zu B, trail %zu B; per replay: ShotHole %zu B, ShotPlan %zu B, CamTimeline %zu B, "
-              "CamScene %zu B\n",
-              sizeof(kGolferBody), sizeof(kCamTrail), sizeof(ShotHole), sizeof(ShotPlan), sizeof(CamTimeline),
-              sizeof(CamScene));
+  // The tables these files keep in flash, and what one replay holds in RAM.
+  // Tables local to a function (paint order 25 B, lie order 10 B, fringe
+  // radii 12 B) aren't reachable from here.
+  const size_t tables = sizeof(kGolferBody) + sizeof(kCamTrail) + sizeof(kShotPxMargins) + sizeof(kShotGreenMargins) +
+                        sizeof(kShotGreenPxMargins);
+  std::printf("  static tables: golfer %zu B, trail %zu B, search margins %zu B, %zu B in all; per replay: ShotHole %zu B, "
+              "ShotPlan %zu B, CamTimeline %zu B, CamScene %zu B\n",
+              sizeof(kGolferBody), sizeof(kCamTrail),
+              sizeof(kShotPxMargins) + sizeof(kShotGreenMargins) + sizeof(kShotGreenPxMargins), tables, sizeof(ShotHole),
+              sizeof(ShotPlan), sizeof(CamTimeline), sizeof(CamScene));
   std::printf("golf hole cam: %ld checks, %ld failures\n", checks, failures);
   return failures ? 1 : 0;
 }
