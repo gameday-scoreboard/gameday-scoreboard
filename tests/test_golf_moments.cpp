@@ -318,7 +318,8 @@ static void test_rsm_replay(const Rsm &t) {
     CHECK_EQ(quiet.resent_fired, 0);
   }
 
-  // No ace that week.
+  // No ace in the fixture (its hole scores are the Seaside rounds only; the
+  // week's one ace, Jackson Suber's 1 on Plantation's 7th in round 1, isn't in it).
   CHECK_EQ(of_kind(r, GolfMomentKind::kHoleInOne).size(), 0);
 
   // Seven eagles on Seaside rounds, counted by hand from the fixture. The
@@ -449,7 +450,7 @@ static void test_rsm_replay(const Rsm &t) {
 }
 
 // Edited: Valimaki's 3 on the 17th in round 4 made a 1 (his round becomes
-// -4). Nobody made an ace that week.
+// -4). The fixture has no ace of its own.
 static void test_ace_edited(Rsm t) {
   Golfer &v = t.field[index_of(t, kValimaki)];
   CHECK_EQ(v.strokes[3][16], 3);
