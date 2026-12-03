@@ -676,6 +676,70 @@ static void test_too_many(const Rsm &t) {
   CHECK_EQ(eagles, kMaxMoments - 1);
 }
 
+// Max Greyserman's real eagle in round 1 of the RSM: a 3 on the par 5 18th
+// of the Plantation course (scoreType "-2" in the recording, 11/23). The
+// read's course is Seaside, whose pars don't fit that round, so the eagle
+// can only come from ESPN's own par for the hole. Read through the golfer
+// filter exactly as a panel would.
+static void test_other_course_eagle(const Rsm &t) {
+  std::string raw = read_file("fixtures/golf_competitor_rsm_greyserman_raw.json");
+  CHECK(!raw.empty());
+  JsonDocument filter;
+  fill_golf_competitor_filter(filter.to<JsonObject>());
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, raw, DeserializationOption::Filter(filter)));
+  GolfCompetitor after;
+  CHECK(parse_golf_competitor(doc.as<JsonObjectConst>(), after));
+  CHECK_EQ(after.round_to_par[0], -7);
+  CHECK_EQ(after.strokes[0][17], 3);
+  CHECK_EQ(hole_par(after, 0, 17), 5);
+  CHECK_EQ(t.course.par[17], 4);  // Seaside's 18th
+  // Only round 1 in this test: through 17 before (-5), all 18 after (-7).
+  for (int r = 1; r < kRounds; r++) {
+    after.round_to_par[r] = kNotPlayed;
+    after.strokes[r] = {};
+  }
+  after.current_round = 1;
+  after.thru = 18;
+  GolfCompetitor before = after;
+  before.strokes[0][17] = 0;
+  before.round_to_par[0] = -5;
+  before.thru = 17;
+
+  auto run = [&](const GolfCompetitor &second, GolfMoments &out) {
+    static GolfMomentState state;
+    reset_golf_moments(state);
+    GolfRead read;
+    read.count = 1;
+    read.round = 1;
+    read.course = &t.course;
+    read.field = &before;
+    detect_golf_moments(read, state, out);
+    read.field = &second;
+    detect_golf_moments(read, state, out);
+  };
+  GolfMoments out;
+  run(after, out);
+  CHECK_EQ(out.count, 1);
+  if (out.count == 1) {
+    const GolfMoment &m = out.list[0];
+    CHECK(m.kind == GolfMomentKind::kEagle);
+    CHECK_EQ(m.round, 1);
+    CHECK_EQ(m.hole, 18);
+    CHECK_EQ(m.strokes, 3);
+    CHECK_EQ(m.par, 5);
+    CHECK_EQ(m.yards, 0);  // Seaside's yards don't belong to this round
+    CHECK_EQ(m.total_before, -5);
+    CHECK_EQ(m.total_after, -7);
+  }
+  // Without ESPN's hole to-par only the course's pars are left, and they
+  // don't fit: no eagle, rather than a wrong one.
+  GolfCompetitor no_type = after;
+  no_type.hole_pars = {};
+  run(no_type, out);
+  CHECK_EQ(out.count, 0);
+}
+
 static void test_athlete_number() {
   CHECK_EQ(espn::golf::detail::athlete_number("4585549"), 4585549);
   CHECK_EQ(espn::golf::detail::athlete_number(""), 0);
@@ -700,6 +764,7 @@ int main() {
   test_first_read(t);
   test_withdrawn(t);
   test_too_many(t);
+  test_other_course_eagle(t);
   test_athlete_number();
   printf("sizeof(GolfMomentState) = %u, sizeof(GolfMoments) = %u\n", (unsigned)sizeof(GolfMomentState),
          (unsigned)sizeof(GolfMoments));

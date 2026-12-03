@@ -38,7 +38,6 @@ constexpr int kMaxTop = 4;
 // (GolfMoments::dropped counts them).
 constexpr int kMaxMoments = 12;
 constexpr int8_t kNoCut = INT8_MIN;
-constexpr int16_t kNoTotal = INT16_MIN;
 
 // A course's par and yards per hole, as ESPN's leaderboard sends them. 0 is
 // not sent; with any par missing, no eagle or birdie fires.
@@ -196,7 +195,9 @@ inline int16_t standing_total(const GolfRead &read, const GolfCompetitor &g) {
 // The course's pars fit this golfer's round: ESPN's to-par for it equals
 // the strokes over par on the holes played. Fails on a round played on
 // another course (the RSM plays two in rounds 1 and 2), and when ESPN
-// sends no to-par for the round.
+// sends no to-par for the round. Eagles and birdies take the par ESPN sent
+// for the hole when there is one and need this only without it; the yards
+// always come from the course, so they need it.
 inline bool course_fits(const GolfRead &read, const GolfCompetitor &g, int r) {
   if (read.course == nullptr || !round_played(g, r)) return false;
   int over = 0;
@@ -329,12 +330,16 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
           fits = detail::course_fits(read, g, r);
           fits_checked = true;
         }
+        // The hole's par as ESPN scored it, on whichever course the round
+        // was played; else the course's, when its pars fit this round.
+        uint8_t par = hole_par(g, r, h);
+        if (par == 0 && fits) par = read.course->par[h];
         GolfMoment m;
         if (strokes == 1) {
           m.kind = GolfMomentKind::kHoleInOne;
-        } else if (fits && strokes + 2 <= read.course->par[h]) {
+        } else if (par != 0 && strokes + 2 <= par) {
           m.kind = GolfMomentKind::kEagle;
-        } else if (fits && followed && strokes + 1 == read.course->par[h]) {
+        } else if (par != 0 && followed && strokes + 1 == par) {
           m.kind = GolfMomentKind::kBirdiePutt;
         } else {
           continue;
@@ -343,10 +348,8 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
         m.round = static_cast<uint8_t>(r + 1);
         m.hole = static_cast<uint8_t>(h + 1);
         m.strokes = strokes;
-        if (fits) {
-          m.par = read.course->par[h];
-          m.yards = read.course->yards[h];
-        }
+        m.par = par;
+        if (fits) m.yards = read.course->yards[h];
         m.total_before = memo.total;
         m.total_after = totals[i];
         m.place_before = memo.place;
