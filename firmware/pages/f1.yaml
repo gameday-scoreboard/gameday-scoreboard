@@ -1,0 +1,176 @@
+# F1: a Grand Prix weekend as a page under "Showing" after Weather. The
+# component reads the weekend and, during a session, a round of timing every
+# 10 s, only while this page is up on a lit screen (components/gameday/
+# gameday.cpp, f1_due_). What each frame holds is components/gameday/
+# racing_page.h's: the scenes (track map, gap ribbon, battle cam, your
+# driver) the owner picked, taken in turn by Director, the moments (lights
+# out, an overtake, the chequered flag and podium), the running order when no
+# scene fits, and the next session between them.
+#
+# A frame is pixels on one canvas (the track, the dots, the blocks) and up to
+# kF1Texts lines of text on labels over it, in the panel's Spleen fonts, made
+# by gd_f1_draw the first time the page shows. The canvas is allocated two
+# panels wide; a single panel draws its left half.
+#
+# Picked under Showing, F1 stays up through restarts and power cuts
+# (gd_f1_pinned) until somebody picks something else there, as Flights does.
+# The screens that tell the owner something (Wi-Fi, a banner, the night
+# schedule) are on LVGL's top layer and show over it.
+
+globals:
+  # Showing is on F1 because somebody picked it there, so it comes back
+  # after a restart
+  - id: gd_f1_pinned
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+
+esphome:
+  on_boot:
+    # After the page manager has published its default page (Scoreboard)
+    - priority: -200.0
+      then:
+        - lambda: |-
+            id(page_manager).add_on_state_callback([](size_t index) {
+              const char *page = id(page_manager).option_at(index);
+              const bool f1 = page != nullptr && strcmp(page, "F1") == 0;
+              if (::espn::f1_flags().own_change) {
+                ::espn::f1_flags().own_change = false;
+                return;
+              }
+              if (f1 != id(gd_f1_pinned)) {
+                id(gd_f1_pinned) = f1;
+                id(gd_f1_pin_sync).execute();
+                ESP_LOGI("f1", f1 ? "F1 picked under Showing"
+                                  : "F1 no longer picked under Showing");
+              }
+            });
+            if (id(gd_f1_pinned)) {
+              ESP_LOGI("f1", "Back on F1 after a restart");
+              ::espn::f1_flags().own_change = true;
+              id(page_manager).show_page("gd_f1_page");
+            }
+
+script:
+  # Into flash at once, as gd_fl_pin_sync does for Flights.
+  - id: gd_f1_pin_sync
+    mode: restart
+    then:
+      - delay: 1100ms
+      - lambda: 'id(gameday_ctl).sync_soon();'
+  - id: gd_f1_draw
+    mode: single
+    then:
+      - lambda: |-
+          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          lv_obj_t *cv = id(gd_f1_canvas);
+          lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
+          if (buf == nullptr || buf->data == nullptr)
+            return;
+          // What each label shows now, so only what changed is set again
+          struct Was {
+            int16_t x, y;
+            uint8_t font;
+            uint32_t rgb;
+            bool shown;
+          };
+          // The frame, the labels and their last state in PSRAM, made once
+          // (static internal RAM has no room for 1 KB of it). The labels are
+          // made here rather than in the page's widgets, which would keep 24
+          // pointers in internal RAM and grow setup() on every panel.
+          struct Keep {
+            ::espn::F1Frame frame;
+            Was was[::espn::kF1Texts];
+            lv_obj_t *label[::espn::kF1Texts];
+          };
+          static Keep *keep = nullptr;
+          if (keep == nullptr) {
+            keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
+            // Over the canvas, on the page's own screen
+            for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
+              lv_obj_t *l = lv_label_create(lv_obj_get_parent(cv));
+              lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+              lv_label_set_text(l, "");
+              lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+              keep->label[i] = l;
+            }
+          }
+          ::espn::F1Frame &f = keep->frame;
+          Was *const was = keep->was;
+          lv_obj_t *const *const labels = keep->label;
+          f.px = (uint16_t *) buf->data;
+          f.stride = (int) (buf->header.stride / 2);
+          f.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
+          f.h = 64;
+          id(gameday_ctl).f1_draw(f);
+          lv_obj_invalidate(cv);
+
+          // The texts: each label keeps its last place, font, colour and
+          // words, and only what changed is set again.
+          const lv_font_t *fonts[] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                      id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font()};
+          for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
+            lv_obj_t *l = labels[i];
+            Was &w = was[i];
+            if (i >= f.nt) {
+              if (w.shown) {
+                lv_obj_set_hidden(l, true);
+                w.shown = false;
+              }
+              continue;
+            }
+            const ::espn::F1Text &t = f.t[i];
+            if (!w.shown) {
+              lv_obj_set_hidden(l, false);
+              w.shown = true;
+            }
+            if (w.font != (uint8_t) t.font + 1) {
+              w.font = (uint8_t) t.font + 1;
+              lv_obj_set_style_text_font(l, fonts[(uint8_t) t.font & 3], 0);
+            }
+            if (w.rgb != t.rgb + 1) {
+              w.rgb = t.rgb + 1;
+              lv_obj_set_style_text_color(l, lv_color_hex(t.rgb), 0);
+            }
+            if (w.x != t.x || w.y != t.y) {
+              w.x = t.x;
+              w.y = t.y;
+              lv_obj_set_pos(l, t.x, t.y);
+            }
+            if (strcmp(lv_label_get_text(l), t.s) != 0)
+              lv_label_set_text(l, t.s);
+          }
+
+interval:
+  # Five frames a second while the page is up: the dots glide between reads
+  # and Director takes its turns.
+  - interval: 200ms
+    then:
+      - lambda: |-
+          // current_option() is empty, with a null c_str(), before the first page
+          const auto cur = id(page_manager).current_option();
+          if (!cur.empty() && strcmp(cur.c_str(), "F1") == 0)
+            id(gd_f1_draw).execute();
+
+lvgl:
+  pages:
+    - id: gd_f1_page
+      bg_color: 0x000000
+      scrollbar_mode: "OFF"
+      on_load:
+        then:
+          - script.execute: gd_f1_draw
+      widgets:
+        # The pixels: two panels wide, a single panel uses its left half
+        - canvas:
+            id: gd_f1_canvas
+            x: 0
+            y: 0
+            width: 128
+            height: 64
+
+lvgl_page_manager:
+  pages:
+    - page: gd_f1_page
+      friendly_name: "F1"
+      order: 50

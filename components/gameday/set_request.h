@@ -20,9 +20,11 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "racing_settings.h"
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
+#include "tourney.h"
 #include "wake.h"
 #include "weather.h"
 
@@ -37,16 +39,20 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
-                                    "nick",   "lists",    "list",   "sport",   "hook",    "pregame",
+                                    "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
                                     "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
                                     "flkey",  "cards",    "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
-                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist"};
+                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
+                                    "f1scenes", "f1moments", "f1driver"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
-// keepfav, and fxlist, which effect playlist plays now (like Showing, not kept).
-inline bool set_key_once(const char *k) { return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0; }
+// keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
+// and tourney, a tournament row that is only there while its tournament is on.
+inline bool set_key_once(const char *k) {
+  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0;
+}
 
 // Set keys whose value is a secret: never in the state document or the
 // settings backup. flkey, the owner's adsb.lol key; the state says only
@@ -495,6 +501,7 @@ enum class SetKind : uint8_t {
   LISTS,        // text, every playlist (playlists.h parse_lists); "" clears them
   LIST,         // value, the playlist Favorite teams plays, 0 = every favorite
   SPORT,        // value, the sport row Favorite teams plays, 1 + Sport; 0 = none (every favorite)
+  TOURNEY,      // value, the tournament row Favorite teams plays (tourney.h), 1 up; 0 = none (every favorite)
   HOOK,         // text, the game events' webhook address (hook.h); "" turns it off
   PREGAME,      // value, minutes before the start for the reminder event, 0 = none
   WAKE,         // on, Game-day wake (wake.h)
@@ -518,6 +525,9 @@ enum class SetKind : uint8_t {
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
   FX_LISTS,     // text, every effect playlist (fx_playlists.h parse_fx_lists); "" clears them
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
+  F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
+  F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
+  F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
 };
 
 struct TeamRef {
@@ -710,6 +720,23 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.text = v;
     return true;
   }
+  if (k == "f1scenes") {
+    // "track,battle": the scene words in any order, at least one
+    op.kind = SetKind::F1_SCENES;
+    op.mask = f1_scenes_from(v.c_str());
+    return op.mask != 0;
+  }
+  if (k == "f1moments")
+    return on(SetKind::F1_MOMENTS);
+  if (k == "f1driver") {
+    // The driver's code, "nor" read as "NOR"; "" for none
+    op.kind = SetKind::F1_DRIVER;
+    op.text = v;
+    for (char &c : op.text)
+      if (c >= 'a' && c <= 'z')
+        c = (char) (c - 'a' + 'A');
+    return f1_code_ok(op.text.c_str());
+  }
   if (k == "fxlist") {
     // 0 to 4 (fx_playlists.h kFxListMax), a whole number; one past the last
     // playlist is refused where the playlists are known.
@@ -721,6 +748,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // playing. A sport with no row is refused where the favorites are known.
     op.kind = SetKind::SPORT;
     op.value = v == "none" ? 0 : sport_row_from_key(v.c_str());
+    return v == "none" || op.value != 0;
+  }
+  if (k == "tourney") {
+    // A tournament row (tourney.h) by its key; "none" stops the one playing.
+    // A row that isn't offered now is refused where the date is known.
+    op.kind = SetKind::TOURNEY;
+    op.value = v == "none" ? 0 : tourney_by_key(v.c_str());
     return v == "none" || op.value != 0;
   }
   if (k.size() == 7 && k.compare(0, 6, "remote") == 0 && k[6] >= '1' && k[6] <= '4') {

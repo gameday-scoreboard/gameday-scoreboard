@@ -22,6 +22,8 @@
 #include "espn_parse_impl.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "golf_scores.h"
+#include "racing.h"
 #include "weather.h"
 
 using namespace espn;
@@ -264,11 +266,59 @@ int main() {
       return parse_route(json, r) && r.found;
     });
   }
+  // The F1 page's reads (racing.h), from the 2026 Qatar Grand Prix
+  // (fixtures/f1/README.md): the weekend's sessions, then each 10 s round
+  // during a session the running order, the race status and one statistics
+  // read per driver shown.
+  {
+    std::string json = slurp("fixtures/f1/weekend_qatar_race.json");
+    measure("f1_weekend", [&] {
+      F1Weekend w;
+      return parse_f1_weekend(json, 1795969800, w) && w.valid;  // lap 20 or so
+    });
+  }
+  {
+    std::string json = slurp("fixtures/f1/order_qatar_mid.json");
+    measure("f1_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o);
+    });
+  }
+  {
+    std::string json = slurp("fixtures/f1/status_qatar_in.json");
+    measure("f1_status", [&] {
+      F1Status s;
+      return parse_f1_status(json, s);
+    });
+  }
+  {
+    std::string json = slurp("fixtures/f1/stat_qatar_gap.json");
+    measure("f1_stat", [&] {
+      F1Stat x;
+      return parse_f1_stat(json, x);
+    });
+  }
   {
     std::string json = slurp("fixtures/schedule_nfl_dal.json");
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
       return parse_upcoming(json, 6, 4, up);
+    });
+  }
+  {
+    // One golfer's hole scores (golf_scores.h), as the golf read takes them
+    // from a scoreboard: that golfer alone through the filter. The fixture
+    // is the biggest golfer of the 2026 RSM Classic's final (7,705 B as sent;
+    // 147 golfers, 803,831 B in all).
+    std::string json = slurp("fixtures/golf_competitor_rsm_raw.json");
+    measure("golf_competitor", [&] {
+      JsonDocument filter(espn::detail::json_allocator());
+      golf::fill_golf_competitor_filter(filter.to<JsonObject>());
+      JsonDocument doc(espn::detail::json_allocator());
+      if (deserializeJson(doc, json, DeserializationOption::Filter(filter)))
+        return false;
+      golf::GolfCompetitor g;
+      return golf::parse_golf_competitor(doc.as<JsonObjectConst>(), g) && g.thru == 18;
     });
   }
   {

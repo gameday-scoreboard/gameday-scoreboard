@@ -3,6 +3,7 @@
 #include "espn_parse.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "racing.h"
 #include "weather.h"
 
 #include <atomic>
@@ -155,7 +156,7 @@ std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch,
   return url;
 }
 
-std::string scan_url(League league, int64_t now_epoch, bool top25) {
+std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t group) {
   std::string url = site_base(league) + "/scoreboard";
   int y, m, d;
   civil_from_epoch(now_epoch - scan_day_shift(league), y, m, d);
@@ -163,7 +164,8 @@ std::string scan_url(League league, int64_t now_epoch, bool top25) {
   // 80 is every FBS game. College basketball without a group lists only the
   // ranked teams' games (17 of 132 on 2/14/2026); 50 is all of Division I.
   if (league == League::NCAA)
-    snprintf(buf, sizeof(buf), "?groups=80&limit=300&dates=%04d%02d%02d", y, m, d);
+    snprintf(buf, sizeof(buf), "?groups=%u&limit=300&dates=%04d%02d%02d", (unsigned) (group != 0 ? group : 80), y, m,
+             d);
   else if ((league == League::MCBB || league == League::WCBB) && !top25)
     snprintf(buf, sizeof(buf), "?groups=50&limit=300&dates=%04d%02d%02d", y, m, d);
   else
@@ -226,6 +228,7 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
 
@@ -249,6 +252,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.team_logo = team_logo_url((League) p.league, p.away_id, p.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) p.league, p.home_id, p.home_abbr.c_str());
   g.sport = league_sport((League) p.league);
+  g.game_name = p.round;  // as final_snapshot's
   return g;
 }
 
@@ -303,6 +307,10 @@ bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radiu
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
+bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
+bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
+bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
+bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
 
 uint32_t parse_color(const std::string &hex) {
   if (hex.size() != 6)

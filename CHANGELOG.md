@@ -37,11 +37,13 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Men's college hockey joins the panel, and the device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
 
 ### ✨ New
 
+- 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 - 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
+- 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 
 ### 🐛 Fixes
 
