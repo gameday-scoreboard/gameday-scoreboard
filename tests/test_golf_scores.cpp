@@ -1,0 +1,226 @@
+// Host tests for golf_scores.h on golfers cut from recorded ESPN golf
+// scoreboards (tests/fixtures/golf_competitors.json). Every expected value
+// below was typed by hand from that document. Build with `make` in tests/.
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "ArduinoJson.h"
+#include "golf_scores.h"
+
+using namespace espn::golf;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+#define CHECK_EQ(a, b)                                                              \
+  do {                                                                              \
+    checks++;                                                                       \
+    long long va_ = (long long)(a), vb_ = (long long)(b);                           \
+    if (va_ != vb_) {                                                               \
+      failures++;                                                                   \
+      printf("FAIL %s:%d: %s == %s (%lld vs %lld)\n", __FILE__, __LINE__, #a, #b, va_, vb_); \
+    }                                                                               \
+  } while (0)
+
+static std::string read_file(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static void check_round(const GolfCompetitor &g, int round, const int (&want)[18], int line) {
+  for (int h = 0; h < 18; h++) {
+    checks++;
+    if (g.strokes[round - 1][h] != want[h]) {
+      failures++;
+      printf("FAIL line %d: round %d hole %d: %d, want %d\n", line, round, h + 1, g.strokes[round - 1][h], want[h]);
+    }
+  }
+}
+
+static const std::string &doc() {
+  static const std::string d = read_file("fixtures/golf_competitors.json");
+  return d;
+}
+
+static GolfCompetitor find(const char *id, bool *found = nullptr) {
+  GolfCompetitor g;
+  bool ok = parse_golf_competitor(doc().data(), doc().size(), id, g);
+  if (found) *found = ok;
+  return g;
+}
+
+// Marco Penge, winner of the 2026 RSM Classic: four rounds, round 1 from the
+// 10th tee. The document also has a round 5 ("-") and a period 402 entry.
+static void test_penge_final() {
+  bool ok = false;
+  GolfCompetitor g = find("4585549", &ok);
+  CHECK(ok);
+  CHECK(strcmp(g.id.data(), "4585549") == 0);
+  CHECK(strcmp(g.country.data(), "eng") == 0);
+  CHECK_EQ(g.round_to_par[0], -4);
+  CHECK_EQ(g.round_to_par[1], -5);
+  CHECK_EQ(g.round_to_par[2], -2);
+  CHECK_EQ(g.round_to_par[3], -5);
+  const int r1[18] = {4, 3, 3, 4, 4, 4, 2, 4, 4, 4, 3, 4, 4, 5, 4, 3, 5, 4};
+  const int r2[18] = {3, 3, 3, 4, 3, 3, 4, 4, 4, 4, 5, 3, 4, 4, 5, 4, 2, 3};
+  const int r3[18] = {4, 4, 3, 4, 4, 3, 5, 4, 4, 5, 3, 3, 4, 4, 4, 4, 3, 3};
+  const int r4[18] = {4, 4, 3, 4, 4, 4, 4, 3, 4, 4, 3, 3, 4, 3, 4, 4, 3, 3};
+  check_round(g, 1, r1, __LINE__);
+  check_round(g, 2, r2, __LINE__);
+  check_round(g, 3, r3, __LINE__);
+  check_round(g, 4, r4, __LINE__);
+  CHECK_EQ(g.current_round, 4);
+  CHECK_EQ(g.thru, 18);
+}
+
+// Ben James, 2026 World Wide Technology Championship, round 2 in progress
+// from the 10th tee: holes 10 to 18 played, 1 to 9 not yet.
+static void test_tenth_tee_in_progress() {
+  bool ok = false;
+  GolfCompetitor g = find("5077389", &ok);
+  CHECK(ok);
+  CHECK(strcmp(g.country.data(), "usa") == 0);
+  CHECK_EQ(g.round_to_par[0], -7);
+  CHECK_EQ(g.round_to_par[1], -4);
+  CHECK_EQ(g.round_to_par[2], kNotPlayed);
+  CHECK_EQ(g.round_to_par[3], kNotPlayed);
+  const int r2[18] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 4, 4, 4, 4, 3, 3, 4};
+  check_round(g, 2, r2, __LINE__);
+  CHECK_EQ(g.current_round, 2);
+  CHECK_EQ(g.thru, 9);
+}
+
+// Beau Hossler, same event: round 2 from the 1st tee, even par through 13,
+// a 7 on the 6th.
+static void test_even_round_in_progress() {
+  GolfCompetitor g = find("6011");
+  CHECK_EQ(g.round_to_par[0], -6);
+  CHECK_EQ(g.round_to_par[1], 0);
+  const int r1[18] = {5, 3, 3, 4, 4, 4, 4, 4, 3, 4, 3, 4, 3, 4, 3, 3, 4, 4};
+  const int r2[18] = {4, 2, 4, 4, 4, 7, 4, 4, 3, 4, 3, 4, 4, 0, 0, 0, 0, 0};
+  check_round(g, 1, r1, __LINE__);
+  check_round(g, 2, r2, __LINE__);
+  CHECK_EQ(g.current_round, 2);
+  CHECK_EQ(g.thru, 13);
+}
+
+// Jeeno Thitikul, LPGA CME Group Tour Championship: ESPN sends each round's
+// to-par but no holes.
+static void test_rounds_without_holes() {
+  GolfCompetitor g = find("10982");
+  CHECK(strcmp(g.country.data(), "tha") == 0);
+  CHECK_EQ(g.round_to_par[0], -7);
+  CHECK_EQ(g.round_to_par[1], -5);
+  CHECK_EQ(g.round_to_par[2], -5);
+  CHECK_EQ(g.round_to_par[3], -7);
+  const int none[18] = {0};
+  for (int r = 1; r <= 4; r++) check_round(g, r, none, __LINE__);
+  CHECK_EQ(g.current_round, 0);
+  CHECK_EQ(g.thru, 0);
+}
+
+// Peter Lonard, DP World Australian Open before it starts: rounds with no
+// displayValue at all.
+static void test_scheduled() {
+  bool ok = false;
+  GolfCompetitor g = find("277", &ok);
+  CHECK(ok);
+  CHECK(strcmp(g.country.data(), "aus") == 0);
+  for (int r = 0; r < 4; r++) CHECK_EQ(g.round_to_par[r], kNotPlayed);
+  CHECK_EQ(g.thru, 0);
+}
+
+// An edited copy of Penge with `linescores: []`, as LPGA and DP World send.
+static void test_empty_linescores() {
+  bool ok = false;
+  GolfCompetitor g = find("900001", &ok);
+  CHECK(ok);
+  CHECK(strcmp(g.country.data(), "eng") == 0);
+  for (int r = 0; r < 4; r++) CHECK_EQ(g.round_to_par[r], kNotPlayed);
+  const int none[18] = {0};
+  for (int r = 1; r <= 4; r++) check_round(g, r, none, __LINE__);
+  CHECK_EQ(g.current_round, 0);
+  CHECK_EQ(g.thru, 0);
+}
+
+// An edited copy of Penge with no athlete.flag: the scores still parse.
+static void test_missing_flag() {
+  bool ok = false;
+  GolfCompetitor g = find("900002", &ok);
+  CHECK(ok);
+  CHECK_EQ(g.country[0], '\0');
+  CHECK_EQ(g.round_to_par[3], -5);
+  CHECK_EQ(g.strokes[0][6], 2);  // round 1, hole 7
+  CHECK_EQ(g.thru, 18);
+}
+
+static void test_not_found_and_bad_input() {
+  bool ok = true;
+  GolfCompetitor g = find("123", &ok);
+  CHECK(!ok);
+  CHECK_EQ(g.id[0], '\0');
+  GolfCompetitor h;
+  const char cut[] = "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"1\",\"linescores\":[{\"period\":1,";
+  CHECK(!parse_golf_competitor(cut, sizeof(cut) - 1, "1", h));
+  CHECK(!parse_golf_competitor(nullptr, 0, "1", h));
+  const char empty[] = "{}";
+  CHECK(!parse_golf_competitor(empty, 2, "1", h));
+}
+
+// Values ESPN could send that a round can't hold.
+static void test_to_par_text() {
+  using espn::golf::detail::to_par_value;
+  CHECK_EQ(to_par_value("E"), 0);
+  CHECK_EQ(to_par_value("-"), kNotPlayed);
+  CHECK_EQ(to_par_value(""), kNotPlayed);
+  CHECK_EQ(to_par_value(nullptr), kNotPlayed);
+  CHECK_EQ(to_par_value("+12"), 12);
+  CHECK_EQ(to_par_value("-13"), -13);
+  CHECK_EQ(to_par_value("WD"), kNotPlayed);
+  CHECK_EQ(to_par_value("-4x"), kNotPlayed);
+  CHECK_EQ(to_par_value("+500"), kNotPlayed);
+}
+
+static void test_country_text() {
+  std::array<char, 4> c;
+  espn::golf::detail::country_from_flag("https://a.espncdn.com/i/teamlogos/countries/500/usa.png", c);
+  CHECK(strcmp(c.data(), "usa") == 0);
+  espn::golf::detail::country_from_flag("https://a.espncdn.com/x/toolong.png", c);
+  CHECK_EQ(c[0], '\0');
+  espn::golf::detail::country_from_flag("https://a.espncdn.com/x/", c);
+  CHECK_EQ(c[0], '\0');
+  espn::golf::detail::country_from_flag(nullptr, c);
+  CHECK_EQ(c[0], '\0');
+}
+
+int main() {
+  if (doc().empty()) {
+    printf("FAIL: fixtures/golf_competitors.json not found (run from tests/)\n");
+    return 1;
+  }
+  test_penge_final();
+  test_tenth_tee_in_progress();
+  test_even_round_in_progress();
+  test_rounds_without_holes();
+  test_scheduled();
+  test_empty_linescores();
+  test_missing_flag();
+  test_not_found_and_bad_input();
+  test_to_par_text();
+  test_country_text();
+  printf("test_golf_scores: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}
