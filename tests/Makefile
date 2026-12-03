@@ -103,7 +103,8 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_ONLY) build/miniz.o -o $@ $(LDFLAGS)
 
-# The golf leaderboard's race: its layout, country flags and painted frame
+# The golf leaderboard made big: the race layout, the 23 s loop, country
+# flags and the painted race, climb chart and movers
 # (golf_race.h, golf_flags.h, golf_race_draw.h). Header-only, no parser.
 build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../components/gameday/golf_flags.h ../components/gameday/golf_race_draw.h
 	@mkdir -p build

@@ -189,4 +189,32 @@ inline float climb_y(int place) {
   return y < 62.0f ? y : 62.0f;
 }
 
+// The climb chart's four columns (after rounds 1, 2, 3 and now).
+inline std::array<int16_t, 4> climb_cols(int width) {
+  if (width >= 128) return {6, 26, 46, 66};
+  return {2, 12, 22, 32};
+}
+
+// The three parts take turns on a 23 s loop: the race for 8.5 s, how they
+// got here until 16 s, the movers until 23 s.
+enum class BoardPart : uint8_t { kRace, kClimb, kMovers };
+constexpr float kRaceEnd = 8.5f;
+constexpr float kClimbEnd = 16.0f;
+constexpr float kBoardLoop = 23.0f;
+
+struct PartTime {
+  BoardPart part;
+  float t;  // seconds since this part appeared
+};
+
+// Which part shows at t seconds since the page appeared, and for how long
+// it has shown. Past 23 s the loop starts again; a negative or NaN t is 0.
+inline PartTime board_part(float t) {
+  if (!(t > 0.0f)) t = 0.0f;
+  t = std::fmod(t, kBoardLoop);
+  if (t < kRaceEnd) return PartTime{BoardPart::kRace, t};
+  if (t < kClimbEnd) return PartTime{BoardPart::kClimb, t - kRaceEnd};
+  return PartTime{BoardPart::kMovers, t - kClimbEnd};
+}
+
 }  // namespace golf
