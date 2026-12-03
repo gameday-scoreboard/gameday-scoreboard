@@ -345,6 +345,37 @@ static void test_field_places() {
   CHECK_EQ(total_after(g, 5), kNoTotal);
   check_place(field, g, 5, 0, false, __LINE__);
 
+  // Two tournaments on one scoreboard: the field takes only the drawn one.
+  // The second event is a copy of the RSM with every round 1 at -9; added
+  // to the same field it would put Penge 148th after round 1.
+  {
+    JsonDocument two;
+    deserializeJson(two, json);
+    JsonObject copy = two["events"].add<JsonObject>();
+    copy.set(two["events"][0].as<JsonObjectConst>());
+    copy["id"] = "1";
+    JsonArray golfers = copy["competitions"][0]["competitors"];
+    for (JsonObject c : golfers) {
+      JsonArray rounds = c["linescores"];
+      for (JsonObject r : rounds)
+        if (r["period"] == 1) r["displayValue"] = "-9";
+    }
+    std::string both;
+    serializeJson(two, both);
+    static GolfField one;
+    one.clear();
+    CHECK(golf_test::each_golfer(both.data(), both.size(), [](const GolfCompetitor &x) { return one.add(x); }, 0));
+    one.finish();
+    CHECK_EQ(one.size(), 147);
+    CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+    check_place(one, g, 1, 17, true, __LINE__);
+    one.clear();
+    CHECK(golf_test::each_golfer(both.data(), both.size(), [](const GolfCompetitor &x) { return one.add(x); }));
+    one.finish();
+    CHECK_EQ(one.size(), GolfField::kFieldMax);  // mixing both: 294 golfers, past the table
+    CHECK(!one.complete());
+  }
+
   // A read that broke off after 40 golfers never calls finish(): no places
   // from a part of the field (Penge is 1st of those 40 after round 1).
   static GolfField part;
