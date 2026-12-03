@@ -66,11 +66,24 @@ script:
           lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
           if (buf == nullptr || buf->data == nullptr)
             return;
-          // The frame in PSRAM, made once: its texts are 24 lines of 26 bytes.
-          static ::espn::F1Frame *frame = nullptr;
-          if (frame == nullptr)
-            frame = new (::espn::psram_alloc(sizeof(::espn::F1Frame))) ::espn::F1Frame();
-          ::espn::F1Frame &f = *frame;
+          // What each label shows now, so only what changed is set again
+          struct Was {
+            int16_t x, y;
+            uint8_t font;
+            uint32_t rgb;
+            bool shown;
+          };
+          // The frame and the labels' last state in PSRAM, made once (static
+          // internal RAM has no room for 1 KB of it).
+          struct Keep {
+            ::espn::F1Frame frame;
+            Was was[::espn::kF1Texts];
+          };
+          static Keep *keep = nullptr;
+          if (keep == nullptr)
+            keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
+          ::espn::F1Frame &f = keep->frame;
+          Was *const was = keep->was;
           f.px = (uint16_t *) buf->data;
           f.stride = (int) (buf->header.stride / 2);
           f.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
@@ -87,13 +100,6 @@ script:
               id(gd_f1_t18), id(gd_f1_t19), id(gd_f1_t20), id(gd_f1_t21), id(gd_f1_t22), id(gd_f1_t23)};
           const lv_font_t *fonts[] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                       id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font()};
-          struct Was {
-            int16_t x, y;
-            uint8_t font;
-            uint32_t rgb;
-            bool shown;
-          };
-          static Was was[::espn::kF1Texts] = {};
           for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
             lv_obj_t *l = labels[i];
             Was &w = was[i];
