@@ -375,6 +375,7 @@ static void test_replay() {
   f1_begin(r, 401839142, F1Kind::RACE);
   size_t k = 0;
   int lights = 0, finish = 0, overtakes = 0, gap_bad = 0, rounds = 0;
+  uint32_t last_ok_ms = 0;
   uint32_t podium[3]{};
   int follow_idx = -1;
   const uint8_t scenes = kF1AllScenes;
@@ -405,12 +406,13 @@ static void test_replay() {
     F1Status st;
     StrSource ss(status_doc);
     CHECK(parse_f1_status_from(ss, st));
-    f1_apply_status(r, st, now_ms);
     F1Order o;
     StrSource so(order_doc);
     CHECK(parse_f1_order_from(so, o));
     const uint32_t follow = 5579;  // NOR
-    f1_apply_order(r, o, &w, now_ms, follow);
+    // The panel's path: rounds 10 s apart never leave a moment out
+    CHECK_EQ((int) f1_apply_round(r, st, o, &w, now_ms, last_ok_ms, follow), 0);
+    last_ok_ms = now_ms;
     follow_idx = f1_index_of(r, "NOR");
     uint32_t ids[kF1StatReads];
     const uint8_t n = f1_pick_reads(r, scenes, follow_idx, now_ms, ids, kF1StatReads);
@@ -730,6 +732,43 @@ static void test_overtake_rules() {
   f1_begin(r, 9, F1Kind::RACE);
   CHECK_EQ((int) r.n, 0);
   CHECK_EQ((int) r.nm, 0);
+
+  // A round after a gap tells nothing that already happened. Picked at lap
+  // 34 (or a restart then): no lights out.
+  for (uint8_t i = 0; i < 8; i++)
+    o.e[i].order = i + 1;
+  F1Race late;
+  f1_begin(late, 10, F1Kind::RACE);
+  st.state = F1State::IN;
+  st.lap = 34;
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 500000, 0), 1);
+  CHECK_EQ((int) late.nm, 0);
+  CHECK_EQ((int) late.lap, 34);
+  CHECK_EQ((int) late.n, 8);
+  // The next round, 10 s on, tells a pass
+  std::swap(o.e[0].order, o.e[1].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 510000, 500000), 0);
+  CHECK_EQ((int) late.nm, 1);
+  f1_pop_moment(late);
+  // Back after half an hour on another page: the passes meanwhile aren't told
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000, 510000), 1);
+  CHECK_EQ((int) late.nm, 0);
+  // Just inside kF1StaleMs is still the same watch
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000 + kF1StaleMs, 2310000), 0);
+  CHECK_EQ((int) late.nm, 1);
+  // On before the start, the page sees the lights go out
+  F1Race early;
+  f1_begin(early, 11, F1Kind::RACE);
+  st.state = F1State::PRE;
+  st.lap = 0;
+  CHECK_EQ((int) f1_apply_round(early, st, o, &w, 1000, 0), 0);
+  st.state = F1State::IN;
+  st.lap = 1;
+  CHECK_EQ((int) f1_apply_round(early, st, o, &w, 11000, 1000), 0);
+  CHECK_EQ((int) early.nm, 1);
+  CHECK(early.moment[0].kind == F1MomentKind::LIGHTS);
 }
 
 static void test_schedule() {

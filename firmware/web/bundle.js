@@ -414,7 +414,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
           <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
           <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
           <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
-          <div class="ctl"><label>Your driver<small>Your driver's place, gap and the cars either side.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
           <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
           <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
