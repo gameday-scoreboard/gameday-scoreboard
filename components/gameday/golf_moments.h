@@ -380,14 +380,22 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
     for (int j = 0; j < state.top_count && j < kMaxTop; j++) was |= state.top[j] == top_ids[k];
     top_changed = !was;
   }
+  // The lead changes about 20 times in rounds 1 and 2 (the RSM: 19 and 10),
+  // too often for a film each, so only rounds 3 and 4 fire, unless a
+  // followed golfer is in the new top.
+  bool followed_on_top = false;
+  for (int k = 0; k < top.top_count && k < kMaxTop; k++) {
+    followed_on_top |= detail::is_followed(read, read.field[top.top[k]]);
+  }
+  const bool leader_film = fire && (read.round >= 3 || followed_on_top);
   if (top_changed && top.top_count == 1 && top_ids[0] != state.last_sole_leader) {
     GolfMoment m = top;
     m.kind = GolfMomentKind::kNewLeader;
-    if (fire) detail::add(out, m);
+    if (leader_film) detail::add(out, m);
   } else if (top_changed && top.top_count >= 2 && top.top_count <= kMaxTop) {
     GolfMoment m = top;
     m.kind = GolfMomentKind::kNewLeader;
-    if (fire) detail::add(out, m);
+    if (leader_film) detail::add(out, m);
   }
   if (top.top_count == 1) state.last_sole_leader = top_ids[0];
   state.top = top_ids;

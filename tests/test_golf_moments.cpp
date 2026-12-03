@@ -211,7 +211,7 @@ struct Replay {
 
 static const char *const kFollowed[] = {kKoepka, kValimaki};
 
-static Replay replay(const Rsm &t, bool holes) {
+static Replay replay(const Rsm &t, bool holes, bool follow = true) {
   Replay out;
   std::vector<GolfCompetitor> cur(t.field.size());
   for (size_t i = 0; i < t.field.size(); i++) strncpy(cur[i].id.data(), t.field[i].id.c_str(), 11);
@@ -238,8 +238,8 @@ static Replay replay(const Rsm &t, bool holes) {
     if (e.round >= 3 || (e.round == 2 && read.round_complete)) read.cut = static_cast<int8_t>(t.cut);
     if (e.round == 2 && read.round_complete) out.cut_read = out.reads;
     read.course = &t.course;
-    read.followed = kFollowed;
-    read.followed_count = 2;
+    read.followed = follow ? kFollowed : nullptr;
+    read.followed_count = follow ? 2 : 0;
     send(read);
   }
   // After 72 holes the status says playoff, and then names the winner.
@@ -296,6 +296,27 @@ static void test_rsm_replay(const Rsm &t) {
   }
   printf("RSM replay: %u moments; new leader by round %d, %d, %d, %d\n", (unsigned)r.fired.size(), per_round[0],
          per_round[1], per_round[2], per_round[3]);
+  // New leaders fire in rounds 3 and 4 (the RSM changed leader 12 and 8
+  // times), and in rounds 1 and 2 only with a followed golfer in the new
+  // top. With nobody followed, rounds 1 and 2 (19 and 10 changes) fire none.
+  CHECK_EQ(per_round[2], 12);
+  CHECK_EQ(per_round[3], 8);
+  for (const Fired &f : of_kind(r, GolfMomentKind::kNewLeader)) {
+    if (f.round >= 3) continue;
+    CHECK(names(t, f.m, kKoepka) || names(t, f.m, kValimaki));
+  }
+  {
+    Replay quiet = replay(t, true, false);
+    int by_round[4] = {0, 0, 0, 0};
+    for (const Fired &f : of_kind(quiet, GolfMomentKind::kNewLeader)) {
+      if (f.round >= 1 && f.round <= 4) by_round[f.round - 1]++;
+    }
+    CHECK_EQ(by_round[0], 0);
+    CHECK_EQ(by_round[1], 0);
+    CHECK_EQ(by_round[2], 12);
+    CHECK_EQ(by_round[3], 8);
+    CHECK_EQ(quiet.resent_fired, 0);
+  }
 
   // No ace that week.
   CHECK_EQ(of_kind(r, GolfMomentKind::kHoleInOne).size(), 0);
