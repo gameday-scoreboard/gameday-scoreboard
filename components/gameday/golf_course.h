@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// The course table and the cut from an ESPN golf leaderboard document
+// (site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>).
+// Header only, host tested in tests/test_golf_leaderboard.cpp.
+//
+// What ESPN sends under events[0]:
+//   courses[]            one per course played that week; two on a
+//                        two-course week (the RSM Classic), `host: true` on
+//                        the main one
+//     id, name           "10586", "Sea Island Golf Club (Seaside Course)"
+//     shotsToPar         the course's par, 70
+//     totalYards         7157
+//     holes[]            number 1 to 18, shotsToPar (the hole's par) and
+//                        totalYards
+//   tournament
+//     cutRound           the round after which the cut is made; 0 for an
+//                        event with no cut (the Hero World Challenge)
+//     cutScore           the cut line to par, -2
+//     cutCount           golfers who made it; 0 until the cut is made
+// The leaderboard does not say which course each golfer's round was on;
+// that is `rounds[].courseId` in the player summary, which matches a
+// course's `id` here (course_by_id).
+//
+// Yards are not always right: Kingston Heath (the 2026 Australian Open)
+// lists hole 15 as a par 3 of 492 yards. A hole whose yards don't fit its
+// par is flagged, and display_yards() gives the typical yards for its par
+// instead.
+#pragma once
+
+#include <ArduinoJson.h>
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+
+#include "espn_parse.h"
+
+namespace espn {
+namespace golf {
+
+constexpr int kMaxCourses = 2;
+constexpr int kCourseHoles = 18;
+
+struct GolfHole {
+  uint8_t par = 0;              // 3 to 5; 0 when ESPN sent none or another value
+  uint16_t yards = 0;           // as ESPN sent it; 0 when it sent none
+  bool yards_suspect = false;   // yards missing or out of line for the par
+};
+
+// Fixed size, no heap.
+struct GolfCourse {
+  std::array<char, 12> id{};     // "10586"
+  std::array<char, 48> name{};   // cut at a whole UTF-8 character
+  uint8_t par = 0;               // the course's par, 70
+  uint16_t yards = 0;            // 7157
+  bool host = false;
+  uint8_t holes = 0;             // holes with a par, up to 18
+  std::array<GolfHole, kCourseHoles> hole{};  // hole[n - 1] is hole n
+};
+
+struct GolfCut {
+  uint8_t round = 0;    // cutRound; 0 = this event has no cut
+  uint16_t count = 0;   // cutCount; 0 = not made yet
+  int8_t score = 0;     // cutScore to par; read it only when made()
+  bool made() const { return count > 0; }
+};
+
+struct GolfTournament {
+  std::array<GolfCourse, kMaxCourses> courses{};
+  uint8_t n_courses = 0;   // courses kept, up to kMaxCourses
+  GolfCut cut;
+};
+
+// False when the yards can't be right for the par: a par 3 over 300, a par
+// 4 under 250 or over 520, a par 5 under 440, or no yards at all. The 8
+// courses recorded in 2026 (144 holes, majors included) flag only
+// Kingston Heath's 15th; the longest par 4 among them is 520 yards
+// (Augusta's 11th).
+inline bool yards_fit_par(uint8_t par, uint16_t yards) {
+  if (yards == 0) return false;
+  switch (par) {
+    case 3:
+      return yards <= 300;
+    case 4:
+      return yards >= 250 && yards <= 520;
+    case 5:
+      return yards >= 440;
+    default:
+      return false;
+  }
+}
+
+// The yards a drawn hole uses when ESPN's don't fit: the average for that
+// par over the 8 recorded courses (189, 428 and 570), rounded to 10.
+inline uint16_t typical_yards(uint8_t par) {
+  switch (par) {
+    case 3:
+      return 190;
+    case 4:
+      return 430;
+    case 5:
+      return 570;
+    default:
+      return 0;
+  }
+}
+
+inline uint16_t display_yards(const GolfHole &h) { return h.yards_suspect ? typical_yards(h.par) : h.yards; }
+
+inline const GolfCourse *course_by_id(const GolfTournament &t, const char *id) {
+  if (id == nullptr || id[0] == '\0') return nullptr;
+  for (int i = 0; i < t.n_courses; i++) {
+    if (strcmp(t.courses[i].id.data(), id) == 0) return &t.courses[i];
+  }
+  return nullptr;
+}
+
+namespace detail {
+
+// Copies `s` into `out`, cut short at a whole UTF-8 character.
+template<size_t N> inline void copy_text(const char *s, std::array<char, N> &out) {
+  out.fill('\0');
+  if (s == nullptr) return;
+  size_t len = strlen(s);
+  if (len > N - 1) {
+    len = N - 1;
+    // Back off over continuation bytes, then the lead byte they belong to.
+    while (len > 0 && (static_cast<unsigned char>(s[len]) & 0xC0) == 0x80) len--;
+  }
+  memcpy(out.data(), s, len);
+}
+
+inline void parse_course(JsonObjectConst c, GolfCourse &out) {
+  out = GolfCourse{};
+  copy_text(c["id"].as<const char *>(), out.id);
+  copy_text(c["name"].as<const char *>(), out.name);
+  int par = c["shotsToPar"] | 0;
+  int yards = c["totalYards"] | 0;
+  out.par = (par > 0 && par < 100) ? static_cast<uint8_t>(par) : 0;
+  out.yards = (yards > 0 && yards < 20000) ? static_cast<uint16_t>(yards) : 0;
+  out.host = c["host"] | false;
+  for (JsonObjectConst h : c["holes"].as<JsonArrayConst>()) {
+    int n = h["number"] | 0;
+    if (n < 1 || n > kCourseHoles) continue;
+    GolfHole &hole = out.hole[n - 1];
+    int hp = h["shotsToPar"] | 0;
+    int hy = h["totalYards"] | 0;
+    if (hole.par == 0 && hp >= 3 && hp <= 5) out.holes++;
+    hole.par = (hp >= 3 && hp <= 5) ? static_cast<uint8_t>(hp) : 0;
+    hole.yards = (hy > 0 && hy < 2000) ? static_cast<uint16_t>(hy) : 0;
+    hole.yards_suspect = !yards_fit_par(hole.par, hole.yards);
+  }
+}
+
+}  // namespace detail
+
+// Fills `out` from events[0] of a leaderboard document. Keeps the first two
+// courses in ESPN's order; a host course listed later takes the second
+// place. A missing courses block leaves n_courses at 0.
+inline void parse_golf_tournament(JsonObjectConst event, GolfTournament &out) {
+  out = GolfTournament{};
+  for (JsonObjectConst c : event["courses"].as<JsonArrayConst>()) {
+    bool host = c["host"] | false;
+    if (out.n_courses < kMaxCourses) {
+      detail::parse_course(c, out.courses[out.n_courses++]);
+    } else if (host && !out.courses[0].host && !out.courses[kMaxCourses - 1].host) {
+      detail::parse_course(c, out.courses[kMaxCourses - 1]);
+    }
+  }
+  JsonObjectConst t = event["tournament"];
+  int round = t["cutRound"] | 0;
+  int count = t["cutCount"] | 0;
+  int score = t["cutScore"] | 0;
+  out.cut.round = (round > 0 && round <= 4) ? static_cast<uint8_t>(round) : 0;
+  bool score_ok = score >= -60 && score <= 60;
+  out.cut.count = (count > 0 && count <= 999 && score_ok) ? static_cast<uint16_t>(count) : 0;
+  out.cut.score = (out.cut.count > 0) ? static_cast<int8_t>(score) : 0;
+}
+
+// The whole leaderboard document. The filter keeps only the courses and the
+// cut, so the golfers (about 275 KB for a 147-golfer field) cost nothing.
+// False when the document doesn't parse or has no event.
+inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &out) {
+  out = GolfTournament{};
+  if (json == nullptr) return false;
+  JsonDocument filter(espn::detail::json_allocator());
+  JsonObject fe = filter["events"][0].to<JsonObject>();
+  JsonObject fc = fe["courses"][0].to<JsonObject>();
+  fc["id"] = true;
+  fc["name"] = true;
+  fc["shotsToPar"] = true;
+  fc["totalYards"] = true;
+  fc["host"] = true;
+  JsonObject fh = fc["holes"][0].to<JsonObject>();
+  fh["number"] = true;
+  fh["shotsToPar"] = true;
+  fh["totalYards"] = true;
+  fe["tournament"]["cutRound"] = true;
+  fe["tournament"]["cutScore"] = true;
+  fe["tournament"]["cutCount"] = true;
+
+  JsonDocument doc(espn::detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(20));
+  if (err) return false;
+  JsonObjectConst event = doc["events"][0];
+  if (event.isNull()) return false;
+  parse_golf_tournament(event, out);
+  return true;
+}
+
+}  // namespace golf
+}  // namespace espn

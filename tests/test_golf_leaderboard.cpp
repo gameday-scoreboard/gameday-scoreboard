@@ -1,0 +1,456 @@
+// Host tests for golf_course.h and golf_status.h on golfers and courses cut
+// from recorded ESPN golf leaderboard documents (tests/fixtures/golf_lb_*.json,
+// see tests/fixtures/README.md). Every expected value below was typed by hand
+// from those documents; tee times in UTC seconds were worked out with
+// `date -u -d 2026-11-22T13:26:00Z +%s`. Build with `make` in tests/.
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "ArduinoJson.h"
+#include "golf_course.h"
+#include "golf_status.h"
+
+using namespace espn::golf;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+#define CHECK_EQ(a, b)                                                              \
+  do {                                                                              \
+    checks++;                                                                       \
+    long long va_ = (long long)(a), vb_ = (long long)(b);                           \
+    if (va_ != vb_) {                                                               \
+      failures++;                                                                   \
+      printf("FAIL %s:%d: %s == %s (%lld vs %lld)\n", __FILE__, __LINE__, #a, #b, va_, vb_); \
+    }                                                                               \
+  } while (0)
+
+static std::string read_file(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static const std::string &rsm() {
+  static const std::string d = read_file("fixtures/golf_lb_rsm.json");
+  return d;
+}
+static const std::string &masters() {
+  static const std::string d = read_file("fixtures/golf_lb_masters.json");
+  return d;
+}
+static const std::string &aus() {
+  static const std::string d = read_file("fixtures/golf_lb_aus.json");
+  return d;
+}
+
+static GolfTournament tournament(const std::string &doc, bool *ok = nullptr) {
+  GolfTournament t;
+  bool r = parse_golf_tournament(doc.data(), doc.size(), t);
+  if (ok) *ok = r;
+  return t;
+}
+
+static GolfStatus status(const std::string &doc, const char *id, bool *ok = nullptr) {
+  GolfStatus s;
+  bool r = parse_golf_status(doc.data(), doc.size(), id, s);
+  if (ok) *ok = r;
+  return s;
+}
+
+// ---- courses and the cut -----------------------------------------------------
+
+// The RSM Classic, two courses: Seaside (host, par 70) and Plantation (par 72).
+static void test_rsm_courses() {
+  bool ok = false;
+  GolfTournament t = tournament(rsm(), &ok);
+  CHECK(ok);
+  CHECK_EQ(t.n_courses, 2);
+  const GolfCourse &sea = t.courses[0];
+  CHECK(strcmp(sea.id.data(), "10586") == 0);
+  CHECK(strcmp(sea.name.data(), "Sea Island Golf Club (Seaside Course)") == 0);
+  CHECK_EQ(sea.par, 70);
+  CHECK_EQ(sea.yards, 7157);
+  CHECK(sea.host);
+  CHECK_EQ(sea.holes, 18);
+  // Holes 1 to 4: par 4 432, par 4 396, par 3 214, par 4 429.
+  CHECK_EQ(sea.hole[0].par, 4);
+  CHECK_EQ(sea.hole[0].yards, 432);
+  CHECK_EQ(sea.hole[1].par, 4);
+  CHECK_EQ(sea.hole[1].yards, 396);
+  CHECK_EQ(sea.hole[2].par, 3);
+  CHECK_EQ(sea.hole[2].yards, 214);
+  CHECK_EQ(sea.hole[3].par, 4);
+  CHECK_EQ(sea.hole[3].yards, 429);
+  // Hole 7 is the par 5 of 581, hole 18 a par 4 of 470.
+  CHECK_EQ(sea.hole[6].par, 5);
+  CHECK_EQ(sea.hole[6].yards, 581);
+  CHECK_EQ(sea.hole[17].par, 4);
+  CHECK_EQ(sea.hole[17].yards, 470);
+  int sum = 0;
+  for (const GolfHole &h : sea.hole) {
+    sum += h.par;
+    CHECK(!h.yards_suspect);
+  }
+  CHECK_EQ(sum, 70);
+
+  const GolfCourse &plant = t.courses[1];
+  CHECK(strcmp(plant.id.data(), "10694") == 0);
+  CHECK(strcmp(plant.name.data(), "Sea Island Golf Club (Plantation Course)") == 0);
+  CHECK_EQ(plant.par, 72);
+  CHECK_EQ(plant.yards, 7060);
+  CHECK(!plant.host);
+  CHECK_EQ(plant.hole[0].par, 4);
+  CHECK_EQ(plant.hole[0].yards, 373);
+  CHECK_EQ(plant.hole[3].par, 5);
+  CHECK_EQ(plant.hole[3].yards, 623);
+
+  // A round's courseId from the player summary (Penge's round 1 was 10694).
+  CHECK(course_by_id(t, "10694") == &t.courses[1]);
+  CHECK(course_by_id(t, "10586") == &t.courses[0]);
+  CHECK(course_by_id(t, "21") == nullptr);
+  CHECK(course_by_id(t, "") == nullptr);
+  CHECK(course_by_id(t, nullptr) == nullptr);
+}
+
+static void test_rsm_cut() {
+  GolfTournament t = tournament(rsm());
+  CHECK(t.cut.made());
+  CHECK_EQ(t.cut.round, 2);
+  CHECK_EQ(t.cut.score, -2);
+  CHECK_EQ(t.cut.count, 66);
+}
+
+// The Masters: one course, Augusta National, par 72, cut +4 with 50 through.
+static void test_masters_course() {
+  GolfTournament t = tournament(masters());
+  CHECK_EQ(t.n_courses, 1);
+  const GolfCourse &c = t.courses[0];
+  CHECK(strcmp(c.id.data(), "21") == 0);
+  CHECK(strcmp(c.name.data(), "Augusta National Golf Club") == 0);
+  CHECK_EQ(c.par, 72);
+  CHECK_EQ(c.holes, 18);
+  CHECK_EQ(c.hole[0].par, 4);
+  CHECK_EQ(c.hole[0].yards, 445);
+  CHECK_EQ(c.hole[1].par, 5);
+  CHECK_EQ(c.hole[1].yards, 585);
+  // The 11th, a par 4 of 520: the longest par 4 recorded, not flagged.
+  CHECK_EQ(c.hole[10].par, 4);
+  CHECK_EQ(c.hole[10].yards, 520);
+  CHECK(!c.hole[10].yards_suspect);
+  CHECK_EQ(display_yards(c.hole[10]), 520);
+  // The 12th, a par 3 of 155.
+  CHECK_EQ(c.hole[11].par, 3);
+  CHECK_EQ(c.hole[11].yards, 155);
+  CHECK(t.cut.made());
+  CHECK_EQ(t.cut.score, 4);
+  CHECK_EQ(t.cut.count, 50);
+}
+
+// The Australian Open before round 1: Kingston Heath's 15th says par 3,
+// 492 yards. The cut round is set (2) but no cut is made yet.
+static void test_bad_yards_flagged() {
+  GolfTournament t = tournament(aus());
+  CHECK_EQ(t.n_courses, 1);
+  const GolfCourse &c = t.courses[0];
+  CHECK(strcmp(c.name.data(), "Kingston Heath GC") == 0);
+  CHECK_EQ(c.par, 71);
+  CHECK_EQ(c.hole[14].par, 3);
+  CHECK_EQ(c.hole[14].yards, 492);
+  CHECK(c.hole[14].yards_suspect);
+  CHECK_EQ(display_yards(c.hole[14]), 190);
+  // The 4th, a par 4 of 294, and the 14th, a par 5 of 488: short, not flagged.
+  CHECK_EQ(c.hole[3].yards, 294);
+  CHECK(!c.hole[3].yards_suspect);
+  CHECK_EQ(c.hole[13].par, 5);
+  CHECK_EQ(c.hole[13].yards, 488);
+  CHECK(!c.hole[13].yards_suspect);
+  int flagged = 0;
+  for (const GolfHole &h : c.hole) flagged += h.yards_suspect;
+  CHECK_EQ(flagged, 1);
+  CHECK(!t.cut.made());
+  CHECK_EQ(t.cut.round, 2);
+  CHECK_EQ(t.cut.score, 0);
+}
+
+static void test_yards_rule() {
+  CHECK(yards_fit_par(3, 300));
+  CHECK(!yards_fit_par(3, 301));
+  CHECK(yards_fit_par(4, 250));
+  CHECK(!yards_fit_par(4, 249));
+  CHECK(yards_fit_par(4, 520));
+  CHECK(!yards_fit_par(4, 521));
+  CHECK(yards_fit_par(5, 440));
+  CHECK(!yards_fit_par(5, 439));
+  CHECK(yards_fit_par(5, 700));
+  CHECK(!yards_fit_par(4, 0));
+  CHECK(!yards_fit_par(0, 400));
+  CHECK(!yards_fit_par(6, 650));
+  CHECK_EQ(typical_yards(3), 190);
+  CHECK_EQ(typical_yards(4), 430);
+  CHECK_EQ(typical_yards(5), 570);
+  CHECK_EQ(typical_yards(0), 0);
+}
+
+// Edited documents: what ESPN could leave out or get wrong.
+static void test_course_edge_cases() {
+  // No courses block: the cut still reads, no courses.
+  const char no_courses[] =
+      "{\"events\":[{\"tournament\":{\"cutRound\":2,\"cutScore\":-2,\"cutCount\":66},"
+      "\"competitions\":[{\"competitors\":[]}]}]}";
+  GolfTournament t;
+  CHECK(parse_golf_tournament(no_courses, sizeof(no_courses) - 1, t));
+  CHECK_EQ(t.n_courses, 0);
+  CHECK_EQ(t.cut.score, -2);
+  CHECK_EQ(t.cut.count, 66);
+
+  // An empty courses list and no tournament.
+  const char empty[] = "{\"events\":[{\"courses\":[]}]}";
+  CHECK(parse_golf_tournament(empty, sizeof(empty) - 1, t));
+  CHECK_EQ(t.n_courses, 0);
+  CHECK(!t.cut.made());
+  CHECK_EQ(t.cut.round, 0);
+
+  // A hole with bad yards, one with none, one with a par of 7, one numbered
+  // 19, and a hole listed twice.
+  const char odd[] =
+      "{\"events\":[{\"courses\":[{\"id\":\"1\",\"name\":\"Test\",\"shotsToPar\":36,\"holes\":["
+      "{\"number\":1,\"shotsToPar\":4,\"totalYards\":180},"
+      "{\"number\":2,\"shotsToPar\":5},"
+      "{\"number\":3,\"shotsToPar\":7,\"totalYards\":700},"
+      "{\"number\":19,\"shotsToPar\":4,\"totalYards\":400},"
+      "{\"number\":4,\"shotsToPar\":3,\"totalYards\":\"long\"},"
+      "{\"number\":5,\"shotsToPar\":4,\"totalYards\":400},"
+      "{\"number\":5,\"shotsToPar\":4,\"totalYards\":410}]}]}]}";
+  CHECK(parse_golf_tournament(odd, sizeof(odd) - 1, t));
+  CHECK_EQ(t.n_courses, 1);
+  const GolfCourse &c = t.courses[0];
+  CHECK_EQ(c.holes, 4);  // 1, 2, 4 and 5; 3 has no usable par
+  CHECK_EQ(c.yards, 0);
+  CHECK(c.hole[0].yards_suspect);  // par 4, 180 yards
+  CHECK_EQ(display_yards(c.hole[0]), 430);
+  CHECK(c.hole[1].yards_suspect);  // par 5, no yards
+  CHECK_EQ(display_yards(c.hole[1]), 570);
+  CHECK_EQ(c.hole[2].par, 0);
+  CHECK(c.hole[2].yards_suspect);
+  CHECK_EQ(display_yards(c.hole[2]), 0);
+  CHECK_EQ(c.hole[3].yards, 0);  // yards as text
+  CHECK(c.hole[3].yards_suspect);
+  CHECK_EQ(c.hole[4].yards, 410);  // the later entry wins
+  CHECK(!c.hole[4].yards_suspect);
+  for (int h = 5; h < 18; h++) CHECK_EQ(c.hole[h].par, 0);
+
+  // Three courses, the host listed last: it takes the second place.
+  const char three[] =
+      "{\"events\":[{\"courses\":[{\"id\":\"a\",\"shotsToPar\":72},{\"id\":\"b\",\"shotsToPar\":71},"
+      "{\"id\":\"c\",\"shotsToPar\":70,\"host\":true}]}]}";
+  CHECK(parse_golf_tournament(three, sizeof(three) - 1, t));
+  CHECK_EQ(t.n_courses, 2);
+  CHECK(strcmp(t.courses[0].id.data(), "a") == 0);
+  CHECK(strcmp(t.courses[1].id.data(), "c") == 0);
+  CHECK(t.courses[1].host);
+  CHECK_EQ(t.courses[1].par, 70);
+
+  // A name longer than the array, cut at a whole character: "é" is two
+  // bytes and would straddle the 47-byte limit.
+  const char longname[] =
+      "{\"events\":[{\"courses\":[{\"id\":\"1\",\"name\":\"" "Club de Golf de la Tr\xc3\xa8s Longue et Belles Vall\xc3\xa9"
+      "e du Nord\"}]}]}";
+  CHECK(parse_golf_tournament(longname, sizeof(longname) - 1, t));
+  CHECK_EQ(strlen(t.courses[0].name.data()), 46);
+  CHECK(strcmp(t.courses[0].name.data(), "Club de Golf de la Tr\xc3\xa8s Longue et Belles Vall") == 0);
+
+  // A cut count with a cut score no round can have.
+  const char badcut[] = "{\"events\":[{\"tournament\":{\"cutRound\":2,\"cutScore\":400,\"cutCount\":66}}]}";
+  CHECK(parse_golf_tournament(badcut, sizeof(badcut) - 1, t));
+  CHECK(!t.cut.made());
+
+  // Not a leaderboard.
+  const char cut_short[] = "{\"events\":[{\"courses\":[{\"id\":\"1\",\"holes\":[{\"number\":1,";
+  CHECK(!parse_golf_tournament(cut_short, sizeof(cut_short) - 1, t));
+  CHECK_EQ(t.n_courses, 0);
+  CHECK(!parse_golf_tournament("{}", 2, t));
+  CHECK(!parse_golf_tournament("{\"events\":[]}", 13, t));
+  CHECK(!parse_golf_tournament(nullptr, 0, t));
+}
+
+// ---- each golfer's status ----------------------------------------------------
+
+// Denny McCarthy, RSM round 4 from the 10th tee: thru 18, last hole the 9th.
+static void test_tenth_tee_start() {
+  bool ok = false;
+  GolfStatus s = status(rsm(), "10054", &ok);
+  CHECK(ok);
+  CHECK(strcmp(s.id.data(), "10054") == 0);
+  CHECK(s.state == GolfState::FINISHED);
+  CHECK_EQ(s.round, 4);
+  CHECK_EQ(s.start_hole, 10);
+  CHECK_EQ(s.hole, 9);
+  CHECK_EQ(s.thru, 18);
+  CHECK_EQ(s.tee_time, 1795353960);  // 2026-11-22T13:26Z
+  CHECK(!s.playoff);
+}
+
+// Nick Hardy, same round from the 1st tee.
+static void test_first_tee_start() {
+  GolfStatus s = status(rsm(), "10048");
+  CHECK(s.state == GolfState::FINISHED);
+  CHECK_EQ(s.round, 4);
+  CHECK_EQ(s.start_hole, 1);
+  CHECK_EQ(s.hole, 18);
+  CHECK_EQ(s.thru, 18);
+}
+
+// Marco Penge in the RSM playoff: round 5, start hole 0, thru 0.
+static void test_playoff() {
+  GolfStatus s = status(rsm(), "4585549");
+  CHECK(s.state == GolfState::FINISHED);
+  CHECK(s.playoff);
+  CHECK_EQ(s.round, 5);
+  CHECK_EQ(s.start_hole, 0);
+  CHECK_EQ(s.hole, 0);
+  CHECK_EQ(s.thru, 0);
+  CHECK_EQ(s.tee_time, 1795460940);  // 2026-11-23T19:09Z
+}
+
+// Zach Bauchou missed the cut (no thru, no tee time); Cameron Champ
+// withdrew in round 1 (STATUS_CUT with "WD", no start hole).
+static void test_cut_and_withdrawn() {
+  GolfStatus s = status(rsm(), "10030");
+  CHECK(s.state == GolfState::CUT);
+  CHECK_EQ(s.round, 2);
+  CHECK_EQ(s.thru, kThruUnknown);
+  CHECK_EQ(s.hole, 9);
+  CHECK_EQ(s.start_hole, 10);
+  CHECK_EQ(s.tee_time, 0);
+  CHECK(!s.playoff);
+
+  GolfStatus w = status(rsm(), "11098");
+  CHECK(w.state == GolfState::WITHDRAWN);
+  CHECK_EQ(w.round, 1);
+  CHECK_EQ(w.start_hole, 0);
+  CHECK_EQ(w.hole, 0);
+  CHECK_EQ(w.thru, kThruUnknown);
+}
+
+// The Masters: Schauffele finished, DeChambeau cut.
+static void test_masters_status() {
+  GolfStatus s = status(masters(), "10140");
+  CHECK(s.state == GolfState::FINISHED);
+  CHECK_EQ(s.round, 4);
+  CHECK_EQ(s.thru, 18);
+  CHECK_EQ(s.start_hole, 1);
+  CHECK_EQ(s.tee_time, 1776013020);  // 2026-04-12T16:57Z
+  GolfStatus d = status(masters(), "10046");
+  CHECK(d.state == GolfState::CUT);
+  CHECK_EQ(d.round, 2);
+  CHECK_EQ(d.hole, 18);
+}
+
+// James Marchesani before round 1 of the Australian Open: off the 10th tee
+// at 20:55 UTC, thru 0.
+static void test_scheduled() {
+  GolfStatus s = status(aus(), "10067");
+  CHECK(s.state == GolfState::SCHEDULED);
+  CHECK_EQ(s.round, 1);
+  CHECK_EQ(s.thru, 0);
+  CHECK_EQ(s.start_hole, 10);
+  CHECK_EQ(s.hole, 0);
+  CHECK_EQ(s.tee_time, 1796244900);  // 2026-12-02T20:55Z
+}
+
+static void test_status_edge_cases() {
+  GolfStatus s;
+  // A golfer with no status block: found, everything unknown.
+  const char no_status[] = "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"7\"}]}]}]}";
+  CHECK(parse_golf_status(no_status, sizeof(no_status) - 1, "7", s));
+  CHECK(strcmp(s.id.data(), "7") == 0);
+  CHECK(s.state == GolfState::UNKNOWN);
+  CHECK_EQ(s.round, 0);
+  CHECK_EQ(s.thru, kThruUnknown);
+  CHECK_EQ(s.start_hole, 0);
+  CHECK_EQ(s.tee_time, 0);
+
+  // A live round as the fields would read: type.state "in", thru 7 from
+  // the 10th tee (holes 10 to 16 played).
+  const char live[] =
+      "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"8\",\"status\":{\"period\":2,"
+      "\"thru\":7,\"hole\":16,\"startHole\":10,\"teeTime\":\"2026-11-20T14:14Z\",\"playoff\":false,"
+      "\"displayValue\":\"-3\",\"type\":{\"name\":\"STATUS_IN_PROGRESS\",\"state\":\"in\"}}}]}]}]}";
+  CHECK(parse_golf_status(live, sizeof(live) - 1, "8", s));
+  CHECK(s.state == GolfState::IN_PROGRESS);
+  CHECK_EQ(s.round, 2);
+  CHECK_EQ(s.thru, 7);
+  CHECK_EQ(s.hole, 16);
+  CHECK_EQ(s.start_hole, 10);
+
+  // Values no round can have, and a DQ.
+  const char odd[] =
+      "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"9\",\"status\":{\"period\":9,"
+      "\"thru\":19,\"hole\":0,\"startHole\":\"10\",\"teeTime\":\"tomorrow\",\"displayValue\":\"DQ\","
+      "\"type\":{\"name\":\"STATUS_CUT\",\"state\":\"post\"}}}]}]}]}";
+  CHECK(parse_golf_status(odd, sizeof(odd) - 1, "9", s));
+  CHECK(s.state == GolfState::DISQUALIFIED);
+  CHECK_EQ(s.round, 0);
+  CHECK_EQ(s.thru, kThruUnknown);
+  CHECK_EQ(s.hole, 0);
+  CHECK_EQ(s.start_hole, 0);
+  CHECK_EQ(s.tee_time, 0);
+
+  // Not in the field, a cut-off document, no document.
+  bool ok = true;
+  s = status(rsm(), "123", &ok);
+  CHECK(!ok);
+  CHECK_EQ(s.id[0], '\0');
+  const char cut_short[] = "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"1\",\"status\":{";
+  CHECK(!parse_golf_status(cut_short, sizeof(cut_short) - 1, "1", s));
+  CHECK(!parse_golf_status(nullptr, 0, "1", s));
+  CHECK(!parse_golf_status(rsm().data(), rsm().size(), nullptr, s));
+  CHECK(!parse_golf_status("{}", 2, "1", s));
+}
+
+static void test_tee_time_text() {
+  using espn::golf::detail::tee_time_utc;
+  CHECK_EQ(tee_time_utc("2026-11-22T13:26Z"), 1795353960);
+  CHECK_EQ(tee_time_utc("2026-11-22T13:26:00Z"), 1795353960);
+  CHECK_EQ(tee_time_utc("2024-02-29T00:00Z"), 1709164800);
+  CHECK_EQ(tee_time_utc("2026-13-01T00:00Z"), 0);
+  CHECK_EQ(tee_time_utc("2026-11-22"), 0);
+  CHECK_EQ(tee_time_utc(""), 0);
+  CHECK_EQ(tee_time_utc(nullptr), 0);
+}
+
+int main() {
+  if (rsm().empty() || masters().empty() || aus().empty()) {
+    printf("FAIL: fixtures/golf_lb_*.json not found (run from tests/)\n");
+    return 1;
+  }
+  test_rsm_courses();
+  test_rsm_cut();
+  test_masters_course();
+  test_bad_yards_flagged();
+  test_yards_rule();
+  test_course_edge_cases();
+  test_tenth_tee_start();
+  test_first_tee_start();
+  test_playoff();
+  test_cut_and_withdrawn();
+  test_masters_status();
+  test_scheduled();
+  test_status_edge_cases();
+  test_tee_time_text();
+  printf("test_golf_leaderboard: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}
