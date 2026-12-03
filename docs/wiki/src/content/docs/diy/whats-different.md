@@ -30,7 +30,7 @@ Nothing resets until you let go of the button. Hold it and the screen counts dow
 Every Game Day Scoreboard runs a test screen at the factory before it ships. A board you built skips that, so check it yourself. Once your panel is on Wi-Fi, start the same test screen from a computer on your network:
 
 ```sh
-curl -X POST "http://gameday-xxxxxx.local/gameday/action?do=qc"
+curl -X POST -d "" "http://gameday-xxxxxx.local/gameday/action?do=qc"
 ```
 
 Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green, blue and white for 2 seconds each, walks a white line down all 64 rows, then shows the firmware version, the PSRAM size, the Wi-Fi signal and the panel size. It runs round and round. Press the button once to pass the button test and finish, or it stops by itself after 2 minutes.

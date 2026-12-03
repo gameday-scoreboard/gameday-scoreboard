@@ -25,7 +25,7 @@ From Home Assistant, set the panel's **Message** text entity, which shows the ba
 Anything else on your network can show one too, with a web request to the panel:
 
 ```
-curl -X POST "http://gameday-2f6a70.local/gameday/action?do=say&text=Pizza%27s%20here&secs=15"
+curl -X POST -d "" "http://gameday-2f6a70.local/gameday/action?do=say&text=Pizza%27s%20here&secs=15"
 ```
 
 Use your panel's own name or address. Leaving `text` empty takes the banner down.
