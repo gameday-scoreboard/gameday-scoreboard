@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_race
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_race build/test_golf_films
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -34,6 +34,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_clock
 	./build/test_racing
 	./build/test_golf_race
+	./build/test_golf_films
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -109,6 +110,13 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../co
 build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../components/gameday/golf_flags.h ../components/gameday/golf_race_draw.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_race.cpp -o $@ $(LDFLAGS)
+
+# The golf moment films: the pixel art, each film's clock, geometry and
+# text places, and their paint (golf_sprites.h, golf_films.h,
+# golf_films_draw.h). Header-only, no parser.
+build/test_golf_films: test_golf_films.cpp ../components/gameday/golf_sprites.h ../components/gameday/golf_films.h ../components/gameday/golf_films_draw.h ../components/gameday/golf_race.h ../components/gameday/golf_race_draw.h ../components/gameday/golf_flags.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_films.cpp -o $@ $(LDFLAGS)
 
 build/test_flights: test_flights.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
