@@ -2,8 +2,8 @@
 
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
-WNBA, men's and women's college basketball, the NHL, MLS and the Premier League. It
-follows games from ESPN's public API by itself and serves its own
+WNBA, men's and women's college basketball, women's college volleyball,
+the NHL, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
 settings page. CONTRIBUTING.md has the same ground for people; this file
 is the short version.
 
@@ -16,11 +16,11 @@ is the short version.
   only names itself and picks a pin map from `firmware/controllers/`;
   everything else is in `firmware/gameday-common.yaml`.
   `firmware/gameday-2panel.yaml` is gameday.yaml booting two panels wide.
-  The installer offers the Waveshare and both MoonHub75 builds; the
-  Waveshare build hasn't run on hardware yet.
-  `firmware/gameday-demo.yaml` and `firmware/gameday-scoreboard75-demo.yaml`
-  add the scripted demo (`firmware/pages/demo.yaml`) for test builds; they
-  are never released.
+  The installer offers the Waveshare and both MoonHub75 builds, Waveshare
+  first; the Waveshare build ran on a board for the first time on 2026-11-25.
+  `firmware/gameday-waveshare-demo.yaml`, `firmware/gameday-demo.yaml` and
+  `firmware/gameday-scoreboard75-demo.yaml` add the scripted demo
+  (`firmware/pages/demo.yaml`) for test builds; they are never released.
 - `components/gameday`: ESPN fetching, parsing and game logic (C++).
 - `components/panel_layout`: the one-panel or two-panel layout, applied at
   boot from a saved preference.
@@ -48,7 +48,7 @@ is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.0, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.11.1, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday.yaml` (and the scoreboard75 file) to check a change;
   `esphome config` misses C++ errors.
@@ -58,6 +58,12 @@ is the short version.
   `crash_report.py` and `tests/web/mock_device.py`. The last checks the device page's mock
   against `tests/fixtures/set_cases.json`, the same table the host tests
   run through `components/gameday/set_request.h`.
+- The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
+  fails when the firmware's `/gameday/*` API differs from it (`test_api`),
+  and when `firmware/web/app.js` uses an ESPHome entity or select option
+  that `entities.json` lacks, or the file lists one the page or firmware
+  dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
+  panel). A change there is an API change for the apps.
 - A struct saved with `make_preference<T>` keeps its size: on ESP32 a blob
   of another length fails to load, so every setting in it resets at the
   update. Use its spare bytes, or save the new fields under a new
@@ -90,13 +96,13 @@ is the short version.
   tables, room left in the OTA slot and the section diff; the
   `budget-report` artifact has the same figures as JSON. To see what
   moved the bytes, read "Where the bytes went" at the end of that summary:
-  on a pull request into dev it lists, for moonhub75, each component whose
+  on a pull request into dev it lists, for waveshare, each component whose
   flash or RAM changed against the same dev run, and the 20 symbols that
   changed most. It is ESPHome's `analyze-memory` analysis, run by
-  `scripts/memory_report.py` on the finished build (the `memory-moonhub75`
+  `scripts/memory_report.py` on the finished build (the `memory-waveshare`
   artifact has every symbol), and it never fails the job. Locally:
   after a compile, run `python scripts/memory_report.py extract
-  firmware/.esphome/build/gameday-moonhub75 a.json` with the ESPHome
+  firmware/.esphome/build/gameday-waveshare a.json` with the ESPHome
   venv's python, the same on the other build, then
   `python3 scripts/memory_report.py diff a.json b.json`.
   `python3 scripts/size_budget.py seed <sizes folder>` prints caps with

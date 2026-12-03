@@ -23,6 +23,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "racing_settings.h"
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
@@ -43,8 +44,9 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "nick",   "lists",    "list",   "sport",   "hook",    "pregame",
                                     "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
-                                    "after",   "remote1", "remote2", "remote3", "remote4", "celebrate",
-                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist"};
+                                    "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
+                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
+                                    "f1scenes", "f1moments", "f1driver"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -528,6 +530,7 @@ enum class SetKind : uint8_t {
   WAKE,         // on, Game-day wake (wake.h)
   WAKE_LEAD,    // value, minutes before the start, kWakeLeadMin to kWakeLeadMax
   AFTER,        // value, After the game: an After
+  HOLIDAYFX,    // on, Holiday effects inside After the game: Effects (fx_theme.h)
   NEWS,         // on, the news card between games (news.h)
   TOWN,         // text, the weather card's town (weather.h); "" clears it and turns the card off
   WXON,         // on, the weather card between games
@@ -546,6 +549,9 @@ enum class SetKind : uint8_t {
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
   FX_LISTS,     // text, every effect playlist (fx_playlists.h parse_fx_lists); "" clears them
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
+  F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
+  F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
+  F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
 };
 
 struct TeamRef {
@@ -745,6 +751,23 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.text = v;
     return true;
   }
+  if (k == "f1scenes") {
+    // "track,battle": the scene words in any order, at least one
+    op.kind = SetKind::F1_SCENES;
+    op.mask = f1_scenes_from(v.c_str());
+    return op.mask != 0;
+  }
+  if (k == "f1moments")
+    return on(SetKind::F1_MOMENTS);
+  if (k == "f1driver") {
+    // The driver's code, "nor" read as "NOR"; "" for none
+    op.kind = SetKind::F1_DRIVER;
+    op.text = v;
+    for (char &c : op.text)
+      if (c >= 'a' && c <= 'z')
+        c = (char) (c - 'a' + 'A');
+    return f1_code_ok(op.text.c_str());
+  }
   if (k == "fxlist") {
     // 0 to 4 (fx_playlists.h kFxListMax), a whole number; one past the last
     // playlist is refused where the playlists are known.
@@ -794,6 +817,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   }
   if (k == "wake")
     return on(SetKind::WAKE);
+  if (k == "holidayfx")
+    return on(SetKind::HOLIDAYFX);
   if (k == "town") {
     op.kind = SetKind::TOWN;
     op.text = town_clean(v);

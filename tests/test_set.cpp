@@ -101,6 +101,11 @@ struct Settings {
   // adsb.lol key, which the state gives back only as flkey_set.
   int flrad{kFlRadiusDefault}, flface{0};
   std::string flrx, flkey;
+  // The F1 page (racing_settings.h): its scenes as bits, moments, the
+  // followed driver.
+  int f1scenes{kF1AllScenes};
+  bool f1moments{true};
+  std::string f1driver;
   int msgevery{kMsgEveryDefault};
   int pregame{kPregameDefault};
   NightPrefs night{night_defaults()};
@@ -227,6 +232,12 @@ void load(Settings &s, JsonObjectConst o) {
   num("flface", s.flface);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
+  if (o["f1scenes"].is<const char *>())
+    s.f1scenes = f1_scenes_from(o["f1scenes"].as<const char *>());
+  if (o["f1moments"].is<bool>())
+    s.f1moments = o["f1moments"].as<bool>();
+  if (o["f1driver"].is<const char *>())
+    s.f1driver = o["f1driver"].as<const char *>();
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
@@ -302,6 +313,9 @@ void load(Settings &s, JsonObjectConst o) {
   s.wake.lead = (uint8_t) lead;
   if (o["after"].is<const char *>())
     s.wake.after = (uint8_t) after_parse(o["after"].as<const char *>());
+  bool holidayfx = s.wake.noholiday == 0;
+  flag("holidayfx", holidayfx);
+  s.wake.noholiday = holidayfx ? 0 : 1;
   // Effect playlists as the state has them, through their set text.
   if (o["fxlists"].is<JsonArrayConst>()) {
     std::string text;
@@ -527,6 +541,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::FL_FACE: s.flface = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
+    case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
+    case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
+    case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::NIGHT: s.night.on = op.on ? 1 : 0; break;
     case SetKind::NIGHT_START: s.night.start = (uint16_t) op.value; break;
     case SetKind::NIGHT_END: s.night.end = (uint16_t) op.value; break;
@@ -535,6 +552,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE: s.wake.on = op.on ? 1 : 0; break;
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
+    case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::PANELS:
       if (op.value >= 1 && op.value <= kMaxCols)
         s.panels = op.value;
@@ -688,6 +706,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["flface"] = s.flface;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
+  {
+    char scenes[40];
+    f1_scenes_text((uint8_t) s.f1scenes, scenes, sizeof(scenes));
+    doc["f1scenes"] = scenes;
+  }
+  doc["f1moments"] = s.f1moments;
+  doc["f1driver"] = s.f1driver;
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
   doc["nightend"] = night_time_text(s.night.end);
@@ -696,6 +721,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wake"] = s.wake.on != 0;
   doc["wakelead"] = s.wake.lead;
   doc["after"] = after_word(s.wake.after);
+  doc["holidayfx"] = s.wake.noholiday == 0;
 }
 
 void test_fixture_cases() {
@@ -898,12 +924,28 @@ void test_parse_set() {
   SCHECK(parse_set("after", "effects", op, kFavMax) && op.value == (int) After::EFFECTS, "after effects");
   SCHECK(!parse_set("after", "fx", op, kFavMax), "after takes the word effects, not fx");
 
+  // The F1 page's settings
+  SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
+         "f1scenes in any order");
+  SCHECK(parse_set("f1scenes", "track,ribbon,battle,driver", op, kFavMax) && op.mask == 0x0F, "f1scenes all four");
+  SCHECK(!parse_set("f1scenes", "", op, kFavMax), "f1scenes needs at least one scene");
+  SCHECK(!parse_set("f1scenes", "track,track", op, kFavMax), "f1scenes refuses a repeat");
+  SCHECK(!parse_set("f1scenes", "track,", op, kFavMax), "f1scenes refuses a missing word");
+  SCHECK(!parse_set("f1scenes", "track,map", op, kFavMax), "f1scenes refuses an unknown scene");
+  SCHECK(parse_set("f1moments", "0", op, kFavMax) && op.kind == SetKind::F1_MOMENTS && !op.on, "f1moments 0");
+  SCHECK(parse_set("f1driver", "nor", op, kFavMax) && op.kind == SetKind::F1_DRIVER && op.text == "NOR",
+         "f1driver reads lower case as upper");
+  SCHECK(parse_set("f1driver", "", op, kFavMax) && op.text.empty(), "f1driver empty follows nobody");
+  SCHECK(!parse_set("f1driver", "NORR", op, kFavMax), "f1driver is two or three letters");
+  SCHECK(!parse_set("f1driver", "N0R", op, kFavMax), "f1driver is letters only");
+
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {
     bool known = parse_set(key, "1", op, kFavMax) || parse_set(key, "nfl:6", op, kFavMax) ||
                  parse_set(key, "", op, kFavMax) || parse_set(key, "07:00", op, kFavMax) ||
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
+                 parse_set(key, "track", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
@@ -1032,7 +1074,7 @@ void test_scan_leagues() {
 
 // A panel in Favorites with none set runs Live games over every league with games.
 void test_no_team() {
-  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nba,wnba,mcbb,wcbb,nhl", "every game league, kLeagues order");
+  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nba,wnba,mcbb,wcbb,nhl,wcvb", "every game league, kLeagues order");
   SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per game league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
          "the no-team default's scan reads its whole list");
@@ -1122,7 +1164,7 @@ void test_playlists() {
   SCHECK(list_has(0b10, true, 1) && !list_has(0b10, true, 0), "a playlist: its own favorites");
 
   // Sport rows.
-  SCHECK(sport_row_from_key("football") == 1 && sport_row_from_key("soccer") == 5 && sport_row_from_key("") == 0 &&
+  SCHECK(sport_row_from_key("football") == 1 && sport_row_from_key("soccer") == 5 && sport_row_from_key("volleyball") == 6 && sport_row_from_key("") == 0 &&
              sport_row_from_key("Football") == 0 && sport_row_from_key("racing") == 0,
          "sport keys to rows");
   SCHECK(sport_bit((uint8_t) League::NCAA) == sport_bit((uint8_t) League::NFL) &&
@@ -1137,8 +1179,8 @@ void test_playlists() {
   SCHECK(sport_rows(0) == 0 && sport_rows(football) == 0, "one sport or none: no rows");
   SCHECK(sport_rows(football | hoops) == (football | hoops), "two sports: a row each");
   SCHECK(sport_row_has(football | hoops, 1) && sport_row_has(football | hoops, 3) &&
-             !sport_row_has(football | hoops, 2) && !sport_row_has(0xff, 0) && sport_row_has(0xff, 6) &&
-             !sport_row_has(0xff, 7),
+             !sport_row_has(football | hoops, 2) && !sport_row_has(0xff, 0) && sport_row_has(0xff, 7) &&
+             !sport_row_has(0xff, 8),
          "rows by number");
   for (int s = 0; s < kSportCount; s++)
     SCHECK(std::string(kSportRowNames[s]).size() <= kListNameMax, "%s is longer than a playlist name", kSportRowNames[s]);

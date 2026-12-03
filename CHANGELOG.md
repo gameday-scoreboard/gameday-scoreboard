@@ -37,7 +37,35 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-A new Flights page shows planes over your home, women's college basketball and golf leaderboards join the panel, it can play an effect whenever no game of yours is on, a Game Day card shows a QR code, and Add network lists nearby Wi-Fi.
+F1 comes to the panel: a page under Showing with a live track map, the gaps, the closest battle and your driver, all weekend long, and golf leaderboards show between games.
+
+### ✨ New
+
+- 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
+- ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
+
+### 🐛 Fixes
+
+- 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+
+## v2026.11.7
+
+Effects play in your team's colors, and with After the game on Show effects, holiday effects come on for July 4, Halloween and Christmas.
+
+### ✨ New
+
+- 🎨 Effects start on your team's colors, with your opponent's during a live game
+- 🎄 **Holiday effects** under **After the game**: fireworks on July 4, ghosts on Halloween and snow December 24 to 26 when **Show effects** is picked
+- 🔘 A button on top of the case works like the boot button: press to turn the panel on or off, hold for its address or a reset
+
+### 🐛 Fixes
+
+- 🔁 The Clock and Effects pages come back after a restart or a power cut, as the Smart board, Flights and Weather do, with the effect playlist that was playing
+- 📺 Turned back on, or back on the Scoreboard from another page, the panel stays on the game it was showing with the score current, instead of looking for a game again; in Live games a restart mid-game comes back to it too
+
+## v2026.11.6
+
+A new Flights page shows the planes over your home, women's college basketball and volleyball join in, it can play an effect whenever no game of yours is on, a Game Day card shows a QR code between games, and Add network lists nearby Wi-Fi.
 
 ### ⚠️ Heads up
 
@@ -54,7 +82,7 @@ A new Flights page shows planes over your home, women's college basketball and g
 - 🌤️ **Weather** under **Showing** and **After the game**: your town's weather now and the next 6 hours with the chance of rain, and a bottom line with your live game's score, rain on the way, or the next sunrise or sunset
 - ✨ **Show effects** under **After the game**: the panel plays your effect whenever no game of yours is on, between seasons too, and goes back to the scoreboard before your next game
 - 🏀 Women's college basketball joins the panel: follow any Division I women's team from the new NCAAW tab in the team picker
-- ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
+- 🏐 Women's college volleyball joins the panel: the big numbers are the set's points, with the set and the sets won under them; follow any Division I team from the new NCAAVB tab in the team picker
 
 ### 🐛 Fixes
 
@@ -66,10 +94,12 @@ A new Flights page shows planes over your home, women's college basketball and g
 - 🌧️ **Speed** on the Rain effect slows it down now; before, it fell at the same pace at any speed
 - 🎮 A **Remote** button set to **Live games** or a league's live games, like **All NFL live games**, shows that name on the board for a moment, as a playlist's button does
 - 🏷️ Home Assistant lists the panel as **Scoreboard by Game Day** instead of gameday-scoreboard by bharvey88
+- 🪵 The panel's log stays at INFO, so it shows what matters; **Log detail** under Diagnostics, or **Log Level** in Home Assistant, turns on DEBUG while troubleshooting, until the next restart
 - 🔎 Loading the scoreboard says **Looking for** and your team, or the live games it follows, instead of Looking up scores
 - 🖼️ Adding a picture while a message card on **Whenever no game is on** holds the board says so, and which setting to change, instead of "It's up next"
 - 🌇 The kickoff forecast shows a sun until sunset at the stadium, where a 5 PM kickoff in early November could show a moon with the sun still up
 - 🌙 Night mode turned off for a night that starts between 1 and 2 AM stays off when the clocks go back, instead of the panel dimming again at the second start
+- 📅 **Date countdown** reads **Today** until midnight on the day the clocks go back, and is gone at midnight on the day they go forward, where it ended an hour early or late
 
 ## v2026.11.5
 

@@ -638,7 +638,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -1071,12 +1071,12 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   const btns = page.locator("#remoteBtns .rbtn");
   await expect(btns).toHaveCount(4);
   const b1 = btns.nth(0).locator("select");
-  // Grouped by sport, all ten leagues: each league's live games, the sport
+  // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(7);
+  await expect(b1.locator("optgroup")).toHaveCount(8);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Showing"]);
+    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Volleyball", "Showing"]);
   await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
     "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
   // One basketball favorite: no row of its own.
@@ -1085,6 +1085,8 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
     "Another NBA team...", "Another WNBA team...", "Another men's college basketball team...",
     "Another women's college basketball team..."]);
   await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(["All NHL live games", "Another NHL team..."]);
+  await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(["All women's college volleyball live games",
+    "Another women's college volleyball team..."]);
   await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
   await expect(b1.locator(":scope > option")).toHaveText(["Its own favorite", "All favorites", "Live games", "Nothing"]);
   await expect(b1).toHaveValue("fav");
@@ -1417,7 +1419,7 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   const sports = box.getByRole("group", { name: "Sports in Sunday" }).getByRole("button");
   // Every league the panel knows, in kLeagues order.
   await expect(sports).toHaveText(["NFL", "College football", "MLB", "MLS", "Premier League", "NBA", "WNBA",
-    "Men's college basketball", "Women's college basketball", "NHL"]);
+    "Men's college basketball", "Women's college basketball", "NHL", "Women's college volleyball"]);
   await expect(box.locator(".psports small")).toHaveCount(0);
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toBeVisible();
   await box.getByRole("button", { name: "NFL", exact: true }).click();
@@ -1602,7 +1604,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
   await expectSet(request, { live: "mlb,nhl,nba" });
@@ -2568,7 +2570,7 @@ test("the picker has a tab per league and adds a team from another sport", async
   await page.goto("/");
   await tab(page, "teams");
   await page.locator("#favAdd").click();
-  await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MLS", "EPL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "PGA", "LPGA", "DPWT"]);
+  await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MLS", "EPL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "PGA", "LPGA", "DPWT"]);
   await page.locator(".tabs button", { hasText: "NHL" }).click();
   await expect(page.locator(".tabs button.on")).toHaveText("NHL");
   await expect(page.locator("#tiles .tile")).toHaveCount(32);
@@ -3414,6 +3416,47 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await expect(lines.nth(0)).toHaveText("Empty");
 });
 
+test("the board names the page the panel shows instead of its game message", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const view = page.locator("#pageView");
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(view).toBeHidden();
+  const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"]];
+  for (const [name, words] of pages) {
+    await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
+    await expect(view).toHaveText(words);
+    await expect(view).toBeVisible();
+    await expect(page.locator("#msg")).toBeHidden();
+    await expect(page.locator("#tA")).toBeHidden();
+    await expect(page.locator("#ticker")).toBeHidden();
+    await expect(page.locator("#sbView")).toBeHidden();
+  }
+  // The Smart board draws its rows, not a name
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(page.locator("#sbView")).toBeVisible();
+  await expect(view).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(view).toBeHidden();
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
+test("a live game on the board gives way to the page the panel shows", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#gstate")).toBeVisible();
+  await expect(page.locator("#tA")).toBeVisible();
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(page.locator("#pageView")).toHaveText("Showing the clock");
+  await expect(page.locator("#gstate")).toBeHidden();
+  await expect(page.locator("#tA")).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
 test("an empty Smart board says where its rows come from", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
@@ -3668,6 +3711,34 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#wakeCtls")).toBeHidden();
+});
+
+test("holiday effects: shown only with Show effects, on by default, posts holidayfx, hidden on firmware without it", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  const sw = page.locator('.sw[data-set="holidayfx"]');
+  await expect(page.locator("#holidayRow")).toBeHidden();
+  await page.locator("#afterGame").selectOption("effects");
+  await expectSet(request, { after: "effects" });
+  await expect(page.locator("#holidayRow")).toBeVisible();
+  await expect(sw).toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { holidayfx: "0" });
+  await expect(sw).not.toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { holidayfx: "1" });
+  await page.locator("#afterGame").selectOption("clock");
+  await expectSet(request, { after: "clock" });
+  await expect(page.locator("#holidayRow")).toBeHidden();
+
+  // Firmware from before it sends no holidayfx: no switch, even with Show effects.
+  await reset(request, { after: "effects", holidayfx: null });
+  await page.reload();
+  await tab(page, "display");
+  await expect(page.locator("#afterGame")).toHaveValue("effects");
+  await expect(page.locator("#holidayRow")).toBeHidden();
+  await reset(request, { after: null, holidayfx: null });
 });
 
 test("night mode says it is on, until when, and when a live game holds it off", async ({ page, request }) => {
@@ -4077,5 +4148,90 @@ test("flights: the credit line and its links are always on the card", async ({ p
     await expect(a).toHaveAttribute("href", href);
     await expect(a).toHaveAttribute("target", "_blank");
     await expect(a).toHaveAttribute("rel", "noopener");
+  }
+});
+
+// ---- the F1 page (components/gameday/racing.h) ----------------------------
+// f1 as the firmware sends it, with what a test changes.
+const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, fails: 0, scene: "", drivers: [] }, o);
+
+test("f1: no card on firmware without the F1 page", async ({ page, request }) => {
+  await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#f1Card")).toBeHidden();
+});
+
+test("f1: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
+  await reset(request, { f1scenes: "track,driver" });
+  await page.goto("/");
+  await tab(page, "customize");
+  const card = page.locator("#f1Card");
+  await expect(card).toBeVisible();
+  const sw = (name) => card.getByRole("switch", { name, exact: true });
+  await expect(sw("Track map")).toHaveAttribute("aria-checked", "true");
+  await expect(sw("Gap ribbon")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Battle cam")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Your driver")).toHaveAttribute("aria-checked", "true");
+  // Battle cam on: posted between the two already on, as the panel orders them
+  await sw("Battle cam").click();
+  await expectSet(request, { f1scenes: "track,battle,driver" });
+  await expect(sw("Battle cam")).toHaveAttribute("aria-checked", "true");
+  // Down to one, then the last one stays
+  await sw("Track map").click();
+  await expectSet(request, { f1scenes: "battle,driver" });
+  await sw("Your driver").click();
+  await expectSet(request, { f1scenes: "battle" });
+  await sw("Battle cam").click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
+  expect((await deviceState(request)).f1scenes).toBe("battle");
+  // Moments is its own switch
+  await expect(sw("Moments")).toHaveAttribute("aria-checked", "true");
+  await sw("Moments").click();
+  await expectSet(request, { f1moments: "0" });
+  await expect(sw("Moments")).toHaveAttribute("aria-checked", "false");
+});
+
+test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {
+  await reset(request, { f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
+  await page.goto("/");
+  await tab(page, "customize");
+  const follow = page.locator("#f1Driver");
+  await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
+  await expect(follow).toHaveValue("BOT");
+  await follow.selectOption("NOR");
+  await expectSet(request, { f1driver: "NOR" });
+  await follow.selectOption("");
+  await expectSet(request, { f1driver: "" });
+});
+
+test("f1: the status line says what the page is doing", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const status = page.locator("#f1Status");
+  await tab(page, "customize");
+  await expect(status).toHaveText("Not reading: F1 isn't on screen");
+  // Up under Showing: the mock's recorded race, said under Showing too
+  await tab(page, "board");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("F1");
+  await expect(page.locator("#f1Ctls")).toBeVisible();
+  await expect(page.locator("#f1Now")).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+  await page.locator("#f1Go").click();
+  await expect(page.locator("#f1Card")).toBeVisible();
+  await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+  const cases = [
+    [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
+    // ("Loading the race weekend" never lasts: the mock reads the race at once.)
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
+  ];
+  for (const [f1, words] of cases) {
+    await reset(request, { f1 });
+    await request.post("/select/Select%20Page/set?option=F1");
+    await page.reload();
+    await tab(page, "customize");
+    await expect(status).toHaveText(words);
   }
 });

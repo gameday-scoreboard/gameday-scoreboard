@@ -27,14 +27,16 @@ enum class League : uint8_t {
   WCBB = 9,
   PGA = 10,
   LPGA = 11,
-  EUR = 12
+  EUR = 12,
+  WCVB = 13
 };
 
-enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, GOLF = 5 };
+enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
 
 // The state document's and /gameday/set's word for each, in Sport order.
-constexpr int kSportCount = 6;
-constexpr const char *kSportKeys[kSportCount] = {"football", "baseball", "basketball", "hockey", "soccer", "golf"};
+constexpr int kSportCount = 7;
+constexpr const char *kSportKeys[kSportCount] = {"football", "baseball",   "basketball", "hockey",
+                                                 "soccer",   "volleyball", "golf"};
 static_assert((int) Sport::GOLF + 1 == kSportCount, "a key per Sport");
 
 // A sport row in Playing (playlists.h) is numbered 1 + its Sport; 0 is none.
@@ -80,6 +82,9 @@ constexpr LeagueInfo kLeagues[] = {
     {League::WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30},
     // A team's season schedule is ~1.1 MB, so no Up next list
     {League::NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30},
+    // Women's college volleyball. A team's season schedule is ~300 KB, the
+    // size of football's.
+    {League::WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30},
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.
@@ -88,20 +93,28 @@ constexpr LeagueInfo kLeagues[] = {
     {League::EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30},
 };
 
-constexpr size_t kLeagueCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
+// The leagues the firmware has: rows, game and leaderboard leagues both.
+constexpr size_t kLeagueRowCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
 
-// Arrays indexed by League are kLeagueCount long: each row's value is below
-// it and no two rows share one.
-constexpr bool leagues_fill_indexes() {
-  for (size_t i = 0; i < kLeagueCount; i++) {
-    if ((size_t) kLeagues[i].league >= kLeagueCount)
-      return false;
+// One past the highest League value, for a small array or a loop over every
+// value. A value no row has reads as an unknown league.
+constexpr size_t league_value_count() {
+  size_t n = 0;
+  for (const auto &l : kLeagues)
+    n = (size_t) l.league >= n ? (size_t) l.league + 1 : n;
+  return n;
+}
+constexpr size_t kLeagueCount = league_value_count();
+
+// No two rows share a League value.
+constexpr bool leagues_unique() {
+  for (size_t i = 0; i < kLeagueRowCount; i++)
     for (size_t k = 0; k < i; k++)
       if (kLeagues[k].league == kLeagues[i].league)
         return false;
-  }
   return true;
 }
+static_assert(leagues_unique(), "two kLeagues rows share a League value");
 
 inline const LeagueInfo *league_info(League league) {
   for (const auto &l : kLeagues)
@@ -129,9 +142,10 @@ constexpr size_t game_league_count() {
 }
 constexpr size_t kGameLeagueCount = game_league_count();
 
-// A game league's place in those arrays: its rank among the game leagues by
-// League value. kGameLeagueCount for a leaderboard league or a value this
-// firmware doesn't have.
+// A game league's place in an array that keeps something per league for
+// good (kGameLeagueCount long): its rank among the game leagues by League
+// value, so a value no row has costs no RAM. kGameLeagueCount for a
+// leaderboard league or a value this firmware doesn't have.
 constexpr size_t game_league_slot(uint8_t league) {
   size_t below = 0;
   bool game = false;
@@ -154,6 +168,8 @@ inline std::string league_live_name(League league) {
     return "men's college basketball";
   if (league == League::WCBB)
     return "women's college basketball";
+  if (league == League::WCVB)
+    return "women's college volleyball";
   if (league == League::EPL)
     return "Premier League";
   const LeagueInfo *l = league_info(league);

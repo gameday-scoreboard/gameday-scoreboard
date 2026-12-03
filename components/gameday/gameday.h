@@ -44,6 +44,7 @@
 #include "favorites.h"
 #include "flights.h"
 #include "flights_page.h"
+#include "racing_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -72,6 +73,7 @@
 #include "settings_change.h"
 #include "startup.h"
 #include "wake.h"
+#include "fx_theme.h"
 #include "smart_board.h"
 #include "showing.h"
 #include "update_nudge.h"
@@ -249,7 +251,7 @@ class GamedaySelect : public select::Select, public Component {
 //                                    beta=0/1 (follow the beta channel; release builds only)
 //                                    lists=Name=nfl:6,nba:6;Name2=... (every playlist, playlists.h)
 //                                    list=0-16 (the playlist Favorite teams plays, 0 = every favorite)
-//                                    sport=football|baseball|basketball|hockey|soccer|none (a sport row)
+//                                    sport=football|baseball|basketball|hockey|soccer|volleyball|none (a sport row)
 //                                    a playlist's teams may carry its options as @ tokens (playlists.h ListOpt)
 //                                    fxlists=Name=Matrix|Party|128|128|15,...,@shuffle;Name2=... (every
 //                                    effect playlist, fx_playlists.h) fxlist=0-4 (play one, 0 stops)
@@ -578,6 +580,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Flights page draws now (flights_page.h), wide for two panels:
   // the last read's planes moved on to where they are now. Main loop only.
   void flights_view(::espn::FlView &v, bool wide) const;
+  // What the F1 page draws now (racing_page.h), into f: the scene Director
+  // has up, or the next session, or a message. Main loop only.
+  ::espn::F1Screen f1_draw(::espn::F1Frame &f);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1193,6 +1198,54 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
+  // The F1 page (racing.h, racing_page.h, pages/f1.yaml): its settings in
+  // their own blob, fixed size with spare bytes like the Flights page's.
+  struct PrefsF1 {
+    uint8_t scenes;    // the scenes picked, a bit per ::espn::F1Scene, at least one
+    uint8_t moments;   // 1: lights out, overtakes and the flag cut in
+    char driver[4];    // the followed driver's code, "NOR"; "" for none
+    uint8_t spare[10];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsF1) == 16,
+                "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject f1_pref_;
+  void load_f1_();
+  void set_f1_(const PrefsF1 &p);
+  // The weekend, the race the scenes draw, Director and what the page keeps
+  // between frames: in PSRAM, read and written only on the main loop.
+  struct F1Data {
+    ::espn::F1Weekend week;
+    ::espn::F1Race race;
+    ::espn::F1Director dir;
+    ::espn::F1PageState ps;
+    // The saved settings and the read timers, here so a panel that never
+    // shows F1 keeps them out of internal RAM
+    PrefsF1 prefs{};
+    bool on{false};          // the F1 page is up on a lit screen
+    uint32_t tick_ms{0};
+    uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
+    uint32_t week_ok_ms{0};  // and of the last that worked
+    uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
+    uint32_t round_ok_ms{0}; // and of the last whose order and status both read
+    // Each read's failures: the rounds' and the weekend read's own, so one
+    // that works mid-session doesn't reset a failing round's wait, nor a
+    // failing one hold the rounds back
+    struct Fail {
+      uint32_t ms{0};          // millis() of the last failure, 0 = none since one worked
+      uint32_t backoff_ms{0};  // the wait that failure started
+      ::espn::Backoff b;
+      bool waiting(uint32_t now) const { return this->ms != 0 && now - this->ms < this->backoff_ms; }
+    } fail, week_fail;
+  };
+  F1Data &f1_data_{psram_object<F1Data>()};
+  std::atomic<uint64_t> f1_bytes_{0};
+  void f1_tick_();    // from loop(): whether the page is up, and Director
+  uint8_t f1_due_();  // the Job's need_f1 for a read due now, 0 for none
+  void start_f1_job_(uint8_t kind);
+  void run_f1_job_();
+  void apply_f1_job_();
+  int f1_session_() const;  // the session followed now (racing.h f1_active), -1 none
+  int f1_follow_() const;   // the followed driver's index in the race, -1 none
   // Playlists (playlists.h): a name and a mask over the favorites each. Its
   // size is fixed for the same reason as Prefs7's.
   struct Prefs9 {
@@ -1359,6 +1412,24 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_yielding_{false};
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
+  void fx_between_check_(uint32_t now);
+  // Team colors and holiday effects (fx_theme.h), ticked with the effect
+  // between games. fx_slots_ is what the color slots were last loaded with;
+  // fx_pal_auto_ stays true until somebody picks a palette, fx_pal_set_
+  // says the team palette is on; fx_theme_writing_ marks the panel's own
+  // writes, which aren't a pick. fx_saved_* is the owner's effect, palette,
+  // speed and intensity while a holiday has them.
+  ::espn::FxSlots fx_slots_{::espn::fx_wled_slots()};
+  bool fx_pal_auto_{true};
+  bool fx_pal_set_{false};
+  bool fx_theme_writing_{false};
+  ::espn::HolState fx_hol_{};
+  char fx_saved_effect_[40]{};  // the longest effect name is 16 letters
+  int fx_saved_palette_{-1};
+  int fx_saved_speed_{-1};
+  int fx_saved_intensity_{-1};
+  void fx_theme_tick_();
+  void fx_theme_write_(const char *effect, const char *palette, int palette_index, int speed, int intensity);
   bool fx_page_is_(const char *name) const;
   void fx_set_page_(const char *name);
   // What Showing has up (showing.h). showing_ is what loop() last acted on;
@@ -1386,6 +1457,24 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
   void standby_tick_();
   bool standby_read_due_() const;
+  // Away from the Scoreboard, a dark screen or a picked page (showing.h,
+  // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
+  // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
+  // job in flight as only that watch, which doesn't count as a game read for
+  // night mode or the automatic update (game_read_ms_). All main loop only.
+  uint32_t away_ms_{0};
+  uint32_t away_read_ms_{0};
+  bool job_away_{false};
+  bool board_live_() const;      // the game the board follows was live at its last read
+  bool away_watch_due_() const;  // away, that game live, and a minute since the last read
+  void back_on_board_(const char *from);  // keep the board, or start over (board_resumes)
+  // Live games: the followed game kept across a restart (startup.h,
+  // LiveCache). live_restored_ until the first read of it says if it's on.
+  ESPPreferenceObject live_cache_pref_;
+  ::espn::LiveCache live_saved_{};
+  bool live_cache_tried_{false};
+  bool live_restored_{false};
+  void save_live_cache_();
   // Somebody picked a team, a mode or the favorites: the effect between
   // games ends until after the next game's final, as a remote press does.
   void fx_between_end_(const char *why);
@@ -1594,6 +1683,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none
+    // The F1 page (racing.h): 1 reads the weekend from the site scoreboard,
+    // 2 a round of the session's reads (its order, its status and the
+    // statistics of the drivers in f1_ids), on this task like the weather.
+    uint8_t need_f1{0};
+    int64_t f1_now{0};  // epoch seconds when the job started
+    uint32_t f1_event{0}, f1_comp{0};
+    uint32_t f1_ids[::espn::kF1StatReads]{};
+    uint8_t f1_nids{0};
+    ::espn::F1Weekend f1_week;
+    ::espn::F1Order f1_order;
+    ::espn::F1Status f1_status;
+    ::espn::F1Stat f1_stat[::espn::kF1StatReads];
+    bool f1_week_ok{false}, f1_order_ok{false}, f1_status_ok{false};
+    uint8_t f1_stat_ok{0};  // a bit per f1_ids that read
+    int f1_http{0};         // the last failed read's HTTP status, 0 for no answer
   };
   void start_job_();
   void start_worker_();
@@ -1723,8 +1827,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::CountdownCard countdown_card_(int64_t now) const;
   void countdown_fields_(UpdateFields &f);
   void countdown_tick_();
-  // The custom countdown's day: when it starts, local time; 0 with none set.
+  // The custom countdown's day: the local midnights it starts and ends at.
+  // Only with a day set (countdown_.ymd not 0).
   int64_t custom_start_() const;
+  int64_t custom_end_() const;
   ::espn::CountdownCard countdown_shown_{::espn::CountdownCard::NONE};
   uint32_t countdown_tick_ms_{0};
   // A new local day redraws the board, whose kickoff labels ("Tomorrow 1:30
@@ -2084,11 +2190,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t recap_step_ms_{0};  // when the card on the board went up, 0 = none yet
   std::string recap_message_, recap_ticker_;
   int64_t recap_scan_next_{0};  // the last scan's next kickoff today, 0 for none
-  static_assert(::espn::leagues_fill_indexes(), "League values must run 0 to kLeagueCount - 1");
-  // Per league with games, indexed by game_league_slot (leagues.h): the
-  // walks back and forward (recap.h, RecapWalk), the kickoff the forward
-  // walk found (0 for none) and its fwd_match: "BOS at NYR", the first game
-  // on that day. A leaderboard league has no finals to walk.
+  // Per league with games, at its game_league_slot (leagues.h): the walks
+  // back and forward (recap.h, RecapWalk), the kickoff the forward walk
+  // found (0 for none) and its fwd_match: "BOS at NYR", the first game on
+  // that day. A leaderboard league has no finals to walk.
   ::espn::RecapWalk recap_back_[::espn::kGameLeagueCount];
   ::espn::RecapWalk recap_fwd_[::espn::kGameLeagueCount];
   int64_t recap_fwd_next_[::espn::kGameLeagueCount]{};

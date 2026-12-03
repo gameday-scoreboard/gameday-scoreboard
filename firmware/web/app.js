@@ -48,6 +48,7 @@
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
     wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
+    wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.
@@ -66,7 +67,7 @@
   const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
   // The league's name in "All NFL live games": its short name, or the long one
   // where the short one is an abbreviation owners don't use.
-  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", epl: "Premier League" }[lg] || lgInfo(lg).name);
+  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", epl: "Premier League" }[lg] || lgInfo(lg).name);
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
@@ -120,6 +121,7 @@
         <div class="team" id="tB"><img alt=""><div class="abbr">---</div><div class="rec"></div><div class="pips"><i></i><i></i><i></i></div></div>
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
+      <div class="pageview" id="pageView" hidden></div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -146,6 +148,11 @@
           <p class="hint">Flights stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="flNow" hidden></p>
           <button class="linkbtn" id="flGo">Flights settings under Customize</button>
+        </div>
+        <div id="f1Ctls" hidden>
+          <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
+          <p class="hint" id="f1Now" hidden></p>
+          <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
@@ -261,6 +268,7 @@
             <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
               <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
             </select></div>
+            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
           </div>
         </div>
       </div>
@@ -412,6 +420,19 @@
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
         </div>
       </div>
+      <div class="card" id="f1Card" hidden>
+        <h2>F1</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
+          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
+          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <p class="hint" id="f1Status"></p>
+        </div>
+      </div>
     </div>
     </section>
 
@@ -548,6 +569,7 @@
             <div class="ctl"><label>Firmware</label><span class="val" id="hFw"></span></div>
           </div>
           <div class="ctl"><label>Signal</label><span class="val" id="rssi"></span></div>
+          <div id="diagCtls"></div>
           <div id="wifiDiag" hidden>
             <p class="weak" id="wifiWeak" role="status" hidden>Weak signal. Move the panel closer to the router, or the router closer to the panel.</p>
             <div class="spark" id="wifiSparkBox" hidden>
@@ -730,6 +752,7 @@
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
+    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
@@ -753,7 +776,7 @@
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
     night: (v) => v === "1", nightscreen: (v) => v === "1", nightstart: String, nightend: String, nightlevel: Number,
-    wake: (v) => v === "1", wakelead: Number, after: String,
+    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1",
   };
   const sameForm = {
     mode: (a, b) => (a || 0) === (b || 0),
@@ -803,6 +826,7 @@
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;
           }
+          if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];
@@ -1007,9 +1031,20 @@
     const e = ents[byName[name]];
     return e ? (e.value ?? e.state ?? "") : "";
   };
-  const renderSmart = () => {
-    const on = entValue("Select Page") === "Smart board";
-    $("#board").classList.toggle("smart", on);
+  // What the board says while the panel shows a page other than the
+  // Scoreboard, by the page's name in Select Page. A page without a line here
+  // reads "Showing <its name>".
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
+  // The board stands in for the panel's screen: its game on the Scoreboard,
+  // the Smart board's rows on that page, and the page's name on any other.
+  // Before the entity arrives (or on the Scoreboard) it draws the game.
+  const renderPage = () => {
+    const page = entValue("Select Page");
+    const away = !!page && page !== "Scoreboard";
+    const on = page === "Smart board";
+    $("#board").classList.toggle("away", away);
+    $("#pageView").hidden = !away || on;
+    $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
     $("#sbView").hidden = !on;
     if (!on) return;
     let any = false;
@@ -1029,7 +1064,7 @@
 
   const renderBoard = () => {
     const b = $("#board");
-    renderSmart();
+    renderPage();
     const g = game;
     const st = $("#gstate");
     const msg = $("#msg");
@@ -1600,6 +1635,54 @@
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
     $("#flStatus").textContent = $("#flNow").textContent = flStatus(f);
+  };
+  // ---- the F1 page (components/gameday/racing.h) ------------------------
+  // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
+  // what is posted reads back the same.
+  const F1_SCENES = ["track", "ribbon", "battle", "driver"];
+  const f1Picked = () => (S && S.f1scenes ? S.f1scenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(f1Picked());
+      if (on.has(sw.dataset.f1)) on.delete(sw.dataset.f1);
+      else on.add(sw.dataset.f1);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  const f1Driver = $("#f1Driver");
+  f1Driver.onchange = () => setGD({ f1driver: f1Driver.value });
+  $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
+  // What the page is doing, for the card and under Showing.
+  const f1Status = (f) => {
+    if (!f.on) return "Not reading: F1 isn't on screen";
+    if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
+    if (!f.gp) return "Loading the race weekend";
+    if (!f.session) return f.gp + ": between sessions";
+    if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
+    return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
+  };
+  let f1DriverSig = null;
+  const renderF1 = () => {
+    const f = S.f1;
+    $("#f1Card").hidden = !f;  // firmware from before the F1 page
+    $("#f1Now").hidden = !f;
+    if (!f) return;
+    const picked = f1Picked();
+    document.querySelectorAll(".sw[data-f1]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.f1), "aria-checked"));
+    // This weekend's drivers, and the one followed even when it isn't listed
+    const codes = (f.drivers || []).slice().sort();
+    if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
+    const sig = codes.join(",");
+    if (sig !== f1DriverSig) {
+      f1DriverSig = sig;
+      f1Driver.textContent = "";
+      f1Driver.add(new Option("Nobody", ""));
+      codes.forEach((c) => f1Driver.add(new Option(c, c)));
+    }
+    if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
+    $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
@@ -2229,7 +2312,7 @@
     ? { mode: 4, list: 0, sport: listPick.value.slice(2) }
     : { mode: 4, list: listPick.value, sport: "none" });
   // The Remote card's four pickers, one per button: its own favorite and the
-  // playlists, then a group per sport, all nine leagues: its leagues' live
+  // playlists, then a group per sport, every league: its leagues' live
   // games, the sport row (My football teams), its favorites and "Another
   // NFL team", which opens a second list with every team in that league.
   // Then All favorites, Live games, Nothing, and the pages under Showing. A
@@ -2240,7 +2323,7 @@
   // which change the button, not what the panel is playing.
   let remoteSig = "";
   const SPORTS = [["football", "Football"], ["baseball", "Baseball"], ["basketball", "Basketball"],
-    ["hockey", "Hockey"], ["soccer", "Soccer"]];
+    ["hockey", "Hockey"], ["soccer", "Soccer"], ["volleyball", "Volleyball"]];
   // A team's league, from a target or key ("team:nfl:6", "nfl:6").
   const keyLeague = (k) => k.replace(/^team:/, "").split(":")[0];
   // Which league's team list a button shows ("" for none): one picked with
@@ -2258,7 +2341,7 @@
       const mine = real.filter((k) => lgs.includes(keyLeague(k)));
       if (rows.includes(sp) && mine.length >= 2) opts.push(["sport:" + sp, "My " + sp + " teams"]);
       for (const k of mine) { const t = teamByKey(k); opts.push(["team:" + k, t ? t[3] : k]); }
-      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
+      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
@@ -2522,6 +2605,7 @@
     $("#cdClear").hidden = !S.cdname && !S.cddate;
     renderWeather();
     renderFlights();
+    renderF1();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -2700,6 +2784,8 @@
       if (![...after.options].some((o) => o.value === S.after)) after.add(new Option(S.after, S.after));
       after.value = S.after;
     }
+    // Holiday effects only play inside Show effects; firmware from before has none.
+    $("#holidayRow").hidden = S.after !== "effects" || S.holidayfx === undefined;
     const back = S.wake ? " Game-day wake turns it back on before the next game."
       : " Turn on Game-day wake to bring it back before the next game.";
     $("#afterHint").textContent = S.after === "off"
@@ -3047,6 +3133,7 @@
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
+      $("#f1Ctls").hidden = v !== "F1";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -3062,6 +3149,8 @@
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
     { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
+    // INFO at every start; DEBUG while troubleshooting (gameday-common.yaml logger)
+    { name: "Log Level", into: "#diagCtls", label: "Log detail" },
     // restart: "" waits for the panel to come back; otherwise the panel
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
@@ -4495,7 +4584,7 @@
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderSmart();
+    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {
@@ -4506,7 +4595,8 @@
       // (a hand pick, Showing leaving Effects): re-read which one plays.
       case "Effect playlist": if (S && S.fxlists !== undefined) scheduleState(150); break;
       // Flights reads only while it is up: re-read whether it is.
-      case "Select Page": if (S && S.fl) scheduleState(500); break;
+      // So does F1.
+      case "Select Page": if (S && (S.fl || S.f1)) scheduleState(500); break;
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";

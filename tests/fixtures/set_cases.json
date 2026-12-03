@@ -14,9 +14,9 @@
     "favs": ["", "", "", ""], "lists": [], "list": 0, "sport": "", "today": false, "jump": false, "banner": true, "favtake": false, "live": [], "live_auto": true, "tz": 1, "tz_auto": true,
     "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
     "autoupd": false, "beta": false, "panels": 1, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "leaderboards": "golf:", "favnames": {},
-    "flrad": 1, "flface": 0, "flrx": "",
+    "flrad": 1, "flface": 0, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
-    "wake": false, "wakelead": 15, "after": "scoreboard"
+    "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true
   },
   "cases": [
     {"name": "mode 5 is Live games", "set": [["mode", "5"]], "expect": {"mode": 5}},
@@ -120,8 +120,8 @@
     {"name": "an explicit list ignores the favorites", "start": {"favs": ["mlb:15", "", "", ""]}, "set": [["live", "nhl"]], "expect": {"live": ["nhl"], "live_auto": false}},
 
     {"name": "no favorite keeps every league over a saved list", "start": {"mode": 4, "live": ["mlb"], "live_auto": false}, "set": [["rotate", "5"]],
-     "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl"], "live_auto": false}},
-    {"name": "Favorites with none set reports every league", "start": {"mode": 4}, "set": [["rotate", "5"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl"]}},
+     "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"], "live_auto": false}},
+    {"name": "Favorites with none set reports every league", "start": {"mode": 4}, "set": [["rotate", "5"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"]}},
     {"name": "a favorite in Favorites ends the no-team set", "start": {"mode": 4}, "set": [["fav1", "nhl:25"]], "expect": {"live": ["nhl"]}},
     {"name": "Live games ends the no-team set", "start": {"mode": 4}, "set": [["mode", "5"]], "expect": {"mode": 5, "live": ["nfl"]}},
 
@@ -248,6 +248,8 @@
     {"name": "wake lead that isn't a whole number is refused", "set": [["wakelead", "15m"]], "expect": {"wakelead": 15}},
     {"name": "the clock after the game", "start": {"after": "off"}, "set": [["after", "clock"]], "expect": {"after": "clock"}},
     {"name": "effects after the game", "start": {"after": "clock"}, "set": [["after", "effects"]], "expect": {"after": "effects"}},
+    {"name": "holiday effects off", "start": {"after": "effects"}, "set": [["holidayfx", "0"]], "expect": {"holidayfx": false, "after": "effects"}},
+    {"name": "holiday effects back on", "set": [["holidayfx", "0"], ["holidayfx", "1"]], "expect": {"holidayfx": true}},
     {"name": "flights after the game", "start": {"after": "clock"}, "set": [["after", "flights"]], "expect": {"after": "flights"}},
     {"name": "weather after the game", "start": {"after": "flights"}, "set": [["after", "weather"]], "expect": {"after": "weather"}},
     {"name": "an after-the-game choice this firmware doesn't have is refused", "start": {"after": "clock"}, "set": [["after", "fireworks"]],
@@ -363,6 +365,14 @@
     {"name": "flights step takes no text", "set": [["flrad", "ten"]], "expect": {"flrad": 1}},
     {"name": "flights facing south", "set": [["flface", "5"]], "expect": {"flface": 5}},
     {"name": "flights facing back to any way", "start": {"flface": 5}, "set": [["flface", "0"]], "expect": {"flface": 0}},
+    {"name": "f1 scenes in any order read back in the panel's", "set": [["f1scenes", "driver,track"]], "expect": {"f1scenes": "track,driver"}},
+    {"name": "f1 one scene", "set": [["f1scenes", "battle"]], "expect": {"f1scenes": "battle"}},
+    {"name": "f1 no scene is refused", "start": {"f1scenes": "track"}, "set": [["f1scenes", ""]], "expect": {"f1scenes": "track"}},
+    {"name": "f1 an unknown scene is refused", "set": [["f1scenes", "track,map"]], "expect": {"f1scenes": "track,ribbon,battle,driver"}},
+    {"name": "f1 moments off", "set": [["f1moments", "0"]], "expect": {"f1moments": false}},
+    {"name": "f1 follow a driver in lower case", "set": [["f1driver", "nor"]], "expect": {"f1driver": "NOR"}},
+    {"name": "f1 follow nobody", "start": {"f1driver": "NOR"}, "set": [["f1driver", ""]], "expect": {"f1driver": ""}},
+    {"name": "f1 a code with a digit is refused", "start": {"f1driver": "VER"}, "set": [["f1driver", "V3R"]], "expect": {"f1driver": "VER"}},
     {"name": "flights facing past northwest is refused", "set": [["flface", "9"]], "expect": {"flface": 0}},
     {"name": "flights receiver by address", "set": [["flrx", "192.168.1.50"]], "expect": {"flrx": "192.168.1.50"}},
     {"name": "flights receiver by full address", "set": [["flrx", "http://adsb.local:8080/data/aircraft.json"]],
