@@ -390,6 +390,82 @@ static void test_deterministic() {
   CHECK(p1.hole == p2.hole, "the hole paints the same twice");
 }
 
+// The planner reads the drawing through hole_px_lie and green_px_lie; every
+// painted pixel has to be what those say, or a ball planned for the
+// fairway could be drawn in a bunker.
+static Lie lie_of(uint16_t c) {
+  switch (c) {
+    case k565Fairway: case k565Fairway2: return Lie::FAIRWAY;
+    case k565Fringe: return Lie::FRINGE;
+    case k565Green: case k565Green2: return Lie::GREEN;
+    case k565Sand: case k565Sand2: return Lie::SAND;
+    case 0x11D6: case 0x335C: return Lie::WATER;  // (16, 56, 176): 2, 14, 22; (50, 104, 226): 6, 26, 28
+    case k565Tee: return Lie::TEE;
+    case 0x0305: case 0x2CA7: return Lie::TREE;   // (0, 96, 40): 0, 24, 5; (40, 150, 60): 5, 37, 7
+    default: return Lie::ROUGH;
+  }
+}
+
+static void check_lies(const CamScene &s, const char *what) {
+  Painted p(s, s.area.w, 64);
+  int bad = 0, bad_green = 0;
+  for (int y = 0; y < s.area.h; y++)
+    for (int x = 0; x < s.area.w; x++) {
+      if (lie_of(p.hc.get(x, y)) != hole_px_lie(s.hole, x, y) && bad++ == 0)
+        std::printf("  %s: hole pixel (%d, %d) painted %04X\n", what, x, y, p.hc.get(x, y));
+      if (lie_of(p.gc.get(x, y)) != green_px_lie(s.hole, x, y) && bad_green++ == 0)
+        std::printf("  %s: close-up pixel (%d, %d) painted %04X\n", what, x, y, p.gc.get(x, y));
+    }
+  CHECK(bad == 0 && bad_green == 0, "%s: %d hole and %d close-up pixels differ from the planner's", what, bad, bad_green);
+}
+
+static void test_lies() {
+  for (int w : {128, 64}) {
+    for (size_t ci = 0; ci < kCourseCount; ci++)
+      for (int hi = 0; hi < kCourses[ci].hole_count; hi++) {
+        char what[64];
+        std::snprintf(what, sizeof what, "%s %d at %d wide", kCourses[ci].key, kCourses[ci].holes[hi].number, w);
+        check_lies(cam_scene(kCourses[ci], kCourses[ci].holes[hi], 400, 4, 1, w, 64), what);
+      }
+    for (uint32_t seed = 0; seed < 12; seed++)
+      for (int par = 3; par <= 5; par++) {
+        char what[64];
+        std::snprintf(what, sizeof what, "generated par %d seed %u at %d wide", par, seed, w);
+        check_lies(cam_scene(gen_hole(1 + seed, par, par == 3 ? 140 : 450, seed), 4, 1, w, 64), what);
+      }
+  }
+}
+
+// A curl: up to the rim, round it 3.5 px out on two panels (the 2 px cup
+// plus 1.5), and away to where the putt stopped; then the last putt drops.
+static void test_curl() {
+  int seen = 0;
+  for (uint32_t seed = 0; seed < 60 && seen < 3; seed++) {
+    const CamScene s = cam_scene(gen_hole(11, 4, 437, kRsmSeed), 6, seed, 128, 64);
+    if (s.plan.putts < 2 || s.plan.shots[s.plan.count - 2].kind != ShotKind::CURL) continue;
+    seen++;
+    const int ci = s.plan.count - 2;
+    CHECK(!s.plan.shots[ci].holed && s.plan.shots[ci + 1].holed, "seed %u: the curl stays out, the next drops", seed);
+    int seg = -1;
+    for (int i = 0; i < s.tl.count; i++)
+      if (s.tl.seg[i].kind == CamSeg::CURL) seg = i;
+    CHECK(seg >= 0 && std::fabs(s.tl.seg[seg].t1 - s.tl.seg[seg].t0 - 2.6f) < 1e-4f, "seed %u: a 2.6 s curl", seed);
+    if (seg < 0) continue;
+    const float t0 = s.tl.seg[seg].t0;
+    const CamPx cup{0.68f * 128, 8 + 28.0f};
+    for (float k : {0.55f, 0.65f, 0.75f}) {
+      const CamBall b = cam_ball(s.hole, s.plan, s.tl, s.area, t0 + k * 2.6f);
+      const float d = std::sqrt((b.x - cup.x) * (b.x - cup.x) + (b.y - cup.y) * (b.y - cup.y));
+      CHECK(std::fabs(d - 3.5f) < 1e-3f, "seed %u: %.2f px from the cup at k %.2f", seed, d, k);
+    }
+    const CamBall end = cam_ball(s.hole, s.plan, s.tl, s.area, s.tl.seg[seg].t1 - 1e-4f);
+    const CamPx stop = cam_green_px(s.area, s.hole, s.plan.shots[ci].to);
+    CHECK(std::fabs(end.x - stop.x) < 0.05f && std::fabs(end.y - stop.y) < 0.05f, "seed %u: the curl ends where it stopped",
+          seed);
+  }
+  CHECK(seen == 3, "only %d curls in 60 seeds", seen);
+}
+
 // The club through a swing, at the mockup's key points.
 static void test_swing() {
   CHECK(swing_angle(0.0f, false) == 78, "address");
@@ -434,6 +510,8 @@ int main() {
   test_spieth_eagle(128, 64);
   test_spieth_eagle(64, 64);
   test_rounds();
+  test_curl();
+  test_lies();
   test_deterministic();
   test_counts();
   std::printf("  static tables: golfer %zu B, trail %zu B; per replay: ShotHole %zu B, ShotPlan %zu B, CamTimeline %zu B, "

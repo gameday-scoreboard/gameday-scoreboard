@@ -42,7 +42,6 @@ struct CamArea {
 };
 
 inline CamArea cam_area(int w, int h) { return w >= 128 ? CamArea{0, 8, w, h - 8} : CamArea{0, 8, w, h - 16}; }
-inline float cam_aspect(const CamArea &a) { return static_cast<float>(a.w) / static_cast<float>(a.h); }
 
 struct CamSegment {
   float t0 = 0, t1 = 0;
@@ -197,15 +196,16 @@ inline CamPx cam_hole_px(const CamArea &a, GenPoint p) {
 
 // The green close-up: the cup 68% across and half way down, the green half
 // the area wide either side.
+// (green_to_px in golf_shots.h, placed on the area.)
 inline CamPx cam_green_px_raw(const CamArea &a, const ShotHole &h, GenPoint p) {
-  const float su = 0.5f * a.w / h.green.ru, sv = 0.46f * a.h / h.green.rv;
-  return {a.x + 0.68f * a.w + (p.u - h.cup.u) * su, a.y + 0.5f * a.h + (p.v - h.cup.v) * sv};
+  const GenPoint q = green_to_px(h, p);
+  return {a.x + q.u, a.y + q.v};
 }
 
 // The same, with points off the area held 2 px inside it.
 inline CamPx cam_green_px(const CamArea &a, const ShotHole &h, GenPoint p) {
-  const CamPx q = cam_green_px_raw(a, h, p);
-  return {shot_detail::clampf(q.x, a.x + 2.0f, a.x + a.w - 3.0f), shot_detail::clampf(q.y, a.y + 2.0f, a.y + a.h - 3.0f)};
+  const GenPoint q = green_to_px_held(h, p);
+  return {a.x + q.u, a.y + q.v};
 }
 
 // The cup's radius in the close-up, in pixels.
@@ -345,13 +345,15 @@ inline CamScene cam_scene(const ShotHole &h, int strokes, uint32_t seed, int w, 
 
 // A generated hole for a w x h panel.
 inline CamScene cam_scene(const GenHole &g, int strokes, uint32_t seed, int w, int ht) {
-  return cam_scene(shot_hole(g, cam_aspect(cam_area(w, ht))), strokes, seed, w, ht);
+  const CamArea a = cam_area(w, ht);
+  return cam_scene(shot_hole(g, a.w, a.h), strokes, seed, w, ht);
 }
 
 // A packed real hole for a w x h panel, fitted to its drawing area.
 inline CamScene cam_scene(const PackedCourse &c, const PackedHole &ph, uint16_t yards, int strokes, uint32_t seed, int w,
                           int ht) {
-  return cam_scene(shot_hole(c, ph, yards, cam_aspect(cam_area(w, ht))), strokes, seed, w, ht);
+  const CamArea a = cam_area(w, ht);
+  return cam_scene(shot_hole(c, ph, yards, a.w, a.h), strokes, seed, w, ht);
 }
 
 }  // namespace golf

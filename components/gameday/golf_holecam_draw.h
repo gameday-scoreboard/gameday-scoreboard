@@ -139,13 +139,6 @@ inline void cam_circle(CamCanvas &c, int cx, int cy, int r, uint32_t rgb) {
 
 namespace cam_detail {
 
-inline float ell_px(float x, float y, const GenEllipse &e, int w, int h, float pad) {
-  const float cx = e.cu * (w - 1), cy = e.cv * (h - 1);
-  const float rx = e.ru * w + pad, ry = e.rv * h + pad;
-  const float dx = (x - cx) / rx, dy = (y - cy) / ry;
-  return dx * dx + dy * dy;
-}
-
 inline bool is_sand_or_water(uint32_t c) {
   return c == kCamSand || c == kCamSand2 || c == kCamWater || c == kCamWater2;
 }
@@ -155,14 +148,10 @@ inline bool is_sand_or_water(uint32_t c) {
 // canvas's pixels.
 template <typename ToPx>
 inline void fill_outline(CamCanvas &c, const ShotHole &h, const PackedShape &s, uint32_t rgb, ToPx to_px) {
-  constexpr int kMaxPts = 16;
-  float xs[kMaxPts], ys[kMaxPts];
-  const int n = s.count < kMaxPts ? s.count : kMaxPts;
+  float xs[shot_detail::kMaxOutline], ys[shot_detail::kMaxOutline];
+  const int n = shot_detail::outline_px(h, s, to_px, xs, ys);
   float x_lo = 1e9f, x_hi = -1e9f, y_lo = 1e9f, y_hi = -1e9f;
   for (int i = 0; i < n; i++) {
-    const CamPx q = to_px(shot_detail::shape_point(h, s, i));
-    xs[i] = q.x;
-    ys[i] = q.y;
     x_lo = xs[i] < x_lo ? xs[i] : x_lo;
     x_hi = xs[i] > x_hi ? xs[i] : x_hi;
     y_lo = ys[i] < y_lo ? ys[i] : y_lo;
@@ -179,12 +168,8 @@ inline void fill_outline(CamCanvas &c, const ShotHole &h, const PackedShape &s, 
   const int y0 = static_cast<int>(std::floor(y_lo > -1 ? y_lo : -1)), y1 = static_cast<int>(std::ceil(y_hi < c.h ? y_hi : c.h));
   const int x0 = static_cast<int>(std::floor(x_lo > -1 ? x_lo : -1)), x1 = static_cast<int>(std::ceil(x_hi < c.w ? x_hi : c.w));
   for (int y = y0; y <= y1; y++)
-    for (int x = x0; x <= x1; x++) {
-      bool in = false;
-      for (int i = 0, j = n - 1; i < n; j = i++)
-        if ((ys[i] > y) != (ys[j] > y) && x < (xs[j] - xs[i]) * (y - ys[i]) / (ys[j] - ys[i]) + xs[i]) in = !in;
-      if (in) c.put(x, y, rgb);
-    }
+    for (int x = x0; x <= x1; x++)
+      if (shot_detail::px_in_polygon(xs, ys, n, x, y)) c.put(x, y, rgb);
   for (int i = 0, j = n - 1; i < n; j = i++)
     cam_line(c, cam_round(xs[j]), cam_round(ys[j]), cam_round(xs[i]), cam_round(ys[i]), rgb);
 }
@@ -197,43 +182,24 @@ inline void fill_outline(CamCanvas &c, const ShotHole &h, const PackedShape &s, 
 // tee box. Slow (every pixel against every part of the hole), so it runs
 // once per replay.
 inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
-  using cam_detail::ell_px;
   const int w = bg.w, ht = bg.h;
   if (w <= 0 || ht <= 0 || h.path_len < 2) return;
-  float px[ShotHole::kMaxPath], py[ShotHole::kMaxPath], len[ShotHole::kMaxPath];
-  float total = 0;
-  for (int i = 0; i < h.path_len; i++) {
-    px[i] = h.path[i].u * (w - 1);
-    py[i] = h.path[i].v * (ht - 1);
-    len[i] = i ? std::sqrt((px[i] - px[i - 1]) * (px[i] - px[i - 1]) + (py[i] - py[i - 1]) * (py[i] - py[i - 1])) : 0;
-    total += len[i];
-  }
-  if (total <= 0) total = 1;
-  const float fw = h.fw_width * ht;
   for (int y = 0; y < ht; y++)
     for (int x = 0; x < w; x++) {
+      const float fx = static_cast<float>(x), fy = static_cast<float>(y);
       uint32_t c = ((x / 2 + y / 2) % 2) ? kCamRough2 : kCamRough;
-      float best = 1e9f, along = 0, acc = 0;
-      for (int i = 1; i < h.path_len; i++) {
-        float t = 0;
-        const float d = shot_detail::seg_dist({static_cast<float>(x), static_cast<float>(y)}, {px[i - 1], py[i - 1]},
-                                              {px[i], py[i]}, &t);
-        if (d < best) {
-          best = d;
-          along = (acc + t * len[i]) / total;
-        }
-        acc += len[i];
-      }
-      if (best < fw && h.fw_from <= along && along <= h.fw_to) c = ((x / 4) % 2) ? kCamFairway2 : kCamFairway;
+      float along = 0;
+      const float d = hole_px_line(h, w, ht, fx, fy, &along);
+      if (d < h.fw_width * ht && h.fw_from <= along && along <= h.fw_to) c = ((x / 4) % 2) ? kCamFairway2 : kCamFairway;
       const uint32_t water = ((x + y * 3) % 11 == 0) ? kCamWater2 : kCamWater;
-      if (h.island && ell_px(x, y, h.green, w, ht, 2.5f) > 1 && along > 0.12f) c = water;
+      if (h.island && hole_px_ell(w, ht, fx, fy, h.green, 2.5f) > 1 && along > 0.12f) c = water;
       for (int i = 0; i < h.water_count; i++)
-        if (ell_px(x, y, h.water[i], w, ht, 0) <= 1) c = water;
+        if (hole_px_ell(w, ht, fx, fy, h.water[i], 0) <= 1) c = water;
       // A real hole's bunkers are drawn from their outlines below.
       if (h.course == nullptr)
         for (int i = 0; i < h.bunker_count; i++)
-          if (ell_px(x, y, h.bunkers[i], w, ht, 0) <= 1) c = ((x + y) % 5 == 0) ? kCamSand2 : kCamSand;
-      const float g = ell_px(x, y, h.green, w, ht, 0);
+          if (hole_px_ell(w, ht, fx, fy, h.bunkers[i], 0) <= 1) c = ((x + y) % 5 == 0) ? kCamSand2 : kCamSand;
+      const float g = hole_px_ell(w, ht, fx, fy, h.green, 0);
       if (g <= 1.0f)
         c = (((x + y) / 2) % 2) ? kCamGreen2 : kCamGreen;
       else if (g <= 1.35f && !cam_detail::is_sand_or_water(c))
@@ -248,7 +214,7 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
       for (int r = 0; r < h.packed->ref_count; r++) {
         const PackedShape &s = h.course->shapes[h.course->refs[h.packed->ref_first + r]];
         if (s.kind == kOrder[o])
-          cam_detail::fill_outline(bg, h, s, kColour[o], [w, ht](GenPoint q) { return CamPx{q.u * (w - 1), q.v * (ht - 1)}; });
+          cam_detail::fill_outline(bg, h, s, kColour[o], [w, ht](GenPoint q) { return GenPoint{q.u * (w - 1), q.v * (ht - 1)}; });
       }
   }
   for (int i = 0; i < h.tree_count; i++) {
@@ -257,7 +223,7 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
     bg.put(tx, ty - 1, kCamTree2);
     bg.put(tx - 1, ty, kCamTree2);
   }
-  const int tx = cam_round(px[0]), ty = cam_round(py[0]);
+  const int tx = cam_round(h.path[0].u * (w - 1)), ty = cam_round(h.path[0].v * (ht - 1));
   cam_rect(bg, tx - 1, ty - 2, tx + 2, ty + 2, kCamTee);
 }
 
@@ -265,50 +231,26 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
 // `a`: the green, its fringe and rough round it, striped, and the bunkers
 // beside the green. The cup and flag go on per frame.
 inline void paint_green(CamCanvas &gbg, const ShotHole &h, const CamArea &a) {
-  const CamPx gc = cam_green_px(a, h, {h.green.cu, h.green.cv});
-  const float rx = 0.5f * a.w, ry = 0.46f * a.h;
   for (int y = 0; y < a.h; y++)
     for (int x = 0; x < a.w; x++) {
       const int X = x + a.x, Y = y + a.y;  // the stripes follow the panel's pixels
-      const float dx = (X - gc.x) / rx, dy = (Y - gc.y) / ry;
-      const float e = dx * dx + dy * dy;
       uint32_t c;
-      if (e <= 1)
-        c = (((X + Y) / 3) % 2) ? kCamGreen2 : kCamGreen;
-      else if (e <= 1.25f)
-        c = kCamFringe;
-      else
-        c = ((X / 2 + Y / 2) % 2) ? kCamRough2 : kCamRough;
+      switch (green_px_lie(h, x, y)) {
+        case Lie::GREEN:
+          c = (((X + Y) / 3) % 2) ? kCamGreen2 : kCamGreen;
+          break;
+        case Lie::FRINGE:
+          c = kCamFringe;
+          break;
+        case Lie::SAND:
+          c = kCamSand;
+          break;
+        default:
+          c = ((X / 2 + Y / 2) % 2) ? kCamRough2 : kCamRough;
+          break;
+      }
       gbg.put(x, y, c);
     }
-  // The bunkers beside the green: a real hole's outlines, or a generated
-  // hole's ellipses at 90%.
-  if (h.course && h.packed) {
-    for (int r = 0; r < h.packed->ref_count; r++) {
-      const PackedShape &s = shot_detail::shape(h, r);
-      if (s.kind != ShapeKind::BUNKER) continue;
-      cam_detail::fill_outline(gbg, h, s, kCamSand, [&a, &h](GenPoint q) {
-        const CamPx p = cam_green_px_raw(a, h, q);
-        return CamPx{p.x - a.x, p.y - a.y};
-      });
-    }
-    return;
-  }
-  const float su = 0.5f * a.w / h.green.ru, sv = 0.46f * a.h / h.green.rv;
-  for (int i = 0; i < h.bunker_count; i++) {
-    const GenEllipse &b = h.bunkers[i];
-    if (std::fabs(b.cu - h.green.cu) >= 0.15f) continue;
-    const CamPx bc = cam_green_px_raw(a, h, {b.cu, b.cv});
-    const float brx = b.ru * su * 0.9f, bry = b.rv * sv * 0.9f;
-    if (brx <= 0 || bry <= 0) continue;
-    const int y0 = static_cast<int>(bc.y - bry) - 1, y1 = static_cast<int>(bc.y + bry) + 1;
-    const int x0 = static_cast<int>(bc.x - brx) - 1, x1 = static_cast<int>(bc.x + brx) + 1;
-    for (int y = y0 > a.y ? y0 : a.y; y <= y1 && y < a.y + a.h; y++)
-      for (int x = x0 > a.x ? x0 : a.x; x <= x1 && x < a.x + a.w; x++) {
-        const float dx = (x - bc.x) / brx, dy = (y - bc.y) / bry;
-        if (dx * dx + dy * dy <= 1) gbg.put(x - a.x, y - a.y, kCamSand);
-      }
-  }
 }
 
 // ------------------------------------------------------------ the golfer
