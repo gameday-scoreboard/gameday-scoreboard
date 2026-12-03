@@ -421,6 +421,51 @@ static void test_status_edge_cases() {
   CHECK(!parse_golf_status("{}", 2, "1", s));
 }
 
+// The walk over the field: every golfer in ESPN's order, a stop when asked,
+// and inputs that break off.
+static void test_each_golfer() {
+  const char *want[] = {"4585549", "10054", "10048", "10030", "11098"};
+  int n = 0;
+  espn::golf::detail::TextReader in{rsm().data(), rsm().data() + rsm().size()};
+  bool ok = each_golf_status(in, [&](const GolfStatus &s) {
+    if (n < 5) CHECK(strcmp(s.id.data(), want[n]) == 0);
+    n++;
+    return true;
+  });
+  CHECK(ok);
+  CHECK_EQ(n, 5);
+
+  n = 0;
+  espn::golf::detail::TextReader again{rsm().data(), rsm().data() + rsm().size()};
+  CHECK(each_golf_status(again, [&](const GolfStatus &) { return ++n < 2; }));
+  CHECK_EQ(n, 2);
+
+  auto count = [](const char *text, int *golfers) {
+    espn::golf::detail::TextReader r{text, text + strlen(text)};
+    *golfers = 0;
+    return each_golf_status(r, [&](const GolfStatus &) {
+      (*golfers)++;
+      return true;
+    });
+  };
+  int g = 0;
+  CHECK(count("{\"events\":[{\"competitions\":[{\"competitors\":[]}]}]}", &g));
+  CHECK_EQ(g, 0);
+  CHECK(count("{\"competitors\" : [ {\"id\":\"1\"} , {\"id\":\"2\",\"status\":{\"thru\":4}} ]}", &g));
+  CHECK_EQ(g, 2);
+  // The word in a string, escaped, is not the key.
+  CHECK(!count("{\"note\":\"no \\\"competitors\\\": [ here\"}", &g));
+  CHECK(!count("{\"events\":[]}", &g));
+  // Cut off after the first golfer, and inside the second.
+  CHECK(!count("{\"competitors\":[{\"id\":\"1\"},", &g));
+  CHECK_EQ(g, 1);
+  CHECK(!count("{\"competitors\":[{\"id\":\"1\"},{\"id\":\"2\",\"sta", &g));
+  CHECK_EQ(g, 1);
+  // Not an object where a golfer should be.
+  CHECK(!count("{\"competitors\":[{\"id\":\"1\"},7]}", &g));
+  CHECK(!count("{\"competitors\":{\"id\":\"1\"}}", &g));
+}
+
 static void test_tee_time_text() {
   using espn::golf::detail::tee_time_utc;
   CHECK_EQ(tee_time_utc("2026-11-22T13:26Z"), 1795353960);
@@ -450,6 +495,7 @@ int main() {
   test_masters_status();
   test_scheduled();
   test_status_edge_cases();
+  test_each_golfer();
   test_tee_time_text();
   printf("test_golf_leaderboard: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

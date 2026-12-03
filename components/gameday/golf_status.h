@@ -135,16 +135,85 @@ inline bool parse_golf_status(JsonObjectConst c, GolfStatus &out) {
   return true;
 }
 
-// Finds athlete `athlete_id` in a whole leaderboard document and fills
-// `out`. The filter keeps each golfer's id and the status fields read above,
-// so the rounds, statistics and athlete blocks never reach the document.
-inline bool parse_golf_status(const char *json, size_t len, const char *athlete_id, GolfStatus &out) {
-  out = GolfStatus{};
-  if (json == nullptr || athlete_id == nullptr) return false;
+namespace detail {
+
+// A reader with one character of push-back, so the walk below can look at
+// the next character and still hand it to ArduinoJson.
+template<typename R> struct PeekReader {
+  R &in;
+  int held = -2;  // -2: nothing held
+  explicit PeekReader(R &r) : in(r) {}
+  int read() {
+    if (held != -2) {
+      int c = held;
+      held = -2;
+      return c;
+    }
+    return in.read();
+  }
+  size_t readBytes(char *dst, size_t n) {
+    size_t k = 0;
+    if (n > 0 && held >= 0) {
+      dst[k++] = static_cast<char>(held);
+      held = -2;
+    }
+    return k + in.readBytes(dst + k, n - k);
+  }
+  void unread(int c) { held = c; }
+  int next_non_space() {
+    for (;;) {
+      int c = read();
+      if (c != ' ' && c != '\n' && c != '\r' && c != '\t') return c;
+    }
+  }
+};
+
+// A document already in memory, as a reader.
+struct TextReader {
+  const char *p;
+  const char *end;
+  int read() { return p < end ? static_cast<unsigned char>(*p++) : -1; }
+  size_t readBytes(char *dst, size_t n) {
+    size_t left = static_cast<size_t>(end - p);
+    size_t k = left < n ? left : n;
+    memcpy(dst, p, k);
+    p += k;
+    return k;
+  }
+};
+
+// Reads up to and past the `[` of `"competitors": [`. A leaderboard has one
+// such key, competitions[0]'s (in all 9 recorded); the same word inside a
+// string can't match, since its quotes are escaped there.
+template<typename R> bool skip_to_competitors(PeekReader<R> &in) {
+  static const char kKey[] = "\"competitors\"";
+  const size_t n = sizeof(kKey) - 1;
+  size_t matched = 0;
+  while (matched < n) {
+    int c = in.read();
+    if (c < 0) return false;
+    if (c == kKey[matched]) {
+      matched++;
+    } else {
+      matched = (c == kKey[0]) ? 1 : 0;  // '"' is only first and last
+    }
+  }
+  return in.next_non_space() == ':' && in.next_non_space() == '[';
+}
+
+}  // namespace detail
+
+// Calls fn(const GolfStatus &) for each golfer in a leaderboard document, in
+// ESPN's order, until fn returns false. `in` is anything with read() and
+// readBytes(), like the HTTP stream. Each golfer goes through the filter on
+// its own, so the JSON document holds one golfer at a time, never the field:
+// a whole field through the same filter took 57,745 B for the RSM Classic
+// (147 golfers) and 67,505 B for the Australian Open (156) on the host.
+// False when the input has no competitors list or breaks off inside it.
+template<typename R, typename F> bool each_golf_status(R &in, F fn) {
   JsonDocument filter(espn::detail::json_allocator());
-  JsonObject f = filter["events"][0]["competitions"][0]["competitors"][0].to<JsonObject>();
-  f["id"] = true;
-  JsonObject fs = f["status"].to<JsonObject>();
+  filter["id"] = true;
+  JsonObject fs = filter["status"].to<JsonObject>();
   fs["period"] = true;
   fs["thru"] = true;
   fs["hole"] = true;
@@ -155,18 +224,39 @@ inline bool parse_golf_status(const char *json, size_t len, const char *athlete_
   fs["type"]["name"] = true;
   fs["type"]["state"] = true;
 
+  detail::PeekReader<R> pin(in);
+  if (!detail::skip_to_competitors(pin)) return false;
   JsonDocument doc(espn::detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),
-                                             DeserializationOption::NestingLimit(20));
-  if (err) return false;
-  JsonArrayConst comps = doc["events"][0]["competitions"];
-  for (JsonObjectConst comp : comps) {
-    for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
-      const char *id = c["id"].as<const char *>();
-      if (id != nullptr && strcmp(id, athlete_id) == 0) return parse_golf_status(c, out);
-    }
+  int c = pin.next_non_space();
+  if (c == ']') return true;
+  for (;;) {
+    if (c != '{') return false;
+    pin.unread(c);
+    DeserializationError err = deserializeJson(doc, pin, DeserializationOption::Filter(filter),
+                                               DeserializationOption::NestingLimit(20));
+    if (err) return false;
+    GolfStatus s;
+    if (parse_golf_status(doc.as<JsonObjectConst>(), s) && !fn(s)) return true;
+    c = pin.next_non_space();
+    if (c == ']') return true;
+    if (c != ',') return false;
+    c = pin.next_non_space();
   }
-  return false;
+}
+
+// Finds athlete `athlete_id` in a whole leaderboard document and fills `out`.
+inline bool parse_golf_status(const char *json, size_t len, const char *athlete_id, GolfStatus &out) {
+  out = GolfStatus{};
+  if (json == nullptr || athlete_id == nullptr) return false;
+  detail::TextReader in{json, json + len};
+  bool found = false;
+  each_golf_status(in, [&](const GolfStatus &s) {
+    if (strcmp(s.id.data(), athlete_id) != 0) return true;
+    out = s;
+    found = true;
+    return false;
+  });
+  return found;
 }
 
 }  // namespace golf
