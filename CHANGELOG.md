@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, golf gets leaderboards between games and a Golf page with the race to the flag and your golfer, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
+F1 comes to the panel live all weekend, golf gets leaderboards between games and a Golf page with the race to the flag, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
 
 ### ✨ New
 
