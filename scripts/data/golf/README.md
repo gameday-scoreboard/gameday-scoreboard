@@ -22,3 +22,4 @@ are a derivative database under the same license.
 | File | Course | Read |
 | --- | --- | --- |
 | `augusta_osm.json` | Augusta National | 2026-12-02 |
+| `tpc_sawgrass_osm.json` | TPC Sawgrass, Stadium course | 2026-12-03 |

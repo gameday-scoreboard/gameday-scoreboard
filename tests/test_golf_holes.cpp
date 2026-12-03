@@ -100,6 +100,21 @@ static void test_augusta() {
   }
 }
 
+// The other courses: 18 holes each, and one hole's par read by hand from its
+// JSON in scripts/data/golf/.
+static void check_course(const char *key, int hole, int par) {
+  const PackedCourse *c = find_course(key);
+  CHECK(c != nullptr, "%s is packed", key);
+  if (!c) return;
+  CHECK(c->hole_count == 18, "%s has %d holes", key, c->hole_count);
+  const PackedHole *h = find_hole(*c, hole);
+  CHECK(h != nullptr && h->par == par, "%s hole %d par %d, want %d", key, hole, h ? h->par : -1, par);
+}
+
+static void test_other_courses() {
+  check_course("tpc_sawgrass", 17, 3);  // the island green
+}
+
 static bool ellipse_inside(const GenEllipse &e) {
   return e.cu - e.ru >= -1e-6f && e.cu + e.ru <= 1 + 1e-6f && e.cv - e.rv >= -1e-6f && e.cv + e.rv <= 1 + 1e-6f;
 }
@@ -187,6 +202,7 @@ static void test_generator() {
 
 int main() {
   test_augusta();
+  test_other_courses();
   test_generator();
   std::printf("golf holes: %ld checks, %ld failures\n", checks, failures);
   return failures ? 1 : 0;
