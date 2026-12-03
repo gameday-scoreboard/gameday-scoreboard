@@ -30,6 +30,13 @@
 #include "golf_settings.h"
 #include "pixel_font.h"
 
+// Built for size, as the F1 page is: ten small frames a second don't need
+// the speed, and the flash is scarce.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
 namespace espn {
 
 // ---- Pixels and words ------------------------------------------------------
@@ -759,3 +766,7 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
 }
 
 }  // namespace espn
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

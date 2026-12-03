@@ -17,6 +17,12 @@
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
 
+// Built for size, as golf_page.h is.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
 namespace esphome {
 namespace gameday {
 
@@ -177,3 +183,7 @@ void GamedayComponent::golf_page_tick_() {
 
 }  // namespace gameday
 }  // namespace esphome
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
