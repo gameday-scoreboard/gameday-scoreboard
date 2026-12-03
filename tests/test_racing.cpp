@@ -309,7 +309,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     idle.next_in_s = 3 * 86400 + 5 * 3600;
     CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::NEXT);
     check_frame(f, "next");
-    idle.msg_title = "Can't reach ESPN";
+    idle.msg_title = "No race data right now";
     idle.msg_sub = "Trying again";
     CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::MESSAGE);
     check_frame(f, "message");

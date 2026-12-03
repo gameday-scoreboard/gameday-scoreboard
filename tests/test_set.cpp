@@ -845,12 +845,27 @@ void test_parse_set() {
   SCHECK(parse_set("after", "effects", op, kFavMax) && op.value == (int) After::EFFECTS, "after effects");
   SCHECK(!parse_set("after", "fx", op, kFavMax), "after takes the word effects, not fx");
 
+  // The F1 page's settings
+  SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
+         "f1scenes in any order");
+  SCHECK(parse_set("f1scenes", "track,ribbon,battle,driver", op, kFavMax) && op.mask == 0x0F, "f1scenes all four");
+  SCHECK(!parse_set("f1scenes", "", op, kFavMax), "f1scenes needs at least one scene");
+  SCHECK(!parse_set("f1scenes", "track,track", op, kFavMax), "f1scenes refuses a repeat");
+  SCHECK(!parse_set("f1scenes", "track,", op, kFavMax), "f1scenes refuses a missing word");
+  SCHECK(!parse_set("f1scenes", "track,map", op, kFavMax), "f1scenes refuses an unknown scene");
+  SCHECK(parse_set("f1moments", "0", op, kFavMax) && op.kind == SetKind::F1_MOMENTS && !op.on, "f1moments 0");
+  SCHECK(parse_set("f1driver", "nor", op, kFavMax) && op.kind == SetKind::F1_DRIVER && op.text == "NOR",
+         "f1driver reads lower case as upper");
+  SCHECK(parse_set("f1driver", "", op, kFavMax) && op.text.empty(), "f1driver empty follows nobody");
+  SCHECK(!parse_set("f1driver", "NORR", op, kFavMax), "f1driver is two or three letters");
+  SCHECK(!parse_set("f1driver", "N0R", op, kFavMax), "f1driver is letters only");
+
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {
     bool known = parse_set(key, "1", op, kFavMax) || parse_set(key, "nfl:6", op, kFavMax) ||
                  parse_set(key, "", op, kFavMax) || parse_set(key, "07:00", op, kFavMax) ||
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
-                 parse_set(key, "clock", op, kFavMax) ||
+                 parse_set(key, "clock", op, kFavMax) || parse_set(key, "track", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }

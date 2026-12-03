@@ -46,7 +46,8 @@ struct F1Text {
 
 struct F1Frame {
   int w{128}, h{64};
-  uint16_t *px{nullptr};  // w * h, RGB565, row by row
+  uint16_t *px{nullptr};  // RGB565, row by row, `stride` pixels a row
+  int stride{0};          // 0: w; a single panel draws the left of a two-panel canvas
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
 };
@@ -83,7 +84,7 @@ constexpr uint32_t kF1Green = 0x00D23C, kF1Red = 0xEB1919, kF1Orange = 0xFF7800,
 
 inline void f1_px(F1Frame &f, int x, int y, uint32_t rgb) {
   if (f.px != nullptr && x >= 0 && y >= 0 && x < f.w && y < f.h)
-    f.px[y * f.w + x] = f1_565(rgb);
+    f.px[y * (f.stride > 0 ? f.stride : f.w) + x] = f1_565(rgb);
 }
 
 inline void f1_rect(F1Frame &f, int x0, int y0, int x1, int y1, uint32_t rgb) {
@@ -341,6 +342,16 @@ struct F1PageState {
   uint8_t bat_lap0{0};
 };
 
+// The page select moved to or from F1 because the panel did it (the boot's
+// restore), not somebody's pick: pages/f1.yaml's callback skips it.
+struct F1Flags {
+  bool own_change{false};
+};
+inline F1Flags &f1_flags() {
+  static F1Flags f;
+  return f;
+}
+
 // ---- What the page is told -------------------------------------------------
 
 enum class F1Screen : uint8_t { SCENE, MOMENT, ORDER, NEXT, MESSAGE };
@@ -359,7 +370,7 @@ struct F1PageIn {
   const char *next_what{""};   // "QUALIFYING"
   const char *next_when{""};   // "SAT 2:00 PM", "SUN DEC 6"
   int64_t next_in_s{-1};       // seconds to go, -1 unknown
-  // A message instead of everything: "Can't reach ESPN", "Waiting for F1"
+  // A message instead of everything: "Waiting for timing", "No race data right now" (no source named on screen)
   const char *msg_title{""};
   const char *msg_sub{""};
 };
@@ -960,7 +971,7 @@ inline void f1_next_screen(F1Frame &f, const F1PageIn &in) {
 inline F1Screen f1_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   f.nt = 0;
   if (f.px != nullptr)
-    memset(f.px, 0, sizeof(uint16_t) * f.w * f.h);
+    memset(f.px, 0, sizeof(uint16_t) * (f.stride > 0 ? f.stride : f.w) * f.h);
   ps.frame++;
   if (in.msg_title[0] != '\0') {
     const bool wide = f.w >= 128;

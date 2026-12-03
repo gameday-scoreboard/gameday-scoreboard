@@ -35,6 +35,7 @@
 #include <string>
 
 #include "espn_parse.h"
+#include "racing_settings.h"
 #include "weather.h"
 
 // Runs a few times a second at most: built for size, as flights.h is.
@@ -75,6 +76,31 @@ constexpr uint32_t kF1BattleHoldMs = 20 * 1000;
 constexpr uint32_t kF1LapDefaultMs = 90 * 1000;
 // A car whose laps stood still while the leader did this many is out.
 constexpr uint8_t kF1OutLaps = 3;
+
+// ---- Where the reads go ----------------------------------------------------
+
+// ESPN's site scoreboard for F1 and its core API. A bench build points them
+// at a recorded race by defining these.
+#ifndef GAMEDAY_F1_SITE
+#define GAMEDAY_F1_SITE "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard"
+#endif
+#ifndef GAMEDAY_F1_CORE
+#define GAMEDAY_F1_CORE "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1"
+#endif
+
+inline const char *f1_weekend_url() { return GAMEDAY_F1_SITE; }
+
+// What a round reads: 0 the competition (the running order), 1 its status,
+// 2 one driver's statistics.
+inline void f1_url(char *out, size_t n, int what, uint32_t event, uint32_t comp, uint32_t driver = 0) {
+  int w = snprintf(out, n, "%s/events/%u/competitions/%u", GAMEDAY_F1_CORE, (unsigned) event, (unsigned) comp);
+  if (w < 0 || (size_t) w >= n)
+    return;
+  if (what == 1)
+    snprintf(out + w, n - (size_t) w, "/status");
+  else if (what == 2)
+    snprintf(out + w, n - (size_t) w, "/competitors/%u/statistics", (unsigned) driver);
+}
 
 // ---- What a weekend is -----------------------------------------------------
 
@@ -781,14 +807,6 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
 
 // ---- Scenes ----------------------------------------------------------------
 
-enum class F1Scene : uint8_t { TRACK, RIBBON, BATTLE, DRIVER, COUNT };
-constexpr uint8_t kF1AllScenes = 0x0F;
-
-inline const char *f1_scene_key(F1Scene s) {
-  static const char *const kKeys[] = {"track", "ribbon", "battle", "driver"};
-  return (uint8_t) s < 4 ? kKeys[(uint8_t) s] : "";
-}
-
 // Which drivers this round reads: the ones the scenes on screen need, the
 // longest unread first, weighted by how much a scene leans on them: the
 // followed driver and the cars either side of it most, then the top 10
@@ -1002,65 +1020,6 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
       return kF1WeekendNearMs;
   }
   return kF1WeekendMs;
-}
-
-// ---- Settings --------------------------------------------------------------
-
-// "track,battle" to the scene bits, in any order; 0 for a list with an
-// unknown word, a repeat or nothing in it.
-inline uint8_t f1_scenes_from(const char *s) {
-  if (s == nullptr)
-    return 0;
-  uint8_t bits = 0;
-  const char *p = s;
-  while (*p != '\0') {
-    const char *end = strchr(p, ',');
-    const size_t len = end != nullptr ? (size_t) (end - p) : strlen(p);
-    int hit = -1;
-    for (uint8_t k = 0; k < (uint8_t) F1Scene::COUNT; k++) {
-      const char *key = f1_scene_key((F1Scene) k);
-      if (strlen(key) == len && strncmp(p, key, len) == 0)
-        hit = k;
-    }
-    if (hit < 0 || (bits & (1 << hit)) != 0)
-      return 0;
-    bits |= (uint8_t) (1 << hit);
-    if (end == nullptr)
-      break;
-    p = end + 1;
-    if (*p == '\0')
-      return 0;  // "track," has a word missing
-  }
-  return bits;
-}
-
-// The scene bits as "track,ribbon,battle,driver", in that order.
-inline void f1_scenes_text(uint8_t bits, char *out, size_t n) {
-  size_t o = 0;
-  out[0] = '\0';
-  for (uint8_t k = 0; k < (uint8_t) F1Scene::COUNT; k++) {
-    if ((bits & (1 << k)) == 0)
-      continue;
-    const int w = snprintf(out + o, n - o, "%s%s", o == 0 ? "" : ",", f1_scene_key((F1Scene) k));
-    if (w < 0 || (size_t) w >= n - o)
-      break;
-    o += (size_t) w;
-  }
-}
-
-// A followed driver's code: two or three letters A to Z, or empty for none.
-inline bool f1_code_ok(const char *s) {
-  if (s == nullptr)
-    return false;
-  const size_t n = strlen(s);
-  if (n == 0)
-    return true;
-  if (n < 2 || n > 3)
-    return false;
-  for (size_t i = 0; i < n; i++)
-    if (s[i] < 'A' || s[i] > 'Z')
-      return false;
-  return true;
 }
 
 }  // namespace espn

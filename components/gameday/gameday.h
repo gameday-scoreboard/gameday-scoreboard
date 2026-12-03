@@ -43,6 +43,7 @@
 #include "favorites.h"
 #include "flights.h"
 #include "flights_page.h"
+#include "racing_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -577,6 +578,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Flights page draws now (flights_page.h), wide for two panels:
   // the last read's planes moved on to where they are now. Main loop only.
   void flights_view(::espn::FlView &v, bool wide) const;
+  // What the F1 page draws now (racing_page.h), into f: the scene Director
+  // has up, or the next session, or a message. Main loop only.
+  ::espn::F1Screen f1_draw(::espn::F1Frame &f);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1155,6 +1159,46 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
+  // The F1 page (racing.h, racing_page.h, pages/f1.yaml): its settings in
+  // their own blob, fixed size with spare bytes like the Flights page's.
+  struct PrefsF1 {
+    uint8_t scenes;    // the scenes picked, a bit per ::espn::F1Scene, at least one
+    uint8_t moments;   // 1: lights out, overtakes and the flag cut in
+    char driver[4];    // the followed driver's code, "NOR"; "" for none
+    uint8_t spare[10];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsF1) == 16,
+                "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject f1_pref_;
+  PrefsF1 f1_{};
+  void load_f1_();
+  void set_f1_(const PrefsF1 &p);
+  // The weekend, the race the scenes draw, Director and what the page keeps
+  // between frames: in PSRAM, read and written only on the main loop.
+  struct F1Data {
+    ::espn::F1Weekend week;
+    ::espn::F1Race race;
+    ::espn::F1Director dir;
+    ::espn::F1PageState ps;
+  };
+  F1Data &f1_data_{psram_object<F1Data>()};
+  bool f1_on_{false};          // the F1 page is up on a lit screen
+  uint32_t f1_tick_ms_{0};
+  uint32_t f1_week_ms_{0};     // millis() of the last weekend read's start, 0 = none
+  uint32_t f1_week_ok_ms_{0};  // and of the last that worked
+  uint32_t f1_round_ms_{0};    // millis() of the last round's start, 0 = none
+  uint32_t f1_round_ok_ms_{0}; // and of the last whose order and status both read
+  uint32_t f1_fail_ms_{0};     // millis() of the last failed read, 0 = none since one worked
+  uint32_t f1_backoff_ms_{0};  // the wait that failure started
+  ::espn::Backoff f1_fail_;
+  std::atomic<uint64_t> f1_bytes_{0};
+  void f1_tick_();    // from loop(): whether the page is up, and Director
+  uint8_t f1_due_();  // the Job's need_f1 for a read due now, 0 for none
+  void start_f1_job_(uint8_t kind);
+  void run_f1_job_();
+  void apply_f1_job_();
+  int f1_session_() const;  // the session followed now (racing.h f1_active), -1 none
+  int f1_follow_() const;   // the followed driver's index in the race, -1 none
   // Playlists (playlists.h): a name and a mask over the favorites each. Its
   // size is fixed for the same reason as Prefs7's.
   struct Prefs9 {
@@ -1561,6 +1605,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none
+    // The F1 page (racing.h): 1 reads the weekend from the site scoreboard,
+    // 2 a round of the session's reads (its order, its status and the
+    // statistics of the drivers in f1_ids), on this task like the weather.
+    uint8_t need_f1{0};
+    int64_t f1_now{0};  // epoch seconds when the job started
+    uint32_t f1_event{0}, f1_comp{0};
+    uint32_t f1_ids[::espn::kF1StatReads]{};
+    uint8_t f1_nids{0};
+    ::espn::F1Weekend f1_week;
+    ::espn::F1Order f1_order;
+    ::espn::F1Status f1_status;
+    ::espn::F1Stat f1_stat[::espn::kF1StatReads];
+    bool f1_week_ok{false}, f1_order_ok{false}, f1_status_ok{false};
+    uint8_t f1_stat_ok{0};  // a bit per f1_ids that read
+    int f1_http{0};         // the last failed read's HTTP status, 0 for no answer
   };
   void start_job_();
   void start_worker_();
