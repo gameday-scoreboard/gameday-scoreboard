@@ -272,6 +272,10 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/crash              the last crash, watchdog or brownout restart and its
 //                                    backtrace, kept in flash (components/crash_report)
 //   POST /gameday/crash?clear=1      empties it
+//   GET  /gameday/report             what a problem report sends: version, board, panels,
+//                                    health, Wi-Fi, mode, favorites, the crash report and the
+//                                    recent log, with network names, addresses and links taken
+//                                    out (report.h). The panel never sends it anywhere itself
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -696,6 +700,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_set_(AsyncWebServerRequest *request);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
+#endif
+#ifdef USE_GAMEDAY_CRASH_REPORT
+  void handle_report_(AsyncWebServerRequest *request);
+  // The report's reply and its copy of the log, in PSRAM, allocated on the
+  // first GET /gameday/report and kept. Only the HTTP task touches them, and
+  // ESP-IDF's server runs one handler at a time.
+  char *report_buf_{nullptr};
+  char *report_log_{nullptr};
 #endif
   void apply_set_(const std::vector<std::pair<std::string, std::string>> &kv);
   // announce: a playlist or sport row picked goes up on the board by name.

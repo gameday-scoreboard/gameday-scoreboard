@@ -39,6 +39,10 @@ through `update_important` in the panel's state.
 
 The device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
 
+### ✨ New
+
+- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent log for support, with your network names, addresses and links left out
+
 ### 🐛 Fixes
 
 - 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
