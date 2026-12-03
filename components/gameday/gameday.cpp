@@ -7014,9 +7014,27 @@ void GamedayComponent::f1_tick_() {
     ESP_LOGI(TAG, on ? "F1: up, reading the race weekend" : "F1: down, no more reads");
     this->rebuild_state_(&this->last_fields_);
   }
-  if (on)
+  if (on) {
+    const ::espn::F1Scene was = this->f1_data_.dir.scene;
+    const uint32_t played = this->f1_data_.dir.play_ms;
     ::espn::f1_direct(this->f1_data_.dir, this->f1_data_.race, this->f1_.scenes, this->f1_.moments != 0,
                       this->f1_follow_(), now == 0 ? 1 : now);
+    const ::espn::F1Moment &m = this->f1_data_.dir.playing;
+    if (m.kind != ::espn::F1MomentKind::NONE && this->f1_data_.dir.play_ms != played) {
+      const bool finish = m.kind == ::espn::F1MomentKind::FINISH;
+      const ::espn::F1Car *a = ::espn::f1_find(this->f1_data_.race, finish ? m.podium[0] : m.a);
+      const ::espn::F1Car *b = ::espn::f1_find(this->f1_data_.race, m.b);
+      if (m.kind == ::espn::F1MomentKind::LIGHTS)
+        ESP_LOGI(TAG, "F1: lights out");
+      else if (!finish)
+        ESP_LOGI(TAG, "F1: %s passes %s for P%u", a != nullptr ? a->code : "?", b != nullptr ? b->code : "?",
+                 (unsigned) m.pos);
+      else
+        ESP_LOGI(TAG, "F1: chequered flag, %s wins", a != nullptr ? a->code : "?");
+    }
+    if (this->f1_data_.dir.scene != was)
+      this->rebuild_state_(&this->last_fields_);  // the state's f1.scene
+  }
 }
 
 // Main loop: the read due now, if any. The weekend every few minutes (every
@@ -7155,6 +7173,8 @@ void GamedayComponent::apply_f1_job_() {
     return;  // the session moved on meanwhile; the next round is for the new one
   const int follow = this->f1_follow_();
   const uint32_t follow_id = follow >= 0 ? d.race.car[follow].id : 0;
+  const uint8_t lap = d.race.lap, cars = d.race.n;
+  const bool first = this->f1_round_ok_ms_ == 0;
   // The status first, so an overtake on this round's order counts its lap.
   ::espn::f1_apply_status(d.race, j.f1_status, now);
   ::espn::f1_apply_order(d.race, j.f1_order, &d.week, now, follow_id);
@@ -7167,6 +7187,9 @@ void GamedayComponent::apply_f1_job_() {
   this->f1_round_ok_ms_ = now;
   ESP_LOGD(TAG, "F1: lap %u, %u cars, %u of %u statistics read", (unsigned) d.race.lap, (unsigned) d.race.n,
            (unsigned) stats, (unsigned) j.f1_nids);
+  // The state's f1 block, when it says something new (its age is in ages)
+  if (first || lap != d.race.lap || cars != d.race.n)
+    this->rebuild_state_(&this->last_fields_);
 }
 
 ::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
@@ -8160,8 +8183,9 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t now = millis();
   const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
   const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
-  char buf[80];
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_());
+  const int32_t f1 = this->f1_round_ok_ms_ != 0 ? (int32_t) ((now - this->f1_round_ok_ms_) / 1000) : -1;
+  char buf[100];
+  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1);
   return buf;
 }
 

@@ -798,6 +798,7 @@
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;
           }
+          if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];
