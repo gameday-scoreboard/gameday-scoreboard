@@ -702,9 +702,10 @@ void test_fullest_fits() {
     l["today"] = true;
     l["color"] = "orange";  // the longest keys
     l["icon"] = "trophy";
-    JsonArray lg = l["lg"].to<JsonArray>();  // every sport
+    JsonArray lg = l["lg"].to<JsonArray>();  // every league a playlist can hold
     for (const auto &info : kLeagues)
-      lg.add(info.key);
+      if (!leaderboard_sport(info.sport))  // never a golf tour (list_leagues_known)
+        lg.add(info.key);
   }
   state["list"] = kListMax;
   // Four effect playlists of eight effects, every name at its cap.
