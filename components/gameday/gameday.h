@@ -58,6 +58,7 @@
 #include "season.h"
 #include "night.h"
 #include "playlists.h"
+#include "tourney.h"
 #include "offseason.h"
 #include "recap.h"
 #include "regulatory.h"
@@ -681,8 +682,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
-  // Plays playlist n or sport row (one of them, or neither for every favorite).
-  void play_list_(uint8_t n, uint8_t row, bool announce);
+  // Plays playlist n, sport row or tournament row tourney (one of them, or
+  // none for every favorite).
+  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0);
+  // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
+  void set_tourney_row_(uint8_t t, bool announce);
+  // The tournament rows Playing offers now, a bit per row (tourney.h
+  // tourney_rows); 0 before the clock is set.
+  uint8_t tourney_rows_() const;
+  // Once a minute: a row whose time is over stops, and Playing's rows follow the date.
+  void tourney_tick_();
+  // When each row's title game ended it (tourney.h kTourneyLinger after its
+  // kickoff), 0 while none has been read final. Main loop only; RAM, so a
+  // restart reads it again from the finals the row's own reads find.
+  int64_t tourney_end_[::espn::kTourneyCount]{};
+  uint8_t tourney_rows_was_{0};  // tourney_rows_() at the last tick
   std::string list_name_(uint8_t n) const;  // n = 1..count
   bool fav_in_list_(size_t i) const;        // favorite i plays in the chosen playlist or sport row
   // The sport rows Playing offers now (playlists.h sport_rows), a bit per Sport.
@@ -1165,7 +1179,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // The sport row playing instead (active is then 0), 1 + Sport; 0 = none.
     // Was spare, so older firmware plays every favorite.
     uint8_t sport;
-    uint8_t spare[1];
+    // The tournament row playing instead (tourney.h), 1 up; 0 = none. active
+    // and sport are then 0. Was spare, so older firmware plays every favorite.
+    uint8_t tourney;
   } __attribute__((packed));
   static_assert(sizeof(Prefs9) == 292,
                 "Prefs9 is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1257,6 +1273,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // ever (playlists.h sport_list_playing). Not 0: the panel runs Live games
   // over them, and the playlist's own teams take over.
   uint16_t sport_list_() const {
+    // A tournament row plays as a sport playlist of its league, every
+    // favorite its team (sport_list_teams_).
+    const ::espn::TourneyInfo *t = ::espn::tourney_info(this->prefs9_.tourney);
+    if (t != nullptr)
+      return this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->held_fav_() < 0
+                 ? (uint16_t) (1u << (uint8_t) t->league)
+                 : 0;
     return ::espn::sport_list_playing(this->prefs2_.mode == (uint8_t) Mode::FAVORITES, this->held_fav_() >= 0,
                                       this->prefs9_.active, this->prefs9_.count, this->prefs13_.leagues);
   }
@@ -1441,6 +1464,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // scan reads only for the playlist's teams (fav_watch) keeps only their
     // games (playlists.h sport_list_keeps). 0: every game stays.
     uint16_t sport_lg{0};
+    // A tournament row playing (tourney.h), 1 up, 0 none: the scan and the
+    // finals rotation's reads keep only its games (parse_live_games), and
+    // tourney_title is the latest kickoff of its title game read final.
+    uint8_t tourney{0};
+    int64_t tourney_title{0};
     bool need_schedule{false};
     Schedule schedule;
     bool schedule_ok{false};
@@ -1613,7 +1641,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fetch_live_games_(League league, ::espn::LiveList &out, int64_t &next_kickoff,
                          ::espn::FinalList *finals = nullptr, ::espn::PendingList *pending = nullptr,
                          int64_t epoch = 0, bool top25 = false,
-                         const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr);
+                         const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
+                         uint32_t fcs_group = 0);  // scan_url's group: 81 is Bowl season's FCS read
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).
   // A sport playlist plays as Live games over its sports (sport_list_).

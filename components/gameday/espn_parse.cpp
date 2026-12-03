@@ -155,7 +155,7 @@ std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch,
   return url;
 }
 
-std::string scan_url(League league, int64_t now_epoch, bool top25) {
+std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t group) {
   std::string url = site_base(league) + "/scoreboard";
   int y, m, d;
   civil_from_epoch(now_epoch - scan_day_shift(league), y, m, d);
@@ -163,7 +163,8 @@ std::string scan_url(League league, int64_t now_epoch, bool top25) {
   // 80 is every FBS game. College basketball without a group lists only the
   // ranked teams' games (17 of 132 on 2/14/2026); 50 is all of Division I.
   if (league == League::NCAA)
-    snprintf(buf, sizeof(buf), "?groups=80&limit=300&dates=%04d%02d%02d", y, m, d);
+    snprintf(buf, sizeof(buf), "?groups=%u&limit=300&dates=%04d%02d%02d", (unsigned) (group != 0 ? group : 80), y, m,
+             d);
   else if ((league == League::MCBB || league == League::WCBB) && !top25)
     snprintf(buf, sizeof(buf), "?groups=50&limit=300&dates=%04d%02d%02d", y, m, d);
   else
@@ -226,6 +227,7 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  g.game_name = f.round;
   return g;
 }
 
@@ -249,6 +251,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.team_logo = team_logo_url((League) p.league, p.away_id, p.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) p.league, p.home_id, p.home_abbr.c_str());
   g.sport = league_sport((League) p.league);
+  g.game_name = p.round;
   return g;
 }
 

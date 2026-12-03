@@ -10578,6 +10578,188 @@ static void test_game_leaders() {
   CHECK_EQ((int) leaders_card_text(GameLeaders{}, 128).font, 0);
 }
 
+// Tournament rows (tourney.h): when each is offered, which games count, the
+// title game and the round on a card. Expected values are the calendar's and
+// the recorded ESPN days' (fixtures day_*_2025*, day_*_2026*), read by hand.
+void test_tourney() {
+  // Windows, both ends in; Bowl season runs over New Year.
+  CHECK(!tourney_window(1, 12, 9));
+  CHECK(tourney_window(1, 12, 10));
+  CHECK(tourney_window(1, 12, 31));
+  CHECK(tourney_window(1, 1, 1));
+  CHECK(tourney_window(1, 1, 31));
+  CHECK(!tourney_window(1, 2, 1));
+  CHECK(!tourney_window(1, 7, 4));
+  CHECK(!tourney_window(2, 1, 7));
+  CHECK(tourney_window(2, 1, 8));
+  CHECK(tourney_window(2, 2, 20));
+  CHECK(!tourney_window(2, 2, 21));
+  CHECK(!tourney_window(3, 11, 30));
+  CHECK(tourney_window(3, 12, 1));
+  CHECK(tourney_window(3, 12, 31));
+  CHECK(!tourney_window(3, 1, 1));
+  CHECK(!tourney_window(0, 12, 20));
+  CHECK(!tourney_window(4, 12, 20));
+  CHECK(!tourney_window(1, 0, 20));
+  CHECK(!tourney_window(1, 13, 1));
+  CHECK(!tourney_window(1, 12, 0));
+  CHECK(!tourney_window(1, 12, 32));
+  CHECK_EQ((int) tourney_by_key("bowls"), 1);
+  CHECK_EQ((int) tourney_by_key("nfl_playoffs"), 2);
+  CHECK_EQ((int) tourney_by_key("ncaa_volleyball"), 3);
+  CHECK_EQ((int) tourney_by_key("march_madness"), 0);
+  CHECK_EQ((int) tourney_by_key(""), 0);
+  CHECK(tourney_info(0) == nullptr);
+  CHECK(tourney_info(kTourneyCount + 1) == nullptr);
+  CHECK_EQ(std::string(tourney_key(2)), std::string("nfl_playoffs"));
+  CHECK_EQ(std::string(tourney_key(9)), std::string(""));
+
+  // Offered: the window, and not past the end a title game set.
+  const int64_t t0 = 1768869000;  // 2026-01-20T00:30Z, the CFP title game's kickoff
+  CHECK(tourney_offered(1, 1, 20, t0, 0));
+  CHECK(tourney_offered(1, 1, 21, t0 + 86400, t0 + kTourneyLinger));
+  CHECK(!tourney_offered(1, 1, 22, t0 + kTourneyLinger, t0 + kTourneyLinger));
+  CHECK(!tourney_offered(1, 2, 2, t0, 0));
+  int64_t ends[kTourneyCount] = {0, 0, 0};
+  CHECK_EQ((int) tourney_rows(1, 10, t0, ends), 3);  // Bowl season and NFL playoffs
+  CHECK_EQ((int) tourney_rows(12, 15, t0, ends), 5);  // Bowl season and volleyball
+  CHECK_EQ((int) tourney_rows(7, 4, t0, ends), 0);
+  ends[0] = t0 - 1;
+  CHECK_EQ((int) tourney_rows(1, 10, t0, ends), 2);
+
+  // Which games count.
+  CHECK(tourney_keeps(1, 2, ""));  // Army-Navy, regular season: Bowl season takes every game
+  CHECK(tourney_keeps(1, 3, "Bucked Up LA Bowl"));
+  CHECK(tourney_keeps(2, 3, "NFC Wild Card Playoffs"));
+  CHECK(!tourney_keeps(2, 2, ""));                // week 18
+  CHECK(!tourney_keeps(2, 3, "Pro Bowl Games"));  // postseason, left out
+  CHECK(tourney_keeps(3, 2, "NCAA Women's Volleyball Championship"));
+  CHECK(tourney_keeps(3, 3, "NCAA Women's Volleyball Championship - Semifinal"));
+  CHECK(!tourney_keeps(3, 3, ""));
+  CHECK(!tourney_keeps(3, 3, "National Invitational Volleyball Championship - Final"));
+  CHECK(!tourney_keeps(0, 3, "Super Bowl LX"));
+
+  // Title games.
+  CHECK(tourney_title(1, "College Football Playoff National Championship Presented by AT&T"));
+  CHECK(!tourney_title(1, "College Football Playoff Semifinal at the Fiesta Bowl"));
+  CHECK(!tourney_title(1, "FCS Championship"));
+  CHECK(tourney_title(2, "Super Bowl LX"));
+  CHECK(!tourney_title(2, "AFC Championship"));
+  CHECK(!tourney_title(2, "Pro Bowl Games"));
+  CHECK(tourney_title(3, "NCAA Women's Volleyball Championship"));
+  CHECK(!tourney_title(3, "NCAA Women's Volleyball Championship - Semifinal"));
+
+  // The round on a card.
+  CHECK_EQ(tourney_round("College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential"),
+           std::string("Rose Bowl"));
+  CHECK_EQ(tourney_round("College Football Playoff First Round Game"), std::string("CFP First Round"));
+  CHECK_EQ(tourney_round("College Football Playoff National Championship Presented by AT&T"),
+           std::string("CFP Championship"));
+  CHECK_EQ(tourney_round("Kinder's Texas Bowl"), std::string("Texas Bowl"));
+  CHECK_EQ(tourney_round("Bucked Up LA Bowl"), std::string("Bucked Up LA Bowl"));
+  CHECK_EQ(tourney_round("FCS Championship - Quarterfinals"), std::string("FCS Quarterfinals"));
+  CHECK_EQ(tourney_round("NFC Wild Card Playoffs"), std::string("NFC Wild Card"));
+  CHECK_EQ(tourney_round("Super Bowl LX"), std::string("Super Bowl LX"));
+  CHECK_EQ(tourney_round("NCAA Women's Volleyball Championship"), std::string("National Championship"));
+  CHECK_EQ(tourney_round("NCAA Women's Volleyball Championship - Regional Semifinal"),
+           std::string("Regional Semifinal"));
+  CHECK_EQ(tourney_round(""), std::string(""));
+  CHECK_EQ(tourney_round("Some Extremely Long Sponsored Name Classic Showdown"), std::string("Some Extremely Long"));
+  CHECK(tourney_round("Abcdefghijklmnopqrstuvwxyz0123456789").size() == kTourneyRoundMax);
+
+  // The scan with a row playing, on recorded days.
+  LiveList live;
+  FinalList finals;
+  PendingList later;
+  int64_t next = 0, title = 0;
+  // 12/13/2025, FBS: Army-Navy and the LA Bowl both count.
+  std::string fbs = slurp("fixtures/day_ncaa_20251213_fbs.json");
+  CHECK(parse_live_games(fbs, live, &next, &finals, &later, nullptr, nullptr, 1, &title));
+  CHECK_EQ(finals.size(), (size_t) 2);
+  if (finals.size() == 2) {
+    CHECK_EQ(std::string(finals[0].round), std::string(""));  // Army-Navy has no headline
+    CHECK_EQ(std::string(finals[1].round), std::string("Bucked Up LA Bowl"));
+    CHECK_EQ(final_snapshot(finals[1]).game_name, std::string("Bucked Up LA Bowl"));
+  }
+  CHECK_EQ(title, (int64_t) 0);
+  // 12/12/2025, the FCS read: the quarterfinal.
+  finals.clear();
+  std::string fcs = slurp("fixtures/day_ncaa_20251212_fcs.json");
+  CHECK(parse_live_games(fcs, live, &next, &finals, &later, nullptr, nullptr, 1, &title));
+  CHECK_EQ(finals.size(), (size_t) 1);
+  if (!finals.empty())
+    CHECK_EQ(std::string(finals[0].round), std::string("FCS Quarterfinals"));
+  // 1/19/2026: the title game, final, sets the row's end.
+  finals.clear();
+  std::string champ = slurp("fixtures/day_ncaa_20260119_fbs.json");
+  CHECK(parse_live_games(champ, live, &next, &finals, &later, nullptr, nullptr, 1, &title));
+  CHECK_EQ(title, (int64_t) 1768869000);
+  if (!finals.empty())
+    CHECK_EQ(std::string(finals[0].round), std::string("CFP Championship"));
+  // Without a row: no rounds, no title.
+  finals.clear();
+  title = 0;
+  CHECK(parse_live_games(champ, live, &next, &finals, &later, nullptr, nullptr, 0, &title));
+  CHECK_EQ(finals.size(), (size_t) 1);
+  if (!finals.empty())
+    CHECK_EQ(std::string(finals[0].round), std::string(""));
+  CHECK_EQ(title, (int64_t) 0);
+  // NFL playoffs: week 18 (1/4/2026, 14 regular-season finals) and the Pro Bowl (2/3/2026) don't count.
+  finals.clear();
+  std::string wk18 = slurp("fixtures/day_nfl_20260104.json");
+  CHECK(parse_live_games(wk18, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
+  CHECK_EQ(finals.size(), (size_t) 0);
+  CHECK(parse_live_games(wk18, live, &next, &finals, &later));
+  CHECK_EQ(finals.size(), (size_t) 14);
+  finals.clear();
+  std::string pro = slurp("fixtures/day_nfl_20260203.json");
+  CHECK(parse_live_games(pro, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
+  CHECK_EQ(finals.size(), (size_t) 0);
+  CHECK_EQ(title, (int64_t) 0);
+  // Volleyball: the 2025 final, season type 2, counts and ends the row.
+  finals.clear();
+  std::string vb = slurp("fixtures/day_wcvb_20251221.json");
+  CHECK(parse_live_games(vb, live, &next, &finals, &later, nullptr, nullptr, 3, &title));
+  CHECK_EQ(finals.size(), (size_t) 1);
+  if (!finals.empty())
+    CHECK_EQ(std::string(finals[0].round), std::string("National Championship"));
+  CHECK_EQ(title, (int64_t) 1766349000);
+
+  // A favorite outside the tournament: its live game and kickoff still count,
+  // nothing else of the day's does (10/17/2026, regular season, under the
+  // NFL playoffs' rule). 245 is live, 61 kicks off first of the games to come.
+  live.clear();
+  finals.clear();
+  later.clear();
+  next = title = 0;
+  int64_t watched = 0;
+  std::vector<uint32_t> watch = {245, 61};
+  std::string oct = slurp("fixtures/day_ncaa_20261017.json");
+  CHECK(parse_live_games(oct, live, &next, &finals, &later, &watch, &watched, 2, &title));
+  CHECK_EQ(live.size(), (size_t) 1);
+  if (!live.empty())
+    CHECK(live[0].away_id == 245 || live[0].home_id == 245);
+  CHECK_EQ(watched, (int64_t) 1792265400);
+  CHECK_EQ(next, (int64_t) 0);
+  CHECK(later.empty());
+  CHECK(finals.empty());
+  // Nobody watched: nothing at all.
+  live.clear();
+  CHECK(parse_live_games(oct, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
+  CHECK(live.empty());
+
+  // The tickers carry the round.
+  Pending p;
+  p.league = (uint8_t) League::NCAA;
+  snprintf(p.round, sizeof(p.round), "%s", "Rose Bowl");
+  p.tv = "ESPN";
+  CHECK_EQ(recap_later_ticker(p, "Today 3:00 PM"),
+           std::string("Later today's college games | Rose Bowl | Today 3:00 PM | ESPN"));
+  CHECK_EQ(pending_snapshot(p).game_name, std::string("Rose Bowl"));
+  p.round[0] = '\0';
+  CHECK_EQ(recap_later_ticker(p, "Today 3:00 PM"), std::string("Later today's college games | Today 3:00 PM | ESPN"));
+}
+
 int main() {
   test_settings_change();
   test_urls();
@@ -10671,6 +10853,7 @@ int main() {
   test_badge();
   test_demo();
   test_recap();
+  test_tourney();
   test_recap_walk();
   test_later_today();
   test_backoff();

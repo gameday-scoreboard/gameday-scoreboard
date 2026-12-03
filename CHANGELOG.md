@@ -37,7 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page's board names the page the panel is showing, like the clock or the weather, instead of saying no game is on.
+Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on, and the device page's board names the page the panel is showing.
+
+### ✨ New
+
+- 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 
 ### 🐛 Fixes
 

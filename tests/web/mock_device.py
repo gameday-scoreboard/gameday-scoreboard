@@ -169,6 +169,10 @@ INITIAL = {
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
+    # Tournament rows (tourney.h): the ones offered now, {"k", "n"}, and the one
+    # playing. The panel offers each inside its dates; here a test offers them
+    # with a tourneys override, and none are offered by default.
+    "tourneys": [], "tourney": "",
     # The WizMote's buttons (set_request.h RemoteTarget), each on its own favorite until set.
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
@@ -502,6 +506,11 @@ def sport_rows():
     return rows if len(rows) >= 2 else []
 
 
+def tourney_keys():
+    """The tournament rows offered now (tourney.h tourney_window()), by key."""
+    return [t["k"] for t in STATE.get("tourneys") or []]
+
+
 def state_doc():
     """rebuild_state_() works the leagues out each time: every league with no
     favorite picked (no_team_leagues()), else the auto leagues from the favorites.
@@ -510,6 +519,9 @@ def state_doc():
         STATE["sports"] = sport_rows()
         if STATE["sport"] not in STATE["sports"]:
             STATE["sport"] = ""
+    # A tournament row no longer offered stops.
+    if STATE.get("tourney") and STATE["tourney"] not in tourney_keys():
+        STATE["tourney"] = ""
     if no_team_default():
         STATE["live"] = list(LEAGUES)
     elif STATE.get("live_auto"):
@@ -964,13 +976,13 @@ def apply_set(kv):
             STATE["list"] = next((i + 1 for i, pl in enumerate(STATE["lists"]) if active and pl["n"] == active), 0)
             if 0 <= keep_list <= len(STATE["lists"]):
                 STATE["list"] = keep_list
-                STATE["sport"] = ""
+                STATE["sport"] = STATE["tourney"] = ""
         elif k == "list":
             # set_active_list_() plays it in Favorite teams; with lists= set_lists_() took it,
             # and with a sport row picked set_sport_row_() does.
             if not with_lists and not sport_pick and v[:1].isdigit() and atoi(v) <= len(STATE["lists"]):
                 STATE["list"] = atoi(v)
-                STATE["sport"] = ""
+                STATE["sport"] = STATE["tourney"] = ""
                 STATE["mode"] = 4
         elif k == "fxlists":
             # set_fx_lists_() and fx_after_edit(): the one playing keeps playing and
@@ -1019,6 +1031,16 @@ def apply_set(kv):
                 STATE["list"] = 0
                 STATE["sport"] = "" if v == "none" else v
                 STATE["mode"] = 4
+                if v != "none":
+                    STATE["tourney"] = ""
+        elif k == "tourney":
+            # A tournament row offered now plays in Favorite teams in place of
+            # the sport row or playlist; none stops the one playing. One not
+            # offered now is refused.
+            if v == "none":
+                STATE["tourney"] = ""
+            elif v in tourney_keys():
+                STATE["tourney"], STATE["list"], STATE["sport"], STATE["mode"] = v, 0, "", 4
         elif k in ("today", "jump", "banner", "favtake"):
             STATE[k] = v == "1"
         elif k == "live":
@@ -1281,7 +1303,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1487,7 +1509,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.

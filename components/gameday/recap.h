@@ -150,9 +150,13 @@ inline std::string recap_header(const RecapDay &d, int64_t now) {
 }
 
 // The ticker under a game later today: "Later today's NHL games | Today
-// 7:00 PM | ESPN+". when is the kickoff_label().
+// 7:00 PM | ESPN+", with a tournament row's round after the header: "Later
+// today's college games | Rose Bowl | Today 3:00 PM". when is the kickoff_label().
 inline std::string recap_later_ticker(const Pending &p, const std::string &when) {
-  std::string out = std::string("Later today's ") + recap_league_word(p.league) + " games | " + when;
+  std::string out = std::string("Later today's ") + recap_league_word(p.league) + " games | ";
+  if (p.round[0] != '\0')
+    out += std::string(p.round) + " | ";
+  out += when;
   if (!p.tv.empty())
     out += " | " + p.tv;
   return out;
