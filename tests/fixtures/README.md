@@ -245,6 +245,12 @@ later-today cards:
 | --- | --- |
 | `day_nba_20261015.json` | `.../basketball/nba/scoreboard?dates=20261015`, two games to come: TOR @ NY (no TV listed) and OKC @ HOU (NBA TV) |
 
+Recorded 2026-12-02, the 2026 RSM Classic final, for `test_golf_moments.cpp`:
+
+| File | Source |
+| --- | --- |
+| `golf_rsm_2026.json` | `.../golf/pga/scoreboard` and `.../golf/leaderboard`, reduced to the Seaside course's par and yards per hole, the cut, every golfer's rounds to par (`field`, 147) and hole by hole strokes for the top 40 (`golfers`, holes in hole order) |
+
 Not from ESPN: `set_cases.json` is a table of `POST /gameday/set` requests and
 the settings they leave in `/gameday/state`. `test_set.cpp` runs it through
 `set_request.h`, and `tests/web/mock_device.py --selftest` through the device
