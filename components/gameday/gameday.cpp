@@ -2572,12 +2572,10 @@ void GamedayComponent::loop() {
           this->fl_route_fail_ms_ = this->gave_up_ms_;
           this->fl_route_backoff_ms_ = this->fl_route_fail_.fail(false, 0, random_uint32());
         }
-        if (this->job_.need_f1 == 1) {
-          this->f1_data_.week_fail_ms = this->gave_up_ms_;
-          this->f1_data_.week_backoff_ms = this->f1_data_.week_fail.fail(false, 0, random_uint32());
-        } else if (this->job_.need_f1 != 0) {
-          this->f1_data_.fail_ms = this->gave_up_ms_;
-          this->f1_data_.backoff_ms = this->f1_data_.fail.fail(false, 0, random_uint32());
+        if (this->job_.need_f1 != 0) {
+          F1Data::Fail &f = this->job_.need_f1 == 1 ? this->f1_data_.week_fail : this->f1_data_.fail;
+          f.ms = this->gave_up_ms_;
+          f.backoff_ms = f.b.fail(false, 0, random_uint32());
         }
         if (this->job_.need_wx >= 3) {
           this->kick_fail_ms_ = this->gave_up_ms_;
@@ -7014,7 +7012,7 @@ void GamedayComponent::f1_tick_() {
       this->f1_data_.week_ms = 0;
       this->f1_data_.round_ms = 0;
     }
-    ESP_LOGI(TAG, on ? "F1: up, reading the race weekend" : "F1: down, no more reads");
+    ESP_LOGI(TAG, on ? "F1: up" : "F1: down");
     this->rebuild_state_(&this->last_fields_);
   }
   if (on) {
@@ -7050,10 +7048,9 @@ uint8_t GamedayComponent::f1_due_() {
   const uint32_t now = millis();
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const F1Data &d = this->f1_data_;
-  const bool week_wait = d.week_fail_ms != 0 && now - d.week_fail_ms < d.week_backoff_ms;
-  if (!week_wait && (d.week_ms == 0 || now - d.week_ms >= ::espn::f1_weekend_every(d.week, tnow)))
+  if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= ::espn::f1_weekend_every(d.week, tnow)))
     return 1;
-  if (d.fail_ms != 0 && now - d.fail_ms < d.backoff_ms)
+  if (d.fail.waiting(now))
     return 0;
   const int s = ::espn::f1_active(d.week, tnow);
   if (s < 0)
@@ -7149,23 +7146,21 @@ void GamedayComponent::apply_f1_job_() {
   const bool ok = j.need_f1 == 1 ? j.f1_week_ok : (j.f1_comp == 0 || (j.f1_order_ok && j.f1_status_ok));
   // The weekend read and the rounds each keep their own failures and wait
   const bool week = j.need_f1 == 1;
-  ::espn::Backoff &fail = week ? d.week_fail : d.fail;
-  uint32_t &fail_ms = week ? d.week_fail_ms : d.fail_ms;
-  uint32_t &backoff_ms = week ? d.week_backoff_ms : d.backoff_ms;
+  F1Data::Fail &f = week ? d.week_fail : d.fail;
   if (!ok) {
-    fail_ms = now;
-    backoff_ms = fail.fail(::espn::is_throttle_status(j.f1_http), j.retry_after_ms, random_uint32());
+    f.ms = now;
+    f.backoff_ms = f.b.fail(::espn::is_throttle_status(j.f1_http), j.retry_after_ms, random_uint32());
     // Inside a session the next round comes sooner than the backoff's first
     // minutes: a race moves on in that time.
-    if (!week && fail.streak <= 3 && !fail.throttled)
-      backoff_ms = std::min<uint32_t>(backoff_ms, ::espn::kF1RoundMs * 2);
-    ESP_LOGW(TAG, "F1: the %s read failed %u time(s) in a row (HTTP %d), next in %us", week ? "weekend" : "session",
-             (unsigned) fail.streak, j.f1_http, (unsigned) (backoff_ms / 1000));
+    if (!week && f.b.streak <= 3 && !f.b.throttled)
+      f.backoff_ms = std::min<uint32_t>(f.backoff_ms, ::espn::kF1RoundMs * 2);
+    ESP_LOGW(TAG, "F1: %s read failed, %u in a row (HTTP %d), next in %us", week ? "weekend" : "session",
+             (unsigned) f.b.streak, j.f1_http, (unsigned) (f.backoff_ms / 1000));
     this->rebuild_state_(&this->last_fields_);
     return;
   }
-  fail_ms = 0;
-  fail.clear();
+  f.ms = 0;
+  f.b.clear();
   if (week) {
     const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
     d.week = j.f1_week;
@@ -7182,10 +7177,7 @@ void GamedayComponent::apply_f1_job_() {
   const uint32_t follow_id = follow >= 0 ? d.race.car[follow].id : 0;
   const uint8_t lap = d.race.lap, cars = d.race.n;
   const bool first = this->f1_data_.round_ok_ms == 0;
-  const uint8_t left =
-      ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, this->f1_data_.round_ok_ms, follow_id);
-  if (left != 0)
-    ESP_LOGI(TAG, "F1: %u moment(s) from before this read left out", (unsigned) left);
+  ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, this->f1_data_.round_ok_ms, follow_id);
   uint8_t stats = 0;
   for (uint8_t i = 0; i < j.f1_nids; i++)
     if (j.f1_stat_ok & (1u << i)) {
@@ -7193,7 +7185,7 @@ void GamedayComponent::apply_f1_job_() {
       stats++;
     }
   this->f1_data_.round_ok_ms = now;
-  ESP_LOGD(TAG, "F1: lap %u, %u cars, %u of %u statistics read", (unsigned) d.race.lap, (unsigned) d.race.n,
+  ESP_LOGD(TAG, "F1: lap %u, %u cars, %u/%u stats", (unsigned) d.race.lap, (unsigned) d.race.n,
            (unsigned) stats, (unsigned) j.f1_nids);
   // The state's f1 block, when it says something new (its age is in ages)
   if (first || lap != d.race.lap || cars != d.race.n)
@@ -7216,14 +7208,14 @@ void GamedayComponent::apply_f1_job_() {
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   if (tnow == 0 || !d.week.valid) {
     in.msg_title = "F1";
-    in.msg_sub = this->f1_data_.week_fail_ms != 0 ? "No race data right now, trying again" : "Loading the race weekend";
+    in.msg_sub = this->f1_data_.week_fail.ms != 0 ? "No race data right now, trying again" : "Loading the race weekend";
   } else if (s >= 0 && d.race.comp == d.week.s[s].comp && d.race.n > 0 && fresh) {
     in.live = true;
     in.session = ::espn::f1_session_word(d.week.s[s]);
   } else if (s >= 0 && d.week.s[s].start <= tnow) {
     // A session is on, but its reads are late or failing
     in.msg_title = ::espn::f1_session_word(d.week.s[s]);
-    in.msg_sub = this->f1_data_.fail_ms != 0 ? "No timing right now, trying again" : "Waiting for timing";
+    in.msg_sub = this->f1_data_.fail.ms != 0 ? "No timing right now, trying again" : "Waiting for timing";
   } else {
     const int k = s >= 0 ? s : ::espn::f1_next_session(d.week, tnow);
     struct tm lt {};
@@ -7930,7 +7922,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     f1["lap"] = followed ? d.race.lap : 0;
     f1["cars"] = followed ? d.race.n : 0;
     f1["read_s"] = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((millis() - this->f1_data_.round_ok_ms) / 1000) : -1;
-    f1["fails"] = std::max(this->f1_data_.fail.streak, this->f1_data_.week_fail.streak);
+    f1["fails"] = std::max(this->f1_data_.fail.b.streak, this->f1_data_.week_fail.b.streak);
     f1["scene"] = d.dir.scene != ::espn::F1Scene::COUNT ? ::espn::f1_scene_key(d.dir.scene) : "";
     JsonArray drivers = f1["drivers"].to<JsonArray>();
     for (uint8_t i = 0; i < d.week.nn; i++)

@@ -1188,14 +1188,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t week_ok_ms{0};  // and of the last that worked
     uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
     uint32_t round_ok_ms{0}; // and of the last whose order and status both read
-    uint32_t fail_ms{0};     // millis() of the last failed round, 0 = none since one worked
-    uint32_t backoff_ms{0};  // the wait that failure started
-    ::espn::Backoff fail;
-    // The weekend read's own, so one that works mid-session doesn't reset a
-    // failing round's wait, nor a failing one hold the rounds back
-    uint32_t week_fail_ms{0};
-    uint32_t week_backoff_ms{0};
-    ::espn::Backoff week_fail;
+    // Each read's failures: the rounds' and the weekend read's own, so one
+    // that works mid-session doesn't reset a failing round's wait, nor a
+    // failing one hold the rounds back
+    struct Fail {
+      uint32_t ms{0};          // millis() of the last failure, 0 = none since one worked
+      uint32_t backoff_ms{0};  // the wait that failure started
+      ::espn::Backoff b;
+      bool waiting(uint32_t now) const { return this->ms != 0 && now - this->ms < this->backoff_ms; }
+    } fail, week_fail;
   };
   F1Data &f1_data_{psram_object<F1Data>()};
   std::atomic<uint64_t> f1_bytes_{0};
