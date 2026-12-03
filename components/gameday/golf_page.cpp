@@ -116,6 +116,15 @@ void GamedayComponent::golf_page_tick_() {
 
 ::espn::GolfScene GamedayComponent::golf_page_draw(::espn::GolfCanvas &c) {
   GolfPage &g = this->golf_page_;
+  const ::espn::GolfScene was = g.ps.scene;
+  // Every frame ends here: a new scene goes into the state's golfpage.scene
+  auto drawn = [&](::espn::GolfScene now) {
+    if (now != was) {
+      ESP_LOGD(TAG, "Golf page: %s", now == ::espn::GolfScene::COUNT ? "message" : ::espn::golf_scene_key(now));
+      this->rebuild_state_(&this->last_fields_);
+    }
+    return now;
+  };
   ::espn::GolfPageIn in;
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
@@ -128,7 +137,7 @@ void GamedayComponent::golf_page_tick_() {
     in.msg_sub = !this->clock_set_() ? "Waiting for the clock"
                  : failed            ? "No scores right now, trying again"
                                      : "Loading the leaderboard";
-    return ::espn::golf_draw(c, in, g.ps);
+    return drawn(::espn::golf_draw(c, in, g.ps));
   }
   const ::espn::GolfBoard &b = this->golf_->board[s];
   in.board = &b;
@@ -155,7 +164,7 @@ void GamedayComponent::golf_page_tick_() {
       in.msg_title = "GOLF";
       in.msg_sub = "No tournament this week";
     }
-    return ::espn::golf_draw(c, in, g.ps);
+    return drawn(::espn::golf_draw(c, in, g.ps));
   }
   uint8_t n = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++)
@@ -163,11 +172,7 @@ void GamedayComponent::golf_page_tick_() {
       follow[n++] = this->fav_id_(i);
   in.follow = follow;
   in.nfollow = n;
-  const ::espn::GolfScene was = g.ps.scene;
-  const ::espn::GolfScene now = ::espn::golf_draw(c, in, g.ps);
-  if (now != was)
-    ESP_LOGD(TAG, "Golf page: %s", now == ::espn::GolfScene::COUNT ? "message" : ::espn::golf_scene_key(now));
-  return now;
+  return drawn(::espn::golf_draw(c, in, g.ps));
 }
 
 }  // namespace gameday
