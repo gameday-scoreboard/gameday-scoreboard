@@ -261,7 +261,7 @@ are dropped. Nothing in what is kept was edited.
 | --- | --- |
 | `golf_lb_rsm.json` | `league=pga&event=401850981`, the RSM Classic after the final: Seaside (host, par 70) and Plantation (par 72), cut -2 with 66 through. Golfers: Marco Penge (in the playoff, round 5, start hole 0), Denny McCarthy (round 4 from the 10th tee), Nick Hardy (from the 1st), Zach Bauchou (missed the cut, no thru) and Cameron Champ (withdrew in round 1: STATUS_CUT with "WD") |
 | `golf_lb_masters.json` | `league=pga&event=401811941`, the 2026 Masters after the final: Augusta National, par 72, cut +4 with 50 through. Golfers: Xander Schauffele (finished) and Bryson DeChambeau (missed the cut) |
-| `golf_lb_aus.json` | `league=eur&event=401921632`, the Australian Open before round 1: Kingston Heath, whose 15th ESPN lists as a par 3 of 492 yards, cut round 2 not made yet. Golfer: James Marchesani, off the 10th tee at 20:55 UTC |
+| `golf_lb_aus.json` | `league=eur&event=401921632`, the Australian Open before round 1: Kingston Heath, whose 15th ESPN lists as a par 3 of 492 yards, cut round 2 not made yet. Golfer: James Marchesani, off the 10th tee at 8:55 PM UTC |
 | `golf_lb_hero_live.json` | `league=pga&event=401850982`, the Hero World Challenge during round 1, recorded live at 2:01 PM CT on 2026-12-03: Albany GC (par 72), no cut; Xander Schauffele through 12 and Tiger Woods through 13 (`in`), Akshay Bhatia done for the day (`post`, thru 18) |
 
 Not from ESPN: `set_cases.json` is a table of `POST /gameday/set` requests and

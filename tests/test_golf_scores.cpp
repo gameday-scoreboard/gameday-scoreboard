@@ -448,6 +448,16 @@ static void test_field_places() {
   check_place(full, g, 1, 0, false, __LINE__);
   full.finish();
   check_place(full, g, 1, 1, true, __LINE__);
+
+  // A field of exactly kFieldMax, finished, then one more golfer from a
+  // read without clear(): refused, and the field is no longer whole.
+  full.clear();
+  for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
+  full.finish();
+  CHECK(full.complete());
+  CHECK(!full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
 }
 
 // Values ESPN could send that a round can't hold.

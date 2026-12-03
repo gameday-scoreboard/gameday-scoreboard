@@ -196,6 +196,7 @@ class GolfField {
   bool add(const GolfCompetitor &g) {
     if (this->n_ >= kFieldMax) {
       this->overflow_ = true;
+      this->complete_ = false;
       return false;
     }
     for (int r = 0; r < kRounds; r++) this->totals_[this->n_][r] = total_after(g, r + 1);
