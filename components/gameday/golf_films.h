@@ -798,7 +798,7 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       } else {
         // The footer: up to six letters of the name on the left, REPLAY on
         // the right (6 x 5 px from x 34).
-        out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer);
+        out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer, 6);
         if (kFilmReplayTag) out.add(I::kReplay, w, h - 8, A::kRight, F::k8, kTextReplay);
       }
       break;

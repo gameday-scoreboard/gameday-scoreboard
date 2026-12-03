@@ -860,6 +860,9 @@ static void test_text() {
   t = film_texts(Film::kBirdiePutt, 1.0f, 64, 64);
   CHECK_EQ(t.n, 3u);
   CHECK_EQ(t.find(FilmTextId::kName)->y, 56);
+  // The name shows at most 6 letters (x 1 to 30), clear of REPLAY's 30 px
+  // from x 34, however long the page's word is.
+  CHECK_EQ(t.find(FilmTextId::kName)->letters, 6);
   CHECK_EQ(t.find(FilmTextId::kReplay)->x, 64);
   CHECK_EQ(t.find(FilmTextId::kReplay)->y, 56);
   CHECK(!t.find(FilmTextId::kReplay)->box);
