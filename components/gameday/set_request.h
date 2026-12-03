@@ -308,8 +308,9 @@ inline FxNames &fx_names() {
   return n;
 }
 
+// "" for golf too: a golfer has no sport row to play.
 inline const char *remote_sport_key(uint8_t sport) {
-  return sport < kSportCount ? kSportKeys[sport] : "";
+  return sport < kSportCount && !leaderboard_sport((Sport) sport) ? kSportKeys[sport] : "";
 }
 
 inline std::string remote_name(const RemoteTarget &t) {
