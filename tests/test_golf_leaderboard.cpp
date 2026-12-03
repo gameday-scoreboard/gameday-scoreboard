@@ -56,6 +56,11 @@ static const std::string &aus() {
   return d;
 }
 
+static const std::string &hero() {
+  static const std::string d = read_file("fixtures/golf_lb_hero_live.json");
+  return d;
+}
+
 static GolfTournament tournament(const std::string &doc, bool *ok = nullptr) {
   GolfTournament t;
   bool r = parse_golf_tournament(doc.data(), doc.size(), t);
@@ -325,6 +330,48 @@ static void test_playoff() {
   CHECK_EQ(s.tee_time, 1795460940);  // 2026-11-23T19:09Z
 }
 
+// The Hero World Challenge during round 1 (recorded live, 2:01 PM CT on
+// 12/3): Xander Schauffele and Tiger Woods on the course, Akshay Bhatia
+// done for the day while the round goes on. One course, no cut.
+static void test_live_round() {
+  bool ok = false;
+  GolfStatus s = status(hero(), "10140", &ok);
+  CHECK(ok);
+  CHECK(s.state == GolfState::IN_PROGRESS);
+  CHECK_EQ(s.round, 1);
+  CHECK_EQ(s.thru, 12);
+  CHECK_EQ(s.hole, 12);
+  CHECK_EQ(s.start_hole, 1);
+  CHECK_EQ(s.tee_time, 1796318340);  // 2026-12-03T17:19Z
+  CHECK(!s.playoff);
+
+  s = status(hero(), "462");
+  CHECK(s.state == GolfState::IN_PROGRESS);
+  CHECK_EQ(s.thru, 13);
+  CHECK_EQ(s.hole, 13);
+  CHECK_EQ(s.tee_time, 1796317020);  // 2026-12-03T16:57Z
+
+  s = status(hero(), "4419142");
+  CHECK(s.state == GolfState::FINISHED);
+  CHECK_EQ(s.round, 1);
+  CHECK_EQ(s.thru, 18);
+  CHECK_EQ(s.hole, 18);
+  CHECK_EQ(s.tee_time, 1796313060);  // 2026-12-03T15:51Z
+
+  GolfTournament t = tournament(hero(), &ok);
+  CHECK(ok);
+  CHECK_EQ(t.n_courses, 1);
+  CHECK(strcmp(t.courses[0].name.data(), "Albany GC") == 0);
+  CHECK_EQ(t.courses[0].par, 72);
+  CHECK_EQ(t.courses[0].yards, 7449);
+  CHECK_EQ(t.courses[0].hole[0].par, 4);
+  CHECK_EQ(t.courses[0].hole[0].yards, 438);
+  CHECK_EQ(t.courses[0].hole[1].par, 3);
+  CHECK_EQ(t.courses[0].hole[1].yards, 193);
+  CHECK_EQ(t.cut.round, 0);
+  CHECK(!t.cut.made());
+}
+
 // Zach Bauchou missed the cut (no thru, no tee time); Cameron Champ
 // withdrew in round 1 (STATUS_CUT with "WD", no start hole).
 static void test_cut_and_withdrawn() {
@@ -492,6 +539,7 @@ int main() {
   test_first_tee_start();
   test_playoff();
   test_cut_and_withdrawn();
+  test_live_round();
   test_masters_status();
   test_scheduled();
   test_status_edge_cases();

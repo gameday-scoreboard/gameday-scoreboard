@@ -199,6 +199,7 @@ class GolfField {
     }
     for (int r = 0; r < kRounds; r++) this->totals_[this->n_][r] = total_after(g, r + 1);
     this->n_++;
+    this->complete_ = false;  // a golfer after finish(): not one whole read
     return true;
   }
 

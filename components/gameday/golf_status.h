@@ -6,8 +6,8 @@
 // in tests/test_golf_leaderboard.cpp.
 //
 // What ESPN sends in competitors[].status (recorded at the RSM Classic and
-// the Masters after the final round, and the Hero World Challenge and the
-// Australian Open before round 1):
+// the Masters after the final round, the Australian Open before round 1,
+// and the Hero World Challenge during round 1, read every 2 minutes):
 //   period         the golfer's round; 5 for the four golfers in the RSM
 //                  playoff
 //   thru           holes finished in that round, 18 when done; 0 before
@@ -22,8 +22,12 @@
 //   type.state     "pre", "in", "post"; type.name STATUS_SCHEDULED,
 //                  STATUS_FINISH, STATUS_CUT (withdrawn golfers too, with
 //                  displayValue "WD")
-// No live round was recorded from this endpoint, so thru 1 to 17 and
-// type.state "in" have not been seen from it yet.
+// During a round a golfer on the course is "in" with thru and hole moving
+// ("Thru 12"), and a golfer done for the day is "post" with thru 18 ("F")
+// while the round goes on, so FINISHED means finished the round shown.
+// In 2-minute reads of the Hero, most reads moved some golfer's thru; the
+// scoreboard's hole count and this thru were a hole apart for a golfer now
+// and then, either way round, for one read.
 #pragma once
 
 #include <ArduinoJson.h>
@@ -42,7 +46,7 @@ enum class GolfState : uint8_t {
   UNKNOWN,
   SCHEDULED,     // type.state "pre"
   IN_PROGRESS,   // type.state "in"
-  FINISHED,      // type.state "post", not cut
+  FINISHED,      // type.state "post", not cut: done with `round`
   CUT,           // STATUS_CUT
   WITHDRAWN,     // displayValue "WD"
   DISQUALIFIED,  // displayValue "DQ"

@@ -405,6 +405,14 @@ static void test_field_places() {
   full.finish();
   CHECK(full.complete());
   check_place(full, g, 1, 1, false, __LINE__);
+
+  // A golfer added after finish() (a second read without clear()) makes the
+  // field not whole again until the next finish().
+  CHECK(full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
+  full.finish();
+  check_place(full, g, 1, 1, true, __LINE__);
 }
 
 // Values ESPN could send that a round can't hold.
