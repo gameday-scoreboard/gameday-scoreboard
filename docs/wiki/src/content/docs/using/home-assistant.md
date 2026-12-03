@@ -45,6 +45,8 @@ A **Playlist** select picks the playlist Favorite teams plays: **All favorites**
 
 With favorites in more than one sport, the select also lists **All football**, **All basketball** and so on, one for each sport, after **All favorites**. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
+While a tournament is on, the select also lists its row by name beside the sport rows: **Bowl season**, **NFL playoffs** or **NCAA volleyball**. See [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
+
 The controller's chip temperature, the reading the panel uses to dim itself when it runs hot, is on the device page under Diagnostics rather than in Home Assistant, where it wrote a row to the database every 30 seconds. **Chip Temperature**, **Effect FPS**, **Effect Render Time** and **Effect Output Time** entities left over from an older firmware show as unavailable; delete them in Home Assistant.
 
 **Select Page** gets a third option, **Effects**, which fills the panel with a moving pattern in place of the scoreboard, with **Effect** and **Effect Palette** selects and **Effect Speed** and **Effect Intensity** numbers (0 to 255) to set it. The panel starts on the Scoreboard after every restart and puts the Scoreboard back itself when it has something to show you, so an automation that wants the pattern back after that selects Effects again. See [Effects](/using/effects/).
