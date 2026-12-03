@@ -21,6 +21,14 @@
 //                 ticks over.
 //   Back nine     a title card, then the camera flies over the holes whose
 //                 centres the caller gives, then the race.
+//   Birdie putt   the green close up with the crowd round it, the read as
+//                 dots the ball eats, a slow roll, the drop, a fist pump,
+//                 BIRDIE. Only the birdie is real: ESPN sends no putt
+//                 length or line.
+//
+// The films that draw a shot nobody saw (the hole in one's, the birdie
+// putt) carry a grey REPLAY word while the shot plays, so the panel doesn't
+// claim to show the shot itself.
 //
 // Pure, no ESPHome or LVGL includes, no allocation. Host-tested.
 #include <cmath>
@@ -31,7 +39,7 @@
 
 namespace golf {
 
-enum class Film : uint8_t { kHoleInOne, kNewLeader, kCutLine, kPlayoff, kEagle, kBackNine, kCount };
+enum class Film : uint8_t { kHoleInOne, kNewLeader, kCutLine, kPlayoff, kEagle, kBackNine, kBirdiePutt, kCount };
 
 // Each film's phases, in order.
 enum AcePhase : uint8_t { kAceTee, kAceTracer, kAceCupRoll, kAceCupDrop, kAceFlash, kAceParty };
@@ -40,6 +48,11 @@ enum CutPhase : uint8_t { kCutDrop, kCutSway, kCutSettle, kCutStamp, kCutWeekend
 enum PlayoffPhase : uint8_t { kPlayoffWalk, kPlayoffPractice, kPlayoffTrophy };
 enum EaglePhase : uint8_t { kEagleSwoop, kEagleLand, kEagleTick, kEagleHold };
 enum NinePhase : uint8_t { kNineTitle, kNineFlight, kNineRace };
+enum PuttPhase : uint8_t { kPuttRead, kPuttStroke, kPuttRoll, kPuttDrop, kPuttCheer };
+
+// The grey REPLAY word on the films that draw a shot. One switch, so the
+// word can go without touching each film.
+constexpr bool kFilmReplayTag = true;
 
 constexpr int kMaxFilmPhases = 6;
 
@@ -67,6 +80,9 @@ constexpr FilmSpec kFilmSpecs[static_cast<int>(Film::kCount)] = {
     {7.0f, 4, {0.0f, 1.6f, 2.6f, 3.8f}},
     // Back nine: 2 s of title, 7.5 s of flight, then the race.
     {12.0f, 3, {0.0f, 2.0f, 9.5f}},
+    // Birdie putt: the read for 2.2 s (its dots drawn in from 1 s), the
+    // stroke 0.5 s, a 2.7 s roll, the drop 0.7 s, then the cheer.
+    {8.6f, 5, {0.0f, 2.2f, 2.7f, 5.4f, 6.1f}},
 };
 
 inline const FilmSpec &film_spec(Film f) { return kFilmSpecs[static_cast<int>(f)]; }
@@ -104,7 +120,8 @@ inline bool film_wide(int w) { return w >= 128; }
 // words. Per film:
 //   Hole in one  kHeader "17 PAR 3 196Y" (64: "17 P3 196"), kName the
 //                golfer, kTitle "IN!" then "HOLE IN ONE" (64: "HOLE", with
-//                kTitle2 "IN ONE"), kDetail "17TH, 196 YARDS" (64: "17TH").
+//                kTitle2 "IN ONE"), kDetail "17TH, 196 YARDS" (64: "17TH"),
+//                kReplay "REPLAY" (128 only, until the ball drops).
 //   New leader   kHeader "NEW LEADER" or "TIED AT THE TOP" (64: "TIED"),
 //                kFooter "LEADS BY 1, THRU 5" (64: no "THRU"). The rows'
 //                place, name and total go at leader_row().
@@ -112,7 +129,9 @@ inline bool film_wide(int w) { return w >= 128; }
 //                (64: "CUT"), kHeaderRight the cut score, kStamp "MADE IT"
 //                (64: "IN"), kFooter "71 PLAY THE WEEKEND" (64: "71
 //                THROUGH"). The rows go at cut_row_y().
-//   Playoff      kHeader "PLAYOFF", kHeaderRight "18TH TEE", kTitle "SUDDEN
+//   Playoff      kHeader "PLAYOFF", kHeaderRight the score they're tied on
+//                ("-16"; ESPN doesn't say which hole the playoff is on, so
+//                the film names none), kTitle "SUDDEN
 //                DEATH" (128 only), then kName the winner, kTitle "WINS",
 //                kFooter "IN A PLAYOFF" (64: "PLAYOFF"). Names under the
 //                golfers go at playoff_name_spot().
@@ -122,6 +141,10 @@ inline bool film_wide(int w) { return w >= 128; }
 //                kTitle2 "NINE"), kDetail the course (128 only), then
 //                kHeader the hole number and name during the flight and
 //                "BACK NINE" for the race, kHeaderRight "R4" (128 only).
+//   Birdie putt  kHeader "11 PAR 4 437Y" (64: "11 P4"), kName the golfer
+//                (64: in the footer until the cheer), kReplay "REPLAY"
+//                (128 only, until the drop is over), then kTitle "BIRDIE"
+//                and kScore the golfer's total after it (128 only).
 enum class FilmTextId : uint8_t {
   kHeader,
   kHeaderRight,
@@ -134,6 +157,7 @@ enum class FilmTextId : uint8_t {
   kPlace,
   kStamp,
   kFooter,
+  kReplay,
 };
 
 enum class FilmFont : uint8_t { k8, k12, k16 };  // the mockup's 8, 12 and 16 px fonts
@@ -522,6 +546,128 @@ inline int nine_bar_w(int w, int gap, float t) {
   return bw < 1 ? 1 : bw;
 }
 
+// ---------------------------------------------------------------- birdie putt
+
+// The green close up: the area under the header (and over the 8 px footer
+// at 64 wide), the green an ellipse with its centre 62% across and 55%
+// down, 55% of the width and 48% of the height across its half axes, the
+// cup 68% across and half way down, and the putt 22 px left of the cup
+// and 1 px lower (12 px at 64 wide).
+struct PuttGreen {
+  int ax, ay, aw, ah;
+  float cx, cy, rx, ry;
+  int cup_x, cup_y;
+  float start_x, start_y;
+};
+
+inline PuttGreen birdie_green(int w, int h) {
+  PuttGreen g;
+  g.ax = 0;
+  g.ay = 8;
+  g.aw = w;
+  g.ah = film_wide(w) ? h - 8 : h - 16;
+  g.cx = g.ax + 0.62f * g.aw;
+  g.cy = g.ay + 0.55f * g.ah;
+  g.rx = 0.55f * g.aw;
+  g.ry = 0.48f * g.ah;
+  g.cup_x = g.ax + static_cast<int>(0.68f * g.aw);
+  g.cup_y = g.ay + g.ah / 2;
+  g.start_x = static_cast<float>(g.cup_x - (film_wide(w) ? 22 : 12));
+  g.start_y = static_cast<float>(g.cup_y + 1);
+  return g;
+}
+
+// A point e of the way along the putt (0 the start, 1 the cup): a curve
+// that breaks to the left of the straight line by 12% of its length, as
+// the mockup draws it.
+inline MapPoint birdie_path(const PuttGreen &g, float e) {
+  float ax = g.start_x, ay = g.start_y;
+  float bx = static_cast<float>(g.cup_x), by = static_cast<float>(g.cup_y);
+  float mx = (ax + bx) / 2.0f + (by - ay) * 0.12f;
+  float my = (ay + by) / 2.0f - (bx - ax) * 0.12f;
+  float u = 1.0f - e;
+  return MapPoint{u * u * ax + 2.0f * u * e * mx + e * e * bx, u * u * ay + 2.0f * u * e * my + e * e * by};
+}
+
+// How far along the putt the ball is t seconds in: 0 until the roll, then
+// 1 - (1 - q)^2.6 over the roll's 2.7 s, so it slows to a crawl at the lip.
+inline float birdie_roll(float t) {
+  const FilmSpec &s = film_spec(Film::kBirdiePutt);
+  float q = clamp01((t - s.start[kPuttRoll]) / (s.start[kPuttDrop] - s.start[kPuttRoll]));
+  return 1.0f - std::pow(1.0f - q, 2.6f);
+}
+
+// The ball: on its spot through the read and the stroke, rolling, then
+// gone into the cup from the drop.
+inline BallSpot birdie_ball(int w, int h, float t) {
+  PuttGreen g = birdie_green(w, h);
+  FilmTime ft = film_time(Film::kBirdiePutt, t);
+  if (ft.phase >= kPuttDrop) return BallSpot{static_cast<float>(g.cup_x), static_cast<float>(g.cup_y), false};
+  MapPoint p = birdie_path(g, birdie_roll(t));
+  return BallSpot{p.x, p.y, true};
+}
+
+// The flag stays in the cup through the read and the stroke, and is out
+// for the roll.
+inline bool birdie_flag_in(float t) { return t < film_spec(Film::kBirdiePutt).start[kPuttRoll]; }
+
+// The read: dot j of 30 along the putt (even j only) shows from when the
+// line is drawn in (1 s to 2 s) until the ball has passed it, and none
+// from the drop.
+inline bool birdie_dot(int j, float t) {
+  const FilmSpec &s = film_spec(Film::kBirdiePutt);
+  if (j <= 0 || j >= 30 || j % 2 != 0) return false;
+  if (!(t > 1.0f) || t >= s.start[kPuttDrop]) return false;
+  float shown = clamp01(t - 1.0f);
+  float passed = t < s.start[kPuttRoll] ? 0.0f : birdie_roll(t);
+  float e = j / 30.0f;
+  return passed < e && e <= shown;
+}
+
+// The ring that spreads from the cup as the ball drops: 2 px out at the
+// start of the drop to 10 at its end, fading from white.
+inline float birdie_ring_k(float t) {
+  const FilmSpec &s = film_spec(Film::kBirdiePutt);
+  return clamp01((t - s.start[kPuttDrop]) / (s.start[kPuttCheer] - s.start[kPuttDrop]));
+}
+
+// The crowd: still but for a few through the roll, all up from the drop.
+inline float birdie_excite(float t) { return t >= film_spec(Film::kBirdiePutt).start[kPuttDrop] ? 1.0f : 0.15f; }
+
+// The box in the bottom-left corner, 20 x 22, with the golfer putting in
+// it through the stroke and pumping a fist through the cheer. At 128 wide
+// it sits 14 px higher for the cheer, over the BIRDIE band.
+struct PuttBox {
+  int x, y, w, h;
+  bool visible;
+};
+
+inline PuttBox birdie_box(int w, int h, float t) {
+  PuttGreen g = birdie_green(w, h);
+  FilmTime ft = film_time(Film::kBirdiePutt, t);
+  PuttBox b{g.ax + 1, g.ay + g.ah - 23, 20, 22, ft.phase == kPuttStroke || ft.phase == kPuttCheer};
+  if (ft.phase == kPuttCheer && film_wide(w)) b.y -= 14;
+  return b;
+}
+
+// The putter's angle (as swing_angle's) k of the way through the stroke:
+// back from address to 110 degrees by 45%, through the ball at 60%, on to
+// 55 degrees.
+inline float birdie_putter_angle(float k) {
+  k = clamp01(k);
+  if (k < 0.45f) return 78.0f + 32.0f * ease(k / 0.45f);
+  if (k < 0.6f) return 110.0f - 32.0f * ((k - 0.45f) / 0.15f);
+  return 78.0f - 23.0f * ease_out((k - 0.6f) / 0.4f);
+}
+
+// The BIRDIE band at 128 wide: its top row, and how far right of its place
+// it still is, sliding in over the cheer's first 0.15 s.
+inline int birdie_band_y(int h) { return h - 14; }
+inline int birdie_band_dx(int w, float t) {
+  float k = clamp01((t - film_spec(Film::kBirdiePutt).start[kPuttCheer]) / 0.15f);
+  return static_cast<int>((1.0f - ease_out(k)) * w);
+}
+
 // ---------------------------------------------------------------- the text
 
 // The texts a film shows at t on a w x h panel: their places, fonts and
@@ -538,6 +684,7 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       if (ft.phase <= kAceCupRoll) {
         out.add(I::kHeader, 1, 0, A::kLeft, F::k8, kTextGold);
         if (wide) out.add(I::kName, w, 0, A::kRight, F::k8, kTextGolfer);
+        if (wide && kFilmReplayTag) out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextDim, kAllLetters, false, true);
       } else if (ft.phase == kAceCupDrop) {
         out.add(I::kTitle, w / 2, 0, A::kCentre, wide ? F::k12 : F::k8, kTextGold);
       } else if (ft.phase == kAceParty) {
@@ -629,6 +776,24 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       } else {
         out.add(I::kHeader, 1, 0, A::kLeft, F::k8, kTextGold);
         if (ft.phase == kNineRace && wide) out.add(I::kHeaderRight, w, 0, A::kRight, F::k8, kTextWhite);
+      }
+      break;
+    }
+    case Film::kBirdiePutt: {
+      out.add(I::kHeader, 1, 0, A::kLeft, F::k8, kTextGold);
+      if (wide) {
+        out.add(I::kName, w, 0, A::kRight, F::k8, kTextGolfer);
+        if (ft.phase == kPuttCheer) {
+          int y = birdie_band_y(h) + 2, dx = birdie_band_dx(w, t);
+          out.add(I::kTitle, 2 + dx, y, A::kLeft, F::k12, kTextRed);
+          out.add(I::kScore, w - 2 + dx, y, A::kRight, F::k12, kTextRed);
+        } else if (kFilmReplayTag) {
+          out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextDim, kAllLetters, false, true);
+        }
+      } else if (ft.phase == kPuttCheer) {
+        out.add(I::kTitle, w / 2, h - 8, A::kCentre, F::k8, kTextRed);
+      } else {
+        out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer);
       }
       break;
     }

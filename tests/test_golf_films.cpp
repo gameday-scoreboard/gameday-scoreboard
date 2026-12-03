@@ -435,6 +435,16 @@ static void test_phases() {
   CHECK_EQ(film_time(Film::kBackNine, 1.0f).phase, kNineTitle);
   CHECK_EQ(film_time(Film::kBackNine, 5.0f).phase, kNineFlight);
   CHECK_EQ(film_time(Film::kBackNine, 10.0f).phase, kNineRace);
+  // Birdie putt: read to 2.2, stroke to 2.7, roll to 5.4, drop to 6.1,
+  // cheer to 8.6.
+  CHECK_EQ(film_time(Film::kBirdiePutt, 2.19f).phase, kPuttRead);
+  CHECK_EQ(film_time(Film::kBirdiePutt, 2.2f).phase, kPuttStroke);
+  CHECK_EQ(film_time(Film::kBirdiePutt, 2.7f).phase, kPuttRoll);
+  CHECK_NEAR(film_time(Film::kBirdiePutt, 4.05f).k, 0.5);  // 1.35 of 2.7 s
+  CHECK_EQ(film_time(Film::kBirdiePutt, 5.4f).phase, kPuttDrop);
+  CHECK_EQ(film_time(Film::kBirdiePutt, 6.1f).phase, kPuttCheer);
+  CHECK(!film_time(Film::kBirdiePutt, 8.59f).done);
+  CHECK(film_time(Film::kBirdiePutt, 8.6f).done);
 }
 
 static void test_ace_geometry() {
@@ -616,6 +626,110 @@ static void test_eagle_geometry() {
   CHECK_EQ(eagle_band_y(64, 64), 55);
 }
 
+static void test_birdie_geometry() {
+  // 128 x 64: the area is rows 8 to 63; the green's centre 0.62 x 128 =
+  // 79.36 across and 8 + 0.55 x 56 = 38.8 down, half axes 70.4 and 26.88;
+  // the cup at int(87.04) = 87, 8 + 28 = 36; the putt from 22 px left and
+  // 1 px lower, (65, 37).
+  PuttGreen g = birdie_green(128, 64);
+  CHECK_EQ(g.ay, 8);
+  CHECK_EQ(g.ah, 56);
+  CHECK_NEAR(g.cx, 79.36);
+  CHECK_NEAR(g.cy, 38.8);
+  CHECK_NEAR(g.rx, 70.4);
+  CHECK_NEAR(g.ry, 26.88);
+  CHECK_EQ(g.cup_x, 87);
+  CHECK_EQ(g.cup_y, 36);
+  CHECK_NEAR(g.start_x, 65.0);
+  CHECK_NEAR(g.start_y, 37.0);
+  // 64 x 64 leaves the 8 px footer: area 48 tall, cup int(43.52) = 43,
+  // 8 + 24 = 32, the putt 12 px left, (31, 33).
+  PuttGreen s = birdie_green(64, 64);
+  CHECK_EQ(s.ah, 48);
+  CHECK_EQ(s.cup_x, 43);
+  CHECK_EQ(s.cup_y, 32);
+  CHECK_NEAR(s.start_x, 31.0);
+  CHECK_NEAR(s.start_y, 33.0);
+  // The curve's control point: the middle (76, 36.5) moved by the 12%
+  // break, x 76 + (36 - 37) x 0.12 = 75.88, y 36.5 - 22 x 0.12 = 33.86.
+  // Half way: 0.25 x start + 0.5 x control + 0.25 x cup = (75.94, 35.18).
+  MapPoint m = birdie_path(g, 0.0f);
+  CHECK_NEAR(m.x, 65.0);
+  CHECK_NEAR(m.y, 37.0);
+  m = birdie_path(g, 0.5f);
+  CHECK_NEAR(m.x, 75.94);
+  CHECK_NEAR(m.y, 35.18);
+  m = birdie_path(g, 1.0f);
+  CHECK_NEAR(m.x, 87.0);
+  CHECK_NEAR(m.y, 36.0);
+  // The roll: 0 until 2.7 s, 1 - 0.5^2.6 = 0.835062 half way (4.05 s), 1
+  // at 5.4 s.
+  CHECK_NEAR(birdie_roll(1.0f), 0.0);
+  CHECK_NEAR(birdie_roll(2.7f), 0.0);
+  CHECK_NEAR(birdie_roll(4.05f), 0.835062);
+  CHECK_NEAR(birdie_roll(5.4f), 1.0);
+  // The ball on its spot through the read and stroke, near the cup just
+  // before the drop, gone from it.
+  BallSpot b = birdie_ball(128, 64, 1.0f);
+  CHECK(b.visible);
+  CHECK_NEAR(b.x, 65.0);
+  CHECK_NEAR(b.y, 37.0);
+  b = birdie_ball(128, 64, 2.6f);
+  CHECK_NEAR(b.x, 65.0);
+  b = birdie_ball(128, 64, 5.39f);
+  CHECK(b.visible);
+  CHECK(std::fabs(b.x - 87.0) < 0.05);
+  CHECK(!birdie_ball(128, 64, 5.4f).visible);
+  CHECK(!birdie_ball(128, 64, 7.0f).visible);
+  // The flag comes out for the roll.
+  CHECK(birdie_flag_in(2.69f));
+  CHECK(!birdie_flag_in(2.7f));
+  // The read: none at 1 s; at 1.5 s half drawn, the even dots up to 15 of
+  // 30 (2 to 14); all of them in the stroke; half way through the roll the
+  // ball is 0.835 along, so only 26 and 28 are left; none from the drop.
+  CHECK(!birdie_dot(2, 1.0f));
+  CHECK(birdie_dot(2, 1.5f));
+  CHECK(birdie_dot(14, 1.5f));
+  CHECK(!birdie_dot(16, 1.5f));
+  CHECK(!birdie_dot(13, 1.5f));
+  CHECK(birdie_dot(28, 2.5f));
+  CHECK(!birdie_dot(30, 2.5f));
+  CHECK(!birdie_dot(24, 4.05f));
+  CHECK(birdie_dot(26, 4.05f));
+  CHECK(birdie_dot(28, 4.05f));
+  CHECK(!birdie_dot(28, 5.4f));
+  // The ring over the 0.7 s drop; the crowd up from it.
+  CHECK_NEAR(birdie_ring_k(5.4f), 0.0);
+  CHECK_NEAR(birdie_ring_k(5.75f), 0.5);
+  CHECK_NEAR(birdie_ring_k(6.5f), 1.0);
+  CHECK_NEAR(birdie_excite(5.39f), 0.15);
+  CHECK_NEAR(birdie_excite(5.4f), 1.0);
+  // The box: only in the stroke and the cheer, its top at 8 + 56 - 23 =
+  // 41, 14 px higher for the cheer at 128; at 64 8 + 48 - 23 = 33.
+  CHECK(!birdie_box(128, 64, 1.0f).visible);
+  PuttBox bx = birdie_box(128, 64, 2.4f);
+  CHECK(bx.visible);
+  CHECK_EQ(bx.x, 1);
+  CHECK_EQ(bx.y, 41);
+  CHECK_EQ(bx.w, 20);
+  CHECK_EQ(bx.h, 22);
+  CHECK(!birdie_box(128, 64, 4.0f).visible);
+  CHECK_EQ(birdie_box(128, 64, 7.0f).y, 27);
+  CHECK_EQ(birdie_box(64, 64, 7.0f).y, 33);
+  // The putter: 78 at address, back to 110 at 45%, half way through at
+  // 52.5% (94), at the ball at 60% (78), 55 at the end.
+  CHECK_NEAR(birdie_putter_angle(0.0f), 78.0);
+  CHECK_NEAR(birdie_putter_angle(0.45f), 110.0);
+  CHECK_NEAR(birdie_putter_angle(0.525f), 94.0);
+  CHECK_NEAR(birdie_putter_angle(0.6f), 78.0);
+  CHECK_NEAR(birdie_putter_angle(1.0f), 55.0);
+  // The band: row 50 on 64 tall, a whole width off to the right as the
+  // cheer starts, in place 0.15 s later.
+  CHECK_EQ(birdie_band_y(64), 50);
+  CHECK_EQ(birdie_band_dx(128, 6.1f), 128);
+  CHECK_EQ(birdie_band_dx(128, 6.25f), 0);
+}
+
 static void test_back_nine_geometry() {
   // Three holes on a 300 x 200 map, a 128 x 56 view.
   const MapPoint holes[3] = {{50, 40}, {150, 40}, {150, 140}};
@@ -672,7 +786,11 @@ static void test_text() {
   CHECK(!shimmer_glint(0, 1.0f / 12.0f));
 
   FilmTexts t = film_texts(Film::kHoleInOne, 0.5f, 128, 64);
-  CHECK_EQ(t.n, 2u);
+  CHECK_EQ(t.n, 3u);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 128);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
+  CHECK(t.find(FilmTextId::kReplay)->box);
+  CHECK(film_texts(Film::kHoleInOne, 6.1f, 128, 64).find(FilmTextId::kReplay) == nullptr);
   CHECK(t.find(FilmTextId::kHeader) != nullptr);
   CHECK_EQ(t.find(FilmTextId::kName)->x, 128);
   CHECK(t.find(FilmTextId::kName)->align == FilmAlign::kRight);
@@ -716,6 +834,31 @@ static void test_text() {
   CHECK_EQ(film_texts(Film::kBackNine, 0.3f, 128, 64).find(FilmTextId::kTitle)->x, 96);
   CHECK_EQ(film_texts(Film::kPlayoff, 5.0f, 128, 64).find(FilmTextId::kTitle)->y, 10);
   CHECK(film_texts(Film::kPlayoff, 5.0f, 64, 64).find(FilmTextId::kTitle) == nullptr);
+  // The birdie putt at 128: the header, the name and REPLAY (under the
+  // header's band at row 64 - 9 = 55) until the cheer, then BIRDIE and the
+  // total on the band at 50 + 2 = 52, sliding in from the right.
+  t = film_texts(Film::kBirdiePutt, 1.0f, 128, 64);
+  CHECK_EQ(t.n, 3u);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
+  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextDim);
+  CHECK(film_texts(Film::kBirdiePutt, 5.5f, 128, 64).find(FilmTextId::kReplay) != nullptr);
+  t = film_texts(Film::kBirdiePutt, 7.0f, 128, 64);
+  CHECK(t.find(FilmTextId::kReplay) == nullptr);
+  CHECK_EQ(t.find(FilmTextId::kTitle)->x, 2);
+  CHECK_EQ(t.find(FilmTextId::kTitle)->y, 52);
+  CHECK(t.find(FilmTextId::kTitle)->rgb == kTextRed);
+  CHECK_EQ(t.find(FilmTextId::kScore)->x, 126);
+  CHECK(t.find(FilmTextId::kScore)->align == FilmAlign::kRight);
+  CHECK_EQ(film_texts(Film::kBirdiePutt, 6.1f, 128, 64).find(FilmTextId::kTitle)->x, 130);
+  // At 64: no REPLAY; the name in the footer, then BIRDIE centred there.
+  t = film_texts(Film::kBirdiePutt, 1.0f, 64, 64);
+  CHECK_EQ(t.n, 2u);
+  CHECK_EQ(t.find(FilmTextId::kName)->y, 56);
+  t = film_texts(Film::kBirdiePutt, 7.0f, 64, 64);
+  CHECK(t.find(FilmTextId::kName) == nullptr);
+  CHECK_EQ(t.find(FilmTextId::kTitle)->x, 32);
+  CHECK(t.find(FilmTextId::kTitle)->align == FilmAlign::kCentre);
+  CHECK(film_texts(Film::kEagle, 3.0f, 128, 64).find(FilmTextId::kReplay) == nullptr);
   // Every text in every film fits the list.
   for (int f = 0; f < static_cast<int>(Film::kCount); f++)
     for (float s = 0.0f; s <= 12.0f; s += 0.05f) {
@@ -748,6 +891,9 @@ static void paint(Film f, RaceCanvas &c, float t) {
     case Film::kBackNine:
       draw_back_nine(c, t, gaps, shirts, 4);
       break;
+    case Film::kBirdiePutt:
+      draw_birdie_putt(c, t, shirts[0]);
+      break;
     default:
       break;
   }
@@ -774,6 +920,59 @@ static void test_paint_in_bounds() {
     }
     CHECK(g.border_clean());
   }
+}
+
+static void test_birdie_paint() {
+  // 128 x 64 at 1 s: the ball on its spot (65, 37), 2 px wide, its
+  // highlight above and shade under; the cup black at (87, 36) inside its
+  // lip, 2.5 px out at (85, 36); the flag's pole up to row 35 - 14 = 21.
+  Guarded g(128, 64);
+  draw_birdie_putt(g.c, 1.0f, 0xFF7800);
+  CHECK_EQ(g.at(65, 37), c565(kFilmBall));
+  CHECK_EQ(g.at(66, 37), c565(kFilmBall));
+  CHECK_EQ(g.at(65, 36), c565(kFilmBallTop));
+  CHECK_EQ(g.at(65, 38), c565(kFilmBallShade));
+  CHECK_EQ(g.at(87, 36), 0);
+  CHECK_EQ(g.at(85, 36), c565(kFilmCupLip));
+  CHECK_EQ(g.at(87, 25), c565(kRacePole));
+  CHECK_EQ(g.at(64, 3), 0);  // the header band
+  // At 1.5 s, dot 14 of the read at 14/30 along: (75.21, 35.22) to
+  // (75, 35); dot 16 at (76.67, 35.15) isn't drawn in yet, so (77, 35)
+  // is the green's lighter stripe ((77 + 35) / 3 = 37, odd).
+  draw_birdie_putt(g.c, 1.5f, 0xFF7800);
+  CHECK_EQ(g.at(75, 35), c565(kFilmRead));
+  CHECK_EQ(g.at(77, 35), c565(kFilmGreen2));
+  // In the stroke the box's outline at (1, 41) and its fill at (2, 42).
+  draw_birdie_putt(g.c, 2.4f, 0xFF7800);
+  CHECK_EQ(g.at(1, 41), c565(kFilmBoxLine));
+  CHECK_EQ(g.at(2, 42), c565(kFilmBoxFill));
+  // Rolling, the flag is out: the pole's pixel is the green's stripe
+  // ((87 + 25) / 3 = 37, odd), and the box is gone.
+  draw_birdie_putt(g.c, 3.0f, 0xFF7800);
+  CHECK_EQ(g.at(87, 25), c565(kFilmGreen2));
+  CHECK(g.at(1, 41) != c565(kFilmBoxLine));
+  // Half way through the drop the ring is 6 px out: at angle 0 it lands
+  // on (lround(93.5), lround(36.5)) = (94, 37), white at half.
+  draw_birdie_putt(g.c, 5.75f, 0xFF7800);
+  CHECK_EQ(g.at(94, 37), c565(scale_rgb(kFilmWhite, 0.5f)));
+  // The cheer: the band from row 50, its top line red at half, black
+  // under it; the box 14 px higher.
+  draw_birdie_putt(g.c, 7.0f, 0xFF7800);
+  CHECK_EQ(g.at(64, 50), c565(scale_rgb(kFilmRed, 0.5f)));
+  CHECK_EQ(g.at(64, 58), 0);
+  CHECK_EQ(g.at(1, 27), c565(kFilmBoxLine));
+  // 64 x 64 at 1 s: the ball (31, 33) one pixel with its shade under, the
+  // footer band black.
+  Guarded s(64, 64);
+  draw_birdie_putt(s.c, 1.0f, 0xFF7800);
+  CHECK_EQ(s.at(31, 33), c565(kFilmBall));
+  CHECK_EQ(s.at(31, 34), c565(kFilmBallShade));
+  CHECK_EQ(s.at(32, 60), 0);
+  // In the stroke at 64 only every fourth dot: dot 4 at (32.57, 32.53)
+  // to (33, 33) is drawn, dot 2 at (31.78, 32.75) to (32, 33) is not.
+  draw_birdie_putt(s.c, 2.5f, 0xFF7800);
+  CHECK_EQ(s.at(33, 33), c565(kFilmRead));
+  CHECK(s.at(32, 33) != c565(kFilmRead));
 }
 
 static void test_paint_pixels() {
@@ -900,9 +1099,11 @@ int main() {
   test_playoff_geometry();
   test_eagle_geometry();
   test_back_nine_geometry();
+  test_birdie_geometry();
   test_text();
   test_paint_in_bounds();
   test_paint_pixels();
+  test_birdie_paint();
   report_sizes();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

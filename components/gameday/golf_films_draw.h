@@ -31,6 +31,16 @@ constexpr uint32_t kFilmLip = 0xC8FFC8;      // (200, 255, 200)
 constexpr uint32_t kFilmRed = 0xFF2828;
 constexpr uint32_t kSkyTop = 0x060E30;       // (6, 14, 48)
 constexpr uint32_t kSkyBottom = 0x28508C;    // (40, 80, 140)
+constexpr uint32_t kFilmRough = 0x08280A;    // (8, 40, 10)
+constexpr uint32_t kFilmRough2 = 0x0C320E;   // (12, 50, 14)
+constexpr uint32_t kFilmFringe = 0x249628;   // (36, 150, 40)
+constexpr uint32_t kFilmSand = 0xD2B260;     // (210, 178, 96)
+constexpr uint32_t kFilmCupLip = 0x78E678;   // (120, 230, 120)
+constexpr uint32_t kFilmBallShade = 0x0A460A;  // (10, 70, 10), under the ball
+constexpr uint32_t kFilmBallTop = 0xC8C8C8;  // (200, 200, 200)
+constexpr uint32_t kFilmRead = 0xEBFFEB;     // (235, 255, 235), the read's dots
+constexpr uint32_t kFilmBoxFill = 0x060E28;  // (6, 14, 40)
+constexpr uint32_t kFilmBoxLine = 0x464646;  // (70, 70, 70)
 
 // The films' seeds: the same crowd and confetti every time a film plays.
 constexpr uint32_t kAceConfettiSeed = 4;
@@ -39,6 +49,7 @@ constexpr uint32_t kAceCupCrowdSeed = 7;
 constexpr uint32_t kAcePartyCrowdSeed = 9;
 constexpr uint32_t kPlayoffCrowdSeed = 5;
 constexpr uint32_t kPlayoffConfettiSeed = 8;
+constexpr uint32_t kBirdieCrowdSeed = 11;
 
 inline void film_clear(RaceCanvas &c, uint32_t rgb = 0) { draw_race_rect(c, 0, 0, c.w - 1, c.h - 1, rgb); }
 
@@ -335,6 +346,104 @@ inline void draw_eagle(RaceCanvas &c, float t, int cup_x, int cup_y) {
   BirdSpot b = eagle_bird(w, cup_x, cup_y, t);
   draw_bird(c, px_floor(b.x), px_floor(b.y), b.frame, p.scale);
   if (film_time(Film::kEagle, t).phase >= kEagleTick) film_footer_band(c, eagle_band_y(w, h));
+}
+
+// ---------------------------------------------------------------- birdie putt
+
+// Fills the ellipse centred on (cx, cy) with half axes rx, ry.
+inline void film_ellipse(RaceCanvas &c, float cx, float cy, float rx, float ry, uint32_t rgb) {
+  for (int y = px_floor(cy - ry); y <= px_floor(cy + ry) + 1; y++)
+    for (int x = px_floor(cx - rx); x <= px_floor(cx + rx) + 1; x++) {
+      float dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy <= 1.0f) c.put(x, y, rgb);
+    }
+}
+
+// The putt's ball at (x, y): 2 px wide with a highlight above and a shadow
+// under at 128 wide, one pixel and its shadow at 64.
+inline void draw_putt_ball(RaceCanvas &c, int x, int y, bool wide) {
+  if (wide) {
+    draw_race_rect(c, x, y + 1, x + 1, y + 1, kFilmBallShade);
+    draw_race_rect(c, x, y, x + 1, y, kFilmBall);
+    c.put(x, y - 1, kFilmBallTop);
+  } else {
+    c.put(x, y + 1, kFilmBallShade);
+    c.put(x, y, kFilmBall);
+  }
+}
+
+// One frame of the birdie putt, t seconds in, for a golfer in `shirt`: the
+// rough with a bunker in two corners, the striped green and its fringe, the
+// crowd along the top, the cup and (until the roll) the flag, the read's
+// dots, the ball, the ring as it drops, the golfer's box, and the bands:
+// the header, the 64 wide footer, and at 128 wide the BIRDIE band.
+inline void draw_birdie_putt(RaceCanvas &c, float t, uint32_t shirt) {
+  int w = c.w, h = c.h;
+  bool wide = film_wide(w);
+  PuttGreen g = birdie_green(w, h);
+  FilmTime ft = film_time(Film::kBirdiePutt, t);
+  film_clear(c);
+  for (int y = g.ay; y < g.ay + g.ah; y++)
+    for (int x = g.ax; x < g.ax + g.aw; x++) {
+      float dx = (x - g.cx) / g.rx, dy = (y - g.cy) / g.ry;
+      float e = dx * dx + dy * dy;
+      uint32_t rgb;
+      if (e <= 1.0f)
+        rgb = ((x + y) / 3) % 2 ? kFilmGreen2 : kFilmGreen;
+      else if (e <= 1.25f)
+        rgb = kFilmFringe;
+      else
+        rgb = (x / 2 + y / 2) % 2 ? kFilmRough2 : kFilmRough;
+      c.put(x, y, rgb);
+    }
+  film_ellipse(c, g.ax + 0.06f * g.aw, g.ay + 0.05f * g.ah, 0.2f * g.aw, 0.25f * g.ah, kFilmSand);
+  film_ellipse(c, g.ax + 0.97f * g.aw, static_cast<float>(g.ay + g.ah), 0.25f * g.aw, 0.25f * g.ah, kFilmSand);
+  draw_crowd(c, g.ax, g.ax + g.aw, g.ay + 2, t, birdie_excite(t), 2, kBirdieCrowdSeed);
+
+  float r = wide ? 2.0f : 1.5f;
+  film_ellipse(c, g.cup_x + 0.5f, g.cup_y + 0.5f, r + 1.0f, r + 1.0f, kFilmCupLip);
+  film_ellipse(c, g.cup_x + 0.5f, g.cup_y + 0.5f, r, r, 0);
+  if (birdie_flag_in(t)) draw_pin(c, g.cup_x, g.cup_y - 1, wide ? 14 : 10, static_cast<int>(t * 6.0f));
+
+  // A 12 px putt at 64 wide puts every other dot under a pixel apart, so
+  // only every fourth is drawn there.
+  for (int j = wide ? 2 : 4; j < 30; j += wide ? 2 : 4) {
+    if (!birdie_dot(j, t)) continue;
+    MapPoint p = birdie_path(g, j / 30.0f);
+    c.put(static_cast<int>(std::lround(p.x)), static_cast<int>(std::lround(p.y)), kFilmRead);
+  }
+  BallSpot b = birdie_ball(w, h, t);
+  if (b.visible) draw_putt_ball(c, static_cast<int>(std::lround(b.x)), static_cast<int>(std::lround(b.y)), wide);
+  if (ft.phase == kPuttDrop) {
+    float k = birdie_ring_k(t);
+    if (k < 0.3f) c.put(g.cup_x, g.cup_y, 0x969696);
+    float rr = 2.0f + k * 8.0f;
+    uint32_t ring = scale_rgb(kFilmWhite, 1.0f - k);
+    for (int i = 0; i < 48; i++) {
+      float a = i * (6.2831853f / 48.0f);
+      c.put(static_cast<int>(std::lround(g.cup_x + 0.5f + std::cos(a) * rr)),
+            static_cast<int>(std::lround(g.cup_y + 0.5f + std::sin(a) * rr)), ring);
+    }
+  }
+
+  PuttBox box = birdie_box(w, h, t);
+  if (box.visible) {
+    draw_race_rect(c, box.x, box.y, box.x + box.w - 1, box.y + box.h - 1, kFilmBoxLine);
+    draw_race_rect(c, box.x + 1, box.y + 1, box.x + box.w - 2, box.y + box.h - 2, kFilmBoxFill);
+    if (ft.phase == kPuttStroke)
+      draw_golfer_swing(c, box.x + 6, box.y + box.h - 3, shirt, birdie_putter_angle(ft.k), 1, 7, 4);
+    else
+      draw_posed(c, box.x + 6, box.y + box.h - 3, shirt, Pose::kFist, ft.local, 1);
+  }
+
+  film_header_band(c);
+  if (!wide) {
+    film_footer_band(c, h - 8);
+  } else if (ft.phase == kPuttCheer) {
+    int y = birdie_band_y(h);
+    film_footer_band(c, y);
+    draw_race_line(c, 0, y, w - 1, y, scale_rgb(kFilmRed, 0.5f));
+  }
 }
 
 // ---------------------------------------------------------------- back nine
