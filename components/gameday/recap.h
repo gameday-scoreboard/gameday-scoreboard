@@ -155,7 +155,7 @@ inline std::string recap_header(const RecapDay &d, int64_t now) {
 inline std::string recap_later_ticker(const Pending &p, const std::string &when) {
   std::string out = std::string("Later today's ") + recap_league_word(p.league) + " games | ";
   if (p.round[0] != '\0')
-    out += std::string(p.round) + " | ";
+    out.append(p.round).append(" | ");
   out += when;
   if (!p.tv.empty())
     out += " | " + p.tv;

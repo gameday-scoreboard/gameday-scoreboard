@@ -2167,11 +2167,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::RecapWalk recap_fwd_[::espn::kGameLeagueCount];
   int64_t recap_fwd_next_[::espn::kGameLeagueCount]{};
   std::string recap_fwd_match_[::espn::kGameLeagueCount];
+  // That game's round with a tournament row playing ("Rose Bowl"), for the
+  // Next card; one, since a row reads one league. "" for none.
+  char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
   void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff
   // The next kickoff after today's games, and its matchup when known.
-  int64_t recap_next_kickoff_(std::string *matchup = nullptr) const;
+  int64_t recap_next_kickoff_(std::string *matchup = nullptr, const char **round = nullptr) const;
   // "college ", "NHL ", or "" when the mode reads several leagues: the word
   // in "No live NHL games".
   std::string live_word_() const;

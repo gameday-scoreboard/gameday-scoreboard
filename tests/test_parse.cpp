@@ -10632,14 +10632,23 @@ void test_tourney() {
   CHECK(tourney_offered(1, 12, 15, dec15, t0 + kTourneyLinger));
   CHECK(!tourney_offered(1, 1, 22, t0 + kTourneyLinger + 3600, t0 + kTourneyLinger));
   CHECK(!tourney_offered(1, 1, 31, t0 + 11 * 86400, t0 + kTourneyLinger));  // to the window's last day
-  CHECK(tourney_offered(1, 1, 31, t0 + kTourneyLinger + kTourneyEndKeep + 1, t0 + kTourneyLinger));
-  // Every row's window is shorter than kTourneyEndKeep, so this season's end holds to its window's close.
+  CHECK(tourney_offered(1, 1, 31, t0 + kTourneyLinger + kTourneyEndStale + 1, t0 + kTourneyLinger));
+  // Every row's window is shorter than kTourneyEndStale, so this season's end holds to its window's close.
   for (uint8_t t = 1; t <= kTourneyCount; t++) {
     const TourneyInfo *i = tourney_info(t);
     int from = i->from_month * 31 + i->from_day, to = i->to_month * 31 + i->to_day;
     int span = to >= from ? to - from : to + 12 * 31 - from;
-    CHECK(span * 86400 < kTourneyEndKeep / 2);
+    CHECK(span * 86400 < kTourneyEndStale / 2);
   }
+  // A panel up from one season into the next without a restart: last
+  // season's ends no longer count. Volleyball ended 12/23/2025; on
+  // 12/15/2026 both December rows are back.
+  const int64_t vb_end_2025 = 1766448000;  // 2025-12-23T00:00Z
+  const int64_t dec15_2026 = 1797292800;   // 2026-12-15T00:00Z
+  int64_t old_ends[kTourneyCount] = {t0 + kTourneyLinger, 0, vb_end_2025};
+  CHECK_EQ((int) tourney_rows(12, 15, dec15_2026, old_ends), 5);
+  CHECK(!tourney_offered(3, 12, 24, vb_end_2025 + 86400, vb_end_2025));  // the season it ended, still gone
+  CHECK(scan_url(League::NCAA, 0, false, 81).find("groups=81&") != std::string::npos);  // FCS
 
   // Which games count.
   CHECK(tourney_keeps(1, 2, ""));  // Army-Navy, regular season: Bowl season takes every game

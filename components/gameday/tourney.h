@@ -28,10 +28,6 @@ constexpr size_t kTourneyRoundMax = 28;
 // with the final in the rotation.
 constexpr int64_t kTourneyLinger = 2 * 86400;
 
-// A row's end is saved, so a restart keeps it. One older than this is last
-// season's and ends nothing: every window is under 60 days.
-constexpr int64_t kTourneyEndKeep = 120 * 86400;
-
 struct TourneyInfo {
   const char *key;   // the state document and set requests: "bowls"
   const char *name;  // Playing, Home Assistant and the panel: "Bowl season"
@@ -156,11 +152,16 @@ inline std::string tourney_round(const std::string &headline) {
   return s;
 }
 
+// An end older than this is last season's: every window is under three
+// months, and the next one opens over 300 days after the last ended.
+constexpr int64_t kTourneyEndStale = 180 * 86400;
+
 // Does Playing offer row t now? Inside its window, and not past the end its
-// title game set (ended_at, 0 when no title final has been read; one more
-// than kTourneyEndKeep old is last season's).
+// title game set (ended_at, 0 when no title final has been read). A panel
+// that runs from one season into the next without a restart still has last
+// season's end: it no longer counts.
 inline bool tourney_offered(uint8_t t, int month, int day, int64_t now, int64_t ended_at) {
-  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at || now - ended_at > kTourneyEndKeep);
+  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at || now - ended_at > kTourneyEndStale);
 }
 
 // The rows offered now, a bit per row (bit t - 1).
