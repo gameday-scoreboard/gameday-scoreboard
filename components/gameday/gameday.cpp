@@ -496,6 +496,8 @@ void GamedayComponent::setup() {
   this->pref_tourney_ = global_preferences->make_preference<PrefsTourney>(fnv1_hash("gameday_tourney_v1"));
   if (!this->pref_tourney_.load(&this->prefs_tourney_))
     this->prefs_tourney_ = PrefsTourney{};
+  for (uint8_t t = 0; t < ::espn::kTourneyCount; t++)
+    this->tourney_end_[t] = this->prefs_tourney_.ended[t];
   if (::espn::tourney_info(this->prefs_tourney_.tourney) == nullptr || this->prefs9_.active != 0 ||
       this->prefs9_.sport != 0)
     this->prefs_tourney_.tourney = 0;  // tourney_tick_ stops one whose time is over once the clock is set
@@ -1071,6 +1073,7 @@ void GamedayComponent::tourney_tick_() {
     // fresh board, as a playlist's schedule ending does.
     ESP_LOGI(TAG, "%s is over: back to every favorite", ::espn::kTourneys[t - 1].name);
     this->play_list_(0, 0, false);
+    this->say(std::string(::espn::kTourneys[t - 1].name) + " is over", 3);
   }
   if (rows == this->tourney_rows_was_)
     return;
@@ -5142,6 +5145,8 @@ void GamedayComponent::apply_job_() {
     int64_t &end = this->tourney_end_[j.tourney - 1];
     if (end < j.tourney_title + ::espn::kTourneyLinger) {
       end = j.tourney_title + ::espn::kTourneyLinger;
+      this->prefs_tourney_.ended[j.tourney - 1] = (uint32_t) end;  // kept through a restart
+      this->pref_tourney_.save(&this->prefs_tourney_);
       ESP_LOGI(TAG, "%s: title game final, the row ends in %d h", ::espn::kTourneys[j.tourney - 1].name,
                (int) ((end - (int64_t) this->time_->timestamp_now()) / 3600));
     }

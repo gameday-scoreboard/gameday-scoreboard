@@ -28,6 +28,10 @@ constexpr size_t kTourneyRoundMax = 28;
 // with the final in the rotation.
 constexpr int64_t kTourneyLinger = 2 * 86400;
 
+// A row's end is saved, so a restart keeps it. One older than this is last
+// season's and ends nothing: every window is under 60 days.
+constexpr int64_t kTourneyEndKeep = 120 * 86400;
+
 struct TourneyInfo {
   const char *key;   // the state document and set requests: "bowls"
   const char *name;  // Playing, Home Assistant and the panel: "Bowl season"
@@ -40,6 +44,9 @@ struct TourneyInfo {
 
 // Saved by number (1 up, Prefs9::tourney), so a new row goes at the end.
 constexpr uint8_t kTourneyCount = 3;
+// Saved ends (PrefsTourney) have room for this many rows.
+constexpr uint8_t kTourneySlots = 8;
+static_assert(kTourneyCount <= kTourneySlots, "PrefsTourney saves an end for each row");
 constexpr TourneyInfo kTourneys[kTourneyCount] = {
     // Every college football game from Dec 10 to the CFP title game: the
     // bowls, the CFP, Army-Navy and the FCS playoffs. Conference title games
@@ -150,9 +157,10 @@ inline std::string tourney_round(const std::string &headline) {
 }
 
 // Does Playing offer row t now? Inside its window, and not past the end its
-// title game set (ended_at, 0 when no title final has been read).
+// title game set (ended_at, 0 when no title final has been read; one more
+// than kTourneyEndKeep old is last season's).
 inline bool tourney_offered(uint8_t t, int month, int day, int64_t now, int64_t ended_at) {
-  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at);
+  return tourney_window(t, month, day) && (ended_at == 0 || now < ended_at || now - ended_at > kTourneyEndKeep);
 }
 
 // The rows offered now, a bit per row (bit t - 1).

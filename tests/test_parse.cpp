@@ -10626,6 +10626,20 @@ void test_tourney() {
   CHECK_EQ((int) tourney_rows(7, 4, t0, ends), 0);
   ends[0] = t0 - 1;
   CHECK_EQ((int) tourney_rows(1, 10, t0, ends), 2);
+  // A saved end from last season ends nothing: Bowl season on 12/15/2026,
+  // with 1/22/2026's end still saved, is offered again.
+  const int64_t dec15 = 1797336000;  // 2026-12-15T12:00Z
+  CHECK(tourney_offered(1, 12, 15, dec15, t0 + kTourneyLinger));
+  CHECK(!tourney_offered(1, 1, 22, t0 + kTourneyLinger + 3600, t0 + kTourneyLinger));
+  CHECK(!tourney_offered(1, 1, 31, t0 + 11 * 86400, t0 + kTourneyLinger));  // to the window's last day
+  CHECK(tourney_offered(1, 1, 31, t0 + kTourneyLinger + kTourneyEndKeep + 1, t0 + kTourneyLinger));
+  // Every row's window is shorter than kTourneyEndKeep, so this season's end holds to its window's close.
+  for (uint8_t t = 1; t <= kTourneyCount; t++) {
+    const TourneyInfo *i = tourney_info(t);
+    int from = i->from_month * 31 + i->from_day, to = i->to_month * 31 + i->to_day;
+    int span = to >= from ? to - from : to + 12 * 31 - from;
+    CHECK(span * 86400 < kTourneyEndKeep / 2);
+  }
 
   // Which games count.
   CHECK(tourney_keeps(1, 2, ""));  // Army-Navy, regular season: Bowl season takes every game
@@ -10724,6 +10738,104 @@ void test_tourney() {
   if (!finals.empty())
     CHECK_EQ(std::string(finals[0].round), std::string("National Championship"));
   CHECK_EQ(title, (int64_t) 1766349000);
+  // 2026's tournament, read 12/3/2026 before its first match: season type 3
+  // now, the same headlines. The first day's 18 matches all count, from the
+  // read without a group the scan does; the final is the bare title and
+  // ends nothing before it is played.
+  live.clear();
+  finals.clear();
+  later.clear();
+  next = title = 0;
+  std::string vb1 = slurp("fixtures/day_wcvb_20261203.json");
+  CHECK(parse_live_games(vb1, live, &next, &finals, &later, nullptr, nullptr, 3, &title));
+  CHECK(live.empty());
+  CHECK(finals.empty());
+  CHECK(!later.empty());
+  for (const auto &p : later)
+    CHECK_EQ(std::string(p.round), std::string("First Round"));
+  CHECK(next != 0);
+  CHECK_EQ(title, (int64_t) 0);
+  PendingList later_all;
+  int64_t next_all = 0;
+  CHECK(parse_live_games(vb1, live, &next_all, &finals, &later_all));
+  CHECK_EQ(later.size(), later_all.size());  // nothing of the day's left out
+  CHECK_EQ(next, next_all);
+  later.clear();
+  next = 0;
+  std::string vbf = slurp("fixtures/day_wcvb_20261220.json");
+  CHECK(parse_live_games(vbf, live, &next, &finals, &later, nullptr, nullptr, 3, &title));
+  CHECK_EQ(later.size(), (size_t) 1);
+  if (!later.empty())
+    CHECK_EQ(std::string(later[0].round), std::string("National Championship"));
+  CHECK_EQ(title, (int64_t) 0);
+
+  // NFL playoffs on ESPN's own text: the wild card round counts and names its
+  // round, the Super Bowl final ends the row (2026-02-08T23:30Z).
+  finals.clear();
+  title = 0;
+  std::string wc = slurp("fixtures/scoreboard_nfl_wild_card.json");
+  CHECK(parse_live_games(wc, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
+  CHECK_EQ(finals.size(), (size_t) 2);
+  for (const auto &f : finals)
+    CHECK_EQ(std::string(f.round), std::string("NFC Wild Card"));
+  CHECK_EQ(title, (int64_t) 0);
+  finals.clear();
+  std::string sb = slurp("fixtures/scoreboard_nfl_super_bowl.json");
+  CHECK(parse_live_games(sb, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
+  CHECK_EQ(finals.size(), (size_t) 1);
+  if (!finals.empty())
+    CHECK_EQ(std::string(finals[0].round), std::string("Super Bowl LX"));
+  CHECK_EQ(title, (int64_t) 1770593400);
+  // The Super Bowl under another row's rule ends nothing.
+  title = 0;
+  finals.clear();
+  CHECK(parse_live_games(sb, live, &next, &finals, &later, nullptr, nullptr, 1, &title));
+  CHECK_EQ(title, (int64_t) 0);
+
+  // A title game still being played ends nothing: the same recorded games
+  // with their status set back to in progress.
+  auto in_play = [](std::string s) {
+    for (size_t at; (at = s.find("\"state\":\"post\"")) != std::string::npos;)
+      s.replace(at, 14, "\"state\":\"in\"");
+    for (size_t at; (at = s.find("\"completed\":true")) != std::string::npos;)
+      s.replace(at, 16, "\"completed\":false");
+    return s;
+  };
+  const struct {
+    uint8_t t;
+    const char *file;
+  } titles[] = {{1, "fixtures/day_ncaa_20260119_fbs.json"},
+                {2, "fixtures/scoreboard_nfl_super_bowl.json"},
+                {3, "fixtures/day_wcvb_20251221.json"}};
+  for (const auto &c : titles) {
+    live.clear();
+    finals.clear();
+    later.clear();
+    title = 0;
+    std::string doc = in_play(slurp(c.file));
+    CHECK(parse_live_games(doc, live, &next, &finals, &later, nullptr, nullptr, c.t, &title));
+    CHECK_EQ(title, (int64_t) 0);
+    CHECK_EQ(live.size(), (size_t) 1);  // the title game, live, still on the row
+  }
+
+  // Each row's end, from the kickoff read off its title game above: still in
+  // Playing the next day, gone kTourneyLinger after kickoff, though its date
+  // window is still open (the title game ends it, not the window).
+  const struct {
+    uint8_t t;
+    int64_t kickoff;
+    int month, day;  // local, the evening the row goes
+  } ends_read[] = {{1, 1768869000, 1, 21},   // CFP title game 1/19/2026 (Central)
+                   {2, 1770593400, 2, 10},   // Super Bowl LX 2/8/2026
+                   {3, 1766349000, 12, 23}};  // volleyball final 12/21/2025
+  for (const auto &e : ends_read) {
+    CHECK(tourney_window(e.t, e.month, e.day));
+    CHECK(tourney_offered(e.t, e.month, e.day, e.kickoff + 86400, e.kickoff + kTourneyLinger));
+    CHECK(!tourney_offered(e.t, e.month, e.day, e.kickoff + kTourneyLinger, e.kickoff + kTourneyLinger));
+    int64_t ended[kTourneyCount] = {0, 0, 0};
+    ended[e.t - 1] = e.kickoff + kTourneyLinger;
+    CHECK_EQ((int) ((tourney_rows(e.month, e.day, e.kickoff + kTourneyLinger, ended) >> (e.t - 1)) & 1u), 0);
+  }
 
   // A favorite outside the tournament: its live game and kickoff still count,
   // nothing else of the day's does (10/17/2026, regular season, under the

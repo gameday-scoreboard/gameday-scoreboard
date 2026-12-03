@@ -697,8 +697,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Once a minute: a row whose time is over stops, and Playing's rows follow the date.
   void tourney_tick_();
   // When each row's title game ended it (tourney.h kTourneyLinger after its
-  // kickoff), 0 while none has been read final. Main loop only; RAM, so a
-  // restart reads it again from the finals the row's own reads find.
+  // kickoff), 0 while none has been read final. Main loop only; loaded
+  // from and saved to PrefsTourney::ended, so a restart keeps it.
   int64_t tourney_end_[::espn::kTourneyCount]{};
   uint8_t tourney_rows_was_{0};  // tourney_rows_() at the last tick
   std::string list_name_(uint8_t n) const;  // n = 1..count
@@ -1238,12 +1238,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The tournament row playing instead of a playlist or a sport row
   // (tourney.h), 1 up; 0 = none, and Prefs9's active and sport are 0 while
   // one plays. Its own key, so Prefs9 keeps its last spare byte; older
-  // firmware doesn't read it and plays every favorite.
+  // firmware doesn't read it and plays every favorite. ended: when each
+  // row's title game ended it (unix seconds, 0 none; tourney_end_), so a
+  // restart doesn't offer a finished row again.
   struct PrefsTourney {
     uint8_t tourney;
     uint8_t spare[3];
+    uint32_t ended[::espn::kTourneySlots];
   } __attribute__((packed));
-  static_assert(sizeof(PrefsTourney) == 4,
+  static_assert(sizeof(PrefsTourney) == 36,
                 "PrefsTourney is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref_tourney_;
   PrefsTourney prefs_tourney_{};
