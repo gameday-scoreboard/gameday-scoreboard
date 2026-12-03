@@ -21,6 +21,7 @@ are a derivative database under the same license.
 
 | File | Course | Read |
 | --- | --- | --- |
+| `aronimink_osm.json` | Aronimink | 2026-12-03 |
 | `augusta_osm.json` | Augusta National | 2026-12-02 |
 | `royal_birkdale_osm.json` | Royal Birkdale | 2026-12-03 |
 | `shinnecock_hills_osm.json` | Shinnecock Hills | 2026-12-03 |

@@ -115,6 +115,7 @@ static void test_other_courses() {
   check_course("tpc_sawgrass", 17, 3);  // the island green
   check_course("shinnecock_hills", 7, 3);  // Redan
   check_course("royal_birkdale", 12, 3);
+  check_course("aronimink", 17, 3);
 }
 
 static bool ellipse_inside(const GenEllipse &e) {
