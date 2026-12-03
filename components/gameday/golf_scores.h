@@ -174,8 +174,9 @@ struct GolfPlace {
 // counts only the golfers who have finished it (total_after). One GolfField
 // is one tournament: a tour's scoreboard can list two at once (the DP World
 // Tour's Australian Open and Nedbank Golf Challenge, 12/3), so add only the
-// golfers of the event being drawn, and clear() per event. 2 bytes a round a golfer, no ids, so
-// the whole field is 1,282 B; kFieldMax covers The Open's 156.
+// golfers of the event being drawn, and clear() per event. 2 bytes a round a
+// golfer, no ids, so the whole field is 1,412 B; kFieldMax (176) covers The
+// Open's 156 and the Alfred Dunhill Links' 168.
 class GolfField {
  public:
   static constexpr uint16_t kFieldMax = 176;
