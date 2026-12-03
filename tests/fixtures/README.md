@@ -245,6 +245,21 @@ later-today cards:
 | --- | --- |
 | `day_nba_20261015.json` | `.../basketball/nba/scoreboard?dates=20261015`, two games to come: TOR @ NY (no TV listed) and OKC @ HOU (NBA TV) |
 
+Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
+`site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
+Each whole document is about 275 KB, so these keep events[0]'s id, name,
+tournament (with the cut), status and courses as ESPN sent them, and
+competitions[0]'s id, status and a few golfers. Each golfer keeps id,
+sortOrder, status, score, linescores and athlete.displayName and flag; the
+other golfers, links, league, broadcasts, leaders, statistics and headshots
+are dropped. Nothing in what is kept was edited.
+
+| File | Source |
+| --- | --- |
+| `golf_lb_rsm.json` | `league=pga&event=401850981`, the RSM Classic after the final: Seaside (host, par 70) and Plantation (par 72), cut -2 with 66 through. Golfers: Marco Penge (in the playoff, round 5, start hole 0), Denny McCarthy (round 4 from the 10th tee), Nick Hardy (from the 1st), Zach Bauchou (missed the cut, no thru) and Cameron Champ (withdrew in round 1: STATUS_CUT with "WD") |
+| `golf_lb_masters.json` | `league=pga&event=401811941`, the 2026 Masters after the final: Augusta National, par 72, cut +4 with 50 through. Golfers: Xander Schauffele (finished) and Bryson DeChambeau (missed the cut) |
+| `golf_lb_aus.json` | `league=eur&event=401921632`, the Australian Open before round 1: Kingston Heath, whose 15th ESPN lists as a par 3 of 492 yards, cut round 2 not made yet. Golfer: James Marchesani, off the 10th tee at 20:55 UTC |
+
 Not from ESPN: `set_cases.json` is a table of `POST /gameday/set` requests and
 the settings they leave in `/gameday/state`. `test_set.cpp` runs it through
 `set_request.h`, and `tests/web/mock_device.py --selftest` through the device
