@@ -13,8 +13,7 @@
 
 namespace espn {
 
-// Saved in prefs and the boot cache: append, never renumber. 10 to 12 are
-// set aside for golf's tours.
+// Saved in prefs and the boot cache: append, never renumber.
 enum class League : uint8_t {
   NFL = 0,
   NCAA = 1,
@@ -26,16 +25,19 @@ enum class League : uint8_t {
   EPL = 7,
   MCBB = 8,
   WCBB = 9,
+  PGA = 10,
+  LPGA = 11,
+  EUR = 12,
   WCVB = 13
 };
 
-enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5 };
+enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
 
 // The state document's and /gameday/set's word for each, in Sport order.
-constexpr int kSportCount = 6;
-constexpr const char *kSportKeys[kSportCount] = {"football", "baseball", "basketball",
-                                                 "hockey",   "soccer",   "volleyball"};
-static_assert((int) Sport::VOLLEYBALL + 1 == kSportCount, "a key per Sport");
+constexpr int kSportCount = 7;
+constexpr const char *kSportKeys[kSportCount] = {"football", "baseball",   "basketball", "hockey",
+                                                 "soccer",   "volleyball", "golf"};
+static_assert((int) Sport::GOLF + 1 == kSportCount, "a key per Sport");
 
 // A sport row in Playing (playlists.h) is numbered 1 + its Sport; 0 is none.
 // "football" -> 1, and 0 for a word that names no sport.
@@ -83,10 +85,16 @@ constexpr LeagueInfo kLeagues[] = {
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     {League::WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30},
+    // Golf has no teams: a favorite in one of these leagues is a golfer, by
+    // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
+    // logo dir names no team logo; a golfer has none on the panel.
+    {League::PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30},
+    {League::LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30},
+    {League::EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30},
 };
 
-// The leagues the firmware has.
-constexpr size_t kGameLeagueCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
+// The leagues the firmware has: rows, game and leaderboard leagues both.
+constexpr size_t kLeagueRowCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
 
 // One past the highest League value, for a small array or a loop over every
 // value. A value no row has reads as an unknown league.
@@ -100,7 +108,7 @@ constexpr size_t kLeagueCount = league_value_count();
 
 // No two rows share a League value.
 constexpr bool leagues_unique() {
-  for (size_t i = 0; i < kGameLeagueCount; i++)
+  for (size_t i = 0; i < kLeagueRowCount; i++)
     for (size_t k = 0; k < i; k++)
       if (kLeagues[k].league == kLeagues[i].league)
         return false;
@@ -108,26 +116,46 @@ constexpr bool leagues_unique() {
 }
 static_assert(leagues_unique(), "two kLeagues rows share a League value");
 
-// A league's place in an array that keeps something per league for good
-// (kGameLeagueCount long): its rank among the rows by League value, so a
-// value no row has costs no RAM. kGameLeagueCount for such a value.
-constexpr size_t game_league_slot(uint8_t league) {
-  size_t below = 0;
-  bool known = false;
-  for (const auto &l : kLeagues) {
-    if ((uint8_t) l.league == league)
-      known = true;
-    else if ((uint8_t) l.league < league)
-      below++;
-  }
-  return known ? below : kGameLeagueCount;
-}
-
 inline const LeagueInfo *league_info(League league) {
   for (const auto &l : kLeagues)
     if (l.league == league)
       return &l;
   return nullptr;
+}
+
+// A leaderboard sport ranks a field (golf) instead of pairing two teams in a
+// game. Its leagues have no Live games, no scan and no finals rotation; the
+// Golf leaderboard card shows them instead (the leaderboards setting).
+constexpr bool leaderboard_sport(Sport s) { return s == Sport::GOLF; }
+
+inline bool leaderboard_league(League league) {
+  const LeagueInfo *l = league_info(league);
+  return l != nullptr && leaderboard_sport(l->sport);
+}
+
+// The leagues with games between two teams, for arrays only those use.
+constexpr size_t game_league_count() {
+  size_t n = 0;
+  for (const auto &l : kLeagues)
+    n += leaderboard_sport(l.sport) ? 0 : 1;
+  return n;
+}
+constexpr size_t kGameLeagueCount = game_league_count();
+
+// A game league's place in an array that keeps something per league for
+// good (kGameLeagueCount long): its rank among the game leagues by League
+// value, so a value no row has costs no RAM. kGameLeagueCount for a
+// leaderboard league or a value this firmware doesn't have.
+constexpr size_t game_league_slot(uint8_t league) {
+  size_t below = 0;
+  bool game = false;
+  for (const auto &l : kLeagues) {
+    if ((uint8_t) l.league == league)
+      game = !leaderboard_sport(l.sport);
+    else if ((uint8_t) l.league < league && !leaderboard_sport(l.sport))
+      below++;
+  }
+  return game ? below : kGameLeagueCount;
 }
 
 // The league's name in "All NFL live games", as the device page says it: its

@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_race build/test_golf_scores build/test_golf_leaderboard build/test_golf_scorecard build/test_golf_page
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -33,8 +33,11 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_weather_page
 	./build/test_clock
 	./build/test_racing
+	./build/test_golf_race
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
+	./build/test_golf_scorecard
+	./build/test_golf_page
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -104,6 +107,13 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_ONLY) build/miniz.o -o $@ $(LDFLAGS)
 
+# The golf leaderboard made big: the race layout, the 23 s loop, country
+# flags and the painted race, climb chart and movers
+# (golf_race.h, golf_flags.h, golf_race_draw.h). Header-only, no parser.
+build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../components/gameday/golf_flags.h ../components/gameday/golf_race_draw.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_race.cpp -o $@ $(LDFLAGS)
+
 # One golfer's rounds, hole scores, country and thru (golf_scores.h), on
 # golfers cut from recorded ESPN golf scoreboards.
 build/test_golf_scores: test_golf_scores.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
@@ -116,6 +126,19 @@ build/test_golf_scores: test_golf_scores.cpp $(PARSER_ONLY) $(wildcard ../compon
 build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_leaderboard.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# The golf scorecard's layout and drawing (golf_scorecard.h,
+# golf_scorecard_draw.h) on recorded rounds and the Seaside Course's pars.
+build/test_golf_scorecard: test_golf_scorecard.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_scorecard.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# The golf page's frames (golf_page.h): text in the panel's fonts, Director,
+# the race's change between two reads, the climb, movers and your golfer,
+# on boards from the RSM Classic. --frames DIR saves each frame as a picture.
+build/test_golf_page: test_golf_page.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_page.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
 build/test_flights: test_flights.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build

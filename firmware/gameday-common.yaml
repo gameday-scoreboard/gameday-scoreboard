@@ -242,6 +242,8 @@ packages:
   weather: !include pages/weather.yaml
   # A Grand Prix weekend: track map, gaps, battles, your driver (the F1 page)
   f1: !include pages/f1.yaml
+  # A golf tournament: the race to the flag, the climb, movers, your golfer
+  golf_page: !include pages/golf.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)
   qc: !include pages/qc.yaml
   # Dims a hot panel and caps one on a weak power brick, and says why
@@ -832,6 +834,12 @@ gameday:
           lambda: 'return x == "top25";'
         then:
           - script.execute: gd_top25_card
+    # The golf leaderboard card (pages/gameday-live.yaml)
+    - if:
+        condition:
+          lambda: 'return x == "golf";'
+        then:
+          - script.execute: gd_golf_card
     # The news card (pages/gameday-live.yaml)
     - if:
         condition:
