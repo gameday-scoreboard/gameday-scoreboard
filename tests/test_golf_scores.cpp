@@ -9,6 +9,7 @@
 
 #include "ArduinoJson.h"
 #include "golf_scores.h"
+#include "golf_test_doc.h"
 
 using namespace espn::golf;
 
@@ -57,7 +58,7 @@ static const std::string &doc() {
 
 static GolfCompetitor find(const char *id, bool *found = nullptr) {
   GolfCompetitor g;
-  bool ok = parse_golf_competitor(doc().data(), doc().size(), id, g);
+  bool ok = golf_test::find_golfer(doc().data(), doc().size(), id, g);
   if (found) *found = ok;
   return g;
 }
@@ -168,16 +169,77 @@ static void test_missing_flag() {
 }
 
 static void test_not_found_and_bad_input() {
+  using golf_test::find_golfer;
   bool ok = true;
   GolfCompetitor g = find("123", &ok);
   CHECK(!ok);
   CHECK_EQ(g.id[0], '\0');
   GolfCompetitor h;
   const char cut[] = "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"1\",\"linescores\":[{\"period\":1,";
-  CHECK(!parse_golf_competitor(cut, sizeof(cut) - 1, "1", h));
-  CHECK(!parse_golf_competitor(nullptr, 0, "1", h));
+  CHECK(!find_golfer(cut, sizeof(cut) - 1, "1", h));
+  CHECK(!find_golfer(nullptr, 0, "1", h));
   const char empty[] = "{}";
-  CHECK(!parse_golf_competitor(empty, 2, "1", h));
+  CHECK(!find_golfer(empty, 2, "1", h));
+  // An empty field, as ESPN sent for the Hero World Challenge before its
+  // field was set: no golfer to find, and nothing breaks.
+  const char no_field[] = "{\"events\":[{\"competitions\":[{\"competitors\":[]}]}]}";
+  CHECK(!find_golfer(no_field, sizeof(no_field) - 1, "1", h));
+  // A golfer with no id is not a golfer.
+  JsonDocument d;
+  deserializeJson(d, "{\"athlete\":{\"flag\":{\"href\":\"x/eng.png\"}},\"linescores\":[]}");
+  CHECK(!parse_golf_competitor(d.as<JsonObjectConst>(), h));
+  CHECK_EQ(h.country[0], '\0');
+}
+
+// The filter helper only adds keys, so it can go into a golfer filter that
+// already keeps other fields, including an empty object for each hole (a
+// read that only counts holes keeps them that way).
+static void test_filter_into_existing() {
+  JsonDocument filter;
+  JsonObject f = filter.to<JsonObject>();
+  f["score"] = true;
+  f["athlete"]["displayName"] = true;
+  JsonObject ls = f["linescores"].add<JsonObject>();
+  ls["period"] = true;
+  ls["linescores"].add<JsonObject>();
+  fill_golf_competitor_filter(f);
+  CHECK(f["score"] == true);
+  CHECK(f["athlete"]["displayName"] == true);
+  CHECK(f["athlete"]["flag"]["href"] == true);
+  CHECK_EQ(f["linescores"].size(), 1);
+  CHECK(f["linescores"][0]["displayValue"] == true);
+  CHECK_EQ(f["linescores"][0]["linescores"].size(), 1);
+  CHECK(f["linescores"][0]["linescores"][0]["value"] == true);
+
+  // Michael Thorbjornsen at the 2026 RSM Classic final, the biggest golfer
+  // in that document (7,705 B), exactly as ESPN sent him: through that
+  // filter he keeps the fields read here and loses his statistics.
+  std::string one = read_file("fixtures/golf_competitor_rsm_raw.json");
+  CHECK(!one.empty());
+  JsonDocument golfer;
+  CHECK(!deserializeJson(golfer, one, DeserializationOption::Filter(filter)));
+  CHECK(golfer["statistics"].isNull());
+  CHECK(golfer["athlete"]["displayName"] == "Michael Thorbjornsen");
+  GolfCompetitor g;
+  CHECK(parse_golf_competitor(golfer.as<JsonObjectConst>(), g));
+  CHECK(strcmp(g.id.data(), "4425904") == 0);
+  CHECK(strcmp(g.country.data(), "usa") == 0);
+  CHECK_EQ(g.round_to_par[0], -6);
+  CHECK_EQ(g.round_to_par[1], -3);
+  CHECK_EQ(g.round_to_par[2], -4);
+  CHECK_EQ(g.round_to_par[3], -3);
+  // Round 2 from the 10th tee: 4, 3, 5, 4 on 10 to 13, then 4, 4, 3, 5 on 1 to 4.
+  CHECK_EQ(g.strokes[1][9], 4);
+  CHECK_EQ(g.strokes[1][10], 3);
+  CHECK_EQ(g.strokes[1][11], 5);
+  CHECK_EQ(g.strokes[1][12], 4);
+  CHECK_EQ(g.strokes[1][0], 4);
+  CHECK_EQ(g.strokes[1][1], 4);
+  CHECK_EQ(g.strokes[1][2], 3);
+  CHECK_EQ(g.strokes[1][3], 5);
+  CHECK_EQ(g.strokes[3][16], 2);  // round 4, the 17th
+  CHECK_EQ(g.current_round, 4);
+  CHECK_EQ(g.thru, 18);
 }
 
 // Values ESPN could send that a round can't hold.
@@ -219,6 +281,7 @@ int main() {
   test_empty_linescores();
   test_missing_flag();
   test_not_found_and_bad_input();
+  test_filter_into_existing();
   test_to_par_text();
   test_country_text();
   printf("test_golf_scores: %d checks, %d failures\n", checks, failures);

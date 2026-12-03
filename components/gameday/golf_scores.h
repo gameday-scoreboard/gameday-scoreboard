@@ -14,8 +14,13 @@
 //     linescores[]       one per hole played, in play order. `period` is the
 //                        hole number, so a round started on the 10th tee
 //                        lists 10 to 18 first; `value` is the strokes.
-// LPGA and DP World documents can send `linescores: []`, or rounds with no
-// holes; those come back as rounds with no strokes.
+// A round with to-par and no holes (as the LPGA's CME Group Tour Championship
+// sends), or `linescores: []`, comes back as rounds with no strokes.
+//
+// The scoreboard is 100 KB to 800 KB, so it is never parsed whole for this:
+// the scoreboard read deserializes one golfer at a time, through a filter
+// that fill_golf_competitor_filter() has added these fields to, and hands
+// each golfer to parse_golf_competitor().
 #pragma once
 
 #include <ArduinoJson.h>
@@ -25,8 +30,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-
-#include "espn_parse.h"
 
 namespace espn {
 namespace golf {
@@ -75,6 +78,34 @@ inline void country_from_flag(const char *href, std::array<char, 4> &out) {
 
 }  // namespace detail
 
+namespace detail {
+
+// A filter's object for every element of the list parent[key]: the one
+// already there, else a new one. (`parent[key][0]` alone adds nothing to an
+// empty list.)
+inline JsonObject filter_element(JsonObject parent, const char *key) {
+  JsonArray list = parent[key].is<JsonArray>() ? parent[key].as<JsonArray>() : parent[key].to<JsonArray>();
+  if (list.size() == 0) return list.add<JsonObject>();
+  JsonVariant first = list[0];
+  return first.is<JsonObject>() ? first.as<JsonObject>() : first.to<JsonObject>();
+}
+
+}  // namespace detail
+
+// Adds the fields parse_golf_competitor() reads to `c`, a filter for one
+// entry of competitions[0].competitors. It only adds keys, so it can go
+// into a filter that already keeps other fields of the golfer.
+inline void fill_golf_competitor_filter(JsonObject c) {
+  c["id"] = true;
+  c["athlete"]["flag"]["href"] = true;
+  JsonObject round = detail::filter_element(c, "linescores");
+  round["period"] = true;
+  round["displayValue"] = true;
+  JsonObject hole = detail::filter_element(round, "linescores");
+  hole["period"] = true;
+  hole["value"] = true;
+}
+
 // Fills `out` from one entry of competitions[0].competitors. False when the
 // entry has no id.
 inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
@@ -104,38 +135,6 @@ inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
     }
   }
   return true;
-}
-
-// Finds athlete `athlete_id` in a whole scoreboard document and fills `out`.
-// The filter keeps only the fields read above, so a full field (150 golfers,
-// about 800 KB) costs the document only those.
-inline bool parse_golf_competitor(const char *json, size_t len, const char *athlete_id,
-                                  GolfCompetitor &out) {
-  out = GolfCompetitor{};
-  if (json == nullptr || athlete_id == nullptr) return false;
-  JsonDocument filter(espn::detail::json_allocator());
-  JsonObject f = filter["events"][0]["competitions"][0]["competitors"][0].to<JsonObject>();
-  f["id"] = true;
-  f["athlete"]["flag"]["href"] = true;
-  JsonObject fr = f["linescores"][0].to<JsonObject>();
-  fr["period"] = true;
-  fr["displayValue"] = true;
-  fr["linescores"][0]["period"] = true;
-  fr["linescores"][0]["value"] = true;
-
-  JsonDocument doc(espn::detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),
-                                             DeserializationOption::NestingLimit(20));
-  if (err) return false;
-  for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
-    for (JsonObjectConst comp : ev["competitions"].as<JsonArrayConst>()) {
-      for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
-        const char *id = c["id"].as<const char *>();
-        if (id != nullptr && strcmp(id, athlete_id) == 0) return parse_golf_competitor(c, out);
-      }
-    }
-  }
-  return false;
 }
 
 }  // namespace golf
