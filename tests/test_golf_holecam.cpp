@@ -562,6 +562,13 @@ static void test_paint_steps() {
     // An island green (generated water all round) and a stream, if packed.
     std::snprintf(what, sizeof what, "Augusta 12 at %d wide", w);
     if (const PackedHole *p12 = find_hole(*c, 12)) check_steps(cam_scene(*c, *p12, kMastersYards[11], 3, 12, w, 64), what);
+    // The green with the most bunker outlines round it, the slowest close-up
+    // on the panel.
+    const PackedCourse *saw = find_course("tpc_sawgrass");
+    CHECK(saw != nullptr, "tpc_sawgrass is packed");
+    if (!saw) continue;
+    std::snprintf(what, sizeof what, "Sawgrass 14 at %d wide", w);
+    if (const PackedHole *p14 = find_hole(*saw, 14)) check_steps(cam_scene(*saw, *p14, 481, 5, 14, w, 64), what);
   }
 }
 

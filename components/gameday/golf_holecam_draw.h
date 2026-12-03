@@ -245,15 +245,19 @@ inline void paint_hole(CamCanvas &bg, const ShotHole &h) {
 // The green close-up into `gbg`, a canvas the size of the drawing area at
 // `a`: the green, its fringe and rough round it, striped, and the bunkers
 // beside the green. The cup and flag go on per frame. Rows [y0, y1) only,
-// so the panel can paint it in pieces too.
+// so the panel can paint it in pieces too. Pixel for pixel what
+// green_px_lie says, but a real hole's bunker outlines are turned into
+// pixels once a call here, not once a pixel: on the panel that took a
+// bunker-heavy green (TPC Sawgrass 14) to about 12 ms a row.
 inline void paint_green_rows(CamCanvas &gbg, const ShotHole &h, const CamArea &a, int y0, int y1) {
   y0 = y0 < 0 ? 0 : y0;
   y1 = y1 > a.h ? a.h : y1;
+  const bool real = h.course && h.packed;
   for (int y = y0; y < y1; y++)
     for (int x = 0; x < a.w; x++) {
       const int X = x + a.x, Y = y + a.y;  // the stripes follow the panel's pixels
       uint32_t c;
-      switch (green_px_lie(h, x, y)) {
+      switch (real ? green_px_ground(h, x, y) : green_px_lie(h, x, y)) {
         case Lie::GREEN:
           c = (((X + Y) / 3) % 2) ? kCamGreen2 : kCamGreen;
           break;
@@ -269,6 +273,17 @@ inline void paint_green_rows(CamCanvas &gbg, const ShotHole &h, const CamArea &a
       }
       gbg.put(x, y, c);
     }
+  if (!real) return;
+  auto to_px = [&h](GenPoint q) { return green_to_px(h, q); };
+  float xs[shot_detail::kMaxOutline], ys[shot_detail::kMaxOutline];
+  for (int r = 0; r < h.packed->ref_count; r++) {
+    const PackedShape &s = shot_detail::shape(h, r);
+    if (s.kind != ShapeKind::BUNKER) continue;
+    const int n = shot_detail::outline_px(h, s, to_px, xs, ys);
+    for (int y = y0; y < y1; y++)
+      for (int x = 0; x < a.w; x++)
+        if (shot_detail::px_in_outline(xs, ys, n, s.kind, x, y)) gbg.put(x, y, kCamSand);
+  }
 }
 
 inline void paint_green(CamCanvas &gbg, const ShotHole &h, const CamArea &a) { paint_green_rows(gbg, h, a, 0, a.h); }

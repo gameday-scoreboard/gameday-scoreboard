@@ -247,12 +247,10 @@ inline bool px_in_polygon(const float *xs, const float *ys, int n, int x, int y)
   return in;
 }
 
-// True when the painter covers pixel (x, y) with outline s: its inside and
-// its edges, or a stream's 2 px line.
-template <typename ToPx>
-inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int x, int y) {
-  float xs[kMaxOutline], ys[kMaxOutline];
-  const int n = outline_px(h, s, to_px, xs, ys);
+// True when the painter covers pixel (x, y) with an outline already turned
+// into pixels by outline_px: its inside and its edges, or a stream's 2 px
+// line. A painter turns each outline once and calls this for every pixel.
+inline bool px_in_outline(const float *xs, const float *ys, int n, ShapeKind kind, int x, int y) {
   float x_lo = 1e9f, x_hi = -1e9f, y_lo = 1e9f, y_hi = -1e9f;
   for (int i = 0; i < n; i++) {
     x_lo = xs[i] < x_lo ? xs[i] : x_lo;
@@ -261,7 +259,7 @@ inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int
     y_hi = ys[i] > y_hi ? ys[i] : y_hi;
   }
   if (x < x_lo - 2 || x > x_hi + 2 || y < y_lo - 2 || y > y_hi + 3) return false;
-  if (s.kind == ShapeKind::STREAM) {
+  if (kind == ShapeKind::STREAM) {
     for (int i = 1; i < n; i++) {
       const int ax = iround(xs[i - 1]), ay = iround(ys[i - 1]), bx = iround(xs[i]), by = iround(ys[i]);
       if (px_on_line(ax, ay, bx, by, x, y) || px_on_line(ax, ay + 1, bx, by + 1, x, y)) return true;
@@ -272,6 +270,14 @@ inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int
   for (int i = 0, j = n - 1; i < n; j = i++)
     if (px_on_line(iround(xs[j]), iround(ys[j]), iround(xs[i]), iround(ys[i]), x, y)) return true;
   return false;
+}
+
+// The same for outline s, turned into pixels by `to_px` first.
+template <typename ToPx>
+inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int x, int y) {
+  float xs[kMaxOutline], ys[kMaxOutline];
+  const int n = outline_px(h, s, to_px, xs, ys);
+  return px_in_outline(xs, ys, n, s.kind, x, y);
 }
 
 }  // namespace shot_detail
@@ -332,15 +338,21 @@ inline GenPoint green_to_px_held(const ShotHole &h, GenPoint p) {
   return {shot_detail::clampf(q.u, 2.0f, h.area_w - 3.0f), shot_detail::clampf(q.v, 2.0f, h.area_h - 3.0f)};
 }
 
-// What the green close-up (paint_green) shows at (x, y) of the area: green,
-// fringe or rough, and the bunkers beside the green (a real hole's
-// outlines, or a generated hole's ellipses at 90%).
-inline Lie green_px_lie(const ShotHole &h, int x, int y) {
+// The green close-up's ground at (x, y) of the area before any bunker:
+// green, fringe or rough.
+inline Lie green_px_ground(const ShotHole &h, int x, int y) {
   const GenPoint gc = green_to_px(h, {h.green.cu, h.green.cv});
   const float rx = 0.5f * h.area_w, ry = 0.46f * h.area_h;
   const float dx = (x - gc.u) / rx, dy = (y - gc.v) / ry;
   const float e = dx * dx + dy * dy;
-  Lie c = e <= 1 ? Lie::GREEN : (e <= 1.25f ? Lie::FRINGE : Lie::ROUGH);
+  return e <= 1 ? Lie::GREEN : (e <= 1.25f ? Lie::FRINGE : Lie::ROUGH);
+}
+
+// What the green close-up (paint_green) shows at (x, y) of the area: green,
+// fringe or rough, and the bunkers beside the green (a real hole's
+// outlines, or a generated hole's ellipses at 90%).
+inline Lie green_px_lie(const ShotHole &h, int x, int y) {
+  Lie c = green_px_ground(h, x, y);
   if (h.course && h.packed) {
     auto to_px = [&h](GenPoint q) { return green_to_px(h, q); };
     for (int r = 0; r < h.packed->ref_count; r++) {
