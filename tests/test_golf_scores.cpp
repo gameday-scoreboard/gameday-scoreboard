@@ -87,6 +87,41 @@ static void test_penge_final() {
   CHECK_EQ(g.thru, 18);
 }
 
+// The 2026 Masters final: Xander Schauffele played all four rounds from the
+// 1st tee; Bryson DeChambeau missed the cut, so ESPN sends his round 3 as "-"
+// with no holes and no round 4.
+static void test_masters() {
+  bool ok = false;
+  GolfCompetitor x = find("10140", &ok);
+  CHECK(ok);
+  CHECK(strcmp(x.country.data(), "usa") == 0);
+  CHECK_EQ(x.round_to_par[0], -2);
+  CHECK_EQ(x.round_to_par[1], 0);
+  CHECK_EQ(x.round_to_par[2], -2);
+  CHECK_EQ(x.round_to_par[3], -4);
+  const int x2[18] = {4, 5, 4, 3, 4, 3, 4, 4, 4, 3, 5, 4, 6, 4, 4, 3, 4, 4};
+  const int x4[18] = {4, 4, 3, 3, 4, 4, 4, 5, 4, 4, 4, 3, 4, 3, 4, 3, 4, 4};
+  check_round(x, 2, x2, __LINE__);
+  check_round(x, 4, x4, __LINE__);
+  CHECK_EQ(x.current_round, 4);
+  CHECK_EQ(x.thru, 18);
+
+  GolfCompetitor b = find("10046", &ok);
+  CHECK(ok);
+  CHECK_EQ(b.round_to_par[0], 4);
+  CHECK_EQ(b.round_to_par[1], 2);
+  CHECK_EQ(b.round_to_par[2], kNotPlayed);
+  CHECK_EQ(b.round_to_par[3], kNotPlayed);
+  const int b1[18] = {4, 6, 3, 3, 4, 3, 4, 5, 4, 4, 7, 3, 5, 4, 5, 4, 3, 5};
+  check_round(b, 1, b1, __LINE__);
+  for (int h = 0; h < 18; h++) {
+    CHECK_EQ(b.strokes[2][h], 0);
+    CHECK_EQ(b.strokes[3][h], 0);
+  }
+  CHECK_EQ(b.current_round, 2);
+  CHECK_EQ(b.thru, 18);
+}
+
 // Ben James, 2026 World Wide Technology Championship, round 2 in progress
 // from the 10th tee: holes 10 to 18 played, 1 to 9 not yet.
 static void test_tenth_tee_in_progress() {
@@ -144,7 +179,7 @@ static void test_scheduled() {
   CHECK_EQ(g.thru, 0);
 }
 
-// An edited copy of Penge with `linescores: []`, as LPGA and DP World send.
+// An edited copy of Penge with `linescores: []`, as LPGA and DP World may send.
 static void test_empty_linescores() {
   bool ok = false;
   GolfCompetitor g = find("900001", &ok);
@@ -281,7 +316,7 @@ static void check_place(const GolfField &f, const GolfCompetitor &g, int round, 
 static void test_field_places() {
   std::string json = read_file("fixtures/golf_rsm_field.json");
   CHECK(!json.empty());
-  static GolfField field;  // 1,282 B; static like the panel's, off the stack
+  static GolfField field;  // 1,412 B; static like the panel's, off the stack
   field.clear();
   CHECK(golf_test::each_golfer(json.data(), json.size(), [](const GolfCompetitor &g) { return field.add(g); }));
   CHECK_EQ(field.size(), 147);
@@ -405,6 +440,24 @@ static void test_field_places() {
   full.finish();
   CHECK(full.complete());
   check_place(full, g, 1, 1, false, __LINE__);
+
+  // A golfer added after finish() (a second read without clear()) makes the
+  // field not whole again until the next finish().
+  CHECK(full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
+  full.finish();
+  check_place(full, g, 1, 1, true, __LINE__);
+
+  // A field of exactly kFieldMax, finished, then one more golfer from a
+  // read without clear(): refused, and the field is no longer whole.
+  full.clear();
+  for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
+  full.finish();
+  CHECK(full.complete());
+  CHECK(!full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
 }
 
 // Values ESPN could send that a round can't hold.
@@ -439,6 +492,7 @@ int main() {
     return 1;
   }
   test_penge_final();
+  test_masters();
   test_tenth_tee_in_progress();
   test_even_round_in_progress();
   test_rounds_without_holes();
