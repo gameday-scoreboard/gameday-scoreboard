@@ -108,6 +108,8 @@ On Android, when your favorites cover more than one sport, **Playing** also list
 On Android, **Color** and **Icon** at the bottom of **Options** give the playlist its look, as on the device page: tap one, or **None**. The playlist's row shows its icon in its color (white with no color), or a dot of the color, before its name. So does **Playing**, beside the playing playlist's name and on each playlist in its picker.
 
 On iPhone and Android, **Sports** under a playlist's teams has a button for each league, as on the device page: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, the Board says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
+
+On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and the Board says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
 :::
 
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
@@ -215,7 +217,15 @@ On Android, **Customize** has a **Flights** card after **Date countdown**, like 
 :::
 
 :::note[Coming in the next app update]
+On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware with the F1 page. While it's on **F1**, a line under it says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, with **F1 settings**. **Customize** has **F1** after **Flights**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. The same status line is at the bottom of the card.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WizMote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.

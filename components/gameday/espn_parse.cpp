@@ -3,6 +3,7 @@
 #include "espn_parse.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "racing.h"
 #include "weather.h"
 
 #include <atomic>
@@ -303,6 +304,10 @@ bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radiu
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
+bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
+bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
+bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
+bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
 
 uint32_t parse_color(const std::string &hex) {
   if (hex.size() != 6)
