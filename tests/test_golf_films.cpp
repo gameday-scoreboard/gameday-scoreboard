@@ -794,7 +794,12 @@ static void test_text() {
   CHECK(t.find(FilmTextId::kHeader) != nullptr);
   CHECK_EQ(t.find(FilmTextId::kName)->x, 128);
   CHECK(t.find(FilmTextId::kName)->align == FilmAlign::kRight);
-  CHECK_EQ(film_texts(Film::kHoleInOne, 0.5f, 64, 64).n, 1u);
+  // At 64 the header and REPLAY at (64, 55) on its box.
+  t = film_texts(Film::kHoleInOne, 0.5f, 64, 64);
+  CHECK_EQ(t.n, 2u);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 64);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
+  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextReplay);
   t = film_texts(Film::kHoleInOne, 6.1f, 128, 64);
   CHECK_EQ(t.find(FilmTextId::kTitle)->x, 64);
   CHECK(t.find(FilmTextId::kTitle)->font == FilmFont::k12);
@@ -840,7 +845,7 @@ static void test_text() {
   t = film_texts(Film::kBirdiePutt, 1.0f, 128, 64);
   CHECK_EQ(t.n, 3u);
   CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
-  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextDim);
+  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextReplay);
   CHECK(film_texts(Film::kBirdiePutt, 5.5f, 128, 64).find(FilmTextId::kReplay) != nullptr);
   t = film_texts(Film::kBirdiePutt, 7.0f, 128, 64);
   CHECK(t.find(FilmTextId::kReplay) == nullptr);
@@ -850,10 +855,15 @@ static void test_text() {
   CHECK_EQ(t.find(FilmTextId::kScore)->x, 126);
   CHECK(t.find(FilmTextId::kScore)->align == FilmAlign::kRight);
   CHECK_EQ(film_texts(Film::kBirdiePutt, 6.1f, 128, 64).find(FilmTextId::kTitle)->x, 130);
-  // At 64: no REPLAY; the name in the footer, then BIRDIE centred there.
+  // At 64: the name on the footer's left and REPLAY on its right (row
+  // 64 - 8 = 56, no box: the footer is black), then BIRDIE centred there.
   t = film_texts(Film::kBirdiePutt, 1.0f, 64, 64);
-  CHECK_EQ(t.n, 2u);
+  CHECK_EQ(t.n, 3u);
   CHECK_EQ(t.find(FilmTextId::kName)->y, 56);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 64);
+  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 56);
+  CHECK(!t.find(FilmTextId::kReplay)->box);
+  CHECK(film_texts(Film::kBirdiePutt, 7.0f, 64, 64).find(FilmTextId::kReplay) == nullptr);
   t = film_texts(Film::kBirdiePutt, 7.0f, 64, 64);
   CHECK(t.find(FilmTextId::kName) == nullptr);
   CHECK_EQ(t.find(FilmTextId::kTitle)->x, 32);

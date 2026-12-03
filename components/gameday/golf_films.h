@@ -121,7 +121,7 @@ inline bool film_wide(int w) { return w >= 128; }
 //   Hole in one  kHeader "17 PAR 3 196Y" (64: "17 P3 196"), kName the
 //                golfer, kTitle "IN!" then "HOLE IN ONE" (64: "HOLE", with
 //                kTitle2 "IN ONE"), kDetail "17TH, 196 YARDS" (64: "17TH"),
-//                kReplay "REPLAY" (128 only, until the ball drops).
+//                kReplay "REPLAY" bottom right until the ball drops.
 //   New leader   kHeader "NEW LEADER" or "TIED AT THE TOP" (64: "TIED"),
 //                kFooter "LEADS BY 1, THRU 5" (64: no "THRU"). The rows'
 //                place, name and total go at leader_row().
@@ -143,7 +143,7 @@ inline bool film_wide(int w) { return w >= 128; }
 //                "BACK NINE" for the race, kHeaderRight "R4" (128 only).
 //   Birdie putt  kHeader "11 PAR 4 437Y" (64: "11 P4"), kName the golfer
 //                (64: in the footer until the cheer), kReplay "REPLAY"
-//                (128 only, until the drop is over), then kTitle "BIRDIE"
+//                (bottom right; 64: in the footer; until the drop is over), then kTitle "BIRDIE"
 //                and kScore the golfer's total after it (128 only).
 enum class FilmTextId : uint8_t {
   kHeader,
@@ -167,6 +167,9 @@ constexpr uint32_t kTextGolfer = 0x1000000;  // "the golfer's colour": the page 
 constexpr uint32_t kTextGold = 0xFFB000;
 constexpr uint32_t kTextWhite = 0xE1E1E1;
 constexpr uint32_t kTextDim = 0x5A5A5A;
+// REPLAY: grey, but bright enough to stay readable on a panel turned down
+// for the night, where kTextDim's 90 of 255 can go out.
+constexpr uint32_t kTextReplay = 0x9A9A9A;
 constexpr uint32_t kTextRed = 0xFF2828;
 constexpr uint32_t kTextGreen = 0x3CDC5A;
 constexpr uint8_t kAllLetters = 0xFF;
@@ -684,7 +687,7 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       if (ft.phase <= kAceCupRoll) {
         out.add(I::kHeader, 1, 0, A::kLeft, F::k8, kTextGold);
         if (wide) out.add(I::kName, w, 0, A::kRight, F::k8, kTextGolfer);
-        if (wide && kFilmReplayTag) out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextDim, kAllLetters, false, true);
+        if (kFilmReplayTag) out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextReplay, kAllLetters, false, true);
       } else if (ft.phase == kAceCupDrop) {
         out.add(I::kTitle, w / 2, 0, A::kCentre, wide ? F::k12 : F::k8, kTextGold);
       } else if (ft.phase == kAceParty) {
@@ -788,12 +791,15 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
           out.add(I::kTitle, 2 + dx, y, A::kLeft, F::k12, kTextRed);
           out.add(I::kScore, w - 2 + dx, y, A::kRight, F::k12, kTextRed);
         } else if (kFilmReplayTag) {
-          out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextDim, kAllLetters, false, true);
+          out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextReplay, kAllLetters, false, true);
         }
       } else if (ft.phase == kPuttCheer) {
         out.add(I::kTitle, w / 2, h - 8, A::kCentre, F::k8, kTextRed);
       } else {
+        // The footer: up to six letters of the name on the left, REPLAY on
+        // the right (6 x 5 px from x 34).
         out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer);
+        if (kFilmReplayTag) out.add(I::kReplay, w, h - 8, A::kRight, F::k8, kTextReplay);
       }
       break;
     }
