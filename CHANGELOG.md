@@ -43,6 +43,8 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
+- 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- 🧪 The panel plays a Beta Lab preview from the app's **Try it on my panel** for 30 seconds, then goes back to what it was showing
 
 ### 🐛 Fixes
 
