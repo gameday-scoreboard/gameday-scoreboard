@@ -117,6 +117,8 @@ inline MapBox course_box(int w, int h, uint16_t aspect_milli) {
     cw = static_cast<int>(std::lround(ah * a));
   }
   if (cw > w) cw = w;
+  if (cw < 1) cw = 1;
+  if (ch < 1) ch = 1;
   const int x = w >= 128 ? 0 : (w - cw) / 2;
   return {static_cast<int16_t>(x), static_cast<int16_t>(kMapHeader + (ah - ch) / 2), static_cast<int16_t>(cw),
           static_cast<int16_t>(ch)};

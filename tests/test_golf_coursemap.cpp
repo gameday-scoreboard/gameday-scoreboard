@@ -128,6 +128,12 @@ static void test_course_box() {
   // gives 28 x 56, centered: x 18.
   b = course_box(64, 64, 500);
   CHECK(b.x == 18 && b.y == 8 && b.w == 28 && b.h == 56, "tall 64 box %d %d %d %d", b.x, b.y, b.w, b.h);
+  // A bad aspect still gives a box at least a pixel each way, on the panel.
+  for (uint16_t asp : {0, 1, 65535}) {
+    b = course_box(64, 64, asp);
+    CHECK(b.w >= 1 && b.h >= 1 && b.x >= 0 && b.x + b.w <= 64 && b.y >= 8 && b.y + b.h <= 64,
+          "aspect %u box %d %d %d %d", asp, b.x, b.y, b.w, b.h);
+  }
 }
 
 static void test_hole_and_time() {
