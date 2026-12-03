@@ -1170,7 +1170,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static_assert(sizeof(PrefsF1) == 16,
                 "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject f1_pref_;
-  PrefsF1 f1_{};
   void load_f1_();
   void set_f1_(const PrefsF1 &p);
   // The weekend, the race the scenes draw, Director and what the page keeps
@@ -1180,17 +1179,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::F1Race race;
     ::espn::F1Director dir;
     ::espn::F1PageState ps;
+    // The saved settings and the read timers, here so a panel that never
+    // shows F1 keeps them out of internal RAM
+    PrefsF1 prefs{};
+    bool on{false};          // the F1 page is up on a lit screen
+    uint32_t tick_ms{0};
+    uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
+    uint32_t week_ok_ms{0};  // and of the last that worked
+    uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
+    uint32_t round_ok_ms{0}; // and of the last whose order and status both read
+    uint32_t fail_ms{0};     // millis() of the last failed read, 0 = none since one worked
+    uint32_t backoff_ms{0};  // the wait that failure started
+    ::espn::Backoff fail;
   };
   F1Data &f1_data_{psram_object<F1Data>()};
-  bool f1_on_{false};          // the F1 page is up on a lit screen
-  uint32_t f1_tick_ms_{0};
-  uint32_t f1_week_ms_{0};     // millis() of the last weekend read's start, 0 = none
-  uint32_t f1_week_ok_ms_{0};  // and of the last that worked
-  uint32_t f1_round_ms_{0};    // millis() of the last round's start, 0 = none
-  uint32_t f1_round_ok_ms_{0}; // and of the last whose order and status both read
-  uint32_t f1_fail_ms_{0};     // millis() of the last failed read, 0 = none since one worked
-  uint32_t f1_backoff_ms_{0};  // the wait that failure started
-  ::espn::Backoff f1_fail_;
   std::atomic<uint64_t> f1_bytes_{0};
   void f1_tick_();    // from loop(): whether the page is up, and Director
   uint8_t f1_due_();  // the Job's need_f1 for a read due now, 0 for none

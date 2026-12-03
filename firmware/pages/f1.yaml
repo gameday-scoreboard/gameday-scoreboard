@@ -8,8 +8,9 @@
 # scene fits, and the next session between them.
 #
 # A frame is pixels on one canvas (the track, the dots, the blocks) and up to
-# kF1Texts lines of text on labels over it, in the panel's Spleen fonts. The
-# canvas is allocated two panels wide; a single panel draws its left half.
+# kF1Texts lines of text on labels over it, in the panel's Spleen fonts, made
+# by gd_f1_draw the first time the page shows. The canvas is allocated two
+# panels wide; a single panel draws its left half.
 #
 # Picked under Showing, F1 stays up through restarts and power cuts
 # (gd_f1_pinned) until somebody picks something else there, as Flights does.
@@ -73,17 +74,30 @@ script:
             uint32_t rgb;
             bool shown;
           };
-          // The frame and the labels' last state in PSRAM, made once (static
-          // internal RAM has no room for 1 KB of it).
+          // The frame, the labels and their last state in PSRAM, made once
+          // (static internal RAM has no room for 1 KB of it). The labels are
+          // made here rather than in the page's widgets, which would keep 24
+          // pointers in internal RAM and grow setup() on every panel.
           struct Keep {
             ::espn::F1Frame frame;
             Was was[::espn::kF1Texts];
+            lv_obj_t *label[::espn::kF1Texts];
           };
           static Keep *keep = nullptr;
-          if (keep == nullptr)
+          if (keep == nullptr) {
             keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
+            // Over the canvas, on the page's own screen
+            for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
+              lv_obj_t *l = lv_label_create(lv_obj_get_parent(cv));
+              lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+              lv_label_set_text(l, "");
+              lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+              keep->label[i] = l;
+            }
+          }
           ::espn::F1Frame &f = keep->frame;
           Was *const was = keep->was;
+          lv_obj_t *const *const labels = keep->label;
           f.px = (uint16_t *) buf->data;
           f.stride = (int) (buf->header.stride / 2);
           f.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
@@ -93,11 +107,6 @@ script:
 
           // The texts: each label keeps its last place, font, colour and
           // words, and only what changed is set again.
-          lv_obj_t *const labels[::espn::kF1Texts] = {
-              id(gd_f1_t0),  id(gd_f1_t1),  id(gd_f1_t2),  id(gd_f1_t3),  id(gd_f1_t4),  id(gd_f1_t5),
-              id(gd_f1_t6),  id(gd_f1_t7),  id(gd_f1_t8),  id(gd_f1_t9),  id(gd_f1_t10), id(gd_f1_t11),
-              id(gd_f1_t12), id(gd_f1_t13), id(gd_f1_t14), id(gd_f1_t15), id(gd_f1_t16), id(gd_f1_t17),
-              id(gd_f1_t18), id(gd_f1_t19), id(gd_f1_t20), id(gd_f1_t21), id(gd_f1_t22), id(gd_f1_t23)};
           const lv_font_t *fonts[] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                       id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font()};
           for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
@@ -159,31 +168,6 @@ lvgl:
             y: 0
             width: 128
             height: 64
-        # The texts, placed by gd_f1_draw
-        - label: {id: gd_f1_t0, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t1, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t2, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t3, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t4, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t5, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t6, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t7, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t8, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t9, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t10, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t11, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t12, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t13, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t14, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t15, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t16, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t17, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t18, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t19, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t20, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t21, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t22, long_mode: CLIP, text: "", hidden: true}
-        - label: {id: gd_f1_t23, long_mode: CLIP, text: "", hidden: true}
 
 lvgl_page_manager:
   pages:
