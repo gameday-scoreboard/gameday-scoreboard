@@ -17,6 +17,7 @@
 #include <cstring>
 #include <utility>
 
+#include "golf_scores.h"
 #include "leagues.h"
 #include "psram.h"
 
@@ -78,6 +79,14 @@ struct GolfRow {
   char today[6]{};       // the current round's, the same way; "" when there is none yet
   uint8_t thru{0};       // holes finished in the current round, 0 when the document has none
   bool favorite{false};  // the owner follows this golfer
+  // The country, each round to par and every hole's strokes (golf_scores.h),
+  // as far as the document has them: the LPGA's and the DP World Tour's
+  // list no holes.
+  golf::GolfCompetitor scores{};
+  // The place after rounds 1, 2 and 3 among the whole field, ties sharing
+  // one (golf_scores.h GolfField); 0 before that round is done or when the
+  // read didn't take the whole field.
+  uint8_t after[3]{};
 };
 
 struct GolfBoard {

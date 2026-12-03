@@ -93,14 +93,16 @@ While the page is up, the panel reads the leaderboard as often as it does for th
 
 The **Golf page** card on the device page's Customize tab has a switch for each scene:
 
-- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. Then **Movers today**: the top five with today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
-- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished.
+- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
+- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them.
 
-Turn on one scene and it stays on screen. Turn on both and they take turns: the leaderboard for one loop of about 15 seconds, then your golfer for 8. **Your golfer** is skipped while nobody you follow is on the board. At least one scene stays on, and a new panel starts with both.
+Turn on one scene and it stays on screen. Turn on both and they take turns: the leaderboard for one loop of about 15 seconds (about 23 in the final round), then your golfer for 8. **Your golfer** is skipped while nobody you follow is on the board. At least one scene stays on, and a new panel starts with both.
+
+A golfer from a country the panel has no flag for gets a grey box. Places moved start in round 2, once there's a round to compare with.
 
 A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway.
 
-**Your golfer** is for the PGA Tour. On the LPGA and DP World Tour the page shows the leaderboard only.
+**Your golfer** is for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
 
 ### Before and between tournaments
 

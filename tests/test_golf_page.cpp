@@ -633,6 +633,124 @@ static void test_recorded() {
   save(s, "recorded_race_64");
 }
 
+static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
+  for (const GolfRow &r : b.rows)
+    if (r.id == id)
+      return &r;
+  return nullptr;
+}
+
+static const GolfExtra *extra_id(const GolfPageIn &in, uint32_t id) {
+  for (uint8_t i = 0; i < in.nextra; i++)
+    if (in.extra[i].id == id)
+      return &in.extra[i];
+  return nullptr;
+}
+
+// What the golf read keeps past each row and golf_page_feed() hands the
+// page: country, rounds, places after each round (among the whole field)
+// and your golfer's holes. Expected values worked out from the fixtures
+// with a separate script: a place is 1 + the golfers with a lower total
+// through that round, among those who finished it.
+static void test_read_extras() {
+  // Round 3 suspended before the leaders teed off, 147 golfers with flags
+  // and holes. Followed: Ben James, then Steven Fisk.
+  {
+    std::string doc = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+    CHECK(!doc.empty());
+    GolfBoard b;
+    const uint32_t favs[] = {5077389, 4426182};
+    CHECK(parse_golf(doc, League::PGA, favs, 2, b));
+    CHECK_EQ(b.round, 3);
+    const GolfRow *penge = row_id(b, 4585549), *thor = row_id(b, 4425904), *li = row_id(b, 9221);
+    const GolfRow *james = row_id(b, 5077389), *fisk = row_id(b, 4426182);
+    CHECK(penge && thor && li && james && fisk);
+    if (!(penge && thor && li && james && fisk))
+      return;
+    CHECK(strcmp(penge->scores.country.data(), "eng") == 0);
+    CHECK(strcmp(li->scores.country.data(), "chn") == 0);
+    CHECK_EQ(penge->after[0], 17);
+    CHECK_EQ(penge->after[1], 1);
+    CHECK_EQ(penge->after[2], 0);  // round 3 not played
+    CHECK_EQ(thor->after[0], 4);
+    CHECK_EQ(thor->after[1], 1);
+    CHECK_EQ(li->after[0], 17);
+    CHECK_EQ(li->after[1], 4);
+    CHECK_EQ(fisk->after[0], 128);
+    CHECK_EQ(fisk->after[1], 50);
+    CHECK_EQ(james->after[0], 17);
+    CHECK_EQ(james->after[1], 50);
+    CHECK_EQ(penge->scores.round_to_par[0], -4);
+    CHECK_EQ(penge->scores.round_to_par[1], -5);
+    CHECK_EQ(penge->scores.round_to_par[2], ::espn::golf::kNotPlayed);
+    GolfPageIn in;
+    in.board = &b;
+    in.follow = favs;
+    in.nfollow = 2;
+    GolfExtra extra[kGolfRowsMax];
+    ::golf::CardRound card;
+    golf_page_feed(in, extra, card);
+    CHECK_EQ(in.nextra, b.rows.size());
+    const GolfExtra *ep = extra_id(in, 4585549);
+    CHECK(ep != nullptr && strcmp(ep->country, "eng") == 0 && ep->after[1] == 1 && ep->rounds[1] == -5);
+    CHECK(ep != nullptr && ep->rounds[2] == ::golf::kNotPlayed);
+    // Your golfer is the first followed one on the board: James, whose
+    // latest round with holes is round 2 (4, 5, 3, 4 ... from the 1st).
+    CHECK(in.card == &card);
+    CHECK_EQ(in.card_id, 5077389u);
+    CHECK_EQ(card.round, 2);
+    CHECK_EQ(card.thru, 18);
+    CHECK(card.today_known && card.today == 2);
+    CHECK(in.card_strokes != nullptr && in.card_strokes[0] == 4 && in.card_strokes[1] == 5 &&
+          in.card_strokes[2] == 3 && in.card_strokes[17] == 4);
+    CHECK(card.cls[0] == ::golf::HoleClass::kNoPar);  // no course pars yet: plain cells
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.now_ms = 1000;
+    in.scenes = kGolfAllScenes;
+    golf_draw(c, in, ps);
+    in.now_ms = 1000 + 3000;
+    golf_draw(c, in, ps);
+    save(p, "read_race_flags_128");
+  }
+  // The RSM final's round 4 (no flags or holes in this cut of it): places
+  // after rounds 1 to 3, so the climb chart has what it needs.
+  {
+    std::string doc = slurp("fixtures/scoreboard_pga_20261123_r4_done.json");
+    GolfBoard b;
+    CHECK(parse_golf(doc, League::PGA, nullptr, 0, b));
+    b.read_epoch = 1;
+    const GolfRow *li = row_id(b, 9221), *penge = row_id(b, 4585549), *grey = row_id(b, 11101);
+    CHECK(li && penge && grey);
+    if (!(li && penge && grey))
+      return;
+    CHECK(li->after[0] == 17 && li->after[1] == 4 && li->after[2] == 4);
+    CHECK(penge->after[0] == 17 && penge->after[1] == 1 && penge->after[2] == 4);
+    CHECK(grey->after[0] == 2 && grey->after[1] == 10 && grey->after[2] == 3);
+    CHECK(li->scores.country[0] == '\0');
+    GolfPageIn in;
+    in.board = &b;
+    in.follow = kFollow;
+    in.nfollow = 2;
+    in.scenes = kGolfAllScenes;
+    GolfExtra extra[kGolfRowsMax];
+    ::golf::CardRound card;
+    golf_page_feed(in, extra, card);
+    CHECK(in.card == nullptr);  // no holes in the document
+    GolfPageState ps;
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    in.now_ms = 1000;
+    golf_draw(c, in, ps);
+    CHECK(espn::detail::golf_climb_ready(in, ps));
+    in.now_ms = 1000 + 8500 + 7000;
+    golf_draw(c, in, ps);
+    save(p, "read_climb_128");
+    CHECK(p.lit(80, 9, 127, 63) > 0);
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -646,6 +764,7 @@ int main(int argc, char **argv) {
   test_golfer();
   test_message();
   test_recorded();
+  test_read_extras();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

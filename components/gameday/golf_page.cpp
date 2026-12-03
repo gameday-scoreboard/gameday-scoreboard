@@ -178,6 +178,10 @@ void GamedayComponent::golf_page_tick_() {
       follow[n++] = this->fav_id_(i);
   in.follow = follow;
   in.nfollow = n;
+  // Flags, places after each round and your golfer's holes, from the read
+  ::espn::GolfExtra extra[::espn::kGolfRowsMax];
+  ::golf::CardRound card;
+  ::espn::golf_page_feed(in, extra, card);
   return drawn(::espn::golf_draw(c, in, g.ps));
 }
 

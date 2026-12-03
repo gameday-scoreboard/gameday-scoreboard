@@ -765,6 +765,42 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
   return ps.scene;
 }
 
+// What the read has past each row (golf.h GolfRow::scores and after) into
+// `in`: each row's country, rounds and places after each round into
+// `extra` (kGolfRowsMax of them), and your golfer's round hole by hole into
+// `card`. Call with in.board and in.follow set. No course pars yet, so the
+// card's holes are plain cells with their strokes, today from ESPN.
+inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &card) {
+  in.extra = extra;
+  in.nextra = 0;
+  in.card = nullptr;
+  in.card_strokes = nullptr;
+  in.card_id = 0;
+  if (in.board == nullptr)
+    return;
+  for (const GolfRow &r : in.board->rows) {
+    if (in.nextra >= kGolfRowsMax)
+      break;
+    GolfExtra &e = extra[in.nextra++];
+    e = GolfExtra{};
+    e.id = r.id;
+    memcpy(e.country, r.scores.country.data(), sizeof(e.country) - 1);
+    e.country[sizeof(e.country) - 1] = '\0';
+    memcpy(e.after, r.after, sizeof(e.after));
+    for (int k = 0; k < 4; k++)
+      e.rounds[k] = r.scores.round_to_par[k];
+  }
+  const GolfRow *you = detail::golf_your_golfer(in);
+  if (you == nullptr || you->scores.current_round == 0)
+    return;
+  card = ::golf::card_round(you->scores, ::golf::CoursePars{});
+  if (card.round == 0 || card.thru == 0)
+    return;
+  in.card = &card;
+  in.card_strokes = you->scores.strokes[card.round - 1].data();
+  in.card_id = you->id;
+}
+
 }  // namespace espn
 
 #if defined(__GNUC__) && !defined(__clang__)
