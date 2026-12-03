@@ -1179,12 +1179,23 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // The sport row playing instead (active is then 0), 1 + Sport; 0 = none.
     // Was spare, so older firmware plays every favorite.
     uint8_t sport;
-    // The tournament row playing instead (tourney.h), 1 up; 0 = none. active
-    // and sport are then 0. Was spare, so older firmware plays every favorite.
-    uint8_t tourney;
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(Prefs9) == 292,
                 "Prefs9 is saved: a new size needs a new preference key or a migration, not a new number");
+  // The tournament row playing instead of a playlist or a sport row
+  // (tourney.h), 1 up; 0 = none, and Prefs9's active and sport are 0 while
+  // one plays. Its own key, so Prefs9 keeps its last spare byte; older
+  // firmware doesn't read it and plays every favorite.
+  struct PrefsTourney {
+    uint8_t tourney;
+    uint8_t spare[3];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsTourney) == 4,
+                "PrefsTourney is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject pref_tourney_;
+  PrefsTourney prefs_tourney_{};
+  void save_tourney_(uint8_t t);  // sets and saves it, when it changed
 
   // Each playlist's options (playlists.h ListOpt) and the schedule's state,
   // in their own fixed-size blob: opt[n] belongs to playlist n + 1 and is
@@ -1275,7 +1286,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint16_t sport_list_() const {
     // A tournament row plays as a sport playlist of its league, every
     // favorite its team (sport_list_teams_).
-    const ::espn::TourneyInfo *t = ::espn::tourney_info(this->prefs9_.tourney);
+    const ::espn::TourneyInfo *t = ::espn::tourney_info(this->prefs_tourney_.tourney);
     if (t != nullptr)
       return this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->held_fav_() < 0
                  ? (uint16_t) (1u << (uint8_t) t->league)
