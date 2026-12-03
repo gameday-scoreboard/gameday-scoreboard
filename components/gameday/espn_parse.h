@@ -14,6 +14,7 @@
 #include "rankings.h"
 #include "season.h"
 #include "teams.h"
+#include "tourney.h"
 
 namespace espn {
 
@@ -326,6 +327,9 @@ struct Final {
   std::string away_abbr, home_abbr;
   std::string away_color, home_color;
   std::string away_record, home_record;
+  // A tournament row playing (tourney.h): the round or bowl, "Rose Bowl";
+  // "" otherwise. A char array, so it never takes internal RAM.
+  char round[kTourneyRoundMax + 1]{};
 };
 
 // The scoreboard card for a final, the away side as "team" like a broadcast.
@@ -345,6 +349,7 @@ struct Pending {
   std::string away_color, home_color;
   std::string away_record, home_record;
   std::string tv;  // the first network ESPN lists, "" when it lists none
+  char round[kTourneyRoundMax + 1]{};  // as Final's
 };
 
 // One scan keeps at most this many of a league's games later today: the
@@ -419,7 +424,9 @@ std::string season_url(League league, uint32_t espn_id, bool results);
 std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch, bool time_tbd = false);
 // Every game of the day for one league. top25: men's college basketball
 // reads only ESPN's Top 25 slate (the no-team panel), not all of Division I.
-std::string scan_url(League league, int64_t now_epoch, bool top25 = false);
+// group: college football's group in place of every FBS game (80), 81 for
+// the FCS; 0 for the usual read.
+std::string scan_url(League league, int64_t now_epoch, bool top25 = false, uint32_t group = 0);
 // How far behind UTC the day scan_url() reads turns over: 4 AM Eastern, for
 // every league. ESPN lists a game under the Eastern date it started on, keeps
 // it off the next date while it is on, and rejects date ranges. West Coast

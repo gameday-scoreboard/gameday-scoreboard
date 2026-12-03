@@ -18,6 +18,20 @@
 //                        event with no cut (the Hero World Challenge)
 //     cutScore           the cut line to par, -2
 //     cutCount           golfers who made it; 0 until the cut is made
+//                        (before round 1 and after the final, recorded;
+//                        what it holds during the cut round isn't, so a
+//                        count sent before the competition is past the cut
+//                        round counts as projected, not made)
+//   competitions[0].status
+//     period             the round the competition is on: 0 before round
+//                        1, 5 for the RSM Classic's playoff
+//     type.name          STATUS_SCHEDULED, STATUS_IN_PROGRESS,
+//                        STATUS_PLAY_COMPLETE (a round done, the next not
+//                        started: the Australian Open after round 1),
+//                        STATUS_FINAL
+//     type.state         "pre", "in", "post"
+// The round state comes from the competition: the event's own status can
+// read differently.
 // The leaderboard does not say which course each golfer's round was on;
 // that is `rounds[].courseId` in the player summary, which matches a
 // course's `id` here (course_by_id).
@@ -60,16 +74,32 @@ struct GolfCourse {
 };
 
 struct GolfCut {
-  uint8_t round = 0;    // cutRound; 0 = this event has no cut
-  uint16_t count = 0;   // cutCount; 0 = not made yet
-  int8_t score = 0;     // cutScore to par; read it only when made()
-  bool made() const { return count > 0; }
+  uint8_t round = 0;       // cutRound; 0 = this event has no cut
+  uint16_t count = 0;      // cutCount; 0 = none sent
+  int8_t score = 0;        // cutScore to par; read it only when count > 0
+  bool projected = false;  // a count sent before the cut round was over
+  bool made() const { return count > 0 && !projected; }
+};
+
+// The competition's round state, competitions[0].status.
+enum class GolfRoundState : uint8_t {
+  UNKNOWN,
+  SCHEDULED,      // "pre": round 1 not started
+  IN_PROGRESS,    // "in": a round under way
+  PLAY_COMPLETE,  // STATUS_PLAY_COMPLETE, or "post" without STATUS_FINAL
+  FINAL,          // STATUS_FINAL: the event is over
 };
 
 struct GolfTournament {
   std::array<GolfCourse, kMaxCourses> courses{};
   uint8_t n_courses = 0;   // courses kept, up to kMaxCourses
   GolfCut cut;
+  uint8_t round = 0;       // competitions[0].status.period, 0 to 5
+  GolfRoundState round_state = GolfRoundState::UNKNOWN;
+  // True once `round` is done: a round played and no other started.
+  bool round_over() const {
+    return this->round_state == GolfRoundState::PLAY_COMPLETE || this->round_state == GolfRoundState::FINAL;
+  }
 };
 
 // False when the yards can't be right for the par: a par 3 over 300, a par
@@ -146,18 +176,35 @@ inline void parse_course(JsonObjectConst c, GolfCourse &out) {
     GolfHole &hole = out.hole[n - 1];
     int hp = h["shotsToPar"] | 0;
     int hy = h["totalYards"] | 0;
-    if (hole.par == 0 && hp >= 3 && hp <= 5) out.holes++;
     hole.par = (hp >= 3 && hp <= 5) ? static_cast<uint8_t>(hp) : 0;
     hole.yards = (hy > 0 && hy < 2000) ? static_cast<uint16_t>(hy) : 0;
     hole.yards_suspect = !yards_fit_par(hole.par, hole.yards);
   }
+  // Counted after the loop, so a hole listed twice counts once, by its last entry.
+  out.holes = 0;
+  for (const GolfHole &h : out.hole)
+    if (h.par != 0) out.holes++;
+}
+
+inline GolfRoundState round_state_of(JsonObjectConst status) {
+  const char *name = status["type"]["name"].as<const char *>();
+  if (name != nullptr && strcmp(name, "STATUS_FINAL") == 0) return GolfRoundState::FINAL;
+  if (name != nullptr && strcmp(name, "STATUS_PLAY_COMPLETE") == 0) return GolfRoundState::PLAY_COMPLETE;
+  const char *state = status["type"]["state"].as<const char *>();
+  if (state == nullptr) return GolfRoundState::UNKNOWN;
+  if (strcmp(state, "pre") == 0) return GolfRoundState::SCHEDULED;
+  if (strcmp(state, "in") == 0) return GolfRoundState::IN_PROGRESS;
+  if (strcmp(state, "post") == 0) return GolfRoundState::PLAY_COMPLETE;
+  return GolfRoundState::UNKNOWN;
 }
 
 }  // namespace detail
 
 // Fills `out` from events[0] of a leaderboard document. Keeps the first two
 // courses in ESPN's order; a host course listed later takes the second
-// place. A missing courses block leaves n_courses at 0.
+// place. A missing courses block leaves n_courses at 0. A cut count counts
+// as made only once the competition is past the cut round (or has finished
+// it); without a competition status it stays projected.
 inline void parse_golf_tournament(JsonObjectConst event, GolfTournament &out) {
   out = GolfTournament{};
   for (JsonObjectConst c : event["courses"].as<JsonArrayConst>()) {
@@ -176,10 +223,16 @@ inline void parse_golf_tournament(JsonObjectConst event, GolfTournament &out) {
   bool score_ok = score >= -60 && score <= 60;
   out.cut.count = (count > 0 && count <= 999 && score_ok) ? static_cast<uint16_t>(count) : 0;
   out.cut.score = (out.cut.count > 0) ? static_cast<int8_t>(score) : 0;
+  JsonObjectConst st = event["competitions"][0]["status"];
+  int period = st["period"] | 0;
+  out.round = (period >= 0 && period <= 5) ? static_cast<uint8_t>(period) : 0;
+  out.round_state = detail::round_state_of(st);
+  bool past_cut = out.round > out.cut.round || (out.round == out.cut.round && out.round_over());
+  out.cut.projected = out.cut.count > 0 && !past_cut;
 }
 
-// The whole leaderboard document. The filter keeps only the courses and the
-// cut, so the golfers (about 275 KB for a 147-golfer field) cost nothing.
+// The whole leaderboard document. The filter keeps only the courses, the
+// cut and the competition's status, so the golfers (about 275 KB for a 147-golfer field) cost nothing.
 // False when the document doesn't parse or has no event.
 inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &out) {
   out = GolfTournament{};
@@ -199,6 +252,11 @@ inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &
   fe["tournament"]["cutRound"] = true;
   fe["tournament"]["cutScore"] = true;
   fe["tournament"]["cutCount"] = true;
+  JsonObject fcomp = fe["competitions"][0].to<JsonObject>();
+  JsonObject fst = fcomp["status"].to<JsonObject>();
+  fst["period"] = true;
+  fst["type"]["name"] = true;
+  fst["type"]["state"] = true;
 
   JsonDocument doc(espn::detail::json_allocator());
   DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),

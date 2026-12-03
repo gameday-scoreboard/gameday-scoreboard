@@ -6,8 +6,8 @@
 // in tests/test_golf_leaderboard.cpp.
 //
 // What ESPN sends in competitors[].status (recorded at the RSM Classic and
-// the Masters after the final round, and the Hero World Challenge and the
-// Australian Open before round 1):
+// the Masters after the final round, the Australian Open before round 1,
+// and the Hero World Challenge during round 1, read every 2 minutes):
 //   period         the golfer's round; 5 for the four golfers in the RSM
 //                  playoff
 //   thru           holes finished in that round, 18 when done; 0 before
@@ -19,11 +19,17 @@
 //   teeTime        "2026-11-22T13:26Z" (UTC, no seconds)
 //   playoff        true for golfers in a playoff
 //   displayValue   "F", "CUT", "WD", or the tee time before the round
+//   position       displayName "1", "T21", or "-" for a golfer cut or not
+//                  started (whose id still holds a number); isTie
 //   type.state     "pre", "in", "post"; type.name STATUS_SCHEDULED,
 //                  STATUS_FINISH, STATUS_CUT (withdrawn golfers too, with
 //                  displayValue "WD")
-// No live round was recorded from this endpoint, so thru 1 to 17 and
-// type.state "in" have not been seen from it yet.
+// During a round a golfer on the course is "in" with thru and hole moving
+// ("Thru 12"), and a golfer done for the day is "post" with thru 18 ("F")
+// while the round goes on, so FINISHED means finished the round shown.
+// In 2-minute reads of the Hero, most reads moved some golfer's thru; the
+// scoreboard's hole count and this thru were a hole apart for a golfer now
+// and then, either way round, for one read.
 #pragma once
 
 #include <ArduinoJson.h>
@@ -34,6 +40,7 @@
 #include <cstring>
 
 #include "espn_parse.h"
+#include "golf_course.h"
 
 namespace espn {
 namespace golf {
@@ -42,7 +49,7 @@ enum class GolfState : uint8_t {
   UNKNOWN,
   SCHEDULED,     // type.state "pre"
   IN_PROGRESS,   // type.state "in"
-  FINISHED,      // type.state "post", not cut
+  FINISHED,      // type.state "post", not cut: done with `round`
   CUT,           // STATUS_CUT
   WITHDRAWN,     // displayValue "WD"
   DISQUALIFIED,  // displayValue "DQ"
@@ -61,6 +68,8 @@ struct GolfStatus {
   uint8_t start_hole = 0;      // 1 to 18; 0 = not sent (or the playoff's 0)
   int64_t tee_time = 0;        // UTC seconds; 0 = not sent
   bool playoff = false;
+  uint8_t place = 0;           // position.displayName's number, 1 to 255; 0 for "-" or none
+  bool tied = false;           // position.isTie, only with a place
 };
 
 namespace detail {
@@ -104,6 +113,20 @@ inline GolfState state_of(JsonObjectConst s) {
   return GolfState::UNKNOWN;
 }
 
+// "1" to 1, "T21" to 21; "-", empty or anything else to 0.
+inline uint8_t place_number(const char *s) {
+  if (s == nullptr) return 0;
+  if (s[0] == 'T') s++;
+  if (s[0] < '1' || s[0] > '9') return 0;
+  int n = 0;
+  for (; *s != '\0'; s++) {
+    if (*s < '0' || *s > '9') return 0;
+    n = n * 10 + (*s - '0');
+    if (n > 255) return 0;
+  }
+  return static_cast<uint8_t>(n);
+}
+
 inline uint8_t hole_number(JsonVariantConst v) {
   int n = v | 0;
   return (n >= 1 && n <= 18) ? static_cast<uint8_t>(n) : 0;
@@ -132,7 +155,15 @@ inline bool parse_golf_status(JsonObjectConst c, GolfStatus &out) {
   out.start_hole = detail::hole_number(s["startHole"]);
   out.tee_time = detail::tee_time_utc(s["teeTime"].as<const char *>());
   out.playoff = s["playoff"] | false;
+  out.place = detail::place_number(s["position"]["displayName"].as<const char *>());
+  out.tied = out.place != 0 && (s["position"]["isTie"] | false);
   return true;
+}
+
+// The winner: first and alone once the competition is final (a playoff
+// leaves the winner at "1" and the others at "2" and down).
+inline bool is_winner(const GolfStatus &s, const GolfTournament &t) {
+  return t.round_state == GolfRoundState::FINAL && s.place == 1 && !s.tied;
 }
 
 namespace detail {
@@ -184,7 +215,9 @@ struct TextReader {
 
 // Reads up to and past the `[` of `"competitors": [`. A leaderboard has one
 // such key, competitions[0]'s (in all 9 recorded); the same word inside a
-// string can't match, since its quotes are escaped there.
+// string can't match, since its quotes are escaped there. A string value
+// that is exactly "competitors" ahead of the key would stop the walk (no
+// recorded document has one).
 template<typename R> bool skip_to_competitors(PeekReader<R> &in) {
   static const char kKey[] = "\"competitors\"";
   const size_t n = sizeof(kKey) - 1;
@@ -223,6 +256,8 @@ template<typename R, typename F> bool each_golf_status(R &in, F fn) {
   fs["displayValue"] = true;
   fs["type"]["name"] = true;
   fs["type"]["state"] = true;
+  fs["position"]["displayName"] = true;
+  fs["position"]["isTie"] = true;
 
   detail::PeekReader<R> pin(in);
   if (!detail::skip_to_competitors(pin)) return false;
@@ -245,17 +280,24 @@ template<typename R, typename F> bool each_golf_status(R &in, F fn) {
 }
 
 // Finds athlete `athlete_id` in a whole leaderboard document and fills `out`.
-inline bool parse_golf_status(const char *json, size_t len, const char *athlete_id, GolfStatus &out) {
+// False both when the golfer isn't in the field and when the read failed
+// before reaching them; `read_ok`, when given, tells the two apart (false:
+// the document broke off, a golfer didn't parse or memory ran out). On a
+// failed read, keep the golfer's last status rather than clearing it.
+inline bool parse_golf_status(const char *json, size_t len, const char *athlete_id, GolfStatus &out,
+                              bool *read_ok = nullptr) {
   out = GolfStatus{};
+  if (read_ok != nullptr) *read_ok = false;
   if (json == nullptr || athlete_id == nullptr) return false;
   detail::TextReader in{json, json + len};
   bool found = false;
-  each_golf_status(in, [&](const GolfStatus &s) {
+  bool ok = each_golf_status(in, [&](const GolfStatus &s) {
     if (strcmp(s.id.data(), athlete_id) != 0) return true;
     out = s;
     found = true;
     return false;
   });
+  if (read_ok != nullptr) *read_ok = ok;
   return found;
 }
 

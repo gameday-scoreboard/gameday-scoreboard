@@ -28,6 +28,7 @@
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
+#include "tourney.h"
 #include "wake.h"
 #include "weather.h"
 
@@ -42,7 +43,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
-                                    "nick",   "lists",    "list",   "sport",   "hook",    "pregame",
+                                    "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
                                     "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
@@ -51,8 +52,11 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
-// keepfav, and fxlist, which effect playlist plays now (like Showing, not kept).
-inline bool set_key_once(const char *k) { return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0; }
+// keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
+// and tourney, a tournament row that is only there while its tournament is on.
+inline bool set_key_once(const char *k) {
+  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0;
+}
 
 // Set keys whose value is a secret: never in the state document or the
 // settings backup. flkey, the owner's adsb.lol key; the state says only
@@ -527,6 +531,7 @@ enum class SetKind : uint8_t {
   LISTS,        // text, every playlist (playlists.h parse_lists); "" clears them
   LIST,         // value, the playlist Favorite teams plays, 0 = every favorite
   SPORT,        // value, the sport row Favorite teams plays, 1 + Sport; 0 = none (every favorite)
+  TOURNEY,      // value, the tournament row Favorite teams plays (tourney.h), 1 up; 0 = none (every favorite)
   HOOK,         // text, the game events' webhook address (hook.h); "" turns it off
   PREGAME,      // value, minutes before the start for the reminder event, 0 = none
   WAKE,         // on, Game-day wake (wake.h)
@@ -788,6 +793,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // playing. A sport with no row is refused where the favorites are known.
     op.kind = SetKind::SPORT;
     op.value = v == "none" ? 0 : sport_row_from_key(v.c_str());
+    return v == "none" || op.value != 0;
+  }
+  if (k == "tourney") {
+    // A tournament row (tourney.h) by its key; "none" stops the one playing.
+    // A row that isn't offered now is refused where the date is known.
+    op.kind = SetKind::TOURNEY;
+    op.value = v == "none" ? 0 : tourney_by_key(v.c_str());
     return v == "none" || op.value != 0;
   }
   if (k.size() == 7 && k.compare(0, 6, "remote") == 0 && k[6] >= '1' && k[6] <= '4') {
