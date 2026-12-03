@@ -4501,9 +4501,6 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   // Another league, read for a favorite's game, scans as for any playlist.
   const ::espn::TourneyInfo *ti = ::espn::tourney_info(this->job_.tourney);
   const uint8_t tourney = ti != nullptr && ti->league == league ? this->job_.tourney : 0;
-  if (tourney == 1 && league == League::NCAA && fcs_group == 0 &&
-      !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81))
-    return false;
   std::string url =
       ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());
@@ -4534,6 +4531,11 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
     next_kickoff = next;
   if (watch_kickoff != nullptr && watched != 0 && (*watch_kickoff == 0 || watched < *watch_kickoff))
     *watch_kickoff = watched;
+  // Bowl season's FCS games, after the FBS ones: a failed FCS read leaves
+  // the bowls this pass found, and the next pass tries it again.
+  if (ok && tourney == 1 && league == League::NCAA && fcs_group == 0 &&
+      !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81))
+    ESP_LOGW(TAG, "Bowl season: no FCS games this pass (the read failed)");
   return ok;
 }
 

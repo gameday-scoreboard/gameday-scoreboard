@@ -38,7 +38,7 @@ struct TourneyInfo {
   uint8_t from_month, from_day, to_month, to_day;
 };
 
-// Saved by number (1 up, Prefs9::tourney), so a new row goes at the end.
+// Saved by number (1 up, PrefsTourney::tourney and ::ended), so a new row goes at the end.
 constexpr uint8_t kTourneyCount = 3;
 // Saved ends (PrefsTourney) have room for this many rows.
 constexpr uint8_t kTourneySlots = 8;
