@@ -9967,8 +9967,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           this->set_sport_row_((uint8_t) op.value,
                                announce && (op.value != this->prefs9_.sport || !this->favorites_mode_()));
         else if (keep_list < 0 && this->prefs9_.sport != 0 &&
-                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES))
+                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES)) {
           this->stop_sport_row_();
+          dirty = true;  // nothing else rebuilds the state when the mode is the one it was
+        }
         else if (keep_list < 0 && this->prefs9_.sport != 0)
           this->set_active_list_(0, announce);
         break;
@@ -9978,8 +9980,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           this->set_tourney_row_((uint8_t) op.value,
                                  announce && (op.value != this->prefs_tourney_.tourney || !this->favorites_mode_()));
         else if (keep_list < 0 && this->prefs_tourney_.tourney != 0 &&
-                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES))
+                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES)) {
           this->stop_sport_row_();
+          dirty = true;
+        }
         else if (keep_list < 0 && this->prefs_tourney_.tourney != 0)
           this->set_active_list_(0, announce);
         break;
