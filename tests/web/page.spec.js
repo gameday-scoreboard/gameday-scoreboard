@@ -638,7 +638,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -3311,7 +3311,7 @@ test("the board names the page the panel shows instead of its game message", asy
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
   const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
-    ["Flights", "Showing flights"], ["Weather", "Showing the weather"]];
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(view).toHaveText(words);
@@ -4036,5 +4036,90 @@ test("flights: the credit line and its links are always on the card", async ({ p
     await expect(a).toHaveAttribute("href", href);
     await expect(a).toHaveAttribute("target", "_blank");
     await expect(a).toHaveAttribute("rel", "noopener");
+  }
+});
+
+// ---- the F1 page (components/gameday/racing.h) ----------------------------
+// f1 as the firmware sends it, with what a test changes.
+const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, fails: 0, scene: "", drivers: [] }, o);
+
+test("f1: no card on firmware without the F1 page", async ({ page, request }) => {
+  await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#f1Card")).toBeHidden();
+});
+
+test("f1: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
+  await reset(request, { f1scenes: "track,driver" });
+  await page.goto("/");
+  await tab(page, "customize");
+  const card = page.locator("#f1Card");
+  await expect(card).toBeVisible();
+  const sw = (name) => card.getByRole("switch", { name, exact: true });
+  await expect(sw("Track map")).toHaveAttribute("aria-checked", "true");
+  await expect(sw("Gap ribbon")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Battle cam")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Your driver")).toHaveAttribute("aria-checked", "true");
+  // Battle cam on: posted between the two already on, as the panel orders them
+  await sw("Battle cam").click();
+  await expectSet(request, { f1scenes: "track,battle,driver" });
+  await expect(sw("Battle cam")).toHaveAttribute("aria-checked", "true");
+  // Down to one, then the last one stays
+  await sw("Track map").click();
+  await expectSet(request, { f1scenes: "battle,driver" });
+  await sw("Your driver").click();
+  await expectSet(request, { f1scenes: "battle" });
+  await sw("Battle cam").click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
+  expect((await deviceState(request)).f1scenes).toBe("battle");
+  // Moments is its own switch
+  await expect(sw("Moments")).toHaveAttribute("aria-checked", "true");
+  await sw("Moments").click();
+  await expectSet(request, { f1moments: "0" });
+  await expect(sw("Moments")).toHaveAttribute("aria-checked", "false");
+});
+
+test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {
+  await reset(request, { f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
+  await page.goto("/");
+  await tab(page, "customize");
+  const follow = page.locator("#f1Driver");
+  await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
+  await expect(follow).toHaveValue("BOT");
+  await follow.selectOption("NOR");
+  await expectSet(request, { f1driver: "NOR" });
+  await follow.selectOption("");
+  await expectSet(request, { f1driver: "" });
+});
+
+test("f1: the status line says what the page is doing", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const status = page.locator("#f1Status");
+  await tab(page, "customize");
+  await expect(status).toHaveText("Not reading: F1 isn't on screen");
+  // Up under Showing: the mock's recorded race, said under Showing too
+  await tab(page, "board");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("F1");
+  await expect(page.locator("#f1Ctls")).toBeVisible();
+  await expect(page.locator("#f1Now")).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+  await page.locator("#f1Go").click();
+  await expect(page.locator("#f1Card")).toBeVisible();
+  await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+  const cases = [
+    [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
+    // ("Loading the race weekend" never lasts: the mock reads the race at once.)
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
+    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
+  ];
+  for (const [f1, words] of cases) {
+    await reset(request, { f1 });
+    await request.post("/select/Select%20Page/set?option=F1");
+    await page.reload();
+    await tab(page, "customize");
+    await expect(status).toHaveText(words);
   }
 });

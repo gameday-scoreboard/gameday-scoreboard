@@ -255,7 +255,7 @@ std::string full_health_json() {
 // The ages object, spliced the way ages_json_ does.
 std::string full_ages_json() {
   char buf[80];
-  espn::ages_json(buf, sizeof(buf), 312, 20, 0);
+  espn::ages_json(buf, sizeof(buf), 312, 20, 0, 4);
   return buf;
 }
 
