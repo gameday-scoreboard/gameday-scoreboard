@@ -1069,7 +1069,8 @@ void GamedayComponent::tourney_tick_() {
     return;
   const uint8_t rows = this->tourney_rows_();
   const uint8_t t = this->prefs_tourney_.tourney;
-  if (t != 0 && !((rows >> (t - 1)) & 1u)) {
+  const bool over = t != 0 && !((rows >> (t - 1)) & 1u);
+  if (over) {
     // Its time is over: Favorite teams plays every favorite again, from a
     // fresh board, as a playlist's schedule ending does. A panel in another
     // mode, or on a held remote button, keeps it: only the saved row goes
@@ -1082,10 +1083,12 @@ void GamedayComponent::tourney_tick_() {
       this->stop_sport_row_();
     }
   }
-  if (rows == this->tourney_rows_was_)
+  // The rows on offer changed, or the saved row went: the select and the
+  // state say so (stop_sport_row_ alone leaves the state as it was).
+  if (rows == this->tourney_rows_was_ && !over)
     return;
   this->tourney_rows_was_ = rows;
-  this->publish_playlist_select_();  // the rows on offer changed
+  this->publish_playlist_select_();
   this->rebuild_state_(&this->last_fields_);
 }
 

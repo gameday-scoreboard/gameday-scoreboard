@@ -102,7 +102,7 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 
 - Picking one switches the panel to Favorite teams playing that row, as a sport row does.
 - It plays like a playlist with whole sports in it: the tournament's live games, and every favorite still takes the panel near its kickoff and while its game is on, even a game that isn't part of the tournament.
-- Between games the panel shows the tournament's games later today, its recent finals and the next game. The ticker on a final, on the games later today and on the next game carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship".
+- Between games the panel shows the tournament's games later today, its recent finals and the next game, with your favorites' games among them, as a playlist's teams are. The ticker on a final, on the games later today and on the next game carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship".
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
