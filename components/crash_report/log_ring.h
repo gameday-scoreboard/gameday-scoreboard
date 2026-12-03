@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
-// The panel's recent log lines, kept in a fixed buffer so a problem report
-// (GET /gameday/report) can include the last half hour or so of them.
+// The panel's recent warnings and errors, kept in a fixed buffer so a problem
+// report (GET /gameday/report) can include them. keep() says which lines.
 //
 // Each line is the uptime in seconds, a space, and the logger's console line
 // with its color codes taken out: "5123 [W][gameday:4088]: Request failed".
@@ -22,6 +22,29 @@ namespace log_ring {
 
 // A longer line is cut here, the uptime included.
 static constexpr size_t MAX_LINE = 200;
+
+// ESPHome's log levels (esphome/core/log.h): 1 error, 2 warning, 3 info.
+static constexpr uint8_t LEVEL_WARN = 2;
+
+// Which lines the ring keeps: warnings and errors (level 1 and 2) from these
+// components only. An allow list, not a scrubber: info lines name the
+// weather town and its coordinates, the banner text and more, and a line a
+// new component adds stays out until it is named here. The problem report
+// still scrubs what it sends (gameday/report.h), since a warning can carry
+// a network name, an address or a link.
+inline bool keep(uint8_t level, const char *tag) {
+  static const char *const TAGS[] = {
+      "gameday",        "gameday.logo", "gameday.picture", "crash_report", "esp32.crash", "saved_networks",
+      "panel_layout",   "wifi",         "http_request",    "http_request.idf", "http_request.update", "esphome.ota",
+      "ota",            "safe_mode",    "app",             "component",      "api",          "api.connection",
+  };
+  if (level == 0 || level > LEVEL_WARN || tag == nullptr)
+    return false;
+  for (const char *t : TAGS)
+    if (strcmp(tag, t) == 0)
+      return true;
+  return false;
+}
 
 class LogRing {
  public:

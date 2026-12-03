@@ -123,6 +123,49 @@ static void ring_tests() {
   }
 }
 
+// What the ring keeps (log_ring::keep): warnings and errors from named
+// components. The info lines below are the firmware's own (gameday.cpp's
+// weather, kickoff forecast and banner lines) with a made-up town and text;
+// none may reach the ring.
+static void keep_tests() {
+  using log_ring::keep;
+  check(keep(1, "gameday"), "gameday error kept");
+  check(keep(2, "gameday"), "gameday warning kept");
+  check(keep(2, "wifi"), "wifi warning kept");
+  check(keep(1, "esp32.crash"), "crash handler kept");
+  check(!keep(3, "gameday"), "info left out");
+  check(!keep(4, "gameday"), "debug left out");
+  check(!keep(0, "gameday"), "level 0 left out");
+  check(!keep(2, "some_new_component"), "unnamed component left out");
+  check(!keep(2, "gameday.weather"), "a tag that only starts like a named one is left out");
+  check(!keep(2, nullptr), "no tag left out");
+
+  struct Line {
+    uint8_t level;
+    const char *tag;
+    const char *text;
+  };
+  const Line boot[] = {
+      {3, "gameday", "[I][gameday:6112]: Weather town: Springfield, IL"},
+      {3, "gameday", "[I][gameday:6298]: Weather: Springfield, IL is Springfield (39.7817, -89.6501)"},
+      {3, "gameday", "[I][gameday:6479]: Kickoff forecast: Springfield is Springfield (39.7817, -89.6501)"},
+      {3, "gameday", "[I][gameday:7853]: Banner for 10s: Happy birthday Sam"},
+      {2, "gameday", "[W][gameday:4088]: Request failed: https://site.api.espn.com/apis/site/v2/x"},
+  };
+  char buf[1024];
+  log_ring::LogRing r;
+  r.attach(buf, sizeof(buf));
+  for (const Line &l : boot)
+    if (keep(l.level, l.tag))
+      r.add(1, l.text, strlen(l.text));
+  const std::string got = copy_all(r);
+  check(got.find("Springfield") == std::string::npos, "the town never reaches the ring");
+  check(got.find("39.78") == std::string::npos, "the coordinates never reach the ring");
+  check(got.find("birthday") == std::string::npos, "the banner text never reaches the ring");
+  check_eq(got, "1 [W][gameday:4088]: Request failed: https://site.api.espn.com/apis/site/v2/x\n",
+           "only the warning is kept");
+}
+
 static std::string scrub(std::string s, const char *const *names = nullptr, size_t n_names = 0) {
   size_t n = s.size();
   for (size_t i = 0; i < n_names; i++)
@@ -219,6 +262,7 @@ static void writer_tests() {
 
 int main() {
   ring_tests();
+  keep_tests();
   scrub_tests();
   escape_tests();
   writer_tests();

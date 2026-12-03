@@ -41,7 +41,7 @@ The device page's board names the page the panel is showing, like the clock or t
 
 ### ✨ New
 
-- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent log for support, with your network names, addresses and links left out
+- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
 
 ### 🐛 Fixes
 

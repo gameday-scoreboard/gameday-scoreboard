@@ -19,7 +19,7 @@
 // empties it (gameday.cpp). scripts/crash_report.py fetches it and decodes
 // the addresses against the release's ELF.
 //
-// It also keeps the panel's recent log lines (log_ring.h) for the problem
+// It also keeps the panel's recent warnings and errors (log_ring.h) for the problem
 // report, GET /gameday/report (gameday.cpp): its logger listener is
 // registered before almost every other component starts, so the ring has
 // the boot's lines too.
@@ -60,8 +60,7 @@ struct Record {
 static_assert(sizeof(Record) == 1576,
               "Record is saved: a new size needs a new preference key or a migration, not a new number");
 
-// The recent log, in PSRAM: about 170 lines of 90 bytes, half an hour to an
-// hour at the INFO level the panel runs at.
+// The recent warnings and errors, in PSRAM: about 170 lines of 90 bytes.
 static constexpr size_t LOG_SIZE = 16384;
 
 // "crash", "task watchdog", "brownout" for an esp_reset_reason_t.
@@ -101,7 +100,7 @@ class CrashReport : public Component {
   }
 
  protected:
-  void on_log_(const char *tag, const char *message, size_t len);
+  void on_log_(uint8_t level, const char *tag, const char *message, size_t len);
   void capture_(const char *tag, const char *message, size_t len);
   void save_();  // main loop only
 

@@ -9389,8 +9389,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   for (const auto &p : kv) {
     ::espn::SetOp op;
     if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
-      ESP_LOGW(TAG, "Ignoring %s=%s", p.first.c_str(),
-               ::espn::set_key_secret(p.first.c_str()) ? "(hidden)" : p.second.c_str());
+      // The key and the length only: the value can be the owner's town,
+      // message text or nickname, and warnings go into the problem report.
+      ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());
       continue;
     }
     ops.push_back(std::move(op));

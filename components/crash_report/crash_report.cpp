@@ -72,7 +72,7 @@ void CrashReport::setup() {
   if (logger::global_logger != nullptr) {
     logger::global_logger->add_log_callback(
         this, [](void *self, uint8_t level, const char *tag, const char *message, size_t len) {
-          static_cast<CrashReport *>(self)->on_log_(tag, message, len);
+          static_cast<CrashReport *>(self)->on_log_(level, tag, message, len);
         });
   }
   this->pref_ = global_preferences->make_preference<Record>(fnv1_hash("gameday_crash_report_v1"));
@@ -208,9 +208,9 @@ void CrashReport::clear() {
 }
 
 // On the main loop only (see ring_ in crash_report.h).
-void CrashReport::on_log_(const char *tag, const char *message, size_t len) {
+void CrashReport::on_log_(uint8_t level, const char *tag, const char *message, size_t len) {
   this->capture_(tag, message, len);
-  if (!this->ring_.ready())
+  if (!this->ring_.ready() || !log_ring::keep(level, tag))
     return;
   if (!this->ring_mutex_.try_lock()) {
     this->ring_dropped_++;
