@@ -242,6 +242,76 @@ static void test_filter_into_existing() {
   CHECK_EQ(g.thru, 18);
 }
 
+// Places after each round over the whole RSM Classic field (147 golfers,
+// fixtures/golf_rsm_field.json). Expected places were counted from the
+// recorded document by a separate Python script, not by this code: 1 +
+// golfers with a lower total, among golfers with every round so far.
+static void check_place(const GolfField &f, const GolfCompetitor &g, int round, int place, bool tied, int line) {
+  GolfPlace p = f.place_after(g, round);
+  checks++;
+  if (p.place != place || p.tied != tied) {
+    failures++;
+    printf("FAIL line %d: %s after round %d: %s%d, want %s%d\n", line, g.id.data(), round, p.tied ? "T" : "",
+           p.place, tied ? "T" : "", place);
+  }
+}
+
+static void test_field_places() {
+  std::string json = read_file("fixtures/golf_rsm_field.json");
+  CHECK(!json.empty());
+  static GolfField field;  // 1,282 B; static like the panel's, off the stack
+  field.clear();
+  CHECK(golf_test::each_golfer(json.data(), json.size(), [](const GolfCompetitor &g) { return field.add(g); }));
+  CHECK_EQ(field.size(), 147);
+  CHECK_EQ(sizeof(GolfField), 1282);
+  GolfCompetitor g;
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));  // Marco Penge, won the playoff
+  CHECK_EQ(total_after(g, 1), -4);
+  CHECK_EQ(total_after(g, 2), -9);
+  CHECK_EQ(total_after(g, 3), -11);
+  CHECK_EQ(total_after(g, 4), -16);
+  check_place(field, g, 1, 17, true, __LINE__);
+  check_place(field, g, 2, 1, true, __LINE__);
+  check_place(field, g, 3, 4, true, __LINE__);
+  check_place(field, g, 4, 1, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11253", g));  // Rasmus Hojgaard
+  check_place(field, g, 1, 17, true, __LINE__);
+  check_place(field, g, 2, 4, true, __LINE__);
+  check_place(field, g, 3, 1, true, __LINE__);
+  check_place(field, g, 4, 5, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11101", g));  // Max Greyserman: 3rd alone after round 3
+  check_place(field, g, 1, 2, true, __LINE__);
+  check_place(field, g, 2, 10, true, __LINE__);
+  check_place(field, g, 3, 3, false, __LINE__);
+  check_place(field, g, 4, 1, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "10030", g));  // Zach Bauchou, missed the cut
+  check_place(field, g, 1, 90, true, __LINE__);
+  check_place(field, g, 2, 76, true, __LINE__);
+  check_place(field, g, 3, 0, false, __LINE__);
+  CHECK_EQ(total_after(g, 3), kNoTotal);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11098", g));  // Cameron Champ, withdrew: round 1 only
+  check_place(field, g, 1, 142, true, __LINE__);
+  check_place(field, g, 2, 0, false, __LINE__);
+
+  // Rounds outside 1 to 4 have no total.
+  CHECK_EQ(total_after(g, 0), kNoTotal);
+  CHECK_EQ(total_after(g, 5), kNoTotal);
+  check_place(field, g, 5, 0, false, __LINE__);
+
+  // A full field takes no more golfers.
+  GolfField full;
+  for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
+  CHECK(!full.add(g));
+  CHECK_EQ(full.size(), GolfField::kFieldMax);
+  full.clear();
+  CHECK_EQ(full.size(), 0);
+}
+
 // Values ESPN could send that a round can't hold.
 static void test_to_par_text() {
   using espn::golf::detail::to_par_value;
@@ -282,6 +352,7 @@ int main() {
   test_missing_flag();
   test_not_found_and_bad_input();
   test_filter_into_existing();
+  test_field_places();
   test_to_par_text();
   test_country_text();
   printf("test_golf_scores: %d checks, %d failures\n", checks, failures);

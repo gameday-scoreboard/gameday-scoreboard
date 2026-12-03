@@ -137,5 +137,70 @@ inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
   return true;
 }
 
+// Total to par after a round, for a golfer who played no such round.
+constexpr int16_t kNoTotal = INT16_MIN;
+
+// Total to par through `round` (1 to 4): the sum of rounds 1 to `round`.
+// kNoTotal when any of them wasn't played (a missed cut, a withdrawal, a
+// round not started).
+inline int16_t total_after(const GolfCompetitor &g, int round) {
+  if (round < 1 || round > kRounds) return kNoTotal;
+  int16_t total = 0;
+  for (int r = 0; r < round; r++) {
+    if (g.round_to_par[r] == kNotPlayed) return kNoTotal;
+    total = static_cast<int16_t>(total + g.round_to_par[r]);
+  }
+  return total;
+}
+
+// A place in the field after a round. place 0: no place (no total then).
+struct GolfPlace {
+  uint16_t place = 0;
+  bool tied = false;
+};
+
+// Every golfer's total after each round, for places after each round (the
+// climb chart): add each golfer as the scoreboard read hands them over, then
+// ask for the drawn golfers' places. 2 bytes a round a golfer, no ids, so
+// the whole field is 1,282 B; kFieldMax covers The Open's 156.
+class GolfField {
+ public:
+  static constexpr uint16_t kFieldMax = 160;
+
+  void clear() { this->n_ = 0; }
+  uint16_t size() const { return this->n_; }
+
+  // False when the field is full; that golfer is not counted.
+  bool add(const GolfCompetitor &g) {
+    if (this->n_ >= kFieldMax) return false;
+    for (int r = 0; r < kRounds; r++) this->totals_[this->n_][r] = total_after(g, r + 1);
+    this->n_++;
+    return true;
+  }
+
+  // Place after `round` of `g`, one of the golfers added: 1 + the golfers
+  // ahead of them, among the golfers with a total then; tied when another
+  // golfer has the same total.
+  GolfPlace place_after(const GolfCompetitor &g, int round) const {
+    GolfPlace out;
+    int16_t mine = total_after(g, round);
+    if (mine == kNoTotal) return out;
+    uint16_t ahead = 0, same = 0;
+    for (uint16_t i = 0; i < this->n_; i++) {
+      int16_t t = this->totals_[i][round - 1];
+      if (t == kNoTotal) continue;
+      if (t < mine) ahead++;
+      if (t == mine) same++;
+    }
+    out.place = static_cast<uint16_t>(ahead + 1);
+    out.tied = same > 1;
+    return out;
+  }
+
+ private:
+  std::array<std::array<int16_t, kRounds>, kFieldMax> totals_{};
+  uint16_t n_ = 0;
+};
+
 }  // namespace golf
 }  // namespace espn
