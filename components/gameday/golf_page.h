@@ -190,6 +190,16 @@ struct GolfPageState {
   uint32_t frame{0};
 };
 
+// The page select moved to or from Golf because the panel did it (the
+// boot's restore), not somebody's pick: pages/golf.yaml's callback skips it.
+struct GolfPageFlags {
+  bool own_change{false};
+};
+inline GolfPageFlags &golf_page_flags() {
+  static GolfPageFlags f;
+  return f;
+}
+
 constexpr float kGolferTurn = ::golf::kCardDuration;  // your golfer's turn, seconds
 constexpr float kBoardShortLoop = ::golf::kRaceEnd + (::golf::kBoardLoop - ::golf::kClimbEnd);  // with no climb
 
@@ -283,8 +293,8 @@ inline const GolfRow *golf_your_golfer(const GolfPageIn &in) {
 inline bool golf_scene_fits(const GolfPageIn &in, const GolfPageState &ps, GolfScene s) {
   if (s == GolfScene::BOARD)
     return ps.nnow > 0;
-  if (s == GolfScene::GOLFER)
-    return golf_your_golfer(in) != nullptr;
+  if (s == GolfScene::GOLFER)  // the PGA Tour's alone carries hole-by-hole scores
+    return in.board != nullptr && in.board->league == League::PGA && golf_your_golfer(in) != nullptr;
   return false;
 }
 
@@ -615,7 +625,7 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   const uint32_t col = mine != 0 ? mine : kGolfWhite;
   int total = 0;
   golf_score(r->score, total);
-  char name[12], tot[8], place[8], today[12] = "", thru[12], on[12] = "";
+  char name[12], tot[8], place[8], today[16] = "", thru[12], on[12] = "";
   golf_upper(name, sizeof(name), r->last, wide ? 9 : 6);
   golf_par_text(tot, sizeof(tot), total);
   golf_place_text(place, sizeof(place), r->place, r->tied, r->gone);
@@ -691,7 +701,7 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
       v = today_v;
       known = true;
     }
-    char text[10], par[8] = "";
+    char text[16], par[8] = "";
     if (known)
       golf_par_text(par, sizeof(par), v);
     snprintf(text, sizeof(text), "R%d%s%s", k, known ? " " : "", par);

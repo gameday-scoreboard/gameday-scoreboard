@@ -1,11 +1,13 @@
 ---
 title: "Golf"
-description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games: follow a whole tour, or search golfers by name and pin them on the board wherever they stand."
+description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games, and a Golf page with the race to the flag, the day's movers and your golfer."
 sidebar:
   order: 9.5
 ---
 
 Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top ten, with the golfers you follow pinned onto the board wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
+
+There are two ways to watch: the leaderboard card takes turns between games, and the [Golf page](#the-golf-page) under **Showing** stays on the tournament full time.
 
 ## Follow a tour
 
@@ -74,6 +76,35 @@ Some things the board shows only as ESPN has them:
 - **Thru:** only the PGA Tour's leaderboard carries hole-by-hole scores. On the LPGA and DP World Tour the hole a golfer is through is left off, not guessed.
 - **Pairs:** in a pairs event like the Zurich Classic, the board lists the pairs, "Smalley/Springer" on a wide board.
 - **Team matches:** the Presidents Cup and Ryder Cup aren't leaderboards, so the card takes no turns for them.
+
+## The Golf page
+
+**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow. It's the last page under **Showing**, after F1.
+
+### Turning it on
+
+Set **Showing** to **Golf** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores for games.
+
+It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
+
+While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.
+
+### Picking the scenes
+
+The **Golf page** card on the device page's Customize tab has a switch for each scene:
+
+- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. Then **Movers today**: the top five with today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
+- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished.
+
+Turn on one scene and it stays on screen. Turn on both and they take turns: the leaderboard for one loop of about 15 seconds, then your golfer for 8. **Your golfer** is skipped while nobody you follow is on the board. At least one scene stays on, and a new panel starts with both.
+
+A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway.
+
+**Your golfer** is for the PGA Tour. On the LPGA and DP World Tour the page shows the leaderboard only.
+
+### Before and between tournaments
+
+Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
 
 ## Turning it off
 

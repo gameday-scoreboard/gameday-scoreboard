@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+//
+// The golf page's part of GamedayComponent, in its own file: golf_page.h's
+// drawing inlined into gameday.cpp put that file's literal pool out of
+// reach of its code ("l32r: literal target out of range" at the link,
+// ESPHome 2026.11.2 / ESP-IDF's xtensa-esp-elf 14.2.0, seen building the
+// Waveshare firmware on 2026-12-03).
+#include "gameday.h"
+
+#include <cctype>
+#include <cstring>
+#include <ctime>
+
+#include "esphome/core/hal.h"
+#include "esphome/core/helpers.h"
+#include "esphome/core/log.h"
+#include "esphome/core/preferences.h"
+
+namespace esphome {
+namespace gameday {
+
+static const char *const TAG = "gameday.golfpage";
+
+// ---- The golf page (golf_page.h) --------------------------------------------
+
+void GamedayComponent::load_golf_page_() {
+  this->golf_page_pref_ = global_preferences->make_preference<PrefsGolfPage>(fnv1_hash("gameday_golfpage_v1"));
+  PrefsGolfPage &p = this->golf_page_.prefs;
+  if (!this->golf_page_pref_.load(&p))
+    p = PrefsGolfPage{};
+  p.scenes &= ::espn::kGolfAllScenes;
+  if (p.scenes == 0)
+    p.scenes = ::espn::kGolfAllScenes;
+}
+
+void GamedayComponent::set_golf_scenes_(uint8_t scenes) {
+  scenes &= ::espn::kGolfAllScenes;
+  if (scenes == 0 || scenes == this->golf_page_.prefs.scenes)
+    return;
+  this->golf_page_.prefs.scenes = scenes;
+  this->golf_page_pref_.save(&this->golf_page_.prefs);
+  char text[24];
+  ::espn::golf_scenes_text(scenes, text, sizeof(text));
+  ESP_LOGI(TAG, "Golf page: scenes %s", text);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// The tours the page reads: the ones the golf card shows (the leaderboards
+// setting and followed golfers' tours), or the PGA Tour when none is.
+uint8_t GamedayComponent::golf_page_slots_() const {
+  const uint8_t s = this->golf_slots_();
+  return s != 0 ? s : (uint8_t) (1u << ::espn::golf_slot(League::PGA));
+}
+
+// The tour drawn: of those read, a round being played first, then an event
+// in progress, then one over; a tour with a followed golfer on its board
+// before one without; then the tours' order.
+int GamedayComponent::golf_page_slot_() const {
+  if (this->golf_ == nullptr || this->time_ == nullptr)
+    return -1;
+  const int64_t epoch = (int64_t) this->time_->now().timestamp;
+  const uint8_t slots = this->golf_page_slots_();
+  int best = -1, best_rank = -1;
+  for (int s = 0; s < ::espn::kGolfSlots; s++) {
+    if (!(slots & (1u << s)) || this->golf_->read_ms[s] == 0)
+      continue;
+    const ::espn::GolfBoard &b = this->golf_->board[s];
+    int rank = 0;
+    if (::espn::golf_fresh(b, epoch))
+      rank = b.state == ::espn::GolfState::POST ? 2 : b.round_live ? 4 : 3;
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank) {
+      best = s;
+      best_rank = rank;
+    }
+  }
+  return best;
+}
+
+// Whether the golf page is up on a lit screen (only then are its tours
+// read for it).
+void GamedayComponent::golf_page_tick_() {
+  const uint32_t now = millis();
+  if (now - this->golf_page_.tick_ms < 250)
+    return;
+  this->golf_page_.tick_ms = now;
+  bool on = false;
+  const FxState *f = this->fx_state_;
+  if (f != nullptr && f->page != nullptr) {
+    auto at = f->page->active_index();
+    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
+    on = page != nullptr && strcmp(page, "Golf") == 0;
+  }
+  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  if (on == this->golf_page_.on)
+    return;
+  this->golf_page_.on = on;
+  if (on && this->golf_ != nullptr) {
+    // Up again: each of its tours read at once, unless one is fresh
+    const uint8_t slots = this->golf_page_slots_();
+    for (int s = 0; s < ::espn::kGolfSlots; s++)
+      if ((slots & (1u << s)) && this->golf_->read_ms[s] != 0 &&
+          now - this->golf_->read_ms[s] >= ::espn::kGolfLiveReadMs)
+        this->golf_->read_ms[s] = 0;
+  }
+  ESP_LOGI(TAG, on ? "Golf page: up" : "Golf page: down");
+  this->rebuild_state_(&this->last_fields_);
+}
+
+::espn::GolfScene GamedayComponent::golf_page_draw(::espn::GolfCanvas &c) {
+  GolfPage &g = this->golf_page_;
+  ::espn::GolfPageIn in;
+  in.now_ms = millis() == 0 ? 1 : millis();
+  in.scenes = g.prefs.scenes;
+  const int s = this->golf_page_slot_();
+  char title[48] = "", sub[32] = "";
+  uint32_t follow[FAV_MAX];
+  if (s < 0) {
+    in.msg_title = "GOLF";
+    const bool failed = this->golf_ != nullptr && this->golf_->fail_ms[::espn::golf_slot(League::PGA)] != 0;
+    in.msg_sub = !this->clock_set_() ? "Waiting for the clock"
+                 : failed            ? "No scores right now, trying again"
+                                     : "Loading the leaderboard";
+    return ::espn::golf_draw(c, in, g.ps);
+  }
+  const ::espn::GolfBoard &b = this->golf_->board[s];
+  in.board = &b;
+  if (!::espn::golf_scored(b)) {
+    // Before the event: its name and when it starts, else that none is on
+    if (b.event[0] != '\0' && b.start_epoch != 0) {
+      ::espn::golf_upper(title, sizeof(title), b.event, 40);
+      struct tm lt {};
+      const time_t at = (time_t) b.start_epoch;
+      localtime_r(&at, &lt);
+      char raw[24];
+      strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
+      size_t o = 0;
+      for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(sub); i++) {
+        const char ch = (char) toupper((unsigned char) raw[i]);
+        if (ch == ' ' && (o == 0 || sub[o - 1] == ' '))
+          continue;  // %e pads with a space
+        sub[o++] = ch;
+      }
+      sub[o] = '\0';
+      in.msg_title = title;
+      in.msg_sub = sub;
+    } else {
+      in.msg_title = "GOLF";
+      in.msg_sub = "No tournament this week";
+    }
+    return ::espn::golf_draw(c, in, g.ps);
+  }
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == b.league)
+      follow[n++] = this->fav_id_(i);
+  in.follow = follow;
+  in.nfollow = n;
+  const ::espn::GolfScene was = g.ps.scene;
+  const ::espn::GolfScene now = ::espn::golf_draw(c, in, g.ps);
+  if (now != was)
+    ESP_LOGD(TAG, "Golf page: %s", now == ::espn::GolfScene::COUNT ? "message" : ::espn::golf_scene_key(now));
+  return now;
+}
+
+}  // namespace gameday
+}  // namespace esphome

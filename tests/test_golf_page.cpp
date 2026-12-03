@@ -329,6 +329,20 @@ static void test_director() {
   in3.now_ms = 1000 + 16000 + 8100;
   CHECK(golf_draw(c, in3, ps3) == GolfScene::GOLFER);  // alone, its turn again
 
+  // The LPGA and DP World Tour get the leaderboard only: no hole scores
+  for (League l : {League::LPGA, League::EUR}) {
+    GolfBoard other = rsm_board(false, 100);
+    other.league = l;
+    GolfPageState ps4;
+    GolfPageIn in4 = page_in(other, nullptr, 1000);
+    CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+    in4.now_ms = 1000 + 15600;
+    CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+    GolfPageState ps5;
+    GolfPageIn in5 = page_in(other, nullptr, 1000, 1u << (uint8_t) GolfScene::GOLFER);
+    CHECK(golf_draw(c, in5, ps5) == GolfScene::BOARD);
+  }
+
   // The board alone takes turn after turn
   GolfPageState ps4;
   GolfPageIn in4 = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);

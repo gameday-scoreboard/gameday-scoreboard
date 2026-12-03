@@ -23,6 +23,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "golf_settings.h"
 #include "racing_settings.h"
 #include "startup.h"
 #include "teams.h"
@@ -46,7 +47,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver"};
+                                    "f1scenes", "f1moments", "f1driver", "golfscenes"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -553,6 +554,7 @@ enum class SetKind : uint8_t {
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
+  GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
 };
 
 struct TeamRef {
@@ -760,6 +762,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   }
   if (k == "f1moments")
     return on(SetKind::F1_MOMENTS);
+  if (k == "golfscenes") {
+    // "golfer,board": the scene words in any order, at least one
+    op.kind = SetKind::GOLF_SCENES;
+    op.mask = golf_scenes_from(v.c_str());
+    return op.mask != 0;
+  }
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;

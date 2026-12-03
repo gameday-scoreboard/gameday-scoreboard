@@ -37,12 +37,13 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel: a page under Showing with a live track map, the gaps, the closest battle and your driver, all weekend long, and golf leaderboards show between games.
+F1 and golf come to the panel: F1 live all weekend under Showing, golf leaderboards between games, and a Golf page with the race to the flag and your golfer.
 
 ### ✨ New
 
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 - ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
+- ⛳ **Golf** under **Showing**: the top six racing to the flag, the day's movers and your golfer, picked on the **Golf page** card under Customize
 
 ### 🐛 Fixes
 
