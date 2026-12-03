@@ -247,10 +247,12 @@ inline bool px_in_polygon(const float *xs, const float *ys, int n, int x, int y)
   return in;
 }
 
-// True when the painter covers pixel (x, y) with an outline already turned
-// into pixels by outline_px: its inside and its edges, or a stream's 2 px
-// line. A painter turns each outline once and calls this for every pixel.
-inline bool px_in_outline(const float *xs, const float *ys, int n, ShapeKind kind, int x, int y) {
+// True when the painter covers pixel (x, y) with outline s: its inside and
+// its edges, or a stream's 2 px line.
+template <typename ToPx>
+inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int x, int y) {
+  float xs[kMaxOutline], ys[kMaxOutline];
+  const int n = outline_px(h, s, to_px, xs, ys);
   float x_lo = 1e9f, x_hi = -1e9f, y_lo = 1e9f, y_hi = -1e9f;
   for (int i = 0; i < n; i++) {
     x_lo = xs[i] < x_lo ? xs[i] : x_lo;
@@ -259,7 +261,7 @@ inline bool px_in_outline(const float *xs, const float *ys, int n, ShapeKind kin
     y_hi = ys[i] > y_hi ? ys[i] : y_hi;
   }
   if (x < x_lo - 2 || x > x_hi + 2 || y < y_lo - 2 || y > y_hi + 3) return false;
-  if (kind == ShapeKind::STREAM) {
+  if (s.kind == ShapeKind::STREAM) {
     for (int i = 1; i < n; i++) {
       const int ax = iround(xs[i - 1]), ay = iround(ys[i - 1]), bx = iround(xs[i]), by = iround(ys[i]);
       if (px_on_line(ax, ay, bx, by, x, y) || px_on_line(ax, ay + 1, bx, by + 1, x, y)) return true;
@@ -270,14 +272,6 @@ inline bool px_in_outline(const float *xs, const float *ys, int n, ShapeKind kin
   for (int i = 0, j = n - 1; i < n; j = i++)
     if (px_on_line(iround(xs[j]), iround(ys[j]), iround(xs[i]), iround(ys[i]), x, y)) return true;
   return false;
-}
-
-// The same for outline s, turned into pixels by `to_px` first.
-template <typename ToPx>
-inline bool px_in_shape(const ShotHole &h, const PackedShape &s, ToPx to_px, int x, int y) {
-  float xs[kMaxOutline], ys[kMaxOutline];
-  const int n = outline_px(h, s, to_px, xs, ys);
-  return px_in_outline(xs, ys, n, s.kind, x, y);
 }
 
 }  // namespace shot_detail

@@ -12,6 +12,7 @@
 // here: the page draws it with the panel's fonts in the header and footer
 // rows, which are left black. Pure, no ESPHome or LVGL includes, no
 // allocation.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -273,16 +274,35 @@ inline void paint_green_rows(CamCanvas &gbg, const ShotHole &h, const CamArea &a
       }
       gbg.put(x, y, c);
     }
-  if (!real) return;
+  if (!real || y0 >= y1) return;
+  // Only rows [y0, y1) of the canvas, with y counted from y0.
+  const int stride = gbg.stride ? gbg.stride : gbg.w;
+  CamCanvas rows{gbg.px ? gbg.px + y0 * stride : nullptr, gbg.w, y1 - y0, stride};
   auto to_px = [&h](GenPoint q) { return green_to_px(h, q); };
   float xs[shot_detail::kMaxOutline], ys[shot_detail::kMaxOutline];
   for (int r = 0; r < h.packed->ref_count; r++) {
     const PackedShape &s = shot_detail::shape(h, r);
     if (s.kind != ShapeKind::BUNKER) continue;
     const int n = shot_detail::outline_px(h, s, to_px, xs, ys);
-    for (int y = y0; y < y1; y++)
-      for (int x = 0; x < a.w; x++)
-        if (shot_detail::px_in_outline(xs, ys, n, s.kind, x, y)) gbg.put(x, y, kCamSand);
+    if (n < 2) continue;
+    // Inside, by even-odd at each pixel of the outline's box in these rows.
+    float x_lo = 1e9f, x_hi = -1e9f, y_lo = 1e9f, y_hi = -1e9f;
+    for (int i = 0; i < n; i++) {
+      x_lo = xs[i] < x_lo ? xs[i] : x_lo;
+      x_hi = xs[i] > x_hi ? xs[i] : x_hi;
+      y_lo = ys[i] < y_lo ? ys[i] : y_lo;
+      y_hi = ys[i] > y_hi ? ys[i] : y_hi;
+    }
+    const int by0 = std::max(y0, static_cast<int>(std::floor(y_lo))), by1 = std::min(y1 - 1, static_cast<int>(std::ceil(y_hi)));
+    const int bx0 = std::max(0, static_cast<int>(std::floor(x_lo))), bx1 = std::min(a.w - 1, static_cast<int>(std::ceil(x_hi)));
+    for (int y = by0; y <= by1; y++)
+      for (int x = bx0; x <= bx1; x++)
+        if (shot_detail::px_in_polygon(xs, ys, n, x, y)) gbg.put(x, y, kCamSand);
+    // The edges, each walked once (px_on_line walks one from its start for
+    // every pixel it is asked about, which a magnified edge makes long).
+    for (int i = 0, j = n - 1; i < n; j = i++)
+      cam_line(rows, shot_detail::iround(xs[j]), shot_detail::iround(ys[j]) - y0, shot_detail::iround(xs[i]),
+               shot_detail::iround(ys[i]) - y0, kCamSand);
   }
 }
 
