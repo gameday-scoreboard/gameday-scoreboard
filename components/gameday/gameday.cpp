@@ -9590,6 +9590,11 @@ void GamedayComponent::handle_preview_(AsyncWebServerRequest *request, bool stop
     return;
   }
   if (stop) {
+    {
+      // One handed over and not yet taken by the loop doesn't start after this.
+      std::lock_guard<std::mutex> lock(this->preview_mutex_);
+      this->preview_next_.reset();
+    }
     this->defer([this]() { this->preview_stop_("stopped"); });
     request->send(200, "application/json", "{\"ok\":true}");
     return;
@@ -9610,6 +9615,10 @@ void GamedayComponent::handle_preview_(AsyncWebServerRequest *request, bool stop
   bool ok;
   if (length > ::espn::kPreviewMaxBytes) {
     ok = ::espn::gdpv_check(nullptr, length, w, h, info, err, err_size);
+  } else if (this->preview_in_.no_room()) {
+    // No PSRAM block that big right now (preview.h preview_alloc).
+    snprintf(err, err_size, "The panel is short of memory right now. Try again in a minute.");
+    ok = false;
   } else if (this->preview_in_.data() == nullptr || this->preview_in_.size() != length ||
              this->preview_in_.total() != length) {
     // Nothing came, or what is here is left from an upload that broke off.
@@ -9717,6 +9726,10 @@ bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
+  // A preview upload that broke off never gets here (the web server drops
+  // the request), so the next request on this task frees what it left.
+  if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
+    this->preview_in_.reset();
   if (url == StringRef("/gameday/state") && request->method() == HTTP_GET) {
     PsString body = this->current_state_json_();
     // The cached document is rebuilt on changes; the health and Wi-Fi

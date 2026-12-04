@@ -3808,7 +3808,10 @@
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
+  // The Help shape Game Day box's details line, set up with the box below.
+  let ideaRefresh = () => {};
   const renderAll = () => {
+    ideaRefresh();
     renderBoard();
     renderUpNext();
     renderSplash();
@@ -4550,8 +4553,11 @@
     if (S && S.board) d.board = String(S.board);
     return d;
   };
+  // What the line shows is what Send sends.
+  let ideaShown = null;
   const showIdeaDetails = () => {
     const d = ideaDetails();
+    ideaShown = d;
     const parts = [];
     if (d.firmware) parts.push("firmware " + d.firmware);
     if (d.board) parts.push("board " + d.board);
@@ -4583,6 +4589,8 @@
     $("#ideaAboutRow").hidden = !ideaAboutLoaded;
   };
   const closeIdeas = () => $("#ideasModal").classList.remove("open");
+  // The panel's state can arrive after the box opens: the line follows it.
+  ideaRefresh = () => { if ($("#ideasModal").classList.contains("open")) showIdeaDetails(); };
   $("#ideasOpen").onclick = (ev) => {
     ev.preventDefault();
     if (!$("#ideaText").value) $("#ideaText").value = ideaDraft();
@@ -4610,7 +4618,7 @@
     if (about) body.about = about;
     const email = $("#ideaEmail").value.trim();
     if (email) body.email = email;
-    if ($("#ideaDetails").checked) body.details = ideaDetails();
+    if ($("#ideaDetails").checked && ideaShown) body.details = ideaShown;
     const send = $("#ideaSend");
     send.disabled = true;
     msg.textContent = "Sending...";

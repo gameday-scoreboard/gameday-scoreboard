@@ -125,6 +125,22 @@ inline uint16_t preview_frame_at(const GdpvInfo &info, uint32_t ms) {
   return (uint16_t) ((ms / info.frame_ms) % info.frames);
 }
 
+// The block for a body: PSRAM only, and null when there's no room, so a
+// panel short of PSRAM refuses the preview instead of aborting the way
+// psram_alloc() does (internal RAM never has a block this big to fall back
+// on). On the host, the plain heap; tests set preview_alloc_fail to see
+// the refusal.
+inline bool preview_alloc_fail = false;
+inline void *preview_alloc(size_t size) {
+  if (preview_alloc_fail)
+    return nullptr;
+#ifdef ESP_PLATFORM
+  return heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+#else
+  return malloc(size);
+#endif
+}
+
 // A GDPV body as it arrives in pieces, in one PSRAM block. The body starts
 // 3 bytes in, so the pixels after the 13-byte header start on a 16-byte
 // boundary and LVGL can draw each frame in place.
@@ -141,6 +157,7 @@ class PreviewBody {
     this->block_ = nullptr;
     this->total_ = 0;
     this->got_ = 0;
+    this->no_room_ = false;
   }
   // A piece of a body of total bytes at index. Index 0 starts over. Past
   // kPreviewMaxBytes nothing is kept; a piece out of order drops the body.
@@ -150,7 +167,8 @@ class PreviewBody {
       this->total_ = total;
       if (total == 0 || total > kPreviewMaxBytes)
         return;
-      this->block_ = static_cast<uint8_t *>(psram_alloc(total + kPad));
+      this->block_ = static_cast<uint8_t *>(preview_alloc(total + kPad));
+      this->no_room_ = this->block_ == nullptr;
     }
     if (this->block_ == nullptr)
       return;
@@ -166,6 +184,11 @@ class PreviewBody {
   size_t size() const { return this->got_; }
   // What the request said it would send.
   size_t total() const { return this->total_; }
+  // The last body found no PSRAM block big enough.
+  bool no_room() const { return this->no_room_; }
+  // A body started and not finished: an upload that broke off leaves this,
+  // as the web server then never calls handleRequest for it.
+  bool partial() const { return this->block_ != nullptr && this->got_ < this->total_; }
   // Frame i of a checked body.
   const uint8_t *frame(const GdpvInfo &info, uint16_t i) const {
     return this->data() + kGdpvHeaderBytes + info.frame_bytes() * i;
@@ -174,6 +197,7 @@ class PreviewBody {
     std::swap(this->block_, o.block_);
     std::swap(this->total_, o.total_);
     std::swap(this->got_, o.got_);
+    std::swap(this->no_room_, o.no_room_);
   }
 
  protected:
@@ -181,6 +205,7 @@ class PreviewBody {
   uint8_t *block_{nullptr};
   size_t total_{0};
   size_t got_{0};
+  bool no_room_{false};
 };
 
 }  // namespace espn

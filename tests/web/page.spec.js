@@ -4331,3 +4331,28 @@ test("Help shape Game Day keeps the words when the hub doesn't answer, and shows
   await page.locator("#ideasLink a").click();
   await expect(page.locator("#ideaText")).toHaveValue("A countdown to opening day");
 });
+
+test("Help shape Game Day sends what its details line says, when the panel's state comes in after the box opens", async ({ page, request }) => {
+  await reset(request);
+  const posted = await hubOpen(page);
+  // Hold every state read until the box is open.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.goto("/");
+  await page.locator("#ideasLink a").click();
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Sends that it came from the panel's page. Never your Wi-Fi name or where you are.");
+  // Sent now, it's just as the line says: nothing about the panel yet.
+  await page.locator("#ideaText").fill("Bigger clock");
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText(/^Thanks for the idea\./);
+  expect(posted[0].details).toEqual({ app: "device" });
+
+  // The state arrives with the box still open: the line follows it, and so does the next send.
+  release();
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Sends firmware 1.5.4 and board waveshare. Never your Wi-Fi name or where you are.");
+  await page.locator("#ideaText").fill("Bigger score");
+  await page.locator("#ideaSend").click();
+  await expect.poll(() => posted.length).toBe(2);
+  expect(posted[1].details).toEqual({ app: "device", firmware: "1.5.4", board: "waveshare" });
+});

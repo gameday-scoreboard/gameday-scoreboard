@@ -224,9 +224,12 @@ static void test_body() {
   GdpvInfo info;
   char err[96];
   CHECK(gdpv_check(b.data(), b.size(), 64, 64, info, err, sizeof(err)));
-  // Frames start 4-byte aligned for LVGL, and hold their own index.
-  CHECK(((uintptr_t) b.frame(info, 0)) % 4 == 0);
-  CHECK(((uintptr_t) b.frame(info, 1)) % 4 == 0);
+  // Frames start 16-byte aligned (the block is, on this host and in PSRAM,
+  // and the 3-byte pad lines the pixels up), and hold their own index.
+  CHECK(((uintptr_t) (b.data() - 3)) % 16 == 0);
+  CHECK(((uintptr_t) b.frame(info, 0)) % 16 == 0);
+  CHECK(((uintptr_t) b.frame(info, 1)) % 16 == 0);
+  CHECK(!b.partial() && !b.no_room());
   CHECK(b.frame(info, 0)[0] == 0 && b.frame(info, 0)[8191] == 0);
   CHECK(b.frame(info, 1)[0] == 1 && b.frame(info, 1)[8191] == 1);
 
@@ -267,6 +270,28 @@ static void test_body() {
   PreviewBody z;
   z.add(nullptr, 0, 0, 0);
   CHECK(z.data() == nullptr && z.size() == 0);
+
+  // Partway through, it's partial; that's what a broken-off upload leaves.
+  PreviewBody p;
+  p.add(f.data(), 4096, 0, f.size());
+  CHECK(p.partial() && p.data() != nullptr);
+  p.reset();
+  CHECK(!p.partial() && p.data() == nullptr);
+
+  // No PSRAM block that big: nothing kept and no abort, and it says why.
+  // The largest file the layout takes, 245,773 bytes at 128x64.
+  auto most = gdpv(128, 64, 15, 50);
+  PreviewBody n;
+  preview_alloc_fail = true;
+  n.add(most.data(), 4096, 0, most.size());
+  n.add(most.data() + 4096, 4096, 4096, most.size());
+  preview_alloc_fail = false;
+  CHECK(n.data() == nullptr && n.size() == 0 && n.no_room() && !n.partial());
+  CHECK(!gdpv_check(n.data(), n.size(), 128, 64, info, err, sizeof(err)));
+  // The next body with room clears it.
+  n.add(most.data(), most.size(), 0, most.size());
+  CHECK(!n.no_room() && n.size() == most.size());
+  CHECK(gdpv_check(n.data(), n.size(), 128, 64, info, err, sizeof(err)));
 }
 
 int main() {
