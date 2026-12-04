@@ -44,9 +44,17 @@ are a derivative database under the same license.
 | --- | --- | --- |
 | `aronimink_osm.json` | Aronimink | 2026-12-03 |
 | `augusta_osm.json` | Augusta National | 2026-12-02 |
+| `bay_hill_osm.json` | Bay Hill | 2026-12-03 |
+| `east_lake_osm.json` | East Lake | 2026-12-03 |
+| `harbour_town_osm.json` | Harbour Town Golf Links | 2026-12-03 |
+| `muirfield_village_osm.json` | Muirfield Village | 2026-12-03 |
 | `pebble_beach_osm.json` | Pebble Beach Golf Links | 2026-12-03 |
+| `pga_frisco_east_osm.json` | PGA Frisco, Fields Ranch East | 2026-12-03 |
 | `quail_hollow_osm.json` | Quail Hollow Club | 2026-12-03 |
 | `riviera_osm.json` | Riviera Country Club | 2026-12-03 |
 | `royal_birkdale_osm.json` | Royal Birkdale | 2026-12-03 |
 | `shinnecock_hills_osm.json` | Shinnecock Hills | 2026-12-03 |
+| `st_andrews_old_osm.json` | St Andrews, Old Course | 2026-12-03 |
+| `torrey_pines_south_osm.json` | Torrey Pines, South Course | 2026-12-03 |
 | `tpc_sawgrass_osm.json` | TPC Sawgrass, Stadium course | 2026-12-03 |
+| `tpc_southwind_osm.json` | TPC Southwind | 2026-12-03 |

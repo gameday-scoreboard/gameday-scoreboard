@@ -107,8 +107,10 @@ static void check_course(const char *key, int hole, int par, uint32_t espn_id) {
   CHECK(c != nullptr, "%s is packed", key);
   if (!c) return;
   CHECK(c->hole_count == 18, "%s has %d holes", key, c->hole_count);
-  const PackedHole *h = find_hole(*c, hole);
-  CHECK(h != nullptr && h->par == par, "%s hole %d par %d, want %d", key, hole, h ? h->par : -1, par);
+  if (hole != 0) {  // 0: no par known from outside OpenStreetMap yet
+    const PackedHole *h = find_hole(*c, hole);
+    CHECK(h != nullptr && h->par == par, "%s hole %d par %d, want %d", key, hole, h ? h->par : -1, par);
+  }
   // ESPN's course id, read from the courses list of that event's leaderboard.
   CHECK(c->espn_course_id == espn_id, "%s ESPN id %u, want %u", key, (unsigned) c->espn_course_id,
         (unsigned) espn_id);
@@ -124,6 +126,7 @@ struct KnownGap {
   ShapeKind kind;
 };
 static const KnownGap kKnownGaps[] = {
+    {"harbour_town", 3, ShapeKind::TEE},
     {"shinnecock_hills", 13, ShapeKind::TEE},
 };
 
@@ -176,6 +179,14 @@ static void test_other_courses() {
   check_course("pebble_beach", 7, 3, 10);  // the short 7th by the ocean
   check_course("riviera", 6, 3, 4);  // the bunker in the middle of the green
   check_course("quail_hollow", 17, 3, 83);  // the Green Mile's par 3
+  check_course("torrey_pines_south", 3, 3, 13);  // downhill toward the ocean
+  check_course("bay_hill", 17, 3, 18);  // over the water
+  check_course("harbour_town", 14, 3, 22);  // over the water
+  check_course("muirfield_village", 16, 3, 29);
+  check_course("st_andrews_old", 11, 3, 37);  // the High hole (In)
+  check_course("pga_frisco_east", 0, 0, 11362);
+  check_course("tpc_southwind", 11, 3, 32);  // the island green
+  check_course("east_lake", 18, 5, 57);  // the par 5 finish
 }
 
 static bool ellipse_inside(const GenEllipse &e) {
