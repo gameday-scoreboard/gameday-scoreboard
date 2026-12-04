@@ -296,6 +296,16 @@ struct GolfPageState {
 
 // The film for one moment of read b (whose whole field is still in b.all).
 // False for a moment with no film.
+// The playoff winner's id for the moments, or null. ESPN names no winner the
+// read keeps: once the event is final after a playoff, the field's first (ESPN
+// lists it by position) won it. The final's status says "Final", not
+// "Playoff", so the playoff is the one the moments already saw (seen).
+inline const char *golf_playoff_winner(const GolfBoard &b, bool seen) {
+  if (b.state != GolfState::POST || !(b.playoff || seen) || b.all.empty())
+    return nullptr;
+  return b.all[0].id.data();
+}
+
 inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b, uint32_t now_ms, GolfFilmCue &q) {
   using K = ::espn::golf::GolfMomentKind;
   using ::golf::Film;
