@@ -275,7 +275,9 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/crash              the last crash, watchdog or brownout restart and its
 //                                    backtrace, kept in flash (components/crash_report)
 //   POST /gameday/crash?clear=1      empties it
-//   POST /gameday/preview?seconds=N  a GDPV body (preview.h) played over every page for 5 to 60 s
+//   POST /gameday/preview?seconds=N  a GDPV body (preview.h) sent as Content-Type:
+//                                    application/octet-stream (the web server keeps a form
+//                                    body to itself), played over every page for 5 to 60 s
 //                                    (30 when left out), then back; a new one replaces it.
 //                                    400 with "error" when refused (preview.h gdpv_check)
 //   POST /gameday/preview/stop       ends it now

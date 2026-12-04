@@ -128,22 +128,27 @@ inline uint16_t preview_frame_at(const GdpvInfo &info, uint32_t ms) {
 // The block for a body: PSRAM only, and null when there's no room, so a
 // panel short of PSRAM refuses the preview instead of aborting the way
 // psram_alloc() does (internal RAM never has a block this big to fall back
-// on). On the host, the plain heap; tests set preview_alloc_fail to see
-// the refusal.
+// on). It starts on a 16-byte boundary: ESP-IDF's plain heap_caps_malloc
+// gives only 4 (glibc's malloc gives 16, so the host test alone can't
+// tell). psram_free() frees it, on the panel and the host. Tests set
+// preview_alloc_fail to see the refusal.
+constexpr size_t kPreviewAlign = 16;
 inline bool preview_alloc_fail = false;
 inline void *preview_alloc(size_t size) {
   if (preview_alloc_fail)
     return nullptr;
 #ifdef ESP_PLATFORM
-  return heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+  return heap_caps_aligned_alloc(kPreviewAlign, size, MALLOC_CAP_SPIRAM);
 #else
-  return malloc(size);
+  // aligned_alloc wants a whole number of alignments.
+  return aligned_alloc(kPreviewAlign, (size + kPreviewAlign - 1) / kPreviewAlign * kPreviewAlign);
 #endif
 }
 
-// A GDPV body as it arrives in pieces, in one PSRAM block. The body starts
-// 3 bytes in, so the pixels after the 13-byte header start on a 16-byte
-// boundary and LVGL can draw each frame in place.
+// A GDPV body as it arrives in pieces, in one 16-byte aligned PSRAM block
+// (preview_alloc). The body starts 3 bytes in, so the pixels after the
+// 13-byte header start on a 16-byte boundary and LVGL can draw each frame
+// in place.
 class PreviewBody {
  public:
   PreviewBody() = default;
@@ -207,5 +212,19 @@ class PreviewBody {
   size_t got_{0};
   bool no_room_{false};
 };
+
+// Why the body kept for a request of length bytes can't be checked, or
+// null when it is all there. The web server hands a body to handleBody
+// only when its Content-Type is something other than a form, so a request
+// sent as a form (or with none) arrives with nothing kept, and saying it
+// broke off would only invite a retry that fails the same way. A body
+// kept from an earlier request is a different total.
+inline const char *preview_body_missing(const PreviewBody &body, size_t length) {
+  if (body.data() == nullptr || body.total() != length)
+    return "The panel didn't get a preview file.";
+  if (body.size() != length)
+    return "The preview broke off. Try again.";
+  return nullptr;
+}
 
 }  // namespace espn
