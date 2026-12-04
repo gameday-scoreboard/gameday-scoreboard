@@ -117,7 +117,7 @@ With **Moments** on (the switch on the **Golf page** card, on to start with), a 
 - **Back nine**: the leaders turning for home on the last day.
 - **Playoff**: the golfers walking onto the tee, and the winner with the trophy once ESPN names one.
 
-Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. More than one waits its turn. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score.
+Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score.
 
 The panel learns the field from its first read after the page goes up, so it doesn't replay everything already on the board. The hole films need the PGA Tour's hole-by-hole scores; on the LPGA and DP World Tour only the new leader, back nine and playoff films play.
 
