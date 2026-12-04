@@ -154,6 +154,10 @@
           <p class="hint" id="f1Now" hidden></p>
           <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
+        <div id="golfpCtls" hidden>
+          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
+          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -431,6 +435,14 @@
           <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
           <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
+        </div>
+      </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf page</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; both take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
         </div>
       </div>
     </div>
@@ -752,6 +764,7 @@
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
+    golfscenes: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1038,7 +1051,7 @@
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1691,6 +1704,27 @@
     }
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+  };
+  // ---- the golf page (components/gameday/golf_page.h) -----------------
+  // The scenes in the panel's order (golf_settings.h golf_scenes_text).
+  const GOLF_SCENES = ["board", "golfer"];
+  const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(golfPicked());
+      if (on.has(sw.dataset.golfp)) on.delete(sw.dataset.golfp);
+      else on.add(sw.dataset.golfp);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  const renderGolfPage = () => {
+    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    if (!S.golfscenes) return;
+    const picked = golfPicked();
+    document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
@@ -2639,6 +2673,7 @@
     renderWeather();
     renderFlights();
     renderF1();
+    renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -3167,6 +3202,7 @@
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
+      $("#golfpCtls").hidden = v !== "Golf";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },

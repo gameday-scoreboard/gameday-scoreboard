@@ -45,6 +45,7 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "racing_page.h"
+#include "golf_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -584,6 +585,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
+  // What the golf page draws now (golf_page.h), into its canvas: the scene
+  // Director has up, or a message. Main loop only.
+  ::espn::GolfScene golf_page_draw(::espn::GolfCanvas &c);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1260,6 +1264,29 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_f1_job_();
   int f1_session_() const;  // the session followed now (racing.h f1_active), -1 none
   int f1_follow_() const;   // the followed driver's index in the race, -1 none
+  // The golf page (golf_page.h, pages/golf.yaml): the scenes picked in their
+  // own blob, and while the page is up what its frames keep, in PSRAM. Its
+  // boards are the golf card's (golf_), read for the page's tours too while
+  // it is up.
+  struct PrefsGolfPage {
+    uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
+    uint8_t spare[7];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsGolfPage) == 8,
+                "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject golf_page_pref_;
+  void load_golf_page_();
+  void set_golf_scenes_(uint8_t scenes);
+  struct GolfPage {
+    ::espn::GolfPageState ps;
+    PrefsGolfPage prefs{};
+    bool on{false};  // the page is up on a lit screen
+    uint32_t tick_ms{0};
+  };
+  GolfPage &golf_page_{psram_object<GolfPage>()};
+  void golf_page_tick_();             // from loop(): whether the page is up
+  uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
+  int golf_page_slot_() const;        // the tour the page draws, -1 for none read yet
   // Playlists (playlists.h): a name and a mask over the favorites each. Its
   // size is fixed for the same reason as Prefs7's.
   struct Prefs9 {

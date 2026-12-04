@@ -1,0 +1,770 @@
+// Host tests for the golf page (golf_page.h): the scenes setting, the text
+// it paints in the panel's fonts, Director, the race's change between two
+// reads, the climb chart and movers when the read has what they need, your
+// golfer with and without hole scores, and the messages. Boards are built
+// by hand from the RSM Classic's round 4 (the race's change: Hojgaard goes
+// clear at -14, Koivun and Neergaard birdie to -13), and one is parsed from
+// the recorded RSM document; your golfer's holes come from
+// fixtures/golf_competitors.json.
+//
+//   ./build/test_golf_page                 the checks
+//   ./build/test_golf_page --frames DIR    also writes frames as PPM pictures
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "espn_parse.h"
+#include "espn_parse_impl.h"
+#include "golf_page.h"
+#include "golf_settings.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                                            \
+  do {                                                                         \
+    checks++;                                                                  \
+    if (!(cond)) {                                                             \
+      failures++;                                                              \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                   \
+    }                                                                          \
+  } while (0)
+
+#define CHECK_EQ(a, b)                                                         \
+  do {                                                                         \
+    checks++;                                                                  \
+    auto va = (a);                                                             \
+    auto vb = (b);                                                             \
+    if (!(va == vb)) {                                                         \
+      failures++;                                                              \
+      printf("FAIL %s:%d: %s == %s (%g vs %g)\n", __FILE__, __LINE__, #a, #b,  \
+             (double) va, (double) vb);                                        \
+    }                                                                          \
+  } while (0)
+
+static std::string slurp(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+// ---- A canvas to draw into, and pictures of it ------------------------------
+
+struct Pic {
+  int w, h;
+  std::vector<uint16_t> px;
+  Pic(int w, int h) : w(w), h(h), px((size_t) w * h, 0) {}
+  GolfCanvas canvas() { return GolfCanvas{px.data(), w, h, 0}; }
+  uint16_t at(int x, int y) const { return px[(size_t) y * w + x]; }
+  int lit(int x0, int y0, int x1, int y1) const {
+    int n = 0;
+    for (int y = y0; y <= y1; y++)
+      for (int x = x0; x <= x1; x++)
+        n += at(x, y) != 0;
+    return n;
+  }
+  int count_in(uint32_t rgb, int x0, int y0, int x1, int y1) const {
+    const uint16_t v = ::golf::race_565(rgb);
+    int n = 0;
+    for (int y = y0; y <= y1; y++)
+      for (int x = x0; x <= x1; x++)
+        n += at(x, y) == v;
+    return n;
+  }
+  int count(uint32_t rgb) const {
+    const uint16_t v = ::golf::race_565(rgb);
+    int n = 0;
+    for (uint16_t p : px)
+      n += p == v;
+    return n;
+  }
+};
+
+static const char *g_frames = nullptr;
+
+static void save(const Pic &p, const char *name) {
+  if (g_frames == nullptr)
+    return;
+  char path[512];
+  snprintf(path, sizeof(path), "%s/%s.ppm", g_frames, name);
+  FILE *f = fopen(path, "wb");
+  if (f == nullptr)
+    return;
+  fprintf(f, "P6\n%d %d\n255\n", p.w, p.h);
+  for (uint16_t v : p.px) {
+    const unsigned char rgb[3] = {(unsigned char) ((v >> 11) << 3), (unsigned char) (((v >> 5) & 0x3F) << 2),
+                                  (unsigned char) ((v & 0x1F) << 3)};
+    fwrite(rgb, 1, 3, f);
+  }
+  fclose(f);
+}
+
+// ---- Boards ------------------------------------------------------------------
+
+enum : uint32_t {
+  GREYSERMAN = 101,
+  THORBJORNSEN,
+  HOJGAARD,
+  KOIVUN,
+  NEERGAARD,
+  LI,
+  PENGE,
+  VALIMAKI,
+  KOEPKA,
+};
+
+static GolfRow row(uint16_t pos, uint16_t place, bool tied, uint32_t id, const char *last, const char *score,
+                   const char *today, uint8_t thru, bool fav = false) {
+  GolfRow r;
+  r.pos = pos;
+  r.place = place;
+  r.tied = tied;
+  r.id = id;
+  snprintf(r.name, sizeof(r.name), "X. %s", last);
+  snprintf(r.last, sizeof(r.last), "%s", last);
+  snprintf(r.score, sizeof(r.score), "%s", score);
+  snprintf(r.today, sizeof(r.today), "%s", today);
+  r.thru = thru;
+  r.favorite = fav;
+  return r;
+}
+
+static GolfBoard rsm_board(bool after, int64_t epoch) {
+  GolfBoard b;
+  b.valid = true;
+  b.league = League::PGA;
+  b.state = GolfState::IN;
+  b.round_live = true;
+  b.round = 4;
+  b.read_epoch = epoch;
+  snprintf(b.event, sizeof(b.event), "The RSM Classic");
+  b.field = 73;
+  if (!after) {
+    b.rows.push_back(row(1, 1, true, GREYSERMAN, "Greyserman", "-13", "-4", 9));
+    b.rows.push_back(row(2, 1, true, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 8));
+    b.rows.push_back(row(3, 1, true, HOJGAARD, "Hojgaard", "-13", "-5", 5));
+    b.rows.push_back(row(4, 4, true, KOIVUN, "Koivun", "-12", "-2", 6));
+    b.rows.push_back(row(5, 4, true, NEERGAARD, "Neergaard-Petersen", "-12", "-1", 7));
+    b.rows.push_back(row(6, 4, true, LI, "Li", "-12", "-3", 9));
+    b.rows.push_back(row(7, 7, false, PENGE, "Penge", "-11", "-2", 4));
+    b.rows.push_back(row(12, 12, true, VALIMAKI, "Valimaki", "-9", "-1", 6, true));
+  } else {
+    b.rows.push_back(row(1, 1, false, HOJGAARD, "Hojgaard", "-14", "-6", 6));
+    b.rows.push_back(row(2, 2, true, GREYSERMAN, "Greyserman", "-13", "-4", 10));
+    b.rows.push_back(row(3, 2, true, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 9));
+    b.rows.push_back(row(4, 2, true, KOIVUN, "Koivun", "-13", "-3", 7));
+    b.rows.push_back(row(5, 2, true, NEERGAARD, "Neergaard-Petersen", "-13", "-2", 8));
+    b.rows.push_back(row(6, 6, false, LI, "Li", "-12", "-3", 10));
+    b.rows.push_back(row(7, 7, false, PENGE, "Penge", "-11", "-2", 5));
+    b.rows.push_back(row(12, 12, true, VALIMAKI, "Valimaki", "-9", "-1", 7, true));
+  }
+  return b;
+}
+
+// Places after rounds 1 to 3, the place the round started in, and the
+// rounds to par, as the read will give them (the RSM's real numbers for
+// Hojgaard: 17th after round 1, climbing to win)
+static std::vector<GolfExtra> rsm_extra() {
+  std::vector<GolfExtra> v;
+  auto add = [&](uint32_t id, const char *cc, uint8_t a1, uint8_t a2, uint8_t a3, int8_t r1, int8_t r2, int8_t r3) {
+    GolfExtra e;
+    e.id = id;
+    snprintf(e.country, sizeof(e.country), "%s", cc);
+    e.after[0] = a1;
+    e.after[1] = a2;
+    e.after[2] = a3;
+    e.round_start = a3;
+    e.rounds[0] = r1;
+    e.rounds[1] = r2;
+    e.rounds[2] = r3;
+    v.push_back(e);
+  };
+  add(HOJGAARD, "den", 17, 8, 6, -3, -4, -1);
+  add(GREYSERMAN, "usa", 3, 1, 1, -5, -3, -1);
+  add(THORBJORNSEN, "usa", 9, 4, 2, -4, -3, -3);
+  add(KOIVUN, "usa", 22, 11, 4, -2, -4, -4);
+  add(NEERGAARD, "den", 30, 9, 3, -2, -5, -4);
+  add(LI, "chn", 5, 3, 5, -4, -2, -3);
+  add(PENGE, "eng", 2, 2, 7, -5, -3, -1);
+  add(VALIMAKI, "fin", 40, 20, 14, -1, -3, -4);
+  return v;
+}
+
+static const uint32_t kFollow[] = {VALIMAKI, KOEPKA};
+
+// ---- Checks ------------------------------------------------------------------
+
+static void test_scene_words() {
+  CHECK_EQ(golf_scenes_from("board"), (uint8_t) 1);
+  CHECK_EQ(golf_scenes_from("golfer,board"), (uint8_t) 3);
+  CHECK_EQ(golf_scenes_from(""), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from("board,board"), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from("board,"), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from("holecam"), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from(nullptr), (uint8_t) 0);
+  char t[32];
+  golf_scenes_text(3, t, sizeof(t));
+  CHECK(strcmp(t, "board,golfer") == 0);
+  golf_scenes_text(2, t, sizeof(t));
+  CHECK(strcmp(t, "golfer") == 0);
+  CHECK(strcmp(golf_scene_key(GolfScene::BOARD), "board") == 0);
+  CHECK(strcmp(golf_scene_key(GolfScene::COUNT), "") == 0);
+}
+
+static void test_text() {
+  // "A" in Spleen 5x8: rows 0x00 0x60 0x90 0x90 0xF0 0x90 0x90 0x00
+  Pic p(16, 12);
+  GolfCanvas c = p.canvas();
+  golf_text(c, 2, 1, "A", 0xFFFFFF);
+  CHECK(p.at(2, 1) == 0);     // row 0 empty
+  CHECK(p.at(3, 2) != 0);     // .XX.. on row 1
+  CHECK(p.at(4, 2) != 0);
+  CHECK(p.at(2, 2) == 0);
+  CHECK(p.at(2, 5) != 0);     // XXXX. on row 4
+  CHECK(p.at(5, 5) != 0);
+  CHECK(p.at(6, 5) == 0);
+  CHECK_EQ(p.lit(0, 0, 15, 11), 14);
+  CHECK_EQ(golf_text_w("-13"), 15);
+  CHECK_EQ(golf_text_w("RSM", GolfFont::F12), 18);
+  // Right aligned ends at the edge; off the canvas is dropped
+  Pic q(16, 8);
+  GolfCanvas d = q.canvas();
+  golf_text_r(d, 16, 0, "E", 0xFFFFFF);
+  CHECK(q.lit(11, 0, 15, 7) > 0);
+  CHECK_EQ(q.lit(0, 0, 10, 7), 0);
+  golf_text(d, -3, 0, "WW", 0xFFFFFF);  // half off the left edge: no crash
+  char s[8];
+  golf_par_text(s, sizeof(s), -11);
+  CHECK(strcmp(s, "-11") == 0);
+  golf_par_text(s, sizeof(s), 0);
+  CHECK(strcmp(s, "E") == 0);
+  golf_par_text(s, sizeof(s), 4);
+  CHECK(strcmp(s, "+4") == 0);
+  golf_place_text(s, sizeof(s), 3, true);
+  CHECK(strcmp(s, "T3") == 0);
+  golf_place_text(s, sizeof(s), 3, false, GolfGone::CUT);
+  CHECK(strcmp(s, "CUT") == 0);
+  golf_place_text(s, sizeof(s), 0, false);
+  CHECK(strcmp(s, "-") == 0);
+  CHECK_EQ(golf_score_rgb(-1), kGolfRed);
+  CHECK_EQ(golf_score_rgb(0), kGolfWhite);
+  CHECK_EQ(golf_score_rgb(2), kGolfBlue);
+}
+
+static void test_event_head() {
+  GolfBoard b = rsm_board(false, 1);
+  char h[32];
+  espn::detail::golf_event_head(h, sizeof(h), b, 16);
+  CHECK(strcmp(h, "RSM CLASSIC R4") == 0);
+  espn::detail::golf_event_head(h, sizeof(h), b, 8);
+  CHECK(strcmp(h, "RSM R4") == 0);  // cut, and the space before the cut dropped
+  b.state = GolfState::POST;
+  espn::detail::golf_event_head(h, sizeof(h), b, 25);
+  CHECK(strcmp(h, "RSM CLASSIC FINAL") == 0);
+  snprintf(b.event, sizeof(b.event), "Theodore Open");
+  espn::detail::golf_event_head(h, sizeof(h), b, 25);
+  CHECK(strcmp(h, "THEODORE OPEN FINAL") == 0);  // "The" only as its own word
+}
+
+static GolfPageIn page_in(const GolfBoard &b, const std::vector<GolfExtra> *extra, uint32_t now_ms,
+                          uint8_t scenes = kGolfAllScenes) {
+  GolfPageIn in;
+  in.board = &b;
+  if (extra != nullptr) {
+    in.extra = extra->data();
+    in.nextra = (uint8_t) extra->size();
+  }
+  in.follow = kFollow;
+  in.nfollow = 2;
+  in.scenes = scenes;
+  in.now_ms = now_ms;
+  return in;
+}
+
+static void test_director() {
+  GolfBoard b = rsm_board(false, 100);
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  // Both scenes: the board first, a short loop with no climb data
+  GolfPageIn in = page_in(b, nullptr, 1000);
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  CHECK(!ps.playing);  // the first read has nothing to compare with
+  in.now_ms = 1000 + 15400;
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  in.now_ms = 1000 + 15600;  // 15.5 s: race 8.5 and movers 7
+  CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+  in.now_ms = 1000 + 15600 + 7900;
+  CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+  in.now_ms = 1000 + 15600 + 8100;
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+
+  // With the climb chart's data the board's loop is the full 23 s
+  std::vector<GolfExtra> ex = rsm_extra();
+  GolfPageState ps2;
+  GolfPageIn in2 = page_in(b, &ex, 5000);
+  CHECK(golf_draw(c, in2, ps2) == GolfScene::BOARD);
+  in2.now_ms = 5000 + 22900;
+  CHECK(golf_draw(c, in2, ps2) == GolfScene::BOARD);
+  in2.now_ms = 5000 + 23100;
+  CHECK(golf_draw(c, in2, ps2) == GolfScene::GOLFER);
+
+  // Your golfer alone with nobody followed on the board: the board instead
+  GolfBoard nofav = rsm_board(false, 100);
+  nofav.rows.pop_back();
+  GolfPageState ps3;
+  GolfPageIn in3 = page_in(nofav, nullptr, 1000, 1u << (uint8_t) GolfScene::GOLFER);
+  CHECK(golf_draw(c, in3, ps3) == GolfScene::BOARD);
+  // ... and once the golfer is back on the board, at the end of the turn
+  in3.board = &b;
+  in3.now_ms = 1000 + 16000;
+  CHECK(golf_draw(c, in3, ps3) == GolfScene::GOLFER);
+  in3.now_ms = 1000 + 16000 + 8100;
+  CHECK(golf_draw(c, in3, ps3) == GolfScene::GOLFER);  // alone, its turn again
+
+  // The LPGA and DP World Tour get the leaderboard only: no hole scores
+  for (League l : {League::LPGA, League::EUR}) {
+    GolfBoard other = rsm_board(false, 100);
+    other.league = l;
+    GolfPageState ps4;
+    GolfPageIn in4 = page_in(other, nullptr, 1000);
+    CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+    in4.now_ms = 1000 + 15600;
+    CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+    GolfPageState ps5;
+    GolfPageIn in5 = page_in(other, nullptr, 1000, 1u << (uint8_t) GolfScene::GOLFER);
+    CHECK(golf_draw(c, in5, ps5) == GolfScene::BOARD);
+  }
+
+  // The board alone takes turn after turn
+  GolfPageState ps4;
+  GolfPageIn in4 = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+  in4.now_ms = 1000 + 15600;
+  CHECK(golf_draw(c, in4, ps4) == GolfScene::BOARD);
+  CHECK_EQ(ps4.since_ms, (uint32_t) (1000 + 15600));
+
+  // No board scored yet: nothing to show
+  GolfBoard empty;
+  empty.valid = true;
+  GolfPageState ps5;
+  GolfPageIn in5 = page_in(empty, nullptr, 1000);
+  CHECK(golf_draw(c, in5, ps5) == GolfScene::COUNT);
+  CHECK(p.lit(0, 0, 127, 63) > 0);  // says so
+}
+
+static void test_race_change() {
+  GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  golf_draw(c, in, ps);
+  CHECK_EQ((int) ps.nnow, 8);
+  CHECK(!ps.change);
+  // A new read mid-turn waits for the next turn of the board
+  in.board = &after;
+  in.now_ms = 3000;
+  golf_draw(c, in, ps);
+  CHECK(ps.change);
+  CHECK(!ps.playing);
+  CHECK_EQ((int) ps.nbefore, 8);
+  CHECK_EQ(ps.now[0].id, (uint32_t) HOJGAARD);
+  in.now_ms = 1000 + 15600;  // the next turn plays it
+  golf_draw(c, in, ps);
+  CHECK(ps.playing);
+  CHECK(!ps.change);
+  // The same read again changes nothing
+  in.now_ms = 1000 + 15700;
+  golf_draw(c, in, ps);
+  CHECK(!ps.change);
+
+  // During the change: the movers flash gold every other sixth of a second.
+  // At 4.1 s (int(4.1 * 6) = 24, even) Koivun's name is gold.
+  const uint32_t turn = ps.since_ms;
+  in.now_ms = turn + 4100;
+  golf_draw(c, in, ps);
+  save(p, "race_change_4100_128");
+  CHECK(p.count(kGolfGold) > 0);
+  // The header cheers: BIRDIES! in red or gold at the right
+  CHECK(p.lit(88, 0, 127, 7) > 0);
+  // Before the change the leaders' balls are level at the cup; after it
+  // Hojgaard's alone is there, the rest a stroke (7 px) back.
+  in.now_ms = turn + 3000;
+  golf_draw(c, in, ps);
+  save(p, "race_before_128");
+  // lanes 1 and 2 (y 18, 27; the top lane's ball is under the pin), ball
+  // rows y+3 and y+4, ball at x 104..105
+  CHECK(p.at(104, 18 + 3) == ::golf::race_565(::golf::kRaceBall));
+  CHECK(p.at(104, 27 + 3) == ::golf::race_565(::golf::kRaceBall));
+  in.now_ms = turn + 8000;
+  golf_draw(c, in, ps);
+  save(p, "race_after_128");
+  CHECK(p.count_in(kGolfGold, 0, 9, 15, 16) > 0);  // Hojgaard's 1 in gold
+  CHECK_EQ(p.count_in(kGolfGold, 0, 18, 15, 63), 0);  // nobody else's place
+  CHECK(p.at(97, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // the rest one stroke back
+  CHECK(p.at(104, 18 + 3) != ::golf::race_565(::golf::kRaceBall));
+  // No flag data: every flag is the grey box
+  CHECK(p.at(17, 9 + 1) == ::golf::race_565(0x464646));
+  // Valimaki is followed but 12th: not in the race's six lanes
+  CHECK_EQ(p.count(kGolferColours[0]), 0);
+
+  // On a single panel: three letters, flag at the left edge, no place column
+  Pic s(64, 64);
+  GolfCanvas sc = s.canvas();
+  in.now_ms = turn + 8000;
+  golf_draw(sc, in, ps);
+  save(s, "race_after_64");
+  CHECK(s.at(0, 9 + 1) == ::golf::race_565(0x464646));
+  CHECK(s.at(39, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
+  CHECK(s.lit(1, 0, 30, 7) > 0);  // "PGA R4"
+}
+
+static void test_flags_and_climb() {
+  GolfBoard b = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(b, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  CHECK(espn::detail::golf_climb_ready(in, ps) == false);  // nothing taken yet
+  golf_draw(c, in, ps);
+  CHECK(espn::detail::golf_climb_ready(in, ps));
+  // A known country draws its flag: Denmark's red for Hojgaard in lane 0
+  in.now_ms = 1000 + 2000;
+  golf_draw(c, in, ps);
+  save(p, "race_flags_128");
+  CHECK(p.at(17, 9 + 1) != ::golf::race_565(0x464646));
+  // How they got here, 1 + 8.5 + 7 s in: every line drawn, labels on
+  in.now_ms = 1000 + 8500 + 7000;
+  golf_draw(c, in, ps);
+  save(p, "climb_128");
+  CHECK(p.lit(80, 9, 127, 63) > 0);  // names and climbs
+  // Hojgaard climbed 16 places since round 1: "+16" in green at the right
+  CHECK(p.count(kGolfUp) > 0);
+  // Round 3 isn't the fourth round: no climb, the movers follow the race
+  GolfBoard r3 = rsm_board(true, 500);
+  r3.round = 3;
+  GolfPageState ps3;
+  GolfPageIn in3 = page_in(r3, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  golf_draw(c, in3, ps3);
+  CHECK(!espn::detail::golf_climb_ready(in3, ps3));
+  // A top-five golfer without places after each round: no climb either
+  std::vector<GolfExtra> part = ex;
+  part[0].after[1] = 0;
+  GolfPageState ps4;
+  GolfPageIn in4 = page_in(b, &part, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  golf_draw(c, in4, ps4);
+  CHECK(!espn::detail::golf_climb_ready(in4, ps4));
+
+  Pic s(64, 64);
+  GolfCanvas sc = s.canvas();
+  in.now_ms = 1000 + 8500 + 7000;
+  golf_draw(sc, in, ps);
+  save(s, "climb_64");
+  CHECK(s.lit(1, 0, 30, 7) > 0);  // "CLIMB"
+}
+
+static void test_movers() {
+  GolfBoard b = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(b, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  golf_draw(c, in, ps);
+  // Places moved since the round started: Hojgaard 6th to 1st, Li 5th to 6th
+  CHECK_EQ(espn::detail::golf_moved(in, ps.now[0]), 5);
+  CHECK_EQ(espn::detail::golf_moved(in, ps.now[5]), -1);
+  // Without a place for the round's start, the place after the round before
+  std::vector<GolfExtra> ex2 = ex;
+  ex2[0].round_start = 0;
+  GolfPageIn in2 = in;
+  in2.extra = ex2.data();
+  CHECK_EQ(espn::detail::golf_moved(in2, ps.now[0]), 5);
+  // Without either: no move shown
+  ex2[0].after[2] = 0;
+  CHECK_EQ(espn::detail::golf_moved(in2, ps.now[0]), 0);
+  const GolfPageIn bare = page_in(b, nullptr, 1);
+  CHECK_EQ(espn::detail::golf_moved(bare, ps.now[0]), 0);
+  // The movers, after the race and the climb: rows slid in, the leader's
+  // gold bar, the ticker under a rule
+  in.now_ms = 1000 + 16000 + 2000;
+  golf_draw(c, in, ps);
+  save(p, "movers_128");
+  CHECK(p.count(::golf::kLeaderBar) > 0);
+  CHECK(p.at(0, 64 - 9) == ::golf::race_565(kGolfRule));
+  CHECK(p.lit(0, 56, 127, 63) > 0);  // the ticker's words
+  CHECK(p.count(kGolfUp) > 0);       // Hojgaard's arrow and his 5
+  // Without the round places the movers still draw, with dashes
+  GolfPageState ps2;
+  GolfPageIn in3 = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  golf_draw(c, in3, ps2);
+  in3.now_ms = 1000 + 8500 + 2000;
+  golf_draw(c, in3, ps2);
+  save(p, "movers_noplaces_128");
+  CHECK_EQ(p.count(::golf::kMoverUp), 0);
+  CHECK(p.count(::golf::kMoverSame) > 0);
+  Pic s(64, 64);
+  GolfCanvas sc = s.canvas();
+  golf_draw(sc, in, ps);
+  save(s, "movers_64");
+  CHECK(s.lit(0, 56, 63, 63) > 0);
+}
+
+// Your golfer: Penge's round 4 at the RSM from the recorded competitors,
+// on the Seaside Course's pars, through 18.
+static void test_golfer() {
+  const std::string doc = slurp("fixtures/golf_competitors.json");
+  CHECK(!doc.empty());
+  JsonDocument d;
+  CHECK(!deserializeJson(d, doc, DeserializationOption::NestingLimit(20)));
+  ::golf::GolfCompetitor penge{};
+  bool found = false;
+  JsonArrayConst field = d["events"][0]["competitions"][0]["competitors"].as<JsonArrayConst>();
+  for (JsonObjectConst comp : field) {
+    const char *id = comp["id"] | "";
+    if (strcmp(id, "4585549") == 0)
+      found = ::espn::golf::parse_golf_competitor(comp, penge);
+  }
+  CHECK(found);
+  // The Seaside Course's pars, as test_golf_scorecard.cpp has them
+  const ::golf::CoursePars pars = {4, 4, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 4, 4, 5, 4, 3, 4};
+  ::golf::CardRound card = ::golf::card_round(penge, pars);
+  CHECK(card.round >= 1);
+  CHECK(card.pars_fit);
+
+  GolfBoard b = rsm_board(true, 400);
+  b.rows.push_back(row(13, 1, true, PENGE + 1000, "Penge", "-16", "-3", 18, true));
+  const uint32_t follow[] = {PENGE + 1000};
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::GOLFER);
+  in.follow = follow;
+  in.nfollow = 1;
+  in.card = &card;
+  in.card_strokes = penge.strokes[card.round - 1].data();
+  in.card_id = PENGE + 1000;
+  CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+  in.now_ms = 1000 + 3000;  // every played cell lit
+  golf_draw(c, in, ps);
+  save(p, "golfer_card_128");
+  CHECK(p.count(kGolferColours[0]) > 0);  // the name in his colour
+  CHECK(p.lit(0, 29, 127, 60) > 0);       // the cells
+  CHECK(p.count(kGolfNumber) > 0);        // the hole numbers
+  CHECK(p.count(0xC81414) > 0);           // a birdie's red cell
+  Pic s(64, 64);
+  GolfCanvas sc = s.canvas();
+  golf_draw(sc, in, ps);
+  save(s, "golfer_card_64");
+  CHECK(s.count(kGolferColours[0]) > 0);
+
+  // Without hole scores: the four rounds, R4 from the board's today
+  GolfPageState ps2;
+  GolfPageIn in2 = in;
+  in2.card = nullptr;
+  in2.card_strokes = nullptr;
+  golf_draw(c, in2, ps2);
+  save(p, "golfer_rounds_128");
+  const ::golf::CardRect r4 = ::golf::card_round_box(128, 4);
+  CHECK(p.lit(r4.x + 1, r4.y + 1, r4.x + r4.w - 2, r4.y + r4.h - 2) > 0);  // "R4 -3"
+  CHECK(p.count(kGolfRed) > 0);
+  CHECK(p.count(::golf::kCardDot) > 0);  // the boxes' frames
+  // A card for somebody else is not your golfer's
+  GolfPageState ps3;
+  GolfPageIn in3 = in;
+  in3.card_id = 1;
+  golf_draw(c, in3, ps3);
+  CHECK_EQ(p.count(kGolfNumber), 0);
+}
+
+static void test_message() {
+  GolfBoard b = rsm_board(false, 1);
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(b, nullptr, 1000);
+  in.msg_title = "HERO WORLD CHALLENGE";
+  in.msg_sub = "STARTS THU 11:00 AM";
+  CHECK(golf_draw(c, in, ps) == GolfScene::COUNT);
+  save(p, "message_128");
+  CHECK(p.lit(0, 0, 127, 63) > 0);
+  // A message wipes the frame before it: no lanes left
+  CHECK_EQ(p.count(::golf::kRaceFairway), 0);
+  GolfPageIn none;
+  none.now_ms = 5;
+  CHECK(golf_draw(c, none, ps) == GolfScene::COUNT);
+}
+
+// The recorded RSM document, round 4 done: parsed by the golf read, drawn
+// by the page with no extra data (what the read gives today).
+static void test_recorded() {
+  const std::string doc = slurp("fixtures/scoreboard_pga_20261123_r4_done.json");
+  CHECK(!doc.empty());
+  GolfBoard b;
+  std::string in_doc = doc;
+  CHECK(parse_golf(in_doc, League::PGA, nullptr, 0, b));
+  b.read_epoch = 1;
+  GolfPageState ps;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(b, nullptr, 1000, kGolfAllScenes);
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  CHECK(ps.nnow >= 6);
+  in.now_ms = 1000 + 3000;
+  golf_draw(c, in, ps);
+  save(p, "recorded_race_128");
+  CHECK(p.lit(0, 0, 127, 7) > 0);
+  in.now_ms = 1000 + 8500 + 3000;
+  golf_draw(c, in, ps);
+  save(p, "recorded_movers_128");
+  Pic s(64, 64);
+  GolfCanvas sc = s.canvas();
+  in.now_ms = 1000 + 3000 + 15500;
+  golf_draw(sc, in, ps);
+  save(s, "recorded_race_64");
+}
+
+static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
+  for (const GolfRow &r : b.rows)
+    if (r.id == id)
+      return &r;
+  return nullptr;
+}
+
+static const GolfExtra *extra_id(const GolfPageIn &in, uint32_t id) {
+  for (uint8_t i = 0; i < in.nextra; i++)
+    if (in.extra[i].id == id)
+      return &in.extra[i];
+  return nullptr;
+}
+
+// What the golf read keeps past each row and golf_page_feed() hands the
+// page: country, rounds, places after each round (among the whole field)
+// and your golfer's holes. Expected values worked out from the fixtures
+// with a separate script: a place is 1 + the golfers with a lower total
+// through that round, among those who finished it.
+static void test_read_extras() {
+  // Round 3 suspended before the leaders teed off, 147 golfers with flags
+  // and holes. Followed: Ben James, then Steven Fisk.
+  {
+    std::string doc = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+    CHECK(!doc.empty());
+    GolfBoard b;
+    const uint32_t favs[] = {5077389, 4426182};
+    CHECK(parse_golf(doc, League::PGA, favs, 2, b));
+    CHECK_EQ(b.round, 3);
+    const GolfRow *penge = row_id(b, 4585549), *thor = row_id(b, 4425904), *li = row_id(b, 9221);
+    const GolfRow *james = row_id(b, 5077389), *fisk = row_id(b, 4426182);
+    CHECK(penge && thor && li && james && fisk);
+    if (!(penge && thor && li && james && fisk))
+      return;
+    CHECK(strcmp(penge->scores.country.data(), "eng") == 0);
+    CHECK(strcmp(li->scores.country.data(), "chn") == 0);
+    CHECK_EQ(penge->after[0], 17);
+    CHECK_EQ(penge->after[1], 1);
+    CHECK_EQ(penge->after[2], 0);  // round 3 not played
+    CHECK_EQ(thor->after[0], 4);
+    CHECK_EQ(thor->after[1], 1);
+    CHECK_EQ(li->after[0], 17);
+    CHECK_EQ(li->after[1], 4);
+    CHECK_EQ(fisk->after[0], 128);
+    CHECK_EQ(fisk->after[1], 50);
+    CHECK_EQ(james->after[0], 17);
+    CHECK_EQ(james->after[1], 50);
+    CHECK_EQ(penge->scores.round_to_par[0], -4);
+    CHECK_EQ(penge->scores.round_to_par[1], -5);
+    CHECK_EQ(penge->scores.round_to_par[2], ::espn::golf::kNotPlayed);
+    GolfPageIn in;
+    in.board = &b;
+    in.follow = favs;
+    in.nfollow = 2;
+    GolfExtra extra[kGolfRowsMax];
+    ::golf::CardRound card;
+    golf_page_feed(in, extra, card);
+    CHECK_EQ(in.nextra, b.rows.size());
+    const GolfExtra *ep = extra_id(in, 4585549);
+    CHECK(ep != nullptr && strcmp(ep->country, "eng") == 0 && ep->after[1] == 1 && ep->rounds[1] == -5);
+    CHECK(ep != nullptr && ep->rounds[2] == ::golf::kNotPlayed);
+    // Your golfer is the first followed one on the board: James, whose
+    // latest round with holes is round 2 (4, 5, 3, 4 ... from the 1st).
+    CHECK(in.card == &card);
+    CHECK_EQ(in.card_id, 5077389u);
+    CHECK_EQ(card.round, 2);
+    CHECK_EQ(card.thru, 18);
+    CHECK(card.today_known && card.today == 2);
+    CHECK(in.card_strokes != nullptr && in.card_strokes[0] == 4 && in.card_strokes[1] == 5 &&
+          in.card_strokes[2] == 3 && in.card_strokes[17] == 4);
+    CHECK(card.cls[0] == ::golf::HoleClass::kNoPar);  // no course pars yet: plain cells
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.now_ms = 1000;
+    in.scenes = kGolfAllScenes;
+    golf_draw(c, in, ps);
+    in.now_ms = 1000 + 3000;
+    golf_draw(c, in, ps);
+    save(p, "read_race_flags_128");
+  }
+  // The RSM final's round 4 (no flags or holes in this cut of it): places
+  // after rounds 1 to 3, so the climb chart has what it needs.
+  {
+    std::string doc = slurp("fixtures/scoreboard_pga_20261123_r4_done.json");
+    GolfBoard b;
+    CHECK(parse_golf(doc, League::PGA, nullptr, 0, b));
+    b.read_epoch = 1;
+    const GolfRow *li = row_id(b, 9221), *penge = row_id(b, 4585549), *grey = row_id(b, 11101);
+    CHECK(li && penge && grey);
+    if (!(li && penge && grey))
+      return;
+    CHECK(li->after[0] == 17 && li->after[1] == 4 && li->after[2] == 4);
+    CHECK(penge->after[0] == 17 && penge->after[1] == 1 && penge->after[2] == 4);
+    CHECK(grey->after[0] == 2 && grey->after[1] == 10 && grey->after[2] == 3);
+    CHECK(li->scores.country[0] == '\0');
+    GolfPageIn in;
+    in.board = &b;
+    in.follow = kFollow;
+    in.nfollow = 2;
+    in.scenes = kGolfAllScenes;
+    GolfExtra extra[kGolfRowsMax];
+    ::golf::CardRound card;
+    golf_page_feed(in, extra, card);
+    CHECK(in.card == nullptr);  // no holes in the document
+    GolfPageState ps;
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    in.now_ms = 1000;
+    golf_draw(c, in, ps);
+    CHECK(espn::detail::golf_climb_ready(in, ps));
+    in.now_ms = 1000 + 8500 + 7000;
+    golf_draw(c, in, ps);
+    save(p, "read_climb_128");
+    CHECK(p.lit(80, 9, 127, 63) > 0);
+  }
+}
+
+int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--frames") == 0)
+    g_frames = argv[2];
+  test_scene_words();
+  test_text();
+  test_event_head();
+  test_director();
+  test_race_change();
+  test_flags_and_climb();
+  test_movers();
+  test_golfer();
+  test_message();
+  test_recorded();
+  test_read_extras();
+  printf("golf page: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

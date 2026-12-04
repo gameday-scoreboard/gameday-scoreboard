@@ -638,7 +638,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -3507,7 +3507,7 @@ test("the board names the page the panel shows instead of its game message", asy
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
   const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
-    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"]];
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(view).toHaveText(words);
@@ -4236,6 +4236,44 @@ test("flights: the credit line and its links are always on the card", async ({ p
 });
 
 // ---- the F1 page (components/gameday/racing.h) ----------------------------
+test("golf page: no card on firmware without the golf page", async ({ page, request }) => {
+  await reset(request, { golfscenes: null, golfpage: null });
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#golfpCard")).toBeHidden();
+});
+
+test("golf page: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
+  await reset(request, { golfscenes: "golfer" });
+  await page.goto("/");
+  await tab(page, "customize");
+  const card = page.locator("#golfpCard");
+  await expect(card).toBeVisible();
+  const sw = (name) => card.getByRole("switch", { name, exact: true });
+  await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Your golfer")).toHaveAttribute("aria-checked", "true");
+  // Leaderboard on: posted first, as the panel orders them
+  await sw("Leaderboard").click();
+  await expectSet(request, { golfscenes: "board,golfer" });
+  await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "true");
+  await sw("Your golfer").click();
+  await expectSet(request, { golfscenes: "board" });
+  await sw("Leaderboard").click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
+  expect((await deviceState(request)).golfscenes).toBe("board");
+});
+
+test("golf page: picked under Showing, its settings are a tap away", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Golf");
+  await expect(page.locator("#golfpCtls")).toBeVisible();
+  expect((await deviceState(request)).golfpage.on).toBe(true);
+  await page.locator("#golfpGo").click();
+  await expect(page.locator("#golfpCard")).toBeVisible();
+});
+
 // f1 as the firmware sends it, with what a test changes.
 const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, fails: 0, scene: "", drivers: [] }, o);
 

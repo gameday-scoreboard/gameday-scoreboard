@@ -70,7 +70,7 @@ struct HoleColours {
 
 // From the mockup's gfx.py, indexed by HoleClass.
 constexpr uint32_t kCardWhite = 0xE1E1E1;  // (225, 225, 225)
-constexpr HoleColours kHoleColours[kHoleClasses] = {
+inline constexpr HoleColours kHoleColours[kHoleClasses] = {
     {0x000000, 0x000000, false},     // not played: the draw code's dot instead
     {0x000000, kCardWhite, false},   // no par
     {0xFFBE00, 0x000000, true},      // ace (255, 190, 0)
@@ -100,7 +100,7 @@ struct CardGeom {
 // 128 wide: the name in the 12 px font, cells 13 x 11 with the hole number
 // over each. Narrower gets the 64 layout: cells 6 x 10, no hole numbers,
 // today and the next hole under the card.
-constexpr CardGeom kCardGeom[2] = {
+inline constexpr CardGeom kCardGeom[2] = {
     {1, 14, 13, 11, {29, 50}, {21, 42}, 0, 12, -1, -1},  // 128 x 64
     {1, 7, 6, 10, {20, 32}, {-1, -1}, 0, 9, 46, 55},     // 64 x 64
 };

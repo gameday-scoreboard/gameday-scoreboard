@@ -1,0 +1,108 @@
+# Golf: the tournament as a page under "Showing" after F1. The component
+# reads the tour's leaderboard (the golf card's read, components/gameday/
+# golf.h) for the page's tours while it is up on a lit screen, every few
+# minutes while a round is played. What each frame holds is components/
+# gameday/golf_page.h's: the scenes the owner picked (the leaderboard made
+# big: the race, how they got here, movers today; your golfer's scorecard),
+# taken in turn by Director, or what's on before the tournament starts.
+#
+# A frame is one canvas, text and all: golf_page.h paints the words in the
+# panel's Spleen fonts too. The canvas is allocated two panels wide; a
+# single panel draws its left half.
+#
+# Picked under Showing, Golf stays up through restarts and power cuts
+# (gd_golfp_pinned) until somebody picks something else there, as F1 does.
+# The screens that tell the owner something (Wi-Fi, a banner, the night
+# schedule) are on LVGL's top layer and show over it.
+
+globals:
+  # Showing is on Golf because somebody picked it there, so it comes back
+  # after a restart
+  - id: gd_golfp_pinned
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+
+esphome:
+  on_boot:
+    # After the page manager has published its default page (Scoreboard)
+    - priority: -200.0
+      then:
+        - lambda: |-
+            id(page_manager).add_on_state_callback([](size_t index) {
+              const char *page = id(page_manager).option_at(index);
+              const bool golf = page != nullptr && strcmp(page, "Golf") == 0;
+              if (::espn::golf_page_flags().own_change) {
+                ::espn::golf_page_flags().own_change = false;
+                return;
+              }
+              if (golf != id(gd_golfp_pinned)) {
+                id(gd_golfp_pinned) = golf;
+                id(gd_golfp_pin_sync).execute();
+                ESP_LOGI("golf", golf ? "Golf picked under Showing"
+                                      : "Golf no longer picked under Showing");
+              }
+            });
+            if (id(gd_golfp_pinned)) {
+              ESP_LOGI("golf", "Back on Golf after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_golfp_page");
+            }
+
+script:
+  # Into flash at once, as gd_f1_pin_sync does for F1.
+  - id: gd_golfp_pin_sync
+    mode: restart
+    then:
+      - delay: 1100ms
+      - lambda: 'id(gameday_ctl).sync_soon();'
+  - id: gd_golfp_draw
+    mode: single
+    then:
+      - lambda: |-
+          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          lv_obj_t *cv = id(gd_golfp_canvas);
+          lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
+          if (buf == nullptr || buf->data == nullptr)
+            return;
+          ::espn::GolfCanvas c;
+          c.px = (uint16_t *) buf->data;
+          c.stride = (int) (buf->header.stride / 2);
+          c.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
+          c.h = 64;
+          id(gameday_ctl).golf_page_draw(c);
+          lv_obj_invalidate(cv);
+
+interval:
+  # Ten frames a second while the page is up: the balls roll, the lines
+  # climb, the ticker slides and Director takes its turns.
+  - interval: 100ms
+    then:
+      - lambda: |-
+          // current_option() is empty, with a null c_str(), before the first page
+          const auto cur = id(page_manager).current_option();
+          if (!cur.empty() && strcmp(cur.c_str(), "Golf") == 0)
+            id(gd_golfp_draw).execute();
+
+lvgl:
+  pages:
+    - id: gd_golfp_page
+      bg_color: 0x000000
+      scrollbar_mode: "OFF"
+      on_load:
+        then:
+          - script.execute: gd_golfp_draw
+      widgets:
+        # The pixels: two panels wide, a single panel uses its left half
+        - canvas:
+            id: gd_golfp_canvas
+            x: 0
+            y: 0
+            width: 128
+            height: 64
+
+lvgl_page_manager:
+  pages:
+    - page: gd_golfp_page
+      friendly_name: "Golf"
+      order: 51

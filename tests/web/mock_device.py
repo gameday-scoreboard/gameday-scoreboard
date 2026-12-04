@@ -106,6 +106,8 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 # The F1 page's scenes in the panel's order (racing_settings.h), and the
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
+# golf_settings.h kGolfSceneKeys, in the panel's order
+GOLF_SCENES = ("board", "golfer")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 MESSAGE_H = (REPO / "components/gameday/message.h").read_text(encoding="utf-8")
@@ -247,6 +249,10 @@ INITIAL = {
     "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "fails": 0, "scene": "",
            "drivers": []},
+    # The golf page (golf_page.h): the scenes picked in the panel's order, and
+    # golfpage, what the page is doing: rebuilt by state_doc().
+    "golfscenes": "board,golfer",
+    "golfpage": {"on": False, "scene": ""},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
@@ -288,7 +294,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "5", "value": "5",
      "min_value": "1", "max_value": "10", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -631,6 +637,11 @@ def state_doc():
         if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
             f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
                       scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
+    gp = STATE.get("golfpage")
+    if gp is not None:
+        light = next(e for e in ENTITIES if e["domain"] == "light")
+        gp["on"] = entity("Select Page")["value"] == "Golf" and light["state"] == "ON"
+        gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
     return STATE
 
 
@@ -1216,6 +1227,11 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in F1_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
+        elif k == "golfscenes":
+            # golf_settings.h golf_scenes_from, as f1scenes
+            words = v.split(",")
+            if v and all(w in GOLF_SCENES for w in words) and len(set(words)) == len(words):
+                STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
         elif k == "f1driver":
