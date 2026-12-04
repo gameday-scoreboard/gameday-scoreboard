@@ -744,6 +744,7 @@
     fxlists: (v) => fxFromText(v),
     fxlist: Number,
     sport: (v) => (v === "none" ? "" : v),
+    tourney: (v) => (v === "none" ? "" : v),
     remote1: String, remote2: String, remote3: String, remote4: String,
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
@@ -877,11 +878,14 @@
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
-  const setGD = (params) => {
+  // also: settings the panel changes by itself for this post, held the same
+  // way but not posted.
+  const setGD = (params, also) => {
     const mine = {};
-    for (const k of Object.keys(params)) {
+    const hold = Object.assign({}, also, params);
+    for (const k of Object.keys(hold)) {
       if (!stateForm[k]) continue;
-      mine[k] = held[k] = { v: stateForm[k](String(params[k])), ack: 0 };
+      mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
@@ -1233,8 +1237,12 @@
       const heldV = S.held && !S.live_only && S.remote && S.remote[S.held - 1] ? S.remote[S.held - 1].v : "";
       const held = heldV.startsWith("team:") ? teamByKey(heldV.slice(5)) : null;
       const sportList = !held && playing && (playing.lg || []).length ? playing : null;
+      const tourney = !held && playingTourney();
       $("#favName").textContent = held && !S.locked
         ? "Showing the " + held[3] + " from remote button " + S.held + ", until you pick a mode, a playlist or another button"
+        : tourney
+        ? "Playing " + tourney.n + (tourneyWhat[tourney.k] ? ": " + tourneyWhat[tourney.k] : "") +
+          (set ? ", and your teams while they play" : "")
         : sportList
         ? "Playing your " + sportList.n + " playlist: live " + andJoin(sportList.lg.map(liveName)) + " games" +
           (sportList.f.length ? ", and its teams while they play" : "") + (S.sched && S.sched === S.list ? ", on its schedule" : "")
@@ -1757,6 +1765,12 @@
   // (state sports, in its order) and never edited here. sport is the one playing.
   const sportRows = () => (S && S.sports) || [];
   const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sport : "");
+  // Tournament rows: the ones the panel offers now, each inside its own dates
+  // (state tourneys, {k, n}, none most of the year); tourney is the one playing.
+  const tourneyRows = () => (S && S.tourneys) || [];
+  const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
+  // What each one plays, for the bar (tourney.h kTourneys what).
+  const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
   const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
   // A playlist's options (playlists.h ListOpt) ride in its lists= text as @
   // tokens among its teams: @d:06 the schedule's days (0 Sunday), @t:11:00-23:00
@@ -2214,32 +2228,51 @@
   $("#fxPick").onchange = () => setGD({ fxlist: Number($("#fxPick").value) });
 
   const listPick = $("#favList");
-  // All favorites, the sport rows, then the owner's playlists, as the panel's
-  // Home Assistant select lists them. A sport row's value is "s:" + its sport.
+  // All favorites, the sport rows, the tournament rows offered now in a group
+  // of their own, then the owner's playlists, as the panel's Home Assistant
+  // select lists them. A sport row's value is "s:" + its sport, a tournament
+  // row's "t:" + its key.
   const renderListPick = () => {
     const ls = lists();
     const sp = sportRows();
-    $("#favListRow").hidden = !ls.length && !sp.length;
+    const tr = tourneyRows();
+    $("#favListRow").hidden = !ls.length && !sp.length && !tr.length;
     if (document.activeElement === listPick) return;
-    const opts = [["0", "All favorites"]].concat(sp.map((k) => ["s:" + k, "All " + k]), ls.map((l, i) => [String(i + 1), l.n]));
-    if (opts.map((o) => o.join("=")).join("\n") !== Array.from(listPick.options).map((o) => o.value + "=" + o.text).join("\n")) {
+    const opts = [["0", "All favorites", ""]].concat(sp.map((k) => ["s:" + k, "All " + k, ""]),
+      tr.map((t) => ["t:" + t.k, t.n, "Tournaments"]), ls.map((l, i) => [String(i + 1), l.n, ""]));
+    const groupOf = (o) => (o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : "");
+    if (opts.map((o) => o.join("=")).join("\n") !== Array.from(listPick.options).map((o) => o.value + "=" + o.text + "=" + groupOf(o)).join("\n")) {
       listPick.innerHTML = "";
-      opts.forEach(([v, t]) => {
+      let group = null;
+      opts.forEach(([v, t, g]) => {
+        if (!g) group = null;
+        else if (!group || group.label !== g) {
+          group = el("optgroup");
+          group.label = g;
+          listPick.appendChild(group);
+        }
         const o = el("option", null, t);
         o.value = v;
-        listPick.appendChild(o);
+        (group || listPick).appendChild(o);
       });
     }
-    listPick.value = playingSport() ? "s:" + playingSport() : String(S.list || 0);
+    const tourney = playingTourney();
+    listPick.value = tourney ? "t:" + tourney.k : playingSport() ? "s:" + playingSport() : String(S.list || 0);
     Array.from(listPick.options).forEach((o) => { const l = ls[Number(o.value) - 1]; o.style.color = (l && lookColor(l.color)) || ""; });
-    const mark = lookMark(playingSport() ? null : playingList(), "playing");
+    const mark = lookMark(tourney || playingSport() ? null : playingList(), "playing");
     mark.id = "favListMark";
     $("#favListMark").replaceWith(mark);
   };
-  // Both keys each time, so the one not picked shows as off while the panel answers.
-  listPick.onchange = () => setGD(listPick.value.startsWith("s:")
-    ? { mode: 4, list: 0, sport: listPick.value.slice(2) }
-    : { mode: 4, list: listPick.value, sport: "none" });
+  // Both keys each time, so the one not picked shows as off while the panel
+  // answers. A tournament row posts alone: the panel switches to Favorite
+  // teams and stops the sport row or playlist for it, and stops it when
+  // another row is picked, so those changes are only held.
+  listPick.onchange = () => {
+    const v = listPick.value;
+    if (v.startsWith("t:")) return setGD({ tourney: v.slice(2) }, { mode: 4, list: 0, sport: "none" });
+    setGD(v.startsWith("s:") ? { mode: 4, list: 0, sport: v.slice(2) } : { mode: 4, list: v, sport: "none" },
+      playingTourney() ? { tourney: "none" } : undefined);
+  };
   // The Remote card's four pickers, one per button: its own favorite and the
   // playlists, then a group per sport, every league: its leagues' live
   // games, the sport row (My football teams), its favorites and "Another
