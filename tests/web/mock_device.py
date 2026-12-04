@@ -107,7 +107,7 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
-GOLF_SCENES = ("board", "golfer", "course")
+GOLF_SCENES = ("board", "golfer", "course", "holecam")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 MESSAGE_H = (REPO / "components/gameday/message.h").read_text(encoding="utf-8")
@@ -251,7 +251,7 @@ INITIAL = {
            "drivers": []},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
-    "golfscenes": "board,golfer,course",
+    "golfscenes": "board,golfer,course,holecam",
     "golfpage": {"on": False, "scene": ""},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",

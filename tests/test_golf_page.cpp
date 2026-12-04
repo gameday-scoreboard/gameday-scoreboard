@@ -207,7 +207,8 @@ static void test_scene_words() {
   CHECK_EQ(golf_scenes_from(""), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from("board,board"), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from("board,"), (uint8_t) 0);
-  CHECK_EQ(golf_scenes_from("holecam"), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from("holecam"), (uint8_t) 8);
+  CHECK_EQ(golf_scenes_from("map"), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from(nullptr), (uint8_t) 0);
   char t[32];
   golf_scenes_text(3, t, sizeof(t));
@@ -858,6 +859,85 @@ static void test_course() {
   save(p, "course_real_128");
 }
 
+// ---- The hole cam ------------------------------------------------------------
+
+static void test_holecam() {
+  GolfBoard b = rsm_board(true, 100);
+  GolfRow *hoj = nullptr, *grey = nullptr;
+  for (GolfRow &r : b.rows) {
+    if (r.id == HOJGAARD) hoj = &r;
+    if (r.id == GREYSERMAN) grey = &r;
+  }
+  CHECK(hoj && grey);
+  if (!(hoj && grey))
+    return;
+  play(*hoj, 1, 6);  // last finished the 6th
+  hoj->scores.strokes[3][5] = 3;
+  set_par(hoj->scores, 4, 6, 4);  // a birdie 3 on a par 4
+  play(*grey, 10, 11);
+  CHECK_EQ(espn::detail::golf_last_hole(hoj->scores), 6);
+  CHECK_EQ(espn::detail::golf_last_hole(grey->scores), 2);  // from the 10th: 10 to 18, 1, 2
+  ::espn::golf::GolfCompetitor all18;
+  all18.current_round = 1;
+  for (int h = 0; h < 18; h++)
+    all18.strokes[0][h] = 4;
+  CHECK_EQ(espn::detail::golf_last_hole(all18), 18);
+  CHECK_EQ(espn::detail::golf_last_hole(::espn::golf::GolfCompetitor{}), 0);
+  CHECK(strcmp(espn::detail::golf_result_word(3, 4), "BIRDIE") == 0);
+  CHECK(strcmp(espn::detail::golf_result_word(1, 3), "HOLE IN ONE") == 0);
+  CHECK(strcmp(espn::detail::golf_result_word(6, 4), "DOUBLE BOGEY") == 0);
+
+  // The followed golfer (Valimaki) has no holes, so the cam takes the leader
+  GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::HOLECAM);
+  static uint16_t hole_bg[128 * 56], green_bg[128 * 56];
+  in.cam_hole_bg = hole_bg;
+  in.cam_green_bg = green_bg;
+  CHECK(espn::detail::golf_cam_subject(in) == hoj);
+  // The LPGA sends no holes: no hole cam there
+  GolfBoard lpga = b;
+  lpga.league = League::LPGA;
+  GolfPageIn inl = in;
+  inl.board = &lpga;
+  CHECK(espn::detail::golf_cam_subject(inl) == nullptr);
+
+  for (int w : {128, 64}) {
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.now_ms = 1000;
+    CHECK(golf_draw(c, in, ps) == GolfScene::HOLECAM);
+    CHECK(!ps.cam_painted);
+    CHECK(p.lit(0, 0, w - 1, 7) > 0);  // the header shows while the hole paints
+    int frames = 1;
+    while (!ps.cam_painted && frames < 40) {
+      in.now_ms += 100;
+      golf_draw(c, in, ps);
+      frames++;
+    }
+    CHECK(ps.cam_painted);
+    CHECK(frames <= 16);  // 8 rows a frame: 56 of hole, 56 of green, then the outlines
+    CHECK_EQ(ps.cam.strokes, 3);
+    CHECK_EQ(ps.cam.hole.par, 4);
+    CHECK(ps.cam.tl.duration > 3.0f);
+    const uint32_t t0 = in.now_ms;
+    in.now_ms = t0 + 1500;
+    golf_draw(c, in, ps);
+    CHECK(p.lit(0, 8, w - 1, 55) > 200);  // the hole is drawn
+    save(p, w == 128 ? "holecam_play_128" : "holecam_play_64");
+    in.now_ms = t0 + (uint32_t) (ps.cam.tl.duration * 1000.0f) + 200;
+    CHECK(golf_draw(c, in, ps) == GolfScene::HOLECAM);
+    CHECK(p.count_in(kGolfRed, 0, 50, w - 1, 63) > 0);  // BIRDIE, in red
+    save(p, w == 128 ? "holecam_result_128" : "holecam_result_64");
+    // The turn ends after the result has held
+    in.now_ms = ps.since_ms + (uint32_t) (espn::detail::golf_cam_turn(ps) * 1000.0f) + 100;
+    golf_draw(c, in, ps);
+    CHECK(ps.since_ms == in.now_ms);  // alone: a new turn, the same hole again
+    in.now_ms += 100;
+    golf_draw(c, in, ps);
+    CHECK(ps.cam_t0 == ps.since_ms);
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -873,6 +953,7 @@ int main(int argc, char **argv) {
   test_recorded();
   test_read_extras();
   test_course();
+  test_holecam();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
