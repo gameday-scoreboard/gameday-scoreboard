@@ -9621,10 +9621,8 @@ void GamedayComponent::handle_preview_(AsyncWebServerRequest *request, bool stop
     // No PSRAM block that big right now (preview.h preview_alloc).
     snprintf(err, err_size, "The panel is short of memory right now. Try again in a minute.");
     ok = false;
-  } else if (this->preview_in_.data() == nullptr || this->preview_in_.size() != length ||
-             this->preview_in_.total() != length) {
-    // Nothing came, or what is here is left from an upload that broke off.
-    snprintf(err, err_size, "The preview broke off. Try again.");
+  } else if (const char *missing = ::espn::preview_body_missing(this->preview_in_, length)) {
+    snprintf(err, err_size, "%s", missing);
     ok = false;
   } else {
     ok = ::espn::gdpv_check(this->preview_in_.data(), this->preview_in_.size(), w, h, info, err, err_size);

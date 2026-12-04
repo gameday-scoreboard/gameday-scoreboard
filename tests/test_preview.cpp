@@ -224,8 +224,10 @@ static void test_body() {
   GdpvInfo info;
   char err[96];
   CHECK(gdpv_check(b.data(), b.size(), 64, 64, info, err, sizeof(err)));
-  // Frames start 16-byte aligned (the block is, on this host and in PSRAM,
-  // and the 3-byte pad lines the pixels up), and hold their own index.
+  // Frames start 16-byte aligned (preview_alloc asks for a 16-byte aligned
+  // block, and the 3-byte pad lines the pixels up), and hold their own index.
+  // glibc's malloc is 16-aligned anyway, so the panel bench is what shows
+  // ESP-IDF's.
   CHECK(((uintptr_t) (b.data() - 3)) % 16 == 0);
   CHECK(((uintptr_t) b.frame(info, 0)) % 16 == 0);
   CHECK(((uintptr_t) b.frame(info, 1)) % 16 == 0);
@@ -294,7 +296,31 @@ static void test_body() {
   CHECK(gdpv_check(n.data(), n.size(), 128, 64, info, err, sizeof(err)));
 }
 
+// The reason handleRequest gives when the body it kept isn't the request's.
+static void test_body_missing() {
+  auto f = gdpv(64, 64, 3, 100);
+  const std::string none = "The panel didn't get a preview file.";
+  const std::string cut = "The preview broke off. Try again.";
+  // Sent as a form, or with no Content-Type: handleBody never ran.
+  PreviewBody b;
+  CHECK(preview_body_missing(b, f.size()) == none);
+  CHECK(preview_body_missing(b, 0) == none);
+  // An empty body keeps nothing either.
+  b.add(nullptr, 0, 0, 0);
+  CHECK(preview_body_missing(b, 0) == none);
+  // All of it came.
+  b.add(f.data(), f.size(), 0, f.size());
+  CHECK(preview_body_missing(b, f.size()) == nullptr);
+  // It started and stopped short.
+  PreviewBody p;
+  p.add(f.data(), 4096, 0, f.size());
+  CHECK(preview_body_missing(p, f.size()) == cut);
+  // What an earlier request left is a different total: this one sent none.
+  CHECK(preview_body_missing(p, 20) == none);
+}
+
 int main() {
+  test_body_missing();
   test_good_files();
   test_refused();
   test_seconds();
