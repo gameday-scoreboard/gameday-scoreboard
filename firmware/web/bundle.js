@@ -1613,6 +1613,8 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
     if (!f.gp) return "Loading the race weekend";
     if (!f.session) return f.gp + ": between sessions";
+    // A session that is over keeps its result up: read every 5 minutes, not every 10 s
+    if (f.over) return f.gp + ", " + f.session.toLowerCase() + " over" + (f.lap ? " after lap " + f.lap : "") + ", result read " + f.read_s + " s ago";
     if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
     return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
   };

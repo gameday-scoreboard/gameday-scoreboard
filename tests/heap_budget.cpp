@@ -22,7 +22,9 @@
 #include "espn_parse_impl.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "golf_course.h"
 #include "golf_scores.h"
+#include "golf_status.h"
 #include "racing.h"
 #include "weather.h"
 
@@ -296,6 +298,24 @@ int main() {
     measure("f1_stat", [&] {
       F1Stat x;
       return parse_f1_stat(json, x);
+    });
+  }
+  // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM
+  // Classic cut to five golfers. The course read keeps both courses; the
+  // status read holds one golfer at a time, so the whole 147-golfer
+  // document (275 KB) peaks at the same figure as this cut.
+  {
+    std::string json = slurp("fixtures/golf_lb_rsm.json");
+    measure("golf_course", [&] {
+      golf::GolfTournament t;
+      return golf::parse_golf_tournament(json.data(), json.size(), t) && t.n_courses == 2;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/golf_lb_rsm.json");
+    measure("golf_status", [&] {
+      golf::GolfStatus s;
+      return golf::parse_golf_status(json.data(), json.size(), "11098", s);  // the last golfer
     });
   }
   {
