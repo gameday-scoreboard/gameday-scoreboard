@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on, and golf leaderboards show between games.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf leaderboards show between games.
 
 ### ✨ New
 
