@@ -68,6 +68,8 @@ constexpr int64_t kF1LeadS = 3 * 60;
 constexpr int64_t kF1AfterS = 60 * 60;
 // A round older than this isn't drawn as live: the page says it is waiting.
 constexpr uint32_t kF1StaleMs = 120 * 1000;
+// Once a session is over, its result is read again this often.
+constexpr uint32_t kF1OverMs = 5 * 60 * 1000;
 // Director: each scene stays up this long before the next.
 constexpr uint32_t kF1SceneMs = 15 * 1000;
 // The battle cam keeps its pair at least this long once picked.
@@ -1037,6 +1039,23 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
       return kF1WeekendNearMs;
   }
   return kF1WeekendMs;
+}
+
+// Whether session s is over and its result read: the weekend and the
+// session's own status both say "post", and a round has read it.
+inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
+  return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
+         r.state == F1State::POST && round_ok_ms != 0;
+}
+
+// How long after one round starts the next is due.
+inline uint32_t f1_round_every(bool over) { return over ? kF1OverMs : kF1RoundMs; }
+
+// Whether the page draws the race as read, rather than waiting for timing:
+// a round read within kF1StaleMs, or a session that is over (f1_over),
+// whose result no longer changes and is read only every kF1OverMs.
+inline bool f1_fresh(bool over, uint32_t round_ok_ms, uint32_t now_ms) {
+  return round_ok_ms != 0 && (over || now_ms - round_ok_ms < kF1StaleMs);
 }
 
 }  // namespace espn

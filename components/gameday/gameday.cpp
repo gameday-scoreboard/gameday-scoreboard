@@ -7196,10 +7196,8 @@ uint8_t GamedayComponent::f1_due_() {
   if (s < 0)
     return 0;
   // A session that is over needs its result once, then a look now and then.
-  const bool over = d.week.s[s].state == ::espn::F1State::POST && d.race.comp == d.week.s[s].comp &&
-                    d.race.state == ::espn::F1State::POST && this->f1_data_.round_ok_ms != 0;
-  const uint32_t every = over ? 5 * 60 * 1000 : ::espn::kF1RoundMs;
-  if (this->f1_data_.round_ms == 0 || now - this->f1_data_.round_ms >= every)
+  const uint32_t every = ::espn::f1_round_every(::espn::f1_over(d.week, s, d.race, d.round_ok_ms));
+  if (d.round_ms == 0 || now - d.round_ms >= every)
     return 2;
   return 0;
 }
@@ -7316,6 +7314,7 @@ void GamedayComponent::apply_f1_job_() {
   const int follow = this->f1_follow_();
   const uint32_t follow_id = follow >= 0 ? d.race.car[follow].id : 0;
   const uint8_t lap = d.race.lap, cars = d.race.n;
+  const ::espn::F1State state = d.race.state;
   const bool first = this->f1_data_.round_ok_ms == 0;
   ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, this->f1_data_.round_ok_ms, follow_id);
   uint8_t stats = 0;
@@ -7327,8 +7326,9 @@ void GamedayComponent::apply_f1_job_() {
   this->f1_data_.round_ok_ms = now;
   ESP_LOGD(TAG, "F1: lap %u, %u cars, %u/%u stats", (unsigned) d.race.lap, (unsigned) d.race.n,
            (unsigned) stats, (unsigned) j.f1_nids);
-  // The state's f1 block, when it says something new (its age is in ages)
-  if (first || lap != d.race.lap || cars != d.race.n)
+  // The state's f1 block, when it says something new (its age is in ages).
+  // The session going "post" can come with no new lap: f1.over changes.
+  if (first || lap != d.race.lap || cars != d.race.n || state != d.race.state)
     this->rebuild_state_(&this->last_fields_);
 }
 
@@ -7344,7 +7344,7 @@ void GamedayComponent::apply_f1_job_() {
   in.now_ms = now;
   char when[24] = "";
   const int s = this->f1_session_();
-  const bool fresh = this->f1_data_.round_ok_ms != 0 && now - this->f1_data_.round_ok_ms < ::espn::kF1StaleMs;
+  const bool fresh = ::espn::f1_fresh(::espn::f1_over(d.week, s, d.race, d.round_ok_ms), d.round_ok_ms, now);
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   if (tnow == 0 || !d.week.valid) {
     in.msg_title = "F1";
@@ -8074,8 +8074,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // lists, "" before the first read. session: the session followed now
   // ("RACE", "QUALIFYING", "FP1"), "" between sessions. lap: the session's
   // lap, 0 for none. cars: the cars in its running order. read_s: seconds
-  // since the last round that read, -1 for none. fails: failed reads in a
-  // row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
+  // since the last round that read, -1 for none. over: the session is over
+  // and its result read (racing.h f1_over); the page shows it however old
+  // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
   // or "" for the running order or a moment. drivers: this weekend's
   // drivers' codes, for picking the one to follow.
   {
@@ -8094,6 +8095,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     f1["lap"] = followed ? d.race.lap : 0;
     f1["cars"] = followed ? d.race.n : 0;
     f1["read_s"] = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((millis() - this->f1_data_.round_ok_ms) / 1000) : -1;
+    f1["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
     f1["fails"] = std::max(this->f1_data_.fail.b.streak, this->f1_data_.week_fail.b.streak);
     f1["scene"] = d.dir.scene != ::espn::F1Scene::COUNT ? ::espn::f1_scene_key(d.dir.scene) : "";
     JsonArray drivers = f1["drivers"].to<JsonArray>();
