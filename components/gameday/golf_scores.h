@@ -14,6 +14,11 @@
 //     linescores[]       one per hole played, in play order. `period` is the
 //                        hole number, so a round started on the 10th tee
 //                        lists 10 to 18 first; `value` is the strokes.
+//       scoreType.displayValue  the hole to par: "-1", "E", "+2". It is
+//                        "OTHER" past +3. These add up to the round's
+//                        to-par, on whichever course the round was played
+//                        (all 420 rounds of the 2026 RSM, both courses,
+//                        and the 2026 Hero World Challenge live).
 // A round with to-par and no holes (as the LPGA's CME Group Tour Championship
 // sends), or `linescores: []`, comes back as rounds with no strokes.
 //
@@ -48,7 +53,19 @@ struct GolfCompetitor {
   std::array<std::array<uint8_t, kHoles>, kRounds> strokes{};
   uint8_t current_round = 0;  // 1 to 4, the latest round with a hole played; 0 = none
   uint8_t thru = 0;           // holes played in current_round, 0 to 18
+  // Each played hole's par on the course that round was played on, from
+  // strokes minus ESPN's to-par for the hole: 2 bits a hole, 0 not known,
+  // 1 to 3 for par 3 to 5. Read it with hole_par().
+  std::array<uint8_t, (kRounds * kHoles * 2 + 7) / 8> hole_pars{};
 };
+
+// The par of hole h (0 to 17) in round r (0 to 3) as ESPN scored it; 0 when
+// not known (hole not played, or no to-par sent for it).
+inline uint8_t hole_par(const GolfCompetitor &g, int r, int h) {
+  const int bit = (r * kHoles + h) * 2;
+  const uint8_t code = static_cast<uint8_t>((g.hole_pars[bit >> 3] >> (bit & 7)) & 3);
+  return code == 0 ? 0 : static_cast<uint8_t>(code + 2);
+}
 
 namespace detail {
 
@@ -107,6 +124,7 @@ inline void fill_golf_competitor_filter(JsonObject c) {
   JsonObject hole = detail::filter_element(round, "linescores");
   hole["period"] = true;
   hole["value"] = true;
+  hole["scoreType"]["displayValue"] = true;
 }
 
 // Fills `out` from one entry of competitions[0].competitors. False when the
@@ -131,6 +149,11 @@ inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
       if (strokes < 1 || strokes > 20) continue;
       if (out.strokes[r - 1][h - 1] == 0) played++;
       out.strokes[r - 1][h - 1] = static_cast<uint8_t>(strokes);
+      const int8_t hole_to_par = detail::to_par_value(hole["scoreType"]["displayValue"].as<const char *>());
+      const int par = hole_to_par == kNotPlayed ? 0 : strokes - hole_to_par;
+      const int bit = ((r - 1) * kHoles + (h - 1)) * 2;
+      out.hole_pars[bit >> 3] &= static_cast<uint8_t>(~(3u << (bit & 7)));
+      if (par >= 3 && par <= 5) out.hole_pars[bit >> 3] |= static_cast<uint8_t>((par - 2) << (bit & 7));
     }
     if (played > 0 && r >= out.current_round) {
       out.current_round = static_cast<uint8_t>(r);
