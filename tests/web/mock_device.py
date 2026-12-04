@@ -209,7 +209,7 @@ INITIAL = {
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
     "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
-    "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "fails": 0, "scene": "",
+    "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
            "drivers": []},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",

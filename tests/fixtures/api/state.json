@@ -113,7 +113,7 @@
   "jump": false,
   "banner": true,
   "favtake": true,
-  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"],
+  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -215,6 +215,7 @@
     "lap": 34,
     "cars": 22,
     "read_s": 4,
+    "over": false,
     "fails": 0,
     "scene": "track",
     "drivers": ["ANT", "RUS", "PIA", "NOR"]

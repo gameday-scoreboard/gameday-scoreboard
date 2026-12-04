@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -28,6 +28,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_celeb_baseball
 	./build/test_celeb_soccer
 	./build/test_volleyball
+	./build/test_college_hockey
 	./build/test_smart_board
 	./build/test_flights
 	./build/test_weather_page
@@ -82,6 +83,11 @@ build/test_celeb_soccer: test_celeb_soccer.cpp $(PARSER_ONLY) $(wildcard ../comp
 build/test_volleyball: test_volleyball.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# Men's college hockey on the NHL's board (sport_hockey.cpp) on recorded ESPN documents.
+build/test_college_hockey: test_college_hockey.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.

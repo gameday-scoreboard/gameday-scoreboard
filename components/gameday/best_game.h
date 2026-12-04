@@ -44,6 +44,7 @@ inline Regulation regulation(League league) {
     case League::MCBB:
       return {2, 1200};
     case League::NHL:
+    case League::MCHK:
       return {3, 1200};
     case League::MLB:
       return {9, 0};
