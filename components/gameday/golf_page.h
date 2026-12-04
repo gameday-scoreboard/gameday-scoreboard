@@ -1404,9 +1404,11 @@ inline bool golf_film_direct(GolfPageState &ps, const GolfPageIn &in) {
 }
 
 // "17 PAR 3 196Y", on one panel "17 P3 196"
+// Without the yardage a bare "3 PAR 3" doesn't read as a hole, so the wide
+// header names it, like the hole cam's.
 inline void golf_film_hole_head(char *out, size_t n, const GolfFilmCue &q, bool wide) {
   if (wide)
-    snprintf(out, n, q.yards > 0 ? "%u PAR %u %uY" : "%u PAR %u", q.hole, q.par, q.yards);
+    snprintf(out, n, q.yards > 0 ? "%u PAR %u %uY" : "HOLE %u PAR %u", q.hole, q.par, q.yards);
   else
     snprintf(out, n, q.yards > 0 ? "%u P%u %u" : "%u P%u", q.hole, q.par, q.yards);
 }

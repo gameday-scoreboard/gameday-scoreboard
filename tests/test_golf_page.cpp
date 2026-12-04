@@ -1245,6 +1245,22 @@ static void test_films() {
   golf_draw(c, in, ps);
   save(p, "film-ace-128-tee");
   CHECK(p.count(0xFFB000) > 0);  // the gold header, "3 PAR 3 196Y"
+  {
+    char head[24];
+    GolfFilmCue h = q;
+    h.hole = 3;
+    h.par = 3;
+    h.yards = 196;
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, true);
+    CHECK(strcmp(head, "3 PAR 3 196Y") == 0);
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, false);
+    CHECK(strcmp(head, "3 P3 196") == 0);
+    h.yards = 0;  // a course read without yardage
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, true);
+    CHECK(strcmp(head, "HOLE 3 PAR 3") == 0);
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, false);
+    CHECK(strcmp(head, "3 P3") == 0);
+  }
   in.now_ms = 5100 + 8000;
   golf_draw(c, in, ps);
   save(p, "film-ace-128-party");
