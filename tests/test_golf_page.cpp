@@ -1025,6 +1025,38 @@ static void test_films() {
   golf_draw(c, in, ps3);
   CHECK(ps3.film.film == ::golf::Film::kCount);
 
+  // A full queue: the RSM replay's 15th found three eagles and then a new
+  // leader in one read. The lead change takes the last eagle's place and
+  // goes to the back; a back nine after it is dropped.
+  {
+    GolfPageState pq;
+    GolfFilmCue e = q;
+    e.film = ::golf::Film::kEagle;
+    const char *who[] = {"KOIVUN", "KOEPKA", "HISATSUNE"};
+    for (const char *n : who) {
+      snprintf(e.name, sizeof(e.name), "%s", n);
+      golf_film_push(pq, e);
+    }
+    GolfFilmCue lead = q;
+    lead.film = ::golf::Film::kNewLeader;
+    snprintf(lead.name, sizeof(lead.name), "LI");
+    golf_film_push(pq, lead);
+    CHECK(pq.nfilm == 3);
+    CHECK(pq.film_q[0].film == ::golf::Film::kEagle && strcmp(pq.film_q[0].name, "KOIVUN") == 0);
+    CHECK(pq.film_q[1].film == ::golf::Film::kEagle && strcmp(pq.film_q[1].name, "KOEPKA") == 0);
+    CHECK(pq.film_q[2].film == ::golf::Film::kNewLeader && strcmp(pq.film_q[2].name, "LI") == 0);
+    GolfFilmCue nine = q;
+    nine.film = ::golf::Film::kBackNine;
+    golf_film_push(pq, nine);
+    CHECK(pq.nfilm == 3 && pq.film_q[2].film == ::golf::Film::kNewLeader);
+    // An ace still gets in past a queue of lead changes
+    GolfPageState pl;
+    for (int i = 0; i < 3; i++)
+      golf_film_push(pl, lead);
+    golf_film_push(pl, q);
+    CHECK(pl.film_q[2].film == ::golf::Film::kHoleInOne && pl.film_q[0].film == ::golf::Film::kNewLeader);
+  }
+
   // Every film draws something at both sizes, with its words
   const ::golf::Film films[] = {::golf::Film::kHoleInOne, ::golf::Film::kNewLeader, ::golf::Film::kPlayoff,
                                 ::golf::Film::kEagle, ::golf::Film::kBackNine, ::golf::Film::kBirdiePutt};

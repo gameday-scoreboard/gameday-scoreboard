@@ -372,9 +372,46 @@ inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b,
 }
 
 // Queues a film behind the one playing; a full queue keeps the ones it has.
+// How much a film matters when the queue is full: a playoff over an ace,
+// over a lead change, over your golfer's birdie or the cut line, over
+// anyone's eagle, over the back nine. A Sunday read can find three eagles
+// on a par 5 and a new leader at once (the RSM replay's 15th).
+inline uint8_t golf_film_rank(::golf::Film f) {
+  using ::golf::Film;
+  switch (f) {
+    case Film::kPlayoff:
+      return 6;
+    case Film::kHoleInOne:
+      return 5;
+    case Film::kNewLeader:
+      return 4;
+    case Film::kBirdiePutt:
+    case Film::kCutLine:
+      return 3;
+    case Film::kEagle:
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+// Queues a film. When the queue is full, it takes the place of the least of
+// the queued ones (the latest of those that tie) if it matters more, and
+// goes to the back; otherwise it's dropped.
 inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
-  if (ps.nfilm < kFilmQueue)
+  if (ps.nfilm < kFilmQueue) {
     ps.film_q[ps.nfilm++] = q;
+    return;
+  }
+  uint8_t least = 0;
+  for (uint8_t i = 1; i < ps.nfilm; i++)
+    if (golf_film_rank(ps.film_q[i].film) <= golf_film_rank(ps.film_q[least].film))
+      least = i;
+  if (golf_film_rank(q.film) <= golf_film_rank(ps.film_q[least].film))
+    return;
+  for (uint8_t i = least; i + 1 < ps.nfilm; i++)
+    ps.film_q[i] = ps.film_q[i + 1];
+  ps.film_q[ps.nfilm - 1] = q;
 }
 
 
