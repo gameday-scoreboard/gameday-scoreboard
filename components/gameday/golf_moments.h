@@ -41,7 +41,7 @@ constexpr int8_t kNoCut = INT8_MIN;
 
 // A course's par and yards per hole, as ESPN's leaderboard sends them. 0 is
 // not sent; with any par missing, no eagle or birdie fires.
-struct GolfCourse {
+struct MomentCourse {
   std::array<uint8_t, kHoles> par{};
   std::array<uint16_t, kHoles> yards{};
 };
@@ -55,7 +55,7 @@ struct GolfRead {
   bool playoff = false;         // the status says a playoff is on or was played
   int8_t cut = kNoCut;          // the cut score to par, once ESPN sends one
   const char *winner_id = nullptr;  // the winner's athlete id, once ESPN names one
-  const GolfCourse *course = nullptr;
+  const MomentCourse *course = nullptr;
   const char *const *followed = nullptr;  // athlete ids the owner follows
   uint8_t followed_count = 0;
 };
