@@ -75,6 +75,7 @@
   "f1moments": true,
   "f1driver": "NOR",
   "golfscenes": "board,golfer,course,holecam",
+  "golfmoments": true,
   "gameleaders": true,
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",

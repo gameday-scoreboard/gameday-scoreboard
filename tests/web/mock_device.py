@@ -252,6 +252,7 @@ INITIAL = {
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
+    "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
@@ -1227,6 +1228,8 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in F1_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
+        elif k == "golfmoments":
+            STATE["golfmoments"] = v == "1"
         elif k == "golfscenes":
             # golf_settings.h golf_scenes_from, as f1scenes
             words = v.split(",")

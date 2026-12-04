@@ -105,6 +105,16 @@ struct GolfBoard {
   int64_t read_epoch{0};  // the clock at the last good read
   uint16_t field{0};     // competitors in the document
   PsVector<GolfRow> rows;  // the top of the board, then followed golfers, in position order
+  // Every golfer of the read in the document's order, and each one's
+  // surname, for the golf moments (golf_moments.h): kept only when the read
+  // is asked to (Moments on), else empty. About 18 KB for a full field, in
+  // PSRAM; the fetch fills them and the main loop empties them once the
+  // moments are found.
+  struct Name {
+    char last[16];
+  };
+  PsVector<golf::GolfCompetitor> all;
+  PsVector<Name> all_names;
 };
 
 // A golf score as ESPN writes it: "-11", "E" for level par, "+4", "-" or ""
