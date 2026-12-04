@@ -187,6 +187,9 @@ static void test_other_courses() {
   check_course("pga_frisco_east", 0, 0, 11362);
   check_course("tpc_southwind", 11, 3, 32);  // the island green
   check_course("east_lake", 18, 5, 57);  // the par 5 finish
+  check_course("tpc_river_highlands", 16, 3, 33);  // over the water
+  check_course("doral_blue_monster", 4, 3, 16);
+  check_course("liberty_national", 14, 3, 372);  // toward the Manhattan skyline
 }
 
 static bool ellipse_inside(const GenEllipse &e) {
