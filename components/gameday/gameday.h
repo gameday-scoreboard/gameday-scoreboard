@@ -61,6 +61,7 @@
 #include "season.h"
 #include "night.h"
 #include "playlists.h"
+#include "tourney.h"
 #include "offseason.h"
 #include "recap.h"
 #include "regulatory.h"
@@ -68,6 +69,7 @@
 #include "game_viz.h"
 #include "poll_timing.h"
 #include "prefs_sync.h"
+#include "preview.h"
 #include "set_request.h"
 #include "settings_doc.h"
 #include "settings_change.h"
@@ -275,6 +277,12 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/crash              the last crash, watchdog or brownout restart and its
 //                                    backtrace, kept in flash (components/crash_report)
 //   POST /gameday/crash?clear=1      empties it
+//   POST /gameday/preview?seconds=N  a GDPV body (preview.h) sent as Content-Type:
+//                                    application/octet-stream (the web server keeps a form
+//                                    body to itself), played over every page for 5 to 60 s
+//                                    (30 when left out), then back; a new one replaces it.
+//                                    400 with "error" when refused (preview.h gdpv_check)
+//   POST /gameday/preview/stop       ends it now
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -655,6 +663,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint16_t picture_width() const { return this->pictures_.width(); }
   uint16_t picture_height() const { return this->pictures_.height(); }
   const uint8_t *picture_pixels() const { return this->pictures_.pixels(); }
+  // The preview (preview.h, pages/preview.yaml): gd_preview_show draws the
+  // frame due now (RGB565, preview_width() x preview_height(), the panel's
+  // own size) over every page, or hides it when none plays; "preview_frame"
+  // says the next frame is due.
+  bool preview_on() const { return this->preview_now_.data() != nullptr; }
+  uint16_t preview_width() const { return this->preview_info_.w; }
+  uint16_t preview_height() const { return this->preview_info_.h; }
+  const uint8_t *preview_pixels() const {
+    return this->preview_on() ? this->preview_now_.frame(this->preview_info_, this->preview_frame_) : nullptr;
+  }
+  // The controller the build is for (gameday-common.yaml, ${variant}):
+  // waveshare, moonhub75 or scoreboard75. The state's "board".
+  void set_board(const char *board) { this->board_ = board; }
 
   void setup() override;
   void loop() override;
@@ -694,8 +715,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
-  // Plays playlist n or sport row (one of them, or neither for every favorite).
-  void play_list_(uint8_t n, uint8_t row, bool announce);
+  // Plays playlist n, sport row or tournament row tourney (one of them, or
+  // none for every favorite).
+  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0);
+  // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
+  void set_tourney_row_(uint8_t t, bool announce);
+  // The tournament rows Playing offers now, a bit per row (tourney.h
+  // tourney_rows); 0 before the clock is set.
+  uint8_t tourney_rows_() const;
+  // Once a minute: a row whose time is over stops, and Playing's rows follow the date.
+  void tourney_tick_();
+  // When each row's title game ended it (tourney.h kTourneyLinger after its
+  // kickoff), 0 while none has been read final. Main loop only; loaded
+  // from and saved to PrefsTourney::ended, so a restart keeps it.
+  int64_t tourney_end_[::espn::kTourneyCount]{};
+  uint8_t tourney_rows_was_{0};  // tourney_rows_() at the last tick
   std::string list_name_(uint8_t n) const;  // n = 1..count
   bool fav_in_list_(size_t i) const;        // favorite i plays in the chosen playlist or sport row
   // The sport rows Playing offers now (playlists.h sport_rows), a bit per Sport.
@@ -908,6 +942,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void picture_show_(int slot);
   void handle_picture_(AsyncWebServerRequest *request);
   PsString picture_body_;  // an upload's body, gathered by handleBody
+  // The preview mode (preview.h, POST /gameday/preview). handleBody fills
+  // preview_in_ on the web server task; handleRequest checks it and hands it
+  // over in preview_next_ under preview_mutex_; the main loop takes it into
+  // preview_now_ (main loop only) and plays it. preview_end_ms_ is written by
+  // the main loop and read by the web server task for the state's "preview",
+  // 0 while none plays. preview_dark_ is the main loop's screen_dark(), read
+  // by the web server task to refuse a preview nobody would see.
+  ::espn::PreviewBody preview_in_;
+  std::mutex preview_mutex_;
+  ::espn::PreviewBody preview_next_;
+  ::espn::GdpvInfo preview_next_info_;
+  int preview_next_secs_{0};
+  ::espn::PreviewBody preview_now_;
+  ::espn::GdpvInfo preview_info_;
+  uint32_t preview_start_ms_{0};
+  uint32_t preview_dark_ms_{0};
+  uint16_t preview_frame_{0};
+  std::atomic<uint32_t> preview_end_ms_{0};
+  std::atomic<bool> preview_dark_{false};
+  void handle_preview_(AsyncWebServerRequest *request, bool stop);
+  void preview_take_();
+  void preview_stop_(const char *why);
+  void preview_tick_();
+  const char *board_{""};
   // The panel's nickname ("Living room"), shown by the device page and the
   // apps. The hostname, Wi-Fi hotspot and Home Assistant name stay as they are.
   struct PrefsNick {
@@ -1260,6 +1318,22 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   } __attribute__((packed));
   static_assert(sizeof(Prefs9) == 292,
                 "Prefs9 is saved: a new size needs a new preference key or a migration, not a new number");
+  // The tournament row playing instead of a playlist or a sport row
+  // (tourney.h), 1 up; 0 = none, and Prefs9's active and sport are 0 while
+  // one plays. Its own key, so Prefs9 keeps its last spare byte; older
+  // firmware doesn't read it and plays every favorite. ended: when each
+  // row's title game ended it (unix seconds, 0 none; tourney_end_), so a
+  // restart doesn't offer a finished row again.
+  struct PrefsTourney {
+    uint8_t tourney;
+    uint8_t spare[3];
+    uint32_t ended[::espn::kTourneySlots];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsTourney) == 36,
+                "PrefsTourney is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject pref_tourney_;
+  PrefsTourney prefs_tourney_{};
+  void save_tourney_(uint8_t t);  // sets and saves it, when it changed
 
   // Each playlist's options (playlists.h ListOpt) and the schedule's state,
   // in their own fixed-size blob: opt[n] belongs to playlist n + 1 and is
@@ -1370,6 +1444,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // ever (playlists.h sport_list_playing). Not 0: the panel runs Live games
   // over them, and the playlist's own teams take over.
   uint16_t sport_list_() const {
+    // A tournament row plays as a sport playlist of its league, every
+    // favorite its team (sport_list_teams_).
+    const ::espn::TourneyInfo *t = ::espn::tourney_info(this->prefs_tourney_.tourney);
+    if (t != nullptr)
+      return this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->held_fav_() < 0
+                 ? (uint16_t) (1u << (uint8_t) t->league)
+                 : 0;
     return ::espn::sport_list_playing(this->prefs2_.mode == (uint8_t) Mode::FAVORITES, this->held_fav_() >= 0,
                                       this->prefs9_.active, this->prefs9_.count, this->prefs13_.leagues);
   }
@@ -1554,6 +1635,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // scan reads only for the playlist's teams (fav_watch) keeps only their
     // games (playlists.h sport_list_keeps). 0: every game stays.
     uint16_t sport_lg{0};
+    // A tournament row playing (tourney.h), 1 up, 0 none: the scan and the
+    // finals rotation's reads keep only its games (parse_live_games), and
+    // tourney_title is the latest kickoff of its title game read final.
+    uint8_t tourney{0};
+    int64_t tourney_title{0};
     bool need_schedule{false};
     Schedule schedule;
     bool schedule_ok{false};
@@ -1753,7 +1839,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fetch_live_games_(League league, ::espn::LiveList &out, int64_t &next_kickoff,
                          ::espn::FinalList *finals = nullptr, ::espn::PendingList *pending = nullptr,
                          int64_t epoch = 0, bool top25 = false,
-                         const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr);
+                         const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
+                         uint32_t fcs_group = 0);  // scan_url's group: 81 is Bowl season's FCS read
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).
   // A sport playlist plays as Live games over its sports (sport_list_).
@@ -2198,11 +2285,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::RecapWalk recap_fwd_[::espn::kGameLeagueCount];
   int64_t recap_fwd_next_[::espn::kGameLeagueCount]{};
   std::string recap_fwd_match_[::espn::kGameLeagueCount];
+  // That game's round with a tournament row playing ("Rose Bowl"), for the
+  // Next card; one, since a row reads one league. "" for none.
+  char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
   void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff
   // The next kickoff after today's games, and its matchup when known.
-  int64_t recap_next_kickoff_(std::string *matchup = nullptr) const;
+  int64_t recap_next_kickoff_(std::string *matchup = nullptr, const char **round = nullptr) const;
   // "college ", "NHL ", or "" when the mode reads several leagues: the word
   // in "No live NHL games".
   std::string live_word_() const;

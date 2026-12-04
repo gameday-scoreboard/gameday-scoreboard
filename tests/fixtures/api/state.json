@@ -2,6 +2,7 @@
   "name": "gameday-a1b2c3",
   "nick": "Living room",
   "version": "v2026.10.1",
+  "board": "waveshare",
   "setup": true,
   "panels": 2,
   "mode": 4,
@@ -106,11 +107,13 @@
   "fxwaits": [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600],
   "sports": [],
   "sport": "",
+  "tourneys": [{"k": "bowls", "n": "Bowl season"}],
+  "tourney": "",
   "today": false,
   "jump": false,
   "banner": true,
   "favtake": true,
-  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"],
+  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -219,6 +222,7 @@
     "lap": 34,
     "cars": 22,
     "read_s": 4,
+    "over": false,
     "fails": 0,
     "scene": "track",
     "drivers": ["ANT", "RUS", "PIA", "NOR"]
@@ -429,6 +433,10 @@
     "last": "signal",
     "last_ago": 420,
     "last_down": 12
+  },
+  "preview": {
+    "on": true,
+    "left": 22
   },
   "ages": {
     "wx_read_s": 312,

@@ -28,7 +28,8 @@ enum class League : uint8_t {
   PGA = 10,
   LPGA = 11,
   EUR = 12,
-  WCVB = 13
+  WCVB = 13,
+  MCHK = 14
 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
@@ -85,6 +86,10 @@ constexpr LeagueInfo kLeagues[] = {
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     {League::WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30},
+    // Men's college hockey, on the NHL's board with college rules (Hockey,
+    // espn_parse.h). A team's season schedule is ~285 KB, the size of
+    // football's.
+    {League::MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30},
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.
@@ -170,6 +175,8 @@ inline std::string league_live_name(League league) {
     return "women's college basketball";
   if (league == League::WCVB)
     return "women's college volleyball";
+  if (league == League::MCHK)
+    return "men's college hockey";
   if (league == League::EPL)
     return "Premier League";
   const LeagueInfo *l = league_info(league);

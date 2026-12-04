@@ -109,7 +109,7 @@ On Android, **Color** and **Icon** at the bottom of **Options** give the playlis
 
 On iPhone and Android, **Sports** under a playlist's teams has a button for each league, as on the device page: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, the Board says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
 
-On iPhone, while a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and the Board says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites** or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
+On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and the Board says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
 :::
 
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
@@ -217,7 +217,7 @@ On Android, **Customize** has a **Flights** card after **Date countdown**, like 
 :::
 
 :::note[Coming in the next app update]
-On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page.
+On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page.
 :::
 
 :::note[Coming in the next app update]
@@ -225,7 +225,7 @@ On iPhone, **Customize** has **Flights** after the date countdown, like the devi
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware with the F1 page. While it's on **F1**, a line under it says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, with **F1 settings**. **Customize** has **F1** after **Flights**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. The same status line is at the bottom of the card.
+On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware with the F1 page. While it's on **F1**, a line under it says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**, with **F1 settings**. **Customize** has **F1** after **Flights**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. The same status line is at the bottom of the card.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WizMote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
@@ -276,6 +276,16 @@ Both apps have a **Live score** widget for your Home Screen with your panel's ga
 
 The widget reads your panel over your home Wi-Fi: about every 10 minutes while a game is on, less often between games, and straight away while the app is open on that panel. Away from home it keeps the last score for a few minutes, then says it can't reach the panel. Open the app on your home Wi-Fi and it catches up.
 
+## Try it on my panel
+
+The panel can play a short preview of something from the Beta Lab, then go back to what it was showing. It plays over any page for 30 seconds, looping, and a new preview replaces the one playing. Your settings don't change.
+
+It isn't played while the panel's screen is dark (turned off, or dark for the night): the app says so instead. A preview made for the other panel size, a 64x64 panel or a 128x64 one, is turned away with a short reason too.
+
+:::note[Coming in the next app update]
+On iPhone and Android, **Try it on my panel** on a Beta Lab item sends it to your panel. It shows once the panel runs firmware with previews.
+:::
+
 ## Try the app before your panel arrives
 
 With no panel saved yet, the panel list has **Try a demo panel**. It opens a demo panel inside the app, with made-up teams playing a game on a loop, so you can look around every tab. Nothing you change there reaches a real panel, and the demo isn't saved to your list. To leave it, tap its name at the top of the Board and choose **Close the demo**.
@@ -283,6 +293,14 @@ With no panel saved yet, the panel list has **Try a demo panel**. It opens a dem
 ## If the app doesn't list your panel
 
 Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. Both show on the panel when it starts. To see them again, hold the button on the controller for about 1.5 seconds.
+
+:::note[Coming in the next app update]
+In the Android and iPhone apps, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** while it does, for up to about 10 seconds. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
+
+If it says **No panel answered at that address**, nothing answered there. Compare the numbers with the ones on the panel's screen, since one wrong digit is enough. If the panel is off, or on a network this phone can't reach right now, tap **Add anyway** to save it as typed.
+
+If it says **Something answered at that address, but it isn't a Game Day Scoreboard panel**, another device has that address, like another smart home device. Check the address on the panel's screen. If you're sure it's your panel, **Add anyway** saves it.
+:::
 
 The phone has to be on the same Wi-Fi network as the panel, or on a network your router lets reach it, like a main network reaching an [IoT network or VLAN](/using/wifi/#iot-network-iot-vlan-or-iot-subnet). A guest network can keep the two apart. More in [Troubleshooting](/help/troubleshooting/).
 

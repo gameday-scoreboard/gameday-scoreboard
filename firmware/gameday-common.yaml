@@ -250,6 +250,8 @@ packages:
   message: !include pages/message.yaml
   # The FCC information on the panel's own screen (POST /gameday/action?do=regulatory)
   regulatory: !include pages/regulatory.yaml
+  # A short animation from the apps over everything, then back (POST /gameday/preview)
+  preview: !include pages/preview.yaml
 
 # The theme's Spleen fonts, with Latin-1 added to ESPHome's default ASCII so
 # accented names (São Paulo, Atlético) draw. Text from outside the panel goes
@@ -767,6 +769,8 @@ globals:
 gameday:
   id: gameday_ctl
   http_request_id: http_client
+  # The state's "board", which the apps send with an idea.
+  board: "${variant}"
   time_id: ha_time
   panel_layout_id: gd_panels
   # Its brightness is kept in the settings backup with the component's own settings.
@@ -864,6 +868,12 @@ gameday:
           - lambda: |-
               if (id(gameday_ctl).picture_shown())
                 lv_obj_invalidate(id(tt_picture_img));
+    # A preview from the apps, and its next frame (pages/preview.yaml)
+    - if:
+        condition:
+          lambda: 'return x == "preview" || x == "preview_frame";'
+        then:
+          - script.execute: gd_preview_show
     # Another favorite scored (pages/gameday-live.yaml)
     - if:
         condition:

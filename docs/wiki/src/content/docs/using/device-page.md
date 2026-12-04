@@ -102,7 +102,7 @@ Groups your favorites into named playlists you can switch between. **New playlis
 
 ### Choosing teams
 
-**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
 
 The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 
@@ -249,6 +249,22 @@ A red box near the bottom of the Device tab has the three buttons that restart t
 ### FCC information
 
 Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about a minute, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
+
+## Help shape Game Day
+
+At the very bottom of every tab, **Help shape Game Day: suggest an idea** opens a box for an idea or a change you'd like: a new feature, or something about an existing one you'd do differently. A person reads every idea.
+
+- **Your idea** is the only thing you have to fill in, up to 2,000 characters.
+- **About** (optional) is the part of Game Day it's about, or **Something new** or **Not sure**.
+- **Email** (optional) is so we can ask you about it, and tell you if it happens. It's never used for anything else.
+- **Invite me to try ideas before they ship** (off to start) asks us to invite you to try rough versions of ideas in the Beta Lab.
+- **Include my panel details** (on to start) sends the panel's firmware version and its board, like **firmware 2026.12.0 and board waveshare**. The line under it says exactly what goes. It never sends your Wi-Fi name or where you are. Turn it off and nothing about the panel is sent.
+
+Tap **Send**. Your browser sends the idea straight to Game Day at ideas.gameday-scoreboard.com; it doesn't go through the panel. If it can't get through, the box says **Couldn't send. Try again in a minute.** and keeps your words, even if you close the box or reload the page.
+
+The link shows only while your browser can reach Game Day's ideas service and it's taking ideas. With no internet, or when it's closed, the link isn't there.
+
+Under the box, **Or try what's coming next in the Beta Lab** opens the Beta Lab, where you can try ideas and new features before they ship.
 
 ## Under every tab
 

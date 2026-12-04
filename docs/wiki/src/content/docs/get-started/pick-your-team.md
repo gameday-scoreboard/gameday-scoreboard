@@ -37,6 +37,7 @@ Lost the address? Hold the button on the controller for about 1.5 seconds and th
 | Women's college basketball (NCAAW) | Every Division I team |
 | Women's college volleyball (NCAAVB) | Every Division I team |
 | NHL | Every team |
+| Men's college hockey (NCAAH) | Every Division I team |
 | MLS | Every team |
 | Premier League (EPL) | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
