@@ -9427,8 +9427,15 @@ void GamedayComponent::run_golf_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
-  j.golf_ok = ::espn::parse_golf(reader, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
-                                 j.golf_board, j.golf_keep_field);
+  // Through espn_parse.cpp (ByteSource), away from this file's literal pool.
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
+                                      j.golf_board, j.golf_keep_field);
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
   if (!j.golf_ok)

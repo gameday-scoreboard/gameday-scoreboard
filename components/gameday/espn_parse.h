@@ -464,6 +464,11 @@ struct ByteSource {
 };
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
+// parse_golf (espn_parse_impl.h) from a stream, compiled here for the same
+// reason: in gameday.cpp it put that file's literal pool out of reach on the
+// Waveshare build (2026-12-03).
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);

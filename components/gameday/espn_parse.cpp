@@ -286,6 +286,10 @@ int parse_news_str(const std::string &json, std::string &list) { return parse_ne
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out) {
   return parse_season(in, our_team_id, out);
 }
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field) {
+  return parse_golf(in, league, fav_ids, fav_count, out, keep_field);
+}
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {
     const std::string &s;
