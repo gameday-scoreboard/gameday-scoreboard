@@ -139,6 +139,7 @@
     "f1.lap": "int",
     "f1.cars": "int",
     "f1.read_s": "int",
+    "f1.over": "bool",
     "f1.fails": "int",
     "f1.scene": "string",
     "f1.drivers": "array",
