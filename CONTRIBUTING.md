@@ -61,6 +61,11 @@ email, which answers faster than an issue.
 For anything bigger than a fix, open an issue first so we can agree on
 the shape before you spend the time.
 
+Keep each pull request to one change, under about 400 changed lines
+where you can (generated files and recorded fixtures don't count), and
+send a bigger feature as a series. New code goes in with the first thing
+that uses it, so every pull request can be run and judged by itself.
+
 ### Branches and ESPHome versions
 
 Work lands in `dev`, moves to `beta` (the test channel that panels with

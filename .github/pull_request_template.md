@@ -2,7 +2,7 @@
 
 ## What and why
 
-<!-- What changes on the panel, its page or the build, and why. "Fixes #N" if it closes an issue. -->
+<!-- Start with what an owner or builder will see change, in plain words; file and function names after that. "Fixes #N" if it closes an issue. Over about 400 changed lines (not counting generated files and fixtures)? Say why it couldn't be split. Adds code nothing calls yet? Link the open PR that calls it. -->
 
 ## How it was tested
 
