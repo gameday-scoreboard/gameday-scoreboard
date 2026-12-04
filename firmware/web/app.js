@@ -478,6 +478,7 @@ const homeColleges = (state) => {
           <p class="hint">Pick the scenes the Golf page shows. One stays on screen; both take turns.</p>
           <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. The majors and the Players use the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
         </div>
       </div>
     </div>
@@ -1799,7 +1800,7 @@ const homeColleges = (state) => {
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
-  const GOLF_SCENES = ["board", "golfer"];
+  const GOLF_SCENES = ["board", "golfer", "course"];
   const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
     sw.setAttribute("role", "switch");

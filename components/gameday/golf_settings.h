@@ -14,10 +14,11 @@ namespace espn {
 
 // The scenes, in the order Director takes them and the device page lists
 // them: the leaderboard made big (the race, how they got here, movers
-// today) and your golfer's scorecard.
-enum class GolfScene : uint8_t { BOARD, GOLFER, COUNT };
-constexpr uint8_t kGolfAllScenes = 0x03;
-inline constexpr const char *kGolfSceneKeys[] = {"board", "golfer"};
+// today), your golfer's scorecard and the course map (every golfer on the
+// hole they're on).
+enum class GolfScene : uint8_t { BOARD, GOLFER, COURSE, COUNT };
+constexpr uint8_t kGolfAllScenes = 0x07;
+inline constexpr const char *kGolfSceneKeys[] = {"board", "golfer", "course"};
 
 inline const char *golf_scene_key(GolfScene s) {
   return (uint8_t) s < (uint8_t) GolfScene::COUNT ? kGolfSceneKeys[(uint8_t) s] : "";
@@ -29,7 +30,7 @@ inline uint8_t golf_scenes_from(const char *s) {
   return scene_bits_from(s, kGolfSceneKeys, (uint8_t) GolfScene::COUNT);
 }
 
-// The scene bits as "board,golfer", in that order.
+// The scene bits as "board,golfer,course", in that order.
 inline void golf_scenes_text(uint8_t bits, char *out, size_t n) {
   scene_bits_text(bits, kGolfSceneKeys, (uint8_t) GolfScene::COUNT, out, n);
 }
