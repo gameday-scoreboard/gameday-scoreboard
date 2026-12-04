@@ -6,7 +6,10 @@
 
 ## How it was tested
 
-<!-- Keep the lines that apply, delete the rest. -->
+<!-- Keep the lines that apply, delete the rest. The "Not tested:" line stays:
+CI fails a PR that changes firmware/, components/ or tests/ without an answer
+on it (a board, a layout, a league, hardware). If everything was covered,
+write "Not tested: nothing, <what covered it>". -->
 
 - [ ] `make -C tests` passes
 - [ ] Device page tests pass (`npm test` in tests/web)
