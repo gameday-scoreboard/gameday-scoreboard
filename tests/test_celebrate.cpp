@@ -733,8 +733,10 @@ static void test_particles() {
 }
 
 // Every animated kind, on both board widths: something lit on every frame
-// of its run, nothing lit after the fade, and a frame's step plus render
-// well under a 33 ms budget even on a slow host.
+// of its run, and nothing lit after the fade. A frame's step plus render time
+// is printed and never checked: on a busy machine a frame that takes 20 us
+// can wait 20 ms for a core, and the host's speed says little about the
+// ESP32's.
 static void test_every_kind_runs() {
   static uint16_t buf[128 * 64];
   const CelebKind kinds[] = {CelebKind::TOUCHDOWN, CelebKind::WAVE,  CelebKind::HOME_RUN, CelebKind::GOAL_NET,
@@ -764,7 +766,6 @@ static void test_every_kind_runs() {
       if (dark != 0)
         printf("kind %d at %d wide: %d dark frames\n", (int) k, w, dark);
       CHECK_EQ(dark, 0);
-      CHECK(worst_us < 20000);
       printf("  kind %d %3dx64: %d frames, avg %.0f us, worst %d us\n", (int) k, w, frames, total_us / frames,
              worst_us);
       // Two frames past the end the show says it is over.

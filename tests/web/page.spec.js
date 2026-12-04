@@ -18,6 +18,8 @@ const test = base.test.extend({
     );
     await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
+    // A state read slowReads is still holding finishes before the browser closes.
+    if (slowed.has(page)) await page.unrouteAll({ behavior: "wait" });
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
 });
@@ -58,12 +60,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A busy panel answers late. Each /gameday/state read is taken when it
 // arrives and handed to the page `ms` later, so a read that left before a tap
 // comes back with the settings from before it.
-const slowReads = (page, ms) =>
-  page.route("**/gameday/state*", async (route) => {
+// A read held when the test ends would be answered while the browser closes,
+// which fails the test ("Fetch response has been disposed") on a busy machine,
+// so the page fixture waits for the held reads on the pages listed here.
+const slowed = new WeakSet();
+const slowReads = (page, ms) => {
+  slowed.add(page);
+  return page.route("**/gameday/state*", async (route) => {
     const res = await route.fetch();
     await sleep(ms);
     await route.fulfill({ response: res });
   });
+};
 // Holds the first /gameday/set for `ms` before it reaches the mock, so a later
 // post sent alongside it would land first.
 const slowFirstPost = (page, ms) => {
