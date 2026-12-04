@@ -1282,6 +1282,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsGolfPage prefs{};
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
+    // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
+    // the first time the map shows and kept. Only the main loop's page
+    // drawing touches it.
+    uint16_t *map_bg{nullptr};
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up

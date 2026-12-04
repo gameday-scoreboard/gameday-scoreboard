@@ -22,7 +22,11 @@
 #include <cstring>
 
 #include "golf.h"
+#include "golf_coursemap.h"
+#include "golf_coursemap_draw.h"
 #include "golf_flags.h"
+#include "golf_hole_gen.h"
+#include "golf_holes.h"
 #include "golf_race.h"
 #include "golf_race_draw.h"
 #include "golf_scorecard.h"
@@ -166,6 +170,9 @@ struct GolfPageIn {
   uint32_t card_id{0};  // whose round card is
   uint8_t scenes{kGolfAllScenes};
   uint32_t now_ms{0};
+  // The course map's holes, painted once per event a few tiles a frame:
+  // w x 64 pixels the caller owns (PSRAM on the panel). Null: no map.
+  uint16_t *map_bg{nullptr};
   // A message instead of everything: "GOLF" / "Loading the leaderboard",
   // or before an event its name and when it starts.
   const char *msg_title{""};
@@ -195,6 +202,18 @@ struct GolfPageState {
   GolfScene scene{GolfScene::COUNT};  // COUNT: a message is up
   uint32_t since_ms{0};  // the scene's turn began
   uint32_t frame{0};
+  // The course map: whose holes are in map_bg, how many are painted
+  // (kMapHoles + 1 once done), and when each drawn golfer moved onto the
+  // hole they're on, for how far along it their dot is.
+  uint32_t map_key{0};
+  uint8_t map_painted{0};
+  int16_t map_w{0};
+  struct OnHole {
+    uint32_t id;
+    uint8_t hole;
+    uint32_t since_ms;
+  };
+  OnHole on_hole[kGolfRowsMax]{};
 };
 
 // The page select moved to or from Golf because the panel did it (the
@@ -297,16 +316,21 @@ inline const GolfRow *golf_your_golfer(const GolfPageIn &in) {
   return nullptr;
 }
 
+inline bool golf_course_fits(const GolfPageIn &in);
+constexpr float kCourseTurn = 12.0f;  // the course map's turn, seconds
+
 inline bool golf_scene_fits(const GolfPageIn &in, const GolfPageState &ps, GolfScene s) {
   if (s == GolfScene::BOARD)
     return ps.nnow > 0;
   if (s == GolfScene::GOLFER)  // the PGA Tour's alone carries hole-by-hole scores
     return in.board != nullptr && in.board->league == League::PGA && golf_your_golfer(in) != nullptr;
+  if (s == GolfScene::COURSE)  // somebody drawn is out on a hole
+    return golf_course_fits(in);
   return false;
 }
 
 inline float golf_turn_s(const GolfPageIn &in, const GolfPageState &ps, GolfScene s) {
-  return s == GolfScene::BOARD ? golf_board_loop(in, ps) : kGolferTurn;
+  return s == GolfScene::BOARD ? golf_board_loop(in, ps) : s == GolfScene::COURSE ? kCourseTurn : kGolferTurn;
 }
 
 // Director: the scene up now. A turn runs its length (one loop of the
@@ -716,6 +740,226 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   }
 }
 
+// ---- The course map --------------------------------------------------------
+
+// The hole a golfer is on in the round they're playing: the first hole
+// without a score after one with a score, in play order, so a start on the
+// 10th tee works without knowing it. 0 before their first hole or once
+// they're done for the day. ESPN lists a hole once it's finished, so this is
+// the hole they're playing now (or walking to).
+inline int golf_on_hole(const ::espn::golf::GolfCompetitor &g) {
+  const int r = g.current_round;
+  if (r < 1 || r > ::golf::kRounds)
+    return 0;
+  const auto &s = g.strokes[r - 1];
+  int played = 0;
+  for (int h = 0; h < ::golf::kHoles; h++)
+    played += s[h] != 0;
+  if (played == 0 || played >= ::golf::kHoles)
+    return 0;
+  for (int h = 0; h < ::golf::kHoles; h++)
+    if (s[h] == 0 && s[(h + ::golf::kHoles - 1) % ::golf::kHoles] != 0)
+      return h + 1;
+  return 0;
+}
+
+// The course's par for each hole, as ESPN scored the holes of the round
+// being played (every golfer's on the board, the first that has it), or 0.
+inline void golf_course_pars(const GolfBoard &b, uint8_t *pars) {
+  for (int h = 0; h < ::golf::kHoles; h++) {
+    pars[h] = 0;
+    for (const GolfRow &r : b.rows) {
+      const int round = r.scores.current_round;
+      if (round < 1 || round > ::golf::kRounds || (b.round != 0 && round != b.round))
+        continue;
+      const uint8_t p = ::espn::golf::hole_par(r.scores, round - 1, h);
+      if (p != 0) {
+        pars[h] = p;
+        break;
+      }
+    }
+  }
+}
+
+// The real course drawn from OpenStreetMap for the events played on one of
+// the courses golf_holes.h packs (the 2026 majors and the Players), else
+// null: their holes are made from par and yards.
+inline const ::golf::PackedCourse *golf_packed_course(const char *event) {
+  static const struct {
+    const char *words;
+    const char *key;
+  } kEvents[] = {{"Masters", "augusta"},
+                 {"PLAYERS", "tpc_sawgrass"},
+                 {"Players Championship", "tpc_sawgrass"},
+                 {"U.S. Open", "shinnecock_hills"},
+                 {"Open Championship", "royal_birkdale"},
+                 {"PGA Championship", "aronimink"}};
+  if (event == nullptr)
+    return nullptr;
+  for (const auto &e : kEvents) {
+    if (strstr(event, e.words) == nullptr)
+      continue;
+    for (size_t i = 0; i < ::golf::kCourseCount; i++)
+      if (strcmp(::golf::kCourses[i].key, e.key) == 0)
+        return &::golf::kCourses[i];
+  }
+  return nullptr;
+}
+
+// FNV-1a of the event's name and the round, so the map is painted again for
+// a new event or a round on the other course of a two-course week.
+inline uint32_t golf_map_key(const GolfBoard &b, int w) {
+  uint32_t h = 2166136261u;
+  for (const char *p = b.event; *p != '\0'; p++)
+    h = (h ^ (uint8_t) *p) * 16777619u;
+  h = (h ^ b.round) * 16777619u;
+  return (h ^ (uint32_t) w) * 16777619u;
+}
+
+// Whether the map has anybody to show: a drawn golfer on a hole.
+inline bool golf_course_fits(const GolfPageIn &in) {
+  if (in.board == nullptr || in.map_bg == nullptr)
+    return false;
+  for (const GolfRow &r : in.board->rows)
+    if (golf_drawable(r) && golf_on_hole(r.scores) != 0)
+      return true;
+  return false;
+}
+
+// Paints the next few holes into map_bg; true once the whole map is there.
+// The real map is one call (about 4,000 pixels); made-up tiles go three a
+// frame, so no frame paints all 18.
+inline bool golf_paint_map(const GolfPageIn &in, GolfPageState &ps, int w, int h) {
+  const GolfBoard &b = *in.board;
+  const uint32_t key = golf_map_key(b, w);
+  if (key != ps.map_key || ps.map_w != w) {
+    ps.map_key = key;
+    ps.map_w = (int16_t) w;
+    ps.map_painted = 0;
+    for (int i = 0; i < w * h; i++)
+      in.map_bg[i] = 0;
+  }
+  if (ps.map_painted > ::golf::kMapHoles)
+    return true;
+  ::golf::MapCanvas mc;
+  mc.px = in.map_bg;
+  mc.w = w;
+  mc.h = h;
+  const ::golf::PackedCourse *course = golf_packed_course(b.event);
+  if (course != nullptr && w >= 128) {
+    ::golf::paint_course_map(mc, ::golf::course_box(w, h, course->aspect_milli), *course);
+    ps.map_painted = ::golf::kMapHoles + 1;
+    return true;
+  }
+  const ::golf::TileLayout l = ::golf::tile_layout(w, h);
+  uint8_t pars[::golf::kHoles];
+  golf_course_pars(b, pars);
+  for (int k = 0; k < 3 && ps.map_painted < ::golf::kMapHoles; k++, ps.map_painted++) {
+    const int i = ps.map_painted;
+    const ::golf::MapPx o = ::golf::tile_origin(l, i);
+    const ::golf::PackedHole *ph = course != nullptr ? ::golf::course_hole(*course, i + 1) : nullptr;
+    if (ph != nullptr) {
+      ::golf::paint_tile_packed(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, *course, *ph);
+    } else {
+      const ::golf::GenHole g = ::golf::gen_hole((uint8_t) (i + 1), pars[i] != 0 ? pars[i] : 4, 0, key);
+      ::golf::paint_tile_gen(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, g);
+    }
+  }
+  if (ps.map_painted >= ::golf::kMapHoles)
+    ps.map_painted = ::golf::kMapHoles + 1;
+  return ps.map_painted > ::golf::kMapHoles;
+}
+
+// When each drawn golfer moved onto the hole they're on: kept per golfer
+// id between frames, so a dot walks up its hole between reads.
+inline uint32_t golf_on_hole_since(GolfPageState &ps, uint32_t id, uint8_t hole, uint32_t now) {
+  GolfPageState::OnHole *free_slot = nullptr;
+  for (auto &o : ps.on_hole) {
+    if (o.id == id) {
+      if (o.hole != hole) {
+        o.hole = hole;
+        o.since_ms = now;
+      }
+      return o.since_ms;
+    }
+    if (o.id == 0 && free_slot == nullptr)
+      free_slot = &o;
+  }
+  if (free_slot == nullptr)
+    free_slot = &ps.on_hole[ps.frame % kGolfRowsMax];
+  // First seen on this hole now: say they're a third of the way along
+  // rather than all on the tee.
+  *free_slot = GolfPageState::OnHole{id, hole, now - 4u * 60000u};
+  return free_slot->since_ms;
+}
+
+inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, float t) {
+  const bool wide = c.w >= 128;
+  const GolfBoard &b = *in.board;
+  const bool ready = golf_paint_map(in, ps, c.w, c.h);
+  for (int y = 0; y < c.h; y++)
+    memcpy(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), in.map_bg + (size_t) y * c.w,
+           sizeof(uint16_t) * (size_t) c.w);
+  const ::golf::PackedCourse *course = golf_packed_course(b.event);
+  const bool real = course != nullptr && wide;
+  if (ready) {
+    uint8_t pars[::golf::kHoles];
+    golf_course_pars(b, pars);
+    ::golf::MapGolfer dots[kGolfRowsMax];
+    size_t n = 0;
+    for (const GolfRow &r : b.rows) {
+      const int hole = golf_on_hole(r.scores);
+      if (!golf_drawable(r) || hole == 0 || n >= (size_t) kGolfRowsMax)
+        continue;
+      const uint32_t since = golf_on_hole_since(ps, r.id, (uint8_t) hole, in.now_ms);
+      const uint32_t mine = golf_follow_rgb(in, r.id);
+      dots[n++] = ::golf::MapGolfer{(uint8_t) hole,
+                                    ::golf::hole_frac_estimate(in.now_ms - since, pars[hole - 1] != 0 ? pars[hole - 1] : 4),
+                                    mine, mine != 0, r.place == 1};
+    }
+    ::golf::MapCanvas mc;
+    mc.px = c.px;
+    mc.w = c.w;
+    mc.h = c.h;
+    mc.stride = c.stride;
+    if (real)
+      ::golf::draw_course_dots(mc, ::golf::course_box(c.w, c.h, course->aspect_milli), *course, dots, n,
+                               (uint32_t) (t * 1000.0f));
+    else
+      ::golf::draw_tile_dots(mc, ::golf::tile_layout(c.w, c.h), dots, n, (uint32_t) (t * 1000.0f));
+  }
+  if (real) {
+    // The top five beside the map, in their colours
+    const ::golf::MapBox box = ::golf::course_box(c.w, c.h, course->aspect_milli);
+    const int x = box.x + box.w + 2;
+    golf_fill(c, x - 1, 8, c.w - 1, c.h - 1, 0);
+    int y = 10;
+    for (uint8_t i = 0; i < ps.nnow && i < 5; i++, y += 10) {
+      const GolfRow *r = golf_row_of(b, ps.now[i].id);
+      const uint32_t mine = golf_follow_rgb(in, ps.now[i].id);
+      char name[8], tot[8];
+      golf_upper(name, sizeof(name), r != nullptr ? r->last : "", (size_t) ((c.w - x - 16) / 5));
+      golf_par_text(tot, sizeof(tot), ps.now[i].total);
+      golf_text(c, x, y, name, mine != 0 ? mine : i == 0 ? kGolfGold : kGolfWhite);
+      golf_text_r(c, c.w, y, tot, golf_score_rgb(ps.now[i].total));
+    }
+  }
+  char head[32];
+  if (wide) {
+    // The course's first word ("AUGUSTA"), else COURSE
+    const char *right = real ? course->name : "COURSE";
+    const char *sp = strchr(right, ' ');
+    char up[24];
+    golf_upper(up, sizeof(up), right, sp != nullptr ? (size_t) (sp - right) : 12);
+    golf_event_head(head, sizeof(head), b, (c.w - 1 - golf_text_w(up) - 4) / 5);
+    golf_head_bar(c, head, up);
+  } else {
+    char h[kGolfHead];
+    ::espn::golf_header(b, h);
+    golf_head_bar(c, h, "");
+  }
+}
+
 }  // namespace detail
 
 // Draws one frame: clears the canvas, lets Director pick the scene, and
@@ -756,6 +1000,9 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     }
     case GolfScene::GOLFER:
       detail::golf_golfer(c, in, t);
+      break;
+    case GolfScene::COURSE:
+      detail::golf_course(c, in, ps, t);
       break;
     default:
       golf_wrap(c, wide ? 14 : 10, "GOLF", GolfFont::F12, kGolfWhite, 1);

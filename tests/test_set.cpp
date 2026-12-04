@@ -955,7 +955,8 @@ void test_parse_set() {
   SCHECK(parse_set("golfscenes", "golfer", op, kFavMax) && op.mask == 0x02, "golfscenes your golfer alone");
   SCHECK(!parse_set("golfscenes", "", op, kFavMax), "golfscenes needs at least one scene");
   SCHECK(!parse_set("golfscenes", "board,board", op, kFavMax), "golfscenes refuses a repeat");
-  SCHECK(!parse_set("golfscenes", "board,course", op, kFavMax), "golfscenes refuses an unknown scene");
+  SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
+  SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
 
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {
