@@ -37,12 +37,13 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, Playing gets tournament rows, and golf leaderboards show between games.
 
 ### ✨ New
 
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
+- ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
 
 ### 🐛 Fixes
 

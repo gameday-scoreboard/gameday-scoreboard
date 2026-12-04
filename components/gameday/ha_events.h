@@ -86,6 +86,8 @@ inline const char *ha_sport(Sport s) {
       return "soccer";
     case Sport::VOLLEYBALL:
       return "volleyball";
+    case Sport::GOLF:
+      return "golf";
     default:
       return "football";
   }
