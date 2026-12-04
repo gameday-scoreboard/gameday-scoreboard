@@ -8168,7 +8168,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // tours are read. scene: the scene on screen, "board" or "golfer", ""
   // for a message (no scores yet, the event not started).
   {
-    char scenes[48];
+    char scenes[24];
     ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
     doc["golfscenes"] = (const char *) scenes;
     JsonObject gp = doc["golfpage"].to<JsonObject>();
