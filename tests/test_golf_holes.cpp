@@ -173,6 +173,9 @@ static void test_other_courses() {
   check_course("shinnecock_hills", 7, 3, 91);  // Redan
   check_course("royal_birkdale", 12, 3, 225);
   check_course("aronimink", 17, 3, 10591);
+  check_course("pebble_beach", 7, 3, 10);  // the short 7th by the ocean
+  check_course("riviera", 6, 3, 4);  // the bunker in the middle of the green
+  check_course("quail_hollow", 17, 3, 83);  // the Green Mile's par 3
 }
 
 static bool ellipse_inside(const GenEllipse &e) {
