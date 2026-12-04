@@ -4,7 +4,8 @@
 //
 // A point is two bytes, x and y in 0..255 for 0..1 of the course box (y down).
 // The box is `aspect_milli / 1000` times as wide as it is tall. Each shape is
-// stored once per course; a hole lists the shapes it uses by index.
+// stored once per course; a hole lists the shapes it uses by index. Fairways
+// are not packed: draw them as a band along the center line.
 #pragma once
 
 #include <cstddef>
@@ -44,6 +45,7 @@ struct PackedCourse {
   const PackedShape *shapes;
   const uint8_t *refs;
   const PackedPoint *points;
+  uint32_t espn_course_id;  // ESPN's id for the course, 0 if not known
 };
 
 // The step between two packed values, in 0..1 course space.
@@ -1167,12 +1169,22 @@ inline constexpr PackedHole k_tpc_sawgrass_holes[] = {
 };
 
 inline constexpr PackedCourse kCourses[] = {
-    {"aronimink", "Aronimink", 1319, 18, k_aronimink_holes, k_aronimink_shapes, k_aronimink_refs, k_aronimink_points},
-    {"augusta", "Augusta National", 1288, 18, k_augusta_holes, k_augusta_shapes, k_augusta_refs, k_augusta_points},
-    {"royal_birkdale", "Royal Birkdale", 2122, 18, k_royal_birkdale_holes, k_royal_birkdale_shapes, k_royal_birkdale_refs, k_royal_birkdale_points},
-    {"shinnecock_hills", "Shinnecock Hills", 1563, 18, k_shinnecock_hills_holes, k_shinnecock_hills_shapes, k_shinnecock_hills_refs, k_shinnecock_hills_points},
-    {"tpc_sawgrass", "TPC Sawgrass (Stadium)", 1297, 18, k_tpc_sawgrass_holes, k_tpc_sawgrass_shapes, k_tpc_sawgrass_refs, k_tpc_sawgrass_points},
+    {"aronimink", "Aronimink", 1319, 18, k_aronimink_holes, k_aronimink_shapes, k_aronimink_refs, k_aronimink_points, 10591},
+    {"augusta", "Augusta National", 1288, 18, k_augusta_holes, k_augusta_shapes, k_augusta_refs, k_augusta_points, 21},
+    {"royal_birkdale", "Royal Birkdale", 2122, 18, k_royal_birkdale_holes, k_royal_birkdale_shapes, k_royal_birkdale_refs, k_royal_birkdale_points, 225},
+    {"shinnecock_hills", "Shinnecock Hills", 1563, 18, k_shinnecock_hills_holes, k_shinnecock_hills_shapes, k_shinnecock_hills_refs, k_shinnecock_hills_points, 91},
+    {"tpc_sawgrass", "TPC Sawgrass (Stadium)", 1297, 18, k_tpc_sawgrass_holes, k_tpc_sawgrass_shapes, k_tpc_sawgrass_refs, k_tpc_sawgrass_points, 19},
 };
 inline constexpr size_t kCourseCount = sizeof(kCourses) / sizeof(kCourses[0]);
+
+// The course ESPN calls `espn_course_id`, or nullptr: draw a hole made from
+// par and yards then (golf_hole_gen.h).
+inline const PackedCourse *find_course_by_espn_id(uint32_t espn_course_id) {
+  if (espn_course_id == 0) return nullptr;
+  for (const PackedCourse &c : kCourses) {
+    if (c.espn_course_id == espn_course_id) return &c;
+  }
+  return nullptr;
+}
 
 }  // namespace golf

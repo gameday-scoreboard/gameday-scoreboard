@@ -4,9 +4,30 @@ Each JSON file here is one course: its 18 holes (number, par, name and the
 center line from tee to green) and the course's greens, tees, bunkers,
 water and streams, in 0..1 of the course's box with y pointing down.
 `aspect` is how many times wider than tall that box is.
-`scripts/build_golf_holes.py` packs them into
+`espn_course_id` is ESPN's id for the course, from the `courses` list of an
+event's golf leaderboard, so the panel can find the shapes for the course
+it is showing. `scripts/build_golf_holes.py` packs them into
 `components/gameday/golf_holes.h`; rerun it after adding or changing a
-file, and `--check` tells you if the header is stale.
+file, and `--check` tells you if the header is stale. CI runs the check.
+
+## Adding a course
+
+`scripts/osm_golf_course.py` reads a course from OpenStreetMap:
+
+1. `python3 scripts/osm_golf_course.py find "<name>" --near <lat>,<lon>`
+   lists the courses near there and how many holes each has mapped. A course
+   needs all 18 as `golf=hole` ways with a `ref`.
+2. `python3 scripts/osm_golf_course.py fetch <way or relation>/<id> /tmp/course.json`
+   saves the Overpass answer.
+3. `python3 scripts/osm_golf_course.py reduce /tmp/course.json scripts/data/golf/<key>_osm.json --name "<name>" --espn-id <id>`
+   writes the file. Where the club has two courses in one outline, add
+   `--course-name "<text>"` to keep one course's holes.
+4. `python3 scripts/build_golf_holes.py`, then `make -C tests`. A warning
+   about a hole with no green or tee goes in the test's known gaps.
+
+Fix a mistake by editing OpenStreetMap and reading the course again. A hand
+edit, if one is ever needed, goes in the JSON here, so the database we
+offer holds it.
 
 ## License
 

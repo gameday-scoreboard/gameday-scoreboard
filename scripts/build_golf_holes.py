@@ -15,6 +15,18 @@ packs each hole into a few bytes a point:
   WATER_PER_HOLE of them;
 - any stream that passes near the hole.
 
+Fairways are not packed: the JSON keeps them, but the drawing makes a
+fairway as a band along the center line, which reads better at panel size
+than OpenStreetMap's outlines.
+
+A hole whose center line ends with no green near it, or starts with no tee
+near it, packs without that outline, and the script prints a warning naming
+the hole, so a new course's gaps show when it is added.
+
+A course's `espn_course_id` is ESPN's id for that course (the `courses`
+list in its golf leaderboard), so the panel can pick the shapes for the
+course an event is played on. 0 means not known.
+
 A point is two bytes, x and y in 0..255 for 0..1 of the course box. An
 outline is simplified with Douglas-Peucker to at most OUTLINE_POINTS points,
 a stream to at most STREAM_POINTS. Each shape is stored once per course and
@@ -126,6 +138,7 @@ def pack_course(course):
         return min(lines, key=lambda n: line_dist(c, lines[n]))
 
     refs = {n: [] for n in lines}
+    missing = []
     for n, line in lines.items():
         for kind, end in (("green", line[-1]), ("tee", line[0])):
             rings = shapes.get(kind, [])
@@ -133,6 +146,8 @@ def pack_course(course):
                 i = min(range(len(rings)), key=lambda i: math.dist(end, centroid(rings[i])))
                 if math.dist(end, centroid(rings[i])) <= NEAR * 2:
                     refs[n].append(ref(kind, i, OUTLINE_POINTS, True))
+                    continue
+            missing.append(f"{n} has no {kind}")
     for kind, cap in (("bunker", BUNKERS_PER_HOLE), ("water", WATER_PER_HOLE)):
         near = {n: [] for n in lines}
         for i, ring in enumerate(shapes.get(kind, [])):
@@ -149,7 +164,7 @@ def pack_course(course):
             if any(line_dist(p, line) <= NEAR for p in s):
                 refs[n].append(ref("stream", i, STREAM_POINTS, False))
 
-    return holes, lines, table, refs
+    return holes, lines, table, refs, missing
 
 
 def c_name(stem):
@@ -165,7 +180,8 @@ def render(courses):
     w("//")
     w("// A point is two bytes, x and y in 0..255 for 0..1 of the course box (y down).")
     w("// The box is `aspect_milli / 1000` times as wide as it is tall. Each shape is")
-    w("// stored once per course; a hole lists the shapes it uses by index.")
+    w("// stored once per course; a hole lists the shapes it uses by index. Fairways")
+    w("// are not packed: draw them as a band along the center line.")
     w("#pragma once")
     w("")
     w("#include <cstddef>")
@@ -205,6 +221,7 @@ def render(courses):
     w("  const PackedShape *shapes;")
     w("  const uint8_t *refs;")
     w("  const PackedPoint *points;")
+    w("  uint32_t espn_course_id;  // ESPN's id for the course, 0 if not known")
     w("};")
     w("")
     w("// The step between two packed values, in 0..1 course space.")
@@ -215,7 +232,9 @@ def render(courses):
     keys = []
     sizes = []
     for stem, course in courses:
-        holes, lines, table, refs = pack_course(course)
+        holes, lines, table, refs, missing = pack_course(course)
+        for m in missing:
+            print(f"warning: {stem}: hole {m} near its end of the center line", file=sys.stderr)
         name = c_name(stem)
         keys.append((stem, name, course))
         points = []
@@ -260,9 +279,20 @@ def render(courses):
     for stem, name, course in keys:
         nm = course["name"].replace('"', '\\"')
         w(f'    {{"{stem}", "{nm}", {int(round(course["aspect"] * 1000))}, '
-          f"{len(course['holes'])}, k_{name}_holes, k_{name}_shapes, k_{name}_refs, k_{name}_points}},")
+          f"{len(course['holes'])}, k_{name}_holes, k_{name}_shapes, k_{name}_refs, k_{name}_points, "
+          f"{int(course.get('espn_course_id', 0))}}},")
     w("};")
     w("inline constexpr size_t kCourseCount = sizeof(kCourses) / sizeof(kCourses[0]);")
+    w("")
+    w("// The course ESPN calls `espn_course_id`, or nullptr: draw a hole made from")
+    w("// par and yards then (golf_hole_gen.h).")
+    w("inline const PackedCourse *find_course_by_espn_id(uint32_t espn_course_id) {")
+    w("  if (espn_course_id == 0) return nullptr;")
+    w("  for (const PackedCourse &c : kCourses) {")
+    w("    if (c.espn_course_id == espn_course_id) return &c;")
+    w("  }")
+    w("  return nullptr;")
+    w("}")
     w("")
     w("}  // namespace golf")
     return "\n".join(out) + "\n", sizes
