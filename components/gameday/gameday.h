@@ -1385,6 +1385,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the first time the map shows and kept. Only the main loop's page
     // drawing touches it.
     uint16_t *map_bg{nullptr};
+    // The hole cam's hole and green, 128x56 RGB565 each (28 KB of PSRAM
+    // together), made the first time the hole cam is picked and kept. Main
+    // loop only.
+    uint16_t *cam_hole_bg{nullptr};
+    uint16_t *cam_green_bg{nullptr};
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames
