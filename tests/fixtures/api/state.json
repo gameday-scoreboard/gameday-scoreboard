@@ -106,6 +106,8 @@
   "fxwaits": [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600],
   "sports": [],
   "sport": "",
+  "tourneys": [{"k": "bowls", "n": "Bowl season"}],
+  "tourney": "",
   "today": false,
   "jump": false,
   "banner": true,
@@ -212,6 +214,7 @@
     "lap": 34,
     "cars": 22,
     "read_s": 4,
+    "over": false,
     "fails": 0,
     "scene": "track",
     "drivers": ["ANT", "RUS", "PIA", "NOR"]

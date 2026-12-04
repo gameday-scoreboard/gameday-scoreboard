@@ -1523,6 +1523,90 @@ test("sport rows come and go with the favorites", async ({ page, request }) => {
   expect((await deviceState(request)).sport).toBe("");
 });
 
+test("Playing has a Tournaments group after the sport rows while the panel offers one, and picking it posts tourney=", async ({ page, request }) => {
+  const t = (l, abbr, name, id) => ({ l, id, abbr, name });
+  await reset(request, {
+    mode: 4,
+    favs: [t("nfl", "DAL", "Dallas Cowboys", 6), t("nba", "DAL", "Dallas Mavericks", 6), {}, {}],
+    lists: [{ n: "Football", f: [0] }],
+    list: 0,
+    tourneys: [{ k: "bowls", n: "Bowl season" }, { k: "nfl_playoffs", n: "NFL playoffs" }],
+    next: [
+      { slot: 1, t: t("nfl", "DAL", "Dallas Cowboys", 6), id: "1", s: "PRE", kick: 1792531500, oi: 21, oa: "PHI", ts: 0, os: 0, tv: "FOX", detail: "" },
+      { slot: 2, t: t("nba", "DAL", "Dallas Mavericks", 6), id: "2", s: "PRE", kick: 1792540000, oi: 13, oa: "LAL", ts: 0, os: 0, tv: "ESPN", detail: "" },
+    ],
+  });
+  await page.goto("/");
+  await expect(page.locator("#favList option")).toHaveText(["All favorites", "All football", "All basketball", "Bowl season", "NFL playoffs", "Football"]);
+  await expect(page.locator("#favList optgroup")).toHaveCount(1);
+  await expect(page.locator('#favList optgroup[label="Tournaments"] option')).toHaveText(["Bowl season", "NFL playoffs"]);
+  await page.locator("#favList").selectOption("t:bowls");
+  await expectSet(request, { tourney: "bowls" });
+  await expect(page.locator("#favList")).toHaveValue("t:bowls");
+  await expect(page.locator("#favName")).toHaveText("Playing Bowl season: bowl games and the CFP, and your teams while they play");
+  // Every favorite still plays: none is greyed as outside the row.
+  await expect(page.locator("#upnextList .un.out")).toHaveCount(0);
+  let st = await deviceState(request);
+  expect([st.tourney, st.sport, st.list, st.mode]).toEqual(["bowls", "", 0, 4]);
+  // The page shows the panel's answer: still playing after a fresh read.
+  await page.reload();
+  await expect(page.locator("#favList")).toHaveValue("t:bowls");
+  // A sport row picked plays in its place, as the panel stops the tournament row.
+  await page.locator("#favList").selectOption("s:basketball");
+  await expectSet(request, { mode: "4", list: "0", sport: "basketball" });
+  await expect(page.locator("#favList")).toHaveValue("s:basketball");
+  await expect(page.locator("#favName")).toHaveText("None of your basketball teams are playing. Showing their next games.");
+  st = await deviceState(request);
+  expect([st.tourney, st.sport]).toEqual(["", "basketball"]);
+  // So does a playlist, and All favorites.
+  await page.locator("#favList").selectOption("t:nfl_playoffs");
+  await expectSet(request, { tourney: "nfl_playoffs" });
+  await expect(page.locator("#favName")).toHaveText("Playing NFL playoffs: the NFL playoffs, and your teams while they play");
+  await page.locator("#favList").selectOption("1");
+  await expectSet(request, { mode: "4", list: "1", sport: "none" });
+  await expect(page.locator("#favList")).toHaveValue("1");
+  await expect(page.locator("#favName")).toHaveText("Playing your Football playlist");
+  expect((await deviceState(request)).tourney).toBe("");
+  await page.locator("#favList").selectOption("t:bowls");
+  await expect.poll(async () => (await deviceState(request)).tourney).toBe("bowls");
+  await page.locator("#favList").selectOption("0");
+  await expectSet(request, { mode: "4", list: "0", sport: "none" });
+  await expect(page.locator("#favList")).toHaveValue("0");
+  await expect(page.locator("#favName")).toHaveText("None of your teams are playing. Showing their next games.");
+  expect((await deviceState(request)).tourney).toBe("");
+  // The remote buttons don't offer them.
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  const b1 = page.locator("#remoteBtns .rbtn select").first();
+  await expect(b1.locator("option", { hasText: "All favorites" })).toHaveCount(1);
+  await expect(b1.locator("option", { hasText: /Bowl season|NFL playoffs/ })).toHaveCount(0);
+});
+
+test("with no tournament row offered there's no Tournaments group, and one not offered is refused", async ({ page, request }) => {
+  const t = (l, abbr, name, id) => ({ l, id, abbr, name });
+  const favs = [t("nfl", "DAL", "Dallas Cowboys", 6), t("nba", "DAL", "Dallas Mavericks", 6), {}, {}];
+  await reset(request, { mode: 4, favs });
+  await page.goto("/");
+  await expect(page.locator("#favList option")).toHaveText(["All favorites", "All football", "All basketball"]);
+  await expect(page.locator("#favList optgroup")).toHaveCount(0);
+  await request.post("/gameday/set?tourney=bowls");
+  expect((await deviceState(request)).tourney).toBe("");
+  // One sport and no playlists: the tournament row alone brings the picker up.
+  await reset(request, { mode: 4, tourneys: [{ k: "ncaa_volleyball", n: "NCAA volleyball" }] });
+  await page.reload();
+  await expect(page.locator("#favListRow")).toBeVisible();
+  await expect(page.locator("#favList option")).toHaveText(["All favorites", "NCAA volleyball"]);
+  await page.locator("#favList").selectOption("t:ncaa_volleyball");
+  await expectSet(request, { tourney: "ncaa_volleyball" });
+  await expect(page.locator("#favName")).toHaveText("Playing NCAA volleyball: the NCAA volleyball tournament, and your teams while they play");
+  // Its dates end: the row goes, and every favorite plays.
+  await reset(request, { mode: 4, tourney: "ncaa_volleyball" });
+  await page.reload();
+  await expect(page.locator("#favbar")).toBeVisible();
+  await expect(page.locator("#favListRow")).toBeHidden();
+  await expect(page.locator("#favName")).toHaveText("None of your teams are playing. Showing their next games.");
+});
+
 test("the playing picker is hidden without playlists", async ({ page, request }) => {
   await reset(request, { mode: 4 });
   await page.goto("/");
@@ -4041,7 +4125,7 @@ test("flights: the credit line and its links are always on the card", async ({ p
 
 // ---- the F1 page (components/gameday/racing.h) ----------------------------
 // f1 as the firmware sends it, with what a test changes.
-const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, fails: 0, scene: "", drivers: [] }, o);
+const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, over: false, fails: 0, scene: "", drivers: [] }, o);
 
 test("f1: no card on firmware without the F1 page", async ({ page, request }) => {
   await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
@@ -4114,6 +4198,9 @@ test("f1: the status line says what the page is doing", async ({ page, request }
     [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
     [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
     [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
+    // A finished race is read every 5 minutes: its result, not "waiting"
+    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "RACE", lap: 57, read_s: 150, over: true }), "QATAR GRAND PRIX, race over after lap 57, result read 150 s ago"],
+    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "QUALIFYING", read_s: 290, over: true }), "QATAR GRAND PRIX, qualifying over, result read 290 s ago"],
   ];
   for (const [f1, words] of cases) {
     await reset(request, { f1 });
