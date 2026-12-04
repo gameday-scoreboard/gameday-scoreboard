@@ -27,6 +27,7 @@
 #include "fx_names_stub.h"
 #include "guard.h"
 #include "health.h"
+#include "preview.h"
 #include "set_request.h"
 #include "wifi_history.h"
 
@@ -259,6 +260,13 @@ std::string full_ages_json() {
   return buf;
 }
 
+// The preview object, spliced only while one plays (preview.h).
+std::string full_preview_json() {
+  char buf[40];
+  espn::preview_json(buf, sizeof(buf), 22);
+  return buf;
+}
+
 std::string full_wifi_json() {
   static int8_t rssi[espn::kWifiMinutes];
   static espn::WifiDrop drops[espn::kWifiDrops];
@@ -308,7 +316,7 @@ void test_state() {
   for (const auto &k : appended)
     firmware.insert(k);
   // Their contents, from the headers that write them
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, p.second);
@@ -467,7 +475,7 @@ void test_types() {
     }
   }
   JsonObjectConst state = types["state"];
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     if (deserializeJson(doc, p.second) == DeserializationError::Ok)

@@ -4211,3 +4211,152 @@ test("f1: the status line says what the page is doing", async ({ page, request }
     await expect(status).toHaveText(words);
   }
 });
+
+// ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------
+const HUB = "https://ideas.gameday-scoreboard.com/v1/";
+const ABOUT = [{ key: "bigplays", name: "Big plays" }, { key: "new", name: "Something new" }, { key: "unsure", name: "Not sure" }];
+// The hub open, its About list, and every idea posted to it (answered by `answer`).
+const hubOpen = async (page, answer = (route) => route.fulfill({ json: { ok: true, id: "id1" } })) => {
+  const posted = [];
+  await page.route(HUB + "status", (route) => route.fulfill({ json: { open: true } }));
+  await page.route(HUB + "about", (route) => route.fulfill({ json: ABOUT }));
+  await page.route(HUB + "ideas", (route) => {
+    posted.push(JSON.parse(route.request().postData()));
+    return answer(route);
+  });
+  return posted;
+};
+
+test("Help shape Game Day stays hidden while the hub doesn't answer or is closed", async ({ page, request }) => {
+  await reset(request);
+  // Each check waits for the page to have asked the hub, and a moment more
+  // for it to act on the answer, so a hidden link isn't just one not decided yet.
+  const asked = async (load) => {
+    const done = page.waitForEvent("requestfinished", (r) => r.url() === HUB + "status").catch(() => null);
+    const failed = page.waitForEvent("requestfailed", (r) => r.url() === HUB + "status").catch(() => null);
+    await load();
+    await Promise.race([done, failed]);
+    await sleep(300);
+  };
+  // The fixture answers every outside address with a 404.
+  await asked(() => page.goto("/"));
+  await expect(page.locator("#ideasLink")).toBeHidden();
+
+  await page.route(HUB + "status", (route) => route.fulfill({ json: { open: false } }));
+  await asked(() => page.reload());
+  await expect(page.locator("#ideasLink")).toBeHidden();
+
+  // A network failure, not a reply.
+  await page.unroute(HUB + "status");
+  await page.route(HUB + "status", (route) => route.abort());
+  await asked(() => page.reload());
+  await expect(page.locator("#ideasLink")).toBeHidden();
+
+  // And open: the same page shows it, so the checks above could have failed.
+  await page.unroute(HUB + "status");
+  await page.route(HUB + "status", (route) => route.fulfill({ json: { open: true } }));
+  await asked(() => page.reload());
+  await expect(page.locator("#ideasLink")).toBeVisible();
+});
+
+test("Help shape Game Day sends an idea with the panel details ticked by default", async ({ page, request }) => {
+  await reset(request);
+  const posted = await hubOpen(page);
+  await page.goto("/");
+  await expect(page.locator("#ideasLink a")).toHaveText("Help shape Game Day: suggest an idea");
+  await page.locator("#ideasLink a").click();
+  const box = page.locator("#ideasModal");
+  await expect(box).toBeVisible();
+  await expect(box.locator("h2")).toHaveText("Help shape Game Day");
+  await expect(box).toContainText("Suggest an idea or a change");
+  await expect(box).toContainText("So we can ask you about it, and tell you if it happens.");
+  await expect(box).toContainText("Or try what's coming next in the Beta Lab.");
+  await expect(box.getByRole("link", { name: "Beta Lab" })).toHaveAttribute("href", "https://lab.gameday-scoreboard.com");
+  // The About list comes from the hub, after "Choose one".
+  await expect(page.locator("#ideaAbout option")).toHaveText(["Choose one", "Big plays", "Something new", "Not sure"]);
+  await expect(page.getByLabel("Invite me to try ideas before they ship")).not.toBeChecked();
+  await expect(page.getByLabel("Include my panel details")).toBeChecked();
+  // Exactly what goes, from the panel's own state.
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Sends firmware 1.5.4 and board waveshare. Never your Wi-Fi name or where you are.");
+
+  await page.locator("#ideaText").fill("  Show the halftime score bigger  ");
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText(/^Thanks for the idea\./);
+  expect(posted).toEqual([{
+    text: "Show the halftime score bigger", invite: false, source: "device",
+    details: { app: "device", firmware: "1.5.4", board: "waveshare" },
+  }]);
+  await expect(page.locator("#ideaText")).toHaveValue("");
+});
+
+test("Help shape Game Day sends About, email and the invite, and no details when unticked", async ({ page, request }) => {
+  await reset(request);
+  const posted = await hubOpen(page);
+  await page.goto("/");
+  await page.locator("#ideasLink a").click();
+  await page.locator("#ideaText").fill("Golf on the panel");
+  await page.locator("#ideaAbout").selectOption("new");
+  await page.locator("#ideaEmail").fill("fan@example.com");
+  await page.getByLabel("Invite me to try ideas before they ship").check();
+  await page.getByLabel("Include my panel details").uncheck();
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Nothing about the panel is sent.");
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText(/^Thanks for the idea\./);
+  expect(posted).toEqual([{ text: "Golf on the panel", invite: true, source: "device", about: "new", email: "fan@example.com" }]);
+});
+
+test("Help shape Game Day keeps the words when the hub doesn't answer, and shows its reason when it refuses", async ({ page, request }) => {
+  await reset(request);
+  let mode = "down";
+  const posted = await hubOpen(page, (route) => mode === "down" ? route.abort()
+    : route.fulfill({ status: 429, json: { ok: false, error: "Too many ideas from here today. Try again tomorrow." } }));
+  await page.goto("/");
+  await page.locator("#ideasLink a").click();
+  // Nothing written: nothing sent.
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText("Write your idea first.");
+  expect(posted).toEqual([]);
+
+  await page.locator("#ideaText").fill("A countdown to opening day");
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText("Couldn't send. Try again in a minute.");
+  await expect(page.locator("#ideaText")).toHaveValue("A countdown to opening day");
+
+  mode = "refuse";
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText("Too many ideas from here today. Try again tomorrow.");
+  await expect(page.locator("#ideaText")).toHaveValue("A countdown to opening day");
+  expect(posted.length).toBe(2);
+
+  // Closed and opened again, and after a reload, the words are still there.
+  await page.locator("#ideaCancel").click();
+  await expect(page.locator("#ideasModal")).toBeHidden();
+  await page.reload();
+  await page.locator("#ideasLink a").click();
+  await expect(page.locator("#ideaText")).toHaveValue("A countdown to opening day");
+});
+
+test("Help shape Game Day sends what its details line says, when the panel's state comes in after the box opens", async ({ page, request }) => {
+  await reset(request);
+  const posted = await hubOpen(page);
+  // Hold every state read until the box is open.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.goto("/");
+  await page.locator("#ideasLink a").click();
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Sends that it came from the panel's page. Never your Wi-Fi name or where you are.");
+  // Sent now, it's just as the line says: nothing about the panel yet.
+  await page.locator("#ideaText").fill("Bigger clock");
+  await page.locator("#ideaSend").click();
+  await expect(page.locator("#ideaMsg")).toHaveText(/^Thanks for the idea\./);
+  expect(posted[0].details).toEqual({ app: "device" });
+
+  // The state arrives with the box still open: the line follows it, and so does the next send.
+  release();
+  await expect(page.locator("#ideaDetailsList")).toHaveText("Sends firmware 1.5.4 and board waveshare. Never your Wi-Fi name or where you are.");
+  await page.locator("#ideaText").fill("Bigger score");
+  await page.locator("#ideaSend").click();
+  await expect.poll(() => posted.length).toBe(2);
+  expect(posted[1].details).toEqual({ app: "device", firmware: "1.5.4", board: "waveshare" });
+});

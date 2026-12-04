@@ -2619,6 +2619,7 @@ void GamedayComponent::loop() {
   this->news_tick_();
   this->season_tick_();
   this->picture_tick_();
+  this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->f1_tick_();
@@ -7725,6 +7726,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["name"] = this->hostname();
   doc["nick"] = this->nick_;  // "" until the owner names the panel
   doc["version"] = App.get_comment();
+  doc["board"] = this->board_;  // waveshare, moonhub75 or scoreboard75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
   doc["mode"] = this->prefs2_.mode;
@@ -9580,6 +9582,137 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   request->send(200, "application/json", ("{\"ok\":true,\"slot\":" + std::to_string(slot + 1) + "}").c_str());
 }
 
+// ---- The preview mode (preview.h, pages/preview.yaml) ------------------------
+
+// Web server task. POST a GDPV body: check it whole against the panel's size
+// and hand it to the main loop. /stop ends the one playing.
+void GamedayComponent::handle_preview_(AsyncWebServerRequest *request, bool stop) {
+  if (request->method() != HTTP_POST) {
+    request->send(400, "application/json", "{\"error\":\"POST only\"}");
+    return;
+  }
+  if (stop) {
+    {
+      // One handed over and not yet taken by the loop doesn't start after this.
+      std::lock_guard<std::mutex> lock(this->preview_mutex_);
+      this->preview_next_.reset();
+    }
+    this->defer([this]() { this->preview_stop_("stopped"); });
+    request->send(200, "application/json", "{\"ok\":true}");
+    return;
+  }
+  const size_t length = request->contentLength();
+  // The panel's own size: 64 tall, 64 wide a panel (panel_layout).
+  const uint8_t cols = this->panels_ != nullptr && this->panels_->cols() > 0 ? this->panels_->cols() : 1;
+  const uint16_t w = (uint16_t) (64 * cols), h = 64;
+  // One buffer for the reply, the reason written in place after its head:
+  // this runs on the web server task, whose stack is the tightest (web_stack.h).
+  static constexpr char kHead[] = "{\"error\":\"";
+  char reply[128];
+  memcpy(reply, kHead, sizeof(kHead) - 1);
+  char *err = reply + sizeof(kHead) - 1;
+  const size_t err_size = sizeof(reply) - (sizeof(kHead) - 1) - 3;  // room for the closing quote and brace
+  err[0] = '\0';
+  ::espn::GdpvInfo info;
+  bool ok;
+  if (length > ::espn::kPreviewMaxBytes) {
+    ok = ::espn::gdpv_check(nullptr, length, w, h, info, err, err_size);
+  } else if (this->preview_in_.no_room()) {
+    // No PSRAM block that big right now (preview.h preview_alloc).
+    snprintf(err, err_size, "The panel is short of memory right now. Try again in a minute.");
+    ok = false;
+  } else if (this->preview_in_.data() == nullptr || this->preview_in_.size() != length ||
+             this->preview_in_.total() != length) {
+    // Nothing came, or what is here is left from an upload that broke off.
+    snprintf(err, err_size, "The preview broke off. Try again.");
+    ok = false;
+  } else {
+    ok = ::espn::gdpv_check(this->preview_in_.data(), this->preview_in_.size(), w, h, info, err, err_size);
+  }
+  if (ok && this->preview_dark_.load()) {
+    snprintf(err, err_size, "The panel's screen is dark right now, so there's nothing to see.");
+    ok = false;
+  }
+  if (!ok) {
+    this->preview_in_.reset();
+    ESP_LOGW(TAG, "Preview refused: %s", err);
+    // 400, not 413: ESPHome's web server sends any code it has no name for
+    // as 500. The reasons are ours, with no quotes to escape.
+    strcat(err, "\"}");
+    request->send(400, "application/json", reply);
+    return;
+  }
+  const int secs = ::espn::preview_seconds(request->hasParam("seconds") ? request->arg("seconds").c_str() : nullptr);
+  {
+    std::lock_guard<std::mutex> lock(this->preview_mutex_);
+    // One the loop hasn't taken yet comes back here and is freed below.
+    this->preview_next_.swap(this->preview_in_);
+    this->preview_next_info_ = info;
+    this->preview_next_secs_ = secs;
+  }
+  this->preview_in_.reset();
+  this->defer([this]() { this->preview_take_(); });
+  snprintf(reply, sizeof(reply), "{\"ok\":true,\"seconds\":%d}", secs);
+  request->send(200, "application/json", reply);
+}
+
+// Main loop. Plays the preview handed over, in place of any playing.
+void GamedayComponent::preview_take_() {
+  ::espn::PreviewBody old;  // the one playing, freed once the screen points at the new one
+  int secs;
+  {
+    std::lock_guard<std::mutex> lock(this->preview_mutex_);
+    if (this->preview_next_.data() == nullptr)
+      return;
+    old.swap(this->preview_now_);
+    this->preview_now_.swap(this->preview_next_);
+    this->preview_info_ = this->preview_next_info_;
+    secs = this->preview_next_secs_;
+  }
+  const uint32_t now = millis();
+  this->preview_start_ms_ = now;
+  this->preview_frame_ = 0;
+  const uint32_t end = now + (uint32_t) secs * 1000u;
+  this->preview_end_ms_.store(end == 0 ? 1 : end);
+  ESP_LOGI(TAG, "Preview: %ux%u, %u frames at %u ms, for %d s", this->preview_info_.w, this->preview_info_.h,
+           this->preview_info_.frames, this->preview_info_.frame_ms, secs);
+  this->fire_action_("preview");  // gd_preview_show in pages/preview.yaml
+}
+
+// Main loop. Takes the preview down and frees it.
+void GamedayComponent::preview_stop_(const char *why) {
+  if (this->preview_now_.data() == nullptr)
+    return;
+  ::espn::PreviewBody old;
+  old.swap(this->preview_now_);
+  this->preview_end_ms_.store(0);
+  ESP_LOGI(TAG, "Preview over (%s)", why);
+  this->fire_action_("preview");  // hides it before old frees the frames
+}
+
+void GamedayComponent::preview_tick_() {
+  const uint32_t now = millis();
+  if (now - this->preview_dark_ms_ >= 250) {
+    this->preview_dark_ms_ = now;
+    this->preview_dark_.store(this->screen_dark());
+  }
+  if (this->preview_now_.data() == nullptr)
+    return;
+  if (this->preview_dark_.load()) {
+    this->preview_stop_("the screen went dark");
+    return;
+  }
+  if ((int32_t) (now - this->preview_end_ms_.load()) >= 0) {
+    this->preview_stop_("its time is up");
+    return;
+  }
+  const uint16_t frame = ::espn::preview_frame_at(this->preview_info_, now - this->preview_start_ms_);
+  if (frame != this->preview_frame_) {
+    this->preview_frame_ = frame;
+    this->fire_action_("preview_frame");
+  }
+}
+
 // The path without its query, read in place. url_to() copies it into a
 // 513-byte buffer on the web server task's small stack, and our routes have
 // nothing in them to URL-decode.
@@ -9595,6 +9728,10 @@ bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
+  // A preview upload that broke off never gets here (the web server drops
+  // the request), so the next request on this task frees what it left.
+  if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
+    this->preview_in_.reset();
   if (url == StringRef("/gameday/state") && request->method() == HTTP_GET) {
     PsString body = this->current_state_json_();
     // The cached document is rebuilt on changes; the health and Wi-Fi
@@ -9608,6 +9745,14 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       body.append(wifi.data(), wifi.size());
       body += ",\"ages\":";
       body += this->ages_json_();
+      // Only while a preview plays; its seconds left move every second.
+      const uint32_t preview_end = this->preview_end_ms_.load();
+      if (preview_end != 0) {
+        char preview[40];
+        ::espn::preview_json(preview, sizeof(preview), ::espn::preview_left_s(preview_end, millis()));
+        body += ",\"preview\":";
+        body += preview;
+      }
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -9690,6 +9835,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/picture")) {
     this->handle_picture_(request);
+    return;
+  }
+  if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {
+    this->handle_preview_(request, url == StringRef("/gameday/preview/stop"));
     return;
   }
 #ifdef GAMEDAY_DEMO
@@ -10189,6 +10338,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
 // a time.
 void GamedayComponent::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index,
                                   size_t total) {
+  if (request_path(request) == StringRef("/gameday/preview")) {
+    this->preview_in_.add(data, len, index, total);
+    return;
+  }
   if (request_path(request) == StringRef("/gameday/picture")) {
     if (index == 0) {
       PsString().swap(this->picture_body_);

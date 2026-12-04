@@ -2,6 +2,7 @@
   "name": "gameday-a1b2c3",
   "nick": "Living room",
   "version": "v2026.10.1",
+  "board": "waveshare",
   "setup": true,
   "panels": 2,
   "mode": 4,
@@ -425,6 +426,10 @@
     "last": "signal",
     "last_ago": 420,
     "last_down": 12
+  },
+  "preview": {
+    "on": true,
+    "left": 22
   },
   "ages": {
     "wx_read_s": 312,

@@ -586,6 +586,8 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     </section>
     </main>
 
+    <p class="ideas" id="ideasLink" hidden><a href="#" id="ideasOpen">Help shape Game Day: suggest an idea</a></p>
+
     <p class="foot">
       <span id="ver"></span><span>·</span>
       <a href="https://github.com/gameday-scoreboard/gameday-scoreboard" target="_blank" rel="noopener">gameday-scoreboard</a>
@@ -604,6 +606,23 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       </div>
       <div class="favcount" id="favCount" role="status" hidden></div>
       <div class="tiles" id="tiles" role="tabpanel"></div>
+    </div>
+  </div>
+  <div class="modal" id="ideasModal" role="dialog" aria-modal="true" aria-labelledby="ideasTitle">
+    <div class="sheet ideas-sheet">
+      <h2 id="ideasTitle">Help shape Game Day</h2>
+      <p class="hint">Suggest an idea or a change</p>
+      <form id="ideasForm" novalidate>
+        <label class="ifield"><span>Your idea</span><textarea class="field" id="ideaText" maxlength="2000" rows="4"></textarea></label>
+        <label class="ifield" id="ideaAboutRow" hidden><span>About <small>(optional)</small></span><select class="field" id="ideaAbout"><option value="">Choose one</option></select></label>
+        <label class="ifield"><span>Email <small>(optional)</small></span><input class="field" type="email" id="ideaEmail" autocomplete="email"><small>So we can ask you about it, and tell you if it happens.</small></label>
+        <label class="icheck"><input type="checkbox" id="ideaInvite"> Invite me to try ideas before they ship</label>
+        <label class="icheck"><input type="checkbox" id="ideaDetails" checked> Include my panel details</label>
+        <p class="hint ideadetails" id="ideaDetailsList"></p>
+        <p class="ideamsg" id="ideaMsg" role="status"></p>
+        <div class="actions"><button type="button" class="btn" id="ideaCancel">Close</button><button type="submit" class="btn primary" id="ideaSend">Send</button></div>
+      </form>
+      <p class="hint">Or try what's coming next in the <a href="https://lab.gameday-scoreboard.com" target="_blank" rel="noopener">Beta Lab</a>.</p>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>`;
@@ -3796,7 +3815,10 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
+  // The Help shape Game Day box's details line, set up with the box below.
+  let ideaRefresh = () => {};
   const renderAll = () => {
+    ideaRefresh();
     renderBoard();
     renderUpNext();
     renderSplash();
@@ -4511,6 +4533,115 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       case "Free Heap (PSRAM)": if (!(S && S.health)) $("#psram").textContent = e.value ? Math.round(e.value) + " KiB" : ""; break;
     }
   };
+
+  // ---- Help shape Game Day ---------------------------------------------------
+  // One box for ideas, sent from this browser straight to the Ideas hub, which
+  // takes posts from any address (the panel only serves this page). The link
+  // shows only while the hub answers that it's open: no answer, no link. The
+  // hub owns the About list. A send that gets no answer keeps the words.
+  const IDEAS = "https://ideas.gameday-scoreboard.com/v1/";
+  const ideasFetch = async (path, init, ms) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(IDEAS + path, Object.assign({ signal: ctl.signal, cache: "no-store" }, init || {}));
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  // Exactly what "Include my panel details" sends: never the Wi-Fi name or a place.
+  const ideaDetails = () => {
+    const d = { app: "device" };
+    const fw = String((S && S.version) || "").replace(/^v/, "");
+    if (fw) d.firmware = fw;
+    if (S && S.board) d.board = String(S.board);
+    return d;
+  };
+  // What the line shows is what Send sends.
+  let ideaShown = null;
+  const showIdeaDetails = () => {
+    const d = ideaDetails();
+    ideaShown = d;
+    const parts = [];
+    if (d.firmware) parts.push("firmware " + d.firmware);
+    if (d.board) parts.push("board " + d.board);
+    $("#ideaDetailsList").textContent = !$("#ideaDetails").checked ? "Nothing about the panel is sent."
+      : parts.length ? "Sends " + parts.join(" and ") + ". Never your Wi-Fi name or where you are."
+      : "Sends that it came from the panel's page. Never your Wi-Fi name or where you are.";
+  };
+  const ideaDraft = (t) => {
+    try {
+      if (t === undefined) return localStorage.getItem("ideaDraft") || "";
+      if (t) localStorage.setItem("ideaDraft", t); else localStorage.removeItem("ideaDraft");
+    } catch (_) {}
+    return "";
+  };
+  let ideaAboutLoaded = false;
+  const loadIdeaAbout = async () => {
+    if (ideaAboutLoaded) return;
+    const list = await ideasFetch("about", null, 8000);
+    if (!Array.isArray(list) || !list.length) return;
+    const sel = $("#ideaAbout");
+    for (const a of list) {
+      if (!a || typeof a.key !== "string" || typeof a.name !== "string") continue;
+      const o = document.createElement("option");
+      o.value = a.key;
+      o.textContent = a.name;
+      sel.appendChild(o);
+    }
+    ideaAboutLoaded = sel.options.length > 1;
+    $("#ideaAboutRow").hidden = !ideaAboutLoaded;
+  };
+  const closeIdeas = () => $("#ideasModal").classList.remove("open");
+  // The panel's state can arrive after the box opens: the line follows it.
+  ideaRefresh = () => { if ($("#ideasModal").classList.contains("open")) showIdeaDetails(); };
+  $("#ideasOpen").onclick = (ev) => {
+    ev.preventDefault();
+    if (!$("#ideaText").value) $("#ideaText").value = ideaDraft();
+    $("#ideaMsg").textContent = "";
+    showIdeaDetails();
+    $("#ideasModal").classList.add("open");
+    $("#ideaText").focus();
+    loadIdeaAbout();
+  };
+  $("#ideaCancel").onclick = closeIdeas;
+  $("#ideasModal").onclick = (ev) => { if (ev.target.id === "ideasModal") closeIdeas(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#ideasModal").classList.contains("open")) closeIdeas(); });
+  $("#ideaDetails").onchange = showIdeaDetails;
+  $("#ideaText").oninput = () => ideaDraft($("#ideaText").value);
+  $("#ideasForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = $("#ideaMsg");
+    const text = $("#ideaText").value.trim();
+    if (!text) {
+      msg.textContent = "Write your idea first.";
+      return;
+    }
+    const body = { text, invite: $("#ideaInvite").checked, source: "device" };
+    const about = $("#ideaAbout").value;
+    if (about) body.about = about;
+    const email = $("#ideaEmail").value.trim();
+    if (email) body.email = email;
+    if ($("#ideaDetails").checked && ideaShown) body.details = ideaShown;
+    const send = $("#ideaSend");
+    send.disabled = true;
+    msg.textContent = "Sending...";
+    const r = await ideasFetch("ideas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 15000);
+    send.disabled = false;
+    if (r && r.ok) {
+      $("#ideaText").value = "";
+      ideaDraft("");
+      msg.textContent = "Thanks for the idea. We've added it to our list, and we'll write back if we have a question or when it moves forward.";
+    } else if (r && typeof r.error === "string" && r.error) {
+      msg.textContent = r.error;
+    } else {
+      msg.textContent = "Couldn't send. Try again in a minute.";
+    }
+  };
+  ideasFetch("status", null, 8000).then((r) => { $("#ideasLink").hidden = !(r && r.open === true); });
 
   const connect = () => {
     if (es) es.close();

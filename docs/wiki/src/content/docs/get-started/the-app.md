@@ -276,6 +276,16 @@ Both apps have a **Live score** widget for your Home Screen with your panel's ga
 
 The widget reads your panel over your home Wi-Fi: about every 10 minutes while a game is on, less often between games, and straight away while the app is open on that panel. Away from home it keeps the last score for a few minutes, then says it can't reach the panel. Open the app on your home Wi-Fi and it catches up.
 
+## Try it on my panel
+
+The panel can play a short preview of something from the Beta Lab, then go back to what it was showing. It plays over any page for 30 seconds, looping, and a new preview replaces the one playing. Your settings don't change.
+
+It isn't played while the panel's screen is dark (turned off, or dark for the night): the app says so instead. A preview made for the other panel size, a 64x64 panel or a 128x64 one, is turned away with a short reason too.
+
+:::note[Coming in the next app update]
+On iPhone and Android, **Try it on my panel** on a Beta Lab item sends it to your panel. It shows once the panel runs firmware with previews.
+:::
+
 ## Try the app before your panel arrives
 
 With no panel saved yet, the panel list has **Try a demo panel**. It opens a demo panel inside the app, with made-up teams playing a game on a loop, so you can look around every tab. Nothing you change there reaches a real panel, and the demo isn't saved to your list. To leave it, tap its name at the top of the Board and choose **Close the demo**.
