@@ -255,23 +255,51 @@ static void test_live_periods() {
   cur.team_score++;
   CHECK_EQ(hockey_splash(prev, cur, true, false).text, std::string("GOAL!"));
 
-  // Between periods: ESPN's words, and the late part of a 20-minute
-  // overtime's intermission in a tournament, and a 5-minute one's in the
-  // regular season.
+  // Between periods: ESPN's words.
   GameSnapshot end2 = playing(base, 2, "0:00", "End of 2nd");
   CHECK_EQ(hockey_clock_text(end2), std::string("End of 2nd"));
   CHECK_EQ(ha_period_text(end2), std::string("End of 2nd"));
-  GameSnapshot late = playing(base, 5, "20:00", "20:00 - 2OT");
-  late.last_play = "End of 1st Overtime";
-  CHECK(hockey_late_intermission(late));
-  CHECK_EQ(hockey_intermission_text(late), std::string("End of OT"));
-  late = playing(base, 4, "20:00", "20:00 - OT");
-  late.last_play = "End of 3rd Period";
-  CHECK(hockey_late_intermission(late));
-  late = playing(base, 4, "5:00", "5:00 - OT");
-  late.last_play = "End of 3rd Period";
-  CHECK(hockey_late_intermission(late));
-  CHECK_EQ(hockey_intermission_text(late), std::string("End of 3rd"));
+}
+
+// MSU at OSU on 12/3/26, read live from ESPN's scoreboard: MSU won 4-3 in
+// the regular season's 5-minute overtime.
+static void test_live_game() {
+  constexpr uint32_t kMichSt = 127;
+  // The first intermission. ESPN keeps "End of 1st" and the clock at 0:00
+  // the whole way through, with no last play and an empty situation.
+  GameSnapshot e1 = event("event_mchk_live_end1.json", kMichSt);
+  CHECK(e1.valid && e1.nhl.college && e1.state == GameState::IN);
+  CHECK_EQ((int) e1.period, 1);
+  CHECK_EQ(e1.last_play, std::string(""));
+  CHECK_EQ(hockey_clock_text(e1), std::string("End of 1st"));
+  CHECK_EQ(hockey_intermission_text(e1), std::string("End of 1st"));
+  CHECK_EQ(e1.team_record + " " + e1.opp_record, std::string("7-4-1 5-9-0"));
+  // ESPN moves to "20:00 - 2nd" only at the faceoff, and that's the period
+  // under way, not the end of an intermission.
+  GameSnapshot p2 = event("event_mchk_live_2nd.json", kMichSt);
+  CHECK_EQ((int) p2.period, 2);
+  CHECK(!hockey_late_intermission(p2));
+  CHECK_EQ(hockey_intermission_text(p2), std::string(""));
+  CHECK_EQ(hockey_clock_text(p2), std::string("20:00 2nd"));
+  // Overtime, 3-3 with 18 seconds left.
+  GameSnapshot ot = event("event_mchk_live_ot.json", kMichSt);
+  CHECK_EQ((int) ot.period, 4);
+  CHECK_EQ(hockey_clock_text(ot), std::string("0:18 OT"));
+  CHECK_EQ(ot.team_score, 3);
+  CHECK_EQ(ot.opp_score, 3);
+  // The winner: ESPN shows "End of OT" with MSU's goal for a minute before
+  // the final.
+  GameSnapshot goal = event("event_mchk_live_otgoal.json", kMichSt);
+  CHECK(goal.state == GameState::IN);
+  CHECK_EQ(goal.team_score, 4);
+  CHECK_EQ(hockey_clock_text(goal), std::string("End of OT"));
+  CHECK_EQ(hockey_splash(ot, goal, true, false).text, std::string("GOAL!"));
+  GameSnapshot fin = event("event_mchk_live_final.json", kMichSt);
+  CHECK(fin.state == GameState::POST && fin.completed && fin.team_winner);
+  CHECK_EQ((int) fin.period, 4);
+  CHECK_EQ(status_text(fin, TickerOptions(), ""), std::string("Final/OT | MSU 8-4-1 | OSU 5-10-0"));
+  CHECK_EQ(hockey_splash(goal, fin, true, false).text, std::string("MSU WINS!"));
+  CHECK_EQ(score_period(fin), std::string("OT"));
 }
 
 int main() {
@@ -280,6 +308,7 @@ int main() {
   test_pre();
   test_finals();
   test_live_periods();
+  test_live_game();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -269,14 +269,12 @@ inline bool hockey_overtimes(const Hockey &h) { return h.playoffs || h.college; 
 // still "End of 2nd Period" until the faceoff replaces it. The clock has to
 // be full too, since ESPN's last play can trail a clock that is running.
 // Overtime is 5 minutes in the NHL regular season, whose period 5 is the
-// shootout; every period is 20 in the playoffs. A college overtime is 5
-// minutes in the regular season and 20 in a conference tournament, both
-// season type 2.
+// shootout; every period is 20 in the playoffs. ESPN's college games have
+// no last play and stay on "End of 1st" until the faceoff (MSU at OSU,
+// 12/3/26), so a college intermission is never a late one.
 inline bool hockey_late_intermission(const GameSnapshot &g) {
   if (g.sport != Sport::HOCKEY || g.state != GameState::IN || g.period < 2 || g.last_play.rfind("End of", 0) != 0)
     return false;
-  if (g.period == 4 && g.nhl.college && g.display_clock == "5:00")
-    return true;
   if (hockey_overtimes(g.nhl) || g.period <= 3)
     return g.display_clock == "20:00";
   return g.period == 4 && g.display_clock == "5:00";
