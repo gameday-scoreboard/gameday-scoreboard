@@ -124,20 +124,6 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 - **Panels**: every panel saved in the app, and new ones nearby.
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
-### Help shape Game Day
-
-In both apps, **Settings > Help** starts with **Help shape Game Day: Suggest an idea or a change**. It's one box for any idea, about the panel or the app:
-
-- **Your idea** is the only thing you have to fill in.
-- **About** picks what it's about, like the ticker or big plays, or **Something new** or **Not sure**.
-- **Email** is optional, so we can ask you about it and tell you if it happens. It's never used for anything else.
-- **Invite me to try ideas before they ship** asks us to invite you to the Beta Lab when your idea gets a first version there.
-- **Include my panel details** is ticked to start with, and lists exactly what goes with your idea: the app's version, and your panel's firmware version and board. Your Wi-Fi name, address and location never go. Untick it to send none of them.
-
-Tap **Send**. If the idea can't be sent, the app says so and keeps everything you wrote, so you can tap **Try again**. The line under the box, **Or try what's coming next in the Beta Lab.**, opens the Beta Lab in your browser.
-
-**Try it on my panel**, under that, lists what's on the Beta Lab's shelves in your panel's size. Tap one and it plays on your panel for 30 seconds, then the panel goes back to what it was showing. **Stop** ends it early. A **Try it on my panel** button on the Beta Lab's site opens the app and asks before anything plays. It shows once the panel runs firmware that can play previews.
-
 :::note[Coming in the next app update]
 In both apps, **Settings > App icon**, under **Team logos**, changes the Game Day icon on your home screen. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone, a message says the icon changed. On Android, changing it can close the app; open it again from the new icon.
 :::
@@ -265,6 +251,22 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 :::
 
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
+
+### Help shape Game Day
+
+:::note[Coming in the next app update]
+In both apps, **Settings > Help** starts with **Help shape Game Day: Suggest an idea or a change**. It's one box for any idea, about the panel or the app:
+
+- **Your idea** is the only thing you have to fill in.
+- **About** picks what it's about, like the ticker or big plays, or **Something new** or **Not sure**.
+- **Email** is optional, so we can ask you about it and tell you if it happens. It's never used for anything else.
+- **Invite me to try ideas before they ship** asks us to invite you to the Beta Lab when your idea gets a first version there.
+- **Include my panel details** is ticked to start with, and lists exactly what goes with your idea: the app's version, and your panel's firmware version and board. Your Wi-Fi name, address and location never go. Untick it to send none of them.
+
+Tap **Send**. If the idea can't be sent, the app says so and keeps everything you wrote, so you can tap **Try again**. The line under the box, **Or try what's coming next in the Beta Lab.**, opens the Beta Lab in your browser.
+
+Under that, **Try it on my panel** lists what's on the Beta Lab's shelves in your panel's size. Tap one and it plays on your panel for 30 seconds, then the panel goes back to what it was showing. **Stop** ends it early. From the Beta Lab's site, **Try it on my panel** opens the app, which asks before anything plays. The list shows once the panel runs firmware with previews.
+:::
 
 ## Your panels
 
