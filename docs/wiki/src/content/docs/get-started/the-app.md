@@ -284,11 +284,13 @@ With no panel saved yet, the panel list has **Try a demo panel**. It opens a dem
 
 Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. Both show on the panel when it starts. To see them again, hold the button on the controller for about 1.5 seconds.
 
-On Android, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** for a few seconds while it does. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
+:::note[Coming in the next app update]
+On Android, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** while it does, for up to about 10 seconds. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
 
 If it says **No panel answered at that address**, nothing answered there. Compare the numbers with the ones on the panel's screen, since one wrong digit is enough. If the panel is off, or on a network this phone can't reach right now, tap **Add anyway** to save it as typed.
 
-If it says **Something answered at that address, but it isn't a Game Day Scoreboard panel**, another device has that address, like your router or a smart plug. Check the address on the panel's screen. If you're sure it's your panel, **Add anyway** saves it.
+If it says **Something answered at that address, but it isn't a Game Day Scoreboard panel**, another device has that address, like another smart home device. Check the address on the panel's screen. If you're sure it's your panel, **Add anyway** saves it.
+:::
 
 On iPhone, **Add** saves the address as you typed it, without checking. If the panel never connects, check the address against the one on the panel's screen.
 
