@@ -119,10 +119,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.round = b.round;
   r.round_complete = b.round_done;
   r.playoff = b.playoff;
-  // ESPN names no winner the read keeps; once a playoff's event is final,
-  // the field's first (ESPN lists it by position) is the one who won it.
-  if (b.state == ::espn::GolfState::POST && b.playoff)
-    r.winner_id = b.all[0].id.data();
+  r.winner_id = ::espn::golf_playoff_winner(b, st->playoff_done);
   r.followed = followed;
   r.followed_count = nf;
   ::espn::golf::GolfMoments found;

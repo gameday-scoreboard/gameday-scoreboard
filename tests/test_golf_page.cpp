@@ -1320,6 +1320,46 @@ static void test_films() {
     CHECK(pl.film_q[2].film == ::golf::Film::kHoleInOne && pl.film_q[0].film == ::golf::Film::kNewLeader);
   }
 
+  // The playoff winner: the RSM's final reads "Final", not "Playoff", so the
+  // winner comes from the playoff the moments already saw.
+  {
+    GolfBoard fb;
+    fb.state = GolfState::POST;
+    fb.playoff = false;
+    CHECK(golf_playoff_winner(fb, true) == nullptr);  // no field kept
+    ::espn::golf::GolfCompetitor penge, li;
+    snprintf(penge.id.data(), penge.id.size(), "4858859");
+    snprintf(li.id.data(), li.id.size(), "9221");
+    fb.all.push_back(penge);
+    fb.all.push_back(li);
+    CHECK(golf_playoff_winner(fb, false) == nullptr);  // no playoff, no winner moment
+    CHECK(golf_playoff_winner(fb, true) != nullptr && strcmp(golf_playoff_winner(fb, true), "4858859") == 0);
+    fb.state = GolfState::IN;
+    fb.playoff = true;
+    CHECK(golf_playoff_winner(fb, true) == nullptr);  // still playing
+    // Through the moments: the playoff read, then the final
+    ::espn::golf::GolfMomentState st;
+    st.primed = true;
+    ::espn::golf::GolfRead r;
+    r.field = fb.all.data();
+    r.count = (uint16_t) fb.all.size();
+    r.round = 4;
+    r.playoff = true;
+    ::espn::golf::GolfMoments found;
+    ::espn::golf::detect_golf_moments(r, st, found);
+    CHECK(st.playoff_done);
+    fb.state = GolfState::POST;
+    fb.playoff = false;
+    r.playoff = false;
+    r.winner_id = golf_playoff_winner(fb, st.playoff_done);
+    ::espn::golf::GolfMoments won;
+    ::espn::golf::detect_golf_moments(r, st, won);
+    bool winner = false;
+    for (uint8_t i = 0; i < won.count; i++)
+      winner = winner || won.list[i].kind == ::espn::golf::GolfMomentKind::kPlayoffWinner;
+    CHECK(winner);
+  }
+
   // Every film draws something at both sizes, with its words
   const ::golf::Film films[] = {::golf::Film::kHoleInOne, ::golf::Film::kNewLeader, ::golf::Film::kPlayoff,
                                 ::golf::Film::kEagle, ::golf::Film::kBackNine, ::golf::Film::kBirdiePutt};
