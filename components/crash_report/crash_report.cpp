@@ -14,6 +14,7 @@
 #endif
 
 #include <esp_attr.h>
+#include <esp_timer.h>
 #include <esp_system.h>
 
 #include <cinttypes>
@@ -44,7 +45,7 @@ static bool crashed(esp_reset_reason_t r, bool planned) {
   return r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || (r == ESP_RST_WDT && !planned);
 }
 
-static const char *reason_name(uint8_t r) {
+const char *reason_name(uint8_t r) {
   switch (r) {
     case ESP_RST_PANIC:
       return "crash";
@@ -63,10 +64,15 @@ static const char *reason_name(uint8_t r) {
 
 void CrashReport::setup() {
   global_crash_report = this;
+  {
+    // Held for the life of the panel, so allocated once here.
+    RAMAllocator<char> log_alloc;
+    this->ring_.attach(log_alloc.allocate(LOG_SIZE), LOG_SIZE);
+  }
   if (logger::global_logger != nullptr) {
     logger::global_logger->add_log_callback(
         this, [](void *self, uint8_t level, const char *tag, const char *message, size_t len) {
-          static_cast<CrashReport *>(self)->on_log_(tag, message, len);
+          static_cast<CrashReport *>(self)->on_log_(level, tag, message, len);
         });
   }
   this->pref_ = global_preferences->make_preference<Record>(fnv1_hash("gameday_crash_report_v1"));
@@ -201,9 +207,29 @@ void CrashReport::clear() {
   this->enable_loop_soon_any_context();
 }
 
+// On the main loop only (see ring_ in crash_report.h).
+void CrashReport::on_log_(uint8_t level, const char *tag, const char *message, size_t len) {
+  this->capture_(tag, message, len);
+  if (!this->ring_.ready() || !log_ring::keep(level, tag))
+    return;
+  if (!this->ring_mutex_.try_lock()) {
+    this->ring_dropped_++;
+    return;
+  }
+  this->ring_.add((uint32_t) (esp_timer_get_time() / 1000000), message, len);
+  this->ring_mutex_.unlock();
+}
+
+size_t CrashReport::copy_log(char *out, size_t cap, uint32_t *dropped) {
+  std::lock_guard<std::mutex> lock(this->ring_mutex_);
+  if (dropped != nullptr)
+    *dropped = this->ring_dropped_.load();
+  return this->ring_.copy(out, cap);
+}
+
 // The crash handler logs one line per call from setup(), on this task, so
 // no lock: the HTTP task can't read the record before setup() ends.
-void CrashReport::on_log_(const char *tag, const char *message, size_t len) {
+void CrashReport::capture_(const char *tag, const char *message, size_t len) {
   if (!this->capturing_ || this->record_ == nullptr || strcmp(tag, HANDLER_TAG) != 0)
     return;
   // message is the whole console line: a color code, "[E][esp32.crash:123]",

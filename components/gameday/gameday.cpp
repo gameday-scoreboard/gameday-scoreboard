@@ -22,6 +22,7 @@
 #include "gzip_stream.h"
 #include "logo_lru.h"
 #include "panel_text.h"
+#include "report.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -9720,9 +9721,105 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     request->send(200, "application/json", body.c_str());
     return;
   }
+  if (url == StringRef("/gameday/report") && crash != nullptr && request->method() == HTTP_GET) {
+    this->handle_report_(request);
+    return;
+  }
 #endif
   request->send(404, "application/json", "{\"error\":\"unknown route\"}");
 }
+
+#ifdef USE_GAMEDAY_CRASH_REPORT
+// Room for the reply: about 6 KB of facts, health, Wi-Fi and crash report,
+// and the recent log, which escaping makes at most twice as long.
+static constexpr size_t REPORT_BUF_SIZE = 2 * crash_report::LOG_SIZE + 8192;
+
+// GET /gameday/report: what a problem report sends, for the device page or
+// the app to show the owner and post on only when they press Send. The
+// panel never sends it anywhere itself. It leaves out the network names,
+// addresses, location, nickname, message, webhook and pictures, and the log
+// lines are scrubbed of names, addresses and links (report.h).
+//
+// On the HTTP task, whose stack is small: the reply is built in report_buf_
+// and the log copied into report_log_, both PSRAM and kept, so nothing is
+// allocated per request beyond the health and Wi-Fi strings /gameday/state
+// also makes. Mode and favorites are read without a lock, as single bytes
+// and words the main loop writes: a change landing mid-read shows at worst
+// one slot's old team.
+void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
+  auto *crash = crash_report::global_crash_report;
+  if (this->report_buf_ == nullptr) {
+    this->report_buf_ = static_cast<char *>(::espn::psram_alloc(REPORT_BUF_SIZE));
+    this->report_log_ = static_cast<char *>(::espn::psram_alloc(crash_report::LOG_SIZE));
+  }
+  ::espn::ReportWriter out(this->report_buf_, REPORT_BUF_SIZE);
+  {
+    const std::string name = this->hostname();
+    out.add("{\"v\":1,\"panel\":\"");
+    out.add_escaped(name.data(), name.size());
+  }
+  out.add("\",\"board\":\"");
+  out.add_escaped(crash->variant(), strlen(crash->variant()));
+  const time_t now = ::time(nullptr);
+  out.addf("\",\"panels\":%u,\"now\":%lld,\"min_kb\":%.1f,\"mode\":%u,\"favs\":[",
+           this->panels_ != nullptr ? (unsigned) this->panels_->cols() : 0u, now >= 1700000000 ? (long long) now : 0LL,
+           heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024.0, (unsigned) this->prefs2_.mode);
+  // The four remote slots always, then the rest up to the last one set, as
+  // in the settings backup; "" for an empty slot.
+  uint8_t fav_n = 4;
+  for (uint8_t i = 4; i < FAV_MAX; i++)
+    if (this->fav_id_(i) != 0)
+      fav_n = i + 1;
+  for (uint8_t i = 0; i < fav_n; i++) {
+    const uint32_t id = this->fav_id_(i);
+    if (id != 0)
+      out.addf("%s\"%s:%u\"", i > 0 ? "," : "", ::espn::league_key((League) this->fav_league_(i)), (unsigned) id);
+    else
+      out.add(i > 0 ? ",\"\"" : "\"\"");
+  }
+  {
+    const std::string health = this->health_json_();
+    out.add("],\"health\":");
+    out.add(health.data(), health.size());
+  }
+  {
+    const std::string wifi = this->wifi_json_();
+    out.add(",\"wifi\":");
+    out.add(wifi.data(), wifi.size());
+  }
+  out.add(",\"crash\":");
+  crash->with_record([&out](const crash_report::Record *r) {
+    if (r == nullptr) {
+      out.add("{\"count\":0}");
+      return;
+    }
+    out.addf("{\"count\":%u,\"reason\":\"%s\",\"time\":%u,\"build_time\":%u,\"version\":\"", (unsigned) r->count,
+             crash_report::reason_name(r->reason), (unsigned) r->time, (unsigned) r->build_time);
+    out.add_escaped(r->version, strnlen(r->version, crash_report::VERSION_SIZE));
+    out.add("\",\"report\":\"");
+    out.add_escaped(r->report, strnlen(r->report, crash_report::REPORT_SIZE));
+    out.add("\"}");
+  });
+  uint32_t dropped = 0;
+  char *log = this->report_log_;
+  size_t n = crash->copy_log(log, crash_report::LOG_SIZE, &dropped);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (auto *nets = saved_networks::global_saved_networks) {
+    nets->each_saved([&](const char *ssid) { n = ::espn::scrub_name(log, n, ssid); });
+    nets->each_nearby([&](const saved_networks::Nearby &x) { n = ::espn::scrub_name(log, n, x.ssid); });
+  }
+#endif
+  n = ::espn::scrub_patterns(log, n);
+  out.addf(",\"log\":{\"dropped\":%u,\"lines\":\"", (unsigned) dropped);
+  out.add_escaped(log, n);
+  out.add("\"}}");
+  if (!out.ok()) {
+    request->send(500, "application/json", "{\"error\":\"the report did not fit\"}");
+    return;
+  }
+  request->send(200, "application/json", out.c_str());
+}
+#endif
 
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 // The saved networks, names only: a password never leaves the panel. The
@@ -9838,8 +9935,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   for (const auto &p : kv) {
     ::espn::SetOp op;
     if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
-      ESP_LOGW(TAG, "Ignoring %s=%s", p.first.c_str(),
-               ::espn::set_key_secret(p.first.c_str()) ? "(hidden)" : p.second.c_str());
+      // The key and the length only: the value can be the owner's town,
+      // message text or nickname, and warnings go into the problem report.
+      ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());
       continue;
     }
     ops.push_back(std::move(op));

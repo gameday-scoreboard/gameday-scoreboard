@@ -19,6 +19,11 @@
 // empties it (gameday.cpp). scripts/crash_report.py fetches it and decodes
 // the addresses against the release's ELF.
 //
+// It also keeps the panel's recent warnings and errors (log_ring.h) for the problem
+// report, GET /gameday/report (gameday.cpp): its logger listener is
+// registered before almost every other component starts, so the ring has
+// the boot's lines too.
+//
 // Only a crash or watchdog boot reads the crash handler, and it clears the
 // handler's report once saved: that report also survives the soft restarts
 // that follow (OTA, the Reboot button), and those must not save it a second
@@ -33,6 +38,8 @@
 
 #include "esphome/core/component.h"
 #include "esphome/core/preferences.h"
+
+#include "log_ring.h"
 
 namespace esphome {
 namespace crash_report {
@@ -53,6 +60,12 @@ struct Record {
 static_assert(sizeof(Record) == 1576,
               "Record is saved: a new size needs a new preference key or a migration, not a new number");
 
+// The recent warnings and errors, in PSRAM: about 170 lines of 90 bytes.
+static constexpr size_t LOG_SIZE = 16384;
+
+// "crash", "task watchdog", "brownout" for an esp_reset_reason_t.
+const char *reason_name(uint8_t reason);
+
 class CrashReport : public Component {
  public:
   void setup() override;
@@ -71,8 +84,24 @@ class CrashReport : public Component {
   // on the main loop.
   void clear();
 
+  const char *variant() const { return this->variant_; }
+
+  // Copies the recent log's whole lines, oldest first, into out (at most
+  // cap bytes, no NUL) and returns the length; *dropped is how many lines
+  // the ring missed because a copy held it. Safe from the HTTP task.
+  size_t copy_log(char *out, size_t cap, uint32_t *dropped);
+
+  // Runs f(const Record *) with the saved record, nullptr when there is
+  // none, under the lock: f must not call back in here. Safe from the HTTP
+  // task.
+  template<typename F> void with_record(F f) {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    f(static_cast<const Record *>(this->record_));
+  }
+
  protected:
-  void on_log_(const char *tag, const char *message, size_t len);
+  void on_log_(uint8_t level, const char *tag, const char *message, size_t len);
+  void capture_(const char *tag, const char *message, size_t len);
   void save_();  // main loop only
 
   Record *record_{nullptr};  // PSRAM, only while a record is saved
@@ -83,6 +112,18 @@ class CrashReport : public Component {
   bool capturing_{false};
   bool need_time_{false};
   std::atomic<bool> clear_pending_{false};
+
+  // The recent log. The logger calls its listeners on the main loop only:
+  // in ESPHome 2026.11 a line from another task (the fetch tasks, the web
+  // server) is queued and handed over in Logger::loop(), so on_log_() is the
+  // one writer. When the logger's task queue is full such a line goes to the
+  // serial console alone and the ring never sees it. The reader is the HTTP
+  // task (copy_log()). ring_mutex_ guards ring_; the writer only try_locks
+  // it, so a report being copied never holds up the main loop, and counts
+  // the line it skips in ring_dropped_.
+  log_ring::LogRing ring_;
+  std::mutex ring_mutex_;
+  std::atomic<uint32_t> ring_dropped_{0};
 };
 
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
