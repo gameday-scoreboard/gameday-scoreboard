@@ -1201,6 +1201,120 @@ static void test_holecam() {
   }
 }
 
+// ---- The moments' films ----------------------------------------------------
+
+static void test_films() {
+  // A hole in one by Koepka on the 3rd (par 3) of the RSM's round 4: the
+  // cue carries the hole and his name, cuts in over the scene for the
+  // film's length and the scene comes back after it.
+  GolfBoard b = rsm_board(true, 2000);
+  ::espn::golf::GolfCompetitor k{};
+  snprintf(k.id.data(), k.id.size(), "%u", (unsigned) KOEPKA);
+  b.all.push_back(k);
+  GolfBoard::Name kn{};
+  snprintf(kn.last, sizeof(kn.last), "Koepka");
+  b.all_names.push_back(kn);
+  ::espn::golf::GolfMoment m;
+  m.kind = ::espn::golf::GolfMomentKind::kHoleInOne;
+  m.golfer = 0;
+  m.round = 4;
+  m.hole = 3;
+  m.strokes = 1;
+  m.par = 3;
+  m.yards = 196;
+  m.total_after = -12;
+  m.place_after = 2;
+  GolfFilmCue q;
+  CHECK(golf_film_cue(m, b, 5000, q));
+  CHECK(q.film == ::golf::Film::kHoleInOne);
+  CHECK(q.id == KOEPKA);
+  CHECK(strcmp(q.name, "Koepka") == 0);
+  CHECK(q.hole == 3 && q.strokes == 1 && q.yards == 196);
+
+  const std::vector<GolfExtra> extra = rsm_extra();
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageState ps;
+  GolfPageIn in = page_in(b, &extra, 5000);
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  golf_film_push(ps, q);
+  in.now_ms = 5100;
+  golf_draw(c, in, ps);
+  CHECK(ps.film.film == ::golf::Film::kHoleInOne);
+  in.now_ms = 5100 + 500;
+  golf_draw(c, in, ps);
+  save(p, "film-ace-128-tee");
+  CHECK(p.count(0xFFB000) > 0);  // the gold header, "3 PAR 3 196Y"
+  in.now_ms = 5100 + 8000;
+  golf_draw(c, in, ps);
+  save(p, "film-ace-128-party");
+  in.now_ms = 5100 + (uint32_t) (q.dur * 1000.0f) + 100;
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  CHECK(ps.film.film == ::golf::Film::kCount);
+
+  // Moments off: a queued film never plays
+  GolfPageState ps2;
+  in.now_ms = 20000;
+  golf_draw(c, in, ps2);
+  golf_film_push(ps2, q);
+  in.moments = false;
+  in.now_ms = 20100;
+  golf_draw(c, in, ps2);
+  CHECK(ps2.film.film == ::golf::Film::kCount && ps2.nfilm == 0);
+  in.moments = true;
+
+  // A stale film is dropped: found more than 3 minutes before it could play
+  GolfPageState ps3;
+  in.now_ms = 300000;
+  golf_draw(c, in, ps3);
+  golf_film_push(ps3, q);  // found at 5 s
+  in.now_ms = 300100;
+  golf_draw(c, in, ps3);
+  CHECK(ps3.film.film == ::golf::Film::kCount);
+
+  // Every film draws something at both sizes, with its words
+  const ::golf::Film films[] = {::golf::Film::kHoleInOne, ::golf::Film::kNewLeader, ::golf::Film::kPlayoff,
+                                ::golf::Film::kEagle, ::golf::Film::kBackNine, ::golf::Film::kBirdiePutt};
+  const char *names[] = {"ace", "leader", "playoff", "eagle", "nine", "birdie"};
+  for (int w : {128, 64}) {
+    for (size_t f = 0; f < sizeof(films) / sizeof(films[0]); f++) {
+      GolfFilmCue fq = q;
+      fq.film = films[f];
+      fq.dur = ::golf::film_duration(films[f]);
+      fq.at_ms = 1000;
+      fq.ntop = 2;
+      fq.top_id[0] = KOEPKA;
+      snprintf(fq.top[0], sizeof(fq.top[0]), "Koepka");
+      fq.top_id[1] = GREYSERMAN;
+      snprintf(fq.top[1], sizeof(fq.top[1]), "Greyserman");
+      fq.strokes = films[f] == ::golf::Film::kEagle ? 3 : films[f] == ::golf::Film::kBirdiePutt ? 4 : 1;
+      fq.par = films[f] == ::golf::Film::kHoleInOne ? 3 : 5;
+      fq.margin = 1;
+      fq.thru = 14;
+      snprintf(fq.event, sizeof(fq.event), "RSM Classic");
+      Pic fp(w, 64);
+      GolfCanvas fc = fp.canvas();
+      GolfPageState fps;
+      GolfPageIn fin = page_in(b, &extra, 1000);
+      golf_draw(fc, fin, fps);
+      golf_film_push(fps, fq);
+      const float dur = fq.dur;
+      for (int k = 1; k <= 4; k++) {
+        fin.now_ms = 1100 + (uint32_t) (dur * 1000.0f * (float) k / 5.0f);
+        golf_draw(fc, fin, fps);
+        CHECK(fps.film.film == films[f]);
+        int lit = 0;
+        for (uint16_t v : fp.px)
+          lit += v != 0;
+        CHECK(lit > 50);
+        char name[48];
+        snprintf(name, sizeof(name), "film-%s-%d-%d", names[f], w, k);
+        save(fp, name);
+      }
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -1218,6 +1332,7 @@ int main(int argc, char **argv) {
   test_read_extras();
   test_course();
   test_holecam();
+  test_films();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

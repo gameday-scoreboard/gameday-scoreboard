@@ -24,11 +24,14 @@
 #include "golf.h"
 #include "golf_coursemap.h"
 #include "golf_coursemap_draw.h"
+#include "golf_films.h"
+#include "golf_films_draw.h"
 #include "golf_flags.h"
 #include "golf_hole_gen.h"
 #include "golf_holecam.h"
 #include "golf_holecam_draw.h"
 #include "golf_holes.h"
+#include "golf_moments.h"
 #include "golf_shots.h"
 #include "golf_race.h"
 #include "golf_race_draw.h"
@@ -185,6 +188,8 @@ struct GolfPageIn {
   // or before an event its name and when it starts.
   const char *msg_title{""};
   const char *msg_sub{""};
+  // The moments' films cut in over the scenes (golfmoments on)
+  bool moments{true};
 };
 
 // What the page puts up for the tours it reads: a board, or one of the
@@ -295,6 +300,56 @@ struct GolfSeen {
   bool tied{false};
 };
 
+// ---- The moments' films ----------------------------------------------------
+
+// One moment as its film needs it: the names and numbers copied out of the
+// read, which is let go once the moments are found. About 150 bytes.
+struct GolfFilmCue {
+  ::golf::Film film{::golf::Film::kCount};
+  float dur{0};       // seconds it plays: the film's length, a playoff without its winner shorter
+  uint32_t at_ms{0};  // when the read found it
+  uint32_t id{0};     // the golfer (a hole), else the first at the top
+  char name[16]{};    // their surname
+  uint8_t round{0}, hole{0}, strokes{0}, par{0};
+  uint16_t yards{0};
+  int16_t total{::espn::golf::kNoTotal};  // the golfer's total after the hole, else the top's
+  uint8_t place{0}, place_before{0};
+  bool tied{false}, tied_before{false};
+  int8_t margin{-1};
+  uint8_t thru{0};
+  uint8_t ntop{0};  // golfers at the top, up to 4
+  uint32_t top_id[4]{};
+  char top[4][14]{};
+  int8_t cut{::espn::golf::kNoCut};
+  uint8_t made{0};
+  char event[24]{};
+};
+
+constexpr uint8_t kFilmQueue = 3;          // films waiting behind the one playing
+constexpr uint32_t kFilmStaleMs = 180000;  // a film not started 3 minutes after its read is dropped
+
+inline const char *golf_film_name(::golf::Film f) {
+  switch (f) {
+    case ::golf::Film::kHoleInOne:
+      return "hole in one";
+    case ::golf::Film::kNewLeader:
+      return "new leader";
+    case ::golf::Film::kCutLine:
+      return "cut line";
+    case ::golf::Film::kPlayoff:
+      return "playoff";
+    case ::golf::Film::kEagle:
+      return "eagle";
+    case ::golf::Film::kBackNine:
+      return "back nine";
+    case ::golf::Film::kBirdiePutt:
+      return "birdie putt";
+    default:
+      return "none";
+  }
+}
+
+
 struct GolfPageState {
   int64_t read_epoch{-1};  // the read `now` is from
   int league{-1};
@@ -329,7 +384,97 @@ struct GolfPageState {
   int cam_step{0};
   bool cam_painted{false};
   uint32_t cam_t0{0};
+  // The moments: the film playing (film kCount for none) and when it
+  // started, and the ones waiting behind it.
+  GolfFilmCue film{};
+  uint32_t film_ms{0};
+  GolfFilmCue film_q[kFilmQueue]{};
+  uint8_t nfilm{0};
 };
+
+// The film for one moment of read b (whose whole field is still in b.all).
+// False for a moment with no film.
+inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b, uint32_t now_ms, GolfFilmCue &q) {
+  using K = ::espn::golf::GolfMomentKind;
+  using ::golf::Film;
+  q = GolfFilmCue{};
+  switch (m.kind) {
+    case K::kHoleInOne:
+      q.film = Film::kHoleInOne;
+      break;
+    case K::kEagle:
+      q.film = Film::kEagle;
+      break;
+    case K::kBirdiePutt:
+      q.film = Film::kBirdiePutt;
+      break;
+    case K::kNewLeader:
+      q.film = Film::kNewLeader;
+      break;
+    case K::kCutLine:
+      q.film = Film::kCutLine;
+      break;
+    case K::kBackNine:
+      q.film = Film::kBackNine;
+      break;
+    case K::kPlayoff:
+    case K::kPlayoffWinner:
+      q.film = Film::kPlayoff;
+      break;
+    default:
+      return false;
+  }
+  q.at_ms = now_ms == 0 ? 1 : now_ms;
+  q.dur = ::golf::film_duration(q.film);
+  // A playoff starting has no winner yet: the walk-in and practice swings only
+  if (m.kind == K::kPlayoff)
+    q.dur = ::golf::film_spec(Film::kPlayoff).start[::golf::kPlayoffTrophy];
+  const int n = (int) b.all.size();
+  auto id_of = [&](int16_t i) -> uint32_t {
+    return i >= 0 && i < n ? (uint32_t) strtoul(b.all[i].id.data(), nullptr, 10) : 0;
+  };
+  auto name_of = [&](int16_t i, char *out, size_t len) {
+    if (i >= 0 && i < (int) b.all_names.size())
+      snprintf(out, len, "%s", b.all_names[i].last);
+  };
+  q.round = m.round != 0 ? m.round : b.round;
+  snprintf(q.event, sizeof(q.event), "%s", strncmp(b.event, "The ", 4) == 0 ? b.event + 4 : b.event);
+  if (m.golfer >= 0) {
+    q.id = id_of(m.golfer);
+    name_of(m.golfer, q.name, sizeof(q.name));
+    q.hole = m.hole;
+    q.strokes = m.strokes;
+    q.par = m.par;
+    q.yards = m.yards;
+    q.total = m.total_after;
+    q.place = m.place_after;
+    q.tied = m.tied_after;
+    q.place_before = m.place_before;
+    q.tied_before = m.tied_before;
+  }
+  q.ntop = m.top_count < 4 ? m.top_count : 4;
+  for (int i = 0; i < q.ntop; i++) {
+    q.top_id[i] = id_of(m.top[i]);
+    name_of(m.top[i], q.top[i], sizeof(q.top[i]));
+  }
+  if (m.golfer < 0 && q.ntop > 0) {
+    q.id = q.top_id[0];
+    snprintf(q.name, sizeof(q.name), "%s", q.top[0]);
+    q.total = m.total;
+  }
+  q.margin = m.margin;
+  q.thru = m.thru;
+  q.cut = m.cut;
+  q.made = m.made;
+  return q.film != Film::kCount && (q.id != 0 || q.film == Film::kCutLine || q.film == Film::kBackNine);
+}
+
+// Queues a film behind the one playing; a full queue keeps the ones it has.
+inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
+  if (ps.nfilm < kFilmQueue)
+    ps.film_q[ps.nfilm++] = q;
+}
+
 
 // The page select moved to or from Golf because the panel did it (the
 // boot's restore), not somebody's pick: pages/golf.yaml's callback skips it.
@@ -1230,6 +1375,328 @@ inline void golf_holecam(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps)
   }
 }
 
+// ---- The moments -----------------------------------------------------------
+
+// Plays the cue at the front of the queue when nothing is playing, and ends
+// the one playing after its length. True while a film is up. A cue older
+// than kFilmStaleMs is dropped unplayed: the read is already minutes late.
+inline bool golf_film_direct(GolfPageState &ps, const GolfPageIn &in) {
+  const uint32_t now = in.now_ms == 0 ? 1 : in.now_ms;
+  if (!in.moments)
+    ps.nfilm = 0;
+  if (ps.film.film != ::golf::Film::kCount) {
+    if ((float) (now - ps.film_ms) / 1000.0f < ps.film.dur)
+      return true;
+    ps.film = GolfFilmCue{};
+    ps.since_ms = now;  // the scene gets its full turn after the film
+  }
+  while (ps.nfilm > 0) {
+    const GolfFilmCue q = ps.film_q[0];
+    memmove(&ps.film_q[0], &ps.film_q[1], sizeof(GolfFilmCue) * (size_t) (ps.nfilm - 1));
+    ps.nfilm--;
+    if (now - q.at_ms > kFilmStaleMs)
+      continue;
+    ps.film = q;
+    ps.film_ms = now;
+    return true;
+  }
+  return false;
+}
+
+// "17 PAR 3 196Y", on one panel "17 P3 196"
+inline void golf_film_hole_head(char *out, size_t n, const GolfFilmCue &q, bool wide) {
+  if (wide)
+    snprintf(out, n, q.yards > 0 ? "%u PAR %u %uY" : "%u PAR %u", q.hole, q.par, q.yards);
+  else
+    snprintf(out, n, q.yards > 0 ? "%u P%u %u" : "%u P%u", q.hole, q.par, q.yards);
+}
+
+inline const char *golf_ordinal(int n) {
+  return (n % 100 >= 11 && n % 100 <= 13) ? "TH" : n % 10 == 1 ? "ST" : n % 10 == 2 ? "ND" : n % 10 == 3 ? "RD" : "TH";
+}
+
+// The words for one piece of a film's text, into out; false for none.
+inline bool golf_film_word(const GolfFilmCue &q, const ::golf::FilmText &ft, float t, bool wide, char *out,
+                           size_t n) {
+  using I = ::golf::FilmTextId;
+  using ::golf::Film;
+  out[0] = '\0';
+  const ::golf::FilmTime tm = ::golf::film_time(q.film, t);
+  char tot[8] = "";
+  if (q.total != ::espn::golf::kNoTotal)
+    golf_par_text(tot, sizeof(tot), q.total);
+  switch (q.film) {
+    case Film::kHoleInOne:
+      if (ft.id == I::kHeader)
+        golf_film_hole_head(out, n, q, wide);
+      else if (ft.id == I::kName)
+        golf_upper(out, n, q.name, wide ? 12 : 10);
+      else if (ft.id == I::kTitle)
+        snprintf(out, n, "%s", tm.phase == ::golf::kAceCupDrop ? "IN!" : wide ? "HOLE IN ONE" : "HOLE");
+      else if (ft.id == I::kTitle2)
+        snprintf(out, n, "IN ONE");
+      else if (ft.id == I::kDetail)
+        snprintf(out, n, wide && q.yards > 0 ? "%u%s, %u YARDS" : "%u%s", q.hole, golf_ordinal(q.hole), q.yards);
+      break;
+    case Film::kNewLeader:
+      if (ft.id == I::kHeader)
+        snprintf(out, n, "%s", q.ntop > 1 ? (wide ? "TIED AT THE TOP" : "TIED") : "NEW LEADER");
+      else if (ft.id == I::kFooter) {
+        if (q.ntop > 1)
+          snprintf(out, n, "TIED AT %s", tot);
+        else if (q.margin > 0 && q.thru > 0 && q.thru < 18 && wide)
+          snprintf(out, n, "LEADS BY %d, THRU %u", q.margin, q.thru);
+        else if (q.margin > 0)
+          snprintf(out, n, "LEADS BY %d", q.margin);
+        else
+          snprintf(out, n, "LEADS AT %s", tot);
+      }
+      break;
+    case Film::kCutLine:
+      if (ft.id == I::kHeader)
+        snprintf(out, n, "%s", !wide ? "CUT" : tm.phase < ::golf::kCutSettle ? "PROJECTED CUT" : "CUT LINE");
+      else if (ft.id == I::kHeaderRight)
+        golf_par_text(out, n, q.cut);
+      else if (ft.id == I::kStamp)
+        snprintf(out, n, "%s", wide ? "MADE IT" : "IN");
+      else if (ft.id == I::kFooter)
+        snprintf(out, n, wide ? "%u PLAY THE WEEKEND" : "%u THROUGH", q.made);
+      break;
+    case Film::kPlayoff:
+      if (ft.id == I::kHeader)
+        snprintf(out, n, "PLAYOFF");
+      else if (ft.id == I::kHeaderRight)
+        snprintf(out, n, "%s", tot);
+      else if (ft.id == I::kTitle)
+        snprintf(out, n, "%s", tm.phase < ::golf::kPlayoffTrophy ? "SUDDEN DEATH" : "WINS");
+      else if (ft.id == I::kName)
+        golf_upper(out, n, q.top[0], wide ? 12 : 10);
+      else if (ft.id == I::kFooter)
+        snprintf(out, n, "%s", wide ? "IN A PLAYOFF" : "PLAYOFF");
+      break;
+    case Film::kEagle:
+      if (ft.id == I::kTitle)
+        snprintf(out, n, "%s", q.par > 0 && q.strokes + 3 <= q.par ? (wide ? "ALBATROSS" : "ALBA") : "EAGLE");
+      else if (ft.id == I::kName)
+        golf_upper(out, n, q.name, 9);
+      else if (ft.id == I::kScore) {
+        // The total before the eagle, ticking down to the one after
+        const int off = ::golf::eagle_tick(t).strokes_off;
+        const int gain = q.par > q.strokes ? q.par - q.strokes : 2;
+        golf_par_text(out, n, q.total + gain - (off >= 2 ? gain : off));
+      } else if (ft.id == I::kPlace) {
+        if (::golf::eagle_tick(t).new_place ? q.place > 0 : q.place_before > 0)
+          golf_place_text(out, n, ::golf::eagle_tick(t).new_place ? q.place : q.place_before,
+                          ::golf::eagle_tick(t).new_place ? q.tied : q.tied_before);
+      }
+      break;
+    case Film::kBackNine:
+      if (ft.id == I::kKicker)
+        snprintf(out, n, "SUNDAY");
+      else if (ft.id == I::kTitle)
+        snprintf(out, n, "%s", wide ? "BACK NINE" : "BACK");
+      else if (ft.id == I::kTitle2)
+        snprintf(out, n, "NINE");
+      else if (ft.id == I::kDetail)
+        golf_upper(out, n, q.event, 20);
+      else if (ft.id == I::kHeader)
+        snprintf(out, n, "BACK NINE");
+      else if (ft.id == I::kHeaderRight)
+        snprintf(out, n, "R%u", q.round);
+      break;
+    case Film::kBirdiePutt:
+      if (ft.id == I::kHeader)
+        golf_film_hole_head(out, n, q, wide);
+      else if (ft.id == I::kName)
+        golf_upper(out, n, q.name, wide ? 12 : 10);
+      else if (ft.id == I::kTitle)
+        snprintf(out, n, "BIRDIE");
+      else if (ft.id == I::kScore)
+        snprintf(out, n, "%s", tot);
+      break;
+    default:
+      break;
+  }
+  return out[0] != '\0';
+}
+
+// One piece of a film's text as golf_films.h places it, in the page's
+// fonts (the mockup's 16 px is the 12 px font, two rows lower).
+inline void golf_film_text(GolfCanvas &c, const ::golf::FilmText &ft, const char *s, uint32_t golfer, float t) {
+  const GolfFont f = ft.font == ::golf::FilmFont::k8 ? GolfFont::F8 : GolfFont::F12;
+  const int fh = f == GolfFont::F8 ? 8 : 12;
+  const size_t len = strlen(s);
+  const size_t shown = ft.letters == ::golf::kAllLetters || ft.letters > len ? len : ft.letters;
+  const int w = (int) len * golf_cell_w(f);
+  int x = ft.x;
+  if (ft.align == ::golf::FilmAlign::kCentre)
+    x -= w / 2;
+  else if (ft.align == ::golf::FilmAlign::kRight)
+    x -= w;
+  const int y = ft.y + (ft.font == ::golf::FilmFont::k16 ? 2 : 0);
+  if (ft.box) {
+    golf_fill(c, x - 2, y - 1, x + w, y + fh, 0);
+    if (ft.outline != 0) {
+      ::golf::draw_race_line(c, x - 2, y - 1, x + w, y - 1, ft.outline);
+      ::golf::draw_race_line(c, x - 2, y + fh, x + w, y + fh, ft.outline);
+      ::golf::draw_race_line(c, x - 2, y - 1, x - 2, y + fh, ft.outline);
+      ::golf::draw_race_line(c, x + w, y - 1, x + w, y + fh, ft.outline);
+    }
+  }
+  const uint32_t rgb = ft.rgb == ::golf::kTextGolfer ? golfer : ft.rgb;
+  for (size_t i = 0; i < shown; i++)
+    golf_glyph(c, x + (int) i * golf_cell_w(f), y, s[i],
+               ft.shimmer && ::golf::shimmer_glint((int) i, t) ? 0xFFFFFF : rgb, f);
+}
+
+// A row of a board film: place, name and total from x 1 to the right edge
+inline void golf_film_row(GolfCanvas &c, int x, int y, const char *place, const char *name, int total, uint32_t rgb,
+                          bool wide) {
+  char nm[16], tot[8];
+  golf_par_text(tot, sizeof(tot), total);
+  // The name stops a space short of the total
+  const int room = (c.w - 1 - golf_text_w(tot) - 3 - x) / golf_cell_w(GolfFont::F8);
+  const int most = wide ? 12 : 6;
+  golf_upper(nm, sizeof(nm), name, (size_t) (room < 1 ? 1 : room < most ? room : most));
+  golf_text_r(c, x - 2, y, place, kGolfDim);
+  golf_text(c, x, y, nm, rgb);
+  golf_text_r(c, c.w - 1, y, tot, golf_score_rgb(total));
+}
+
+// One frame of the film playing, t seconds in.
+inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  using ::golf::Film;
+  const GolfFilmCue &q = ps.film;
+  const int w = c.w, h = c.h;
+  const bool wide = w >= 128;
+  uint32_t shirt = golf_follow_rgb(in, q.id);
+  if (shirt == 0)
+    shirt = kGolfWhite;
+  switch (q.film) {
+    case Film::kHoleInOne:
+      ::golf::draw_hole_in_one(c, t, shirt);
+      break;
+    case Film::kNewLeader: {
+      // The board before: the top three of the read before, the new leader
+      // climbing from where they were (from the third row when lower).
+      uint32_t ids[::golf::kLeaderRows]{};
+      int16_t totals[::golf::kLeaderRows]{};
+      int j = -1, n = 0;
+      for (uint8_t i = 0; i < ps.nbefore && n < ::golf::kLeaderRows; i++, n++) {
+        ids[n] = ps.before[i].id;
+        totals[n] = ps.before[i].total;
+        if (ids[n] == q.id)
+          j = n;
+      }
+      if (j < 0) {
+        j = n < ::golf::kLeaderRows ? n : ::golf::kLeaderRows - 1;
+        n = j + 1;
+        ids[j] = q.id;
+      }
+      totals[j] = q.total;
+      ::golf::draw_new_leader(c, t, j);
+      for (int i = 0; i < n; i++) {
+        const ::golf::LeaderRow r = ::golf::leader_row(i, j, w, t);
+        if (!r.visible || r.y < 9)
+          continue;
+        const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ids[i]) : nullptr;
+        const char *nm = i == j ? q.name : row != nullptr ? (wide ? row->name : row->last) : "";
+        char place[4];
+        snprintf(place, sizeof(place), "%d", (int) (r.y - 10) / (wide ? 12 : 10) + 1);
+        const int x = i == j ? ::golf::leader_name_x(w, t) : (wide ? 20 : 13);
+        golf_film_row(c, x, r.y, i == j ? "" : place, nm, totals[i], i == j ? kGolfGold : kGolfWhite, wide);
+      }
+      break;
+    }
+    case Film::kCutLine:
+      ::golf::draw_cut_line(c, t);
+      break;
+    case Film::kPlayoff: {
+      uint32_t shirts[::golf::kPlayoffMax]{};
+      const int n = q.ntop < ::golf::kPlayoffMax ? q.ntop : ::golf::kPlayoffMax;
+      for (int i = 0; i < n; i++) {
+        shirts[i] = golf_follow_rgb(in, q.top_id[i]);
+        if (shirts[i] == 0)
+          shirts[i] = kGolferColours[(i + 1) % 5];
+      }
+      shirt = shirts[0];
+      ::golf::draw_playoff(c, t, shirts, n);
+      if (::golf::film_time(Film::kPlayoff, t).phase < ::golf::kPlayoffTrophy) {
+        const int who = wide ? -1 : ::golf::playoff_on_tee(n, w, t);
+        for (int i = 0; i < n; i++) {
+          if (!wide && i != who)
+            continue;
+          ::golf::FilmText spot = ::golf::playoff_name_spot(i, n, w, h);
+          if (!wide)
+            spot.x = (int16_t) (w / 2);
+          char nm[12];
+          golf_upper(nm, sizeof(nm), q.top[i], wide ? 128 / n / 5 : 12);
+          golf_film_text(c, spot, nm, shirts[i], t);
+        }
+      }
+      break;
+    }
+    case Film::kEagle: {
+      // The hole cam's green, as the eagle's backdrop
+      ::golf::film_clear(c, ::golf::kFilmRough);
+      const int cx = (int) (w * 0.62f), cy = h - (wide ? 22 : 18);
+      ::golf::draw_race_rect(c, 0, cy - 10, w - 1, h - 1, ::golf::kFilmFairway);
+      ::golf::film_ellipse(c, (float) cx, (float) cy, wide ? 22.0f : 13.0f, wide ? 8.0f : 6.0f, ::golf::kFilmGreen);
+      c.put(cx, cy, 0);
+      c.put(cx + 1, cy, 0);
+      ::golf::draw_eagle(c, t, cx, cy);
+      break;
+    }
+    case Film::kBackNine: {
+      int gaps[4]{};
+      uint32_t colours[4]{};
+      int n = 0;
+      for (uint8_t i = 0; i < ps.nnow && n < 4; i++, n++) {
+        gaps[n] = ps.now[i].total - ps.now[0].total;
+        colours[n] = golf_follow_rgb(in, ps.now[i].id);
+        if (colours[n] == 0)
+          colours[n] = kGolfWhite;
+      }
+      const ::golf::FilmTime tm = ::golf::film_time(Film::kBackNine, t);
+      if (tm.phase == ::golf::kNineFlight) {
+        if (in.map_bg != nullptr && ps.map_painted > ::golf::kMapHoles) {
+          for (int y = 0; y < h; y++)
+            for (int x = 0; x < w && x < ps.map_w; x++)
+              c.px[(size_t) y * (c.stride > 0 ? c.stride : c.w) + x] = in.map_bg[(size_t) y * ps.map_w + x];
+        } else {
+          // No map painted yet: a fairway running away under the header
+          ::golf::film_clear(c, ::golf::kFilmRough);
+          for (int y = 8; y < h; y++) {
+            const int half = 4 + (y - 8) * (wide ? 40 : 20) / (h - 8);
+            ::golf::draw_race_line(c, w / 2 - half, y, w / 2 + half, y,
+                                   ((y + (int) (t * 12.0f)) / 4) % 2 ? ::golf::kFilmFairway : ::golf::kFilmTee);
+          }
+        }
+      }
+      ::golf::draw_back_nine(c, t, gaps, colours, n);
+      if (tm.phase == ::golf::kNineRace)
+        for (int i = 0; i < n; i++) {
+          const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ps.now[i].id) : nullptr;
+          char place[6];
+          golf_place_text(place, sizeof(place), ps.now[i].place, ps.now[i].tied);
+          golf_film_row(c, wide ? 16 : 13, ::golf::nine_row_y(i), place,
+                        row != nullptr ? (wide ? row->name : row->last) : "", ps.now[i].total, colours[i], wide);
+        }
+      break;
+    }
+    case Film::kBirdiePutt:
+      ::golf::draw_birdie_putt(c, t, shirt);
+      break;
+    default:
+      return;
+  }
+  const ::golf::FilmTexts texts = ::golf::film_texts(q.film, t, w, h);
+  char word[24];
+  for (size_t i = 0; i < texts.n; i++)
+    if (golf_film_word(q, texts.at[i], t, wide, word, sizeof(word)))
+      golf_film_text(c, texts.at[i], word, shirt, t);
+}
+
 }  // namespace detail
 
 // Draws one frame: clears the canvas, lets Director pick the scene, and
@@ -1248,6 +1715,10 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     const int y = golf_wrap(c, wide ? 14 : 10, in.msg_title, tf, kGolfWhite, 2);
     golf_wrap(c, y + 6, in.msg_sub, GolfFont::F8, kGolfDim, 2);
     return GolfScene::COUNT;
+  }
+  if (detail::golf_film_direct(ps, in)) {
+    detail::golf_film(c, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
+    return ps.scene;
   }
   detail::golf_direct(ps, in);
   const float t = (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.since_ms) / 1000.0f;

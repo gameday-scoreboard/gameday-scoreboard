@@ -485,6 +485,7 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
           <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
         </div>
       </div>
     </div>
@@ -841,7 +842,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
-    golfscenes: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.

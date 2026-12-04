@@ -476,8 +476,10 @@ struct ByteSource {
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
-// parse_golf (espn_parse_impl.h) from a stream, the same way.
-bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out);
+// parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
+// every golfer also goes into out.all, for the golf moments.
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field = false);
 // The event's leaderboard (golf_leaderboard_url), read for its courses only
 // (golf_course.h): the host course's ESPN id, 0 with none, and how many
 // courses there are. False when the document doesn't parse or has no event.
