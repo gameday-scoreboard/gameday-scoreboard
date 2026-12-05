@@ -295,6 +295,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
             <div class="ctl"><label>Big plays<small>On Full, a dunk or an alley-oop gets its own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
       </div>
@@ -884,6 +885,12 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       const [url, opts] = setRequest(params);
       const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
       if (r.ok) return true;
+      // The panel said no and why (celebnow): its words, and no second try.
+      if (r.status === 409) {
+        const j = await r.json().catch(() => ({}));
+        toast(j.error || "The panel can't do that now.");
+        return false;
+      }
       why = "HTTP " + r.status;
     } catch (e) {
       why = e.name === "AbortError" ? "no answer" : e.message || "network";
@@ -1148,6 +1155,11 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
+  $("#celebTry").onclick = () => {
+    const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
+    setGD({ celebnow: first ? refKey(first) : "panel" });
+  };
   const collideSelect = $("#collide");
   const favRotate = $("#favrotate");
   const showFavRotate = () => {
