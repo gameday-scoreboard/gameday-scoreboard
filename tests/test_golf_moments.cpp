@@ -73,7 +73,7 @@ struct Golfer {
 };
 
 struct Rsm {
-  GolfCourse course;
+  MomentCourse course;
   int cut = 0;
   std::vector<Golfer> field;
 };
