@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/)'s Display tab,
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**. If it says **No place found**, try the town and state, or a ZIP code.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code.
 
 Setting a town turns the **Weather** switch in the **Between games** list on. Turn the switch off to keep the town and hide the card; clear the box and press **Look up** to forget the town.
 
