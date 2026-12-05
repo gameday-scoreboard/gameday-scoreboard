@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "celeb_now.h"
 #include "fx_names_stub.h"
 #include "fx_playlists.h"
 #include "gameday_card.h"
@@ -511,6 +512,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::PANELS:
       if (op.value >= 1 && op.value <= kMaxCols)
         s.panels = op.value;
@@ -684,7 +686,23 @@ void test_fixture_cases() {
         if (std::string(p[0].as<const char *>()) == key)
           kv.emplace_back(key, p[1].as<const char *>());
     int status = kv.empty() ? 400 : 200;
+    // celebnow the panel won't play now (celeb_now.h) refuses the whole
+    // request with its why. "panel" says what the panel is doing.
+    std::string why;
+    for (const auto &p : kv)
+      if (p.first == "celebnow") {
+        JsonObjectConst panel = c["panel"];
+        CelebNowBlock b = celeb_now_block((CelebLevel) s.celebrate, panel["dark"] | false, panel["live"] | false,
+                                          !(panel["page"] | false));
+        if (b != CelebNowBlock::NONE) {
+          status = 409;
+          why = celeb_now_why(b);
+          kv.clear();
+        }
+        break;
+      }
     SCHECK(status == (c["status"] | 200), "%s: status %d", name, status);
+    SCHECK(why == (c["why"] | ""), "%s: why is \"%s\"", name, why.c_str());
     std::vector<SetOp> ops;
     for (const auto &p : kv) {
       SetOp op;
@@ -1490,6 +1508,16 @@ void test_remote() {
          "keepfav names a team");
   SCHECK(!parse_set("keepfav", "eagles", op, kFavMax) && !parse_set("keepfav", "nfl:99999", op, kFavMax),
          "keepfav refuses a team it doesn't know");
+  SCHECK(parse_set("celebnow", "nfl:6", op, kFavMax) && op.kind == SetKind::CELEB_NOW && op.team.league == NFL &&
+             op.team.id == 6,
+         "celebnow names a team");
+  op = SetOp{};
+  SCHECK(parse_set("celebnow", "panel", op, kFavMax) && op.kind == SetKind::CELEB_NOW && op.team.id == 0,
+         "celebnow panel is the panel's own");
+  SCHECK(!parse_set("celebnow", "", op, kFavMax) && !parse_set("celebnow", "cowboys", op, kFavMax) &&
+             !parse_set("celebnow", "nfl:99999", op, kFavMax),
+         "celebnow refuses a team it doesn't know");
+  SCHECK(set_key_once("celebnow"), "celebnow is no setting to back up");
   SCHECK(parse_set("remote1", "league:wnba", op, kFavMax) && op.kind == SetKind::REMOTE && op.text == "league:wnba",
          "remote1 takes a league");
   test_remote_pages();

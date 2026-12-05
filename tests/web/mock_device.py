@@ -9,7 +9,10 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/set      only the keys in SET_KEYS, from a form body or the URL's query
                          (the body first, as ESPHome reads them); 400 when none match.
                          A URL past 512 bytes answers 414 and a body past 1024 bytes
-                         400, as the panel's server does
+                         400, as the panel's server does. With celebnow, 409 with
+                         "error" and "why" when the panel wouldn't play it now
+                         (celeb_now_block: Celebrations off, the light off or the
+                         night's screen-off, game "s" IN, Select Page not Scoreboard)
   POST /gameday/action   400 without do=, 404 for a name the firmware does not know;
                          say keeps its cleaned text in "say" for tests to read (the
                          panel has no such key); night_skip turns a "dim" or "off"
@@ -101,6 +104,11 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
+# celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
+CELEB_NOW_WORDS = {why.lower(): words for why, words in re.findall(
+    r'case CelebNowBlock::(\w+):\s*return "([^"]*)";',
+    re.search(r"celeb_now_words\(.*?\n\}", (REPO / "components/gameday/celeb_now.h").read_text(encoding="utf-8"),
+              re.S).group(0))}
 MESSAGE_H = (REPO / "components/gameday/message.h").read_text(encoding="utf-8")
 LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|size_t) (k\w+) = (\d+);",
                                              SET_H + MESSAGE_H +
@@ -1199,6 +1207,10 @@ def apply_set(kv):
         elif k == "celebrate":
             if v in ("0", "1", "2"):
                 STATE["celebrate"] = int(v)
+        elif k == "celebnow":
+            # celebrate_now_(): a show on the panel, nothing in the state.
+            # The request was refused already when it wouldn't play.
+            pass
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours
@@ -1206,6 +1218,22 @@ def apply_set(kv):
 
 def entity(name):
     return next(e for e in ENTITIES if e["name"] == name)
+
+
+def celeb_now_block():
+    """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
+    a celebration now, "" when it will. Off, a dark screen (the light off or
+    the night's screen-off), a live game on the board, another page up."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    if STATE.get("celebrate") == 0:
+        return "off"
+    if light["state"] != "ON" or STATE.get("night_now") == "off":
+        return "dark"
+    if (STATE.get("game") or {}).get("s") == "IN":
+        return "live"
+    if entity("Select Page")["value"] != "Scoreboard":
+        return "page"
+    return ""
 
 
 def team_text(t):
@@ -1336,7 +1364,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1542,7 +1570,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
@@ -1604,13 +1632,25 @@ def selftest():
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
         reset_state(start)
         kv = [(k, v) for key in SET_KEYS for k, v in case["set"] if k == key]
-        status = 200 if kv else 400
-        if kv:
+        status, why = 200 if kv else 400, ""
+        light = next(e for e in ENTITIES if e["domain"] == "light")
+        if any(k == "celebnow" for k, _ in kv):
+            # What the panel is doing ("panel" in the case): a dark screen, a
+            # live game on the board, another page up. None unless it says.
+            panel = case.get("panel", {})
+            light["state"] = "OFF" if panel.get("dark") else "ON"
+            STATE["game"] = {"s": "IN" if panel.get("live") else "PRE"}
+            entity("Select Page")["value"] = "Clock" if panel.get("page") else "Scoreboard"
+            why = celeb_now_block()
+            status = 409 if why else 200
+        if status == 200 and kv:
             apply_set(kv)
+        light["state"] = "ON"
+        entity("Select Page")["value"] = "Scoreboard"
         got = state_doc()
-        if status != case.get("status", 200):
+        if status != case.get("status", 200) or why != case.get("why", ""):
             bad += 1
-            print(f"FAIL {case['name']}: status {status}")
+            print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
             have = compact(key, got.get(key))
             if json.dumps(have) != json.dumps(want):
@@ -1988,6 +2028,10 @@ class Handler(BaseHTTPRequestHandler):
             kv = [(k, q[k]) for k in SET_KEYS if k in q]
             if not kv:
                 return self._json(400, {"error": "nothing to set"})
+            # handle_set_: celebnow the panel won't play now refuses the whole request.
+            why = celeb_now_block() if "celebnow" in q else ""
+            if why:
+                return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/action":

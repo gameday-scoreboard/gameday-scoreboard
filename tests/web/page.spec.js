@@ -1187,6 +1187,39 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(tile).toHaveAttribute("aria-pressed", "true");
 });
 
+test("Try it plays the first favorite's celebration, and a no comes back in the panel's words", async ({ page, request }) => {
+  const t = (l, id, abbr, name) => ({ l, id, abbr, name });
+  // A button-only team isn't the first favorite; the next game isn't live yet.
+  await reset(request, {
+    favs: [Object.assign(t("nfl", 21, "PHI", "Philadelphia Eagles"), { btn: true }), t("nhl", 25, "ANA", "Anaheim Ducks"), {}, {}],
+    game: { s: "NOT_FOUND", l: "nfl" },
+  });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "nhl:25" });
+  // With no favorite, the panel's own.
+  await reset(request, { favs: [{}, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "panel" });
+  // During a live game the panel says no, once, and the page shows why.
+  await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "IN" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
+  const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
+  expect(posts).toHaveLength(1);
+  // Celebrations off says so first.
+  await reset(request, { celebrate: 0, game: { s: "IN" } });
+  const r = await request.post("/gameday/set", { form: { celebnow: "panel", opp: "0" } });
+  expect(r.status()).toBe(409);
+  expect(await r.json()).toEqual({ error: "Celebrations are set to Off.", why: "off" });
+  expect((await deviceState(request)).opp).toBe(true);
+});
+
 test("a button-only team leaves the favorites when no button is set to it, and a full list adds none", async ({ page, request }) => {
   const t = (l, id, abbr, name) => ({ l, id, abbr, name });
   await reset(request, {

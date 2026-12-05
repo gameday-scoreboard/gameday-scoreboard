@@ -2592,6 +2592,7 @@ void GamedayComponent::loop() {
   this->fx_tick_();  // the effect playlist's next effect, when one is due
   this->showing_tick_();  // a picked page stops the reads below (showing.h)
   this->standby_tick_();  // a dark screen stops them too, but for what could light it
+  this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
   if (millis() - this->auto_update_ms_ >= AUTO_UPDATE_TICK) {
@@ -5978,12 +5979,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
 
   if (!f.splash_text.empty()) {
     ESP_LOGI(TAG, "Splash: %s", f.splash_text.c_str());
-    // The message card makes way at once, and stays away for a while after.
-    this->splash_ms_ = millis() == 0 ? 1 : millis();
-    // A long celebration (the win) holds the cards off for its whole run.
-    this->splash_hold_ms_ = f.celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? f.celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
-    if (this->msg_shown_)
-      this->msg_show_("");
+    this->splash_up_(f.celeb_ms);
   }
   if (this->clock_set_())
     this->drawn_day_ = ::espn::local_day(this->time_->now().to_c_tm());
@@ -5991,6 +5987,56 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   this->rebuild_state_(&f);
   if (this->hold_for_logos_(f))
     return;
+  this->draw_(f);
+}
+
+void GamedayComponent::splash_up_(uint32_t celeb_ms) {
+  // The message card makes way at once, and stays away for a while after.
+  this->splash_ms_ = millis() == 0 ? 1 : millis();
+  // A long celebration (the win) holds the cards off for its whole run.
+  this->splash_hold_ms_ = celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
+  if (this->msg_shown_)
+    this->msg_show_("");
+}
+
+::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
+  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
+                                 this->showing_ == ::espn::Showing::BOARD);
+}
+
+// celebnow: the board as it is, with the team's score show over it. The
+// board itself isn't new, so last_fields_ keeps no splash to draw again, and
+// the show ends on its own (tt_hide_splash) with the board under it. The
+// color is the team's as the panel last read it for a favorite (its game or
+// its schedule); any other team gets the panel's gold.
+void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
+  const ::espn::CelebNowBlock block = this->celeb_now_block_now_();
+  if (block != ::espn::CelebNowBlock::NONE) {
+    ESP_LOGW(TAG, "No celebration now: %s", ::espn::celeb_now_words(block));
+    return;
+  }
+  const bool has_team = league != 0 || id != 0;
+  std::string color;
+  if (has_team) {
+    for (const auto &e : this->fav_) {
+      if (e.team == nullptr || (uint8_t) e.team->league != league || e.team->espn_id != id)
+        continue;
+      color = e.game.valid && !e.game.team_color.empty() ? e.game.team_color : e.sched.team_color;
+      break;
+    }
+  }
+  const ::espn::CelebPlan plan =
+      ::espn::celeb_now_plan(this->celebrations(), has_team, ::espn::league_sport((::espn::League) league),
+                             color.empty() ? 0 : ::espn::parse_color(color));
+  ESP_LOGI(TAG, "Celebration now: %s", plan.text.c_str());
+  UpdateFields f = this->last_fields_;
+  f.splash_text = plan.text;
+  f.splash_color = plan.color;
+  f.celeb_kind = (uint8_t) plan.kind;
+  f.celeb_alt = plan.alt;
+  f.celeb_line2.clear();
+  f.celeb_ms = plan.duration_ms;
+  this->splash_up_(plan.duration_ms);
   this->draw_(f);
 }
 
@@ -9989,6 +10035,16 @@ void GamedayComponent::handle_set_(AsyncWebServerRequest *request) {
     request->send(400, "application/json", "{\"error\":\"nothing to set\"}");
     return;
   }
+  // celebnow the panel won't play now refuses the whole request, with why,
+  // as loop() last found it (celeb_now.h).
+  const auto block = (::espn::CelebNowBlock) this->celeb_now_block_.load();
+  if (block != ::espn::CelebNowBlock::NONE && request->hasParam("celebnow")) {
+    char body[112];
+    snprintf(body, sizeof(body), "{\"error\":\"%s\",\"why\":\"%s\"}", ::espn::celeb_now_words(block),
+             ::espn::celeb_now_why(block));
+    request->send(409, "application/json", body);
+    return;
+  }
   this->defer([this, kv]() { this->apply_set_(kv); });
   request->send(200, "application/json", "{\"ok\":true}");
 }
@@ -10035,6 +10091,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   // The weather's switch goes after its town, since a new town turns the
   // card on: "town=X&wxon=0" sets the town and leaves the card off.
   int wx_on = -1;
+  // celebnow plays once the rest of the request is in.
+  bool celeb_now = false;
+  ::espn::TeamRef celeb_team;
   // So are the night schedule's.
   this->load_night_();
   ::espn::NightPrefs night = this->night_;
@@ -10107,6 +10166,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::KEEPFAV:
         this->keep_favorite_(op.team.league, op.team.id);
+        break;
+      case ::espn::SetKind::CELEB_NOW:
+        celeb_now = true;
+        celeb_team = op.team;
         break;
       case ::espn::SetKind::REMOTE: {
         ::espn::RemoteTarget t;
@@ -10341,6 +10404,8 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   if (dirty)
     this->rebuild_state_(&this->last_fields_);
   this->end_sync_batch_();
+  if (celeb_now)
+    this->celebrate_now_(celeb_team.league, celeb_team.id);
 }
 
 // The import's body, or a picture's, arrives here in pieces before

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "celeb_art_index.h"
+#include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_fx.h"
 
@@ -776,7 +777,43 @@ static void test_every_kind_runs() {
   }
 }
 
+// celebnow (celeb_now.h): when the panel says no, and the show it plays.
+static void test_celeb_now() {
+  using B = CelebNowBlock;
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, true) == B::NONE);
+  CHECK(celeb_now_block(CelebLevel::SUBTLE, false, false, true) == B::NONE);
+  // Off says so before anything else; then a dark screen, a live game, a page.
+  CHECK(celeb_now_block(CelebLevel::OFF, true, true, false) == B::OFF);
+  CHECK(celeb_now_block(CelebLevel::FULL, true, true, false) == B::DARK);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, true, false) == B::LIVE);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, false) == B::PAGE);
+  for (B b : {B::OFF, B::DARK, B::LIVE, B::PAGE})
+    CHECK(*celeb_now_why(b) != '\0' && *celeb_now_words(b) != '\0');
+  CHECK(*celeb_now_why(B::NONE) == '\0');
+
+  // A team plays its sport's score show in its own color, lifted as a real score's is.
+  const uint32_t dal = 0x002A5C;
+  CelebPlan p = celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::TOUCHDOWN && p.text == "TOUCHDOWN!" && p.duration_ms == kCelebTouchdownMs);
+  CHECK(p.color == celeb_bright(dal) && p.alt == celeb_alt_for(p.color) && p.line2.empty());
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASEBALL, dal).kind == CelebKind::HOME_RUN);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASKETBALL, dal).kind == CelebKind::THREE);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::HOCKEY, dal).kind == CelebKind::GOAL_LAMP);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::SOCCER, dal).kind == CelebKind::GOAL_NET);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::VOLLEYBALL, dal).kind == CelebKind::WAVE);
+  // Subtle: the same words as a flash.
+  p = celeb_now_plan(CelebLevel::SUBTLE, true, Sport::HOCKEY, dal);
+  CHECK(p.kind == CelebKind::FLASH && p.text == "GOAL!" && p.duration_ms == kCelebFlashMs);
+  // No team, or a team with no color read yet: the panel's gold.
+  p = celeb_now_plan(CelebLevel::FULL, false, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::WIN && p.text == "GAME DAY!" && p.color == celeb_bright(kCelebNowPanelRgb) &&
+        p.duration_ms == kCelebNowPanelMs);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, 0).color == celeb_bright(kCelebNowPanelRgb));
+  CHECK(celeb_now_plan(CelebLevel::OFF, true, Sport::FOOTBALL, dal).kind == CelebKind::NONE);
+}
+
 int main() {
+  test_celeb_now();
   test_levels();
   test_colors();
   test_football();

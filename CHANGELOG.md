@@ -46,6 +46,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
+- 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
 
 ### 🐛 Fixes
 

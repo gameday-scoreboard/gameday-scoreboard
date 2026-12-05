@@ -36,6 +36,7 @@
 #include "captive.h"
 #include "cards.h"
 #include "gameday_card.h"
+#include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "countdown.h"
@@ -822,6 +823,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string walk_off_event_;
   uint32_t walk_off_win_ms_{0};  // when the win goes up, 0 for none
   bool walk_off_release_{false};
+  // A splash went up: the message card makes way, and the cards wait out
+  // celeb_ms and a gap after it.
+  void splash_up_(uint32_t celeb_ms);
+  // celebnow (celeb_now.h): why the panel won't play one now, as loop() last
+  // found it, for the web server task to answer with (CelebNowBlock).
+  std::atomic<uint8_t> celeb_now_block_{0};
+  ::espn::CelebNowBlock celeb_now_block_now_();
+  // Plays the team's score celebration over the board now; league 0 for the
+  // panel's own.
+  void celebrate_now_(uint8_t league, uint32_t id);
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
