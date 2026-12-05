@@ -1186,6 +1186,10 @@
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  // Automatic with no favorites is every league (live_leagues), so the first
+  // tap picks that one league instead of turning it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
@@ -1204,7 +1208,8 @@
             : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? "Leagues follow your favorites. Tap one to choose by hand." : "");
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+      : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#liveChips").classList.toggle("auto", auto);
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
@@ -1228,7 +1233,7 @@
       // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
-        const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
@@ -2577,7 +2582,7 @@
     // A situation switch for each sport the panel follows (favorites, Live
     // games leagues picked by hand), all of them before anything is
     // picked. The automatic Live list is no help here: it never comes back
-    // empty (NFL on a new panel). Hockey and basketball have no situation
+    // empty (every league on a new panel). Hockey and basketball have no situation
     // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));

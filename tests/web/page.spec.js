@@ -1911,7 +1911,13 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  await expect(page.locator("#liveLg")).toHaveText("Leagues follow your favorites. Tap one to choose by hand.");
+  // No favorites and no leagues picked: every league, as a new panel reads.
+  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
+  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip").count());
+  // The first tap there picks that one league, not the other eleven.
+  await chip(page, "NBA").click();
+  await expectSet(request, { live: "nba" });
+  await expect(chipsOn(page)).toHaveText(["NBA"]);
 });
 
 test("a slow settings post isn't overtaken by the next tap's", async ({ page, request }) => {

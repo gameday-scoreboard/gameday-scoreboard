@@ -2086,6 +2086,19 @@ std::vector<League> GamedayComponent::own_live_leagues_() const {
   return ::espn::live_leagues(this->prefs7_.live_mask, fav_leagues);
 }
 
+bool GamedayComponent::every_league_() const {
+  if (this->no_team_default())
+    return true;
+  if (this->effective_mode_() != (uint8_t) Mode::LIVE || this->held_league_() >= 0 || this->sport_list_() != 0)
+    return false;
+  // A mask, not a list: this runs every 250 ms (top25_slots_).
+  uint16_t fav_mask = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_counts_(i) && this->fav_league_(i) < 16)
+      fav_mask |= (uint16_t) (1u << this->fav_league_(i));
+  return ::espn::live_every_league(this->prefs7_.live_mask, fav_mask);
+}
+
 void GamedayComponent::set_collision_alternate(bool alternate) {
   if ((alternate ? 1 : 0) == this->prefs4_.collide)
     return;
@@ -4636,7 +4649,7 @@ void GamedayComponent::start_job_() {
   j.mode = this->effective_mode_();
   j.our_id = this->orient_id_();
   j.scan_leagues = ::espn::scan_order(this->scan_leagues_(), this->scan_live_leagues_);
-  j.top25 = this->no_team_default();
+  j.top25 = this->every_league_();
   j.tourney = this->sport_list_() != 0 ? this->prefs_tourney_.tourney : 0;
   if (this->scan_rest_.stage != 0 && (this->scan_rest_.generation != this->generation_ || !this->live_mode_()))
     ::espn::reset_in_place(this->scan_rest_);  // the board follows something else now
@@ -9024,9 +9037,10 @@ void GamedayComponent::apply_msg_job_() {
 
 // A college team among the favorites, or Live games reading a college
 // league. A panel with nothing picked yet follows every league, which isn't
-// following college, so it gets no card.
+// following college, so it gets no card; so does Live games with no league
+// picked and no favorites, which reads the same leagues (every_league_).
 uint8_t GamedayComponent::top25_slots_() const {
-  if (this->no_team_default())
+  if (this->every_league_())
     return 0;
   uint8_t slots = 0;
   auto add = [&slots](League l) {

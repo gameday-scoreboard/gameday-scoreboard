@@ -98,10 +98,10 @@
     {"name": "live list", "set": [["live", "mlb,nhl"]], "expect": {"live": ["mlb", "nhl"], "live_auto": false}},
     {"name": "live list comes back in league order", "set": [["live", "nhl,epl,mlb"]], "expect": {"live": ["mlb", "epl", "nhl"], "live_auto": false}},
     {"name": "live list skips unknown keys", "set": [["live", "nhl,xfl"]], "expect": {"live": ["nhl"], "live_auto": false}},
-    {"name": "empty live puts auto back", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", ""]], "expect": {"live": ["nfl"], "live_auto": true}},
-    {"name": "live of only unknown keys is auto", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", "MLB"]], "expect": {"live": ["nfl"], "live_auto": true}},
+    {"name": "empty live puts auto back", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", ""]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
+    {"name": "live of only unknown keys is auto", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", "MLB"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
 
-    {"name": "auto with no favorites is NFL", "set": [["live", ""]], "expect": {"live": ["nfl"], "live_auto": true}},
+    {"name": "auto with no favorites is every league", "set": [["live", ""]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
     {"name": "auto adds favorites in other leagues", "start": {"favs": ["mlb:15", "nhl:25", "epl:359", ""]}, "set": [["live", ""]],
      "expect": {"live": ["mlb", "epl", "nhl"], "live_auto": true}},
     {"name": "auto counts favorites past the fourth", "start": {"favs": ["nfl:1", "", "", "", "mcbb:2000"]}, "set": [["live", ""]], "expect": {"live": ["nfl", "mcbb"], "live_auto": true}},
@@ -112,7 +112,7 @@
      "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": false}},
     {"name": "Favorites with none set reports every league", "start": {"mode": 4}, "set": [["rotate", "5"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"]}},
     {"name": "a favorite in Favorites ends the no-team set", "start": {"mode": 4}, "set": [["fav1", "nhl:25"]], "expect": {"live": ["nhl"]}},
-    {"name": "Live games ends the no-team set", "start": {"mode": 4}, "set": [["mode", "5"]], "expect": {"mode": 5, "live": ["nfl"]}},
+    {"name": "Live games ends the no-team set", "start": {"mode": 4}, "set": [["mode", "5"]], "expect": {"mode": 5, "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"]}},
 
     {"name": "two panels", "set": [["panels", "2"]], "expect": {"panels": 2}},
     {"name": "zero panels is refused", "start": {"panels": 2}, "set": [["panels", "0"]], "expect": {"panels": 2}},
