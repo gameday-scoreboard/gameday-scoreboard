@@ -26,10 +26,6 @@
 //                 BIRDIE. Only the birdie is real: ESPN sends no putt
 //                 length or line.
 //
-// The films that draw a shot nobody saw (the hole in one's, the birdie
-// putt) carry a grey REPLAY word while the shot plays, so the panel doesn't
-// claim to show the shot itself.
-//
 // Pure, no ESPHome or LVGL includes, no allocation. Host-tested.
 #include <cmath>
 #include <cstddef>
@@ -49,10 +45,6 @@ enum PlayoffPhase : uint8_t { kPlayoffWalk, kPlayoffPractice, kPlayoffTrophy };
 enum EaglePhase : uint8_t { kEagleSwoop, kEagleLand, kEagleTick, kEagleHold };
 enum NinePhase : uint8_t { kNineTitle, kNineFlight, kNineRace };
 enum PuttPhase : uint8_t { kPuttRead, kPuttStroke, kPuttRoll, kPuttDrop, kPuttCheer };
-
-// The grey REPLAY word on the films that draw a shot. One switch, so the
-// word can go without touching each film.
-constexpr bool kFilmReplayTag = true;
 
 constexpr int kMaxFilmPhases = 6;
 
@@ -120,8 +112,7 @@ inline bool film_wide(int w) { return w >= 128; }
 // words. Per film:
 //   Hole in one  kHeader "17 PAR 3 196Y" (64: "17 P3 196"), kName the
 //                golfer, kTitle "IN!" then "HOLE IN ONE" (64: "HOLE", with
-//                kTitle2 "IN ONE"), kDetail "17TH, 196 YARDS" (64: "17TH"),
-//                kReplay "REPLAY" bottom right until the ball drops.
+//                kTitle2 "IN ONE"), kDetail "17TH, 196 YARDS" (64: "17TH").
 //   New leader   kHeader "NEW LEADER" or "TIED AT THE TOP" (64: "TIED"),
 //                kFooter "LEADS BY 1, THRU 5" (64: no "THRU"). The rows'
 //                place, name and total go at leader_row().
@@ -142,8 +133,7 @@ inline bool film_wide(int w) { return w >= 128; }
 //                kHeader the hole number and name during the flight and
 //                "BACK NINE" for the race, kHeaderRight "R4" (128 only).
 //   Birdie putt  kHeader "11 PAR 4 437Y" (64: "11 P4"), kName the golfer
-//                (64: in the footer until the cheer), kReplay "REPLAY"
-//                (bottom right; 64: in the footer; until the drop is over), then kTitle "BIRDIE"
+//                (64: in the footer until the cheer), then kTitle "BIRDIE"
 //                and kScore the golfer's total after it (128 only).
 enum class FilmTextId : uint8_t {
   kHeader,
@@ -157,7 +147,6 @@ enum class FilmTextId : uint8_t {
   kPlace,
   kStamp,
   kFooter,
-  kReplay,
 };
 
 enum class FilmFont : uint8_t { k8, k12, k16 };  // the mockup's 8, 12 and 16 px fonts
@@ -167,9 +156,6 @@ constexpr uint32_t kTextGolfer = 0x1000000;  // "the golfer's colour": the page 
 constexpr uint32_t kTextGold = 0xFFB000;
 constexpr uint32_t kTextWhite = 0xE1E1E1;
 constexpr uint32_t kTextDim = 0x5A5A5A;
-// REPLAY: grey, but bright enough to stay readable on a panel turned down
-// for the night, where kTextDim's 90 of 255 can go out.
-constexpr uint32_t kTextReplay = 0x9A9A9A;
 constexpr uint32_t kTextRed = 0xFF2828;
 constexpr uint32_t kTextGreen = 0x3CDC5A;
 constexpr uint8_t kAllLetters = 0xFF;
@@ -687,7 +673,6 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       if (ft.phase <= kAceCupRoll) {
         out.add(I::kHeader, 1, 0, A::kLeft, F::k8, kTextGold);
         if (wide) out.add(I::kName, w, 0, A::kRight, F::k8, kTextGolfer);
-        if (kFilmReplayTag) out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextReplay, kAllLetters, false, true);
       } else if (ft.phase == kAceCupDrop) {
         out.add(I::kTitle, w / 2, 0, A::kCentre, wide ? F::k12 : F::k8, kTextGold);
       } else if (ft.phase == kAceParty) {
@@ -790,16 +775,11 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
           int y = birdie_band_y(h) + 2, dx = birdie_band_dx(w, t);
           out.add(I::kTitle, 2 + dx, y, A::kLeft, F::k12, kTextRed);
           out.add(I::kScore, w - 2 + dx, y, A::kRight, F::k12, kTextRed);
-        } else if (kFilmReplayTag) {
-          out.add(I::kReplay, w, h - 9, A::kRight, F::k8, kTextReplay, kAllLetters, false, true);
         }
       } else if (ft.phase == kPuttCheer) {
         out.add(I::kTitle, w / 2, h - 8, A::kCentre, F::k8, kTextRed);
       } else {
-        // The footer: up to six letters of the name on the left, REPLAY on
-        // the right (6 x 5 px from x 34).
-        out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer, 6);
-        if (kFilmReplayTag) out.add(I::kReplay, w, h - 8, A::kRight, F::k8, kTextReplay);
+        out.add(I::kName, 1, h - 8, A::kLeft, F::k8, kTextGolfer);
       }
       break;
     }

@@ -786,20 +786,14 @@ static void test_text() {
   CHECK(!shimmer_glint(0, 1.0f / 12.0f));
 
   FilmTexts t = film_texts(Film::kHoleInOne, 0.5f, 128, 64);
-  CHECK_EQ(t.n, 3u);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 128);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
-  CHECK(t.find(FilmTextId::kReplay)->box);
-  CHECK(film_texts(Film::kHoleInOne, 6.1f, 128, 64).find(FilmTextId::kReplay) == nullptr);
+  CHECK_EQ(t.n, 2u);
   CHECK(t.find(FilmTextId::kHeader) != nullptr);
   CHECK_EQ(t.find(FilmTextId::kName)->x, 128);
   CHECK(t.find(FilmTextId::kName)->align == FilmAlign::kRight);
-  // At 64 the header and REPLAY at (64, 55) on its box.
+  // At 64 the header alone.
   t = film_texts(Film::kHoleInOne, 0.5f, 64, 64);
-  CHECK_EQ(t.n, 2u);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 64);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
-  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextReplay);
+  CHECK_EQ(t.n, 1u);
+  CHECK(t.find(FilmTextId::kHeader) != nullptr);
   t = film_texts(Film::kHoleInOne, 6.1f, 128, 64);
   CHECK_EQ(t.find(FilmTextId::kTitle)->x, 64);
   CHECK(t.find(FilmTextId::kTitle)->font == FilmFont::k12);
@@ -839,39 +833,29 @@ static void test_text() {
   CHECK_EQ(film_texts(Film::kBackNine, 0.3f, 128, 64).find(FilmTextId::kTitle)->x, 96);
   CHECK_EQ(film_texts(Film::kPlayoff, 5.0f, 128, 64).find(FilmTextId::kTitle)->y, 10);
   CHECK(film_texts(Film::kPlayoff, 5.0f, 64, 64).find(FilmTextId::kTitle) == nullptr);
-  // The birdie putt at 128: the header, the name and REPLAY (under the
-  // header's band at row 64 - 9 = 55) until the cheer, then BIRDIE and the
-  // total on the band at 50 + 2 = 52, sliding in from the right.
+  // The birdie putt at 128: the header and the name until the cheer, then
+  // BIRDIE and the total on the band at 50 + 2 = 52, sliding in from the
+  // right.
   t = film_texts(Film::kBirdiePutt, 1.0f, 128, 64);
-  CHECK_EQ(t.n, 3u);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 55);
-  CHECK(t.find(FilmTextId::kReplay)->rgb == kTextReplay);
-  CHECK(film_texts(Film::kBirdiePutt, 5.5f, 128, 64).find(FilmTextId::kReplay) != nullptr);
+  CHECK_EQ(t.n, 2u);
+  CHECK_EQ(t.find(FilmTextId::kName)->x, 128);
   t = film_texts(Film::kBirdiePutt, 7.0f, 128, 64);
-  CHECK(t.find(FilmTextId::kReplay) == nullptr);
   CHECK_EQ(t.find(FilmTextId::kTitle)->x, 2);
   CHECK_EQ(t.find(FilmTextId::kTitle)->y, 52);
   CHECK(t.find(FilmTextId::kTitle)->rgb == kTextRed);
   CHECK_EQ(t.find(FilmTextId::kScore)->x, 126);
   CHECK(t.find(FilmTextId::kScore)->align == FilmAlign::kRight);
   CHECK_EQ(film_texts(Film::kBirdiePutt, 6.1f, 128, 64).find(FilmTextId::kTitle)->x, 130);
-  // At 64: the name on the footer's left and REPLAY on its right (row
-  // 64 - 8 = 56, no box: the footer is black), then BIRDIE centred there.
+  // At 64: the name on the footer's left (row 64 - 8 = 56), the whole
+  // word, then BIRDIE centred there.
   t = film_texts(Film::kBirdiePutt, 1.0f, 64, 64);
-  CHECK_EQ(t.n, 3u);
+  CHECK_EQ(t.n, 2u);
   CHECK_EQ(t.find(FilmTextId::kName)->y, 56);
-  // The name shows at most 6 letters (x 1 to 30), clear of REPLAY's 30 px
-  // from x 34, however long the page's word is.
-  CHECK_EQ(t.find(FilmTextId::kName)->letters, 6);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->x, 64);
-  CHECK_EQ(t.find(FilmTextId::kReplay)->y, 56);
-  CHECK(!t.find(FilmTextId::kReplay)->box);
-  CHECK(film_texts(Film::kBirdiePutt, 7.0f, 64, 64).find(FilmTextId::kReplay) == nullptr);
+  CHECK_EQ(t.find(FilmTextId::kName)->letters, kAllLetters);
   t = film_texts(Film::kBirdiePutt, 7.0f, 64, 64);
   CHECK(t.find(FilmTextId::kName) == nullptr);
   CHECK_EQ(t.find(FilmTextId::kTitle)->x, 32);
   CHECK(t.find(FilmTextId::kTitle)->align == FilmAlign::kCentre);
-  CHECK(film_texts(Film::kEagle, 3.0f, 128, 64).find(FilmTextId::kReplay) == nullptr);
   // Every text in every film fits the list.
   for (int f = 0; f < static_cast<int>(Film::kCount); f++)
     for (float s = 0.0f; s <= 12.0f; s += 0.05f) {
