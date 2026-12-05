@@ -44,14 +44,16 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "flkey",  "cards",    "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver"};
+                                    "f1scenes", "f1moments", "f1driver", "celebnow"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
-// and tourney, a tournament row that is only there while its tournament is on.
+// tourney, a tournament row that is only there while its tournament is on,
+// and celebnow, a celebration played now (celeb_now.h).
 inline bool set_key_once(const char *k) {
-  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0;
+  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
+         strcmp(k, "celebnow") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -528,6 +530,7 @@ enum class SetKind : uint8_t {
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
+  CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
 };
 
 struct TeamRef {
@@ -655,6 +658,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // A team a remote button added (a button-only team), kept as a full
     // favorite. Any other team does nothing where the favorites are known.
     op.kind = SetKind::KEEPFAV;
+    return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
+  }
+  if (k == "celebnow") {
+    // A team's score celebration, played once now, or "panel" for the
+    // panel's own (celeb_now.h). Whether the panel plays it is handle_set_'s.
+    op.kind = SetKind::CELEB_NOW;
+    if (v == "panel")
+      return true;
     return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
   }
   if (k == "msg") {
