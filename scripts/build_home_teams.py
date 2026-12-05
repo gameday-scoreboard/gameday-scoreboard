@@ -10,8 +10,10 @@ longitude and the pro teams there) come from scripts/home_metros.txt, which
 is written by hand because teams.h has no cities. Each US state's colleges
 come from ESPN: a school's venue address on its core API team page
 (sports.core.api.espn.com/v2/sports/<path>/teams/<id>, `venue.address.state`).
-ESPN uses one team id for a school across college sports, so a school is one
-id with the college leagues teams.h lists it in, football schools first.
+ESPN mostly uses one team id for a school across college sports; a school is
+its teams in each college league teams.h lists it in, merged by state,
+abbreviation and name where the ids differ (build_states), football schools
+first.
 
 Without --fetch a school's state is kept from the current home_teams.json, so
 CI and a rebuild after editing the metros need no network. A school teams.h
