@@ -18,8 +18,13 @@ const test = base.test.extend({
     );
     await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
-    // A state read slowReads is still holding finishes before the browser closes.
-    if (slowed.has(page)) await page.unrouteAll({ behavior: "wait" });
+    // Answer every read slowReads still holds before the browser closes.
+    // Leave the page first so it sends no new ones.
+    const reads = held.get(page);
+    if (reads) {
+      await page.goto("about:blank");
+      while (reads.size) await Promise.all(reads);
+    }
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
 });
@@ -60,16 +65,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A busy panel answers late. Each /gameday/state read is taken when it
 // arrives and handed to the page `ms` later, so a read that left before a tap
 // comes back with the settings from before it.
-// A read held when the test ends would be answered while the browser closes,
-// which fails the test ("Fetch response has been disposed") on a busy machine,
-// so the page fixture waits for the held reads on the pages listed here.
-const slowed = new WeakSet();
+// A read held when the test ends would be answered while the browser closes
+// ("Fetch response has been disposed"), so the page fixture waits for the
+// reads held here.
+// The wait must not be unrouteAll({ behavior: "wait" }). With two reads held,
+// the first one answered turns Playwright's interception off. The second one
+// then fails with "Route is already handled!".
+const held = new WeakMap();
 const slowReads = (page, ms) => {
-  slowed.add(page);
+  const reads = new Set();
+  held.set(page, reads);
   return page.route("**/gameday/state*", async (route) => {
-    const res = await route.fetch();
-    await sleep(ms);
-    await route.fulfill({ response: res });
+    const read = (async () => {
+      const res = await route.fetch();
+      await sleep(ms);
+      await route.fulfill({ response: res });
+    })();
+    reads.add(read);
+    try {
+      await read;
+    } finally {
+      reads.delete(read);
+    }
   });
 };
 // Holds the first /gameday/set for `ms` before it reaches the mock, so a later
@@ -1187,6 +1204,39 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(tile).toHaveAttribute("aria-pressed", "true");
 });
 
+test("Try it plays the first favorite's celebration, and a no comes back in the panel's words", async ({ page, request }) => {
+  const t = (l, id, abbr, name) => ({ l, id, abbr, name });
+  // A button-only team isn't the first favorite; the next game isn't live yet.
+  await reset(request, {
+    favs: [Object.assign(t("nfl", 21, "PHI", "Philadelphia Eagles"), { btn: true }), t("nhl", 25, "ANA", "Anaheim Ducks"), {}, {}],
+    game: { s: "NOT_FOUND", l: "nfl" },
+  });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "nhl:25" });
+  // With no favorite, the panel's own.
+  await reset(request, { favs: [{}, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "panel" });
+  // During a live game the panel says no, once, and the page shows why.
+  await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "IN" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
+  const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
+  expect(posts).toHaveLength(1);
+  // Celebrations off says so first.
+  await reset(request, { celebrate: 0, game: { s: "IN" } });
+  const r = await request.post("/gameday/set", { form: { celebnow: "panel", opp: "0" } });
+  expect(r.status()).toBe(409);
+  expect(await r.json()).toEqual({ error: "Celebrations are set to Off.", why: "off" });
+  expect((await deviceState(request)).opp).toBe(true);
+});
+
 test("a button-only team leaves the favorites when no button is set to it, and a full list adds none", async ({ page, request }) => {
   const t = (l, id, abbr, name) => ({ l, id, abbr, name });
   await reset(request, {
@@ -1878,7 +1928,13 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  await expect(page.locator("#liveLg")).toHaveText("Leagues follow your favorites. Tap one to choose by hand.");
+  // No favorites and no leagues picked: every league, as a new panel reads.
+  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
+  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip").count());
+  // The first tap there picks that one league, not the other eleven.
+  await chip(page, "NBA").click();
+  await expectSet(request, { live: "nba" });
+  await expect(chipsOn(page)).toHaveText(["NBA"]);
 });
 
 test("a slow settings post isn't overtaken by the next tap's", async ({ page, request }) => {

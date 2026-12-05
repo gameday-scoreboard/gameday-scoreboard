@@ -46,10 +46,13 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 - 🧭 Setup on the device page: **Quick start** or **Make it yours**, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
+- 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
 
 ### 🐛 Fixes
 
 - 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+- 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
 
 ## v2026.11.7
 

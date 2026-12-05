@@ -317,6 +317,7 @@ const homeColleges = (state) => {
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
             <div class="ctl"><label>Big plays<small>On Full, a dunk or an alley-oop gets its own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
       </div>
@@ -915,6 +916,12 @@ const homeColleges = (state) => {
       const [url, opts] = setRequest(params);
       const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
       if (r.ok) return true;
+      // The panel said no and why (celebnow): its words, and no second try.
+      if (r.status === 409) {
+        const j = await r.json().catch(() => ({}));
+        toast(j.error || "The panel can't do that now.");
+        return false;
+      }
       why = "HTTP " + r.status;
     } catch (e) {
       why = e.name === "AbortError" ? "no answer" : e.message || "network";
@@ -1179,6 +1186,11 @@ const homeColleges = (state) => {
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
+  $("#celebTry").onclick = () => {
+    const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
+    setGD({ celebnow: first ? refKey(first) : "panel" });
+  };
   const collideSelect = $("#collide");
   const favRotate = $("#favrotate");
   const showFavRotate = () => {
@@ -1209,6 +1221,10 @@ const homeColleges = (state) => {
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  // Automatic with no favorites is every league (live_leagues), so the first
+  // tap picks that one league instead of turning it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
@@ -1227,7 +1243,8 @@ const homeColleges = (state) => {
             : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? "Leagues follow your favorites. Tap one to choose by hand." : "");
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+      : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#liveChips").classList.toggle("auto", auto);
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
@@ -1251,7 +1268,7 @@ const homeColleges = (state) => {
       // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
-        const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
@@ -2600,7 +2617,7 @@ const homeColleges = (state) => {
     // A situation switch for each sport the panel follows (favorites, Live
     // games leagues picked by hand), all of them before anything is
     // picked. The automatic Live list is no help here: it never comes back
-    // empty (NFL on a new panel). Hockey and basketball have no situation
+    // empty (every league on a new panel). Hockey and basketball have no situation
     // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));

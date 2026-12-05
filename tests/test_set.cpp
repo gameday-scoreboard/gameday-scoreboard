@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "celeb_now.h"
 #include "fx_names_stub.h"
 #include "fx_playlists.h"
 #include "gameday_card.h"
@@ -511,6 +512,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::PANELS:
       if (op.value >= 1 && op.value <= kMaxCols)
         s.panels = op.value;
@@ -684,7 +686,23 @@ void test_fixture_cases() {
         if (std::string(p[0].as<const char *>()) == key)
           kv.emplace_back(key, p[1].as<const char *>());
     int status = kv.empty() ? 400 : 200;
+    // celebnow the panel won't play now (celeb_now.h) refuses the whole
+    // request with its why. "panel" says what the panel is doing.
+    std::string why;
+    for (const auto &p : kv)
+      if (p.first == "celebnow") {
+        JsonObjectConst panel = c["panel"];
+        CelebNowBlock b = celeb_now_block((CelebLevel) s.celebrate, panel["dark"] | false, panel["live"] | false,
+                                          !(panel["page"] | false));
+        if (b != CelebNowBlock::NONE) {
+          status = 409;
+          why = celeb_now_why(b);
+          kv.clear();
+        }
+        break;
+      }
     SCHECK(status == (c["status"] | 200), "%s: status %d", name, status);
+    SCHECK(why == (c["why"] | ""), "%s: why is \"%s\"", name, why.c_str());
     std::vector<SetOp> ops;
     for (const auto &p : kv) {
       SetOp op;
@@ -894,14 +912,30 @@ void test_parse_set() {
 
 void test_live_leagues() {
   std::vector<uint8_t> none;
-  SCHECK(keys(live_leagues(0, none)) == "nfl", "auto, no favorites is NFL");
+  SCHECK(keys(live_leagues(0, none)) == keys(no_team_leagues()), "auto, no favorites is every league, as with no team");
+  SCHECK(live_every_league(0, 0), "auto with no favorites reads every league");
+  SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
+  SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
+  SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
+  SCHECK(live_every_league(1u << 15, 0), "a mask of unknown leagues reads every league");
+  // live_every_league and live_leagues agree on when the list is every league.
+  for (uint16_t mask : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NBA), (uint16_t) (1u << 15)})
+    for (uint16_t fav : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NHL), (uint16_t) (1u << 15)}) {
+      std::vector<uint8_t> favs;
+      for (uint8_t b = 0; b < 16; b++)
+        if (fav & (1u << b))
+          favs.push_back(b);
+      SCHECK(live_every_league(mask, fav) == live_mask_leagues(mask, favs).empty(),
+             "every league agrees with the list, mask %04x favorites %04x", (unsigned) mask, (unsigned) fav);
+    }
   SCHECK(keys(live_leagues(0, {(uint8_t) League::NHL, (uint8_t) League::NCAA})) == "ncaa,nhl",
          "auto, the favorites' leagues in league order");
-  SCHECK(keys(live_leagues(0, {200})) == "nfl", "auto, an unknown league falls back to NFL");
+  SCHECK(keys(live_leagues(0, {200})) == keys(no_team_leagues()), "auto, an unknown league falls back to every league");
+  SCHECK(live_mask_leagues(0, {200}).empty(), "auto, only an unknown league names none");
   SCHECK(keys(live_leagues(0, {200, (uint8_t) League::EPL})) == "epl", "auto, an unknown league skipped");
   uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
-  SCHECK(keys(live_leagues(1u << 15, none)) == "nfl", "a mask of unknown leagues is NFL");
+  SCHECK(keys(live_leagues(1u << 15, none)) == keys(no_team_leagues()), "a mask of unknown leagues is every league");
 
   SCHECK(live_mask_from_keys("") == 0, "empty keys");
   SCHECK(live_mask_from_keys("xfl,MLB") == 0, "unknown and upper-case keys");
@@ -928,6 +962,8 @@ void test_no_team() {
   SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
          "the no-team default's scan reads every league");
+  SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, live_leagues(0, {}))) == keys(no_team_leagues()),
+         "Live games with nothing picked reads what the no-team default reads");
   const uint8_t favs = (uint8_t) Mode::FAVORITES;
   SCHECK(no_team_default(favs, false), "Favorites with none set");
   SCHECK(!no_team_default(favs, true), "Favorites with one set");
@@ -943,11 +979,16 @@ void test_live_scan_changed() {
   std::vector<uint8_t> none;
   uint16_t ncaa = (uint16_t) (1u << (uint8_t) League::NCAA);
   uint16_t nfl_only = (uint16_t) (1u << nfl);
-  // No favorites, list on auto (NFL), then set to college only: the
-  // living room panel that kept cycling NFL finals.
-  SCHECK(live_scan_changed(live, live_leagues(0, none), live_leagues(ncaa, none)), "auto NFL to college");
-  SCHECK(!live_scan_changed(live, live_leagues(0, none), live_leagues(nfl_only, none)),
+  // No favorites, list on auto (every league), then set to college only.
+  SCHECK(live_scan_changed(live, live_leagues(0, none), live_leagues(ncaa, none)), "auto every league to college");
+  SCHECK(live_scan_changed(live, live_leagues(0, none), live_leagues(nfl_only, none)),
+         "auto every league to an explicit NFL");
+  // An NFL favorite, list on auto (NFL), then set to NFL by hand.
+  SCHECK(!live_scan_changed(live, live_leagues(0, {nfl}), live_leagues(nfl_only, none)),
          "auto NFL to an explicit NFL reads the same league");
+  // A new panel tapped over to Live games reads what it was reading.
+  SCHECK(!live_scan_changed(live, no_team_leagues(), live_leagues(0, none)),
+         "no team picked to Live games with nothing picked");
   SCHECK(!live_scan_changed(live, live_leagues(ncaa, none), live_leagues(ncaa, none)), "same list");
   // On auto a new favorite in another league adds that league.
   SCHECK(live_scan_changed(live, live_leagues(0, {nfl}), live_leagues(0, {nfl, (uint8_t) League::NHL})),
@@ -1479,6 +1520,16 @@ void test_remote() {
          "keepfav names a team");
   SCHECK(!parse_set("keepfav", "eagles", op, kFavMax) && !parse_set("keepfav", "nfl:99999", op, kFavMax),
          "keepfav refuses a team it doesn't know");
+  SCHECK(parse_set("celebnow", "nfl:6", op, kFavMax) && op.kind == SetKind::CELEB_NOW && op.team.league == NFL &&
+             op.team.id == 6,
+         "celebnow names a team");
+  op = SetOp{};
+  SCHECK(parse_set("celebnow", "panel", op, kFavMax) && op.kind == SetKind::CELEB_NOW && op.team.id == 0,
+         "celebnow panel is the panel's own");
+  SCHECK(!parse_set("celebnow", "", op, kFavMax) && !parse_set("celebnow", "cowboys", op, kFavMax) &&
+             !parse_set("celebnow", "nfl:99999", op, kFavMax),
+         "celebnow refuses a team it doesn't know");
+  SCHECK(set_key_once("celebnow"), "celebnow is no setting to back up");
   SCHECK(parse_set("remote1", "league:wnba", op, kFavMax) && op.kind == SetKind::REMOTE && op.text == "league:wnba",
          "remote1 takes a league");
   test_remote_pages();
