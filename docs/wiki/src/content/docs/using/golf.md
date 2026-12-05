@@ -95,14 +95,15 @@ The **Golf page** card on the device page's Customize tab has a switch for each 
 
 - **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
 - **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them.
+- **Hole cam**: the last hole your golfer finished, or the leader's when nobody you follow has finished one, replayed from above: each shot down the fairway, a zoom onto the green for the putts, the ball dropping in, then the result, like **BIRDIE**. On a course the panel has a map of, it's the real hole's shape; anywhere else it's a hole drawn from its par. ESPN sends how many strokes a golfer took on each hole, not where the ball went, so the shots are drawn to fit the real score: the hole, its par and the strokes are real, the path of each shot isn't. A hole shows up once a read has its score, so the replay comes a few minutes after the hole is played, behind the broadcast.
 
-Turn on one scene and it stays on screen. Turn on both and they take turns: the leaderboard for one loop of about 15 seconds (about 23 in the final round), then your golfer for 8. **Your golfer** is skipped while nobody you follow is on the board. At least one scene stays on, and a new panel starts with both.
+Turn on one scene and it stays on screen. Turn on more and they take turns: the leaderboard for one loop of about 15 seconds (about 23 in the final round), your golfer for 8, and the hole cam for one replay of about 20 seconds. **Your golfer** is skipped while nobody you follow is on the board, and the **Hole cam** until a golfer it can show has finished a hole. At least one scene stays on, and a new panel starts with all of them.
 
 A golfer from a country the panel has no flag for gets a grey box. Places moved start in round 2, once there's a round to compare with.
 
 A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway.
 
-**Your golfer** is for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
+**Your golfer** and the **Hole cam** are for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
 
 ### Moments
 
