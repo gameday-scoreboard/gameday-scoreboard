@@ -956,6 +956,8 @@ def apply_set(kv):
             # read_mode(): My team's 0 is Favorites.
             if whole_int(v) and 0 <= int(v) < LIMITS["kModeCount"]:
                 STATE["mode"] = int(v) or 4
+                # mark_setup_done_(): the first mode or team picked ends setup.
+                STATE["setup"] = True
         elif k == "rotate":
             if whole_int(v):
                 STATE["rotate"] = clamp(int(v), "kRotateMinMinutes", "kRotateMaxMinutes")
@@ -980,6 +982,8 @@ def apply_set(kv):
             solo = {r for r, t in zip(before, STATE["favs"]) if r and t.get("btn")}
             STATE["favs"] = [dict(team(*r), **({"btn": True} if r in solo else {})) for r in refs] + [{}] * (4 - len(refs))
             remap_lists(before)
+            if refs:
+                STATE["setup"] = True
         elif k in ("fav1", "fav2", "fav3", "fav4"):
             ref = parse_team_ref(v)
             if ref is None and v not in ("none", ""):
@@ -990,6 +994,8 @@ def apply_set(kv):
                 continue
             STATE["favs"][slot] = team(*ref) if ref else {}
             remap_lists(before)
+            if ref:
+                STATE["setup"] = True
         elif k == "lists":
             # set_lists_(): the playlist being played stays chosen by its name.
             active = STATE["lists"][STATE["list"] - 1]["n"] if STATE["list"] else ""
