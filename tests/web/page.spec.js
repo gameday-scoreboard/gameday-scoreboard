@@ -4589,3 +4589,112 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("A countdown to the next game");
   expect(await sets(request)).toEqual([]);
 });
+
+// Coppell's home teams and Texas's college football schools, from
+// tests/fixtures/home_cases.json (written by hand, the cases the apps run too).
+const homeCases = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "home_cases.json"), "utf8"));
+const COPPELL = homeCases.metros.find((c) => c.city === "Coppell, TX");
+const TEXAS = homeCases.states.find((c) => c.state === "Texas");
+
+test("Where's home offers the city's pro teams in one tap, in-season leagues first, and the state's colleges", async ({ page, request }) => {
+  // December: the NFL, NBA and NHL are playing; MLB, MLS and the WNBA aren't.
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00-06:00"));
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  // The mock's geocoder puts any town at Coppell's point, in Texas.
+  await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+  const pro = page.locator(".wizpro .wizlogo");
+  expect((await pro.evaluateAll((bs) => bs.map((b) => b.dataset.key))).sort()).toEqual(COPPELL.teams.slice().sort());
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6);
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all 6");
+  // Untick one first.
+  await page.locator('.wizpro .wizlogo[data-key="wnba:3"]').click();
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all 5");
+  await page.locator("#wizAddAll").click();
+  await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185" });
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all 1");
+  await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
+
+  // Texas's colleges: the football schools, then More for the rest.
+  const col = page.locator(".wizcol .wizlogo");
+  await expect(page.locator(".wizcol .sub")).toHaveText("College teams in Texas");
+  await expect(page.locator(".wizcol .wizlogo:visible")).toHaveCount(TEXAS.football.length);
+  expect((await page.locator(".wizcol .wizlogo:visible").evaluateAll((bs) => bs.map((b) => Number(b.dataset.key.split(":")[1])))).sort((a, b) => a - b))
+    .toEqual(TEXAS.football.slice().sort((a, b) => a - b));
+  await page.locator("#wizMoreCol").click();
+  expect(await col.count()).toBeGreaterThan(TEXAS.football.length);
+  await page.locator('.wizcol .wizlogo[data-key="ncaa:251"]').click();
+  await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185,ncaa:251" });
+  await expect(page.locator('.wizcol .wizlogo[data-key="ncaa:251"]')).toHaveAttribute("aria-pressed", "true");
+
+  // A starter playlist per league picked: that league's live games, its teams taking over.
+  await page.locator('#wizHome .chip[data-lg="nfl"]').click();
+  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
+  await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Where's home follows What you watch: no college row for pro, college first for college", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.getByRole("radio", { name: "College" }).click();
+  await page.locator("#wizNext").click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizHome > div").first()).toHaveClass("wizcol");
+  // The pro teams' leagues were left out of what they watch: none ticked.
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator("#wizAddAll")).toBeDisabled();
+  // A college tap adds the school's team in a league they kept.
+  await page.locator('.wizcol .wizlogo[data-key="ncaa:251"]').click();
+  await expectSet(request, { favs: "ncaa:251" });
+
+  await page.locator("#wizBack").click();
+  await page.getByRole("radio", { name: "Pro" }).click();
+  await page.locator("#wizNext").click();
+  await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+  await expect(page.locator(".wizcol")).toHaveCount(0);
+});
+
+test("the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
+  // The celebration goes in the page's queue of posts, so a post made after
+  // the payoff has the celebration's (or its absence) in the log before it.
+  const toPayoff = async () => {
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
+    await page.locator("#wizSkip").click();
+    await expect(wizTitle(page)).toHaveText("You're all set");
+  };
+  const thenAPost = async (kind) => {
+    await page.locator("#wizMore").click();
+    await page.getByRole("radio", { name: kind }).click();
+    await expectSet(request, { live: kind === "Pro" ? "nfl,mlb,nba,wnba,nhl,mls,epl" : "ncaa,mcbb,wcbb,wcvb,mchk" });
+  };
+  const celebs = async () => (await sets(request)).filter((q) => "celebnow" in q);
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  await toPayoff();
+  await expectSet(request, { celebnow: "nfl:6" });
+  // Back and on again: once a path.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await thenAPost("Pro");
+  expect(await celebs()).toEqual([{ celebnow: "nfl:6" }]);
+
+  // No favorite: the panel's own celebration.
+  await reset(request, NEW_PANEL);
+  await page.reload();
+  await toPayoff();
+  await expectSet(request, { celebnow: "panel" });
+
+  // Celebrations off: nothing.
+  await reset(request, { ...NEW_PANEL, celebrate: 0 });
+  await page.reload();
+  await toPayoff();
+  await thenAPost("College");
+  expect(await celebs()).toEqual([]);
+});

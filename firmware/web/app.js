@@ -4657,6 +4657,7 @@
       const place = $("#wizPlace");
       place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
         : wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+      renderHome();
     }
     if (scr === "Y2") {
       $("#wizNightSet").hidden = !S.night;
@@ -4685,6 +4686,182 @@
         host.appendChild(row);
       }
     }
+  };
+  // ---- Where's home: the home teams table (firmware/web/home_teams.json,
+  // bundled as HOME with homeMetro and homeColleges by scripts/build_web.py).
+  // The town's place, as the panel's geocoder found it, gives the point and
+  // the state: "Coppell, Texas".
+  const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
+  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
+  // season first, since the favorites' order is their priority.
+  const SEASON = {
+    nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
+    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
+  };
+  const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
+  const homeFound = () => {
+    const wx = S.wx;
+    if (!haveHome() || !S.town || !wx || !wx.place || (!wx.lat && !wx.lon)) return null;
+    const metro = homeMetro(wx.lat, wx.lon);
+    const region = wx.place.split(",").pop().trim();
+    return { metro, colleges: homeColleges(region) || (metro ? homeColleges(metro.region) : null) };
+  };
+  // A college is one school with a team in each college league it plays; a
+  // tap adds one of them: the first in a league What you watch kept, else its
+  // first (football, where it plays football).
+  const collegePick = (c) => {
+    const known = c.teams.filter((k) => teamByKey(k));
+    const kept = liveKeys();
+    return (wiz.kind && known.find((k) => kept.includes(k.split(":")[0]))) || known[0] || "";
+  };
+  const logoBtn = (key, cls) => {
+    const t = teamByKey(key);
+    const b = el("button", "wizlogo" + (cls ? " " + cls : ""));
+    b.dataset.key = key;
+    const img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = logoUrl(t[0], t[1], t[2]);
+    b.append(img, el("span", null, t[2]));
+    b.title = t[3];
+    b.setAttribute("aria-label", t[3]);
+    return b;
+  };
+  const addFavs = (keys) => {
+    const room = favMax() - favKeys.length;
+    const add = keys.filter((k) => !favKeys.includes(k)).slice(0, Math.max(0, room));
+    if (!add.length) return 0;
+    postFavs(favKeys.concat(add));
+    return add.length;
+  };
+  // Starter playlists, one per league among the favorites: that league's live
+  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
+  const starterChips = (host) => {
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+    if (!leagues.length || S.lists === undefined) return;
+    host.appendChild(el("div", "sub", "Start a playlist"));
+    const chips = el("div", "chips");
+    for (const lg of leagues) {
+      const name = LEAGUES[lg].tab;
+      const made = lists().some((l) => l.n === name);
+      const b = el("button", "chip", name);
+      b.dataset.lg = lg;
+      setOn(b, made, "aria-pressed");
+      b.title = "Every live " + liveName(lg) + " game, your " + name + " teams taking over";
+      b.onclick = () => {
+        if (lists().some((l) => l.n === name)) return toast("You have a " + name + " playlist");
+        if (lists().length >= listMax()) return toast("That's the most playlists the panel holds");
+        const f = favSlots.map((k, i) => (k && k.split(":")[0] === lg && !btnKeys.includes(k) ? i : -1)).filter((i) => i >= 0);
+        postLists(lists().concat([{ n: name, f, lg: [lg] }]));
+        setOn(b, true, "aria-pressed");
+        toast("Made a " + name + " playlist");
+      };
+      chips.appendChild(b);
+    }
+    host.appendChild(chips);
+    host.appendChild(el("p", "hint", "Every live game in that league, your teams taking over. Play one from Playing on the Home tab."));
+  };
+  // Drawn again only when what it offers changes, so a tap keeps its focus.
+  const renderHome = () => {
+    const host = $("#wizHome");
+    if (!host) return;
+    const found = homeFound();
+    const sig = JSON.stringify([found && found.metro && found.metro.name, found && found.colleges && found.colleges.code,
+      favKeys, wiz.kind, (S.lists || []).map((l) => l.n)]);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.innerHTML = "";
+    if (!found) return;
+    const parts = [];
+    const metro = found.metro;
+    const pro = metro ? metro.teams.filter((k) => teamByKey(k)) : [];
+    if (pro.length) {
+      const box = el("div", "wizpro");
+      box.appendChild(el("div", "sub", "Home teams, " + metro.name));
+      const row = el("div", "wizlogos");
+      const kept = liveKeys();
+      // Ticked to start, except a team in a league What you watch left out.
+      if (!wiz.homeOff || wiz.homeMetro !== metro.name) {
+        wiz.homeMetro = metro.name;
+        wiz.homeOff = pro.filter((k) => wiz.kind && !kept.includes(k.split(":")[0]));
+      }
+      const add = el("button", "btn primary");
+      add.id = "wizAddAll";
+      const ticked = () => pro.filter((k) => !wiz.homeOff.includes(k) && !favKeys.includes(k));
+      const label = () => {
+        const n = ticked().length;
+        add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
+        add.disabled = !n;
+      };
+      for (const k of pro) {
+        const b = logoBtn(k);
+        const fav = favKeys.includes(k);
+        setOn(b, fav || !wiz.homeOff.includes(k), "aria-pressed");
+        b.disabled = fav;
+        b.onclick = () => {
+          const off = wiz.homeOff.includes(k);
+          wiz.homeOff = off ? wiz.homeOff.filter((x) => x !== k) : wiz.homeOff.concat([k]);
+          setOn(b, off, "aria-pressed");
+          label();
+        };
+        row.appendChild(b);
+      }
+      add.onclick = () => {
+        const keys = ticked();
+        const order = keys.filter(inSeason).concat(keys.filter((k) => !inSeason(k)));
+        const n = addFavs(order);
+        if (n < keys.length) toast("That's the most favorites the panel holds");
+      };
+      label();
+      box.appendChild(row);
+      const acts = el("div", "actions");
+      acts.appendChild(add);
+      box.appendChild(acts);
+      parts.push(box);
+    }
+    const colleges = found.colleges && wiz.kind !== "pro" ? found.colleges.colleges.map(collegePick).filter(Boolean) : [];
+    if (colleges.length) {
+      const box = el("div", "wizcol");
+      box.appendChild(el("div", "sub", "College teams in " + found.colleges.name));
+      const row = el("div", "wizlogos");
+      const football = found.colleges.colleges.filter((c) => c.teams.some((k) => k.startsWith("ncaa:"))).length;
+      const first = football || colleges.length;
+      colleges.forEach((k, i) => {
+        const b = logoBtn(k, i >= first ? "more" : "");
+        b.hidden = i >= first;
+        setOn(b, favKeys.includes(k), "aria-pressed");
+        b.onclick = () => toggleFav(teamByKey(k));
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+      if (first < colleges.length) {
+        const more = el("button", "linkbtn", "More");
+        more.id = "wizMoreCol";
+        more.onclick = () => {
+          for (const b of row.querySelectorAll(".more")) b.hidden = false;
+          more.remove();
+        };
+        box.appendChild(more);
+      }
+      parts.push(box);
+    }
+    // College first for someone who watches college, under the pros otherwise.
+    if (wiz.kind === "college") parts.reverse();
+    for (const p of parts) host.appendChild(p);
+    if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    starterChips(host);
+  };
+  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
+  // score show in its colors, or the panel's own with no favorite. Nothing
+  // when Celebrations is off. The panel refuses one while a game is live or
+  // the screen is dark or on another page (409), and firmware from before
+  // the key doesn't know it (400): either way the walkthrough says nothing.
+  const celebrate = () => {
+    if (S.celebrate === 0) return;
+    // In the settings posts' queue, after the choices made before it.
+    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
   };
   const SCREENS = {
     W: {
@@ -4727,6 +4904,9 @@
         place.id = "wizPlace";
         place.setAttribute("role", "status");
         body.append(l, row, place);
+        const home = el("div", "wizhome");
+        home.id = "wizHome";
+        body.appendChild(home);
         body.appendChild(el("div", "sub", "Your teams"));
         const favs = el("div", "chips");
         favs.id = "wizFavs";
@@ -4845,6 +5025,11 @@
     P: {
       title: "You're all set",
       build: (body) => {
+        // Once a path: Back and Next again don't play it twice.
+        if (wiz.played !== wiz.path) {
+          wiz.played = wiz.path;
+          celebrate();
+        }
         const says = el("p", "wizsays");
         says.id = "wizSays";
         body.appendChild(says);
