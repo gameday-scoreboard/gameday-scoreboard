@@ -147,7 +147,7 @@ inline std::string score_period(const GameSnapshot &g) {
     return (g.sport == Sport::HOCKEY ? "P" : "Q") + std::to_string(p);
   if (p == reg + 1)
     return "OT";
-  if (g.sport == Sport::HOCKEY && !g.nhl.playoffs && p == 5)
+  if (g.sport == Sport::HOCKEY && !hockey_overtimes(g.nhl) && p == 5)
     return "SO";
   if (p > reg)
     return std::to_string(p - reg) + "OT";

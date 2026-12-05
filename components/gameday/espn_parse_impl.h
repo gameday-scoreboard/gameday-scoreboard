@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include "badge.h"
 #include "message.h"
@@ -165,13 +167,20 @@ inline void fill_upcoming_filter(JsonDocument &f) {
 // finals keeps what a finished game's card needs as well (the finals
 // rotation, recap.h), pending what a game later today's card needs; without
 // them the scan stays as lean as it was.
-inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending = false) {
+// tourney: a tournament row playing (tourney.h) also keeps what says which
+// games count and what each is called, a few dozen bytes a game.
+inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending = false, bool tourney = false) {
   JsonObject ev = f["events"].add<JsonObject>();
+  if (tourney) {
+    ev["season"]["type"] = true;
+  }
   ev["id"] = true;
   ev["date"] = true;
   ev["status"]["type"]["state"] = true;
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  if (tourney)
+    comp["notes"].add<JsonObject>()["headline"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
   c["homeAway"] = true;
@@ -806,12 +815,19 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // set: the caller knows which league it asked for. With watch (team ids) and
 // watch_kickoff, also reports the earliest kickoff not started yet of a game
 // one of those teams plays, 0 when there is none (Favorites take over).
+// With tourney (a tournament row, tourney.h), only that tournament's games
+// count (tourney_keeps): a game outside it is no live game, final, game to
+// come or next kickoff, unless a watched team plays in it, which is still a
+// live game and a kickoff to watch. Finals and games to come carry their
+// round, and title_final gets the latest kickoff of a title game that is
+// final (tourney_title), left as it was when there is none.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
-                      const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr) {
+                      const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
+                      uint8_t tourney = 0, int64_t *title_final = nullptr) {
   JsonDocument filter(detail::json_allocator());
-  detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr);
+  detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
@@ -826,6 +842,31 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     std::string state = detail::str_or_empty(ev["status"]["type"]["state"]);
     bool tbd = detail::time_tbd(ev["competitions"][0]);
+    bool counts = true;
+    char round[kTourneyRoundMax + 1] = "";
+    if (tourney != 0) {
+      std::string head = detail::str_or_empty(ev["competitions"][0]["notes"][0]["headline"]);
+      counts = tourney_keeps(tourney, ev["season"]["type"] | 0, head);
+      if (counts) {
+        snprintf(round, sizeof(round), "%s", tourney_round(head).c_str());
+        if (title_final != nullptr && state == "post" && (ev["status"]["type"]["completed"] | false) &&
+            tourney_title(tourney, head)) {
+          int64_t k = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+          if (k > *title_final)
+            *title_final = k;
+        }
+      }
+    }
+    // A watched team plays in it: a game outside the tournament still counts
+    // as live, and its kickoff as one to watch.
+    bool watched = false;
+    if (!counts && watch != nullptr)
+      for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
+        uint32_t id = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
+        watched = watched || (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end());
+      }
+    if (!counts && !watched)
+      continue;
     uint32_t away = 0;
     if (finals != nullptr || pending != nullptr)
       for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>())
@@ -833,7 +874,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
           away = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
     if (state == "pre" && !tbd) {
       int64_t k = parse_iso8601_z(detail::str_or_empty(ev["date"]));
-      if (k > 0 && next_kickoff != nullptr && (*next_kickoff == 0 || k < *next_kickoff))
+      if (k > 0 && counts && next_kickoff != nullptr && (*next_kickoff == 0 || k < *next_kickoff))
         *next_kickoff = k;
       if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (*watch_kickoff == 0 || k < *watch_kickoff))
         for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
@@ -844,8 +885,9 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
           }
         }
       GameSnapshot g;
-      if (k > 0 && pending != nullptr && away != 0 && detail::snapshot_from_event(ev, away, g)) {
+      if (k > 0 && counts && pending != nullptr && away != 0 && detail::snapshot_from_event(ev, away, g)) {
         Pending p;
+        memcpy(p.round, round, sizeof(p.round));
         p.rank = detail::best_rank(ev["competitions"][0]);
         p.kickoff_epoch = k;
         p.event_id = std::move(g.event_id);
@@ -872,8 +914,9 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
     }
     if (state == "post" && finals != nullptr && (ev["status"]["type"]["completed"] | false)) {
       GameSnapshot g;
-      if (away != 0 && detail::snapshot_from_event(ev, away, g)) {
+      if (counts && away != 0 && detail::snapshot_from_event(ev, away, g)) {
         Final fin;
+        memcpy(fin.round, round, sizeof(fin.round));
         fin.rank = detail::best_rank(ev["competitions"][0]);
         fin.kickoff_epoch = g.kickoff_epoch;
         fin.detail = g.short_detail;
