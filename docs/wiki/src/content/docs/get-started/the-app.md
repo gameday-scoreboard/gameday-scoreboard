@@ -165,7 +165,7 @@ On iPhone and Android, **Celebrations** under **Display** has a **Big plays** sw
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Celebrations** under **Display** has a **Try it** row, as on the device page: **Play** shows a score celebration on the panel right away, for your first favorite, or **GAME DAY!** in gold with no favorite (see [Celebrations](/using/device-page/#celebrations)). When the panel can't play one now, the app shows the panel's reason, like a game being live on the board. A panel on older firmware asks for an update first.
+On iPhone, **Celebrations** under **Display** has a **Try it** row, as on the device page: **Play** shows a score celebration on the panel right away, for your first favorite, or **GAME DAY!** in gold with no favorite (see [Celebrations](/using/device-page/#celebrations)). When the panel can't play one now, the app shows the panel's reason, like a game being live on the board. On older firmware, the app asks you to update the panel first.
 :::
 
 On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). Its **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
