@@ -39,9 +39,9 @@ While the panel joins, it shows **JOINING** and the name of the network the app 
 The Android app has setup too. After a first setup, once the panel answers, it opens over the app. Once the panel runs firmware with setup on its device page, it offers the same two ways through, with the same screens and words:
 
 - **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
-- **Make it yours**: what you watch, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+- **Make it yours**: **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
 
-Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
+Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel (none when **Celebrations** is off or a game is on the panel), says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
 On **Where's home?** the app also has **Use my location**. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. If you say no, or the phone can't tell where it is, type your city or town and tap **Find** instead. The panel gets only the town's name, and the app doesn't keep your location after setup.
 
