@@ -294,6 +294,7 @@ def main():
     ]
     OUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"wrote {OUT}")
+    print("next: scripts/build_home_teams.py (--fetch when a college was added), then scripts/build_web.py")
 
 
 if __name__ == "__main__":
