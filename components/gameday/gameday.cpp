@@ -2813,16 +2813,19 @@ void GamedayComponent::loop() {
   // live. They also wait while the next ESPN read is near, so even a read
   // that runs to its timeout is done before ESPN's turn (wx_gap_).
   // A town typed on the device page is looked up on a picked page too, and
-  // the Weather page has its forecast read whatever has it up.
+  // the Weather page has its forecast read whatever has it up. The town's
+  // lookup alone doesn't wait for the gap (wx_read_may_start): during a live
+  // game none comes, and setup needs the place.
   if ((!paused || this->wx_lookup_due_ || this->wxp_on_) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
-    if (this->wx_due_()) {
+    const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
+    const bool wx = this->wx_due_();
+    if (wx && ::espn::wx_read_may_start(gap, side_wait, this->wx_lookup_due_)) {
       this->start_wx_job_();
       return;
     }
     // The next game's kickoff forecast, when ESPN's event has none.
-    uint8_t kick = paused ? 0 : this->kick_due_();
+    uint8_t kick = paused || !gap ? 0 : this->kick_due_();
     if (kick != 0) {
       this->start_kick_job_(kick);
       return;
