@@ -133,6 +133,10 @@ On Android, **Setup** has **Walk through the settings again** too. It opens the 
 :::
 
 :::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with setup on its device page, **Walk through the settings again** opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. See [Set up your panel](/get-started/setup/).
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 :::
 
