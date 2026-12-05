@@ -98,10 +98,10 @@
     {"name": "live list", "set": [["live", "mlb,nhl"]], "expect": {"live": ["mlb", "nhl"], "live_auto": false}},
     {"name": "live list comes back in league order", "set": [["live", "nhl,epl,mlb"]], "expect": {"live": ["mlb", "epl", "nhl"], "live_auto": false}},
     {"name": "live list skips unknown keys", "set": [["live", "nhl,xfl"]], "expect": {"live": ["nhl"], "live_auto": false}},
-    {"name": "empty live puts auto back", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", ""]], "expect": {"live": ["nfl"], "live_auto": true}},
-    {"name": "live of only unknown keys is auto", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", "MLB"]], "expect": {"live": ["nfl"], "live_auto": true}},
+    {"name": "empty live puts auto back", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", ""]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
+    {"name": "live of only unknown keys is auto", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", "MLB"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
 
-    {"name": "auto with no favorites is NFL", "set": [["live", ""]], "expect": {"live": ["nfl"], "live_auto": true}},
+    {"name": "auto with no favorites is every league", "set": [["live", ""]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": true}},
     {"name": "auto adds favorites in other leagues", "start": {"favs": ["mlb:15", "nhl:25", "epl:359", ""]}, "set": [["live", ""]],
      "expect": {"live": ["mlb", "epl", "nhl"], "live_auto": true}},
     {"name": "auto counts favorites past the fourth", "start": {"favs": ["nfl:1", "", "", "", "mcbb:2000"]}, "set": [["live", ""]], "expect": {"live": ["nfl", "mcbb"], "live_auto": true}},
@@ -109,10 +109,10 @@
     {"name": "an explicit list ignores the favorites", "start": {"favs": ["mlb:15", "", "", ""]}, "set": [["live", "nhl"]], "expect": {"live": ["nhl"], "live_auto": false}},
 
     {"name": "no favorite keeps every league over a saved list", "start": {"mode": 4, "live": ["mlb"], "live_auto": false}, "set": [["rotate", "5"]],
-     "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"], "live_auto": false}},
-    {"name": "Favorites with none set reports every league", "start": {"mode": 4}, "set": [["rotate", "5"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb"]}},
+     "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"], "live_auto": false}},
+    {"name": "Favorites with none set reports every league", "start": {"mode": 4}, "set": [["rotate", "5"]], "expect": {"live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"]}},
     {"name": "a favorite in Favorites ends the no-team set", "start": {"mode": 4}, "set": [["fav1", "nhl:25"]], "expect": {"live": ["nhl"]}},
-    {"name": "Live games ends the no-team set", "start": {"mode": 4}, "set": [["mode", "5"]], "expect": {"mode": 5, "live": ["nfl"]}},
+    {"name": "Live games ends the no-team set", "start": {"mode": 4}, "set": [["mode", "5"]], "expect": {"mode": 5, "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"]}},
 
     {"name": "two panels", "set": [["panels", "2"]], "expect": {"panels": 2}},
     {"name": "zero panels is refused", "start": {"panels": 2}, "set": [["panels", "0"]], "expect": {"panels": 2}},
@@ -363,6 +363,15 @@
     {"name": "flights key set is never echoed", "set": [["flkey", "0123456789abcdef"]], "expect": {"flkey_set": true, "flkey": null}},
     {"name": "flights key cleared", "start": {"flkey": "0123456789abcdef"}, "set": [["flkey", ""]], "expect": {"flkey_set": false}},
     {"name": "flights key with a space is refused", "start": {"flkey": "abc"}, "set": [["flkey", "a b"]], "expect": {"flkey_set": true}},
-    {"name": "flights key past 63 bytes is refused", "set": [["flkey", "0123456789012345678901234567890123456789012345678901234567890123"]], "expect": {"flkey_set": false}}
+    {"name": "flights key past 63 bytes is refused", "set": [["flkey", "0123456789012345678901234567890123456789012345678901234567890123"]], "expect": {"flkey_set": false}},
+    {"name": "celebnow plays a team's celebration and sets nothing", "set": [["celebnow", "nfl:6"]], "expect": {"celebrate": 2, "favs": ["", "", "", ""]}},
+    {"name": "celebnow panel plays the panel's own", "set": [["celebnow", "panel"]], "expect": {"celebrate": 2}},
+    {"name": "celebnow on Subtle still plays", "start": {"celebrate": 1}, "set": [["celebnow", "nfl:6"]], "expect": {"celebrate": 1}},
+    {"name": "celebnow with Celebrations off is refused, and so is the rest", "start": {"celebrate": 0}, "set": [["celebnow", "nfl:6"], ["opp", "0"]], "status": 409, "why": "off", "expect": {"opp": true}},
+    {"name": "celebnow on a dark screen is refused", "panel": {"dark": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "dark", "expect": {}},
+    {"name": "celebnow during a live game is refused", "panel": {"live": true}, "set": [["celebnow", "panel"], ["down", "0"]], "status": 409, "why": "live", "expect": {"down": true}},
+    {"name": "celebnow on another page is refused", "panel": {"page": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "page", "expect": {}},
+    {"name": "celebnow off is said before a dark screen", "start": {"celebrate": 0}, "panel": {"dark": true, "live": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "off", "expect": {}},
+    {"name": "celebnow with a team it doesn't know plays nothing, the rest applies", "set": [["celebnow", "cowboys"], ["opp", "0"]], "expect": {"opp": false}}
   ]
 }

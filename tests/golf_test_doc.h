@@ -13,16 +13,20 @@
 
 namespace golf_test {
 
-// Calls fn(const GolfCompetitor &) for each golfer with an id, in every event
-// and competition of `json`, in order, until fn returns false. False when
-// the document doesn't parse.
-template<typename F> bool each_golfer(const char *json, size_t len, F fn) {
+// Calls fn(const GolfCompetitor &) for each golfer with an id, in order,
+// until fn returns false: in every event of `json`, or only in events[event]
+// when `event` is 0 or more (a GolfField takes one event). False when the
+// document doesn't parse.
+template<typename F> bool each_golfer(const char *json, size_t len, F fn, int event = -1) {
   if (json == nullptr) return false;
   JsonDocument whole;
   if (deserializeJson(whole, json, len, DeserializationOption::NestingLimit(20))) return false;
   JsonDocument filter;
   espn::golf::fill_golf_competitor_filter(filter.to<JsonObject>());
+  int index = -1;
   for (JsonObjectConst ev : whole["events"].as<JsonArrayConst>()) {
+    index++;
+    if (event >= 0 && index != event) continue;
     for (JsonObjectConst comp : ev["competitions"].as<JsonArrayConst>()) {
       for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
         // As the panel gets it: this golfer's text alone, through the filter.

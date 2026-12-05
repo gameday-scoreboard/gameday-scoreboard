@@ -3,7 +3,7 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
+the NHL, men's college hockey, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
 settings page. CONTRIBUTING.md has the same ground for people; this file
 is the short version.
 
@@ -48,7 +48,7 @@ is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.1, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday.yaml` (and the scoreboard75 file) to check a change;
   `esphome config` misses C++ errors.
@@ -203,7 +203,15 @@ over is its own PR, never a side effect of another change.
 - An accepted request isn't proof the panel did it. Read the state back or
   look at the screen. If a write may not have landed, check before sending
   it again.
-- A PR says what wasn't tested: a board, a layout, a league, hardware.
+- A test passes or fails the same on a busy machine as on an idle one: no
+  check on how long something took, and no fixed sleep. Count the work
+  done, or use a clock the test sets. A test that failed and then passed
+  on a rerun is a bug in the test: fix it or open an issue, and say which
+  in the PR. A rerun until it passes isn't a pass.
+- A PR says what wasn't tested, on a `Not tested:` line in its
+  description: a board, a layout, a league, hardware. CI's "Says what
+  wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
+  changes `firmware/`, `components/` or `tests/` without one.
 
 ## Shared data and workarounds
 
@@ -221,6 +229,21 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- One PR, one change, small enough to read in a sitting: aim for under
+  400 changed lines, not counting generated files and recorded fixtures.
+  A bigger feature goes in as a series of PRs that each build and pass
+  alone. A PR over that size says in its description why it couldn't be
+  split.
+- Code lands with the first thing that uses it. A parser, a helper, a
+  setting or an API field goes in the PR with the page or feature that
+  calls it. In a series it may go first only while the PR that calls it
+  is open, and its description links that PR. Code nothing calls can't be
+  run on a panel, and nobody can tell yet whether it has the right shape.
+- A PR description keeps the template's headings. Its first paragraph
+  says what an owner or builder will see change, in plain words, and
+  makes sense read alone; file and function names come after it. It
+  describes the diff as it is now, not what was tried and dropped along
+  the way.
 - A PR description says what changed, how it was tested, and who the change
   builds on: credit the data sources and projects it uses, with links. No links to
   private repos or trackers, no ticket numbers from them, and no AI

@@ -9,7 +9,10 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/set      only the keys in SET_KEYS, from a form body or the URL's query
                          (the body first, as ESPHome reads them); 400 when none match.
                          A URL past 512 bytes answers 414 and a body past 1024 bytes
-                         400, as the panel's server does
+                         400, as the panel's server does. With celebnow, 409 with
+                         "error" and "why" when the panel wouldn't play it now
+                         (celeb_now_block: Celebrations off, the light off or the
+                         night's screen-off, game "s" IN, Select Page not Scoreboard)
   POST /gameday/action   400 without do=, 404 for a name the firmware does not know;
                          say keeps its cleaned text in "say" for tests to read (the
                          panel has no such key); night_skip turns a "dim" or "off"
@@ -101,6 +104,11 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
+# celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
+CELEB_NOW_WORDS = {why.lower(): words for why, words in re.findall(
+    r'case CelebNowBlock::(\w+):\s*return "([^"]*)";',
+    re.search(r"celeb_now_words\(.*?\n\}", (REPO / "components/gameday/celeb_now.h").read_text(encoding="utf-8"),
+              re.S).group(0))}
 MESSAGE_H = (REPO / "components/gameday/message.h").read_text(encoding="utf-8")
 LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|size_t) (k\w+) = (\d+);",
                                              SET_H + MESSAGE_H +
@@ -169,10 +177,14 @@ def team(lg, tid):
 
 
 INITIAL = {
-    "name": "gameday-2f6a70", "version": "v1.5.4", "setup": True, "panels": 2,
+    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2,
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
+    # Tournament rows (tourney.h): the ones offered now, {"k", "n"}, and the one
+    # playing. The panel offers each inside its dates; here a test offers them
+    # with a tourneys override, and none are offered by default.
+    "tourneys": [], "tourney": "",
     # The WizMote's buttons (set_request.h RemoteTarget), each on its own favorite until set.
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
@@ -205,7 +217,7 @@ INITIAL = {
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
     "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
-    "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "fails": 0, "scene": "",
+    "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
            "drivers": []},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
@@ -495,9 +507,10 @@ def counts(t):
 
 
 def live_auto_leagues():
-    """live_leagues() with a mask of 0: the favorites' leagues, NFL with none."""
+    """live_leagues() with a mask of 0: the favorites' leagues, every league
+    with none (as no_team_leagues())."""
     used = {t["l"] for t in STATE["favs"] if counts(t)}
-    return [lg for lg in LEAGUES if lg in used] or ["nfl"]
+    return [lg for lg in LEAGUES if lg in used] or list(LEAGUES)
 
 
 def no_team_default():
@@ -512,6 +525,11 @@ def sport_rows():
     return rows if len(rows) >= 2 else []
 
 
+def tourney_keys():
+    """The tournament rows offered now (tourney.h tourney_window()), by key."""
+    return [t["k"] for t in STATE.get("tourneys") or []]
+
+
 def state_doc():
     """rebuild_state_() works the leagues out each time: every league with no
     favorite picked (no_team_leagues()), else the auto leagues from the favorites.
@@ -520,6 +538,9 @@ def state_doc():
         STATE["sports"] = sport_rows()
         if STATE["sport"] not in STATE["sports"]:
             STATE["sport"] = ""
+    # A tournament row no longer offered stops.
+    if STATE.get("tourney") and STATE["tourney"] not in tourney_keys():
+        STATE["tourney"] = ""
     if no_team_default():
         STATE["live"] = list(LEAGUES)
     elif STATE.get("live_auto"):
@@ -984,13 +1005,13 @@ def apply_set(kv):
             STATE["list"] = next((i + 1 for i, pl in enumerate(STATE["lists"]) if active and pl["n"] == active), 0)
             if 0 <= keep_list <= len(STATE["lists"]):
                 STATE["list"] = keep_list
-                STATE["sport"] = ""
+                STATE["sport"] = STATE["tourney"] = ""
         elif k == "list":
             # set_active_list_() plays it in Favorite teams; with lists= set_lists_() took it,
             # and with a sport row picked set_sport_row_() does.
             if not with_lists and not sport_pick and v[:1].isdigit() and atoi(v) <= len(STATE["lists"]):
                 STATE["list"] = atoi(v)
-                STATE["sport"] = ""
+                STATE["sport"] = STATE["tourney"] = ""
                 STATE["mode"] = 4
         elif k == "fxlists":
             # set_fx_lists_() and fx_after_edit(): the one playing keeps playing and
@@ -1039,6 +1060,16 @@ def apply_set(kv):
                 STATE["list"] = 0
                 STATE["sport"] = "" if v == "none" else v
                 STATE["mode"] = 4
+                if v != "none":
+                    STATE["tourney"] = ""
+        elif k == "tourney":
+            # A tournament row offered now plays in Favorite teams in place of
+            # the sport row or playlist; none stops the one playing. One not
+            # offered now is refused.
+            if v == "none":
+                STATE["tourney"] = ""
+            elif v in tourney_keys():
+                STATE["tourney"], STATE["list"], STATE["sport"], STATE["mode"] = v, 0, "", 4
         elif k in ("today", "jump", "banner", "favtake"):
             STATE[k] = v == "1"
         elif k == "live":
@@ -1176,6 +1207,10 @@ def apply_set(kv):
         elif k == "celebrate":
             if v in ("0", "1", "2"):
                 STATE["celebrate"] = int(v)
+        elif k == "celebnow":
+            # celebrate_now_(): a show on the panel, nothing in the state.
+            # The request was refused already when it wouldn't play.
+            pass
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours
@@ -1183,6 +1218,22 @@ def apply_set(kv):
 
 def entity(name):
     return next(e for e in ENTITIES if e["name"] == name)
+
+
+def celeb_now_block():
+    """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
+    a celebration now, "" when it will. Off, a dark screen (the light off or
+    the night's screen-off), a live game on the board, another page up."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    if STATE.get("celebrate") == 0:
+        return "off"
+    if light["state"] != "ON" or STATE.get("night_now") == "off":
+        return "dark"
+    if (STATE.get("game") or {}).get("s") == "IN":
+        return "live"
+    if entity("Select Page")["value"] != "Scoreboard":
+        return "page"
+    return ""
 
 
 def team_text(t):
@@ -1313,7 +1364,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1519,7 +1570,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
@@ -1581,13 +1632,25 @@ def selftest():
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
         reset_state(start)
         kv = [(k, v) for key in SET_KEYS for k, v in case["set"] if k == key]
-        status = 200 if kv else 400
-        if kv:
+        status, why = 200 if kv else 400, ""
+        light = next(e for e in ENTITIES if e["domain"] == "light")
+        if any(k == "celebnow" for k, _ in kv):
+            # What the panel is doing ("panel" in the case): a dark screen, a
+            # live game on the board, another page up. None unless it says.
+            panel = case.get("panel", {})
+            light["state"] = "OFF" if panel.get("dark") else "ON"
+            STATE["game"] = {"s": "IN" if panel.get("live") else "PRE"}
+            entity("Select Page")["value"] = "Clock" if panel.get("page") else "Scoreboard"
+            why = celeb_now_block()
+            status = 409 if why else 200
+        if status == 200 and kv:
             apply_set(kv)
+        light["state"] = "ON"
+        entity("Select Page")["value"] = "Scoreboard"
         got = state_doc()
-        if status != case.get("status", 200):
+        if status != case.get("status", 200) or why != case.get("why", ""):
             bad += 1
-            print(f"FAIL {case['name']}: status {status}")
+            print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
             have = compact(key, got.get(key))
             if json.dumps(have) != json.dumps(want):
@@ -1965,6 +2028,10 @@ class Handler(BaseHTTPRequestHandler):
             kv = [(k, q[k]) for k in SET_KEYS if k in q]
             if not kv:
                 return self._json(400, {"error": "nothing to set"})
+            # handle_set_: celebnow the panel won't play now refuses the whole request.
+            why = celeb_now_block() if "celebnow" in q else ""
+            if why:
+                return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/action":

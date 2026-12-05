@@ -194,28 +194,50 @@ struct GolfPlace {
 // Every golfer's total after each round, for places after each round (the
 // climb chart): add each golfer as the scoreboard read hands them over, then
 // ask for the drawn golfers' places. During a round, the place after it
-// counts only the golfers who have finished it (total_after). 2 bytes a round a golfer, no ids, so
-// the whole field is 1,282 B; kFieldMax covers The Open's 156.
+// counts only the golfers who have finished it (total_after). One GolfField
+// is one tournament: a tour's scoreboard can list two at once (the DP World
+// Tour's Australian Open and Nedbank Golf Challenge, 12/3), so add only the
+// golfers of the event being drawn, and clear() per event. 2 bytes a round a
+// golfer, no ids, so the whole field is 1,412 B; kFieldMax (176) covers The
+// Open's 156 and the Alfred Dunhill Links' 168.
 class GolfField {
  public:
-  static constexpr uint16_t kFieldMax = 160;
+  static constexpr uint16_t kFieldMax = 176;
 
-  void clear() { this->n_ = 0; }
+  // Starts a new field: call before each read's first golfer.
+  void clear() {
+    this->n_ = 0;
+    this->complete_ = false;
+    this->overflow_ = false;
+  }
   uint16_t size() const { return this->n_; }
+  // True once finish() has been called on a field that took every golfer.
+  bool complete() const { return this->complete_; }
 
-  // False when the field is full; that golfer is not counted.
+  // False when the field is full; that golfer is not counted, and the field
+  // can't be complete until the next clear().
   bool add(const GolfCompetitor &g) {
-    if (this->n_ >= kFieldMax) return false;
+    if (this->n_ >= kFieldMax) {
+      this->overflow_ = true;
+      this->complete_ = false;
+      return false;
+    }
     for (int r = 0; r < kRounds; r++) this->totals_[this->n_][r] = total_after(g, r + 1);
     this->n_++;
+    this->complete_ = false;  // a golfer after finish(): not one whole read
     return true;
   }
 
+  // Call when the read has handed over every golfer. A read that broke off
+  // never calls it, so a part of the field gives no places.
+  void finish() { this->complete_ = !this->overflow_; }
+
   // Place after `round` of `g`, one of the golfers added: 1 + the golfers
   // ahead of them, among the golfers with a total then; tied when another
-  // golfer has the same total.
+  // golfer has the same total. No place (0) until the field is complete.
   GolfPlace place_after(const GolfCompetitor &g, int round) const {
     GolfPlace out;
+    if (!this->complete_) return out;
     int16_t mine = total_after(g, round);
     if (mine == kNoTotal) return out;
     uint16_t ahead = 0, same = 0;
@@ -233,6 +255,8 @@ class GolfField {
  private:
   std::array<std::array<int16_t, kRounds>, kFieldMax> totals_{};
   uint16_t n_ = 0;
+  bool complete_ = false;
+  bool overflow_ = false;
 };
 
 }  // namespace golf

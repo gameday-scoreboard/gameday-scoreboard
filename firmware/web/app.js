@@ -49,11 +49,12 @@
     wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
+    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "" },
   };
   const lgInfo = (lg) => LEAGUES[lg] || LEAGUES.nfl;
   // The league's name in "All NFL live games": its short name, or the long one
   // where the short one is an abbreviation owners don't use.
-  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", epl: "Premier League" }[lg] || lgInfo(lg).name);
+  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", mchk: "men's college hockey", epl: "Premier League" }[lg] || lgInfo(lg).name);
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
@@ -290,6 +291,7 @@
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
             <div class="ctl"><label>Big plays<small>On Full, a dunk or an alley-oop gets its own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
       </div>
@@ -581,6 +583,8 @@
     </section>
     </main>
 
+    <p class="ideas" id="ideasLink" hidden><a href="#" id="ideasOpen">Help shape Game Day: suggest an idea</a></p>
+
     <p class="foot">
       <span id="ver"></span><span>·</span>
       <a href="https://github.com/gameday-scoreboard/gameday-scoreboard" target="_blank" rel="noopener">gameday-scoreboard</a>
@@ -599,6 +603,23 @@
       </div>
       <div class="favcount" id="favCount" role="status" hidden></div>
       <div class="tiles" id="tiles" role="tabpanel"></div>
+    </div>
+  </div>
+  <div class="modal" id="ideasModal" role="dialog" aria-modal="true" aria-labelledby="ideasTitle">
+    <div class="sheet ideas-sheet">
+      <h2 id="ideasTitle">Help shape Game Day</h2>
+      <p class="hint">Suggest an idea or a change</p>
+      <form id="ideasForm" novalidate>
+        <label class="ifield"><span>Your idea</span><textarea class="field" id="ideaText" maxlength="2000" rows="4"></textarea></label>
+        <label class="ifield" id="ideaAboutRow" hidden><span>About <small>(optional)</small></span><select class="field" id="ideaAbout"><option value="">Choose one</option></select></label>
+        <label class="ifield"><span>Email <small>(optional)</small></span><input class="field" type="email" id="ideaEmail" autocomplete="email"><small>So we can ask you about it, and tell you if it happens.</small></label>
+        <label class="icheck"><input type="checkbox" id="ideaInvite"> Invite me to try ideas before they ship</label>
+        <label class="icheck"><input type="checkbox" id="ideaDetails" checked> Include my panel details</label>
+        <p class="hint ideadetails" id="ideaDetailsList"></p>
+        <p class="ideamsg" id="ideaMsg" role="status"></p>
+        <div class="actions"><button type="button" class="btn" id="ideaCancel">Close</button><button type="submit" class="btn primary" id="ideaSend">Send</button></div>
+      </form>
+      <p class="hint">Or try what's coming next in the <a href="https://lab.gameday-scoreboard.com" target="_blank" rel="noopener">Beta Lab</a>.</p>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>`;
@@ -744,6 +765,7 @@
     fxlists: (v) => fxFromText(v),
     fxlist: Number,
     sport: (v) => (v === "none" ? "" : v),
+    tourney: (v) => (v === "none" ? "" : v),
     remote1: String, remote2: String, remote3: String, remote4: String,
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
@@ -859,6 +881,12 @@
       const [url, opts] = setRequest(params);
       const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
       if (r.ok) return true;
+      // The panel said no and why (celebnow): its words, and no second try.
+      if (r.status === 409) {
+        const j = await r.json().catch(() => ({}));
+        toast(j.error || "The panel can't do that now.");
+        return false;
+      }
       why = "HTTP " + r.status;
     } catch (e) {
       why = e.name === "AbortError" ? "no answer" : e.message || "network";
@@ -877,11 +905,14 @@
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
-  const setGD = (params) => {
+  // also: settings the panel changes by itself for this post, held the same
+  // way but not posted.
+  const setGD = (params, also) => {
     const mine = {};
-    for (const k of Object.keys(params)) {
+    const hold = Object.assign({}, also, params);
+    for (const k of Object.keys(hold)) {
       if (!stateForm[k]) continue;
-      mine[k] = held[k] = { v: stateForm[k](String(params[k])), ack: 0 };
+      mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
@@ -1120,6 +1151,11 @@
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
+  $("#celebTry").onclick = () => {
+    const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
+    setGD({ celebnow: first ? refKey(first) : "panel" });
+  };
   const collideSelect = $("#collide");
   const favRotate = $("#favrotate");
   const showFavRotate = () => {
@@ -1150,6 +1186,10 @@
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  // Automatic with no favorites is every league (live_leagues), so the first
+  // tap picks that one league instead of turning it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
@@ -1168,7 +1208,8 @@
             : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? "Leagues follow your favorites. Tap one to choose by hand." : "");
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+      : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#liveChips").classList.toggle("auto", auto);
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
@@ -1192,7 +1233,7 @@
       // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
-        const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
@@ -1233,8 +1274,12 @@
       const heldV = S.held && !S.live_only && S.remote && S.remote[S.held - 1] ? S.remote[S.held - 1].v : "";
       const held = heldV.startsWith("team:") ? teamByKey(heldV.slice(5)) : null;
       const sportList = !held && playing && (playing.lg || []).length ? playing : null;
+      const tourney = !held && playingTourney();
       $("#favName").textContent = held && !S.locked
         ? "Showing the " + held[3] + " from remote button " + S.held + ", until you pick a mode, a playlist or another button"
+        : tourney
+        ? "Playing " + tourney.n + (tourneyWhat[tourney.k] ? ": " + tourneyWhat[tourney.k] : "") +
+          (set ? ", and your teams while they play" : "")
         : sportList
         ? "Playing your " + sportList.n + " playlist: live " + andJoin(sportList.lg.map(liveName)) + " games" +
           (sportList.f.length ? ", and its teams while they play" : "") + (S.sched && S.sched === S.list ? ", on its schedule" : "")
@@ -1600,6 +1645,8 @@
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
     if (!f.gp) return "Loading the race weekend";
     if (!f.session) return f.gp + ": between sessions";
+    // A session that is over keeps its result up: read every 5 minutes, not every 10 s
+    if (f.over) return f.gp + ", " + f.session.toLowerCase() + " over" + (f.lap ? " after lap " + f.lap : "") + ", result read " + f.read_s + " s ago";
     if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
     return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
   };
@@ -1757,6 +1804,12 @@
   // (state sports, in its order) and never edited here. sport is the one playing.
   const sportRows = () => (S && S.sports) || [];
   const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sport : "");
+  // Tournament rows: the ones the panel offers now, each inside its own dates
+  // (state tourneys, {k, n}, none most of the year); tourney is the one playing.
+  const tourneyRows = () => (S && S.tourneys) || [];
+  const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
+  // What each one plays, for the bar (tourney.h kTourneys what).
+  const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
   const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
   // A playlist's options (playlists.h ListOpt) ride in its lists= text as @
   // tokens among its teams: @d:06 the schedule's days (0 Sunday), @t:11:00-23:00
@@ -2214,32 +2267,51 @@
   $("#fxPick").onchange = () => setGD({ fxlist: Number($("#fxPick").value) });
 
   const listPick = $("#favList");
-  // All favorites, the sport rows, then the owner's playlists, as the panel's
-  // Home Assistant select lists them. A sport row's value is "s:" + its sport.
+  // All favorites, the sport rows, the tournament rows offered now in a group
+  // of their own, then the owner's playlists, as the panel's Home Assistant
+  // select lists them. A sport row's value is "s:" + its sport, a tournament
+  // row's "t:" + its key.
   const renderListPick = () => {
     const ls = lists();
     const sp = sportRows();
-    $("#favListRow").hidden = !ls.length && !sp.length;
+    const tr = tourneyRows();
+    $("#favListRow").hidden = !ls.length && !sp.length && !tr.length;
     if (document.activeElement === listPick) return;
-    const opts = [["0", "All favorites"]].concat(sp.map((k) => ["s:" + k, "All " + k]), ls.map((l, i) => [String(i + 1), l.n]));
-    if (opts.map((o) => o.join("=")).join("\n") !== Array.from(listPick.options).map((o) => o.value + "=" + o.text).join("\n")) {
+    const opts = [["0", "All favorites", ""]].concat(sp.map((k) => ["s:" + k, "All " + k, ""]),
+      tr.map((t) => ["t:" + t.k, t.n, "Tournaments"]), ls.map((l, i) => [String(i + 1), l.n, ""]));
+    const groupOf = (o) => (o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : "");
+    if (opts.map((o) => o.join("=")).join("\n") !== Array.from(listPick.options).map((o) => o.value + "=" + o.text + "=" + groupOf(o)).join("\n")) {
       listPick.innerHTML = "";
-      opts.forEach(([v, t]) => {
+      let group = null;
+      opts.forEach(([v, t, g]) => {
+        if (!g) group = null;
+        else if (!group || group.label !== g) {
+          group = el("optgroup");
+          group.label = g;
+          listPick.appendChild(group);
+        }
         const o = el("option", null, t);
         o.value = v;
-        listPick.appendChild(o);
+        (group || listPick).appendChild(o);
       });
     }
-    listPick.value = playingSport() ? "s:" + playingSport() : String(S.list || 0);
+    const tourney = playingTourney();
+    listPick.value = tourney ? "t:" + tourney.k : playingSport() ? "s:" + playingSport() : String(S.list || 0);
     Array.from(listPick.options).forEach((o) => { const l = ls[Number(o.value) - 1]; o.style.color = (l && lookColor(l.color)) || ""; });
-    const mark = lookMark(playingSport() ? null : playingList(), "playing");
+    const mark = lookMark(tourney || playingSport() ? null : playingList(), "playing");
     mark.id = "favListMark";
     $("#favListMark").replaceWith(mark);
   };
-  // Both keys each time, so the one not picked shows as off while the panel answers.
-  listPick.onchange = () => setGD(listPick.value.startsWith("s:")
-    ? { mode: 4, list: 0, sport: listPick.value.slice(2) }
-    : { mode: 4, list: listPick.value, sport: "none" });
+  // Both keys each time, so the one not picked shows as off while the panel
+  // answers. A tournament row posts alone: the panel switches to Favorite
+  // teams and stops the sport row or playlist for it, and stops it when
+  // another row is picked, so those changes are only held.
+  listPick.onchange = () => {
+    const v = listPick.value;
+    if (v.startsWith("t:")) return setGD({ tourney: v.slice(2) }, { mode: 4, list: 0, sport: "none" });
+    setGD(v.startsWith("s:") ? { mode: 4, list: 0, sport: v.slice(2) } : { mode: 4, list: v, sport: "none" },
+      playingTourney() ? { tourney: "none" } : undefined);
+  };
   // The Remote card's four pickers, one per button: its own favorite and the
   // playlists, then a group per sport, every league: its leagues' live
   // games, the sport row (My football teams), its favorites and "Another
@@ -2270,7 +2342,7 @@
       const mine = real.filter((k) => lgs.includes(keyLeague(k)));
       if (rows.includes(sp) && mine.length >= 2) opts.push(["sport:" + sp, "My " + sp + " teams"]);
       for (const k of mine) { const t = teamByKey(k); opts.push(["team:" + k, t ? t[3] : k]); }
-      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
+      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" || lg === "mchk" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
@@ -2510,7 +2582,7 @@
     // A situation switch for each sport the panel follows (favorites, Live
     // games leagues picked by hand), all of them before anything is
     // picked. The automatic Live list is no help here: it never comes back
-    // empty (NFL on a new panel). Hockey and basketball have no situation
+    // empty (every league on a new panel). Hockey and basketball have no situation
     // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));
@@ -3756,7 +3828,10 @@
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
+  // The Help shape Game Day box's details line, set up with the box below.
+  let ideaRefresh = () => {};
   const renderAll = () => {
+    ideaRefresh();
     renderBoard();
     renderUpNext();
     renderSplash();
@@ -4471,6 +4546,115 @@
       case "Free Heap (PSRAM)": if (!(S && S.health)) $("#psram").textContent = e.value ? Math.round(e.value) + " KiB" : ""; break;
     }
   };
+
+  // ---- Help shape Game Day ---------------------------------------------------
+  // One box for ideas, sent from this browser straight to the Ideas hub, which
+  // takes posts from any address (the panel only serves this page). The link
+  // shows only while the hub answers that it's open: no answer, no link. The
+  // hub owns the About list. A send that gets no answer keeps the words.
+  const IDEAS = "https://ideas.gameday-scoreboard.com/v1/";
+  const ideasFetch = async (path, init, ms) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(IDEAS + path, Object.assign({ signal: ctl.signal, cache: "no-store" }, init || {}));
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  // Exactly what "Include my panel details" sends: never the Wi-Fi name or a place.
+  const ideaDetails = () => {
+    const d = { app: "device" };
+    const fw = String((S && S.version) || "").replace(/^v/, "");
+    if (fw) d.firmware = fw;
+    if (S && S.board) d.board = String(S.board);
+    return d;
+  };
+  // What the line shows is what Send sends.
+  let ideaShown = null;
+  const showIdeaDetails = () => {
+    const d = ideaDetails();
+    ideaShown = d;
+    const parts = [];
+    if (d.firmware) parts.push("firmware " + d.firmware);
+    if (d.board) parts.push("board " + d.board);
+    $("#ideaDetailsList").textContent = !$("#ideaDetails").checked ? "Nothing about the panel is sent."
+      : parts.length ? "Sends " + parts.join(" and ") + ". Never your Wi-Fi name or where you are."
+      : "Sends that it came from the panel's page. Never your Wi-Fi name or where you are.";
+  };
+  const ideaDraft = (t) => {
+    try {
+      if (t === undefined) return localStorage.getItem("ideaDraft") || "";
+      if (t) localStorage.setItem("ideaDraft", t); else localStorage.removeItem("ideaDraft");
+    } catch (_) {}
+    return "";
+  };
+  let ideaAboutLoaded = false;
+  const loadIdeaAbout = async () => {
+    if (ideaAboutLoaded) return;
+    const list = await ideasFetch("about", null, 8000);
+    if (!Array.isArray(list) || !list.length) return;
+    const sel = $("#ideaAbout");
+    for (const a of list) {
+      if (!a || typeof a.key !== "string" || typeof a.name !== "string") continue;
+      const o = document.createElement("option");
+      o.value = a.key;
+      o.textContent = a.name;
+      sel.appendChild(o);
+    }
+    ideaAboutLoaded = sel.options.length > 1;
+    $("#ideaAboutRow").hidden = !ideaAboutLoaded;
+  };
+  const closeIdeas = () => $("#ideasModal").classList.remove("open");
+  // The panel's state can arrive after the box opens: the line follows it.
+  ideaRefresh = () => { if ($("#ideasModal").classList.contains("open")) showIdeaDetails(); };
+  $("#ideasOpen").onclick = (ev) => {
+    ev.preventDefault();
+    if (!$("#ideaText").value) $("#ideaText").value = ideaDraft();
+    $("#ideaMsg").textContent = "";
+    showIdeaDetails();
+    $("#ideasModal").classList.add("open");
+    $("#ideaText").focus();
+    loadIdeaAbout();
+  };
+  $("#ideaCancel").onclick = closeIdeas;
+  $("#ideasModal").onclick = (ev) => { if (ev.target.id === "ideasModal") closeIdeas(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#ideasModal").classList.contains("open")) closeIdeas(); });
+  $("#ideaDetails").onchange = showIdeaDetails;
+  $("#ideaText").oninput = () => ideaDraft($("#ideaText").value);
+  $("#ideasForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = $("#ideaMsg");
+    const text = $("#ideaText").value.trim();
+    if (!text) {
+      msg.textContent = "Write your idea first.";
+      return;
+    }
+    const body = { text, invite: $("#ideaInvite").checked, source: "device" };
+    const about = $("#ideaAbout").value;
+    if (about) body.about = about;
+    const email = $("#ideaEmail").value.trim();
+    if (email) body.email = email;
+    if ($("#ideaDetails").checked && ideaShown) body.details = ideaShown;
+    const send = $("#ideaSend");
+    send.disabled = true;
+    msg.textContent = "Sending...";
+    const r = await ideasFetch("ideas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 15000);
+    send.disabled = false;
+    if (r && r.ok) {
+      $("#ideaText").value = "";
+      ideaDraft("");
+      msg.textContent = "Thanks for the idea. We've added it to our list, and we'll write back if we have a question or when it moves forward.";
+    } else if (r && typeof r.error === "string" && r.error) {
+      msg.textContent = r.error;
+    } else {
+      msg.textContent = "Couldn't send. Try again in a minute.";
+    }
+  };
+  ideasFetch("status", null, 8000).then((r) => { $("#ideasLink").hidden = !(r && r.open === true); });
 
   const connect = () => {
     if (es) es.close();

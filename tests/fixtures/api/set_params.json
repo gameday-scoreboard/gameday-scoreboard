@@ -46,6 +46,7 @@
   "lists",
   "list",
   "sport",
+  "tourney",
   "hook",
   "pregame",
   "town",
@@ -74,5 +75,6 @@
   "bigplays",
   "keepfav",
   "fxlists",
-  "fxlist"
+  "fxlist",
+  "celebnow"
 ]
