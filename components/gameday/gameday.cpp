@@ -2076,18 +2076,14 @@ const ::espn::Team *GamedayComponent::live_team_() const {
   return nullptr;
 }
 
-std::vector<uint8_t> GamedayComponent::fav_leagues_() const {
-  std::vector<uint8_t> out;
-  for (uint8_t i = 0; i < FAV_MAX; i++)
-    if (this->fav_counts_(i))
-      out.push_back(this->fav_league_(i));
-  return out;
-}
-
 std::vector<League> GamedayComponent::own_live_leagues_() const {
   if (this->no_team_default())
     return ::espn::no_team_leagues();
-  return ::espn::live_leagues(this->prefs7_.live_mask, this->fav_leagues_());
+  std::vector<uint8_t> fav_leagues;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_counts_(i))
+      fav_leagues.push_back(this->fav_league_(i));
+  return ::espn::live_leagues(this->prefs7_.live_mask, fav_leagues);
 }
 
 bool GamedayComponent::every_league_() const {
@@ -2095,7 +2091,12 @@ bool GamedayComponent::every_league_() const {
     return true;
   if (this->effective_mode_() != (uint8_t) Mode::LIVE || this->held_league_() >= 0 || this->sport_list_() != 0)
     return false;
-  return ::espn::live_every_league(this->prefs7_.live_mask, this->fav_leagues_());
+  // A mask, not a list: this runs every 250 ms (top25_slots_).
+  uint16_t fav_mask = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_counts_(i) && this->fav_league_(i) < 16)
+      fav_mask |= (uint16_t) (1u << this->fav_league_(i));
+  return ::espn::live_every_league(this->prefs7_.live_mask, fav_mask);
 }
 
 void GamedayComponent::set_collision_alternate(bool alternate) {

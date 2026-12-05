@@ -913,13 +913,25 @@ void test_parse_set() {
 void test_live_leagues() {
   std::vector<uint8_t> none;
   SCHECK(keys(live_leagues(0, none)) == keys(no_team_leagues()), "auto, no favorites is every league, as with no team");
-  SCHECK(live_every_league(0, none), "auto with no favorites reads every league");
-  SCHECK(!live_every_league(0, {(uint8_t) League::NHL}), "auto with a favorite reads its league");
-  SCHECK(!live_every_league(1u << (uint8_t) League::MLB, none), "a picked league reads that league");
+  SCHECK(live_every_league(0, 0), "auto with no favorites reads every league");
+  SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
+  SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
+  SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
+  SCHECK(live_every_league(1u << 15, 0), "a mask of unknown leagues reads every league");
+  // live_every_league and live_leagues agree on when the list is every league.
+  for (uint16_t mask : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NBA), (uint16_t) (1u << 15)})
+    for (uint16_t fav : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NHL), (uint16_t) (1u << 15)}) {
+      std::vector<uint8_t> favs;
+      for (uint8_t b = 0; b < 16; b++)
+        if (fav & (1u << b))
+          favs.push_back(b);
+      SCHECK(live_every_league(mask, fav) == live_mask_leagues(mask, favs).empty(),
+             "every league agrees with the list, mask %04x favorites %04x", (unsigned) mask, (unsigned) fav);
+    }
   SCHECK(keys(live_leagues(0, {(uint8_t) League::NHL, (uint8_t) League::NCAA})) == "ncaa,nhl",
          "auto, the favorites' leagues in league order");
   SCHECK(keys(live_leagues(0, {200})) == keys(no_team_leagues()), "auto, an unknown league falls back to every league");
-  SCHECK(live_every_league(0, {200}), "auto, only an unknown league reads every league");
+  SCHECK(live_mask_leagues(0, {200}).empty(), "auto, only an unknown league names none");
   SCHECK(keys(live_leagues(0, {200, (uint8_t) League::EPL})) == "epl", "auto, an unknown league skipped");
   uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");

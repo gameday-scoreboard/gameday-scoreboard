@@ -72,7 +72,7 @@ With **Stick with the higher team**, the panel also checks every **Switch every*
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
 ### When nothing is live
 

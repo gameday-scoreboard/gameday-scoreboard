@@ -370,8 +370,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (held_league_), else the owner's own (own_live_leagues_).
   std::vector<League> live_leagues_() const;
   std::vector<League> own_live_leagues_() const;
-  // The leagues of the favorites that count (fav_counts_), favorites' order.
-  std::vector<uint8_t> fav_leagues_() const;
   // Live games over every league because nothing narrows it: no team picked
   // (no_team_default), or Live games' own list on auto with no favorites
   // (live_every_league). Men's college basketball is the Top 25 slate then.

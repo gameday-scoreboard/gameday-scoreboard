@@ -1190,6 +1190,10 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  // Automatic with no favorites is every league (live_leagues), so the first
+  // tap picks that one league instead of turning it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
@@ -1208,9 +1212,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
             : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    // With no favorites the automatic list is every league (live_leagues).
-    const noFavs = !(S.favs || []).some((t) => t && t.id && !t.btn);
-    $("#liveLg").textContent = only || (auto ? (noFavs ? "Every league until you add a favorite. Tap one to choose by hand."
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
       : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#liveChips").classList.toggle("auto", auto);
@@ -1235,7 +1237,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
-        const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;

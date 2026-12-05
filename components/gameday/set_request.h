@@ -179,8 +179,14 @@ inline std::vector<League> live_mask_leagues(uint16_t mask, const std::vector<ui
 // Live games with no league picked and no favorite to follow reads what a
 // panel with no team picked reads (no_team_leagues), Top 25 slate included,
 // so tapping Live games on a new panel keeps what it was already showing.
-inline bool live_every_league(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
-  return live_mask_leagues(mask, fav_leagues).empty();
+// fav_mask is a bit per favorite's league. Allocates nothing: the Top 25
+// card asks it every 250 ms (top25_slots_).
+inline bool live_every_league(uint16_t mask, uint16_t fav_mask) {
+  const uint16_t m = mask != 0 ? mask : fav_mask;
+  for (const auto &l : kLeagues)
+    if (m & (1u << (uint8_t) l.league))
+      return false;
+  return true;
 }
 
 // The leagues Live mode scans, in kLeagues order: live_mask_leagues, or
