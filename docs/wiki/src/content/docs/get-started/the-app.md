@@ -129,7 +129,7 @@ In both apps, **Settings > App icon**, under **Team logos**, changes the Game Da
 :::
 
 :::note[Coming in the next app update]
-On Android, **Setup** has **Walk through the settings again** too. It opens the walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone.
+On Android, **Setup** has **Walk through the settings again** too. Once the panel runs firmware with setup on its device page, it opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. On older firmware it opens the walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone. See [Set up your panel](/get-started/setup/).
 :::
 
 :::note[Coming in the next app update]

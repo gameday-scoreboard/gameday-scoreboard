@@ -36,7 +36,16 @@ Right after **Reset Wi-Fi** the panel can take a few seconds to see any networks
 While the panel joins, it shows **JOINING** and the name of the network the app sent it. If that's the wrong network, you can see it right there. Once the panel is on your Wi-Fi, the app opens it so you can add your teams. On iPhone a short walkthrough takes you through your teams, what the panel shows, the ticker and the timezone.
 
 :::note[Coming in the next app update]
-The Android app has the walkthrough too. After a first setup, once the panel answers, it takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. It doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+The Android app has setup too. After a first setup, once the panel answers, it opens over the app. Once the panel runs firmware with setup on its device page, it offers the same two ways through, with the same screens and words:
+
+- **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
+- **Make it yours**: what you watch, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+
+Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
+
+On **Where's home?** the app also has **Use my location**. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. If you say no, or the phone can't tell where it is, type your city or town and tap **Find** instead. The panel gets only the town's name, and the app doesn't keep your location after setup.
+
+On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
 
 If the panel can't join, it says **Can't join**, the network's name and **Check name and password** for 30 seconds, and the app asks for them again.
