@@ -45,10 +45,12 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
 
 ### 🐛 Fixes
 
 - 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+- 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
 
 ## v2026.11.7
 

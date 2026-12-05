@@ -142,23 +142,6 @@ inline uint16_t live_mask_from_keys(const std::string &keys) {
   return mask;
 }
 
-// The leagues Live mode scans, in kLeagues order. A mask of 0 is auto: each
-// favorite's league, NFL when there are none.
-inline std::vector<League> live_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
-  if (mask == 0) {
-    for (uint8_t l : fav_leagues)
-      if (l < 16)
-        mask |= (uint16_t) (1u << l);
-  }
-  std::vector<League> out;
-  for (const auto &l : kLeagues)
-    if (mask & (1u << (uint8_t) l.league))
-      out.push_back(l.league);
-  if (out.empty())
-    out.push_back(League::NFL);
-  return out;
-}
-
 // No team picked: Favorites with no favorite set. Any Live mode counts as a
 // choice. The panel then runs Live games over no_team_leagues() and the
 // state document's live list is that set.
@@ -174,6 +157,35 @@ inline std::vector<League> no_team_leagues() {
   for (const auto &l : kLeagues)
     out.push_back(l.league);
   return out;
+}
+
+// The leagues mask names, in kLeagues order. A mask of 0 is auto: each
+// favorite's league.
+inline std::vector<League> live_mask_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+  if (mask == 0) {
+    for (uint8_t l : fav_leagues)
+      if (l < 16)
+        mask |= (uint16_t) (1u << l);
+  }
+  std::vector<League> out;
+  for (const auto &l : kLeagues)
+    if (mask & (1u << (uint8_t) l.league))
+      out.push_back(l.league);
+  return out;
+}
+
+// Live games with no league picked and no favorite to follow reads what a
+// panel with no team picked reads (no_team_leagues), Top 25 slate included,
+// so tapping Live games on a new panel keeps what it was already showing.
+inline bool live_every_league(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+  return live_mask_leagues(mask, fav_leagues).empty();
+}
+
+// The leagues Live mode scans, in kLeagues order: live_mask_leagues, or
+// every league when that names none (live_every_league).
+inline std::vector<League> live_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+  std::vector<League> out = live_mask_leagues(mask, fav_leagues);
+  return out.empty() ? no_team_leagues() : out;
 }
 
 // The leagues a mode's scan reads, in the order it reads them, and so the

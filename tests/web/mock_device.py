@@ -499,9 +499,10 @@ def counts(t):
 
 
 def live_auto_leagues():
-    """live_leagues() with a mask of 0: the favorites' leagues, NFL with none."""
+    """live_leagues() with a mask of 0: the favorites' leagues, every league
+    with none (as no_team_leagues())."""
     used = {t["l"] for t in STATE["favs"] if counts(t)}
-    return [lg for lg in LEAGUES if lg in used] or ["nfl"]
+    return [lg for lg in LEAGUES if lg in used] or list(LEAGUES)
 
 
 def no_team_default():
