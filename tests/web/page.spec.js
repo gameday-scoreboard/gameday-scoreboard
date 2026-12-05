@@ -4487,7 +4487,9 @@ test("Quick start: home, what the panel is for and the payoff, each choice sent 
   const before = (await sets(request)).length;
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
-  expect((await sets(request)).length).toBe(before);
+  // Only the celebration: Next on a setup already picked sends nothing again.
+  await expectSet(request, { celebnow: "nfl:6" });
+  expect((await sets(request)).slice(before)).toEqual([{ celebnow: "nfl:6" }]);
   await expect(page.locator("#wizSays")).toHaveText("The Dallas Cowboys' games, and their next game in between.");
   await expect(page.locator("#wizWeek .n")).toHaveText(["Dallas Cowboys vs PHI"]);
   // 1792531500 is Tue Oct 20 2026, 4:25 PM in the tests' US Central.
@@ -4571,8 +4573,9 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await expect(wizTitle(page)).toHaveText("What's this panel for?");
   await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
-  // Skip sent nothing.
-  expect(await sets(request)).toEqual([]);
+  // Skip sent nothing; the payoff plays its celebration.
+  await expectSet(request, { celebnow: "nfl:6" });
+  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }]);
   await page.locator("#wizMore").click();
   const titles = [];
   for (let i = 0; i < 4; i++) {
@@ -4587,7 +4590,8 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await page.locator("#wizBack").click();
   await expect(wizTitle(page)).toHaveText("Between games");
   await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("A countdown to the next game");
-  expect(await sets(request)).toEqual([]);
+  // Each path's payoff played the celebration once; nothing else was sent.
+  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
 });
 
 // Coppell's home teams and Texas's college football schools, from
@@ -4615,7 +4619,9 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await expect(page.locator("#wizAddAll")).toHaveText("Add all 5");
   await page.locator("#wizAddAll").click();
   await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185" });
-  await expect(page.locator("#wizAddAll")).toHaveText("Add all 1");
+  // The one left unticked stays out.
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all");
+  await expect(page.locator("#wizAddAll")).toBeDisabled();
   await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
 
   // Texas's colleges: the football schools, then More for the rest.

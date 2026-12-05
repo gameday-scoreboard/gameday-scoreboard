@@ -4700,7 +4700,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   // season first, since the favorites' order is their priority.
   const SEASON = {
     nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
-    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
   };
   const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
@@ -4716,8 +4716,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   // first (football, where it plays football).
   const collegePick = (c) => {
     const known = c.teams.filter((k) => teamByKey(k));
-    const kept = liveKeys();
-    return (wiz.kind && known.find((k) => kept.includes(k.split(":")[0]))) || known[0] || "";
+    return (wiz.kind && known.find((k) => wiz.watch.includes(k.split(":")[0]))) || known[0] || "";
   };
   const logoBtn = (key, cls) => {
     const t = teamByKey(key);
@@ -4772,7 +4771,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
     if (!host) return;
     const found = homeFound();
     const sig = JSON.stringify([found && found.metro && found.metro.name, found && found.colleges && found.colleges.code,
-      favKeys, wiz.kind, (S.lists || []).map((l) => l.n)]);
+      favKeys, wiz.watch, (S.lists || []).map((l) => l.n)]);
     if (host.dataset.sig === sig) return;
     host.dataset.sig = sig;
     host.innerHTML = "";
@@ -4784,11 +4783,10 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
       const box = el("div", "wizpro");
       box.appendChild(el("div", "sub", "Home teams, " + metro.name));
       const row = el("div", "wizlogos");
-      const kept = liveKeys();
       // Ticked to start, except a team in a league What you watch left out.
-      if (!wiz.homeOff || wiz.homeMetro !== metro.name) {
-        wiz.homeMetro = metro.name;
-        wiz.homeOff = pro.filter((k) => wiz.kind && !kept.includes(k.split(":")[0]));
+      if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
+        wiz.homeFor = metro.name + wiz.watch;
+        wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
       }
       const add = el("button", "btn primary");
       add.id = "wizAddAll";
@@ -4943,16 +4941,17 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
         const drawChips = () => {
           chips.innerHTML = "";
           const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
-          const on = liveKeys();
+          const on = wiz.watch;
           for (const lg of list) {
             const b = el("button", "chip", LEAGUES[lg].tab);
             b.dataset.lg = lg;
             setOn(b, on.includes(lg), "aria-pressed");
             b.onclick = () => {
-              const cur = liveKeys().filter((k) => list.includes(k));
+              const cur = wiz.watch.filter((k) => list.includes(k));
               const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
               if (!next.length) return toast("Pick at least one league");
               setOn(b, !cur.includes(lg), "aria-pressed");
+              wiz.watch = next;
               setGD({ live: next.join(",") });
             };
             chips.appendChild(b);
@@ -4961,6 +4960,7 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
         body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
           wiz.kind = v;
           const list = v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE));
+          wiz.watch = list;
           setGD({ live: list.join(",") });
           drawChips();
         }));
@@ -5118,7 +5118,9 @@ const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#f
   const wizOpen = () => {
     if (!S) return;
     wiz = {
-      path: "", i: 0, setup: "", applied: "", kind: "",
+      // kind and watch: What you watch's answer and the leagues it kept. The
+      // state can't say: a panel with no team picked lists every league.
+      path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
       before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
         cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
     };
