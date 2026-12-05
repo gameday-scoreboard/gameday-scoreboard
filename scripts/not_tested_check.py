@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that a PR description says what wasn't tested.
 
-    BODY="<the PR description>" python3 scripts/not_tested_check.py --base origin/dev
+    BODY="<the PR description>" OPENED="<when the PR was opened>"         python3 scripts/not_tested_check.py --base origin/dev
     python3 scripts/not_tested_check.py --selftest
 
 A PR into dev that changes firmware/, components/ or tests/ says in its
@@ -17,6 +17,9 @@ panel:"). It needs real text after the colon: the template's empty
 inside an HTML comment. When everything was covered, say what covered it:
 
     Not tested: nothing, ran the full game replay on both boards
+
+The check began on Dec 5, 2026. A PR opened before that (OPENED, the
+time GitHub says it was created) passes without the line.
 
 The generated web bundles don't count as a firmware change, as in the docs
 and changelog checks. scripts/promote.py writes the line into the release
@@ -41,6 +44,9 @@ LINE = re.compile(
     re.I | re.M)
 ANY = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__)?not tested\b.*$", re.I | re.M)
 
+# PRs opened before this (UTC, as GitHub writes created_at) predate the rule.
+SINCE = "2026-12-05T00:00:00Z"
+
 ERROR = ("This PR changes firmware/, components/ or tests/ but its description doesn't say what "
          "wasn't tested. Add a line to the PR description: 'Not tested: <a board, a layout, a league, "
          "hardware>'. If everything was covered, say what covered it: 'Not tested: nothing, <what "
@@ -61,6 +67,11 @@ def answer(body):
     """The text of the description's Not tested line, or None."""
     m = LINE.search(clean(body))
     return m.group(1).strip() if m else None
+
+
+def predates(opened):
+    """True for a PR opened before the check began. No time given: checked."""
+    return bool(opened) and opened < SINCE
 
 
 def changed(base):
@@ -99,6 +110,13 @@ def selftest():
     assert answer("- Not tested:\r\n## Checklist\r\n") is None
     assert answer("- Not tested: the MLS pages\r- [x] ok\r") == "the MLS pages"
     assert answer(None) is None
+    # A PR opened before the check began passes; no time given is checked.
+    assert predates("2026-12-04T23:59:59Z")
+    assert predates("2026-11-20T08:00:00Z")
+    assert not predates("2026-12-05T00:00:00Z")
+    assert not predates("2027-01-02T10:00:00Z")
+    assert not predates("")
+    assert not predates(None)
     # Which PRs it applies to.
     assert checked_paths(["firmware/gameday.yaml", "README.md"]) == ["firmware/gameday.yaml"]
     assert checked_paths(["tests/web/package.json", "components/gameday/gameday.cpp"]) == [
@@ -124,6 +142,10 @@ def main():
         return 0
     if not args.base:
         ap.error("--base is needed, with the PR description in BODY")
+    opened = os.environ.get("OPENED", "")
+    if predates(opened):
+        print(f"Opened {opened}, before the check began ({SINCE}), so no Not tested line is needed.")
+        return 0
     paths = checked_paths(changed(args.base))
     if not paths:
         print("No change under firmware/, components/ or tests/, so no Not tested line is needed.")

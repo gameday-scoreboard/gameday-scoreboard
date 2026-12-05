@@ -209,7 +209,9 @@ over is its own PR, never a side effect of another change.
   on a rerun is a bug in the test: fix it or open an issue, and say which
   in the PR. A rerun until it passes isn't a pass.
 - A PR says what wasn't tested, on a `Not tested:` line in its
-  description: a board, a layout, a league, hardware.
+  description: a board, a layout, a league, hardware. CI's "Says what
+  wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
+  changes `firmware/`, `components/` or `tests/` without one.
 
 ## Shared data and workarounds
 

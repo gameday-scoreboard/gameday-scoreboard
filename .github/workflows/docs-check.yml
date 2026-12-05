@@ -144,4 +144,5 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
           BODY: ${{ github.event.pull_request.body }}
+          OPENED: ${{ github.event.pull_request.created_at }}
         run: python3 scripts/not_tested_check.py --base "origin/$BASE"
