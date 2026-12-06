@@ -13,7 +13,33 @@
 // "Game Status" event, sent on every board update, is the cue to re-read the
 // state document.
 // Bundled with the team table by scripts/build_web.py, which defines
-// TEAMS = [[league, espnId, abbr, name], ...] and TZS = [[name, iana], ...].
+// TEAMS = [[league, espnId, abbr, name], ...], TZS = [[name, iana], ...] and
+// HOME, the home teams table (firmware/web/home_teams.json without its about).
+
+// The home teams lookup, as home_teams.json's about describes it. The phone
+// apps keep their own copy, and all of them run tests/fixtures/home_cases.json
+// (tests/web/home.spec.js here). homeMetro: the metro nearest a point, or null
+// past HOME.max_km. homeColleges: a state's schools, by its code or name.
+const homeKm = (lat1, lon1, lat2, lon2) => {
+  const rad = Math.PI / 180;
+  const dp = (lat2 - lat1) * rad;
+  const dl = (lon2 - lon1) * rad;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dl / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
+};
+const homeMetro = (lat, lon) => {
+  let best = null;
+  let bestKm = Infinity;
+  for (const m of HOME.metros) {
+    const km = homeKm(lat, lon, m.lat, m.lon);
+    if (km < bestKm) { best = m; bestKm = km; }
+  }
+  return bestKm <= HOME.max_km ? best : null;
+};
+const homeColleges = (state) => {
+  const want = String(state || "").trim().toLowerCase();
+  return (want && HOME.states.find((s) => s.code.toLowerCase() === want || s.name.toLowerCase() === want)) || null;
+};
 
 (() => {
   "use strict";
