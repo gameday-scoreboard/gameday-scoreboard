@@ -9449,11 +9449,17 @@ void GamedayComponent::start_golf_job_() {
   this->job_.generation = this->generation_;
   this->job_.need_golf = true;
   this->job_.golf_slot = slot;
-  const League league = ::espn::golf_slot_league(slot);
+  this->job_.golf_fav_n = (uint8_t) this->golf_fav_ids_(::espn::golf_slot_league(slot), this->job_.golf_favs.data());
+  this->start_worker_();
+}
+
+// The tour's followed golfers, by ESPN athlete id, into ids[FAV_MAX].
+size_t GamedayComponent::golf_fav_ids_(League league, uint32_t *ids) const {
+  size_t n = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == league)
-      this->job_.golf_favs[this->job_.golf_fav_n++] = this->fav_id_(i);
-  this->start_worker_();
+      ids[n++] = this->fav_id_(i);
+  return n;
 }
 
 void GamedayComponent::run_golf_job_() {
@@ -9486,7 +9492,12 @@ void GamedayComponent::apply_golf_job_() {
     return;
   }
   c.fail_ms[s] = 0;
-  c.read_ms[s] = now;
+  // A golfer followed or dropped while the read ran: favorites_changed_
+  // cleared read_ms for that, so leave it clear and the tour reads again
+  // with the new list on its next turn.
+  uint32_t favs[FAV_MAX];
+  size_t fav_n = this->golf_fav_ids_(::espn::golf_slot_league(s), favs);
+  c.read_ms[s] = ::espn::golf_same_favs(j.golf_favs.data(), j.golf_fav_n, favs, fav_n) ? now : 0;
   // A turn on the old board ends here; the next turn shows the new one.
   if (c.shown && c.slot == (int) s)
     this->golf_hide_();

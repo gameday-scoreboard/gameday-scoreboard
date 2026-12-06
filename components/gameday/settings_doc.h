@@ -51,10 +51,11 @@ namespace espn {
 // older firmware lists what it doesn't know and restores the rest.
 constexpr int kSettingsSchema = 1;
 // The largest import the panel reads. A typical document is about 1 KB; one
-// with every favorite in all 16 playlists is about 6 KB, and four full
-// effect playlists add about 3 KB (test_settings.cpp checks the fullest
-// export fits). The buffer is PSRAM, held only during an import.
-constexpr size_t kSettingsMaxBytes = 12288;
+// with every favorite in all 16 playlists is about 6 KB, four full effect
+// playlists add about 3 KB, and 16 followed golfers with names at their cap
+// add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
+// buffer is PSRAM, held only during an import.
+constexpr size_t kSettingsMaxBytes = 16384;
 constexpr int kScrollMin = 1;
 constexpr int kScrollMax = 10;
 
