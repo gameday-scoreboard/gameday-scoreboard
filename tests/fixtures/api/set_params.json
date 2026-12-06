@@ -46,6 +46,7 @@
   "lists",
   "list",
   "sport",
+  "tourney",
   "hook",
   "pregame",
   "town",
@@ -59,6 +60,7 @@
   "f1moments",
   "f1driver",
   "cards",
+  "leaderboards",
   "wake",
   "wakelead",
   "after",
@@ -74,5 +76,6 @@
   "bigplays",
   "keepfav",
   "fxlists",
-  "fxlist"
+  "fxlist",
+  "celebnow"
 ]

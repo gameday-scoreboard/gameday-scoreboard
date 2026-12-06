@@ -61,6 +61,11 @@ email, which answers faster than an issue.
 For anything bigger than a fix, open an issue first so we can agree on
 the shape before you spend the time.
 
+Keep each pull request to one change, under about 400 changed lines
+where you can (generated files and recorded fixtures don't count), and
+send a bigger feature as a series. New code goes in with the first thing
+that uses it, so every pull request can be run and judged by itself.
+
 ### Branches and ESPHome versions
 
 Work lands in `dev`, moves to `beta` (the test channel that panels with
@@ -120,7 +125,7 @@ A fix we want that is only in an ESPHome beta, in order:
 
 ### Setup
 
-- [ESPHome](https://esphome.io/) 2026.11.1, the version CI builds with.
+- [ESPHome](https://esphome.io/) 2026.11.2, the version CI builds with.
 - g++ for the host tests.
 - Node and Python 3 for the device page tests.
 
@@ -144,6 +149,13 @@ fails the PR if it is stale.
 If you change what the panel does, run it on a panel for a while
 (during a game if the change touches live scoring) and say in the PR
 what you tested on: controller, layout, how long, what it showed.
+
+Say what you didn't test, too. A PR into `dev` that changes `firmware/`,
+`components/` or `tests/` needs a line in its description that starts
+with `Not tested:` and names what wasn't covered: a board, a layout, a
+league, hardware. The PR template has the line; CI fails the PR while
+it's empty. If everything was covered, say what covered it:
+`Not tested: nothing, <what covered it>`.
 
 ### Docs
 

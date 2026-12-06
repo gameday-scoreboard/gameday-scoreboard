@@ -13,11 +13,11 @@
 #include <vector>
 
 #include "ArduinoJson.h"
+#include "golf_test_doc.h"
 #include "golf_scorecard.h"
 #include "golf_scorecard_draw.h"
 
 using namespace golf;
-using espn::golf::parse_golf_competitor;
 
 static int failures = 0;
 static int checks = 0;
@@ -58,7 +58,7 @@ static const std::string &doc() {
 
 static GolfCompetitor find(const char *id) {
   GolfCompetitor g;
-  bool ok = parse_golf_competitor(doc().data(), doc().size(), id, g);
+  bool ok = golf_test::find_golfer(doc().data(), doc().size(), id, g);
   CHECK(ok);
   return g;
 }

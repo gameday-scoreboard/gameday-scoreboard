@@ -14,8 +14,13 @@
 //     linescores[]       one per hole played, in play order. `period` is the
 //                        hole number, so a round started on the 10th tee
 //                        lists 10 to 18 first; `value` is the strokes.
-// LPGA and DP World documents can send `linescores: []`, or rounds with no
-// holes; those come back as rounds with no strokes.
+// A round with to-par and no holes (as the LPGA's CME Group Tour Championship
+// sends), or `linescores: []`, comes back as rounds with no strokes.
+//
+// The scoreboard is 100 KB to 800 KB, so it is never parsed whole for this:
+// the scoreboard read deserializes one golfer at a time, through a filter
+// that fill_golf_competitor_filter() has added these fields to, and hands
+// each golfer to parse_golf_competitor().
 #pragma once
 
 #include <ArduinoJson.h>
@@ -25,8 +30,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-
-#include "espn_parse.h"
 
 namespace espn {
 namespace golf {
@@ -75,6 +78,37 @@ inline void country_from_flag(const char *href, std::array<char, 4> &out) {
 
 }  // namespace detail
 
+namespace detail {
+
+// A filter's object for every element of the list parent[key]: the one
+// already there, else a new one. (`parent[key][0]` alone adds nothing to an
+// empty list.) A list or element the filter already keeps whole (`true`)
+// stays whole: the null object returned takes no keys.
+inline JsonObject filter_element(JsonObject parent, const char *key) {
+  if (parent[key] == true) return JsonObject();
+  JsonArray list = parent[key].is<JsonArray>() ? parent[key].as<JsonArray>() : parent[key].to<JsonArray>();
+  if (list.size() == 0) return list.add<JsonObject>();
+  JsonVariant first = list[0];
+  if (first == true) return JsonObject();
+  return first.is<JsonObject>() ? first.as<JsonObject>() : first.to<JsonObject>();
+}
+
+}  // namespace detail
+
+// Adds the fields parse_golf_competitor() reads to `c`, a filter for one
+// entry of competitions[0].competitors. It only adds keys, so it can go
+// into a filter that already keeps other fields of the golfer.
+inline void fill_golf_competitor_filter(JsonObject c) {
+  c["id"] = true;
+  c["athlete"]["flag"]["href"] = true;
+  JsonObject round = detail::filter_element(c, "linescores");
+  round["period"] = true;
+  round["displayValue"] = true;
+  JsonObject hole = detail::filter_element(round, "linescores");
+  hole["period"] = true;
+  hole["value"] = true;
+}
+
 // Fills `out` from one entry of competitions[0].competitors. False when the
 // entry has no id.
 inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
@@ -106,37 +140,101 @@ inline bool parse_golf_competitor(JsonObjectConst c, GolfCompetitor &out) {
   return true;
 }
 
-// Finds athlete `athlete_id` in a whole scoreboard document and fills `out`.
-// The filter keeps only the fields read above, so a full field (150 golfers,
-// about 800 KB) costs the document only those.
-inline bool parse_golf_competitor(const char *json, size_t len, const char *athlete_id,
-                                  GolfCompetitor &out) {
-  out = GolfCompetitor{};
-  if (json == nullptr || athlete_id == nullptr) return false;
-  JsonDocument filter(espn::detail::json_allocator());
-  JsonObject f = filter["events"][0]["competitions"][0]["competitors"][0].to<JsonObject>();
-  f["id"] = true;
-  f["athlete"]["flag"]["href"] = true;
-  JsonObject fr = f["linescores"][0].to<JsonObject>();
-  fr["period"] = true;
-  fr["displayValue"] = true;
-  fr["linescores"][0]["period"] = true;
-  fr["linescores"][0]["value"] = true;
+// Total to par after a round, for a golfer who played no such round.
+constexpr int16_t kNoTotal = INT16_MIN;
 
-  JsonDocument doc(espn::detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),
-                                             DeserializationOption::NestingLimit(20));
-  if (err) return false;
-  for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
-    for (JsonObjectConst comp : ev["competitions"].as<JsonArrayConst>()) {
-      for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
-        const char *id = c["id"].as<const char *>();
-        if (id != nullptr && strcmp(id, athlete_id) == 0) return parse_golf_competitor(c, out);
-      }
-    }
+// Total to par through `round` (1 to 4): the sum of rounds 1 to `round`.
+// kNoTotal when any of them wasn't played (a missed cut, a withdrawal, a
+// round not started) or is still being played: some holes in, not all 18.
+// A round sent with no holes at all (the LPGA's) counts as soon as it has a
+// to-par, so for those tours ask only about rounds the competition's status
+// says are over.
+inline int16_t total_after(const GolfCompetitor &g, int round) {
+  if (round < 1 || round > kRounds) return kNoTotal;
+  int16_t total = 0;
+  for (int r = 0; r < round; r++) {
+    if (g.round_to_par[r] == kNotPlayed) return kNoTotal;
+    int holes = 0;
+    for (uint8_t strokes : g.strokes[r]) holes += strokes > 0;
+    if (holes > 0 && holes < kHoles) return kNoTotal;
+    total = static_cast<int16_t>(total + g.round_to_par[r]);
   }
-  return false;
+  return total;
 }
+
+// A place in the field after a round. place 0: no place (no total then).
+struct GolfPlace {
+  uint16_t place = 0;
+  bool tied = false;
+};
+
+// Every golfer's total after each round, for places after each round (the
+// climb chart): add each golfer as the scoreboard read hands them over, then
+// ask for the drawn golfers' places. During a round, the place after it
+// counts only the golfers who have finished it (total_after). One GolfField
+// is one tournament: a tour's scoreboard can list two at once (the DP World
+// Tour's Australian Open and Nedbank Golf Challenge, 12/3), so add only the
+// golfers of the event being drawn, and clear() per event. 2 bytes a round a
+// golfer, no ids, so the whole field is 1,412 B; kFieldMax (176) covers The
+// Open's 156 and the Alfred Dunhill Links' 168.
+class GolfField {
+ public:
+  static constexpr uint16_t kFieldMax = 176;
+
+  // Starts a new field: call before each read's first golfer.
+  void clear() {
+    this->n_ = 0;
+    this->complete_ = false;
+    this->overflow_ = false;
+  }
+  uint16_t size() const { return this->n_; }
+  // True once finish() has been called on a field that took every golfer.
+  bool complete() const { return this->complete_; }
+
+  // False when the field is full; that golfer is not counted, and the field
+  // can't be complete until the next clear().
+  bool add(const GolfCompetitor &g) {
+    if (this->n_ >= kFieldMax) {
+      this->overflow_ = true;
+      this->complete_ = false;
+      return false;
+    }
+    for (int r = 0; r < kRounds; r++) this->totals_[this->n_][r] = total_after(g, r + 1);
+    this->n_++;
+    this->complete_ = false;  // a golfer after finish(): not one whole read
+    return true;
+  }
+
+  // Call when the read has handed over every golfer. A read that broke off
+  // never calls it, so a part of the field gives no places.
+  void finish() { this->complete_ = !this->overflow_; }
+
+  // Place after `round` of `g`, one of the golfers added: 1 + the golfers
+  // ahead of them, among the golfers with a total then; tied when another
+  // golfer has the same total. No place (0) until the field is complete.
+  GolfPlace place_after(const GolfCompetitor &g, int round) const {
+    GolfPlace out;
+    if (!this->complete_) return out;
+    int16_t mine = total_after(g, round);
+    if (mine == kNoTotal) return out;
+    uint16_t ahead = 0, same = 0;
+    for (uint16_t i = 0; i < this->n_; i++) {
+      int16_t t = this->totals_[i][round - 1];
+      if (t == kNoTotal) continue;
+      if (t < mine) ahead++;
+      if (t == mine) same++;
+    }
+    out.place = static_cast<uint16_t>(ahead + 1);
+    out.tied = same > 1;
+    return out;
+  }
+
+ private:
+  std::array<std::array<int16_t, kRounds>, kFieldMax> totals_{};
+  uint16_t n_ = 0;
+  bool complete_ = false;
+  bool overflow_ = false;
+};
 
 }  // namespace golf
 }  // namespace espn

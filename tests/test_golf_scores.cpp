@@ -9,6 +9,7 @@
 
 #include "ArduinoJson.h"
 #include "golf_scores.h"
+#include "golf_test_doc.h"
 
 using namespace espn::golf;
 
@@ -57,7 +58,7 @@ static const std::string &doc() {
 
 static GolfCompetitor find(const char *id, bool *found = nullptr) {
   GolfCompetitor g;
-  bool ok = parse_golf_competitor(doc().data(), doc().size(), id, g);
+  bool ok = golf_test::find_golfer(doc().data(), doc().size(), id, g);
   if (found) *found = ok;
   return g;
 }
@@ -84,6 +85,41 @@ static void test_penge_final() {
   check_round(g, 4, r4, __LINE__);
   CHECK_EQ(g.current_round, 4);
   CHECK_EQ(g.thru, 18);
+}
+
+// The 2026 Masters final: Xander Schauffele played all four rounds from the
+// 1st tee; Bryson DeChambeau missed the cut, so ESPN sends his round 3 as "-"
+// with no holes and no round 4.
+static void test_masters() {
+  bool ok = false;
+  GolfCompetitor x = find("10140", &ok);
+  CHECK(ok);
+  CHECK(strcmp(x.country.data(), "usa") == 0);
+  CHECK_EQ(x.round_to_par[0], -2);
+  CHECK_EQ(x.round_to_par[1], 0);
+  CHECK_EQ(x.round_to_par[2], -2);
+  CHECK_EQ(x.round_to_par[3], -4);
+  const int x2[18] = {4, 5, 4, 3, 4, 3, 4, 4, 4, 3, 5, 4, 6, 4, 4, 3, 4, 4};
+  const int x4[18] = {4, 4, 3, 3, 4, 4, 4, 5, 4, 4, 4, 3, 4, 3, 4, 3, 4, 4};
+  check_round(x, 2, x2, __LINE__);
+  check_round(x, 4, x4, __LINE__);
+  CHECK_EQ(x.current_round, 4);
+  CHECK_EQ(x.thru, 18);
+
+  GolfCompetitor b = find("10046", &ok);
+  CHECK(ok);
+  CHECK_EQ(b.round_to_par[0], 4);
+  CHECK_EQ(b.round_to_par[1], 2);
+  CHECK_EQ(b.round_to_par[2], kNotPlayed);
+  CHECK_EQ(b.round_to_par[3], kNotPlayed);
+  const int b1[18] = {4, 6, 3, 3, 4, 3, 4, 5, 4, 4, 7, 3, 5, 4, 5, 4, 3, 5};
+  check_round(b, 1, b1, __LINE__);
+  for (int h = 0; h < 18; h++) {
+    CHECK_EQ(b.strokes[2][h], 0);
+    CHECK_EQ(b.strokes[3][h], 0);
+  }
+  CHECK_EQ(b.current_round, 2);
+  CHECK_EQ(b.thru, 18);
 }
 
 // Ben James, 2026 World Wide Technology Championship, round 2 in progress
@@ -143,7 +179,7 @@ static void test_scheduled() {
   CHECK_EQ(g.thru, 0);
 }
 
-// An edited copy of Penge with `linescores: []`, as LPGA and DP World send.
+// An edited copy of Penge with `linescores: []`, as LPGA and DP World may send.
 static void test_empty_linescores() {
   bool ok = false;
   GolfCompetitor g = find("900001", &ok);
@@ -168,16 +204,260 @@ static void test_missing_flag() {
 }
 
 static void test_not_found_and_bad_input() {
+  using golf_test::find_golfer;
   bool ok = true;
   GolfCompetitor g = find("123", &ok);
   CHECK(!ok);
   CHECK_EQ(g.id[0], '\0');
   GolfCompetitor h;
   const char cut[] = "{\"events\":[{\"competitions\":[{\"competitors\":[{\"id\":\"1\",\"linescores\":[{\"period\":1,";
-  CHECK(!parse_golf_competitor(cut, sizeof(cut) - 1, "1", h));
-  CHECK(!parse_golf_competitor(nullptr, 0, "1", h));
+  CHECK(!find_golfer(cut, sizeof(cut) - 1, "1", h));
+  CHECK(!find_golfer(nullptr, 0, "1", h));
   const char empty[] = "{}";
-  CHECK(!parse_golf_competitor(empty, 2, "1", h));
+  CHECK(!find_golfer(empty, 2, "1", h));
+  // An empty field, as ESPN sent for the Hero World Challenge before its
+  // field was set: no golfer to find, and nothing breaks.
+  const char no_field[] = "{\"events\":[{\"competitions\":[{\"competitors\":[]}]}]}";
+  CHECK(!find_golfer(no_field, sizeof(no_field) - 1, "1", h));
+  // A golfer with no id is not a golfer.
+  JsonDocument d;
+  deserializeJson(d, "{\"athlete\":{\"flag\":{\"href\":\"x/eng.png\"}},\"linescores\":[]}");
+  CHECK(!parse_golf_competitor(d.as<JsonObjectConst>(), h));
+  CHECK_EQ(h.country[0], '\0');
+}
+
+// The filter helper only adds keys, so it can go into a golfer filter that
+// already keeps other fields, including an empty object for each hole (a
+// read that only counts holes keeps them that way).
+static void test_filter_into_existing() {
+  JsonDocument filter;
+  JsonObject f = filter.to<JsonObject>();
+  f["score"] = true;
+  f["athlete"]["displayName"] = true;
+  JsonObject ls = f["linescores"].add<JsonObject>();
+  ls["period"] = true;
+  ls["linescores"].add<JsonObject>();
+  fill_golf_competitor_filter(f);
+  CHECK(f["score"] == true);
+  CHECK(f["athlete"]["displayName"] == true);
+  CHECK(f["athlete"]["flag"]["href"] == true);
+  CHECK_EQ(f["linescores"].size(), 1);
+  CHECK(f["linescores"][0]["displayValue"] == true);
+  CHECK_EQ(f["linescores"][0]["linescores"].size(), 1);
+  CHECK(f["linescores"][0]["linescores"][0]["value"] == true);
+
+  // Michael Thorbjornsen at the 2026 RSM Classic final, the biggest golfer
+  // in that document (7,705 B), exactly as ESPN sent him: through that
+  // filter he keeps the fields read here and loses his statistics.
+  std::string one = read_file("fixtures/golf_competitor_rsm_raw.json");
+  CHECK(!one.empty());
+  JsonDocument golfer;
+  CHECK(!deserializeJson(golfer, one, DeserializationOption::Filter(filter)));
+  CHECK(golfer["statistics"].isNull());
+  CHECK(golfer["athlete"]["displayName"] == "Michael Thorbjornsen");
+  GolfCompetitor g;
+  CHECK(parse_golf_competitor(golfer.as<JsonObjectConst>(), g));
+  CHECK(strcmp(g.id.data(), "4425904") == 0);
+  CHECK(strcmp(g.country.data(), "usa") == 0);
+  CHECK_EQ(g.round_to_par[0], -6);
+  CHECK_EQ(g.round_to_par[1], -3);
+  CHECK_EQ(g.round_to_par[2], -4);
+  CHECK_EQ(g.round_to_par[3], -3);
+  // Round 2 from the 10th tee: 4, 3, 5, 4 on 10 to 13, then 4, 4, 3, 5 on 1 to 4.
+  CHECK_EQ(g.strokes[1][9], 4);
+  CHECK_EQ(g.strokes[1][10], 3);
+  CHECK_EQ(g.strokes[1][11], 5);
+  CHECK_EQ(g.strokes[1][12], 4);
+  CHECK_EQ(g.strokes[1][0], 4);
+  CHECK_EQ(g.strokes[1][1], 4);
+  CHECK_EQ(g.strokes[1][2], 3);
+  CHECK_EQ(g.strokes[1][3], 5);
+  CHECK_EQ(g.strokes[3][16], 2);  // round 4, the 17th
+  CHECK_EQ(g.current_round, 4);
+  CHECK_EQ(g.thru, 18);
+
+  // A filter that already keeps every hole field whole (`true`) keeps them
+  // all: the helper doesn't cut it down to period and value.
+  JsonDocument whole_holes;
+  JsonObject w = whole_holes.to<JsonObject>();
+  w["linescores"].to<JsonArray>().add<JsonObject>()["linescores"] = true;
+  fill_golf_competitor_filter(w);
+  CHECK(w["linescores"][0]["linescores"] == true);
+  CHECK(w["linescores"][0]["displayValue"] == true);
+  JsonDocument kept;
+  CHECK(!deserializeJson(kept, one, DeserializationOption::Filter(whole_holes)));
+  CHECK(kept["linescores"][0]["linescores"][0]["scoreType"]["displayValue"] == "E");
+  CHECK(parse_golf_competitor(kept.as<JsonObjectConst>(), g));
+  CHECK_EQ(g.thru, 18);
+
+  // The same with the whole rounds list kept.
+  JsonDocument whole_rounds;
+  JsonObject wr = whole_rounds.to<JsonObject>();
+  wr["linescores"] = true;
+  fill_golf_competitor_filter(wr);
+  CHECK(wr["linescores"] == true);
+  CHECK(wr["id"] == true);
+}
+
+// Places after each round over the whole RSM Classic field (147 golfers,
+// fixtures/golf_rsm_field.json). Expected places were counted from the
+// recorded document by a separate Python script, not by this code: 1 +
+// golfers with a lower total, among golfers with every round so far.
+static void check_place(const GolfField &f, const GolfCompetitor &g, int round, int place, bool tied, int line) {
+  GolfPlace p = f.place_after(g, round);
+  checks++;
+  if (p.place != place || p.tied != tied) {
+    failures++;
+    printf("FAIL line %d: %s after round %d: %s%d, want %s%d\n", line, g.id.data(), round, p.tied ? "T" : "",
+           p.place, tied ? "T" : "", place);
+  }
+}
+
+static void test_field_places() {
+  std::string json = read_file("fixtures/golf_rsm_field.json");
+  CHECK(!json.empty());
+  static GolfField field;  // 1,412 B; static like the panel's, off the stack
+  field.clear();
+  CHECK(golf_test::each_golfer(json.data(), json.size(), [](const GolfCompetitor &g) { return field.add(g); }));
+  CHECK_EQ(field.size(), 147);
+  CHECK(!field.complete());
+  field.finish();
+  CHECK(field.complete());
+  CHECK_EQ(sizeof(GolfField), 1412);
+  GolfCompetitor g;
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));  // Marco Penge, won the playoff
+  CHECK_EQ(total_after(g, 1), -4);
+  CHECK_EQ(total_after(g, 2), -9);
+  CHECK_EQ(total_after(g, 3), -11);
+  CHECK_EQ(total_after(g, 4), -16);
+  check_place(field, g, 1, 17, true, __LINE__);
+  check_place(field, g, 2, 1, true, __LINE__);
+  check_place(field, g, 3, 4, true, __LINE__);
+  check_place(field, g, 4, 1, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11253", g));  // Rasmus Hojgaard
+  check_place(field, g, 1, 17, true, __LINE__);
+  check_place(field, g, 2, 4, true, __LINE__);
+  check_place(field, g, 3, 1, true, __LINE__);
+  check_place(field, g, 4, 5, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11101", g));  // Max Greyserman: 3rd alone after round 3
+  check_place(field, g, 1, 2, true, __LINE__);
+  check_place(field, g, 2, 10, true, __LINE__);
+  check_place(field, g, 3, 3, false, __LINE__);
+  check_place(field, g, 4, 1, true, __LINE__);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "10030", g));  // Zach Bauchou, missed the cut
+  check_place(field, g, 1, 90, true, __LINE__);
+  check_place(field, g, 2, 76, true, __LINE__);
+  check_place(field, g, 3, 0, false, __LINE__);
+  CHECK_EQ(total_after(g, 3), kNoTotal);
+
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11098", g));  // Cameron Champ, withdrew: round 1 only
+  check_place(field, g, 1, 142, true, __LINE__);
+  check_place(field, g, 2, 0, false, __LINE__);
+
+  // A round still being played has no total yet: Hossler is even through 13
+  // in round 2 (golf_competitors.json), so he has a place after round 1
+  // but none after round 2 until his 18th hole is in.
+  GolfCompetitor hossler = find("6011");
+  CHECK_EQ(total_after(hossler, 1), -6);
+  CHECK_EQ(total_after(hossler, 2), kNoTotal);
+  static GolfField live;
+  live.clear();
+  CHECK(live.add(hossler));
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+  CHECK(live.add(g));
+  live.finish();
+  check_place(live, hossler, 1, 1, false, __LINE__);  // -6 against Penge's -4
+  check_place(live, hossler, 2, 0, false, __LINE__);
+  check_place(live, g, 2, 1, false, __LINE__);  // Penge alone has a round 2 total
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "11098", g));
+
+  // Rounds outside 1 to 4 have no total.
+  CHECK_EQ(total_after(g, 0), kNoTotal);
+  CHECK_EQ(total_after(g, 5), kNoTotal);
+  check_place(field, g, 5, 0, false, __LINE__);
+
+  // Two tournaments on one scoreboard: the field takes only the drawn one.
+  // The second event is a copy of the RSM with every round 1 at -9; added
+  // to the same field it would put Penge 148th after round 1.
+  {
+    JsonDocument two;
+    deserializeJson(two, json);
+    JsonObject copy = two["events"].add<JsonObject>();
+    copy.set(two["events"][0].as<JsonObjectConst>());
+    copy["id"] = "1";
+    JsonArray golfers = copy["competitions"][0]["competitors"];
+    for (JsonObject c : golfers) {
+      JsonArray rounds = c["linescores"];
+      for (JsonObject r : rounds)
+        if (r["period"] == 1) r["displayValue"] = "-9";
+    }
+    std::string both;
+    serializeJson(two, both);
+    static GolfField one;
+    one.clear();
+    CHECK(golf_test::each_golfer(both.data(), both.size(), [](const GolfCompetitor &x) { return one.add(x); }, 0));
+    one.finish();
+    CHECK_EQ(one.size(), 147);
+    CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+    check_place(one, g, 1, 17, true, __LINE__);
+    one.clear();
+    CHECK(golf_test::each_golfer(both.data(), both.size(), [](const GolfCompetitor &x) { return one.add(x); }));
+    one.finish();
+    CHECK_EQ(one.size(), GolfField::kFieldMax);  // mixing both: 294 golfers, past the table
+    CHECK(!one.complete());
+  }
+
+  // A read that broke off after 40 golfers never calls finish(): no places
+  // from a part of the field (Penge is 1st of those 40 after round 1).
+  static GolfField part;
+  part.clear();
+  int taken = 0;
+  golf_test::each_golfer(json.data(), json.size(), [&](const GolfCompetitor &x) {
+    part.add(x);
+    return ++taken < 40;
+  });
+  CHECK_EQ(part.size(), 40);
+  CHECK(golf_test::find_golfer(json.data(), json.size(), "4585549", g));
+  check_place(part, g, 1, 0, false, __LINE__);
+
+  // A full field takes no more golfers and can't be finished, so it gives
+  // no places either; clear() starts over.
+  static GolfField full;
+  full.clear();
+  for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
+  CHECK(!full.add(g));
+  CHECK_EQ(full.size(), GolfField::kFieldMax);
+  full.finish();
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
+  full.clear();
+  CHECK_EQ(full.size(), 0);
+  CHECK(full.add(g));
+  full.finish();
+  CHECK(full.complete());
+  check_place(full, g, 1, 1, false, __LINE__);
+
+  // A golfer added after finish() (a second read without clear()) makes the
+  // field not whole again until the next finish().
+  CHECK(full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
+  full.finish();
+  check_place(full, g, 1, 1, true, __LINE__);
+
+  // A field of exactly kFieldMax, finished, then one more golfer from a
+  // read without clear(): refused, and the field is no longer whole.
+  full.clear();
+  for (int i = 0; i < GolfField::kFieldMax; i++) CHECK(full.add(g));
+  full.finish();
+  CHECK(full.complete());
+  CHECK(!full.add(g));
+  CHECK(!full.complete());
+  check_place(full, g, 1, 0, false, __LINE__);
 }
 
 // Values ESPN could send that a round can't hold.
@@ -212,6 +492,7 @@ int main() {
     return 1;
   }
   test_penge_final();
+  test_masters();
   test_tenth_tee_in_progress();
   test_even_round_in_progress();
   test_rounds_without_holes();
@@ -219,6 +500,8 @@ int main() {
   test_empty_linescores();
   test_missing_flag();
   test_not_found_and_bad_input();
+  test_filter_into_existing();
+  test_field_places();
   test_to_par_text();
   test_country_text();
   printf("test_golf_scores: %d checks, %d failures\n", checks, failures);

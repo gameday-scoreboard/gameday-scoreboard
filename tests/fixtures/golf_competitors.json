@@ -752,6 +752,525 @@
    ]
   },
   {
+   "id": "401811941",
+   "name": "Masters Tournament",
+   "competitions": [
+    {
+     "status": {
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Complete"
+      }
+     },
+     "competitors": [
+      {
+       "id": "10140",
+       "athlete": {
+        "displayName": "Xander Schauffele",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       },
+       "score": "-8",
+       "linescores": [
+        {
+         "period": 1,
+         "displayValue": "-2",
+         "linescores": [
+          {
+           "value": 4.0,
+           "period": 1
+          },
+          {
+           "value": 4.0,
+           "period": 2
+          },
+          {
+           "value": 4.0,
+           "period": 3
+          },
+          {
+           "value": 4.0,
+           "period": 4
+          },
+          {
+           "value": 3.0,
+           "period": 5
+          },
+          {
+           "value": 3.0,
+           "period": 6
+          },
+          {
+           "value": 4.0,
+           "period": 7
+          },
+          {
+           "value": 5.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 3.0,
+           "period": 10
+          },
+          {
+           "value": 4.0,
+           "period": 11
+          },
+          {
+           "value": 3.0,
+           "period": 12
+          },
+          {
+           "value": 4.0,
+           "period": 13
+          },
+          {
+           "value": 5.0,
+           "period": 14
+          },
+          {
+           "value": 5.0,
+           "period": 15
+          },
+          {
+           "value": 4.0,
+           "period": 16
+          },
+          {
+           "value": 3.0,
+           "period": 17
+          },
+          {
+           "value": 4.0,
+           "period": 18
+          }
+         ]
+        },
+        {
+         "period": 2,
+         "displayValue": "E",
+         "linescores": [
+          {
+           "value": 4.0,
+           "period": 1
+          },
+          {
+           "value": 5.0,
+           "period": 2
+          },
+          {
+           "value": 4.0,
+           "period": 3
+          },
+          {
+           "value": 3.0,
+           "period": 4
+          },
+          {
+           "value": 4.0,
+           "period": 5
+          },
+          {
+           "value": 3.0,
+           "period": 6
+          },
+          {
+           "value": 4.0,
+           "period": 7
+          },
+          {
+           "value": 4.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 3.0,
+           "period": 10
+          },
+          {
+           "value": 5.0,
+           "period": 11
+          },
+          {
+           "value": 4.0,
+           "period": 12
+          },
+          {
+           "value": 6.0,
+           "period": 13
+          },
+          {
+           "value": 4.0,
+           "period": 14
+          },
+          {
+           "value": 4.0,
+           "period": 15
+          },
+          {
+           "value": 3.0,
+           "period": 16
+          },
+          {
+           "value": 4.0,
+           "period": 17
+          },
+          {
+           "value": 4.0,
+           "period": 18
+          }
+         ]
+        },
+        {
+         "period": 3,
+         "displayValue": "-2",
+         "linescores": [
+          {
+           "value": 4.0,
+           "period": 1
+          },
+          {
+           "value": 5.0,
+           "period": 2
+          },
+          {
+           "value": 4.0,
+           "period": 3
+          },
+          {
+           "value": 4.0,
+           "period": 4
+          },
+          {
+           "value": 5.0,
+           "period": 5
+          },
+          {
+           "value": 3.0,
+           "period": 6
+          },
+          {
+           "value": 3.0,
+           "period": 7
+          },
+          {
+           "value": 3.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 5.0,
+           "period": 10
+          },
+          {
+           "value": 4.0,
+           "period": 11
+          },
+          {
+           "value": 3.0,
+           "period": 12
+          },
+          {
+           "value": 4.0,
+           "period": 13
+          },
+          {
+           "value": 3.0,
+           "period": 14
+          },
+          {
+           "value": 5.0,
+           "period": 15
+          },
+          {
+           "value": 3.0,
+           "period": 16
+          },
+          {
+           "value": 4.0,
+           "period": 17
+          },
+          {
+           "value": 4.0,
+           "period": 18
+          }
+         ]
+        },
+        {
+         "period": 4,
+         "displayValue": "-4",
+         "linescores": [
+          {
+           "value": 4.0,
+           "period": 1
+          },
+          {
+           "value": 4.0,
+           "period": 2
+          },
+          {
+           "value": 3.0,
+           "period": 3
+          },
+          {
+           "value": 3.0,
+           "period": 4
+          },
+          {
+           "value": 4.0,
+           "period": 5
+          },
+          {
+           "value": 4.0,
+           "period": 6
+          },
+          {
+           "value": 4.0,
+           "period": 7
+          },
+          {
+           "value": 5.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 4.0,
+           "period": 10
+          },
+          {
+           "value": 4.0,
+           "period": 11
+          },
+          {
+           "value": 3.0,
+           "period": 12
+          },
+          {
+           "value": 4.0,
+           "period": 13
+          },
+          {
+           "value": 3.0,
+           "period": 14
+          },
+          {
+           "value": 4.0,
+           "period": 15
+          },
+          {
+           "value": 3.0,
+           "period": 16
+          },
+          {
+           "value": 4.0,
+           "period": 17
+          },
+          {
+           "value": 4.0,
+           "period": 18
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "10046",
+       "athlete": {
+        "displayName": "Bryson DeChambeau",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       },
+       "score": "+6",
+       "linescores": [
+        {
+         "period": 1,
+         "displayValue": "+4",
+         "linescores": [
+          {
+           "value": 4.0,
+           "period": 1
+          },
+          {
+           "value": 6.0,
+           "period": 2
+          },
+          {
+           "value": 3.0,
+           "period": 3
+          },
+          {
+           "value": 3.0,
+           "period": 4
+          },
+          {
+           "value": 4.0,
+           "period": 5
+          },
+          {
+           "value": 3.0,
+           "period": 6
+          },
+          {
+           "value": 4.0,
+           "period": 7
+          },
+          {
+           "value": 5.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 4.0,
+           "period": 10
+          },
+          {
+           "value": 7.0,
+           "period": 11
+          },
+          {
+           "value": 3.0,
+           "period": 12
+          },
+          {
+           "value": 5.0,
+           "period": 13
+          },
+          {
+           "value": 4.0,
+           "period": 14
+          },
+          {
+           "value": 5.0,
+           "period": 15
+          },
+          {
+           "value": 4.0,
+           "period": 16
+          },
+          {
+           "value": 3.0,
+           "period": 17
+          },
+          {
+           "value": 5.0,
+           "period": 18
+          }
+         ]
+        },
+        {
+         "period": 2,
+         "displayValue": "+2",
+         "linescores": [
+          {
+           "value": 5.0,
+           "period": 1
+          },
+          {
+           "value": 5.0,
+           "period": 2
+          },
+          {
+           "value": 3.0,
+           "period": 3
+          },
+          {
+           "value": 3.0,
+           "period": 4
+          },
+          {
+           "value": 4.0,
+           "period": 5
+          },
+          {
+           "value": 4.0,
+           "period": 6
+          },
+          {
+           "value": 3.0,
+           "period": 7
+          },
+          {
+           "value": 4.0,
+           "period": 8
+          },
+          {
+           "value": 4.0,
+           "period": 9
+          },
+          {
+           "value": 4.0,
+           "period": 10
+          },
+          {
+           "value": 4.0,
+           "period": 11
+          },
+          {
+           "value": 3.0,
+           "period": 12
+          },
+          {
+           "value": 6.0,
+           "period": 13
+          },
+          {
+           "value": 4.0,
+           "period": 14
+          },
+          {
+           "value": 4.0,
+           "period": 15
+          },
+          {
+           "value": 3.0,
+           "period": 16
+          },
+          {
+           "value": 4.0,
+           "period": 17
+          },
+          {
+           "value": 7.0,
+           "period": 18
+          }
+         ]
+        },
+        {
+         "period": 3,
+         "displayValue": "-",
+         "linescores": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "0",
    "name": "Edited copies of a real competitor",
    "competitions": [
