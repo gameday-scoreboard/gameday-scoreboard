@@ -438,7 +438,7 @@ script:
               id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
               ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
                        app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
-                       id(boot_join_invite) ? (app ? "the invitation, no QR" : "the invitation with the app's QR code")
+                       id(boot_join_invite) ? (id(boot_join_app) ? "the invitation, no QR" : "the invitation with the app's QR code")
                        : id(boot_join_addr) ? "the address"
                                             : "the board");
               if (moment)
