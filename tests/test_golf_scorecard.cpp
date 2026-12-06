@@ -560,6 +560,23 @@ static void test_draw_clipped() {
   CHECK_EQ(draw_scorecard(none, c, 4.0f), 18);
 }
 
+// A round set as the current one before any hole of it is played (a golfer
+// between rounds, or a page that sets the round itself): nothing lit, no
+// start tee, on the 1st, and the holes in order from 1.
+static void test_round_not_started() {
+  GolfCompetitor g;
+  g.strokes[0] = {4, 4, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 4, 4, 5, 4, 3, 4};
+  g.round_to_par[0] = 0;
+  g.current_round = 2;
+  CardRound c = card_round(g, kSeaside);
+  CHECK_EQ(c.round, 2);
+  CHECK_EQ(c.start_hole, 0);
+  CHECK_EQ(c.thru, 0);
+  CHECK_EQ(c.on_hole, 1);
+  for (int k = 0; k < 18; k++) CHECK_EQ(c.play_order[k], k + 1);
+  CHECK(!card_thru_starred(c));
+}
+
 int main() {
   if (doc().empty()) {
     printf("FAIL: fixtures/golf_competitors.json not found (run from tests/)\n");
@@ -585,6 +602,7 @@ int main() {
   test_draw_tenth_tee();
   test_draw_rounds_only();
   test_draw_clipped();
+  test_round_not_started();
   printf("golf scorecard static tables: kHoleColours %u bytes, kCardGeom %u bytes; CardRound %u bytes\n",
          (unsigned)sizeof(kHoleColours), (unsigned)sizeof(kCardGeom), (unsigned)sizeof(CardRound));
   printf("test_golf_scorecard: %d checks, %d failures\n", checks, failures);

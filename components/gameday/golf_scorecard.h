@@ -168,8 +168,8 @@ inline int card_total(const GolfCompetitor &g) {
 }
 
 // The tee a round started on: the first played hole, counting from hole 1,
-// whose hole before it (18 before 1) wasn't played. A full round, or none,
-// reads from hole 1.
+// whose hole before it (18 before 1) wasn't played. A full round reads from
+// hole 1; a round with no hole played gives 0.
 inline int card_start_hole(const std::array<uint8_t, kHoles> &strokes) {
   int played = 0;
   for (uint8_t s : strokes) played += s ? 1 : 0;
@@ -188,16 +188,18 @@ inline CardRound card_round(const GolfCompetitor &g, const CoursePars &pars) {
   c.round = g.current_round;
   const std::array<uint8_t, kHoles> &s = g.strokes[c.round - 1];
   c.start_hole = static_cast<uint8_t>(card_start_hole(s));
+  // A round with no hole played yet (start_hole 0) is laid out from hole 1.
+  const int from = c.start_hole != 0 ? c.start_hole : 1;
 
   // Play order: played holes from the start tee round, then the rest.
   int n = 0;
   for (int k = 0; k < kHoles; k++) {
-    int h = (c.start_hole - 1 + k) % kHoles;
+    int h = (from - 1 + k) % kHoles;
     if (s[h]) c.play_order[n++] = static_cast<uint8_t>(h + 1);
   }
   c.thru = static_cast<uint8_t>(n);
   for (int k = 0; k < kHoles; k++) {
-    int h = (c.start_hole - 1 + k) % kHoles;
+    int h = (from - 1 + k) % kHoles;
     if (!s[h]) {
       if (c.on_hole == 0) c.on_hole = static_cast<uint8_t>(h + 1);
       c.play_order[n++] = static_cast<uint8_t>(h + 1);
