@@ -48,6 +48,17 @@ On **Where's home?** the app also has **Use my location**. Android asks for your
 On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with setup on its device page, the walkthrough offers the device page's two ways through, with the same screens and words:
+
+- **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
+- **Make it yours**: **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+
+Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
+
+On **Where's home?** the app also has **Use my location**. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. If you say no, or the phone can't tell where it is, type your city or town and tap **Find** instead. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+:::
+
 If the panel can't join, it says **Can't join**, the network's name and **Check name and password** for 30 seconds, and the app asks for them again.
 
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
