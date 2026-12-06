@@ -168,13 +168,14 @@ globals:
   - id: boot_joined_ssid
     type: std::string
     initial_value: ''
-  # The network the app last handed over by Bluetooth this boot (improv_ble
-  # on_provisioning), empty if none. A join to it was set up from the app.
+  # The network the app last handed over by Bluetooth (improv_ble
+  # on_provisioning), empty if none, cleared by the join that uses it. A
+  # join to it was set up from the app.
   - id: boot_app_ssid
     type: std::string
     initial_value: ''
-  # True once the panel has been in setup this boot (no network, the hotspot
-  # up), so its first join is to a network it was just given.
+  # True while the panel has been in setup (no network, the hotspot up) and
+  # not joined since, so that join is to a network it was just given.
   - id: boot_was_setup
     type: bool
     initial_value: 'false'
@@ -417,6 +418,12 @@ script:
               // mid-game, is not one.
               const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
               moment = !same && (app || id(boot_was_setup));
+              // Used up by this join: a later switch this boot (the device
+              // page, a fallback to another saved network) is not one,
+              // unless the panel goes back into setup or the app hands over
+              // a network again.
+              id(boot_was_setup) = false;
+              id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
               id(boot_join_app) = app;
               // Marked as shown only once it draws (below), so a join that
