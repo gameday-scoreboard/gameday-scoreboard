@@ -8498,6 +8498,19 @@ static void test_kickoff_weather() {
   CHECK_EQ(wx_due_in_ms(0, 60000, t), 0u);
   CHECK_EQ(wx_due_in_ms(t - 70000, 60000, t), 0u);
   CHECK(wx_gap_ok(kWxEspnGapMs) && !wx_gap_ok(kWxEspnGapMs - 1));
+
+  // A town's lookup goes during a live game: its polls every 10 s leave no
+  // gap, and setup's Where's home waits on the place. A forecast still waits
+  // for the gap, and the lookup still lets the board's read after a settings
+  // change go first.
+  const bool live_gap = wx_gap_ok(10000);  // a live game: the next poll 10 s off
+  CHECK(!live_gap);
+  CHECK(wx_read_may_start(live_gap, false, true));    // the lookup, mid-game
+  CHECK(!wx_read_may_start(live_gap, false, false));  // the forecast waits
+  CHECK(!wx_read_may_start(live_gap, true, true));    // the board's read first
+  CHECK(wx_read_may_start(true, false, false));       // a gap: either read
+  CHECK(wx_read_may_start(true, false, true));
+  CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
 }
 
 // The FCC screen (regulatory.h): every page fits its board, and the words

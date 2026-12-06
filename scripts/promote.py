@@ -112,6 +112,17 @@ def find_pr(base, head):
     return out or None
 
 
+def prep_body(version):
+    """The release prep PR's description. It passes the PR checks in
+    docs-check.yml: the no-docs line, and the Not tested line
+    (scripts/not_tested_check.py)."""
+    return (f"Names the release on dev: `## Unreleased` becomes `## v{version}` in CHANGELOG.md "
+            f"and `version` in {YAML} is `{version}`. Made by scripts/promote.py.\n\n"
+            "No owner-visible change, no docs: the release's notes and docs went in with each change.\n\n"
+            "Not tested: nothing new, it only renames a heading and sets the version; "
+            "each change was tested in its own PR.\n")
+
+
 def prep(version, dry_run):
     branch = f"release-{version}-prep"
     if dry_run:
@@ -130,11 +141,8 @@ def prep(version, dry_run):
             run("git", "push", "-u", "origin", branch, cwd=wt)
         finally:
             run("git", "worktree", "remove", "--force", str(wt))
-    body = (f"Names the release on dev: `## Unreleased` becomes `## v{version}` in CHANGELOG.md "
-            f"and `version` in {YAML} is `{version}`. Made by scripts/promote.py.\n\n"
-            "No owner-visible change, no docs: the release's notes and docs went in with each change.\n")
     url = run("gh", "pr", "create", "-R", REPO, "--base", "dev", "--head", branch,
-              "--title", f"Release prep: v{version}", "--body", body)
+              "--title", f"Release prep: v{version}", "--body", prep_body(version))
     number = url.rstrip("/").rsplit("/", 1)[1]
     print(f"Opened {url}; waiting for its checks.")
     # Checks take a few seconds to register; `gh pr checks` fails until one has.

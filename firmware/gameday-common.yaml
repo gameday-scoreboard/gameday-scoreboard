@@ -1123,8 +1123,10 @@ light:
     # before it. The boot step at priority 300 turns it off again after a
     # night the game put the panel to sleep.
     restore_mode: RESTORE_AND_ON
+    # A new panel starts at full brightness; one with a saved level keeps it.
+    # The heat guard and the power mark still cap it (guard_brightness).
     initial_state:
-      brightness: 50%
+      brightness: 100%
     # The panel's own scale: brightness 128 is half the LEDs' drive, as it
     # was on the old slider.
     gamma_correct: 1.0

@@ -18,6 +18,13 @@ const test = base.test.extend({
     );
     await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
+    // Answer every read slowReads still holds before the browser closes.
+    // Leave the page first so it sends no new ones.
+    const reads = held.get(page);
+    if (reads) {
+      await page.goto("about:blank");
+      while (reads.size) await Promise.all(reads);
+    }
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
 });
@@ -58,12 +65,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A busy panel answers late. Each /gameday/state read is taken when it
 // arrives and handed to the page `ms` later, so a read that left before a tap
 // comes back with the settings from before it.
-const slowReads = (page, ms) =>
-  page.route("**/gameday/state*", async (route) => {
-    const res = await route.fetch();
-    await sleep(ms);
-    await route.fulfill({ response: res });
+// A read held when the test ends would be answered while the browser closes
+// ("Fetch response has been disposed"), so the page fixture waits for the
+// reads held here.
+// The wait must not be unrouteAll({ behavior: "wait" }). With two reads held,
+// the first one answered turns Playwright's interception off. The second one
+// then fails with "Route is already handled!".
+const held = new WeakMap();
+const slowReads = (page, ms) => {
+  const reads = new Set();
+  held.set(page, reads);
+  return page.route("**/gameday/state*", async (route) => {
+    const read = (async () => {
+      const res = await route.fetch();
+      await sleep(ms);
+      await route.fulfill({ response: res });
+    })();
+    reads.add(read);
+    try {
+      await read;
+    } finally {
+      reads.delete(read);
+    }
   });
+};
 // Holds the first /gameday/set for `ms` before it reaches the mock, so a later
 // post sent alongside it would land first.
 const slowFirstPost = (page, ms) => {
@@ -1179,6 +1204,39 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(tile).toHaveAttribute("aria-pressed", "true");
 });
 
+test("Try it plays the first favorite's celebration, and a no comes back in the panel's words", async ({ page, request }) => {
+  const t = (l, id, abbr, name) => ({ l, id, abbr, name });
+  // A button-only team isn't the first favorite; the next game isn't live yet.
+  await reset(request, {
+    favs: [Object.assign(t("nfl", 21, "PHI", "Philadelphia Eagles"), { btn: true }), t("nhl", 25, "ANA", "Anaheim Ducks"), {}, {}],
+    game: { s: "NOT_FOUND", l: "nfl" },
+  });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "nhl:25" });
+  // With no favorite, the panel's own.
+  await reset(request, { favs: [{}, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expectSet(request, { celebnow: "panel" });
+  // During a live game the panel says no, once, and the page shows why.
+  await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "IN" } });
+  await page.reload();
+  await tab(page, "display");
+  await page.locator("#celebTry").click();
+  await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
+  const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
+  expect(posts).toHaveLength(1);
+  // Celebrations off says so first.
+  await reset(request, { celebrate: 0, game: { s: "IN" } });
+  const r = await request.post("/gameday/set", { form: { celebnow: "panel", opp: "0" } });
+  expect(r.status()).toBe(409);
+  expect(await r.json()).toEqual({ error: "Celebrations are set to Off.", why: "off" });
+  expect((await deviceState(request)).opp).toBe(true);
+});
+
 test("a button-only team leaves the favorites when no button is set to it, and a full list adds none", async ({ page, request }) => {
   const t = (l, id, abbr, name) => ({ l, id, abbr, name });
   await reset(request, {
@@ -1309,7 +1367,12 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   await expect(page.locator("#fxListCtls .fxlist").nth(0).locator(".pbtn")).toHaveText("Button 1");
   await expect(page.locator("#fxListCtls .fxlist").nth(1).locator(".pbtn")).toHaveText("Button 2");
   // Calm emptied and Party deleted: both buttons fall back to their own favorites, and say so.
+  // The change comes from elsewhere, so the page hears of it on the panel's
+  // next board update. Without the push, the page's last read after the
+  // button 2 pick can come before the post, and a busy machine waits for the
+  // 15 s poll.
   await request.post("/gameday/set", { form: { fxlists: "Calm=;Empty=" } });
+  await push(request);
   await tab(page, "device");
   await expect(btns.nth(0).locator("label small")).toHaveText("That effect playlist is gone or has no effects, so it is favorite 1: dallas cowboys for now.");
   await expect(btns.nth(1).locator("label small")).toHaveText("That effect playlist is gone or has no effects, so it is favorite 2 (empty) for now.");
@@ -1870,7 +1933,13 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  await expect(page.locator("#liveLg")).toHaveText("Leagues follow your favorites. Tap one to choose by hand.");
+  // No favorites and no leagues picked: every league, as a new panel reads.
+  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
+  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip").count());
+  // The first tap there picks that one league, not the other eleven.
+  await chip(page, "NBA").click();
+  await expectSet(request, { live: "nba" });
+  await expect(chipsOn(page)).toHaveText(["NBA"]);
 });
 
 test("a slow settings post isn't overtaken by the next tap's", async ({ page, request }) => {
@@ -4471,4 +4540,340 @@ test("Help shape Game Day sends what its details line says, when the panel's sta
   await page.locator("#ideaSend").click();
   await expect.poll(() => posted.length).toBe(2);
   expect(posted[1].details).toEqual({ app: "device", firmware: "1.5.4", board: "waveshare" });
+});
+
+// ---- first-run setup: Quick start and Make it yours ---------------------------
+// A panel nobody has set up: no mode or team picked yet (state setup false).
+const NEW_PANEL = { setup: false, favs: [{}, {}, {}, {}], next: [] };
+const COWBOYS_NEXT = [{ slot: 1, t: { l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, id: "401772001", s: "PRE",
+  kick: 1792531500, oi: 21, oa: "PHI", ts: 0, os: 0, tv: "FOX", detail: "Sun 3:25 PM", done: false }];
+const wizTitle = (page) => page.locator("#wizTitle");
+// A range input can't be typed into: set it and send the change a release of the thumb sends.
+const slide = (locator, v) => locator.evaluate((r, v) => {
+  r.value = v;
+  r.dispatchEvent(new Event("input"));
+  r.dispatchEvent(new Event("change"));
+}, String(v));
+const lightPosts = async (request) => (await entityPosts(request)).filter((p) => p.path.startsWith("/light/"));
+
+test("setup opens by itself on a panel not set up yet, and from Run setup after that", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await expect(page.locator("#wiz")).toBeVisible();
+  await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
+  await expect(page.locator("#wizNow")).toHaveText("No games on right now");
+  await expect(page.locator(".wizcard b")).toHaveText(["Quick start", "Make it yours"]);
+  await expect(page.locator(".wizcard .wiztime")).toHaveText(["About 1 minute", "About 3 minutes"]);
+  await expect(page.locator("#wizBody .hint")).toHaveText(
+    "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab.");
+  // Skip setup on Welcome closes it and sends nothing.
+  await page.locator("#wizSkip").click();
+  await expect(page.locator("#wiz")).toBeHidden();
+  expect(await sets(request)).toEqual([]);
+
+  // A panel that is set up doesn't open it by itself.
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#modes button.on")).toHaveText(/^Favorite teams/);
+  await expect(page.locator("#wiz")).toBeHidden();
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
+  await page.locator("#wizClose").click();
+  await expect(page.locator("#wiz")).toBeHidden();
+});
+
+test("setup's Welcome says what the panel shows now", async ({ page, request }) => {
+  await reset(request);
+  const g = (await deviceState(request)).game;
+  await reset(request, { ...NEW_PANEL, game: { ...g, s: "IN", ts: 21, os: 17, detail: "3rd quarter" } });
+  await page.goto("/");
+  await expect(page.locator("#wizNow")).toHaveText("On your panel now: DAL 21, PHI 17, 3rd quarter");
+});
+
+test("Quick start: home, what the panel is for and the payoff, each choice sent as it is made", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, next: COWBOYS_NEXT });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 3");
+  // No location button: the page is plain http, and browsers share location with https pages only.
+  await expect(page.getByRole("button", { name: /location/i })).toHaveCount(0);
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  // The town alone: the Weather card's switch stays off.
+  await expectSet(request, { town: "Coppell", wxon: "0" });
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  expect((await deviceState(request)).wxon).toBe(false);
+  await expect(page.locator("#wizFavs")).toHaveText("None yet");
+
+  // What's this panel for, with no team picked: Every game is marked, and the
+  // three that need a team say so and go back to Where's home.
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("Every game");
+  await expect(page.locator(".wizcard .wizneed")).toHaveText(["Pick a team first", "Pick a team first", "Pick a team first"]);
+  await page.getByRole("radio", { name: /^My teams/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+
+  // Search for another team opens the team chooser over setup.
+  await page.locator("#wizSearch").click();
+  await page.locator("#q").fill("cowboys");
+  await page.locator('#tiles [data-key="nfl:6"]').click();
+  await expectSet(request, { favs: "nfl:6" });
+  await page.locator("#close").click();
+  await expect(page.locator("#wizFavs")).toHaveText("Dallas Cowboys");
+  // Next with the same town sends nothing more.
+  await page.locator("#wizNext").click();
+  await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("My teams");
+  await expect(page.locator(".wizcard .wizneed")).toHaveCount(0);
+  await expect(page.locator(".wizcard small")).toHaveText([
+    "Your teams' games, and their next game in between.",
+    "Every live game in your sports, all day. Your teams take over when they play.",
+    "Dark until one of your teams plays. On before kickoff, off after the final.",
+    "A clock most of the time. Your teams' games take the panel while they're on.",
+  ]);
+
+  // Each setup sends exactly its keys; a second one first puts back what the
+  // first set and it doesn't.
+  await page.getByRole("radio", { name: /^Clock and scores/ }).click();
+  await expectSet(request, { mode: "4", cards: "clock:1,next:0" });
+  let st = await deviceState(request);
+  expect(st.cards.filter((c) => c.id === "clock" || c.id === "next").map((c) => c.id + ":" + c.on)).toEqual(["next:false", "clock:true"]);
+  await page.getByRole("radio", { name: /^Game days only/ }).click();
+  await expectSet(request, { cards: "clock:1,next:1", mode: "4", wake: "1", after: "off" });
+  await page.getByRole("radio", { name: /^Every game/ }).click();
+  await expectSet(request, { wake: "0", after: "scoreboard", mode: "5", favtake: "1" });
+  await page.getByRole("radio", { name: /^My teams/ }).click();
+  await expectSet(request, { favtake: "0", mode: "4", wake: "0", after: "scoreboard" });
+  st = await deviceState(request);
+  expect([st.mode, st.wake, st.after, st.favtake]).toEqual([4, false, "scoreboard", false]);
+  expect(st.setup).toBe(true);
+
+  // The Brightness slider moves the real panel.
+  await expect(page.locator("#wizBright")).toHaveValue("128");
+  await slide(page.locator("#wizBright"), 255);
+  await expect.poll(async () => (await lightPosts(request)).map((p) => p.q.brightness)).toEqual(["255"]);
+
+  // The payoff: what the panel does now, and the favorites' next games.
+  const before = (await sets(request)).length;
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  // Only the celebration: Next on a setup already picked sends nothing again.
+  await expectSet(request, { celebnow: "nfl:6" });
+  expect((await sets(request)).slice(before)).toEqual([{ celebnow: "nfl:6" }]);
+  await expect(page.locator("#wizSays")).toHaveText("The Dallas Cowboys' games, and their next game in between.");
+  await expect(page.locator("#wizWeek .n")).toHaveText(["Dallas Cowboys vs PHI"]);
+  // 1792531500 is Tue Oct 20 2026, 4:25 PM in the tests' US Central.
+  await expect(page.locator("#wizWeek .w")).toHaveText(["Tue, Oct 20 4:25 PM · FOX"]);
+  await expect(page.locator("#wizMore")).toHaveText(/Want to make it yours\?\s*2 more minutes/);
+  await expect(page.locator("#wizSkip")).toBeHidden();
+  await page.locator("#wizNext").click();
+  await expect(page.locator("#wiz")).toBeHidden();
+});
+
+test("Make it yours: what you watch, brightness and the night, between games, big moments", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("What you watch");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 6");
+  await page.getByRole("radio", { name: "College" }).click();
+  await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
+  await expect(page.locator(".wizlg .chip")).toHaveText(["NCAAF", "NCAAM", "NCAAW", "NCAAVB", "NCAAH"]);
+  await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
+  await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
+  await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");
+
+  // Where's home, skipped: nothing sent.
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  const before = (await sets(request)).length;
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Brightness");
+  expect((await sets(request)).length).toBe(before);
+
+  // Brightness, and the night schedule: No to start, the panel's own hours.
+  await expect(page.getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#wizNightSet")).toBeHidden();
+  await page.getByRole("radio", { name: "Yes" }).click();
+  await expectSet(request, { night: "1" });
+  await expect(page.locator("#wizNightSet")).toBeVisible();
+  await expect(page.locator("#wizNightStart")).toHaveValue("23:00");
+  await expect(page.locator("#wizNightEnd")).toHaveValue("07:00");
+  await page.locator("#wizNightStart").fill("22:00");
+  await expectSet(request, { nightstart: "22:00" });
+  await slide(page.locator("#wizNightLevel"), 40);
+  await expectSet(request, { nightlevel: "40" });
+  await page.getByRole("radio", { name: "Off" }).click();
+  await expectSet(request, { nightscreen: "0" });
+  await expect(page.locator("#wizNightLevelRow")).toBeHidden();
+  await expect(page.locator("#wizBody > .hint")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+
+  // Between games: the panel shows live games with no team picked.
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Between games");
+  await expect(page.locator(".wizcard b")).toHaveText(["Other live games", "A countdown to the next game", "A clock", "Nothing, dark until a game"]);
+  await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("Other live games");
+  // Next sends the one marked.
+  await page.locator("#wizNext").click();
+  await expectSet(request, { mode: "5", favtake: "1" });
+
+  await expect(wizTitle(page)).toHaveText("Big moments");
+  await expect(page.getByRole("radio", { name: "Fireworks and confetti" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Nothing" }).click();
+  await expectSet(request, { celebrate: "0" });
+  await page.getByRole("radio", { name: "Take turns" }).click();
+  await expectSet(request, { collide: "1" });
+
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await expect(page.locator("#wizSays")).toHaveText(
+    "Showing live college football, men's college basketball, women's college basketball and men's college hockey games. Dark from 10 PM to 7 AM.");
+  await expect(page.locator("#wizWeekBox")).toBeHidden();
+  await expect(page.locator("#wizMore")).toHaveCount(0);
+  const st = await deviceState(request);
+  expect([st.mode, st.night, st.nightstart, st.nightscreen, st.nightlevel, st.celebrate, st.collide, st.setup])
+    .toEqual([5, true, "22:00", false, 40, 0, 1, true]);
+});
+
+test("Quick start's payoff offers Make it yours, which skips Where's home", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  // Skip sent nothing; the payoff plays its celebration.
+  await expectSet(request, { celebnow: "nfl:6" });
+  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }]);
+  await page.locator("#wizMore").click();
+  const titles = [];
+  for (let i = 0; i < 4; i++) {
+    titles.push(await wizTitle(page).textContent());
+    await page.locator("#wizSkip").click();
+  }
+  expect(titles).toEqual(["What you watch", "Brightness", "Between games", "Big moments"]);
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 5 of 5");
+  // Coming from Quick start, Between games has the setup picked there marked.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizBack").click();
+  await expect(wizTitle(page)).toHaveText("Between games");
+  await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("A countdown to the next game");
+  // Each path's payoff played the celebration once; nothing else was sent.
+  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
+});
+
+// Coppell's home teams and Texas's college football schools, from
+// tests/fixtures/home_cases.json (written by hand, the cases the apps run too).
+const homeCases = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "home_cases.json"), "utf8"));
+const COPPELL = homeCases.metros.find((c) => c.city === "Coppell, TX");
+const TEXAS = homeCases.states.find((c) => c.state === "Texas");
+
+test("Where's home offers the city's pro teams in one tap, in-season leagues first, and the state's colleges", async ({ page, request }) => {
+  // December: the NFL, NBA and NHL are playing; MLB, MLS and the WNBA aren't.
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00-06:00"));
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  // The mock's geocoder puts any town at Coppell's point, in Texas.
+  await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+  const pro = page.locator(".wizpro .wizlogo");
+  expect((await pro.evaluateAll((bs) => bs.map((b) => b.dataset.key))).sort()).toEqual(COPPELL.teams.slice().sort());
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6);
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all 6");
+  // Untick one first.
+  await page.locator('.wizpro .wizlogo[data-key="wnba:3"]').click();
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all 5");
+  await page.locator("#wizAddAll").click();
+  await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185" });
+  // The one left unticked stays out.
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all");
+  await expect(page.locator("#wizAddAll")).toBeDisabled();
+  await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
+
+  // Texas's colleges: the football schools, then More for the rest.
+  const col = page.locator(".wizcol .wizlogo");
+  await expect(page.locator(".wizcol .sub")).toHaveText("College teams in Texas");
+  await expect(page.locator(".wizcol .wizlogo:visible")).toHaveCount(TEXAS.football.length);
+  expect((await page.locator(".wizcol .wizlogo:visible").evaluateAll((bs) => bs.map((b) => Number(b.dataset.key.split(":")[1])))).sort((a, b) => a - b))
+    .toEqual(TEXAS.football.slice().sort((a, b) => a - b));
+  await page.locator("#wizMoreCol").click();
+  expect(await col.count()).toBeGreaterThan(TEXAS.football.length);
+  await page.locator('.wizcol .wizlogo[data-key="ncaa:251"]').click();
+  await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185,ncaa:251" });
+  await expect(page.locator('.wizcol .wizlogo[data-key="ncaa:251"]')).toHaveAttribute("aria-pressed", "true");
+
+  // A starter playlist per league picked: that league's live games, its teams taking over.
+  await page.locator('#wizHome .chip[data-lg="nfl"]').click();
+  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
+  await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Where's home follows What you watch: no college row for pro, college first for college", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.getByRole("radio", { name: "College" }).click();
+  await page.locator("#wizNext").click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizHome > div").first()).toHaveClass("wizcol");
+  // The pro teams' leagues were left out of what they watch: none ticked.
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator("#wizAddAll")).toBeDisabled();
+  // A college tap adds the school's team in a league they kept.
+  await page.locator('.wizcol .wizlogo[data-key="ncaa:251"]').click();
+  await expectSet(request, { favs: "ncaa:251" });
+
+  await page.locator("#wizBack").click();
+  await page.getByRole("radio", { name: "Pro" }).click();
+  await page.locator("#wizNext").click();
+  await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+  await expect(page.locator(".wizcol")).toHaveCount(0);
+});
+
+test("the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
+  // The celebration goes in the page's queue of posts, so a post made after
+  // the payoff has the celebration's (or its absence) in the log before it.
+  const toPayoff = async () => {
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
+    await page.locator("#wizSkip").click();
+    await expect(wizTitle(page)).toHaveText("You're all set");
+  };
+  const thenAPost = async (kind) => {
+    await page.locator("#wizMore").click();
+    await page.getByRole("radio", { name: kind }).click();
+    await expectSet(request, { live: kind === "Pro" ? "nfl,mlb,nba,wnba,nhl,mls,epl" : "ncaa,mcbb,wcbb,wcvb,mchk" });
+  };
+  const celebs = async () => (await sets(request)).filter((q) => "celebnow" in q);
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  await toPayoff();
+  await expectSet(request, { celebnow: "nfl:6" });
+  // Back and on again: once a path.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await thenAPost("Pro");
+  expect(await celebs()).toEqual([{ celebnow: "nfl:6" }]);
+
+  // No favorite: the panel's own celebration.
+  await reset(request, NEW_PANEL);
+  await page.reload();
+  await toPayoff();
+  await expectSet(request, { celebnow: "panel" });
+
+  // Celebrations off: nothing.
+  await reset(request, { ...NEW_PANEL, celebrate: 0 });
+  await page.reload();
+  await toPayoff();
+  await thenAPost("College");
+  expect(await celebs()).toEqual([]);
 });
