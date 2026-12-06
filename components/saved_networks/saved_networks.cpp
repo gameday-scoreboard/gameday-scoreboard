@@ -137,7 +137,10 @@ void SavedNetworks::pending_timeout_() {
     return;
   }
 #endif
-  ESP_LOGW(TAG, "The new password for %s did not connect; back to the saved one", this->pending_.ssid);
+  // The network's name in an info line only: warnings go into the problem
+  // report (gameday/report.h), and a network forgotten since isn't scrubbed.
+  ESP_LOGW(TAG, "A new password did not connect; back to the saved one");
+  ESP_LOGI(TAG, "The new password was for %s", this->pending_.ssid);
   this->pending_ = {};
   this->reapply();
 }
@@ -474,7 +477,9 @@ void SavedNetworks::switch_timeout_() {
   }
   this->switch_failed_ms_ = std::max<uint32_t>(millis(), 1);
   this->switching_ = false;
-  ESP_LOGW(TAG, "%s did not connect; back to the saved networks", target.ssid);
+  // The name in an info line only, as in pending_timeout_().
+  ESP_LOGW(TAG, "The network it switched to did not connect; back to the saved networks");
+  ESP_LOGI(TAG, "The network that did not connect: %s", target.ssid);
   this->apply_();
 #ifdef USE_ESP32
   esp_wifi_disconnect();

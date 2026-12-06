@@ -279,6 +279,10 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/crash              the last crash, watchdog or brownout restart and its
 //                                    backtrace, kept in flash (components/crash_report)
 //   POST /gameday/crash?clear=1      empties it
+//   GET  /gameday/report             what a problem report sends: version, board, panels,
+//                                    health, Wi-Fi, mode, favorites, the crash report and the
+//                                    recent log, with network names, addresses and links taken
+//                                    out (report.h). The panel never sends it anywhere itself
 //   POST /gameday/preview?seconds=N  a GDPV body (preview.h) sent as Content-Type:
 //                                    application/octet-stream (the web server keeps a form
 //                                    body to itself), played over every page for 5 to 60 s
@@ -752,6 +756,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_set_(AsyncWebServerRequest *request);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
+#endif
+#ifdef USE_GAMEDAY_CRASH_REPORT
+  void handle_report_(AsyncWebServerRequest *request);
+  // The report's reply and its copy of the log, in PSRAM, allocated on the
+  // first GET /gameday/report and kept. Only the HTTP task touches them, and
+  // ESP-IDF's server runs one handler at a time.
+  char *report_buf_{nullptr};
+  char *report_log_{nullptr};
 #endif
   void apply_set_(const std::vector<std::pair<std::string, std::string>> &kv);
   // announce: a playlist or sport row picked goes up on the board by name.
@@ -1855,6 +1867,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_top25_job_();
   void apply_top25_job_();
   void start_golf_job_();
+  size_t golf_fav_ids_(League league, uint32_t *ids) const;
   void run_golf_job_();
   void apply_golf_job_();
   void start_news_job_();

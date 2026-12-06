@@ -1123,7 +1123,10 @@ void GamedayComponent::select_playlist(const std::string &option) {
       this->set_active_list_(n, false);
       return;
     }
-  ESP_LOGW(TAG, "Unknown playlist '%s'", option.c_str());
+  // The name in an info line only: it's the owner's text, and warnings go
+  // into the problem report.
+  ESP_LOGW(TAG, "Unknown playlist picked");
+  ESP_LOGI(TAG, "Unknown playlist '%s'", option.c_str());
   this->publish_playlist_select_();
 }
 
@@ -1592,8 +1595,11 @@ void GamedayComponent::select_fx_playlist(const std::string &option) {
     }
   if (option == ::espn::kFxListStop)
     this->stop_fx_list_("None picked");
-  else
-    ESP_LOGW(TAG, "Unknown effect playlist '%s'", option.c_str());
+  else {
+    // As for playlists: the owner's name in an info line only.
+    ESP_LOGW(TAG, "Unknown effect playlist picked");
+    ESP_LOGI(TAG, "Unknown effect playlist '%s'", option.c_str());
+  }
   this->fx_changed_();
 }
 
@@ -6743,8 +6749,11 @@ void GamedayComponent::apply_kick_job_() {
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
                (double) v.lat, (double) v.lon);
-    else
-      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo knows no %s, so no forecast of the panel's own", v.place.c_str());
+    else {
+      // The town in an info line only: warnings go into the problem report.
+      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo doesn't know the panel's town, so no forecast of its own");
+      ESP_LOGI(TAG, "Kickoff forecast: the town was %s", v.place.c_str());
+    }
     return;  // the hour is read next (kick_due_)
   }
   // Into the game's own slot, else the oldest one; kept even if the board has
@@ -9474,11 +9483,17 @@ void GamedayComponent::start_golf_job_() {
   this->job_.generation = this->generation_;
   this->job_.need_golf = true;
   this->job_.golf_slot = slot;
-  const League league = ::espn::golf_slot_league(slot);
+  this->job_.golf_fav_n = (uint8_t) this->golf_fav_ids_(::espn::golf_slot_league(slot), this->job_.golf_favs.data());
+  this->start_worker_();
+}
+
+// The tour's followed golfers, by ESPN athlete id, into ids[FAV_MAX].
+size_t GamedayComponent::golf_fav_ids_(League league, uint32_t *ids) const {
+  size_t n = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == league)
-      this->job_.golf_favs[this->job_.golf_fav_n++] = this->fav_id_(i);
-  this->start_worker_();
+      ids[n++] = this->fav_id_(i);
+  return n;
 }
 
 void GamedayComponent::run_golf_job_() {
@@ -9511,7 +9526,12 @@ void GamedayComponent::apply_golf_job_() {
     return;
   }
   c.fail_ms[s] = 0;
-  c.read_ms[s] = now;
+  // A golfer followed or dropped while the read ran: favorites_changed_
+  // cleared read_ms for that, so leave it clear and the tour reads again
+  // with the new list on its next turn.
+  uint32_t favs[FAV_MAX];
+  size_t fav_n = this->golf_fav_ids_(::espn::golf_slot_league(s), favs);
+  c.read_ms[s] = ::espn::golf_same_favs(j.golf_favs.data(), j.golf_fav_n, favs, fav_n) ? now : 0;
   // A turn on the old board ends here; the next turn shows the new one.
   if (c.shown && c.slot == (int) s)
     this->golf_hide_();
@@ -10282,6 +10302,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     request->send(200, "application/json", body.c_str());
     return;
   }
+  if (url == StringRef("/gameday/report") && crash != nullptr && request->method() == HTTP_GET) {
+    this->handle_report_(request);
+    return;
+  }
 #endif
   request->send(404, "application/json", "{\"error\":\"unknown route\"}");
 }
@@ -10410,8 +10434,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   for (const auto &p : kv) {
     ::espn::SetOp op;
     if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
-      ESP_LOGW(TAG, "Ignoring %s=%s", p.first.c_str(),
-               ::espn::set_key_secret(p.first.c_str()) ? "(hidden)" : p.second.c_str());
+      // The key and the length only: the value can be the owner's town,
+      // message text or nickname, and warnings go into the problem report.
+      ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());
       continue;
     }
     ops.push_back(std::move(op));
@@ -10893,8 +10918,16 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
 
 void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   ESP_LOGI(TAG, "Settings import: %u settings, %u left out", (unsigned) in.ops.size(), (unsigned) in.skipped.size());
-  for (const auto &s : in.skipped)
-    ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+  // The key and the length only: an entry's value can be a list name or a
+  // refused link, and warnings go into the problem report. The import's
+  // reply already listed them in full for the owner.
+  for (const auto &s : in.skipped) {
+    const size_t eq = s.find('=');
+    if (eq == std::string::npos)
+      ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+    else
+      ESP_LOGW(TAG, "Left out of the import: %.*s, %u bytes", (int) eq, s.c_str(), (unsigned) (s.size() - eq - 1));
+  }
   for (const auto &k : in.kept)
     ESP_LOGI(TAG, "Kept this panel's own %s", k.c_str());
   // One flash write for the whole restore, the Display light's brightness and
