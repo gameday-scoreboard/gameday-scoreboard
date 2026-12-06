@@ -48,6 +48,25 @@ On **Where's home?** the app also has **Use my location**. Android asks for your
 On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
 
+:::note[Coming in the next app update]
+On Android, until a team or a mode is picked, the panel's Board shows **Make it yours** at the top, however the panel was set up: on its hotspot, from another phone, or with setup skipped. Tap **Start setup** to go through setup. It goes away once a team or a mode is picked, in the app, on the device page or in Home Assistant.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with setup on its device page, the walkthrough offers the device page's two ways through, with the same screens and words:
+
+- **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
+- **Make it yours**: **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+
+Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
+
+On **Where's home?** the app also has **Use my location**. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. If you say no, or the phone can't tell where it is, type your city or town and tap **Find** instead. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, until a team or a mode is picked, the panel's Board shows **Make it yours** at the top, however the panel was set up: on its hotspot, from another phone, or with setup skipped. Tap **Start setup** to go through setup. It goes away once a team or a mode is picked, in the app, on the device page or in Home Assistant.
+:::
+
 If the panel can't join, it says **Can't join**, the network's name and **Check name and password** for 30 seconds, and the app asks for them again.
 
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
@@ -89,6 +108,44 @@ To see the address again any time, hold the button on the controller for about 1
 :::tip
 To skip the QR code and the address when the panel starts, turn off **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. The panel then goes straight to the scoreboard.
 :::
+
+## Set up on the device page
+
+The first time you open the device page of a panel nobody has set up yet, setup opens over the page by itself. Its top line says what the panel shows right now, like **On your panel now: DAL 21, PHI 17, 3rd quarter**, or **No games on right now**. Then pick one of two ways through:
+
+- **Quick start**, about 1 minute: where home is and what the panel is for.
+- **Make it yours**, about 3 minutes: a few questions about what you watch and what the panel does between games.
+
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again.
+
+### Quick start
+
+1. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
+
+   Under it, the teams near you:
+   - **Home teams** shows the pro teams of the nearest metro area, like **Home teams, Dallas-Fort Worth**, all ticked. Tap a logo to untick it, then **Add all** adds the ticked ones to your teams, leagues in season first, since your teams' order is the order they take the panel.
+   - **College teams in** your state shows its schools, football schools first and the rest under **More**, none ticked. Tap a logo to add that school.
+   - A town with no metro area or state the table knows says **No home teams near** it.
+   - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
+
+   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**.
+2. **What's this panel for?** Tap one of four:
+   - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
+   - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
+   - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
+   - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **Between games**.
+
+   With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
+3. **You're all set** plays a score celebration on the panel, in your first team's colors (the panel's own with no team; none when **Celebrations** is **Nothing** or a game is on the panel). It says in a sentence what the panel does now, like **The Dallas Cowboys' games, and their next game in between.**, and lists your teams' next games under **Your week**, up to five, with the day and time. **Want to make it yours?** asks the rest of the Make it yours questions. **Done** closes setup.
+
+### Make it yours
+
+1. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
+2. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
+3. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
+4. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
+5. **Big moments**: **Celebrations**, as **Fireworks and confetti**, **A quick flash** or **Nothing**, and **When two of your teams play at once**, **My first team** or **Take turns**.
+6. **You're all set**, as above.
 
 ## New router or Wi-Fi password
 
