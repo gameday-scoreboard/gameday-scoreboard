@@ -44,14 +44,16 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "flkey",  "cards",    "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver"};
+                                    "f1scenes", "f1moments", "f1driver", "celebnow"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
-// and tourney, a tournament row that is only there while its tournament is on.
+// tourney, a tournament row that is only there while its tournament is on,
+// and celebnow, a celebration played now (celeb_now.h).
 inline bool set_key_once(const char *k) {
-  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0;
+  return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
+         strcmp(k, "celebnow") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -142,23 +144,6 @@ inline uint16_t live_mask_from_keys(const std::string &keys) {
   return mask;
 }
 
-// The leagues Live mode scans, in kLeagues order. A mask of 0 is auto: each
-// favorite's league, NFL when there are none.
-inline std::vector<League> live_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
-  if (mask == 0) {
-    for (uint8_t l : fav_leagues)
-      if (l < 16)
-        mask |= (uint16_t) (1u << l);
-  }
-  std::vector<League> out;
-  for (const auto &l : kLeagues)
-    if (mask & (1u << (uint8_t) l.league))
-      out.push_back(l.league);
-  if (out.empty())
-    out.push_back(League::NFL);
-  return out;
-}
-
 // No team picked: Favorites with no favorite set. Any Live mode counts as a
 // choice. The panel then runs Live games over no_team_leagues() and the
 // state document's live list is that set.
@@ -174,6 +159,41 @@ inline std::vector<League> no_team_leagues() {
   for (const auto &l : kLeagues)
     out.push_back(l.league);
   return out;
+}
+
+// The leagues mask names, in kLeagues order. A mask of 0 is auto: each
+// favorite's league.
+inline std::vector<League> live_mask_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+  if (mask == 0) {
+    for (uint8_t l : fav_leagues)
+      if (l < 16)
+        mask |= (uint16_t) (1u << l);
+  }
+  std::vector<League> out;
+  for (const auto &l : kLeagues)
+    if (mask & (1u << (uint8_t) l.league))
+      out.push_back(l.league);
+  return out;
+}
+
+// Live games with no league picked and no favorite to follow reads what a
+// panel with no team picked reads (no_team_leagues), Top 25 slate included,
+// so tapping Live games on a new panel keeps what it was already showing.
+// fav_mask is a bit per favorite's league. Allocates nothing: the Top 25
+// card asks it every 250 ms (top25_slots_).
+inline bool live_every_league(uint16_t mask, uint16_t fav_mask) {
+  const uint16_t m = mask != 0 ? mask : fav_mask;
+  for (const auto &l : kLeagues)
+    if (m & (1u << (uint8_t) l.league))
+      return false;
+  return true;
+}
+
+// The leagues Live mode scans, in kLeagues order: live_mask_leagues, or
+// every league when that names none (live_every_league).
+inline std::vector<League> live_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+  std::vector<League> out = live_mask_leagues(mask, fav_leagues);
+  return out.empty() ? no_team_leagues() : out;
 }
 
 // The leagues a mode's scan reads, in the order it reads them, and so the
@@ -528,6 +548,7 @@ enum class SetKind : uint8_t {
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
+  CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
 };
 
 struct TeamRef {
@@ -655,6 +676,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // A team a remote button added (a button-only team), kept as a full
     // favorite. Any other team does nothing where the favorites are known.
     op.kind = SetKind::KEEPFAV;
+    return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
+  }
+  if (k == "celebnow") {
+    // A team's score celebration, played once now, or "panel" for the
+    // panel's own (celeb_now.h). Whether the panel plays it is handle_set_'s.
+    op.kind = SetKind::CELEB_NOW;
+    if (v == "panel")
+      return true;
     return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
   }
   if (k == "msg") {

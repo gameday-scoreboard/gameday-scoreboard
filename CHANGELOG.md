@@ -37,17 +37,23 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
 
 ### ✨ New
 
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
+- 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
+- 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
+- 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
 - 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
 
 ### 🐛 Fixes
 
 - 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+- 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
+- 🌤️ A town typed under **Weather** is found within a few seconds while a game is live, instead of waiting for the game to end
 
 ## v2026.11.7
 
