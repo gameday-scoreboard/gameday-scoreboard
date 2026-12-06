@@ -191,6 +191,14 @@ esphome:
     # page (Scoreboard).
     - priority: -200.0
       then:
+        # Every page change from here on gets the short transition
+        # (components/gameday/page_change.h).
+        - lambda: |-
+            auto &pc = gameday::PageChanger::get();
+            pc.hook(lv_display_get_default());
+            // Back on the Scoreboard, the page it leaves stays up until the
+            // board is drawn from a fresh read, never the board from before.
+            pc.hold_for(id(gameday_live)->obj, []() { return id(gameday_ctl).board_waits_read(); });
         - lambda: |-
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);

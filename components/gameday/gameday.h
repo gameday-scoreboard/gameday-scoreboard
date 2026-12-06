@@ -39,6 +39,7 @@
 #include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
+#include "page_change.h"
 #include "countdown.h"
 #include "espn_parse.h"
 #include "fav_names.h"
@@ -535,6 +536,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_auto_update(bool on);
   // Brightness and Scroll Speed (template numbers that save their own value
   // after their set_action runs) write flash on the next loop.
+  // Back on the Scoreboard now, the board would be the one from before it
+  // went away until a read lands (page_change.h holds the change for it).
+  bool board_waits_read() const;
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
   }
