@@ -47,6 +47,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🧭 Setup on the device page: **Quick start** or **Make it yours**, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
+- 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours in the app (no QR code when the app set it up) and never brings setup back over the board
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
 
 ### 🐛 Fixes

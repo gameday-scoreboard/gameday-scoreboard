@@ -67,9 +67,9 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. The app's QR code comes back over the board for 13 seconds every 3 minutes until you pick a team.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Make it yours in the app** once, and after that it leaves the board alone. Pick a team whenever you like.
 
-Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football, and the QR code says **Pick your team in the app**. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
+Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 
 ## More than one team
 
