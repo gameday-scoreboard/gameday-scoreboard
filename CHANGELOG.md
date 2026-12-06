@@ -49,6 +49,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
+- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
 
 ### 🐛 Fixes
 

@@ -1122,7 +1122,10 @@ void GamedayComponent::select_playlist(const std::string &option) {
       this->set_active_list_(n, false);
       return;
     }
-  ESP_LOGW(TAG, "Unknown playlist '%s'", option.c_str());
+  // The name in an info line only: it's the owner's text, and warnings go
+  // into the problem report.
+  ESP_LOGW(TAG, "Unknown playlist picked");
+  ESP_LOGI(TAG, "Unknown playlist '%s'", option.c_str());
   this->publish_playlist_select_();
 }
 
@@ -1591,8 +1594,11 @@ void GamedayComponent::select_fx_playlist(const std::string &option) {
     }
   if (option == ::espn::kFxListStop)
     this->stop_fx_list_("None picked");
-  else
-    ESP_LOGW(TAG, "Unknown effect playlist '%s'", option.c_str());
+  else {
+    // As for playlists: the owner's name in an info line only.
+    ESP_LOGW(TAG, "Unknown effect playlist picked");
+    ESP_LOGI(TAG, "Unknown effect playlist '%s'", option.c_str());
+  }
   this->fx_changed_();
 }
 
@@ -6738,8 +6744,11 @@ void GamedayComponent::apply_kick_job_() {
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
                (double) v.lat, (double) v.lon);
-    else
-      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo knows no %s, so no forecast of the panel's own", v.place.c_str());
+    else {
+      // The town in an info line only: warnings go into the problem report.
+      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo doesn't know the panel's town, so no forecast of its own");
+      ESP_LOGI(TAG, "Kickoff forecast: the town was %s", v.place.c_str());
+    }
     return;  // the hour is read next (kick_due_)
   }
   // Into the game's own slot, else the oldest one; kept even if the board has
@@ -10257,6 +10266,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     request->send(200, "application/json", body.c_str());
     return;
   }
+  if (url == StringRef("/gameday/report") && crash != nullptr && request->method() == HTTP_GET) {
+    this->handle_report_(request);
+    return;
+  }
 #endif
   request->send(404, "application/json", "{\"error\":\"unknown route\"}");
 }
@@ -10385,8 +10398,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   for (const auto &p : kv) {
     ::espn::SetOp op;
     if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
-      ESP_LOGW(TAG, "Ignoring %s=%s", p.first.c_str(),
-               ::espn::set_key_secret(p.first.c_str()) ? "(hidden)" : p.second.c_str());
+      // The key and the length only: the value can be the owner's town,
+      // message text or nickname, and warnings go into the problem report.
+      ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());
       continue;
     }
     ops.push_back(std::move(op));
@@ -10862,8 +10876,16 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
 
 void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   ESP_LOGI(TAG, "Settings import: %u settings, %u left out", (unsigned) in.ops.size(), (unsigned) in.skipped.size());
-  for (const auto &s : in.skipped)
-    ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+  // The key and the length only: an entry's value can be a list name or a
+  // refused link, and warnings go into the problem report. The import's
+  // reply already listed them in full for the owner.
+  for (const auto &s : in.skipped) {
+    const size_t eq = s.find('=');
+    if (eq == std::string::npos)
+      ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+    else
+      ESP_LOGW(TAG, "Left out of the import: %.*s, %u bytes", (int) eq, s.c_str(), (unsigned) (s.size() - eq - 1));
+  }
   for (const auto &k : in.kept)
     ESP_LOGI(TAG, "Kept this panel's own %s", k.c_str());
   // One flash write for the whole restore, the Display light's brightness and
