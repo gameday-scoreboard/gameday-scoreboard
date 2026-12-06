@@ -123,7 +123,7 @@ static void test_league() {
 
   // The values 10 to 12 are golf's tours: leaderboard leagues, with no
   // place in the arrays kept per game league.
-  CHECK_EQ((int) kLeagueCount, 14);
+  CHECK_EQ((int) kLeagueCount, 15);  // men's college hockey is 14
   for (uint8_t v = 10; v <= 12; v++) {
     CHECK(league_info((League) v) != nullptr && leaderboard_league((League) v));
     CHECK_EQ((int) game_league_slot(v), (int) kGameLeagueCount);

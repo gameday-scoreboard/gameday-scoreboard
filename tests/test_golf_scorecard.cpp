@@ -13,12 +13,12 @@
 #include <vector>
 
 #include "ArduinoJson.h"
+#include "golf_test_doc.h"
 #include "golf_scorecard.h"
 #include "golf_scorecard_draw.h"
 #include "golf_test_doc.h"
 
 using namespace golf;
-using espn::golf::parse_golf_competitor;
 
 static int failures = 0;
 static int checks = 0;

@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_race build/test_golf_scores build/test_golf_leaderboard build/test_golf_scorecard build/test_golf_page
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_golf_page
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -28,14 +28,16 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_celeb_baseball
 	./build/test_celeb_soccer
 	./build/test_volleyball
+	./build/test_college_hockey
 	./build/test_smart_board
 	./build/test_flights
 	./build/test_weather_page
 	./build/test_clock
 	./build/test_racing
-	./build/test_golf_race
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
+	./build/test_preview
+	./build/test_golf_race
 	./build/test_golf_scorecard
 	./build/test_golf_page
 
@@ -85,6 +87,11 @@ build/test_volleyball: test_volleyball.cpp $(PARSER_ONLY) $(wildcard ../componen
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
+# Men's college hockey on the NHL's board (sport_hockey.cpp) on recorded ESPN documents.
+build/test_college_hockey: test_college_hockey.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.
 build/render_celebrations: render_celebrations.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
@@ -107,13 +114,6 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_ONLY) build/miniz.o -o $@ $(LDFLAGS)
 
-# The golf leaderboard made big: the race layout, the 23 s loop, country
-# flags and the painted race, climb chart and movers
-# (golf_race.h, golf_flags.h, golf_race_draw.h). Header-only, no parser.
-build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../components/gameday/golf_flags.h ../components/gameday/golf_race_draw.h
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_race.cpp -o $@ $(LDFLAGS)
-
 # One golfer's rounds, hole scores, country and thru (golf_scores.h), on
 # golfers cut from recorded ESPN golf scoreboards.
 build/test_golf_scores: test_golf_scores.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
@@ -126,6 +126,13 @@ build/test_golf_scores: test_golf_scores.cpp $(PARSER_ONLY) $(wildcard ../compon
 build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_leaderboard.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# The golf leaderboard made big: the race layout, the 23 s loop, country
+# flags and the painted race, climb chart and movers
+# (golf_race.h, golf_flags.h, golf_race_draw.h). Header-only, no parser.
+build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../components/gameday/golf_flags.h ../components/gameday/golf_race_draw.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_race.cpp -o $@ $(LDFLAGS)
 
 # The golf scorecard's layout and drawing (golf_scorecard.h,
 # golf_scorecard_draw.h) on recorded rounds and the Seaside Course's pars.
@@ -189,6 +196,11 @@ build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache
 build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_picture.cpp -o $@ $(LDFLAGS)
+
+# The preview mode's GDPV reader (preview.h): files built byte by byte.
+build/test_preview: test_preview.cpp ../components/gameday/preview.h ../components/gameday/psram.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_preview.cpp -o $@ $(LDFLAGS)
 
 # Not part of `all`: replays a folder of recorded single-event documents
 # (`.../scoreboard/<event id>`, named ev_<id>_<UTC time>.json) through the

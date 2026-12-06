@@ -36,6 +36,7 @@ CONF_ON_GAME_EVENT = "on_game_event"
 # The demo build (firmware/gameday-demo.yaml): a looping scripted game the
 # remote and the device page start and stop. Off in release firmware.
 CONF_DEMO = "demo"
+CONF_BOARD = "board"
 # "Follow beta" on the device page (release builds): points the
 # update entity at the beta manifest instead of the release one. The demo
 # build never updates, so it has none.
@@ -117,6 +118,9 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         cv.Optional(CONF_DISPLAY_ID): cv.use_id(light.LightState),
         cv.Optional(CONF_SCROLL_SPEED_ID): cv.use_id(number.Number),
         cv.Optional(CONF_DEMO, default=False): cv.boolean,
+        # The controller the build is for, the state's "board" (waveshare,
+        # moonhub75, scoreboard75).
+        cv.Optional(CONF_BOARD, default=""): cv.string,
         cv.Optional(CONF_BETA_CHANNEL): cv.Schema(
             {
                 cv.Required(CONF_UPDATE_ID): cv.use_id(HttpRequestUpdate),
@@ -176,6 +180,7 @@ async def to_code(config):
     cg.add_build_flag("-DNDEBUG=1")
     runtime_image.enable_format("PNG")  # logo_cache.cpp decodes ESPN's PNG logos
     cg.add(var.set_http(await cg.get_variable(config[CONF_HTTP_REQUEST_ID])))
+    cg.add(var.set_board(config[CONF_BOARD]))
     cg.add(var.set_time(await cg.get_variable(config[CONF_TIME_ID])))
     cg.add(
         var.set_web_server_base(

@@ -36,6 +36,7 @@
 #include "captive.h"
 #include "cards.h"
 #include "gameday_card.h"
+#include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "countdown.h"
@@ -70,6 +71,7 @@
 #include "game_viz.h"
 #include "poll_timing.h"
 #include "prefs_sync.h"
+#include "preview.h"
 #include "set_request.h"
 #include "settings_doc.h"
 #include "settings_change.h"
@@ -277,6 +279,12 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/crash              the last crash, watchdog or brownout restart and its
 //                                    backtrace, kept in flash (components/crash_report)
 //   POST /gameday/crash?clear=1      empties it
+//   POST /gameday/preview?seconds=N  a GDPV body (preview.h) sent as Content-Type:
+//                                    application/octet-stream (the web server keeps a form
+//                                    body to itself), played over every page for 5 to 60 s
+//                                    (30 when left out), then back; a new one replaces it.
+//                                    400 with "error" when refused (preview.h gdpv_check)
+//   POST /gameday/preview/stop       ends it now
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -365,6 +373,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (held_league_), else the owner's own (own_live_leagues_).
   std::vector<League> live_leagues_() const;
   std::vector<League> own_live_leagues_() const;
+  // Live games over every league because nothing narrows it: no team picked
+  // (no_team_default), or Live games' own list on auto with no favorites
+  // (live_every_league). Men's college basketball is the Top 25 slate then.
+  bool every_league_() const;
   bool today_only() const { return (this->prefs7_.flags & FAV7_TODAY) != 0; }
   bool jump_to_action() const { return (this->prefs7_.flags & FAV7_JUMP) != 0; }
   bool score_banner() const { return (this->prefs7_.flags & FAV7_NO_BANNER) == 0; }
@@ -660,6 +672,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint16_t picture_width() const { return this->pictures_.width(); }
   uint16_t picture_height() const { return this->pictures_.height(); }
   const uint8_t *picture_pixels() const { return this->pictures_.pixels(); }
+  // The preview (preview.h, pages/preview.yaml): gd_preview_show draws the
+  // frame due now (RGB565, preview_width() x preview_height(), the panel's
+  // own size) over every page, or hides it when none plays; "preview_frame"
+  // says the next frame is due.
+  bool preview_on() const { return this->preview_now_.data() != nullptr; }
+  uint16_t preview_width() const { return this->preview_info_.w; }
+  uint16_t preview_height() const { return this->preview_info_.h; }
+  const uint8_t *preview_pixels() const {
+    return this->preview_on() ? this->preview_now_.frame(this->preview_info_, this->preview_frame_) : nullptr;
+  }
+  // The controller the build is for (gameday-common.yaml, ${variant}):
+  // waveshare, moonhub75 or scoreboard75. The state's "board".
+  void set_board(const char *board) { this->board_ = board; }
 
   void setup() override;
   void loop() override;
@@ -809,6 +834,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string walk_off_event_;
   uint32_t walk_off_win_ms_{0};  // when the win goes up, 0 for none
   bool walk_off_release_{false};
+  // A splash went up: the message card makes way, and the cards wait out
+  // celeb_ms and a gap after it.
+  void splash_up_(uint32_t celeb_ms);
+  // celebnow (celeb_now.h): why the panel won't play one now, as loop() last
+  // found it, for the web server task to answer with (CelebNowBlock).
+  std::atomic<uint8_t> celeb_now_block_{0};
+  ::espn::CelebNowBlock celeb_now_block_now_();
+  // Plays the team's score celebration over the board now; league 0 for the
+  // panel's own.
+  void celebrate_now_(uint8_t league, uint32_t id);
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
@@ -926,6 +961,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void picture_show_(int slot);
   void handle_picture_(AsyncWebServerRequest *request);
   PsString picture_body_;  // an upload's body, gathered by handleBody
+  // The preview mode (preview.h, POST /gameday/preview). handleBody fills
+  // preview_in_ on the web server task; handleRequest checks it and hands it
+  // over in preview_next_ under preview_mutex_; the main loop takes it into
+  // preview_now_ (main loop only) and plays it. preview_end_ms_ is written by
+  // the main loop and read by the web server task for the state's "preview",
+  // 0 while none plays. preview_dark_ is the main loop's screen_dark(), read
+  // by the web server task to refuse a preview nobody would see.
+  ::espn::PreviewBody preview_in_;
+  std::mutex preview_mutex_;
+  ::espn::PreviewBody preview_next_;
+  ::espn::GdpvInfo preview_next_info_;
+  int preview_next_secs_{0};
+  ::espn::PreviewBody preview_now_;
+  ::espn::GdpvInfo preview_info_;
+  uint32_t preview_start_ms_{0};
+  uint32_t preview_dark_ms_{0};
+  uint16_t preview_frame_{0};
+  std::atomic<uint32_t> preview_end_ms_{0};
+  std::atomic<bool> preview_dark_{false};
+  void handle_preview_(AsyncWebServerRequest *request, bool stop);
+  void preview_take_();
+  void preview_stop_(const char *why);
+  void preview_tick_();
+  const char *board_{""};
   // The panel's nickname ("Living room"), shown by the device page and the
   // apps. The hostname, Wi-Fi hotspot and Home Assistant name stay as they are.
   struct PrefsNick {

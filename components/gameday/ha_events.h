@@ -175,8 +175,8 @@ inline std::string ha_period_name(const GameSnapshot &g, int p) {
     case Sport::VOLLEYBALL:
       return ha_ordinal(p) + " set";
     case Sport::HOCKEY:
-      // Period 5 is the shootout outside the playoffs (espn_parse.h, Hockey)
-      if (p == 5 && !g.nhl.playoffs)
+      // Period 5 is the NHL's shootout outside the playoffs (espn_parse.h, Hockey)
+      if (p == 5 && !hockey_overtimes(g.nhl))
         return "shootout";
       regulation = 3;
       word = "period";
