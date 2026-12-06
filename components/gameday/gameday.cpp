@@ -9967,9 +9967,19 @@ static constexpr size_t REPORT_BUF_SIZE = 2 * crash_report::LOG_SIZE + 8192;
 // one slot's old team.
 void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   auto *crash = crash_report::global_crash_report;
-  if (this->report_buf_ == nullptr) {
-    this->report_buf_ = static_cast<char *>(::espn::psram_alloc(REPORT_BUF_SIZE));
-    this->report_log_ = static_cast<char *>(::espn::psram_alloc(crash_report::LOG_SIZE));
+  if (this->report_buf_ == nullptr || this->report_log_ == nullptr) {
+    // PSRAM only, and kept: falling back to internal RAM would take 56 KB
+    // from it for good. With no room the page says so and tries again on
+    // the next read.
+    if (this->report_buf_ == nullptr)
+      this->report_buf_ = static_cast<char *>(heap_caps_malloc(REPORT_BUF_SIZE, MALLOC_CAP_SPIRAM));
+    if (this->report_log_ == nullptr)
+      this->report_log_ = static_cast<char *>(heap_caps_malloc(crash_report::LOG_SIZE, MALLOC_CAP_SPIRAM));
+    if (this->report_buf_ == nullptr || this->report_log_ == nullptr) {
+      ESP_LOGE(TAG, "No PSRAM for the problem report");
+      request->send(500, "application/json", "{\"error\":\"no room for the report\"}");
+      return;
+    }
   }
   ::espn::ReportWriter out(this->report_buf_, REPORT_BUF_SIZE);
   {

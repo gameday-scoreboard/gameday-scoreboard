@@ -13,6 +13,7 @@
 //   - each Wi-Fi network name given: "<wifi>", or as many '*' as a name
 //     under 6 bytes has; names under 3 bytes are left, since they would
 //     match ordinary words
+//   - any name in ESPHome's ssid='...': the same, whatever the name
 //   - IPv4 addresses: "x.x.x.x"
 //   - MAC and BSSID addresses (aa:bb:cc:dd:ee:ff): "<mac>"
 //   - http and https links to any host but ESPN's (espn.com, espncdn.com
@@ -131,6 +132,35 @@ inline bool starts_token(const char *s, size_t at) {
   return !is_alnum(c) && c != '.' && c != ':';
 }
 
+// ESPHome's Wi-Fi warnings name the network as ssid='...' (wifi_component's
+// "Disconnected ssid='%.*s' bssid=... reason='...'"), a network that may be
+// neither saved nor seen lately, so no name list catches it. When s starts
+// with ssid=' this is the length of the name after it, ending at "' bssid=",
+// "' reason=" (a name can hold a quote), else the next quote or the line's end.
+// *name_at is where the name starts. 0 when s isn't one.
+inline size_t ssid_at(const char *s, size_t len, size_t *name_at) {
+  static constexpr char KEY[] = "ssid='";
+  static constexpr size_t K = sizeof(KEY) - 1;
+  if (len < K || memcmp(s, KEY, K) != 0)
+    return 0;
+  size_t line = K;
+  while (line < len && s[line] != '\n')
+    line++;
+  size_t quote = line;
+  for (size_t i = K; i < line; i++) {
+    if (s[i] != '\'')
+      continue;
+    if (quote == line)
+      quote = i;
+    if ((line - i >= 8 && memcmp(s + i, "' bssid=", 8) == 0) || (line - i >= 9 && memcmp(s + i, "' reason=", 9) == 0)) {
+      quote = i;
+      break;
+    }
+  }
+  *name_at = K;
+  return quote - K;
+}
+
 }  // namespace report_detail
 
 // Replaces each copy of name in s[0, len). Returns the new length.
@@ -179,6 +209,20 @@ inline size_t scrub_patterns(char *s, size_t len) {
       continue;
     }
     if (starts_token(s, r)) {
+      size_t name_at = 0;
+      if ((m = ssid_at(s + r, len - r, &name_at)) > 0) {
+        memmove(s + w, s + r, name_at);
+        w += name_at;
+        if (m >= 6) {
+          memcpy(s + w, "<wifi>", 6);
+          w += 6;
+        } else {
+          memset(s + w, '*', m);
+          w += m;
+        }
+        r += name_at + m;
+        continue;
+      }
       if ((m = mac_at(s + r, len - r)) > 0) {
         memcpy(s + w, "<mac>", 5);
         w += 5;

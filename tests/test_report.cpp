@@ -133,6 +133,7 @@ static void keep_tests() {
   check(keep(2, "gameday"), "gameday warning kept");
   check(keep(2, "wifi"), "wifi warning kept");
   check(keep(1, "esp32.crash"), "crash handler kept");
+  check(keep(1, "http_request.ota"), "update install errors kept");
   check(!keep(3, "gameday"), "info left out");
   check(!keep(4, "gameday"), "debug left out");
   check(!keep(0, "gameday"), "level 0 left out");
@@ -199,6 +200,17 @@ static void scrub_tests() {
            "versions and non-addresses kept");
   check_eq(scrub("at 10.0.0.7:6053."), "at x.x.x.x:6053.", "address with a port, sentence end");
   check_eq(scrub("hash deadbeef:00:11:22:33:44:55"), "hash deadbeef:00:11:22:33:44:55", "not a MAC mid token");
+  // ESPHome's own disconnect warning, for a network on no list given.
+  check_eq(scrub("[W][wifi:1174]: Disconnected ssid='Old Router 5G' bssid=aa:bb:cc:dd:ee:ff reason='Auth Expired'"),
+           "[W][wifi:1174]: Disconnected ssid='<wifi>' bssid=<mac> reason='Auth Expired'", "ssid= name, unlisted");
+  check_eq(scrub("[W][wifi:1174]: Disconnected ssid='Bob's Net' bssid=aa:bb:cc:dd:ee:ff reason='x'"),
+           "[W][wifi:1174]: Disconnected ssid='<wifi>' bssid=<mac> reason='x'", "ssid= name with a quote in it");
+  check_eq(scrub("[W][wifi:1168]: Disconnected ssid='Ann' reason='Probe Request Unsuccessful'"),
+           "[W][wifi:1168]: Disconnected ssid='***' reason='Probe Request Unsuccessful'", "short ssid= name");
+  check_eq(scrub("a ssid='' b"), "a ssid='' b", "empty ssid= name");
+  check_eq(scrub("ssid='cut off\nnext line"), "ssid='<wifi>\nnext line", "ssid= name to the line's end");
+  check_eq(scrub("ssid='x' then ssid='Y2' then ssid='Home'"), "ssid='*' then ssid='**' then ssid='****'",
+           "every ssid= name");
   check_eq(scrub(""), "", "empty");
 }
 

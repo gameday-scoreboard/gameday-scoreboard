@@ -34,9 +34,10 @@ static constexpr uint8_t LEVEL_WARN = 2;
 // a network name, an address or a link.
 inline bool keep(uint8_t level, const char *tag) {
   static const char *const TAGS[] = {
-      "gameday",        "gameday.logo", "gameday.picture", "crash_report", "esp32.crash", "saved_networks",
-      "panel_layout",   "wifi",         "http_request",    "http_request.idf", "http_request.update", "esphome.ota",
-      "ota",            "safe_mode",    "app",             "component",      "api",          "api.connection",
+      "gameday",      "gameday.logo",        "gameday.picture",  "crash_report", "esp32.crash",
+      "saved_networks", "panel_layout",      "wifi",             "http_request", "http_request.idf",
+      "http_request.update", "http_request.ota", "esphome.ota",   "ota",          "safe_mode",
+      "app",          "component",           "api",              "api.connection",
   };
   if (level == 0 || level > LEVEL_WARN || tag == nullptr)
     return false;
