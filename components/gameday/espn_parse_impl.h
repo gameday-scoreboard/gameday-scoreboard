@@ -663,7 +663,9 @@ inline int next_byte(const std::string &s, size_t &at) { return at < s.size() ? 
 // it reads the whole document through a filter.
 template<typename TInput> class JsonWalk {
  public:
-  explicit JsonWalk(TInput &in) : in_(in), key_(json_allocator()), sink_(json_allocator()) {}
+  explicit JsonWalk(TInput &in) : in_(in), key_(json_allocator()), sink_(json_allocator()), all_(json_allocator()) {
+    this->all_.set(true);
+  }
 
   // ArduinoJson's reader interface.
   int read() {
@@ -709,9 +711,10 @@ template<typename TInput> class JsonWalk {
     key[0] = '\0';
     if (c == '"' || c == '\'') {
       // ArduinoJson reads a quoted key, so its escapes decode as they do in
-      // a whole-document read.
-      if (deserializeJson(this->key_, *this))
-        return this->fail_();
+      // a whole-document read. Through value(), so the firmware carries one
+      // copy of ArduinoJson's parser for the walk, not two.
+      if (!this->value(this->key_, this->all_.template as<JsonVariantConst>(), 1))
+        return false;
       const JsonString k = this->key_.template as<JsonString>();
       if (k.size() < n && strlen(k.c_str()) == k.size())
         memcpy(key, k.c_str(), k.size() + 1);
@@ -826,6 +829,7 @@ template<typename TInput> class JsonWalk {
   bool failed_{false};
   JsonDocument key_;   // the key next_key() read
   JsonDocument sink_;  // what a skipped value is read into: always empty
+  JsonDocument all_;   // true: the filter that keeps everything, for a key
 };
 
 // The fields of one golfer that parse_golf reads.
