@@ -58,10 +58,10 @@
 # leads in setup; the hotspot keeps a turn because it is the only way in
 # without an iPhone.
 #
-# Connected. Joining a network the panel was just given (by the app over
-# Bluetooth, on the hotspot page, or a switch to another network) is a
-# moment: "joined" plays first, so the owner sees that Wi-Fi worked. A boot
-# onto a network it already had, or coming back to the same one after a
+# Connected. Joining a network setup just gave the panel (the app over
+# Bluetooth, or the hotspot page) is a moment: "joined" plays first, so the
+# owner sees that Wi-Fi worked. A boot onto a network it already had, a
+# switch to another saved network, or coming back to the same one after a
 # drop, has no moment.
 #
 # Then the panel asks once. A panel with no team picked that has never
@@ -411,19 +411,19 @@ script:
               char buf[wifi::SSID_BUFFER_SIZE];
               const std::string ssid = w->wifi_ssid_to(buf);
               const bool same = !id(boot_joined_ssid).empty() && ssid == id(boot_joined_ssid);
-              // A network handed over this boot: by the app, on the hotspot
-              // page (the panel was in setup), or a switch from the one it
-              // joined earlier.
+              // A network setup just handed over: by the app, or on the
+              // hotspot page (the panel was in setup this boot). A switch
+              // on its own, such as a fallback to another saved network
+              // mid-game, is not one.
               const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
-              moment = !same && (app || id(boot_was_setup) || !id(boot_joined_ssid).empty());
+              moment = !same && (app || id(boot_was_setup));
               id(boot_joined_ssid) = ssid;
               id(boot_join_app) = app;
+              // Marked as shown only once it draws (below), so a join that
+              // never gets to it (a sign-in page, a drop during the moment)
+              // keeps it for the next.
               id(boot_join_invite) = !id(gameday_ctl).setup_done() && !id(boot_invited);
               id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
-              if (id(boot_join_invite)) {
-                id(boot_invited) = true;
-                id(boot_invited_save).execute();
-              }
               ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
                        app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
                        id(boot_join_invite) ? (app ? "the invitation, no QR" : "the invitation with the app's QR code")
@@ -477,6 +477,10 @@ script:
               // straight away and only flashes the hold view here.
               const bool qr = !id(boot_join_app);
               if (id(boot_join_invite)) {
+                if (!id(boot_invited)) {
+                  id(boot_invited) = true;
+                  id(boot_invited_save).execute();
+                }
                 // On 64 the lines (5 s), the QR (8 s), the address (5 s);
                 // on 128 the QR stays beside them. Set up from the app: the
                 // same turns with no QR, full width on 128.
@@ -883,7 +887,7 @@ script:
                                      place.font == 16 ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font(), 0);
           lv_obj_set_y(id(boot_joined_lbl), place.y);
           lv_obj_set_y(id(boot_joined_net), place.line2_y + 2);
-          // A network name can hold characters the fonts lack (backlog #144).
+          // A network name can hold characters the fonts lack.
           lv_label_set_text(id(boot_joined_net), gameday::panel_text(ssid).c_str());
           ::espn::CelebPlan plan;
           plan.kind = ::espn::CelebKind::WIN;
@@ -906,14 +910,14 @@ script:
                 via_button: false
 
   # Ends the joined moment early (the boot button, Wi-Fi lost, a hide) or on
-  # time. Leaves the player alone when the moment is not on, so a score's
-  # celebration on the board is never cut short from here.
+  # time. Stops the player only while it still plays the moment, so a
+  # score's celebration that took it over is never cut short from here.
   - id: boot_joined_end
     then:
       - lambda: |-
           if (!id(boot_joined_on)) return;
           id(boot_joined_on) = false;
-          gameday::celebration_player().stop();
+          gameday::celebration_player().stop_on(id(boot_fx_canvas));
           lv_obj_set_hidden(id(boot_joined), true);
 
   # boot_invited is saved at ESPHome's next flash write, up to a minute on.
