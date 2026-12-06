@@ -67,11 +67,13 @@
 # Then the panel asks once. A panel with no team picked that has never
 # shown it (boot_invited, kept through restarts) gets "invited" for up to
 # 45 seconds, or until a team is picked, and never again after that: no
-# setup screen comes back over the board. Its QR opens the app; a panel set
-# up from the app leaves the QR out, since the app is already open on the
-# phone. The address turn is what "Show address at boot" on the device page
-# controls, since it is how someone who set the panel up through the
-# hotspot finds it again. Any other new join shows "address" for 8 seconds
+# setup screen comes back over the board. Only a panel set up on the hotspot
+# page (boot_hotspot_setup, kept through restarts) gets the QR that opens
+# the app. Every other panel leaves it out: the app set it up and is
+# already on the phone, or it was set up before the panel kept track. The
+# address turn is what "Show address at boot" on the device page controls,
+# since it is how someone who set the panel up through the hotspot finds it
+# again. Any other new join shows "address" for 8 seconds
 # with the setting on and goes straight to the board with it off. Coming
 # back to the same network after a drop shows nothing. A boot button hold
 # always shows the full address and IP, full width, with no QR, for 20
@@ -181,11 +183,11 @@ globals:
     initial_value: 'false'
   # What this join shows after the joined moment (see boot_refresh), decided
   # once per join, when boot_ip_shown_ms is still 0: the invitation, with
-  # the QR unless the app set it up, or the address alone.
+  # the QR only after hotspot setup, or the address alone.
   - id: boot_join_invite
     type: bool
     initial_value: 'false'
-  - id: boot_join_app
+  - id: boot_join_qr
     type: bool
     initial_value: 'false'
   - id: boot_join_addr
@@ -194,6 +196,15 @@ globals:
   # The invitation has been shown. Kept through restarts so it is asked
   # once; a factory reset clears it.
   - id: boot_invited
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+  # The panel was last set up on the hotspot page, and the invitation hasn't
+  # drawn since: its invitation gets the QR to the app. Kept through restarts
+  # so a put-off invitation keeps it; cleared when the invitation draws or
+  # the panel goes back into setup. A panel set up from the app, or before
+  # this was saved, has it false and gets no QR.
+  - id: boot_hotspot_setup
     type: bool
     restore_value: yes
     initial_value: 'false'
@@ -421,6 +432,16 @@ script:
               // mid-game, is not one.
               const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
               moment = !same && (app || id(boot_was_setup));
+              // Set up on the hotspot page: in setup this boot, and not the
+              // app's network. Saved, so an invitation put off by a drop, a
+              // sign-in page or a restart still gets the QR, and nothing else
+              // does. The app's handover clears it.
+              const bool hotspot = id(boot_was_setup) && !app;
+              if (hotspot != id(boot_hotspot_setup) && (hotspot || app)) {
+                id(boot_hotspot_setup) = hotspot;
+                id(boot_invited_save).execute();
+              }
+              id(boot_join_qr) = id(boot_hotspot_setup);
               // Used up by this join: a later switch this boot (the device
               // page, a fallback to another saved network) is not one,
               // unless the panel goes back into setup or the app hands over
@@ -428,9 +449,6 @@ script:
               id(boot_was_setup) = false;
               id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
-              // Set up from the app stays true until the invitation draws,
-              // so one put off by a drop or a sign-in page still has no QR.
-              id(boot_join_app) = app || (id(boot_join_app) && !id(boot_invited));
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
               // keeps it for the next.
@@ -438,7 +456,7 @@ script:
               id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
               ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
                        app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
-                       id(boot_join_invite) ? (id(boot_join_app) ? "the invitation, no QR" : "the invitation with the app's QR code")
+                       id(boot_join_invite) ? (id(boot_join_qr) ? "the invitation with the app's QR code" : "the invitation, no QR")
                        : id(boot_join_addr) ? "the address"
                                             : "the board");
               if (moment)
@@ -487,18 +505,20 @@ script:
               // the board (see the hide timers below). A panel with nothing
               // to show, or back on its network after a drop, hides
               // straight away and only flashes the hold view here.
-              const bool qr = !id(boot_join_app);
+              const bool qr = id(boot_join_qr);
               if (id(boot_join_invite)) {
                 // Not while the screen is dark (the night schedule, the
                 // panel turned off): nobody saw it, so it waits for a
-                // later boot.
+                // later boot. The hotspot flag goes with it; this join keeps
+                // its QR through boot_join_qr.
                 if (!id(boot_invited) && !id(gameday_ctl).screen_dark()) {
                   id(boot_invited) = true;
+                  id(boot_hotspot_setup) = false;
                   id(boot_invited_save).execute();
                 }
                 // On 64 the lines (5 s), the QR (8 s), the address (5 s);
-                // on 128 the QR stays beside them. Set up from the app: the
-                // same turns with no QR, full width on 128.
+                // on 128 the QR stays beside them. Any setup but the hotspot
+                // page: the same turns with no QR, full width on 128.
                 id(boot_qr_cycle).execute(qr ? 1 : 6, id(gameday_ctl).show_boot_address());
                 const int frame = id(boot_qr_frame);
                 const bool show_qr = qr && (wide || frame == 1);
@@ -599,6 +619,11 @@ script:
             // "Reset Wi-Fi" (owner 4) a last turn says that unplugging the
             // panel takes it back to the networks it already knows.
             id(boot_was_setup) = true;
+            // Back in setup: the next join decides again how it was set up.
+            if (id(boot_hotspot_setup)) {
+              id(boot_hotspot_setup) = false;
+              id(boot_invited_save).execute();
+            }
             id(boot_qr_cycle).execute(provisioning ? 0 : id(gd_networks).in_setup() ? 4 : 3, w->is_ap_active());
             const int frame = id(boot_qr_frame);
             id(boot_view).execute(wide && !provisioning,
@@ -935,9 +960,10 @@ script:
           gameday::celebration_player().stop_on(id(boot_fx_canvas));
           lv_obj_set_hidden(id(boot_joined), true);
 
-  # boot_invited is saved at ESPHome's next flash write, up to a minute on.
-  # A second on, after the globals component has stored it, write it now,
-  # so an unplug right after the invitation doesn't bring it back.
+  # boot_invited and boot_hotspot_setup are saved at ESPHome's next flash
+  # write, up to a minute on. A second on, after the globals component has
+  # stored them, write them now, so an unplug right after the invitation
+  # doesn't bring it back.
   - id: boot_invited_save
     then:
       - delay: 1s
