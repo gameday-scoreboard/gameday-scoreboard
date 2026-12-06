@@ -9,7 +9,7 @@ On the device page, **Panel on**, **Brightness** and **Showing** sit under the b
 
 ## Brightness
 
-**Brightness** runs from 1 (dimmest) to 255 (brightest). A new panel starts at 128. The device page shows it as a percent, so 128 reads 50%. The panel keeps your setting through restarts.
+**Brightness** runs from 1 (dimmest) to 255 (brightest). A new panel starts at 255, full brightness. The device page shows it as a percent, so 255 reads 100% and 128 reads 50%. The panel keeps your setting through restarts.
 
 A WizMote remote's brightness buttons move the same setting, a tenth of full at a time, and **NIGHT** dims the panel right down to a night level, about 8% of full. See [WizMote remote](/using/remote/).
 

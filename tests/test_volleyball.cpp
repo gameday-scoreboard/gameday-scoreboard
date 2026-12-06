@@ -121,11 +121,11 @@ static void test_league() {
   }
   CHECK(n >= 340 && neb);
 
-  // The values 10 to 12 have no row: unknown leagues, and no place in the
-  // arrays kept per league.
-  CHECK_EQ((int) kLeagueCount, 14);
+  // The values 10 to 12 are golf's tours: leaderboard leagues, with no
+  // place in the arrays kept per game league.
+  CHECK_EQ((int) kLeagueCount, 15);  // men's college hockey is 14
   for (uint8_t v = 10; v <= 12; v++) {
-    CHECK(league_info((League) v) == nullptr && league_key((League) v)[0] == '\0');
+    CHECK(league_info((League) v) != nullptr && leaderboard_league((League) v));
     CHECK_EQ((int) game_league_slot(v), (int) kGameLeagueCount);
   }
   CHECK_EQ((int) game_league_slot((uint8_t) League::NFL), 0);
@@ -135,6 +135,10 @@ static void test_league() {
   std::vector<bool> used(kGameLeagueCount, false);
   for (const auto &row : kLeagues) {
     const size_t slot = game_league_slot((uint8_t) row.league);
+    if (leaderboard_sport(row.sport)) {
+      CHECK_EQ((int) slot, (int) kGameLeagueCount);
+      continue;
+    }
     CHECK(slot < kGameLeagueCount && !used[slot]);
     if (slot < kGameLeagueCount)
       used[slot] = true;
@@ -147,7 +151,8 @@ static void test_league() {
   CHECK(parse_set("live", "wcvb,nhl", op, 16));
   CHECK_EQ((int) op.mask, (1 << 13) | (1 << 3));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::VOLLEYBALL)), std::string("volleyball"));
-  CHECK_EQ(std::string(remote_sport_key(6)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::GOLF)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key(7)), std::string(""));
 }
 
 static void test_team() {
