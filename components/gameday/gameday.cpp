@@ -9505,8 +9505,18 @@ void GamedayComponent::run_golf_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
-  j.golf_ok = ::espn::parse_golf(reader, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
-                                 j.golf_board);
+  // Through espn_parse.cpp (ByteSource), as the season read: the golf parse
+  // instantiated here put this file's literal pool out of reach of its code
+  // ("l32r: literal target out of range" linking the Waveshare build,
+  // ESPHome 2026.11.2 / xtensa-esp-elf 14.2.0, 2026-12-06).
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
+                                      j.golf_board);
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
   if (!j.golf_ok)
