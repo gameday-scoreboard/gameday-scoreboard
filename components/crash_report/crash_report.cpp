@@ -65,9 +65,14 @@ const char *reason_name(uint8_t r) {
 void CrashReport::setup() {
   global_crash_report = this;
   {
-    // Held for the life of the panel, so allocated once here.
-    RAMAllocator<char> log_alloc;
+    // Held for the life of the panel, so allocated once here, in PSRAM only:
+    // falling back to internal RAM would take 16 KB from it for good. With
+    // no room the ring stays off, says so here, and the report shows
+    // "ring":false, so an empty log isn't taken for a quiet panel.
+    RAMAllocator<char> log_alloc(RAMAllocator<char>::ALLOC_EXTERNAL);
     this->ring_.attach(log_alloc.allocate(LOG_SIZE), LOG_SIZE);
+    if (!this->ring_.ready())
+      ESP_LOGE(TAG, "No PSRAM for the %u-byte log ring; problem reports will carry no log", (unsigned) LOG_SIZE);
   }
   if (logger::global_logger != nullptr) {
     logger::global_logger->add_log_callback(

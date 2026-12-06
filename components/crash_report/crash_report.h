@@ -90,6 +90,9 @@ class CrashReport : public Component {
   // cap bytes, no NUL) and returns the length; *dropped is how many lines
   // the ring missed because a copy held it. Safe from the HTTP task.
   size_t copy_log(char *out, size_t cap, uint32_t *dropped);
+  // False when setup found no PSRAM for the ring, so the log is always empty.
+  // Set once in setup(), before the web server runs.
+  bool log_on() const { return this->ring_.ready(); }
 
   // Runs f(const Record *) with the saved record, nullptr when there is
   // none, under the lock: f must not call back in here. Safe from the HTTP
