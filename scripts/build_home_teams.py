@@ -52,6 +52,9 @@ COLLEGE = ("ncaa", "mcbb", "wcbb", "wcvb", "mchk")
 # The league a school's state is read from first: basketball has the most
 # schools and fills in its venue most often.
 STATE_ORDER = ("mcbb", "wcbb", "wcvb", "ncaa", "mchk")
+# leagues.h leaderboard_sport(): a golf tour ranks golfers and has no teams,
+# so it has no home team.
+LEADERBOARD_SPORTS = ("GOLF",)
 CORE_ROOT = "https://sports.core.api.espn.com/v2/sports"
 
 STATES = {
@@ -150,7 +153,8 @@ def resolve_metros(metros, rows):
                if lg not in COLLEGE and (lg, tid) not in placed]
     if missing:
         raise SystemExit("pro teams in no metro; add them to home_metros.txt:\n  " + "\n  ".join(missing))
-    unknown = sorted(set(order) - set(COLLEGE) - {lg for lg, *_ in rows})
+    team_leagues = {r["key"] for r in league_rows() if r["sport"] not in LEADERBOARD_SPORTS}
+    unknown = sorted(team_leagues - set(COLLEGE) - {lg for lg, *_ in rows})
     if unknown:
         raise SystemExit(f"leagues with no teams in teams.h: {unknown}; is the league a college one?")
     return out
@@ -357,7 +361,8 @@ def selftest():
     """The ways the build has to stop, and the lookup's edges, on made-up rows."""
     rows = [("nfl", 6, "DAL", "Dallas Cowboys"), ("nba", 6, "DAL", "Dallas Mavericks"),
             ("ncaa", 251, "TEX", "Texas Longhorns")]
-    rows += [(lg, 1, "X", "X") for lg in [r["key"] for r in league_rows()] if lg not in ("nfl", "nba", "ncaa")]
+    rows += [(r["key"], 1, "X", "X") for r in league_rows()
+             if r["key"] not in ("nfl", "nba", "ncaa") and r["sport"] not in LEADERBOARD_SPORTS]
     base = "max_km 400\nDallas | TX | US | 32.78 | -96.80 | nfl:DAL nba:DAL "
     every = " ".join(f"{lg}:X" for lg, *_ in rows[3:] if lg not in COLLEGE)
 
