@@ -393,6 +393,9 @@ script:
           // The address as up to two lines of 12 characters, split after the
           // dash in gameday-2f6a70.local. A name that will not split that way
           // stays on one line and scrolls, slowly.
+          // Built, and copied into boot_set_lines, on each poll while the
+          // overlay is up: about a minute after a join or the boot button,
+          // never under the board.
           const std::string host = id(gameday_ctl).hostname() + ".local";
           std::string h1 = host, h2;
           if (host.size() > 12) {
@@ -425,7 +428,9 @@ script:
               id(boot_was_setup) = false;
               id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
-              id(boot_join_app) = app;
+              // Set up from the app stays true until the invitation draws,
+              // so one put off by a drop or a sign-in page still has no QR.
+              id(boot_join_app) = app || (id(boot_join_app) && !id(boot_invited));
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
               // keeps it for the next.
@@ -484,7 +489,10 @@ script:
               // straight away and only flashes the hold view here.
               const bool qr = !id(boot_join_app);
               if (id(boot_join_invite)) {
-                if (!id(boot_invited)) {
+                // Not while the screen is dark (the night schedule, the
+                // panel turned off): nobody saw it, so it waits for a
+                // later boot.
+                if (!id(boot_invited) && !id(gameday_ctl).screen_dark()) {
                   id(boot_invited) = true;
                   id(boot_invited_save).execute();
                 }

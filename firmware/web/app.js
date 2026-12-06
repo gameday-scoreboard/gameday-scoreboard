@@ -491,7 +491,7 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows a QR code and this page's address at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Shows this page's address for a few seconds at startup.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
