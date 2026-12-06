@@ -19,8 +19,9 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **JOINING** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
 | **ON WI-FI** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
-| **Make it yours in the app**, with a QR code after setup on the hotspot page | The panel is on Wi-Fi and has no team yet. It asks this once. | Pick a team in the app, scan the QR code to open it, or skip it: the panel shows live games without a team. |
-| **Open gameday-2f6a70.local** | The panel's device page address. | Open it in a browser on the same Wi-Fi. |
+| **Make it yours in the app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
+| **Scan to make it yours**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
+| **Open gameday-2f6a70.local** | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
 | **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
 | The panel says | What it means | What to do |
@@ -81,7 +82,8 @@ The button on the controller shows the panel's address and resets it. See [Butto
 
 | The panel says | What it means |
 | --- | --- |
-| **On your phone, open** the address **or** the IP address **then pick your team** | You held the button for about 1.5 seconds. The address shows for 20 seconds. On a 64x64 panel it shows the address over two lines, then the IP address and **pick a team**. |
+| A QR code with **Scan, or type in a browser:**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
+| **On your phone, open** the address **or** the IP address | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
 
 Nothing resets until you let go, and the screen says what letting go will do.
 

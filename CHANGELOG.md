@@ -47,7 +47,8 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🧭 Setup on the device page: **Quick start** or **Make it yours**, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
-- 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours in the app (no QR code when the app set it up) and never brings setup back over the board
+- 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours, and never brings setup back over the board. Set up from the app, it shows no QR code and no address. Set up on the hotspot page, the phone's setup page ends with an **Open my scoreboard** button and the panel shows a QR code that opens its own device page, so nothing has to be typed
+- 🔳 Holding the button shows a QR code for the device page beside the address and IP. The address no longer shows at start-up unless you turn on **Show how to connect when the panel starts**, which every panel has off after this update
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
 
 ### 🐛 Fixes

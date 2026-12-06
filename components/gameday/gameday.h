@@ -464,9 +464,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool screen_dark() { return !(this->power_on_ && this->display_on()) || this->guard_brightness(255) == 0; }
   // pages/smart_board.yaml's gd_sb_pinned, read for showing_now_().
   void set_sb_pinned_ref(const bool *pinned) { this->sb_pinned_ = pinned; }
-  // Stored inverted so panels from before this setting keep showing it.
-  bool show_boot_address() const { return !this->flag_(FLAG_NOBOOTADDR); }
-  void set_show_boot_address(bool on) { this->set_flag_(FLAG_NOBOOTADDR, !on); }
+  // The address at boot, off unless the owner turns it on (PrefsBoot).
+  bool show_boot_address() const { return this->prefs_boot_.addr == 1; }
+  void set_show_boot_address(bool on);
   // Stored inverted (a "manual" bit) so panels flashed before this existed
   // come up with auto on without touching their saved preferences.
   bool tz_auto() const { return !this->flag_(FLAG_TZMANUAL); }
@@ -994,7 +994,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static constexpr uint8_t FLAG_OPP = 16;
   static constexpr uint8_t FLAG_TZMANUAL = 32;  // timezone was picked by hand; page must not override
   static constexpr uint8_t FLAG_SETUP = 64;     // a team, mode or favorite has been picked at least once
-  static constexpr uint8_t FLAG_NOBOOTADDR = 128;  // skip the address flash on a configured panel's boot
+  // Was the boot address's "off". Kept in step with PrefsBoot for older
+  // firmware after a rollback; nothing here reads it.
+  static constexpr uint8_t FLAG_NOBOOTADDR = 128;
   static constexpr uint8_t FLAGS_DEFAULT = FLAG_DOWN | FLAG_PLAY | FLAG_ODDS | FLAG_OPP;
 
   // old_league and old_team_id were My team's team. Nothing reads them; they
@@ -1027,6 +1029,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   } __attribute__((packed));
   static_assert(sizeof(Prefs4) == 4,
                 "Prefs4 is saved: a new size needs a new preference key or a migration, not a new number");
+  // The address at boot (pages/boot.yaml), its own blob because Prefs::flags
+  // is full. Off by default: the old switch saved only "off"
+  // (FLAG_NOBOOTADDR), so a panel that never touched it can't be told from
+  // one switched back on, and both start off here.
+  struct PrefsBoot {
+    uint8_t addr;  // 1 = show the address for 8 s on a new join
+    uint8_t spare[3];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsBoot) == 4,
+                "PrefsBoot is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject pref_boot_;
+  PrefsBoot prefs_boot_{};
   struct Prefs6 {
     uint8_t auto_update;  // 1 = install new releases on its own
     int32_t tried_day;    // espn::auto_update_day() of the last install try, 0 = never

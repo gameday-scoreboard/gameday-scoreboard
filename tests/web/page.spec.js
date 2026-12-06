@@ -643,7 +643,7 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator('.sw[data-set="bootaddr"]').click();
-  await expectSet(request, { bootaddr: "0" });
+  await expectSet(request, { bootaddr: "1" });
   await tab(page, "teams");
   await page.locator('.sw[data-set="today"]').click();
   await expectSet(request, { today: "1" });

@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_hotspot_page
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -37,6 +37,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
 	./build/test_preview
+	./build/test_hotspot_page
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -178,6 +179,11 @@ build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 build/test_preview: test_preview.cpp ../components/gameday/preview.h ../components/gameday/psram.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_preview.cpp -o $@ $(LDFLAGS)
+
+# The hotspot page's last screen, with the button to the panel's page.
+build/test_hotspot_page: test_hotspot_page.cpp ../components/gameday/hotspot_page.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_hotspot_page.cpp -o $@ $(LDFLAGS)
 
 # Not part of `all`: replays a folder of recorded single-event documents
 # (`.../scoreboard/<event id>`, named ev_<id>_<UTC time>.json) through the

@@ -53,6 +53,10 @@ static_assert(::espn::kTimezonesParsedCount == ::espn::kTimezoneCount,
 #include <esp_event.h>
 #include <esp_wifi.h>
 #endif
+#ifdef USE_CAPTIVE_PORTAL
+#include "esphome/components/captive_portal/captive_portal.h"
+#include "hotspot_page.h"
+#endif
 
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
@@ -534,6 +538,9 @@ void GamedayComponent::setup() {
   this->load_wx_();
   this->load_fl_();
   this->load_f1_();
+  this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
+  if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
+    this->prefs_boot_ = PrefsBoot{};
   this->pref6_ = global_preferences->make_preference<Prefs6>(fnv1_hash("gameday_prefs6_v1"));
   if (!this->pref6_.load(&this->prefs6_) || this->prefs6_.auto_update > 1)
     this->prefs6_ = Prefs6{};
@@ -3007,6 +3014,22 @@ void GamedayComponent::set_flag_(uint8_t f, bool on) {
   if (next == this->prefs_.flags)
     return;
   this->prefs_.flags = next;
+  this->save_prefs_();
+  this->sync_prefs_();
+  if (this->game_.valid)
+    this->emit_({});
+  else
+    this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::set_show_boot_address(bool on) {
+  if (this->show_boot_address() == on)
+    return;
+  this->prefs_boot_.addr = on ? 1 : 0;
+  this->pref_boot_.save(&this->prefs_boot_);
+  // The old bit too, for older firmware after a rollback. Not through
+  // set_flag_, which sends no state when that bit was already right.
+  this->prefs_.flags = on ? (this->prefs_.flags & ~FLAG_NOBOOTADDR) : (this->prefs_.flags | FLAG_NOBOOTADDR);
   this->save_prefs_();
   this->sync_prefs_();
   if (this->game_.valid)
@@ -9783,12 +9806,35 @@ static StringRef request_path(AsyncWebServerRequest *request) {
   return StringRef(uri, query != nullptr ? (size_t) (query - uri) : strlen(uri));
 }
 
+// The hotspot page's Save, while that page is up. This handler is added in
+// setup, ahead of the captive portal's (added when the hotspot starts), so
+// it answers in its place.
+static bool hotspot_save(AsyncWebServerRequest *request) {
+#ifdef USE_CAPTIVE_PORTAL
+  return request->method() == HTTP_GET && captive_portal::global_captive_portal != nullptr &&
+         captive_portal::global_captive_portal->is_active() && request_path(request) == StringRef("/wifisave");
+#else
+  return false;
+#endif
+}
+
 bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
-  return request_path(request).starts_with("/gameday/");
+  return request_path(request).starts_with("/gameday/") || hotspot_save(request);
 }
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
+#ifdef USE_CAPTIVE_PORTAL
+  if (hotspot_save(request)) {
+    // Saved the way ESPHome's own page saves it (captive_portal.cpp), on
+    // the main loop; the reply is the page with the button to the panel.
+    const std::string ssid = request->arg("ssid"), psk = request->arg("psk");
+    ESP_LOGI(TAG, "Hotspot page: saved '%s', answering with the button to the panel's page", ssid.c_str());
+    this->defer([ssid, psk]() { wifi::global_wifi_component->save_wifi_sta(ssid, psk); });
+    request->send(200, "text/html", ::espn::hotspot_saved_page(ssid, this->hostname()).c_str());
+    return;
+  }
+#endif
   // A preview upload that broke off never gets here (the web server drops
   // the request), so the next request on this task frees what it left.
   if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
