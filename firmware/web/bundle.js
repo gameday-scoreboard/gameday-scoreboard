@@ -490,6 +490,7 @@ const homeColleges = (state) => {
         <summary><h2>Setup</h2><span class="fsum">Time zone, startup, backup</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
           <p class="hint">Things you set once.</p>
+          <div class="ctl"><label>Setup walkthrough<small>Home teams, what the panel is for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>
           <div class="sub">Time</div>
           <div class="tzline" id="tzline">Timezone not known yet</div>
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
@@ -651,6 +652,14 @@ const homeColleges = (state) => {
         <div class="actions"><button type="button" class="btn" id="ideaCancel">Close</button><button type="submit" class="btn primary" id="ideaSend">Send</button></div>
       </form>
       <p class="hint">Or try what's coming next in the <a href="https://lab.gameday-scoreboard.com" target="_blank" rel="noopener">Beta Lab</a>.</p>
+    </div>
+  </div>
+  <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wizTitle" hidden>
+    <div class="wizsheet">
+      <div class="wizhead"><button class="linkbtn" id="wizBack">Back</button><span class="wizstep" id="wizStep"></span><button class="wizx" id="wizClose" aria-label="Close setup">✕</button></div>
+      <h2 id="wizTitle"></h2>
+      <div id="wizBody"></div>
+      <div class="wizfoot"><button class="btn" id="wizSkip">Skip</button><button class="btn primary" id="wizNext">Next</button></div>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>`;
@@ -3878,6 +3887,7 @@ const homeColleges = (state) => {
     renderHealth();
     renderWifi();
     renderFxLists();
+    renderWizard();
   };
 
   const renderData = () => {
@@ -4535,6 +4545,665 @@ const homeColleges = (state) => {
     openNetForm(false);
     netMsg("Saved " + ssid + ". Checking whether the panel can see it…");
     offerSwitch(ssid);
+  };
+
+  // ---- first-run setup: Quick start and Make it yours -------------------------
+  // A screen at a time over the page. It opens by itself while the state's
+  // setup is false (no mode or team picked yet), and from Run setup on the
+  // Device tab after that. Every choice goes to the panel as it is made,
+  // through the same set keys the tabs use; Skip changes nothing and moves on.
+  // The iPhone and Android apps show the same screens, wording and order.
+  const WIZ_PATHS = { quick: ["H", "S", "P"], yours: ["Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
+  const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
+  // The four setups of What's this panel for, and of Between games under
+  // another name. set: exactly the keys each sends.
+  const SETUPS = [
+    { k: "teams", name: "My teams", about: "Your teams' games, and their next game in between.",
+      between: "A countdown to the next game", team: true, set: { mode: 4, wake: 0, after: "scoreboard" } },
+    { k: "every", name: "Every game", about: "Every live game in your sports, all day. Your teams take over when they play.",
+      between: "Other live games", team: false, set: { mode: 5, favtake: 1 } },
+    { k: "gameday", name: "Game days only", about: "Dark until one of your teams plays. On before kickoff, off after the final.",
+      between: "Nothing, dark until a game", team: true, set: { mode: 4, wake: 1, after: "off" } },
+    { k: "clock", name: "Clock and scores", about: "A clock most of the time. Your teams' games take the panel while they're on.",
+      between: "A clock", team: true, set: { mode: 4, cards: "clock:1,next:0" } },
+  ];
+  const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
+  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl"];
+  const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
+  let wiz = null;          // the open walkthrough: {path, i, setup, applied, before, kind}
+  let wizAutoSeen = false; // the first state read decided whether it opens by itself
+  const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
+  const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
+  // The setup the panel runs now, for Between games when What's this panel
+  // for wasn't on the way. A panel with no team picked shows live games.
+  const setupNow = () => {
+    if (isLive(String(S.mode || 0)) || !realFavKeys().length) return "every";
+    if (S.wake && S.after === "off") return "gameday";
+    if (cardOn("clock") && !cardOn("next")) return "clock";
+    return "teams";
+  };
+  // A second setup picked in the same run first puts back what the first one
+  // set and the second doesn't, as it was when the walkthrough opened.
+  const applySetup = (k) => {
+    const to = SETUPS.find((s) => s.k === k);
+    const params = {};
+    const from = wiz.applied && SETUPS.find((s) => s.k === wiz.applied);
+    if (from && from.k !== k) for (const key of Object.keys(from.set)) if (!(key in to.set)) params[key] = wiz.before[key];
+    Object.assign(params, to.set);
+    wiz.setup = wiz.applied = k;
+    setGD(params);
+  };
+  const wizSeg = (label, opts, cur, onPick) => {
+    const box = el("div", "wizq");
+    box.appendChild(el("div", "wizql", label));
+    const seg = el("div", "wizseg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", label);
+    for (const [v, text] of opts) {
+      const b = el("button", null, text);
+      b.setAttribute("role", "radio");
+      b.dataset.v = v;
+      b.setAttribute("aria-checked", String(v === cur));
+      b.onclick = () => {
+        for (const o of seg.children) o.setAttribute("aria-checked", String(o === b));
+        onPick(v);
+      };
+      seg.appendChild(b);
+    }
+    box.appendChild(seg);
+    return box;
+  };
+  const wizSlider = (label, id, value, onSet) => {
+    const row = el("div", "ctl wizslide");
+    const l = el("label", null, label);
+    l.htmlFor = id;
+    const r = el("input");
+    r.type = "range";
+    r.id = id;
+    r.min = 1;
+    r.max = 255;
+    r.step = 1;
+    r.value = value;
+    const val = el("span", "val");
+    val.setAttribute("aria-hidden", "true");
+    const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
+    show();
+    r.oninput = show;
+    r.onchange = () => onSet(Number(r.value));
+    row.append(l, r, val);
+    return row;
+  };
+  // The panel's brightness, live: the same light the Home tab's slider moves.
+  const brightnessRow = () => {
+    const e = ents[lightId()] || {};
+    return wizSlider("Brightness", "wizBright", e.brightness || 255, (v) => {
+      // Read at the tap: the event stream may have named the light since.
+      if (lightId()) post(lightId(), "turn_on", { brightness: v });
+      else toast("The panel hasn't said its brightness yet. Try again in a moment.");
+    });
+  };
+  const teamWord = () => {
+    const keys = realFavKeys();
+    if (keys.length !== 1) return keys.length ? "your teams" : "";
+    const t = teamByKey(keys[0]);
+    return t ? "the " + t[3] : "your team";
+  };
+  const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const possessive = (s) => s + (/s$/.test(s) ? "'" : "'s");
+  // What the panel does from now on, in a sentence or two, from the panel's
+  // own settings: "Showing live NFL and NBA games. The Dallas Cowboys take
+  // over at kickoff."
+  const wizSentence = () => {
+    const who = teamWord();
+    const mode = String(S.mode || 0);
+    let s;
+    if (isLive(mode) || !who) {
+      const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
+      const all = Object.keys(LEAGUES).filter((k) => TEAMS.some((t) => t[0] === k)).every((k) => lg.includes(k));
+      s = all ? "Showing live games from every league." : "Showing live " + andJoin(lg.map(liveName)) + " games.";
+      if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
+    } else if (S.wake && S.after === "off") {
+      s = "Dark until " + who + " play. On " + (S.wakelead || 15) + " minutes before kickoff, off after the final.";
+    } else if (cardOn("clock") && !cardOn("next")) {
+      s = "A clock most of the time. " + upFirst(possessive(who)) + " games take the panel while they're on.";
+    } else {
+      s = upFirst(possessive(who)) + " games, and their next game in between.";
+    }
+    if (S.night) s += (S.nightscreen ? " Dimmed" : " Dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + ".";
+    return s;
+  };
+  // The favorites' next games, soonest first, up to five.
+  const weekRows = () => (S.next || [])
+    .filter((n) => n.t && n.t.id && (n.s === "PRE" || n.s === "IN") && n.kick)
+    .sort((a, b) => a.kick - b.kick).slice(0, 5);
+  // "On your panel now: DAL 21, PHI 17, 3rd quarter"
+  const nowLine = () => {
+    const g = S && S.game;
+    if (!g || g.s !== "IN") return "No games on right now";
+    return "On your panel now: " + g.ta + " " + g.ts + ", " + g.oa + " " + g.os + (g.detail ? ", " + g.detail : "");
+  };
+  // Every live choice redraws here from S; a screen's controls are built once
+  // when it opens, so a state read never takes the focus away.
+  const wizRefresh = () => {
+    if (!wiz || !S) return;
+    const scr = WIZ_PATHS[wiz.path] ? WIZ_PATHS[wiz.path][wiz.i] : "W";
+    if (scr === "W") $("#wizNow").textContent = nowLine();
+    if (scr === "H") {
+      const box = $("#wizFavs");
+      const keys = realFavKeys();
+      const sig = keys.join();
+      if (box.dataset.sig !== sig) {
+        box.dataset.sig = sig;
+        box.innerHTML = "";
+        for (const k of keys) {
+          const t = teamByKey(k);
+          if (t) box.appendChild(el("span", "chip on", t[3]));
+        }
+        if (!keys.length) box.appendChild(el("span", "hint", "None yet"));
+      }
+      const wx = S.wx;
+      const place = $("#wizPlace");
+      place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
+        : wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+      renderHome();
+    }
+    if (scr === "Y2") {
+      $("#wizNightSet").hidden = !S.night;
+      $("#wizNightLevelRow").hidden = !S.nightscreen;
+    }
+    if (scr === "P") {
+      $("#wizSays").textContent = wizSentence();
+      const host = $("#wizWeek");
+      const rows = weekRows();
+      $("#wizWeekBox").hidden = !realFavKeys().length;
+      const sig = rows.map((n) => n.t.l + n.t.id + ":" + n.kick + n.s).join();
+      if (host.dataset.sig === sig) return;
+      host.dataset.sig = sig;
+      host.innerHTML = "";
+      if (!rows.length) host.appendChild(el("p", "hint", "No games scheduled yet."));
+      for (const n of rows) {
+        const row = el("div", "un");
+        const img = el("img");
+        img.alt = "";
+        img.src = logoUrl(n.t.l, n.t.id, n.t.abbr);
+        row.appendChild(img);
+        const txt = el("div", "ut");
+        txt.appendChild(el("div", "n", (n.t.name || n.t.abbr) + (n.oa ? " vs " + n.oa : "")));
+        txt.appendChild(el("div", "w", n.s === "IN" ? "On now" : kickLabel(n.kick, n.tbd) + (n.tv ? " · " + n.tv : "")));
+        row.appendChild(txt);
+        host.appendChild(row);
+      }
+    }
+  };
+  // ---- Where's home: the home teams table (firmware/web/home_teams.json,
+  // bundled as HOME with homeMetro and homeColleges by scripts/build_web.py).
+  // The town's place, as the panel's geocoder found it, gives the point and
+  // the state: "Coppell, Texas".
+  const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
+  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
+  // season first, since the favorites' order is their priority.
+  const SEASON = {
+    nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
+    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
+  };
+  const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
+  const homeFound = () => {
+    const wx = S.wx;
+    if (!haveHome() || !S.town || !wx || !wx.place || (!wx.lat && !wx.lon)) return null;
+    const metro = homeMetro(wx.lat, wx.lon);
+    const region = wx.place.split(",").pop().trim();
+    return { metro, colleges: homeColleges(region) || (metro ? homeColleges(metro.region) : null) };
+  };
+  // A college is one school with a team in each college league it plays; a
+  // tap adds one of them: the first in a league What you watch kept, else its
+  // first (football, where it plays football).
+  const collegePick = (c) => {
+    const known = c.teams.filter((k) => teamByKey(k));
+    return (wiz.kind && known.find((k) => wiz.watch.includes(k.split(":")[0]))) || known[0] || "";
+  };
+  const logoBtn = (key, cls) => {
+    const t = teamByKey(key);
+    const b = el("button", "wizlogo" + (cls ? " " + cls : ""));
+    b.dataset.key = key;
+    const img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = logoUrl(t[0], t[1], t[2]);
+    b.append(img, el("span", null, t[2]));
+    b.title = t[3];
+    b.setAttribute("aria-label", t[3]);
+    return b;
+  };
+  const addFavs = (keys) => {
+    const room = favMax() - favKeys.length;
+    const add = keys.filter((k) => !favKeys.includes(k)).slice(0, Math.max(0, room));
+    if (!add.length) return 0;
+    postFavs(favKeys.concat(add));
+    return add.length;
+  };
+  // Starter playlists, one per league among the favorites: that league's live
+  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
+  const starterChips = (host) => {
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+    if (!leagues.length || S.lists === undefined) return;
+    host.appendChild(el("div", "sub", "Start a playlist"));
+    const chips = el("div", "chips");
+    for (const lg of leagues) {
+      const name = LEAGUES[lg].tab;
+      const made = lists().some((l) => l.n === name);
+      const b = el("button", "chip", name);
+      b.dataset.lg = lg;
+      setOn(b, made, "aria-pressed");
+      b.title = "Every live " + liveName(lg) + " game, your " + name + " teams taking over";
+      b.onclick = () => {
+        if (lists().some((l) => l.n === name)) return toast("You have a " + name + " playlist");
+        if (lists().length >= listMax()) return toast("That's the most playlists the panel holds");
+        const f = favSlots.map((k, i) => (k && k.split(":")[0] === lg && !btnKeys.includes(k) ? i : -1)).filter((i) => i >= 0);
+        postLists(lists().concat([{ n: name, f, lg: [lg] }]));
+        setOn(b, true, "aria-pressed");
+        toast("Made a " + name + " playlist");
+      };
+      chips.appendChild(b);
+    }
+    host.appendChild(chips);
+    host.appendChild(el("p", "hint", "Every live game in that league, your teams taking over. Play one from Playing on the Home tab."));
+  };
+  // Drawn again only when what it offers changes, so a tap keeps its focus.
+  const renderHome = () => {
+    const host = $("#wizHome");
+    if (!host) return;
+    const found = homeFound();
+    const sig = JSON.stringify([found && found.metro && found.metro.name, found && found.colleges && found.colleges.code,
+      favKeys, wiz.watch, (S.lists || []).map((l) => l.n)]);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.innerHTML = "";
+    if (!found) return;
+    const parts = [];
+    const metro = found.metro;
+    const pro = metro ? metro.teams.filter((k) => teamByKey(k)) : [];
+    if (pro.length) {
+      const box = el("div", "wizpro");
+      box.appendChild(el("div", "sub", "Home teams, " + metro.name));
+      const row = el("div", "wizlogos");
+      // Ticked to start, except a team in a league What you watch left out.
+      if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
+        wiz.homeFor = metro.name + wiz.watch;
+        wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
+      }
+      const add = el("button", "btn primary");
+      add.id = "wizAddAll";
+      const ticked = () => pro.filter((k) => !wiz.homeOff.includes(k) && !favKeys.includes(k));
+      const label = () => {
+        const n = ticked().length;
+        add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
+        add.disabled = !n;
+      };
+      for (const k of pro) {
+        const b = logoBtn(k);
+        const fav = favKeys.includes(k);
+        setOn(b, fav || !wiz.homeOff.includes(k), "aria-pressed");
+        b.disabled = fav;
+        b.onclick = () => {
+          const off = wiz.homeOff.includes(k);
+          wiz.homeOff = off ? wiz.homeOff.filter((x) => x !== k) : wiz.homeOff.concat([k]);
+          setOn(b, off, "aria-pressed");
+          label();
+        };
+        row.appendChild(b);
+      }
+      add.onclick = () => {
+        const keys = ticked();
+        const order = keys.filter(inSeason).concat(keys.filter((k) => !inSeason(k)));
+        const n = addFavs(order);
+        if (n < keys.length) toast("That's the most favorites the panel holds");
+      };
+      label();
+      box.appendChild(row);
+      const acts = el("div", "actions");
+      acts.appendChild(add);
+      box.appendChild(acts);
+      parts.push(box);
+    }
+    const colleges = found.colleges && wiz.kind !== "pro" ? found.colleges.colleges.map(collegePick).filter(Boolean) : [];
+    if (colleges.length) {
+      const box = el("div", "wizcol");
+      box.appendChild(el("div", "sub", "College teams in " + found.colleges.name));
+      const row = el("div", "wizlogos");
+      const football = found.colleges.colleges.filter((c) => c.teams.some((k) => k.startsWith("ncaa:"))).length;
+      const first = football || colleges.length;
+      colleges.forEach((k, i) => {
+        const b = logoBtn(k, i >= first ? "more" : "");
+        b.hidden = i >= first;
+        setOn(b, favKeys.includes(k), "aria-pressed");
+        b.onclick = () => toggleFav(teamByKey(k));
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+      if (first < colleges.length) {
+        const more = el("button", "linkbtn", "More");
+        more.id = "wizMoreCol";
+        more.onclick = () => {
+          for (const b of row.querySelectorAll(".more")) b.hidden = false;
+          more.remove();
+        };
+        box.appendChild(more);
+      }
+      parts.push(box);
+    }
+    // College first for someone who watches college, under the pros otherwise.
+    if (wiz.kind === "college") parts.reverse();
+    for (const p of parts) host.appendChild(p);
+    if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    starterChips(host);
+  };
+  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
+  // score show in its colors, or the panel's own with no favorite. Nothing
+  // when Celebrations is off. The panel refuses one while a game is live or
+  // the screen is dark or on another page (409), and firmware from before
+  // the key doesn't know it (400): either way the walkthrough says nothing.
+  const celebrate = () => {
+    if (S.celebrate === 0) return;
+    // In the settings posts' queue, after the choices made before it.
+    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
+  };
+  const SCREENS = {
+    W: {
+      title: "Let's set up your scoreboard",
+      build: (body) => {
+        const now = el("div", "wiznow", nowLine());
+        now.id = "wizNow";
+        now.setAttribute("role", "status");
+        body.appendChild(now);
+        const paths = el("div", "wizcards");
+        const card = (path, name, time, about) => {
+          const b = el("button", "wizcard");
+          b.dataset.path = path;
+          b.append(el("b", null, name), el("span", "wiztime", time), el("small", null, about));
+          b.onclick = () => wizGo(path, 0);
+          paths.appendChild(b);
+        };
+        card("quick", "Quick start", "About 1 minute", "Find your home teams, pick what the panel is for, and you're watching.");
+        card("yours", "Make it yours", "About 3 minutes", "A few questions about what you watch and what the panel does between games, so it's tuned to you from the start.");
+        body.appendChild(paths);
+        body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
+      },
+    },
+    H: {
+      title: "Where's home?",
+      build: (body) => {
+        body.appendChild(el("p", "hint", "Your city sets the weather town and finds your home teams."));
+        const l = el("label", "fl", "Your city or town");
+        l.htmlFor = "wizTown";
+        const row = el("div", "wizrow");
+        const town = el("input");
+        Object.assign(town, { type: "text", id: "wizTown", className: "field", maxLength: 40, placeholder: "Coppell, TX", autocomplete: "off", value: S.town || "" });
+        town.enterKeyHint = "search";
+        const find = el("button", "btn", "Find");
+        find.id = "wizFind";
+        find.onclick = () => wizTown();
+        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(); };
+        row.append(town, find);
+        const place = el("p", "hint");
+        place.id = "wizPlace";
+        place.setAttribute("role", "status");
+        body.append(l, row, place);
+        const home = el("div", "wizhome");
+        home.id = "wizHome";
+        body.appendChild(home);
+        body.appendChild(el("div", "sub", "Your teams"));
+        const favs = el("div", "chips");
+        favs.id = "wizFavs";
+        body.appendChild(favs);
+        const search = el("button", "btn", "Search for another team");
+        search.id = "wizSearch";
+        search.onclick = () => openPicker();
+        const acts = el("div", "actions");
+        acts.appendChild(search);
+        body.appendChild(acts);
+      },
+      // A city typed and not looked up yet goes with Next.
+      next: () => wizTown(),
+    },
+    S: {
+      title: "What's this panel for?",
+      build: (body) => {
+        // Marked until one is picked: My teams with a team picked, Every game without.
+        if (!wiz.applied) wiz.setup = realFavKeys().length ? "teams" : "every";
+        body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
+        body.appendChild(brightnessRow());
+      },
+      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+    },
+    Y1: {
+      title: "What you watch",
+      build: (body) => {
+        const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
+        const chips = el("div", "chips wizlg");
+        const drawChips = () => {
+          chips.innerHTML = "";
+          const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
+          const on = wiz.watch;
+          for (const lg of list) {
+            const b = el("button", "chip", LEAGUES[lg].tab);
+            b.dataset.lg = lg;
+            setOn(b, on.includes(lg), "aria-pressed");
+            b.onclick = () => {
+              const cur = wiz.watch.filter((k) => list.includes(k));
+              const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+              if (!next.length) return toast("Pick at least one league");
+              setOn(b, !cur.includes(lg), "aria-pressed");
+              wiz.watch = next;
+              setGD({ live: next.join(",") });
+            };
+            chips.appendChild(b);
+          }
+        };
+        body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
+          wiz.kind = v;
+          const list = v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE));
+          wiz.watch = list;
+          setGD({ live: list.join(",") });
+          drawChips();
+        }));
+        body.appendChild(chips);
+        body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
+        drawChips();
+      },
+    },
+    Y2: {
+      title: "Brightness",
+      build: (body) => {
+        body.appendChild(brightnessRow());
+        body.appendChild(wizSeg("Dim the panel overnight?", [["0", "No"], ["1", "Yes"]], S.night ? "1" : "0", (v) => {
+          if ((v === "1") !== !!S.night) setGD({ night: v });
+        }));
+        const set = el("div", "wiznight");
+        set.id = "wizNightSet";
+        set.hidden = !S.night;
+        const time = (label, id, key, other) => {
+          const row = el("div", "ctl");
+          const l = el("label", null, label);
+          l.htmlFor = id;
+          const input = el("input");
+          Object.assign(input, { type: "time", id, className: "num time", required: true, value: S[key] });
+          input.onchange = () => {
+            if (!input.value) { input.value = S[key]; return; }
+            if (input.value === S[key]) return;
+            if (input.value === S[other]) {
+              toast("The night has to end at a different time than it starts");
+              input.value = S[key];
+              return;
+            }
+            setGD({ [key]: input.value });
+          };
+          row.append(l, input);
+          return row;
+        };
+        set.appendChild(time("Starts at", "wizNightStart", "nightstart", "nightend"));
+        set.appendChild(time("Ends at", "wizNightEnd", "nightend", "nightstart"));
+        set.appendChild(wizSeg("Screen at night", [["1", "Dimmed"], ["0", "Off"]], S.nightscreen ? "1" : "0", (v) => setGD({ nightscreen: v })));
+        const level = wizSlider("Night brightness", "wizNightLevel", S.nightlevel || 16, (v) => setGD({ nightlevel: v }));
+        level.id = "wizNightLevelRow";
+        set.appendChild(level);
+        body.appendChild(set);
+        body.appendChild(el("p", "hint", "A game of yours that runs late stays at full brightness until it ends."));
+      },
+    },
+    Y3: {
+      title: "Between games",
+      build: (body) => {
+        // The one picked on What's this panel for, else what the panel runs now.
+        if (!wiz.applied) wiz.setup = setupNow();
+        body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
+        body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
+      },
+      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+    },
+    Y4: {
+      title: "Big moments",
+      build: (body) => {
+        const celeb = String(S.celebrate === undefined ? 2 : S.celebrate);
+        body.appendChild(wizSeg("Celebrations", [["2", "Fireworks and confetti"], ["1", "A quick flash"], ["0", "Nothing"]], celeb, (v) => setGD({ celebrate: v })));
+        body.appendChild(wizSeg("When two of your teams play at once", [["0", "My first team"], ["1", "Take turns"]], String(S.collide || 0), (v) => setGD({ collide: v })));
+      },
+    },
+    P: {
+      title: "You're all set",
+      build: (body) => {
+        // Once a path: Back and Next again don't play it twice.
+        if (wiz.played !== wiz.path) {
+          wiz.played = wiz.path;
+          celebrate();
+        }
+        const says = el("p", "wizsays");
+        says.id = "wizSays";
+        body.appendChild(says);
+        const week = el("div", "upnext wizweek");
+        week.id = "wizWeekBox";
+        week.appendChild(el("div", "uh", "Your week"));
+        const list = el("div", "ul");
+        list.id = "wizWeek";
+        week.appendChild(list);
+        body.appendChild(week);
+        if (wiz.path === "quick") {
+          const more = el("button", "wizcard wizmore");
+          more.id = "wizMore";
+          more.append(el("b", null, "Want to make it yours?"), el("span", "wiztime", "2 more minutes"));
+          more.onclick = () => wizGo("more", 0);
+          body.appendChild(more);
+        }
+        body.appendChild(el("p", "hint", "Change any of this on the Home, Teams and Display tabs. Run this setup again from Setup on the Device tab."));
+      },
+    },
+  };
+  // The four setups as cards, one marked. One that needs a team, with none
+  // picked, says so and goes back to Where's home.
+  const setupCards = (keys, words) => {
+    const box = el("div", "wizcards");
+    box.setAttribute("role", "radiogroup");
+    const draw = () => {
+      for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.k === wiz.setup));
+    };
+    for (const k of keys) {
+      const s = SETUPS.find((x) => x.k === k);
+      const [name, about] = words(s);
+      const b = el("button", "wizcard");
+      b.dataset.k = k;
+      b.setAttribute("role", "radio");
+      b.appendChild(el("b", null, name));
+      const needs = s.team && !realFavKeys().length;
+      if (needs) b.appendChild(el("small", "wizneed", "Pick a team first"));
+      else if (about) b.appendChild(el("small", null, about));
+      b.onclick = () => {
+        if (s.team && !realFavKeys().length) {
+          const h = WIZ_PATHS[wiz.path].indexOf("H");
+          if (h >= 0) return wizGo(wiz.path, h);
+          return toast("Pick a team first");
+        }
+        applySetup(k);
+        draw();
+      };
+      box.appendChild(b);
+    }
+    draw();
+    return box;
+  };
+  const wizTown = () => {
+    const input = $("#wizTown");
+    const v = input ? input.value.trim() : "";
+    if (!v || v === S.town) return;
+    // The town alone: the Weather card's switch stays as it was.
+    setGD({ town: v, wxon: S.wxon ? 1 : 0 });
+  };
+  const wizGo = (path, i) => {
+    const list = WIZ_PATHS[path];
+    wiz.path = path;
+    wiz.i = i;
+    const scr = list ? list[i] : "W";
+    const def = SCREENS[scr];
+    $("#wiz").dataset.screen = scr;
+    $("#wizTitle").textContent = def.title;
+    const body = $("#wizBody");
+    body.innerHTML = "";
+    def.build(body);
+    $("#wizBack").hidden = scr === "W";
+    $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
+    $("#wizNext").hidden = scr === "W";
+    $("#wizNext").textContent = scr === "P" ? "Done" : "Next";
+    $("#wizSkip").hidden = scr === "P";
+    $("#wizSkip").textContent = scr === "W" ? "Skip setup" : "Skip";
+    $(".wizsheet").scrollTop = 0;
+    wizRefresh();
+    $("#wizTitle").focus();
+  };
+  const wizOpen = () => {
+    if (!S) return;
+    wiz = {
+      // kind and watch: What you watch's answer and the leagues it kept. The
+      // state can't say: a panel with no team picked lists every league.
+      path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
+      before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
+        cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
+    };
+    $("#wiz").hidden = false;
+    document.body.classList.add("wizopen");
+    wizGo("", 0);
+  };
+  const wizClose = () => {
+    wiz = null;
+    $("#wiz").hidden = true;
+    document.body.classList.remove("wizopen");
+  };
+  const wizStepOn = (run) => {
+    const list = WIZ_PATHS[wiz.path];
+    if (!list) return wizClose();
+    if (run) {
+      const def = SCREENS[list[wiz.i]];
+      if (def.next) def.next();
+    }
+    if (wiz.i + 1 >= list.length) return wizClose();
+    wizGo(wiz.path, wiz.i + 1);
+  };
+  $("#wizTitle").tabIndex = -1;
+  $("#wizNext").onclick = () => wizStepOn(true);
+  $("#wizSkip").onclick = () => wizStepOn(false);
+  $("#wizClose").onclick = wizClose;
+  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? 2 : 0));
+  $("#wizRun").onclick = wizOpen;
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();
+  });
+  // Opens by itself once, at the first state read, on a panel not set up yet.
+  const renderWizard = () => {
+    if (!S) return;
+    if (!wizAutoSeen) {
+      wizAutoSeen = true;
+      if (S.setup === false) wizOpen();
+    }
+    wizRefresh();
   };
 
   // ---- event stream ------------------------------------------------------
