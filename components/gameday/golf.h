@@ -240,4 +240,21 @@ inline int golf_next(uint8_t ready, int last) {
   return -1;
 }
 
+// Whether a read's followed golfers (by ESPN athlete id) are the tour's
+// followed golfers now, in any order. A golfer followed or dropped while the
+// read ran makes them differ: that board pins the old list, so the tour
+// reads again on its next turn rather than at its next scheduled read.
+inline bool golf_same_favs(const uint32_t *read, size_t read_n, const uint32_t *now, size_t now_n) {
+  if (read_n != now_n)
+    return false;
+  for (size_t i = 0; i < now_n; i++) {
+    bool found = false;
+    for (size_t k = 0; k < read_n && !found; k++)
+      found = read[k] == now[i];
+    if (!found)
+      return false;
+  }
+  return true;
+}
+
 }  // namespace espn

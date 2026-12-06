@@ -255,14 +255,14 @@ PARSER_SRCS = $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRC
 FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=10 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
 # The longest input each target tries. libFuzzer's own default is its
 # largest seed (at least 4 KB), short of what the panel takes: a settings
-# backup up to kSettingsMaxBytes (8 KB), a picture up to kPicMaxBytes
+# backup up to kSettingsMaxBytes (16 KB), a picture up to kPicMaxBytes
 # (64 KB). A set request has no cap of its own; 8 KB is more than the
 # page's longest (every favorite and playlist in one save). The ESPN
 # documents are far longer on the wire; 16 KB holds a filtered few-game
 # document, the most the fuzzer gets through quickly.
 FUZZ_MAX_ESPN = 16384
 FUZZ_MAX_SET = 8192
-FUZZ_MAX_SETTINGS = 8192
+FUZZ_MAX_SETTINGS = 16384
 FUZZ_MAX_PICTURE = 65536
 # The report's log is 16 KB on the panel; the fuzz target's ring is 512 bytes,
 # so 4 KB of lines wraps it several times.

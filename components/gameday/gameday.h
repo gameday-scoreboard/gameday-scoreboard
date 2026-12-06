@@ -1840,6 +1840,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_top25_job_();
   void apply_top25_job_();
   void start_golf_job_();
+  size_t golf_fav_ids_(League league, uint32_t *ids) const;
   void run_golf_job_();
   void apply_golf_job_();
   void start_news_job_();

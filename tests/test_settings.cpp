@@ -682,11 +682,16 @@ void test_remote() {
 void test_fullest_fits() {
   JsonDocument state, out;
   SCHECK(!deserializeJson(state, slurp("fixtures/api/state.json")), "fixtures/api/state.json doesn't parse");
+  // Sixteen followed golfers on the longest tour key, each with a kept name
+  // at its cap made of the character JSON writes as two bytes.
+  const std::string name(kAthleteNameMax - 1, '"');
+  SCHECK(athlete_name_clean(name) == name, "a name of quotes is kept whole");
   JsonArray favs = state["favs"].to<JsonArray>();
   for (int i = 0; i < 16; i++) {
     JsonObject f = favs.add<JsonObject>();
-    f["l"] = "wnba";
-    f["id"] = 100000 + i;
+    f["l"] = "lpga";
+    f["id"] = 10000000 + i;
+    f["name"] = name;
   }
   JsonArray lists = state["lists"].to<JsonArray>();
   for (int i = 0; i < kListMax; i++) {

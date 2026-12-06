@@ -6589,6 +6589,12 @@ static void test_golf() {
   CHECK_EQ(golf_next(0b101, 0), 2);
   CHECK_EQ(golf_next(0b101, 2), 0);
   CHECK_EQ(golf_next(0, -1), -1);
+  const uint32_t two[] = {9478, 46046}, swapped[] = {46046, 9478}, other[] = {9478, 11098};
+  CHECK(golf_same_favs(two, 2, swapped, 2));
+  CHECK(golf_same_favs(nullptr, 0, nullptr, 0));
+  CHECK(!golf_same_favs(two, 2, two, 1));
+  CHECK(!golf_same_favs(two, 1, two, 2));
+  CHECK(!golf_same_favs(two, 2, other, 2));
 }
 
 // The end of The RSM Classic (2026-11-23, a four-way playoff) and the days
