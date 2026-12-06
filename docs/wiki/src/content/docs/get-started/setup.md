@@ -49,6 +49,10 @@ On older firmware the app takes you through your teams, what the panel shows, th
 :::
 
 :::note[Coming in the next app update]
+On Android, until a team or a mode is picked, the panel's Board shows **Make it yours** at the top, however the panel was set up: on its hotspot, from another phone, or with setup skipped. Tap **Start setup** to go through setup. It goes away once a team or a mode is picked, in the app, on the device page or in Home Assistant.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, once the panel runs firmware with setup on its device page, the walkthrough offers the device page's two ways through, with the same screens and words:
 
 - **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
