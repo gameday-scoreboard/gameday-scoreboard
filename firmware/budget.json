@@ -11,7 +11,6 @@
     "flash": {
       "moonhub75": 3194096,
       "moonhub75-2panel": 3194112,
-      "scoreboard75": 3167840,
       "waveshare": 3219136
     },
     "allowance_flash": 524288
@@ -22,9 +21,6 @@
     },
     "moonhub75-2panel": {
       "static_ram": 143389
-    },
-    "scoreboard75": {
-      "static_ram": 142277
     },
     "waveshare": {
       "static_ram": 149440
