@@ -55,8 +55,10 @@ On Android, until a team or a mode is picked, the panel's Board shows **Make it 
 :::note[Coming in the next app update]
 On iPhone, once the panel runs firmware with setup on its device page, the walkthrough offers the device page's two ways through, with the same screens and words:
 
-- **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
-- **Make it yours**: **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+- **Quick start**: **Where is this scoreboard?**, **Where's home?**, **What's this panel for?** and **You're all set**.
+- **Make it yours**: **Where is this scoreboard?**, **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+
+**Where is this scoreboard?** names the panel. Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's its name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the Board and in your panel list instead of the panel's own name with its six letters and numbers, the same on every phone and on the device page. It's the panel's **Nickname**: up to 32 characters, fewer with accents. Running setup again shows the name the panel already has, and **Skip** keeps it. **Want to make it yours?** on **You're all set** doesn't ask for the name again.
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
@@ -95,32 +97,43 @@ Some bar, hotel and dorm Wi-Fi lets the panel join and then wants a sign-in on a
 
 ## What the panel shows once it's online
 
-Right after it joins your Wi-Fi, the panel shows the QR code for the Game Day app. On the 128x64 panel the words **Scan for Game Day app** sit beside it. After about 13 seconds the panel's address takes a 5 second turn: **Open gameday-2f6a70.local**, with your panel's own six characters.
+The moment the panel joins the Wi-Fi you just gave it, it says so: **ON WI-FI** in big letters over your network's name, with gold confetti, for about 4 seconds. That's your sign that setup worked.
+
+Then it asks once: **Make it yours in the app**. If you set the panel up from the app, the app is already open on your phone, so these words show on their own. If you set it up on the hotspot page, the QR code for the Game Day app sits beside them on the 128x64 panel, or takes turns with them on a single 64x64 panel. Every so often the panel's address takes a 5 second turn: **Open gameday-2f6a70.local**, with your panel's own six characters.
 
 That address is the panel's device page. The six characters are the same ones in the hotspot's name. Open the address in a browser on any phone or computer on the same Wi-Fi to pick your team and change settings. See [The device page](/using/device-page/).
 
-A new panel keeps the QR code and the address up for 45 seconds, or until you pick a team. A panel that already has a team shows them once, for about 18 seconds, every time it starts. Then it says **Looking for** and your team, or the live games it follows, while the first scoreboard loads, for up to 10 seconds.
+The panel asks for 45 seconds, or until you pick a team, and only that once. You don't have to pick a team: a panel with none shows live games from every league. It never brings setup back over the board, even after a restart. Pick a team any time later in the app or on the device page.
+
+After that, a panel shows its address for about 8 seconds when it starts. Then it says **Looking for** and your team, or the live games it follows, while the first scoreboard loads, for up to 10 seconds.
 
 Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app or at** followed by the panel's IP address, like `192.168.1.50`. Use the IP address if your phone won't open a `.local` address.
 
 To see the address again any time, hold the button on the controller for about 1.5 seconds and let go. The panel shows its full address and IP address for 20 seconds. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
-To skip the QR code and the address when the panel starts, turn off **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. The panel then goes straight to the scoreboard.
+To skip the address when the panel starts, turn off **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. The panel then goes straight to the scoreboard.
 :::
 
 ## Set up on the device page
 
 The first time you open the device page of a panel nobody has set up yet, setup opens over the page by itself. Its top line says what the panel shows right now, like **On your panel now: DAL 21, PHI 17, 3rd quarter**, or **No games on right now**. Then pick one of two ways through:
 
-- **Quick start**, about 1 minute: where home is and what the panel is for.
-- **Make it yours**, about 3 minutes: a few questions about what you watch and what the panel does between games.
+- **Quick start**, about 1 minute: the panel's name, where home is and what the panel is for.
+- **Make it yours**, about 3 minutes: the panel's name, then a few questions about what you watch and what the panel does between games.
 
 Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again.
 
+### Name the panel
+
+Both ways start with **Where is this scoreboard?** Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's the panel's name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the device page and in the Game Day app, the same on every phone, instead of the panel's own name with its six letters and numbers. It's the panel's **Nickname**, which you can change later on the Device tab.
+
+A name can be up to 32 characters, fewer with accents, and the box stops there. Running setup again shows the name the panel already has, and **Skip** keeps it.
+
 ### Quick start
 
-1. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
+1. **Where is this scoreboard?**, as above.
+2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
 
    Under it, the teams near you:
    - **Home teams** shows the pro teams of the nearest metro area, like **Home teams, Dallas-Fort Worth**, all ticked. Tap a logo to untick it, then **Add all** adds the ticked ones to your teams, leagues in season first, since your teams' order is the order they take the panel.
@@ -129,23 +142,24 @@ Each choice goes to the panel as you make it. **Skip** leaves that setting as it
    - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
 
    **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**.
-2. **What's this panel for?** Tap one of four:
+3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
    - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
    - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **Between games**.
 
    With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
-3. **You're all set** plays a score celebration on the panel, in your first team's colors (the panel's own with no team; none when **Celebrations** is **Nothing** or a game is on the panel). It says in a sentence what the panel does now, like **The Dallas Cowboys' games, and their next game in between.**, and lists your teams' next games under **Your week**, up to five, with the day and time. **Want to make it yours?** asks the rest of the Make it yours questions. **Done** closes setup.
+4. **You're all set** plays a score celebration on the panel, in your first team's colors (the panel's own with no team; none when **Celebrations** is **Nothing** or a game is on the panel). It says in a sentence what the panel does now, like **The Dallas Cowboys' games, and their next game in between.**, and lists your teams' next games under **Your week**, up to five, with the day and time. **Want to make it yours?** asks the rest of the Make it yours questions. **Done** closes setup.
 
 ### Make it yours
 
-1. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
-2. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
-3. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
-4. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
-5. **Big moments**: **Celebrations**, as **Fireworks and confetti**, **A quick flash** or **Nothing**, and **When two of your teams play at once**, **My first team** or **Take turns**.
-6. **You're all set**, as above.
+1. **Where is this scoreboard?**, as above.
+2. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
+3. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
+4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
+5. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
+6. **Big moments**: **Celebrations**, as **Fireworks and confetti**, **A quick flash** or **Nothing**, and **When two of your teams play at once**, **My first team** or **Take turns**.
+7. **You're all set**, as above.
 
 ## New router or Wi-Fi password
 

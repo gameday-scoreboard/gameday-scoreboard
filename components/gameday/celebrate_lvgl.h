@@ -66,6 +66,14 @@ class CelebrationPlayer {
     this->canvas_ = nullptr;
   }
 
+  // Stops it only while it plays on canvas: the start-up screen's joined
+  // moment and the board's score celebrations share this player, and each
+  // stops only its own.
+  void stop_on(lv_obj_t *canvas) {
+    if (this->canvas_ == canvas)
+      this->stop();
+  }
+
   bool running() const { return this->timer_ != nullptr; }
 
  private:
