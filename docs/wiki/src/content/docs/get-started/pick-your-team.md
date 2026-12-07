@@ -18,9 +18,11 @@ Once the app has put the panel on your Wi-Fi, it opens the panel so you can add 
 1. Open the panel's address in a browser on any phone or computer on the same Wi-Fi. It's the `gameday-xxxxxx.local` name the panel shows when it starts, with your panel's own six characters, like `gameday-2f6a70.local`. If your phone won't open a `.local` address, use the IP address the panel shows instead.
 2. Make sure **Favorite teams** is on, the first of the two cards under the board on the Home tab.
 3. On the Teams tab, under **Favorites**, tap **Add a favorite**.
-4. Pick a league tab and tap a logo, or type in **Search teams** to find a team in any league. Add more if you like, then tap **Done**.
+4. Pick a league tab and tap a logo, or type in **Search teams** to find a team in any league. Add more if you like, then tap **Done**. On the **PGA**, **LPGA** and **DPWT** tabs there are no logos: search for a golfer by name (see [Golf](/using/golf/)).
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
+
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
 
 Lost the address? Hold the button on the controller for about 1.5 seconds and the panel shows it again, with the IP address, for 20 seconds.
 
@@ -37,8 +39,10 @@ Lost the address? Hold the button on the controller for about 1.5 seconds and th
 | Women's college basketball (NCAAW) | Every Division I team |
 | Women's college volleyball (NCAAVB) | Every Division I team |
 | NHL | Every team |
+| Men's college hockey (NCAAH) | Every Division I team |
 | MLS | Every team |
 | Premier League (EPL) | Every team |
+| PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
@@ -64,9 +68,9 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. The app's QR code comes back over the board for 13 seconds every 3 minutes until you pick a team.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Make it yours in the app** once, and after that it leaves the board alone. Pick a team whenever you like.
 
-Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football, and the QR code says **Pick your team in the app**. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
+Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 
 ## More than one team
 

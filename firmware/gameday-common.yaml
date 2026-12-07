@@ -191,6 +191,14 @@ esphome:
     # page (Scoreboard).
     - priority: -200.0
       then:
+        # Every page change from here on goes through the page change hold
+        # (components/gameday/page_change.h).
+        - lambda: |-
+            auto &pc = gameday::PageChanger::get();
+            pc.hook(lv_display_get_default());
+            // Back on the Scoreboard, the page it leaves stays up until the
+            // board is drawn from a fresh read, never the board from before.
+            pc.hold_for(id(gameday_live)->obj, []() { return id(gameday_ctl).board_waits_read(); });
         - lambda: |-
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
@@ -203,6 +211,25 @@ esphome:
             if (id(gd_clock_pinned)) {
               ESP_LOGI("clock", "Back on the Clock, as Showing was before the restart");
               id(page_manager).show_page("page_time_date");
+            }
+            // The Golf page (pages/golf.yaml): its canvas to the component,
+            // which keeps the pick in the page's preference. Here and not in
+            // an on_boot of its own: each one takes 36 bytes of internal RAM
+            // (its trigger, automation and action), and the build sits at its
+            // static RAM cap (firmware/budget.json).
+            id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
+            id(page_manager).add_on_state_callback([](size_t index) {
+              const char *page = id(page_manager).option_at(index);
+              if (::espn::golf_page_flags().own_change) {
+                ::espn::golf_page_flags().own_change = false;
+                return;
+              }
+              id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
+            });
+            if (id(gameday_ctl).golf_pinned()) {
+              ESP_LOGI("golf", "Back on Golf after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_golfp_page");
             }
 
 external_components:
@@ -242,6 +269,8 @@ packages:
   weather: !include pages/weather.yaml
   # A Grand Prix weekend: track map, gaps, battles, your driver (the F1 page)
   f1: !include pages/f1.yaml
+  # A golf tournament: the race to the flag, the climb, movers, your golfer
+  golf_page: !include pages/golf.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)
   qc: !include pages/qc.yaml
   # Dims a hot panel and caps one on a weak power brick, and says why
@@ -250,6 +279,8 @@ packages:
   message: !include pages/message.yaml
   # The FCC information on the panel's own screen (POST /gameday/action?do=regulatory)
   regulatory: !include pages/regulatory.yaml
+  # A short animation from the apps over everything, then back (POST /gameday/preview)
+  preview: !include pages/preview.yaml
 
 # The theme's Spleen fonts, with Latin-1 added to ESPHome's default ASCII so
 # accented names (São Paulo, Atlético) draw. Text from outside the panel goes
@@ -767,6 +798,8 @@ globals:
 gameday:
   id: gameday_ctl
   http_request_id: http_client
+  # The state's "board", which the apps send with an idea.
+  board: "${variant}"
   time_id: ha_time
   panel_layout_id: gd_panels
   # Its brightness is kept in the settings backup with the component's own settings.
@@ -832,6 +865,12 @@ gameday:
           lambda: 'return x == "top25";'
         then:
           - script.execute: gd_top25_card
+    # The golf leaderboard card (pages/gameday-live.yaml)
+    - if:
+        condition:
+          lambda: 'return x == "golf";'
+        then:
+          - script.execute: gd_golf_card
     # The news card (pages/gameday-live.yaml)
     - if:
         condition:
@@ -858,6 +897,12 @@ gameday:
           - lambda: |-
               if (id(gameday_ctl).picture_shown())
                 lv_obj_invalidate(id(tt_picture_img));
+    # A preview from the apps, and its next frame (pages/preview.yaml)
+    - if:
+        condition:
+          lambda: 'return x == "preview" || x == "preview_frame";'
+        then:
+          - script.execute: gd_preview_show
     # Another favorite scored (pages/gameday-live.yaml)
     - if:
         condition:
@@ -907,8 +952,8 @@ gameday:
     # Sign-in Wi-Fi (components/gameday/captive.h): the boot screen comes up
     # over the board to say so (boot.yaml, boot_hide keeps it up), and goes
     # once ESPN answers. Left alone while the boot button owns the screen,
-    # and on the way out while a join's QR or a no-team QR turn is up, which
-    # hide it themselves.
+    # and on the way out while a join's screens are up, which hide it
+    # themselves.
     - if:
         condition:
           lambda: |-
@@ -916,7 +961,7 @@ gameday:
               return false;
             if (x == "captive")
               return true;
-            return x == "captive_clear" && !id(boot_hide_later).is_running() && !id(boot_app_qr_on);
+            return x == "captive_clear" && !id(boot_hide_later).is_running();
         then:
           - script.execute: boot_hide
     # Picking a team or a mode is somebody standing in front of a dark panel
@@ -1002,6 +1047,7 @@ gameday:
         opponent_timeouts: !lambda 'return x.opponent_timeouts;'
         team_record: !lambda 'return gameday::panel_text(x.team_record);'
         opponent_record: !lambda 'return gameday::panel_text(x.opponent_record);'
+        records: !lambda 'return x.records;'
         team_rank: !lambda 'return x.team_rank;'
         opponent_rank: !lambda 'return x.opponent_rank;'
         splash_text: !lambda 'return gameday::panel_text(x.splash_text);'
@@ -1107,8 +1153,10 @@ light:
     # before it. The boot step at priority 300 turns it off again after a
     # night the game put the panel to sleep.
     restore_mode: RESTORE_AND_ON
+    # A new panel starts at full brightness; one with a saved level keeps it.
+    # The heat guard and the power mark still cap it (guard_brightness).
     initial_state:
-      brightness: 50%
+      brightness: 100%
     # The panel's own scale: brightness 128 is half the LEDs' drive, as it
     # was on the old slider.
     gamma_correct: 1.0

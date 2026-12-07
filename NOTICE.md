@@ -22,6 +22,10 @@ share their source under the same license.
 - **`components/improv_ble` was always GPLv3.** It is ESPHome's
   `improv_ble` with Game Day Scoreboard changes. ESPHome publishes its C++
   under GPLv3 and its Python under MIT, and that folder keeps those terms.
+- **The panel's pixel fonts are Spleen.** `firmware/fonts/spleen-5x8.bdf`
+  and the glyphs in `components/gameday/pixel_font.h` (Spleen 5x8 and 6x12)
+  are from [Spleen](https://github.com/fcambus/spleen) 2.1.0, Copyright (c)
+  2018-2024 Frederic Cambus, under the BSD 2-Clause license.
 - **Golf course map data is ODbL.** The hole shapes in
   `scripts/data/golf/` and `components/gameday/golf_holes.h` come from
   OpenStreetMap, (c) OpenStreetMap contributors, and are under the

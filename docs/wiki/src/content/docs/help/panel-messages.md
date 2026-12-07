@@ -18,7 +18,8 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Join WiFi / Game Day / 2f6a70** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **JOINING** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
-| A QR code with **Scan for Game Day app** | The panel joined your Wi-Fi. | Scan it to open the app, or wait for the address. |
+| **ON WI-FI** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
+| **Make it yours in the app**, with a QR code after setup on the hotspot page | The panel is on Wi-Fi and has no team yet. It asks this once. | Pick a team in the app, scan the QR code to open it, or skip it: the panel shows live games without a team. |
 | **Open gameday-2f6a70.local** | The panel's device page address. | Open it in a browser on the same Wi-Fi. |
 | **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
@@ -73,10 +74,6 @@ Your own [message card](/using/messages/) also steps aside while three reads fro
 A running [effect](/using/effects/) gives the screen back for **Wi-Fi lost**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
 **Can't reach ESPN** also shows in two places that said **No upcoming game** before: in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. A panel that can't reach ESPN for days keeps saying so instead of switching to **No upcoming game** every couple of days.
-
-A panel with no team picked also brings the app's QR code back over the board for 13 seconds every 3 minutes, until you pick one.
-
-That QR code comes with **Pick your team in the app** beside it on a 128x64 panel. On a single 64x64 panel the words show for 5 seconds, then the QR code for 8.
 
 ## When you hold the button
 

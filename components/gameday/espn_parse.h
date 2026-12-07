@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "golf.h"
 #include "psram.h"
 #include "rankings.h"
 #include "season.h"
@@ -103,10 +104,15 @@ struct Basketball {
   char team_extra[24]{}, opp_extra[24]{};
 };
 
-// Hockey's extras. ESPN's period 5 is the shootout in a regular-season or
-// preseason game and 2OT in the playoffs.
+// Hockey's extras. ESPN's period 5 is the shootout in an NHL regular-season
+// or preseason game and 2OT in the playoffs. College is another game: a
+// regular-season game can end tied after a 5-minute overtime ("Final/OT",
+// period 4; ESPN never shows a conference's shootout), a conference
+// tournament (still season type 2) plays 20-minute overtimes, and the NCAA
+// tournament can go to "Final/2OT", so its period 5 is always 2OT.
 struct Hockey {
   bool playoffs{false};  // season type 3
+  bool college{false};   // men's college hockey (the event's uid names ESPN's league 91)
   std::string series;    // "CAR leads series 2-0", playoffs
   // Shots on goal: the other goalie's saves plus the side's goals, so a
   // shootout's attempts stay out. -1 when ESPN sends no stats.
@@ -255,16 +261,22 @@ inline bool shootout_decides(const GameSnapshot &g) {
          g.soc.team_shootout != g.soc.opp_shootout;
 }
 
+// Whether every overtime is a period of its own, so period 5 is 2OT and
+// never a shootout: the NHL playoffs, and college hockey always.
+inline bool hockey_overtimes(const Hockey &h) { return h.playoffs || h.college; }
+
 // Late in a hockey intermission ESPN moves the game on to the next period
 // before the puck drops: "20:00 - 3rd", the clock full, and the last play
 // still "End of 2nd Period" until the faceoff replaces it. The clock has to
 // be full too, since ESPN's last play can trail a clock that is running.
-// Overtime is 5 minutes in the regular season, whose period 5 is the
-// shootout; every period is 20 in the playoffs.
+// Overtime is 5 minutes in the NHL regular season, whose period 5 is the
+// shootout; every period is 20 in the playoffs. ESPN's college games have
+// no last play and stay on "End of 1st" until the faceoff (MSU at OSU,
+// 12/3/26), so a college intermission is never a late one.
 inline bool hockey_late_intermission(const GameSnapshot &g) {
   if (g.sport != Sport::HOCKEY || g.state != GameState::IN || g.period < 2 || g.last_play.rfind("End of", 0) != 0)
     return false;
-  if (g.nhl.playoffs || g.period <= 3)
+  if (hockey_overtimes(g.nhl) || g.period <= 3)
     return g.display_clock == "20:00";
   return g.period == 4 && g.display_clock == "5:00";
 }
@@ -464,6 +476,8 @@ struct ByteSource {
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
+// parse_golf (espn_parse_impl.h) from a stream, the same way.
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard
@@ -530,6 +544,8 @@ void set_site_root(const char *root);
 void set_core_root(const char *root);
 // The league's AP poll, this week's.
 std::string rankings_url(League league);
+// A golf tour's scoreboard: its current tournament's leaderboard (golf.h).
+std::string golf_url(League league);
 // Home Assistant's Game Status: the matchup, the state and the score, and
 // nothing that changes every play, so the recorder logs a line when the game
 // starts, scores or ends rather than every poll.
@@ -604,7 +620,7 @@ std::string hockey_situation(const GameSnapshot &s, const GoalHold *goal, size_t
 void hockey_row_forms(const GameSnapshot &s, const GoalHold *goal, std::string shots[3], std::string goal_line[3]);
 // A W-L-OTL record for the label under a logo (7 characters wide): as is when
 // it fits, else the NHL points, two a win and one an overtime loss ("70 pts").
-std::string hockey_board_record(const std::string &wlo);
+std::string hockey_board_record(const std::string &wlo, bool college = false);
 
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
