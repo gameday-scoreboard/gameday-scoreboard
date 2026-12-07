@@ -8584,8 +8584,8 @@ static void test_kickoff_weather() {
 static void test_regulatory() {
   CHECK(reg_wrap("Contains FCC~ID:", 13) == (std::vector<std::string>{"Contains", "FCC ID:"}));
   CHECK(reg_wrap("Contains FCC~ID:", 21) == (std::vector<std::string>{"Contains FCC ID:"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM1"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM1"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM2"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM2"}));
   CHECK(reg_wrap("abcdefghij", 4) == (std::vector<std::string>{"abcd", "efgh", "ij"}));
   CHECK(reg_wrap("  a  b ", 4) == (std::vector<std::string>{"a b"}));
   CHECK(reg_wrap("text", 0).empty());
@@ -8627,9 +8627,9 @@ static void test_regulatory() {
     CHECK(pages[0].find("FCC ID:") != std::string::npos);
   }
   const auto small = reg_pages(13, 7);
-  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM1"));
+  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM2"));
   const auto wide = reg_pages(21, 4);
-  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM1"));
+  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
 static void test_message() {

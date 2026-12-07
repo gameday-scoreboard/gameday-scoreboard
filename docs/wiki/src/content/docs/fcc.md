@@ -16,7 +16,7 @@ This page is for the Game Day Scoreboard sold at [gameday-scoreboard.com](https:
 ## FCC Supplier's Declaration of Conformity
 
 **Game Day Scoreboard, model GDS-1**<br>
-**Contains FCC ID: 2AC7Z-ESPS3WROOM1** (the Espressif ESP32-S3-WROOM-1 Wi-Fi and Bluetooth module inside the controller)
+**Contains FCC ID: 2AC7Z-ESPS3WROOM2** (the Espressif ESP32-S3-WROOM-2 Wi-Fi and Bluetooth module inside the controller)
 
 This device complies with Part 15 of the FCC Rules. Operation is subject to the following two conditions: (1) this device may not cause harmful interference, and (2) this device must accept any interference received, including interference that may cause undesired operation.
 
@@ -36,10 +36,11 @@ The scoreboard has no label with this information on it. The panel shows it on i
 1. Open the panel's [device page](/using/device-page/).
 2. On the Device tab, open **FCC information** at the very bottom and tap **Show on panel**.
 
-The panel shows the name, model GDS-1, "Contains FCC ID: 2AC7Z-ESPS3WROOM1" and the compliance statement above, a page at a time, 8 seconds a page, twice through. Then it goes back to the board. A panel that was switched off turns on for it.
+The panel shows the name, model GDS-1, "Contains FCC ID: 2AC7Z-ESPS3WROOM2" and the compliance statement above, a page at a time, 8 seconds a page, twice through. Then it goes back to the board. A panel that was switched off turns on for it.
 
 ## Responsible party
 
 Game Day Scoreboard LLC<br>
-[Mailing address]<br>
+5900 Balcones Dr, #34806<br>
+Austin, TX 78731<br>
 [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com)
