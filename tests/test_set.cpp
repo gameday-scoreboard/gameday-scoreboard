@@ -18,6 +18,7 @@
 #include "gameday_card.h"
 #include "playlists.h"
 #include "set_request.h"
+#include "walk.h"
 
 using namespace espn;
 
@@ -71,6 +72,7 @@ struct Settings {
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
   int celebrate{2};  // celebrate.h CelebLevel
+  bool walk{false};  // the setup screen is up (walk.h)
   int records{0};    // records.h RecordsLive, At breaks
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
@@ -267,6 +269,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("odds", s.odds);
   flag("opp", s.opp);
   flag("best", s.best);
+  flag("walk", s.walk);
   flag("jump", s.jump);
   flag("banner", s.banner);
   flag("favtake", s.favtake);
@@ -564,6 +567,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::RECORDS: s.records = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
+    case SetKind::WALK: s.walk = op.on; break;
     case SetKind::PANELS:
       if (op.value >= 1 && op.value <= kMaxCols)
         s.panels = op.value;
@@ -680,6 +684,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["odds"] = s.odds;
   doc["opp"] = s.opp;
   doc["celebrate"] = s.celebrate;
+  doc["walk"] = s.walk;
   doc["best"] = s.best;
   doc["jump"] = s.jump;
   doc["banner"] = s.banner;
@@ -1735,16 +1740,83 @@ void test_remote() {
              !parse_set("celebnow", "nfl:99999", op, kFavMax),
          "celebnow refuses a team it doesn't know");
   SCHECK(set_key_once("celebnow"), "celebnow is no setting to back up");
+  op = SetOp{};
+  SCHECK(parse_set("walk", "1", op, kFavMax) && op.kind == SetKind::WALK && op.on, "walk 1 opens the setup screen");
+  SCHECK(parse_set("walk", "0", op, kFavMax) && op.kind == SetKind::WALK && !op.on, "walk 0 closes it");
+  SCHECK(!parse_set("walk", "", op, kFavMax) && !parse_set("walk", "2", op, kFavMax) &&
+             !parse_set("walk", "true", op, kFavMax),
+         "walk takes only 1 and 0");
+  SCHECK(set_key_once("walk"), "walk is no setting to back up");
   SCHECK(parse_set("remote1", "league:wnba", op, kFavMax) && op.kind == SetKind::REMOTE && op.text == "league:wnba",
          "remote1 takes a league");
   test_remote_pages();
   test_remote_fx_playlist();
 }
 
+// The setup screen (walk.h), on a clock the test sets.
+void test_walk() {
+  Walk w;
+  walk_post(w, 1000);
+  walk_show(w, WalkView::TEAMS, 1000);
+  SCHECK(!w.open && !walk_shown(w), "a post or a team with no walkthrough open shows nothing");
+  walk_show(w, WalkView::BRIGHT, 1000);
+  SCHECK(!walk_shown(w) && !walk_tick(w, 999999), "a brightness change with it closed shows nothing");
+
+  walk_open(w, 1000);
+  SCHECK(w.open && w.view == WalkView::START && walk_shown(w), "walk=1 puts it up, nothing answered yet");
+  walk_show(w, WalkView::TEAMS, 5000);
+  walk_open(w, 9000);
+  SCHECK(w.view == WalkView::TEAMS && w.last_ms == 9000, "walk=1 again keeps the latest answer up");
+  SCHECK(!walk_tick(w, 9000 + kWalkGiveUpMs - 1) && w.open, "still up a moment short of 2 minutes");
+  SCHECK(walk_tick(w, 9000 + kWalkGiveUpMs) && !w.open && !walk_shown(w), "gives up 2 minutes after the last post");
+
+  walk_open(w, 0);
+  SCHECK(w.view == WalkView::START, "opened again, it starts over");
+  walk_show(w, WalkView::TEAMS, 100);
+  walk_show(w, WalkView::BRIGHT, 200);
+  walk_show(w, WalkView::BRIGHT, 1200);  // the slider still moving
+  SCHECK(!walk_tick(w, 1200 + kWalkBrightMs - 1) && w.view == WalkView::BRIGHT, "brightness stays while it moves");
+  SCHECK(walk_tick(w, 1200 + kWalkBrightMs) && w.view == WalkView::TEAMS,
+         "3 s after the last move, back to the row it covered");
+  walk_show(w, WalkView::ASIDE, 5000);
+  SCHECK(w.open && !walk_shown(w), "a mode picked steps it aside for the real screen");
+  walk_show(w, WalkView::BRIGHT, 6000);
+  SCHECK(walk_shown(w), "a brightness move shows over the real screen");
+  SCHECK(walk_tick(w, 6000 + kWalkBrightMs) && !walk_shown(w) && w.open, "and goes back to it");
+  walk_post(w, 7000);
+  SCHECK(!walk_tick(w, 7000 + kWalkGiveUpMs - 1), "any setup post keeps it open");
+  walk_close(w);
+  SCHECK(!w.open && !walk_tick(w, 0xFFFFFFFFu), "walk=0 takes it down");
+  walk_open(w, 0xFFFFF000u);
+  SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
+
+  // The slider's words: 1 is 0%, 255 is 100%, as the device page says them.
+  SCHECK(walk_bright_pct(1) == 0 && walk_bright_pct(255) == 100 && walk_bright_pct(128) == 50 &&
+             walk_bright_pct(103) == 40 && walk_bright_pct(0) == 0 && walk_bright_pct(300) == 100,
+         "brightness as the slider says it");
+
+  // The row, under the heading: 128 wide, 64 wide, 37 px tall.
+  WalkGrid g = walk_grid(1, 126, 37);
+  SCHECK(g.size == 32 && g.rows == 1 && g.first == 0, "one team: the logo at full size");
+  g = walk_grid(5, 126, 37);
+  SCHECK(g.size == 23 && g.rows == 1 && g.per_row == 5, "five on 128: one row of 23 px (%d, %d rows)", g.size, g.rows);
+  g = walk_grid(5, 62, 37);
+  SCHECK(g.size == 17 && g.rows == 2 && g.per_row == 3, "five on 64: two rows, three and two (%d, %d rows)", g.size,
+         g.rows);
+  g = walk_grid(16, 126, 37);
+  SCHECK(g.first == 0 && g.size >= kWalkLogoMin, "sixteen fit on 128 (%d px, %d rows)", g.size, g.rows);
+  g = walk_grid(16, 62, 37);
+  SCHECK(g.first > 0 && g.size >= kWalkLogoMin && 16 - g.first <= g.rows * g.per_row,
+         "sixteen on 64: the oldest drop out, the newest stays (%d from %d)", 16 - g.first, g.first);
+  g = walk_grid(0, 62, 37);
+  SCHECK(g.size == 0, "no teams, no row");
+}
+
 }  // namespace
 
 int run_set_tests(int &total_checks) {
   fx_stub::install();
+  test_walk();
   test_remote();
   test_list_options();
   test_list_marks();

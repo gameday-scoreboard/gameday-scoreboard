@@ -51,10 +51,16 @@ const playlistsPost = (p) => {
   if (d.list !== undefined) q.list = String(d.list);
   return q;
 };
+// The setup screen's walk=1 and walk=0 posts are left out here; walks() has them.
+const isWalk = (q) => Object.keys(q).length === 1 && "walk" in q;
 const sets = async (request) =>
   (await (await request.get("/_log")).json())
     .map((p) => (p.path === "/gameday/set" ? p.q : playlistsPost(p)))
-    .filter(Boolean);
+    .filter((q) => q && !isWalk(q));
+const walks = async (request) =>
+  (await (await request.get("/_log")).json())
+    .filter((p) => p.path === "/gameday/set" && isWalk(p.q))
+    .map((p) => p.q.walk);
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
 const deviceState = async (request) => (await request.get("/gameday/state")).json();
 // The entity control posts (/select/Effect/set?option=..., /number/Effect%20Speed/set?value=...)
@@ -5008,6 +5014,54 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("A countdown to the next game");
   // Each path's payoff played the celebration once; nothing else was sent.
   expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
+});
+
+test("setup puts the panel's setup screen up while it is open and gives the panel back at the end", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  // Setup opening by itself puts it up, from the Welcome screen.
+  await expect(page.getByRole("button", { name: /^Quick start/ })).toBeVisible();
+  await expect.poll(() => walks(request)).toEqual(["1"]);
+  expect((await deviceState(request)).walk).toBe(true);
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect.poll(() => walks(request)).toEqual(["1", "1"]);
+  // Each screen keeps it up, the posts going in tap order with the settings.
+  await page.locator("#wizSkip").click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1"]);
+  // The slider posts while it moves, not only on release, the latest level once.
+  const r = page.locator("#wizBright");
+  await r.evaluate((r) => { r.value = 60; r.dispatchEvent(new Event("input")); });
+  await expect.poll(async () => (await lightPosts(request)).map((p) => p.q.brightness)).toEqual(["60"]);
+  await r.evaluate((r) => { r.value = 90; r.dispatchEvent(new Event("input")); });
+  await r.evaluate((r) => r.dispatchEvent(new Event("change")));
+  await expect.poll(async () => (await lightPosts(request)).map((p) => p.q.brightness)).toEqual(["60", "90"]);
+  // You're all set hands the panel back before its celebration.
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await expectSet(request, { celebnow: "nfl:6" });
+  const log = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set").map((p) => p.q);
+  expect(log.slice(-2)).toEqual([{ walk: "0" }, { celebnow: "nfl:6" }]);
+  expect((await deviceState(request)).walk).toBe(false);
+  // Make it yours puts it back up; closing setup takes it down.
+  await page.locator("#wizMore").click();
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "0", "1"]);
+  await page.locator("#wizClose").click();
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "0", "1", "0"]);
+  expect((await deviceState(request)).walk).toBe(false);
+});
+
+test("setup carries on when the panel's firmware refuses the setup screen", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.route("**/gameday/set?walk=*", (route) => route.fulfill({ status: 400, body: '{"error":"walk"}' }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await page.getByRole("radio", { name: "Office" }).click();
+  await expectSet(request, { nick: "Office" });
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
 });
 
 test("setup asks where the panel is: a tap names it, a typed name goes with Next, cut to the panel's 32 bytes", async ({ page, request }) => {

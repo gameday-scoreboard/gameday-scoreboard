@@ -132,6 +132,7 @@
   "spark": true,
   "opp": true,
   "celebrate": 2,
+  "walk": false,
   "bigplays": true,
   "best": false,
   "bootaddr": true,

@@ -33,7 +33,7 @@ void LogoCache::setup() {
   this->entries_.reserve(MAX_LOGOS);
 }
 
-image::Image *LogoCache::get(const std::string &url) {
+image::Image *LogoCache::get(std::string_view url) {
   if (url.empty() || this->lock_ == nullptr)
     return nullptr;
   Locked guard(this->lock_);
