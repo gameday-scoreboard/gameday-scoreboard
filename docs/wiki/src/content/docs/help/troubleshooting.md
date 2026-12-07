@@ -69,16 +69,16 @@ Check that other devices on the same network can get online, then restart the ro
 
 ## Half the board is blank, or the picture shows twice
 
-Open the device page and find **Matrix** on the Device tab. Click the picture that matches your panel:
+Open the device page, go to the Device tab and open **Panel size**. Click the picture that matches your panel:
 
 | Your panel | Pick |
 | --- | --- |
-| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **One 128x64 panel** |
-| A single 64x64 panel | **One 64x64 panel** |
+| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
+| A single 64x64 panel | **64x64** |
 
 The panel restarts with the new layout.
 
-**Why:** the panel's layout setting doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **One 64x64 panel**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
+**Why:** the panel's **Panel size** doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **64x64**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
 
 ## Lines on the panel, or the wrong colors
 

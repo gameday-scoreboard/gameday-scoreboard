@@ -5,13 +5,13 @@ sidebar:
   order: 11
 ---
 
-One firmware drives three arrangements of HUB75 LED panels. The panel size is a setting on the device page, not a different install.
+One firmware drives three arrangements of HUB75 LED panels. The panel size is a setting on the device page, **Panel size**, not a different install.
 
-| Arrangement | Layout | Pick on the device page |
+| Arrangement | Layout | Panel size |
 | --- | --- | --- |
-| One 128x64 panel | Wide | **One 128x64 panel** |
-| Two 64x64 panels side by side | Wide | **One 128x64 panel** (the picture says "or two 64x64 side by side") |
-| One 64x64 panel | Single | **One 64x64 panel** |
+| One 128x64 panel | Wide | **128x64** |
+| Two 64x64 panels side by side | Wide | **128x64** |
+| One 64x64 panel | Single | **64x64** |
 
 The Game Day Scoreboard ships with one 128x64 panel, and its firmware starts on the wide layout. Built your own? See [Panels](/diy/panels/).
 
@@ -19,7 +19,7 @@ The Game Day Scoreboard ships with one 128x64 panel, and its firmware starts on 
 
 ### Wide: 128x64
 
-The logos sit at the far edges with the abbreviations and big scores between them. Under the scores is the game clock, and under that the situation row: down and distance in football, red in the red zone; the count, a diamond of the runners and the outs in baseball; the latest goal in soccer; a team and what is happening to it in basketball, with the detail on the row below ([Basketball](/using/basketball/#during-the-game)); the finished sets in volleyball. The records sit under the logos, with football's timeout pips or soccer's red card marks under them. The ticker runs along the bottom.
+The logos sit at the far edges with the abbreviations and big scores between them. Under the scores is the game clock, and under that the situation row: down and distance in football, red in the red zone; the count, a diamond of the runners and the outs in baseball; the latest goal in soccer; a team and what is happening to it in basketball, with the detail on the row below ([Basketball](/using/basketball/#during-the-game)); the finished sets in volleyball. The records sit under the logos before and after a game and at its breaks; while the clock runs they step aside so the clock row reads on its own (the device page's **Team records during games** changes that). Football's timeout pips and soccer's red card marks stay under the logos. The ticker runs along the bottom.
 
 During setup, the QR code for the Game Day app sits on the left half with the words beside it.
 
@@ -33,11 +33,15 @@ Before a game, a single panel's ticker shows both teams' records after the kicko
 
 The off-season clock shows the date under the time, and the next game goes in the ticker. During setup, the QR code and the words take turns on the screen.
 
-## Changing the layout
+## Changing the panel size
+
+The Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel.
 
 1. Open the device page and go to the Device tab.
-2. Open **Matrix** and click the picture that matches your panel.
+2. Open **Panel size** and click the picture that matches your panel: **128x64**, or **64x64**. Two 64x64 panels side by side count as 128x64.
 3. The page says **Restarting as** and the size. The panel restarts with the new layout a second later, and the page reconnects when it's back.
+
+On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
 Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) puts the layout back to the one the firmware starts on: 128x64 for the Game Day Scoreboard and the two-panel DIY build, 64x64 for the one-panel DIY build.
 
@@ -45,7 +49,7 @@ Your team and settings stay as they were. A [factory reset](/using/buttons-and-r
 
 If the layout doesn't match the panel, the picture looks wrong:
 
-- **The picture shows twice, side by side** (two QR codes during setup, for example): the panel is set to one 64x64 panel but is a 128x64 display. Pick **One 128x64 panel**.
-- **Half the board is blank, or only part of it shows**: the panel is set to 128x64 but is a single 64x64 panel. Pick **One 64x64 panel**.
+- **The picture shows twice, side by side** (two QR codes during setup, for example): the panel is set to one 64x64 panel but is a 128x64 display. Pick **128x64**.
+- **Half the board is blank, or only part of it shows**: the panel is set to 128x64 but is a single 64x64 panel. Pick **64x64**.
 
 More fixes are in [Troubleshooting](/help/troubleshooting/).
