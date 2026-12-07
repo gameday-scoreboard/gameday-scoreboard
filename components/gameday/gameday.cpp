@@ -9420,11 +9420,13 @@ void GamedayComponent::golf_tick_() {
   const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
   uint8_t slots = card_slots | page_slots;
   if (slots == 0) {
-    // No tour on: the boards go, unless a read for one is under way.
-    if (!(this->busy_ && this->job_.need_golf))
-      this->golf_free_();
-    else
+    // No tour on: the boards go, unless a read for one is under way, or
+    // Golf is the picked page and only dark or left for a while: it shows
+    // the board it had when it comes back, a final included.
+    if (this->golf_pinned() || (this->busy_ && this->job_.need_golf))
       this->golf_hide_();
+    else
+      this->golf_free_();
     return;
   }
   GolfCard &c = this->golf_card_();
