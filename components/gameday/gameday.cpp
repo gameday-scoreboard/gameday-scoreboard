@@ -9602,7 +9602,7 @@ void GamedayComponent::read_golf_courses_() {
   b.course_event = b.event_id;
   b.course_id = id;
   b.courses = courses;
-  ESP_LOGI(TAG, "Golf: event %u is on course %u (%u courses), %u bytes", (unsigned) b.event_id, (unsigned) id,
+  ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, %u bytes", (unsigned) b.event_id, (unsigned) id,
            (unsigned) courses, (unsigned) reader.total());
 }
 
