@@ -241,6 +241,10 @@ On Android, **Customize** has an **F1** card after **Flights**, like the device 
 :::
 
 :::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard** or **On screen: your golfer**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for **Leaderboard** and one for **Your golfer**. One stays on screen and both take turns; the last one on stays on.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
 :::
 
