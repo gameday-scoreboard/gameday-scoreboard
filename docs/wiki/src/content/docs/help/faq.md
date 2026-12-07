@@ -56,7 +56,7 @@ Yes. **Favorite teams** holds up to 16 teams from any league, in priority order.
 
 ## Can I use a remote?
 
-Yes, a WiZ WizMote, the small battery remote sold for WiZ smart bulbs. It talks to the panel directly, with no hub. To pair it, open **Remote** on the device page's Device tab or in the app, turn on **Discovery**, then press any button on the remote.
+Yes, the WiZmote, the small battery remote WiZ sells for its smart bulbs. It talks to the panel directly, with no hub. To pair it, tap **Add a remote** on the device page's Device tab, then press any button on the remote within 30 seconds.
 
 - **ON** and **OFF** turn the panel on and off.
 - The brightness buttons make it brighter or dimmer, and the night button dims it right down.
