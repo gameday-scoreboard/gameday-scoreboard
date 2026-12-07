@@ -5024,6 +5024,29 @@ static void test_recap() {
     CHECK_EQ(days[0].finals[2].away_abbr, std::string("U0"));
     CHECK_EQ(days[0].finals[3].away_abbr, std::string("U1"));
   }
+  {
+    // Ties keep ESPN's order; a list in reverse comes out in order. Worked
+    // by hand: rank 3 before 7 before unranked, kickoff within each rank.
+    RecapList<Final> f = {mkfinal(NCAA, 99, 100, "A"), mkfinal(NCAA, 7, 100, "B"), mkfinal(NCAA, 99, 100, "C"),
+                          mkfinal(NCAA, 3, 200, "D"),  mkfinal(NCAA, 7, 100, "E"), mkfinal(NCAA, 3, 100, "F"),
+                          mkfinal(NCAA, 99, 90, "G")};
+    recap_sort(f);
+    std::string got;
+    for (auto &x : f)
+      got += x.away_abbr;
+    CHECK_EQ(got, std::string("FDBEGAC"));
+    RecapList<Final> r;
+    for (int i = 9; i >= 0; i--)
+      r.push_back(mkfinal(NCAA, 99, 1000 + i, std::string(1, (char) ('a' + i)).c_str()));
+    recap_sort(r);
+    got.clear();
+    for (auto &x : r)
+      got += x.away_abbr;
+    CHECK_EQ(got, std::string("abcdefghij"));
+    RecapList<Final> none;
+    recap_sort(none);
+    CHECK_EQ(none.size(), (size_t) 0);
+  }
   RecapDay n1;
   n1.league = NFL;
   n1.day = sat + 2;  // Monday night

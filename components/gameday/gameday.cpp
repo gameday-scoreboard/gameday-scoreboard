@@ -7581,7 +7581,7 @@ void GamedayComponent::apply_recap_job_() {
     d.league = i;
     d.day = j.recap_day;
     d.finals.assign(std::make_move_iterator(j.finals.begin()), std::make_move_iterator(j.finals.end()));
-    ::espn::recap_merge_days(this->recap_days_, std::move(d));  // recap_store.cpp
+    ::espn::recap_merge(this->recap_days_, std::move(d));
     this->recap_back_[g].back_read(today, ::espn::recap_count(this->recap_days_, i));
     if (this->recap_back_[g].step == ::espn::RecapWalk::kDone)
       ESP_LOGI(TAG, "Recent %s finals: %u", ::espn::recap_league_word(i),
@@ -7594,7 +7594,7 @@ void GamedayComponent::apply_recap_job_() {
 
 // A scan's finals and games to come go in as today's (recap.h).
 void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
-  ::espn::recap_absorb_days(this->recap_days_, j.finals, j.pending, tnow);  // recap_store.cpp
+  ::espn::recap_absorb(this->recap_days_, j.finals, j.pending, tnow);
   this->recap_scan_next_ = ::espn::recap_scan_next(j.next_kickoff, j.pending, tnow);
   this->recap_rebuild_();
 }

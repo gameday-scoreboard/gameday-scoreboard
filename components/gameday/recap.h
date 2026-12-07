@@ -172,13 +172,28 @@ inline std::string recap_matchup(const Pending &p) { return p.away_abbr + " at "
 
 // Ranked games first (best rank on either side), then by kickoff, the way
 // ESPN lists them. Games outside college football carry no rank and keep
-// kickoff order.
+// kickoff order. Equal games keep their order.
+//
+// An insertion sort, not std::stable_sort: a day holds a few dozen finals
+// (about 150 on the biggest college day), and std::stable_sort's merge sort
+// over Final cost about 9 KB of flash and, in gameday.cpp, failed the
+// firmware link ("l32r: literal target out of range", xtensa GCC 14.2 in
+// ESPHome 2026.11.2).
 inline void recap_sort(RecapList<Final> &finals) {
-  std::stable_sort(finals.begin(), finals.end(), [](const Final &a, const Final &b) {
+  auto before = [](const Final &a, const Final &b) {
     if (a.rank != b.rank)
       return a.rank < b.rank;
     return a.kickoff_epoch < b.kickoff_epoch;
-  });
+  };
+  for (size_t i = 1; i < finals.size(); i++) {
+    if (!before(finals[i], finals[i - 1]))
+      continue;
+    Final f = std::move(finals[i]);
+    size_t j = i;
+    for (; j > 0 && before(f, finals[j - 1]); j--)
+      finals[j] = std::move(finals[j - 1]);
+    finals[j] = std::move(f);
+  }
 }
 
 // Puts a day's finals and games to come into the list, replacing what it had
@@ -392,11 +407,5 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
     out.push_back({RecapKind::NEXT, 0, 0});
   return out;
 }
-
-// recap_merge and recap_absorb built in recap_store.cpp, for gameday.cpp:
-// its own copy of their sort failed the firmware link (see that file).
-void recap_merge_days(std::vector<RecapDay> &days, RecapDay fresh);
-void recap_absorb_days(std::vector<RecapDay> &days, const FinalList &finals, const PendingList &pending,
-                       int64_t now);
 
 }  // namespace espn
