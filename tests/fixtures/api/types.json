@@ -27,6 +27,7 @@
     "cards[].on": "bool",
     "cddate": "string",
     "celebrate": "int",
+    "walk": "bool",
     "gameleaders": "bool",
     "cdname": "string",
     "clock": "bool",

@@ -44,7 +44,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
 - 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
-- 🧭 Setup on the device page: **Quick start** or **Make it yours**, starting with **Where is this scoreboard?** to name the panel, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
+- 🧭 Setup on the device page: **Quick start** or **Make it yours**, starting with **Where is this scoreboard?** to name the panel, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that; the panel shows each team you add and the brightness as you slide it while setup is open
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
 - ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
 - ⛳ **Golf** under **Showing**: the top six racing to the flag, the day's movers, your golfer, a course map with every golfer on their hole and a hole cam replaying their last hole, picked on the **Golf page** card under Customize, with short films when a hole in one, an eagle or a new leader lands
@@ -62,6 +62,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
 - 🌤️ A town typed under **Weather** is found within a few seconds while a game is live, instead of waiting for the game to end
 - 🔁 Back on the **Scoreboard** from another page, the board comes up with the score current instead of showing the old score for up to a second first
+- ⚡ Switching to **Live games** puts your first favorite's card up at once while the panel checks what's on, instead of **Looking for a live game** for up to 4 seconds, and switching back to **Favorite teams** is quicker too
 
 ## v2026.11.7
 
