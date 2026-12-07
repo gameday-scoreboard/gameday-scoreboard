@@ -39,6 +39,7 @@
 #include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
+#include "page_change.h"
 #include "countdown.h"
 #include "espn_parse.h"
 #include "fav_names.h"
@@ -46,6 +47,7 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "racing_page.h"
+#include "golf_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -544,6 +546,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_auto_update(bool on);
   // Brightness and Scroll Speed (template numbers that save their own value
   // after their set_action runs) write flash on the next loop.
+  // Back on the Scoreboard now, the board would be the one from before it
+  // went away until a read lands (page_change.h holds the change for it).
+  bool board_waits_read() const;
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
   }
@@ -609,6 +614,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
+  // What the golf page draws now (golf_page.h), into its canvas: the scene
+  // Director has up, or a message. Main loop only.
+  ::espn::GolfScene golf_page_draw(::espn::GolfCanvas &c);
+  // The page's LVGL canvas (firmware/pages/golf.yaml), drawn from loop() ten
+  // times a second while the page is up on a lit screen.
+  void set_golf_canvas(lv_obj_t *canvas) { this->golf_page_.canvas = canvas; }
+  // Golf picked under Showing, so it comes back after a restart. Saved at
+  // once with the page's scenes.
+  bool golf_pinned() const { return this->golf_page_.prefs.pinned != 0; }
+  void set_golf_pinned(bool pinned);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1365,6 +1380,34 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_f1_job_();
   int f1_session_() const;  // the session followed now (racing.h f1_active), -1 none
   int f1_follow_() const;   // the followed driver's index in the race, -1 none
+  // The golf page (golf_page.h, pages/golf.yaml): the scenes picked in their
+  // own blob, and while the page is up what its frames keep, in PSRAM. Its
+  // boards are the golf card's (golf_), read for the page's tours too while
+  // it is up.
+  struct PrefsGolfPage {
+    uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
+    uint8_t pinned;  // 1: Golf picked under Showing
+    uint8_t spare[6];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsGolfPage) == 8,
+                "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject golf_page_pref_;
+  void load_golf_page_();
+  void set_golf_scenes_(uint8_t scenes);
+  struct GolfPage {
+    ::espn::GolfPageState ps;
+    PrefsGolfPage prefs{};
+    bool on{false};  // the page is up on a lit screen
+    bool state_due{false};  // the scene changed: the state is rebuilt from loop(), not the draw
+    uint32_t tick_ms{0};
+    uint32_t frame_ms{0};
+    lv_obj_t *canvas{nullptr};
+  };
+  GolfPage &golf_page_{psram_object<GolfPage>()};
+  void golf_page_tick_();             // from loop(): whether the page is up, and its frames
+  void golf_page_frame_();
+  uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
+  ::espn::GolfPagePick golf_page_pick_() const;  // the board or message the page puts up
   // Playlists (playlists.h): a name and a mask over the favorites each. Its
   // size is fixed for the same reason as Prefs7's.
   struct Prefs9 {
