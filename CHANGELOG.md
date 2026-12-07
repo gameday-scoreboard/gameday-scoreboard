@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf leaderboards show between games.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf gets leaderboards between games and its own page.
 
 ### ✨ New
 
@@ -47,6 +47,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🧭 Setup on the device page: **Quick start** or **Make it yours**, starting with **Where is this scoreboard?** to name the panel, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
 - ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
+- ⛳ **Golf** under **Showing**: the top six racing to the flag, the day's movers and your golfer, picked on the **Golf page** card under Customize
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
 - 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours in the app (no QR code when the app set it up) and never brings setup back over the board
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
@@ -60,6 +61,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
 - 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
 - 🌤️ A town typed under **Weather** is found within a few seconds while a game is live, instead of waiting for the game to end
+- 🔁 Back on the **Scoreboard** from another page, the board comes up with the score current instead of showing the old score for up to a second first
 
 ## v2026.11.7
 

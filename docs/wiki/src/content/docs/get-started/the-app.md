@@ -151,7 +151,11 @@ In both apps, Settings has three pages for the panel, like the device page's tab
 - **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel layout) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 :::note[Coming in the next app update]
-On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Matrix** become sections of **Device** itself, and **Free PSRAM** stays under **Diagnostics**. In both apps, **Remote** and **Matrix** come after Wi-Fi networks and before **Diagnostics**, as on the device page.
+On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel size** become sections of **Device** itself, and **Free PSRAM** stays under **Diagnostics**. In both apps, **Remote** and the panel size come after Wi-Fi networks and before **Diagnostics**, as on the device page.
+:::
+
+:::note[Coming in the next app update]
+In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
 :::note[Coming in the next app update]
@@ -182,6 +186,10 @@ On Android, **Display** has a **Live pictures** card after the ticker, for what 
 On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**.
 
 On iPhone, **Display** gets a **Live pictures** section after the ticker too, with the same **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has no section (see [Live pictures](/using/device-page/#live-pictures)). The section shows once the panel runs firmware with them.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Display** gets a **Team records** card after **Live pictures**, like the device page's. **Team records during games** picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back at the end of a quarter or period, halftime and intermissions, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page/#team-records)). A single 64x64 panel doesn't show records. The card shows once the panel runs firmware with the setting.
 :::
 
 On iPhone and Android, **Between games** under **Display** has a **Game leaders** switch after **Countdown to the next game**. At halftime and the final, each team's top players from the box score take a turn with the board (see [Between games](/using/device-page/#between-games)). The switch shows once the panel runs firmware with the card.
@@ -230,6 +238,10 @@ On Android, **Customize** has a **Flights** card after **Date countdown**, like 
 
 :::note[Coming in the next app update]
 On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard** or **On screen: your golfer**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for **Leaderboard** and one for **Your golfer**. One stays on screen and both take turns; the last one on stays on.
 :::
 
 :::note[Coming in the next app update]

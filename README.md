@@ -123,6 +123,8 @@ to the internet, so do not forward a port to it.
 
 Built on hub75-studio's LVGL pages and controller packages, and on the attribute model of the ha-teamtracker integration. Thanks to both projects.
 
+Golf hole shapes: map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License 1.0.
+
 ## Contributing
 
 Contributions are welcome: bug reports from game days, test fixtures from odd games, builds for new boards and fixes to the device page. [CONTRIBUTING.md](CONTRIBUTING.md#where-help-is-wanted) says where help is wanted and how to build and test. Docs changes go in `docs/wiki` alongside the code they describe.

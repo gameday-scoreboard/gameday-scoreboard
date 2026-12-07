@@ -1,11 +1,13 @@
 ---
 title: "Golf"
-description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games: follow a whole tour, or search golfers by name and pin them on the board wherever they stand."
+description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games, and a Golf page with the race to the flag, the day's movers and your golfer."
 sidebar:
   order: 9.5
 ---
 
 Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top ten, with the golfers you follow pinned onto the board wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
+
+There are two ways to watch: the leaderboard card takes turns between games, and the [Golf page](#the-golf-page) under **Showing** stays on the tournament full time.
 
 ## Follow a tour
 
@@ -74,6 +76,39 @@ Some things the board shows only as ESPN has them:
 - **Thru:** only the PGA Tour's leaderboard carries hole-by-hole scores. On the LPGA and DP World Tour the hole a golfer is through is left off, not guessed.
 - **Pairs:** in a pairs event like the Zurich Classic, the board lists the pairs, "Smalley/Springer" on a wide board.
 - **Team matches:** the Presidents Cup and Ryder Cup aren't leaderboards, so the card takes no turns for them.
+
+## The Golf page
+
+**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow. It's the last page under **Showing**, after F1.
+
+### Turning it on
+
+Set **Showing** to **Golf** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores for games.
+
+It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
+
+While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.
+
+### Picking the scenes
+
+The **Golf page** card on the device page's Customize tab has a switch for each scene:
+
+- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
+- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them.
+
+Turn on one scene and it stays on screen. Turn on both and they take turns: the leaderboard for one loop of about 15 seconds (about 23 in the final round), then your golfer for 8. **Your golfer** is skipped while nobody you follow is on the board. At least one scene stays on, and a new panel starts with both.
+
+A golfer from a country the panel has no flag for gets a grey box. Places moved start in round 2, once there's a round to compare with.
+
+A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway.
+
+**Your golfer** is for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
+
+### Before and between tournaments
+
+Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
+
+If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, it says **No scores right now, trying again** and keeps trying. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
 
 ## Turning it off
 

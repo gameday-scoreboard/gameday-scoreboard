@@ -537,6 +537,7 @@ void GamedayComponent::setup() {
   this->load_wx_();
   this->load_fl_();
   this->load_f1_();
+  this->load_golf_page_();
   this->pref6_ = global_preferences->make_preference<Prefs6>(fnv1_hash("gameday_prefs6_v1"));
   if (!this->pref6_.load(&this->prefs6_) || this->prefs6_.auto_update > 1)
     this->prefs6_ = Prefs6{};
@@ -2610,6 +2611,9 @@ void GamedayComponent::loop() {
   this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
+#ifdef USE_LVGL
+  PageChanger::get().tick(millis());  // a page change held too long goes ahead
+#endif
   if (millis() - this->auto_update_ms_ >= AUTO_UPDATE_TICK) {
     this->auto_update_ms_ = millis();
     this->auto_update_tick_();
@@ -2652,6 +2656,7 @@ void GamedayComponent::loop() {
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->f1_tick_();
+  this->golf_page_tick_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -2789,9 +2794,12 @@ void GamedayComponent::loop() {
     this->start_top25_job_();
     return;
   }
-  // The golf card's leaderboard, the same way.
-  if (this->golf_read_due_ && !paused && !side_wait && network::is_connected() && this->clock_set_() &&
-      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+  // The golf card's leaderboard, the same way. For the golf page, as the F1
+  // page's reads: it is only ever a page somebody picked.
+  const bool golf_page_reads =
+      this->golf_page_.on && (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_())));
+  if (this->golf_read_due_ && (golf_page_reads || (!paused && !side_wait)) && network::is_connected() &&
+      this->clock_set_() && (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     this->start_golf_job_();
     return;
   }
@@ -6117,6 +6125,25 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   this->shown_opp_logo_ = f.opponent_logo;
   for (auto &cb : this->callbacks_)
     cb(f);
+#ifdef USE_LVGL
+  // Back on the Scoreboard, the page change waits for the board drawn from
+  // a read made since (board_waits_read): this is it.
+  PageChanger &pc = PageChanger::get();
+  if (pc.holding() && this->game_read_ms_ != 0 && (int32_t) (this->game_read_ms_ - pc.held_since()) >= 0)
+    pc.release();
+#endif
+}
+
+// Showing the Scoreboard now would put up the board as it was when it went
+// away, with a read of it to come (back_on_board_ keeps the same board): the
+// page change holds the page it leaves until that read is drawn. An effect
+// yielding the screen (an install, Power off, No internet, a mark) is a cut:
+// what comes up has to show now, and a read may never land.
+bool GamedayComponent::board_waits_read() const {
+  if (this->fx_yielding_ || this->showing_ != ::espn::Showing::PICKED || this->away_ms_ == 0 ||
+      !this->board_ready_ || this->demo_playing_())
+    return false;
+  return ::espn::board_resumes(millis() - this->away_ms_, this->board_live_());
 }
 
 // The clock card (offseason.h): favorite #1 between seasons as a Live
@@ -8243,6 +8270,19 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     for (uint8_t i = 0; i < d.week.nn; i++)
       drivers.add((const char *) d.week.names[i].code);
   }
+  // The golf page (golf_page.h): the scenes picked, "board,golfer", and
+  // golfpage, what the page is doing. on: it is up on a lit screen, so its
+  // tours are read. scene: the scene on screen, "board" or "golfer", ""
+  // for a message (no scores yet, the event not started).
+  {
+    char scenes[24];
+    ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
+    doc["golfscenes"] = (const char *) scenes;
+    JsonObject gp = doc["golfpage"].to<JsonObject>();
+    gp["on"] = this->golf_page_.on;
+    const ::espn::GolfScene sc = this->golf_page_.ps.scene;
+    gp["scene"] = this->golf_page_.on && sc != ::espn::GolfScene::COUNT ? ::espn::golf_scene_key(sc) : "";
+  }
   // The game events (ha_events.h): the webhook's address, "" for none, the
   // reminder's lead in minutes, and with an address, how the posts went:
   // the last one's HTTP status (0 for no answer), the posts that got a 2xx
@@ -9397,25 +9437,32 @@ void GamedayComponent::golf_tick_() {
   if (now - this->golf_tick_ms_ < 250)
     return;
   this->golf_tick_ms_ = now;
-  const uint8_t slots = this->golf_on() ? this->golf_slots_() : 0;
+  // The golf page up reads its tours whatever the card does.
+  const uint8_t page_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
+  const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
+  uint8_t slots = card_slots | page_slots;
   if (slots == 0) {
-    // No tour on: the boards go, unless a read for one is under way.
-    if (!(this->busy_ && this->job_.need_golf))
-      this->golf_free_();
-    else
+    // No tour on: the boards go, unless a read for one is under way, or
+    // Golf is the picked page and only dark or left for a while: it shows
+    // the board it had when it comes back, a final included.
+    if (this->golf_pinned() || (this->busy_ && this->job_.need_golf))
       this->golf_hide_();
+    else
+      this->golf_free_();
     return;
   }
   GolfCard &c = this->golf_card_();
-  // Between games only, as the Top 25 card, and not over it or the other
-  // between-games cards.
-  const bool between = this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
+  // The card: between games only, as the Top 25 card, and not over it or
+  // the other between-games cards. The page needs a clock for its reads.
+  const bool between = page_slots == 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
                        !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
                        !this->top25_shown_;
-  if (!between) {
+  if (!between)
     this->golf_hide_();
+  if (!between && (page_slots == 0 || !this->clock_set_() || this->time_ == nullptr))
     return;
-  }
+  if (!between)
+    slots = page_slots;
   // A tour the panel follows whose board is due: never read, read long
   // enough ago for where its event stands, or a failed read's retry.
   const int64_t epoch = (int64_t) this->time_->now().timestamp;
@@ -9431,6 +9478,8 @@ void GamedayComponent::golf_tick_() {
       }
     }
   }
+  if (!between)
+    return;  // only the page's reads
   if (c.shown) {
     if (now - c.since_ms < ::espn::kGolfPageMs)
       return;
@@ -9490,8 +9539,18 @@ void GamedayComponent::run_golf_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
-  j.golf_ok = ::espn::parse_golf(reader, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
-                                 j.golf_board);
+  // Through espn_parse.cpp (ByteSource), as the season read: the golf parse
+  // instantiated here put this file's literal pool out of reach of its code
+  // ("l32r: literal target out of range" linking the Waveshare build,
+  // ESPHome 2026.11.2 / xtensa-esp-elf 14.2.0, 2026-12-06).
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
+                                      j.golf_board);
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
   if (!j.golf_ok)
@@ -10466,6 +10525,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   ::espn::WakePrefs wake = this->wake_;
   PrefsFl fl = this->fl_;
   PrefsF1 f1 = this->f1_data_.prefs;
+  uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
   // list= with lists= names the playlist playing after the change (a rename
   // loses it by name); it doesn't switch to Favorite teams, as list= alone does.
   // sport= picking a sport row takes over list= in the same request (the
@@ -10765,6 +10825,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         memset(f1.driver, 0, sizeof(f1.driver));
         memcpy(f1.driver, op.text.data(), std::min(op.text.size(), sizeof(f1.driver) - 1));
         break;
+      case ::espn::SetKind::GOLF_SCENES:
+        golf_scenes = (uint8_t) op.mask;
+        break;
     }
   }
   if (::espn::night_keep_hours(night, this->night_))
@@ -10774,6 +10837,8 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   this->set_wake_(wake);
   this->set_fl_(fl);
   this->set_f1_(f1);
+  if (golf_scenes != 0)
+    this->set_golf_scenes_(golf_scenes);
   if (hook_url_set || pregame >= 0)
     this->set_hook_(hook_url_set ? &hook_url : nullptr, pregame);
   if (wx_on >= 0)
