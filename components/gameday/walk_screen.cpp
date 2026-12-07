@@ -13,7 +13,8 @@
 // - each Celebrations tap, a sample: the show a score of the first team
 //   plays, from the same plan and the same player as the board's, or "No
 //   celebrations";
-// - You're all set: ALL SET over every team's logo and confetti.
+// - You're all set: ALL SET over every team's logo and confetti, then the
+//   next game.
 // What's this panel for steps it aside, so the real screen shows. It is on
 // LVGL's top layer, so no page changes and nothing under it has to come
 // back; the Display light still decides whether anything lights up.
@@ -35,6 +36,7 @@ namespace esphome::gameday {
 namespace {
 
 constexpr uint32_t kGold = 0xFFB000, kGoldDim = 0x664600, kGrey = 0x909090, kGreen = 0x30D050;
+constexpr uint32_t kRuleGrey = 0x505050;
 constexpr int32_t kCanvasW = 128, kCanvasH = 64;
 
 lv_obj_t *walk_rect(lv_obj_t *parent, uint32_t color) {
@@ -82,10 +84,12 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const bool show = ::espn::walk_shown(w.walk) && !qc;
   // The row of logos: each team added, and You're all set's.
   const bool grid = show && (view == WalkView::TEAMS || view == WalkView::ALLSET) && w.n > 0;
+  // One logo: the next game's team.
+  const bool one = show && view == WalkView::NEXT && w.next >= 0 && w.next < w.n;
   // A show on the canvas: a celebration's sample, or You're all set's confetti.
   const bool fx = show && (view == WalkView::SAMPLE || view == WalkView::ALLSET) && ::espn::celeb_animated(w.plan.kind);
   // A logo came: only the views with logos wait on one.
-  if (logo && !grid)
+  if (logo && !grid && !one)
     return;
   if (w.box == nullptr) {
     if (!show)
@@ -107,9 +111,13 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     // The gold line under the team just added.
     w.mark = walk_rect(w.box, kGold);
     w.line = walk_label(w.box, small, kGrey);
-    // The big words: a show's, or ALL SET.
+    // The big words (a show's, ALL SET), the next game's logo and its start.
     w.words = walk_label(w.box, mid, 0xFFFFFF);
     lv_obj_set_style_text_line_space(w.words, 2, 0);
+    w.one = lv_image_create(w.box);
+    lv_image_set_pivot(w.one, 0, 0);
+    w.when = walk_label(w.box, small, kGrey);
+    lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_LEFT, 0);
   }
   // Not drawn, the logos let go of their images, so none points at one the
   // cache drops.
@@ -119,6 +127,10 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
         walk_src(img, blank);
         lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
       }
+  if (!one) {
+    walk_src(w.one, blank);
+    lv_obj_add_flag(w.one, LV_OBJ_FLAG_HIDDEN);
+  }
   // A show not up any more stops; the same one isn't started over by a redraw.
   if (!fx) {
     celebration_player().stop_on(w.canvas);
@@ -141,6 +153,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_obj_set_width(w.head, W);
   lv_obj_set_pos(w.rule, 4, 10);
   lv_obj_set_size(w.rule, W - 8, 1);
+  lv_obj_set_style_bg_color(w.rule, lv_color_hex(kGoldDim), 0);
   walk_hide(w.head, !headed);
   walk_hide(w.rule, !headed);
   lv_obj_set_x(w.body, 1);
@@ -160,7 +173,25 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_label_set_text_static(w.body, "");
   lv_label_set_text_static(w.words, "");
   lv_obj_set_width(w.words, W);
+  lv_label_set_text_static(w.when, "");
+  lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_LEFT, 0);
   char text[48];
+  // The next game's start, "Sun 3:25 PM".
+  char when[32] = "";
+  if (one && this->clock_set_()) {
+    const int64_t at = w.tbd ? ::espn::tbd_day_epoch(w.kick) : w.kick;
+    const struct tm kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
+    const struct tm now = this->time_->now().to_c_tm();
+    ::espn::kickoff_label(when, sizeof(when), kick, now, w.tbd);
+  }
+  // The next game's logo at size px, from x, y.
+  auto put_one = [&](int32_t size, int32_t x, int32_t y) {
+    image::Image *got = this->logos_.get(w.urls[w.next]);  // nullptr while it downloads: logo_ready redraws
+    walk_src(w.one, got != nullptr ? got : blank);
+    lv_image_set_scale(w.one, size * 256 / ::espn::kWalkLogo);
+    lv_obj_set_pos(w.one, x, y);
+    lv_obj_remove_flag(w.one, LV_OBJ_FLAG_HIDDEN);
+  };
   if (bright) {
     // The level and a bar, as the phone's slider says it.
     const int pct = ::espn::walk_bright_pct(this->display_level());
@@ -260,6 +291,47 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
     lv_label_set_text_static(w.words, "ALL SET");
     lv_obj_set_y(w.words, 24);
+  } else if (view == WalkView::NEXT) {
+    // Then the next game: YOU'RE ALL SET over a rule, the team's logo, the
+    // other side and the start.
+    lv_obj_set_style_text_font(w.words, mid, 0);
+    lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text_static(w.words, wide ? "YOU'RE ALL SET" : "ALL SET");
+    lv_obj_set_y(w.words, 0);
+    lv_obj_set_pos(w.rule, 4, 17);
+    lv_obj_set_style_bg_color(w.rule, lv_color_hex(kRuleGrey), 0);
+    lv_obj_remove_flag(w.rule, LV_OBJ_FLAG_HIDDEN);
+    // "Next: vs PHI" (at home), "Next: at PHI" (away), "Next: PHI" when the
+    // team endpoint didn't say; on 64 without "Next: ".
+    const char *vs = w.home == 1 ? "vs " : w.home == 0 ? "at " : "";
+    if (w.opp[0] == 0)
+      snprintf(text, sizeof(text), "%s", wide ? "Next game" : "Next");
+    else
+      snprintf(text, sizeof(text), "%s%s%s", wide ? "Next: " : "", vs, w.opp);
+    lv_obj_set_style_text_color(w.body, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text(w.body, text);
+    lv_label_set_text(w.when, when);
+    if (wide) {
+      if (one)
+        put_one(32, 6, 23);
+      lv_obj_set_style_text_font(w.body, f12, 0);
+      lv_obj_set_style_text_align(w.body, LV_TEXT_ALIGN_LEFT, 0);
+      lv_obj_set_pos(w.body, 44, 25);
+      lv_obj_set_width(w.body, W - 44);
+      lv_obj_set_style_text_font(w.when, f12, 0);
+      lv_obj_set_pos(w.when, 44, 42);
+      lv_obj_set_width(w.when, W - 44);
+    } else {
+      if (one)
+        put_one(24, (W - 24) / 2, 20);
+      lv_obj_set_y(w.body, 45);
+      lv_obj_set_style_text_font(w.when, small, 0);
+      lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_set_pos(w.when, 0, 55);
+      lv_obj_set_width(w.when, W);
+    }
+    if (!one)
+      lv_label_set_text_static(w.when, "");
   } else {
     // No answer yet, or a row with every team taken off.
     const bool none = view == WalkView::TEAMS;

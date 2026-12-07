@@ -10707,10 +10707,12 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     }
   }
   if (want == 2) {
-    // You're all set: ALL SET with every team, then the setup screen goes by
-    // itself.
+    // You're all set: ALL SET with every team, then the next game, then the
+    // setup screen goes by itself.
     this->walk_row_build_(nullptr);
-    ::espn::walk_end(this->walk_.walk, now);
+    this->walk_next_();
+    ::espn::walk_end(this->walk_.walk, now,
+                     this->walk_.next >= 0 ? ::espn::WalkView::NEXT : ::espn::WalkView::ALLSET);
     // Confetti in the first two teams' colors, unless Celebrations is a
     // quick flash or nothing.
     ::espn::CelebPlan &p = this->walk_.plan;
@@ -10724,7 +10726,8 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       p.alt = c1 != 0 ? ::espn::celeb_bright(c1) : ::espn::celeb_alt_for(p.color);
       p.duration_ms = ::espn::kWalkAllSetMs;
     }
-    ESP_LOGI(TAG, "Setup screen: You're all set, %u teams", (unsigned) this->walk_.n);
+    ESP_LOGI(TAG, "Setup screen: You're all set, %u teams, then %s", (unsigned) this->walk_.n,
+             this->walk_.next >= 0 ? "the next game" : "the panel's own screen");
   }
   if (want == 0 && this->walk_open()) {
     ::espn::walk_close(this->walk_.walk);
@@ -10804,7 +10807,7 @@ void GamedayComponent::walk_loop_() {
   // The logos it shows stay the cache's most recent, so none is dropped for
   // another (logo_cache.h pin keeps only the board's two).
   const ::espn::WalkView v = this->walk_.walk.view;
-  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET;
+  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET || v == ::espn::WalkView::NEXT;
   if (logos && now - this->walk_.touch_ms >= 1000) {
     this->walk_.touch_ms = now;
     for (uint8_t i = 0; i < this->walk_.n; i++)
@@ -10812,6 +10815,53 @@ void GamedayComponent::walk_loop_() {
   }
   if (redraw)
     this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
+}
+
+void GamedayComponent::walk_next_() {
+  WalkScreen &r = this->walk_;
+  r.next = -1;
+  r.kick = 0;
+  r.tbd = false;
+  r.home = -1;
+  r.opp[0] = 0;
+  if (!this->clock_set_())
+    return;
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  // The favorites' games ahead, as Game-day wake reads them: a game read
+  // still before its start, else the schedule's next one.
+  for (const auto &e : this->fav_) {
+    if (e.solo || e.team == nullptr)
+      continue;
+    int64_t kick = 0;
+    bool tbd = false;
+    int8_t home = e.sched.home;
+    const std::string *opp = &e.sched.opp_abbr;
+    if (e.game.valid && e.game.event_id == e.sched.event_id) {
+      if (e.game.state != GameState::PRE)
+        continue;
+      kick = e.game.kickoff_epoch;
+      tbd = e.game.time_tbd;
+      home = e.game.team_home ? 1 : 0;
+      opp = &e.game.opp_abbr;
+    } else if (e.sched.valid && !e.sched.event_id.empty() && e.sched.kickoff_epoch > now) {
+      kick = e.sched.kickoff_epoch;
+      tbd = e.sched.time_tbd;
+    } else {
+      continue;
+    }
+    if (r.next >= 0 && kick >= r.kick)
+      continue;
+    const ::espn::TeamRef ref{(uint8_t) e.team->league, e.team->espn_id};
+    for (uint8_t i = 0; i < r.n; i++)
+      if (r.teams[i] == ref) {
+        r.next = i;
+        r.kick = kick;
+        r.tbd = tbd;
+        r.home = home;
+        snprintf(r.opp, sizeof(r.opp), "%s", opp->c_str());
+        break;
+      }
+  }
 }
 
 uint32_t GamedayComponent::walk_sample_() {

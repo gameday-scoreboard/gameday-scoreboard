@@ -907,11 +907,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // redraw doesn't start it over.
     ::espn::CelebPlan plan;
     uint32_t started{0};
+    // The next game, for You're all set: `next` is its place in the row, -1
+    // when no favorite has one ahead.
+    int next{-1};
+    int64_t kick{0};
+    bool tbd{false};
+    int8_t home{-1};  // the first team at home 1, away 0, -1 not known
+    char opp[8]{};
     // The LVGL objects, made at the first draw on the top layer. The canvas
     // and its buffer (W x 64 RGB565 in PSRAM) are under everything else.
     lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
     lv_obj_t *bar_bg{nullptr}, *bar{nullptr}, *mark{nullptr}, *line{nullptr};
-    lv_obj_t *canvas{nullptr}, *words{nullptr};
+    lv_obj_t *canvas{nullptr}, *words{nullptr}, *one{nullptr}, *when{nullptr};
     uint16_t *px{nullptr};
     std::array<lv_obj_t *, FAV_MAX> imgs{};
   };
@@ -925,6 +932,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The row from the favorites; with before, the team the change added or took off.
   void walk_row_build_(const FavRefs *before);
   void walk_loop_();
+  // The soonest game ahead of a team in the row into walk_ (next, kick, opp).
+  void walk_next_();
   // A Celebrations tap's sample into walk_.plan, and how long it lasts.
   uint32_t walk_sample_();
   // A favorite's color as the panel last read it (its game, else its

@@ -5224,7 +5224,7 @@ const homeColleges = (state) => {
     starterChips(host);
   };
   // The payoff (walk=2): the panel's You're all set, ALL SET with every
-  // team's logo, then its own screen, the setup screen
+  // team's logo, then the next game, then its own screen, the setup screen
   // going by itself. In the settings posts' queue, after the choices made
   // before it. Firmware from before it answers 400: the setup screen goes
   // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once

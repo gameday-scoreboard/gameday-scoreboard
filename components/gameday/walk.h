@@ -9,7 +9,8 @@
 // minutes after the last setup post.
 //
 // You're all set (walk=2) is the payoff: ALL SET with every team's logo,
-// then the screen goes by itself and the panel shows its own screen.
+// then the next game, then the screen goes by itself and the panel shows
+// its own screen.
 //
 // Only the walk key opens it. A brightness or team change from Home
 // Assistant, the app's settings or the device page's tabs with no
@@ -27,20 +28,23 @@ constexpr uint32_t kWalkBrightMs = 3000;    // the brightness screen, after the 
 constexpr uint32_t kWalkSampleMs = 4000;    // a Celebrations tap's sample, at most
 constexpr uint32_t kWalkNoCelebMs = 2000;   // Nothing: "No celebrations"
 constexpr uint32_t kWalkAllSetMs = 4000;    // You're all set: ALL SET and the logos
+constexpr uint32_t kWalkThenMs = 3000;      // then the next game
 
 // What the setup screen shows. ASIDE: nothing, the real screen under it.
 // What's this panel for goes straight to the real screen, so a pick of what
 // the panel runs steps the setup screen aside until the next choice it answers.
 // BRIGHT and SAMPLE last a while and go back to what was under them.
-// ALLSET is You're all set's.
-enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, SAMPLE, ALLSET };
+// ALLSET and NEXT are You're all set's.
+enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, SAMPLE, ALLSET, NEXT };
 
 struct Walk {
   bool open{false};
-  // You're all set: ALLSET, then the screen goes by itself.
+  // You're all set: ALLSET, then `then` (NEXT, or ALLSET for nothing more),
+  // then the screen goes by itself.
   bool ending{false};
   WalkView view{WalkView::START};
   WalkView under{WalkView::START};  // what BRIGHT or SAMPLE goes back to
+  WalkView then{WalkView::ALLSET};
   uint32_t last_ms{0};              // the last setup post
   uint32_t view_ms{0};              // the view up now went up (BRIGHT: the last move)
   uint32_t len_ms{0};               // how long SAMPLE lasts
@@ -62,12 +66,14 @@ inline void walk_open(Walk &w, uint32_t now) {
 inline void walk_close(Walk &w) { w = Walk{}; }
 
 // walk=2, You're all set: open or not, the payoff plays and then the screen
-// goes.
-inline void walk_end(Walk &w, uint32_t now) {
+// goes. then: NEXT for the next game, ALLSET for nothing more (no next game
+// known).
+inline void walk_end(Walk &w, uint32_t now, WalkView then) {
   w = Walk{};
   w.open = true;
   w.ending = true;
   w.view = WalkView::ALLSET;
+  w.then = then;
   w.last_ms = w.view_ms = now;
 }
 
@@ -98,10 +104,21 @@ inline bool walk_tick(Walk &w, uint32_t now) {
   if (!w.open)
     return false;
   if (w.ending) {
-    if (now - w.view_ms < kWalkAllSetMs)
-      return false;
-    walk_close(w);
-    return true;
+    const uint32_t t = now - w.view_ms;
+    if (w.view == WalkView::ALLSET && t >= kWalkAllSetMs) {
+      if (w.then == WalkView::ALLSET) {
+        walk_close(w);
+      } else {
+        w.view = w.then;
+        w.view_ms = now;
+      }
+      return true;
+    }
+    if (w.view != WalkView::ALLSET && t >= kWalkThenMs) {
+      walk_close(w);
+      return true;
+    }
+    return false;
   }
   if (now - w.last_ms >= kWalkGiveUpMs) {
     walk_close(w);
