@@ -1804,6 +1804,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
+    // The kept board's course (GolfBoard::course_event and on), so the
+    // event's leaderboard is read only when the event is new.
+    uint32_t golf_course_event{0};
+    uint32_t golf_course_id{0};
+    uint8_t golf_courses{0};
     // The news card's headlines (news.h), from news_src, read on this task
     // like the message list.
     bool need_news{false};
@@ -1896,6 +1901,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_top25_job_();
   void apply_top25_job_();
   void start_golf_job_();
+  void read_golf_courses_();
   size_t golf_fav_ids_(League league, uint32_t *ids) const;
   void run_golf_job_();
   void apply_golf_job_();

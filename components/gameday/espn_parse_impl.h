@@ -862,6 +862,7 @@ inline void fill_golf_status_filter(JsonObject s) {
 // cut the fixtures down with it.
 inline void fill_golf_filter(JsonDocument &f) {
   JsonObject ev = f["events"].add<JsonObject>();
+  ev["id"] = true;
   ev["name"] = true;
   ev["date"] = true;
   ev["endDate"] = true;
@@ -964,7 +965,8 @@ class GolfRead {
   // The filter for one of the event's own keys. Null for a key the board
   // doesn't use.
   JsonVariantConst event_filter(const char *key) const {
-    if (strcmp(key, "name") == 0 || strcmp(key, "date") == 0 || strcmp(key, "endDate") == 0)
+    if (strcmp(key, "id") == 0 || strcmp(key, "name") == 0 || strcmp(key, "date") == 0 ||
+        strcmp(key, "endDate") == 0)
       return this->all_.as<JsonVariantConst>();
     if (strcmp(key, "status") == 0)
       return this->status_filter();
@@ -975,7 +977,12 @@ class GolfRead {
 
   void event_value(const char *key, JsonVariantConst v) {
     GolfBoard &b = this->cur_.b;
-    if (strcmp(key, "name") == 0) {
+    if (strcmp(key, "id") == 0) {
+      const std::string id = str_or_empty(v);
+      char *end = nullptr;
+      const unsigned long long n = strtoull(id.c_str(), &end, 10);
+      b.event_id = (end == id.c_str() || *end != '\0' || n > 0xFFFFFFFFull) ? 0 : (uint32_t) n;
+    } else if (strcmp(key, "name") == 0) {
       snprintf(b.event, sizeof(b.event), "%s", str_or_empty(v).c_str());
     } else if (strcmp(key, "date") == 0) {
       b.start_epoch = parse_iso8601_z(str_or_empty(v));

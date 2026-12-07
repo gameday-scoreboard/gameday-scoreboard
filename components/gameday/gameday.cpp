@@ -9518,6 +9518,10 @@ void GamedayComponent::start_golf_job_() {
   this->job_.need_golf = true;
   this->job_.golf_slot = slot;
   this->job_.golf_fav_n = (uint8_t) this->golf_fav_ids_(::espn::golf_slot_league(slot), this->job_.golf_favs.data());
+  const ::espn::GolfBoard &kept = this->golf_card_().board[slot];
+  this->job_.golf_course_event = kept.course_event;
+  this->job_.golf_course_id = kept.course_id;
+  this->job_.golf_courses = kept.courses;
   this->start_worker_();
 }
 
@@ -9553,8 +9557,53 @@ void GamedayComponent::run_golf_job_() {
                                       j.golf_board);
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
-  if (!j.golf_ok)
+  if (!j.golf_ok) {
     ESP_LOGW(TAG, "Golf: parse failed after %u bytes", (unsigned) reader.total());
+    return;
+  }
+  ::espn::GolfBoard &b = j.golf_board;
+  if (b.event_id != 0 && b.event_id == j.golf_course_event) {
+    b.course_event = j.golf_course_event;
+    b.course_id = j.golf_course_id;
+    b.courses = j.golf_courses;
+  } else if (b.event_id != 0) {
+    this->read_golf_courses_();
+  }
+}
+
+// The event's leaderboard, for the course the scoreboard document doesn't
+// name. Once an event: a read that fails leaves course_event at 0, so the
+// next board read tries again. The filter keeps only the courses, so the
+// golfers in it (about 400 KB as text for a DP World Tour field, 36 KB
+// gzipped) are read past, not kept.
+void GamedayComponent::read_golf_courses_() {
+  Job &j = this->job_;
+  ::espn::GolfBoard &b = j.golf_board;
+  EspnFetch fetch;
+  auto container = this->open_(::espn::golf_leaderboard_url(b.league, b.event_id), &fetch);
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  uint32_t id = 0;
+  uint8_t courses = 0;
+  const bool ok = ::espn::parse_golf_courses_from(src, id, courses);
+  container->end();
+  if (!ok) {
+    ESP_LOGW(TAG, "Golf: course read for event %u failed after %u bytes", (unsigned) b.event_id,
+             (unsigned) reader.total());
+    return;
+  }
+  b.course_event = b.event_id;
+  b.course_id = id;
+  b.courses = courses;
+  ESP_LOGI(TAG, "Golf: event %u is on course %u (%u courses), %u bytes", (unsigned) b.event_id, (unsigned) id,
+           (unsigned) courses, (unsigned) reader.total());
 }
 
 void GamedayComponent::apply_golf_job_() {
