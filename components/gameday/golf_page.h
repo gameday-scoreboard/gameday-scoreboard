@@ -172,6 +172,81 @@ struct GolfPageIn {
   const char *msg_sub{""};
 };
 
+// What the page puts up for the tours it reads: a board, or one of the
+// messages. The board is a tour read at least once (valid), whatever its
+// next read's schedule; a board the golf card would leave off (golf_fresh)
+// gives the message for where its event stands instead.
+enum class GolfPageShow : uint8_t {
+  BOARD,     // slot's board
+  STARTS,    // an event to come: name (none for "GOLF") and start
+  NONE,      // no tournament this week
+  LOADING,   // no tour read yet
+  RETRYING,  // the reads fail, or an event in progress hasn't been read for an hour
+  NO_CLOCK,  // nothing is fresh before the clock is set
+};
+struct GolfPagePick {
+  GolfPageShow show{GolfPageShow::LOADING};
+  int slot{-1};               // the tour picked, -1 when none is read
+  const char *name{nullptr};  // STARTS: the event's name, nullptr for the next one after a final
+  int64_t start{0};           // STARTS: its start
+};
+// boards and failed are kGolfSlots long, by golf_slot(); slots are the
+// page's tours as bits. Of the tours read: a round being played first, then
+// an event in progress, then one over (fresh boards only); a tour with a
+// followed golfer on its board before one without; then the tours' order.
+inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
+                                   int64_t now) {
+  GolfPagePick p;
+  if (!clock) {
+    p.show = GolfPageShow::NO_CLOCK;
+    return p;
+  }
+  int best_rank = -1;
+  bool any_failed = false;
+  for (int s = 0; s < kGolfSlots; s++) {
+    if (!(slots & (1u << s)))
+      continue;
+    any_failed = any_failed || failed[s];
+    const GolfBoard &b = boards[s];
+    if (!b.valid)
+      continue;
+    int rank = 0;
+    if (golf_fresh(b, now))
+      rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank) {
+      p.slot = s;
+      best_rank = rank;
+    }
+  }
+  if (p.slot < 0) {
+    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
+    return p;
+  }
+  const GolfBoard &b = boards[p.slot];
+  if (golf_fresh(b, now)) {
+    p.show = GolfPageShow::BOARD;
+  } else if (golf_scored(b) && b.state != GolfState::POST) {
+    p.show = GolfPageShow::RETRYING;  // scores over an hour old
+  } else if (golf_scored(b)) {
+    // A final kept past its four days: the next event, when ESPN named one
+    p.show = b.next_epoch > now - kGolfStaleSecs && b.next_epoch != 0 ? GolfPageShow::STARTS : GolfPageShow::NONE;
+    p.start = b.next_epoch;
+  } else if (b.event[0] != '\0' && b.start_epoch != 0) {
+    p.show = GolfPageShow::STARTS;
+    p.name = b.event;
+    p.start = b.start_epoch;
+  } else {
+    p.show = GolfPageShow::NONE;
+  }
+  return p;
+}
+
 // ---- What the page keeps between frames ------------------------------------
 
 // One golfer of a read, as the race compares two reads

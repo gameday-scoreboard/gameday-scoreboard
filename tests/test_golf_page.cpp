@@ -604,6 +604,107 @@ static void test_message() {
   CHECK(golf_draw(c, none, ps) == GolfScene::COUNT);
 }
 
+// What the page puts up: a board or which message. now is 12/7/2026 6:00 PM
+// UTC; the four days after a final and the hour for scores in progress are
+// golf.h's kGolfStaleSecs and kGolfOldSecs.
+static GolfBoard pick_board(GolfState st, bool live, int64_t read, int64_t end, bool fav = false) {
+  GolfBoard b;
+  b.valid = true;
+  b.state = st;
+  b.round_live = live;
+  b.read_epoch = read;
+  b.end_epoch = end;
+  snprintf(b.event, sizeof(b.event), "%s", "Hero World Challenge");
+  GolfRow r;
+  r.pos = 1;
+  r.place = 1;
+  snprintf(r.score, sizeof(r.score), "%s", st == GolfState::PRE ? "" : "-12");
+  r.favorite = fav;
+  b.rows.push_back(r);
+  return b;
+}
+
+static void test_page_pick() {
+  const int64_t now = 1796666400;  // 2026-12-07 18:00 UTC
+  const int64_t day = 86400;
+  const uint8_t pga = 1u << 0, lpga = 1u << 1, eur = 1u << 2;
+  GolfBoard boards[kGolfSlots];
+  bool failed[kGolfSlots] = {false, false, false};
+
+  // No clock: nothing is fresh yet
+  CHECK(golf_page_pick(boards, failed, pga, false, now).show == GolfPageShow::NO_CLOCK);
+  // Nothing read yet
+  GolfPagePick p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::LOADING);
+  CHECK_EQ(p.slot, -1);
+  // The LPGA's read failed and it is the page's only tour: trying again, not loading
+  failed[1] = true;
+  CHECK(golf_page_pick(boards, failed, lpga, true, now).show == GolfPageShow::RETRYING);
+  // A PGA failure left over while the page reads the DP World Tour: still loading
+  failed[1] = false;
+  failed[0] = true;
+  CHECK(golf_page_pick(boards, failed, eur, true, now).show == GolfPageShow::LOADING);
+  failed[0] = false;
+
+  // A round in play read 10 minutes ago: the board
+  boards[0] = pick_board(GolfState::IN, true, now - 600, now + day);
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::BOARD);
+  CHECK_EQ(p.slot, 0);
+  // A reread failing keeps the board while it is under an hour old
+  failed[0] = true;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::BOARD);
+  failed[0] = false;
+  // Its last good read 2 hours ago: no old scores, trying again
+  boards[0].read_epoch = now - 2 * 3600;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 0);
+
+  // A final 2 days old: the board
+  boards[0] = pick_board(GolfState::POST, false, now - 3600, now - 2 * day);
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::BOARD);
+  // 5 days old, the next event 3 days away: when it starts, no name
+  boards[0].end_epoch = now - 5 * day;
+  boards[0].next_epoch = now + 3 * day;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK(p.name == nullptr);
+  CHECK_EQ(p.start, now + 3 * day);
+  // 5 days old and ESPN named no next event: none this week
+  boards[0].next_epoch = 0;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::NONE);
+
+  // Before the event: its name and start
+  boards[0] = pick_board(GolfState::PRE, false, now - 600, now + 4 * day);
+  boards[0].start_epoch = now + day;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK(p.name != nullptr && strcmp(p.name, "Hero World Challenge") == 0);
+  CHECK_EQ(p.start, now + day);
+  // ... and with no name or date, none this week
+  boards[0].event[0] = '\0';
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::NONE);
+
+  // Two tours: a round in play beats a fresh final, whichever slot it is in
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - day);
+  boards[1] = pick_board(GolfState::IN, true, now - 600, now + day);
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // A tour the page doesn't read is never picked
+  CHECK_EQ(golf_page_pick(boards, failed, pga, true, now).slot, 0);
+  // Two rounds in play: the one with a followed golfer, else the first
+  boards[0] = pick_board(GolfState::IN, true, now - 600, now + day);
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
+  boards[1] = pick_board(GolfState::IN, true, now - 600, now + day, true);
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // A fresh final beats scores in progress gone old
+  boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day, true);
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - day);
+  p = golf_page_pick(boards, failed, pga | lpga, true, now);
+  CHECK(p.show == GolfPageShow::BOARD);
+  CHECK_EQ(p.slot, 0);
+}
+
 // The recorded RSM document, round 4 done: parsed by the golf read, drawn
 // by the page with no extra data (what the read gives today).
 static void test_recorded() {
@@ -763,6 +864,7 @@ int main(int argc, char **argv) {
   test_movers();
   test_golfer();
   test_message();
+  test_page_pick();
   test_recorded();
   test_read_extras();
   printf("golf page: %d checks, %d failures\n", checks, failures);

@@ -1352,12 +1352,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfPageState ps;
     PrefsGolfPage prefs{};
     bool on{false};  // the page is up on a lit screen
+    bool state_due{false};  // the scene changed: the state is rebuilt from loop(), not the draw
     uint32_t tick_ms{0};
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up
   uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
-  int golf_page_slot_() const;        // the tour the page draws, -1 for none read yet
+  ::espn::GolfPagePick golf_page_pick_() const;  // the board or message the page puts up
   // Playlists (playlists.h): a name and a mask over the favorites each. Its
   // size is fixed for the same reason as Prefs7's.
   struct Prefs9 {

@@ -60,34 +60,18 @@ uint8_t GamedayComponent::golf_page_slots_() const {
   return s != 0 ? s : (uint8_t) (1u << ::espn::golf_slot(League::PGA));
 }
 
-// The tour drawn: of those read, a round being played first, then an event
-// in progress, then one over; a tour with a followed golfer on its board
-// before one without; then the tours' order.
-int GamedayComponent::golf_page_slot_() const {
-  if (this->golf_ == nullptr || this->time_ == nullptr)
-    return -1;
-  const int64_t epoch = (int64_t) this->time_->now().timestamp;
-  const uint8_t slots = this->golf_page_slots_();
-  int best = -1, best_rank = -1;
-  for (int s = 0; s < ::espn::kGolfSlots; s++) {
-    if (!(slots & (1u << s)) || this->golf_->read_ms[s] == 0)
-      continue;
-    const ::espn::GolfBoard &b = this->golf_->board[s];
-    int rank = 0;
-    if (::espn::golf_fresh(b, epoch))
-      rank = b.state == ::espn::GolfState::POST ? 2 : b.round_live ? 4 : 3;
-    rank *= 2;
-    for (const auto &r : b.rows)
-      if (r.favorite) {
-        rank++;
-        break;
-      }
-    if (rank > best_rank) {
-      best = s;
-      best_rank = rank;
-    }
-  }
-  return best;
+// The board or message the page puts up (golf_page_pick, golf_page.h): by
+// the boards themselves, so a read made due again (a favorite changed, the
+// page back up) leaves the board up until the new one lands.
+::espn::GolfPagePick GamedayComponent::golf_page_pick_() const {
+  if (this->golf_ == nullptr)
+    return ::espn::GolfPagePick{};
+  bool failed[::espn::kGolfSlots];
+  for (int s = 0; s < ::espn::kGolfSlots; s++)
+    failed[s] = this->golf_->fail_ms[s] != 0;
+  const bool clock = this->clock_set_() && this->time_ != nullptr;
+  const int64_t epoch = clock ? (int64_t) this->time_->now().timestamp : 0;
+  return ::espn::golf_page_pick(this->golf_->board, failed, this->golf_page_slots_(), clock, epoch);
 }
 
 // Whether the golf page is up on a lit screen (only then are its tours
@@ -97,6 +81,10 @@ void GamedayComponent::golf_page_tick_() {
   if (now - this->golf_page_.tick_ms < 250)
     return;
   this->golf_page_.tick_ms = now;
+  if (this->golf_page_.state_due) {
+    this->golf_page_.state_due = false;
+    this->rebuild_state_(&this->last_fields_);
+  }
   bool on = false;
   const FxState *f = this->fx_state_;
   if (f != nullptr && f->page != nullptr) {
@@ -123,36 +111,32 @@ void GamedayComponent::golf_page_tick_() {
 ::espn::GolfScene GamedayComponent::golf_page_draw(::espn::GolfCanvas &c) {
   GolfPage &g = this->golf_page_;
   const ::espn::GolfScene was = g.ps.scene;
-  // Every frame ends here: a new scene goes into the state's golfpage.scene
+  // Every frame ends here: a new scene goes into the state's golfpage.scene,
+  // built by golf_page_tick_ (the state document is on the heap)
   auto drawn = [&](::espn::GolfScene now) {
     if (now != was) {
       ESP_LOGD(TAG, "Golf page: %s", now == ::espn::GolfScene::COUNT ? "message" : ::espn::golf_scene_key(now));
-      this->rebuild_state_(&this->last_fields_);
+      g.state_due = true;
     }
     return now;
   };
   ::espn::GolfPageIn in;
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
-  const int s = this->golf_page_slot_();
+  const ::espn::GolfPagePick pick = this->golf_page_pick_();
   char title[48] = "", sub[32] = "";
   uint32_t follow[FAV_MAX];
-  if (s < 0) {
+  using Show = ::espn::GolfPageShow;
+  if (pick.show != Show::BOARD) {
     in.msg_title = "GOLF";
-    const bool failed = this->golf_ != nullptr && this->golf_->fail_ms[::espn::golf_slot(League::PGA)] != 0;
-    in.msg_sub = !this->clock_set_() ? "Waiting for the clock"
-                 : failed            ? "No scores right now, trying again"
-                                     : "Loading the leaderboard";
-    return drawn(::espn::golf_draw(c, in, g.ps));
-  }
-  const ::espn::GolfBoard &b = this->golf_->board[s];
-  in.board = &b;
-  if (!::espn::golf_scored(b)) {
-    // Before the event: its name and when it starts, else that none is on
-    if (b.event[0] != '\0' && b.start_epoch != 0) {
-      ::espn::golf_upper(title, sizeof(title), b.event, 40);
+    if (pick.show == Show::STARTS) {
+      // An event to come: its name and when it starts
+      if (pick.name != nullptr) {
+        ::espn::golf_upper(title, sizeof(title), pick.name, 40);
+        in.msg_title = title;
+      }
       struct tm lt {};
-      const time_t at = (time_t) b.start_epoch;
+      const time_t at = (time_t) pick.start;
       localtime_r(&at, &lt);
       char raw[24];
       strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
@@ -164,14 +148,17 @@ void GamedayComponent::golf_page_tick_() {
         sub[o++] = ch;
       }
       sub[o] = '\0';
-      in.msg_title = title;
       in.msg_sub = sub;
     } else {
-      in.msg_title = "GOLF";
-      in.msg_sub = "No tournament this week";
+      in.msg_sub = pick.show == Show::NO_CLOCK   ? "Waiting for the clock"
+                   : pick.show == Show::RETRYING ? "No scores right now, trying again"
+                   : pick.show == Show::NONE     ? "No tournament this week"
+                                                 : "Loading the leaderboard";
     }
     return drawn(::espn::golf_draw(c, in, g.ps));
   }
+  const ::espn::GolfBoard &b = this->golf_->board[pick.slot];
+  in.board = &b;
   uint8_t n = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == b.league)
