@@ -104,6 +104,14 @@ struct GolfBoard {
   int64_t next_epoch{0};  // on a final kept between events: the next event's start
   int64_t read_epoch{0};  // the clock at the last good read
   uint16_t field{0};     // competitors in the document
+  uint32_t event_id{0};  // ESPN's id for the event, for its leaderboard read
+  // From the event's leaderboard, read once an event (the scoreboard
+  // document has no course): ESPN's id for the host course and how many
+  // courses the event is played on, two at the RSM Classic. course_event
+  // is the event they were read for, 0 until a read worked.
+  uint32_t course_event{0};
+  uint32_t course_id{0};
+  uint8_t courses{0};
   PsVector<GolfRow> rows;  // the top of the board, then followed golfers, in position order
 };
 
