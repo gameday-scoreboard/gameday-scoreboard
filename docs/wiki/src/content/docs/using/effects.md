@@ -83,7 +83,7 @@ Editing the one that's playing doesn't start it over. It carries on from the eff
 
 A playlist that was playing when the panel restarted, or lost power, carries on when it's back. The effect playlists themselves are kept, and a [settings backup](/using/backup/) saves them.
 
-A [WizMote remote](/using/remote/#a-button-that-plays-an-effect-playlist) button can start one too: set it to **Effect playlist:** and the playlist's name under **Showing**.
+A [WiZmote remote](/using/remote/#a-button-that-plays-an-effect-playlist) button can start one too: set it to **Effect playlist:** and the playlist's name under **Showing**.
 
 In [Home Assistant](/using/home-assistant/), the **Effect playlist** select lists **None** and your effect playlists by name. Picking one plays it, so an automation can start the party playlist at 7 PM. Home Assistant reads the names when it connects, so one you add or rename shows up there after the next reconnect.
 

@@ -30,7 +30,7 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 
 - The panel's **Nickname**. A backup loaded onto a second panel gives it the same nickname, so rename that one afterwards.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
-- Your favorites in their order, with the WizMote's buttons 1 to 4 on the same teams
+- Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
@@ -43,14 +43,14 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 - The panel layout, **Brightness** and **Ticker speed**
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
 
-The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, and the [weather card](/using/weather/)'s town and switch, and every switch in the **Between games** list. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
+The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town and switch, the tours you picked on the [Golf leaderboard](/using/golf/) card, and every switch in the **Between games** list. Golfers you follow come back by name. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
 
 Your [effect playlists](/using/effects/#effect-playlists) are in it too, each with its effects, their times and its Shuffle switch. Which one is playing isn't: a restore leaves the panel on the page it's showing. An effect the panel you restore onto doesn't have drops out of its playlist.
 
 ## What isn't
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
-- **The WizMote pairing.** Pair the remote again. See [WizMote remote](/using/remote/).
+- **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
 - **Your pictures**. Add them again from your own files. See [Pictures](/using/pictures/).
 
 ## When it won't restore
@@ -59,7 +59,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 **That file isn't a settings backup** means the file isn't one the panel saved.
 
-**That backup is too big for the panel to take** means the settings in it add up to more than the panel holds, about 12 KB. Only a panel with nearly every favorite, playlist and effect playlist slot full gets there.
+**That backup is too big for the panel to take** means the file is bigger than the panel takes, about 16 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
 
 **This backup is from newer firmware** means the file came from a panel on a release that saves backups differently. [Update the panel](/using/updates/), then restore it.
 

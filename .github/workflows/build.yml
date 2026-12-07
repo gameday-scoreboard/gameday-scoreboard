@@ -16,7 +16,7 @@ permissions:
 # may pin an ESPHome beta; main and release tags need a final release, which
 # Branch rules checks.
 env:
-  ESPHOME_VERSION: "2026.11.1"
+  ESPHOME_VERSION: "2026.11.2"
 
 # A newer push to the same ref cancels the older run. That stays on for dev
 # too: a merge that lands within a few minutes of the last one leaves the
@@ -339,6 +339,15 @@ jobs:
           mkdir -p out
           cp -r "${{ steps.esphome.outputs.name }}" out/${{ matrix.variant }}
           ls -R out
+      # A build whose rodata ends a few bytes short of a 64 KiB page faults in
+      # ESP-IDF's startup, before any of our code runs, and an updated panel
+      # rolls back. Which build lands there is down to layout alone, so this
+      # reads the ELF and fails one that would (scripts/psram_gap_check.py).
+      - name: The build's PSRAM layout boots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/psram_gap_check.py "out/$VARIANT/gameday-esp32s3.elf"
       # An ESPHome pin bump can put ESPHome's own page at / with a green build.
       # This reads the page out of the image and fails when it isn't ours.
       - name: The panel's address opens our device page
@@ -681,15 +690,26 @@ jobs:
           python3 scripts/beta_version.py --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/promote.py --selftest
+          python3 scripts/not_tested_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
+          python3 scripts/build_home_teams.py --selftest
+          python3 scripts/osm_golf_course.py --selftest
+      - name: Golf hole shapes header matches its data
+        run: python3 scripts/build_golf_holes.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
         run: python3 scripts/saved_size_lint.py .
+      # The table setup offers home teams from: every team in it is in teams.h,
+      # every pro team is in a metro, every college has a state, the lookup
+      # cases pass, and the committed file is what the script builds.
+      - name: Home teams table matches teams.h
+        run: python3 scripts/build_home_teams.py --check
       - name: Site pages have their search and sharing tags
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table

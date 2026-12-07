@@ -22,6 +22,9 @@
 #include "espn_parse_impl.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "golf_course.h"
+#include "golf_scores.h"
+#include "golf_status.h"
 #include "racing.h"
 #include "weather.h"
 
@@ -224,6 +227,17 @@ int main() {
       return parse_rankings(json, p);
     });
   }
+  {
+    // A golf tour's whole leaderboard document (golf.h): the PGA Tour's, the
+    // biggest of the three, at its full 592 KB (The RSM Classic's 147-man
+    // field on 2026-11-21), with two followed golfers pinned.
+    std::string json = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+    measure("poll_golf", [&] {
+      GolfBoard b;
+      const uint32_t favs[] = {5077389, 4426182};
+      return parse_golf(json, League::PGA, favs, 2, b);
+    });
+  }
   // The weather card's reads from Open-Meteo (weather.h): the town's lookup,
   // once per town, and the forecast every half hour (with the Weather
   // page's next hours and suns in it).
@@ -297,11 +311,45 @@ int main() {
       return parse_f1_stat(json, x);
     });
   }
+  // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM
+  // Classic cut to five golfers. The course read keeps both courses; the
+  // status read holds one golfer at a time, so the whole 147-golfer
+  // document (275 KB) peaks at the same figure as this cut.
+  {
+    std::string json = slurp("fixtures/golf_lb_rsm.json");
+    measure("golf_course", [&] {
+      golf::GolfTournament t;
+      return golf::parse_golf_tournament(json.data(), json.size(), t) && t.n_courses == 2;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/golf_lb_rsm.json");
+    measure("golf_status", [&] {
+      golf::GolfStatus s;
+      return golf::parse_golf_status(json.data(), json.size(), "11098", s);  // the last golfer
+    });
+  }
   {
     std::string json = slurp("fixtures/schedule_nfl_dal.json");
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
       return parse_upcoming(json, 6, 4, up);
+    });
+  }
+  {
+    // One golfer's hole scores (golf_scores.h), as the golf read takes them
+    // from a scoreboard: that golfer alone through the filter. The fixture
+    // is the biggest golfer of the 2026 RSM Classic's final (7,705 B as sent;
+    // 147 golfers, 803,831 B in all).
+    std::string json = slurp("fixtures/golf_competitor_rsm_raw.json");
+    measure("golf_competitor", [&] {
+      JsonDocument filter(espn::detail::json_allocator());
+      golf::fill_golf_competitor_filter(filter.to<JsonObject>());
+      JsonDocument doc(espn::detail::json_allocator());
+      if (deserializeJson(doc, json, DeserializationOption::Filter(filter)))
+        return false;
+      golf::GolfCompetitor g;
+      return golf::parse_golf_competitor(doc.as<JsonObjectConst>(), g) && g.thru == 18;
     });
   }
   {

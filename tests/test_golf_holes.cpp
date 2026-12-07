@@ -102,20 +102,94 @@ static void test_augusta() {
 
 // The other courses: 18 holes each, and one hole's par read by hand from its
 // JSON in scripts/data/golf/.
-static void check_course(const char *key, int hole, int par) {
+static void check_course(const char *key, int hole, int par, uint32_t espn_id) {
   const PackedCourse *c = find_course(key);
   CHECK(c != nullptr, "%s is packed", key);
   if (!c) return;
   CHECK(c->hole_count == 18, "%s has %d holes", key, c->hole_count);
-  const PackedHole *h = find_hole(*c, hole);
-  CHECK(h != nullptr && h->par == par, "%s hole %d par %d, want %d", key, hole, h ? h->par : -1, par);
+  if (hole != 0) {  // 0: no par known from outside OpenStreetMap yet
+    const PackedHole *h = find_hole(*c, hole);
+    CHECK(h != nullptr && h->par == par, "%s hole %d par %d, want %d", key, hole, h ? h->par : -1, par);
+  }
+  // ESPN's course id, read from the courses list of that event's leaderboard.
+  CHECK(c->espn_course_id == espn_id, "%s ESPN id %u, want %u", key, (unsigned) c->espn_course_id,
+        (unsigned) espn_id);
+  CHECK(find_course_by_espn_id(espn_id) == c, "%s found by ESPN id %u", key, (unsigned) espn_id);
+}
+
+// Holes OpenStreetMap maps with no green near the end of the center line, or
+// no tee near its start; the packer warns about each. Everything else must
+// have exactly one of each.
+struct KnownGap {
+  const char *key;
+  int hole;
+  ShapeKind kind;
+};
+static const KnownGap kKnownGaps[] = {
+    {"harbour_town", 3, ShapeKind::TEE},
+    {"shinnecock_hills", 13, ShapeKind::TEE},
+};
+
+static int known_gap(const char *key, int hole, ShapeKind kind) {
+  for (const KnownGap &g : kKnownGaps) {
+    const char *a = g.key;
+    const char *b = key;
+    while (*a && *a == *b) a++, b++;
+    if (*a == 0 && *b == 0 && g.hole == hole && g.kind == kind) return 1;
+  }
+  return 0;
+}
+
+static void test_every_course() {
+  size_t gaps_seen = 0;
+  for (size_t i = 0; i < kCourseCount; i++) {
+    const PackedCourse &c = kCourses[i];
+    CHECK(c.hole_count == 18, "%s has %d holes", c.key, c.hole_count);
+    CHECK(c.aspect_milli >= 500 && c.aspect_milli <= 4000, "%s aspect %u", c.key, c.aspect_milli);
+    for (int k = 0; k < c.hole_count; k++) {
+      const PackedHole &h = c.holes[k];
+      CHECK(h.number == k + 1, "%s hole %d is in place %d", c.key, h.number, k + 1);
+      CHECK(h.line_count >= 2 && h.line_count <= 8, "%s hole %d line has %d points", c.key, h.number,
+            h.line_count);
+      int greens = 0, tees = 0;
+      for (int r = 0; r < h.ref_count; r++) {
+        ShapeKind kind = c.shapes[c.refs[h.ref_first + r]].kind;
+        greens += kind == ShapeKind::GREEN;
+        tees += kind == ShapeKind::TEE;
+      }
+      int gap_g = known_gap(c.key, h.number, ShapeKind::GREEN);
+      int gap_t = known_gap(c.key, h.number, ShapeKind::TEE);
+      gaps_seen += gap_g + gap_t;
+      CHECK(greens == 1 - gap_g, "%s hole %d has %d greens", c.key, h.number, greens);
+      CHECK(tees == 1 - gap_t, "%s hole %d has %d tees", c.key, h.number, tees);
+    }
+  }
+  // A gap listed above that has since been mapped should come off the list.
+  CHECK(gaps_seen == sizeof(kKnownGaps) / sizeof(kKnownGaps[0]), "%zu known gaps seen", gaps_seen);
+  CHECK(find_course_by_espn_id(0) == nullptr, "id 0 is no course");
+  CHECK(find_course_by_espn_id(4294967295u) == nullptr, "an unknown id is no course");
 }
 
 static void test_other_courses() {
-  check_course("tpc_sawgrass", 17, 3);  // the island green
-  check_course("shinnecock_hills", 7, 3);  // Redan
-  check_course("royal_birkdale", 12, 3);
-  check_course("aronimink", 17, 3);
+  check_course("augusta", 12, 3, 21);
+  check_course("tpc_sawgrass", 17, 3, 19);  // the island green
+  check_course("shinnecock_hills", 7, 3, 91);  // Redan
+  check_course("royal_birkdale", 12, 3, 225);
+  check_course("aronimink", 17, 3, 10591);
+  check_course("pebble_beach", 7, 3, 10);  // the short 7th by the ocean
+  check_course("riviera", 6, 3, 4);  // the bunker in the middle of the green
+  check_course("quail_hollow", 17, 3, 83);  // the Green Mile's par 3
+  check_course("torrey_pines_south", 3, 3, 13);  // downhill toward the ocean
+  check_course("bay_hill", 17, 3, 18);  // over the water
+  check_course("harbour_town", 14, 3, 22);  // over the water
+  check_course("muirfield_village", 16, 3, 29);
+  check_course("st_andrews_old", 11, 3, 37);  // the High hole (In)
+  check_course("pga_frisco_east", 0, 0, 11362);
+  check_course("tpc_southwind", 11, 3, 32);  // the island green
+  check_course("east_lake", 18, 5, 57);  // the par 5 finish
+  check_course("tpc_river_highlands", 16, 3, 33);  // over the water
+  check_course("doral_blue_monster", 4, 3, 16);
+  check_course("liberty_national", 14, 3, 372);  // toward the Manhattan skyline
 }
 
 static bool ellipse_inside(const GenEllipse &e) {
@@ -206,6 +280,7 @@ static void test_generator() {
 int main() {
   test_augusta();
   test_other_courses();
+  test_every_course();
   test_generator();
   std::printf("golf holes: %ld checks, %ld failures\n", checks, failures);
   return failures ? 1 : 0;
