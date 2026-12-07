@@ -128,6 +128,7 @@
   "leaders": true,
   "field": true,
   "winbar": true,
+  "records": "breaks",
   "spark": true,
   "opp": true,
   "celebrate": 2,

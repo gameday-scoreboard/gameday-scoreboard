@@ -71,6 +71,7 @@ struct Settings {
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
   int celebrate{2};  // celebrate.h CelebLevel
+  int records{0};    // records.h RecordsLive, At breaks
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
   bool field{true}, winbar{true}, spark{true}, bigplays{true};
@@ -318,6 +319,8 @@ void load(Settings &s, JsonObjectConst o) {
   s.wake.lead = (uint8_t) lead;
   if (o["after"].is<const char *>())
     s.wake.after = (uint8_t) after_parse(o["after"].as<const char *>());
+  if (o["records"].is<const char *>())
+    s.records = records_live_parse(o["records"].as<const char *>());
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
@@ -558,6 +561,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE: s.wake.on = op.on ? 1 : 0; break;
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
+    case SetKind::RECORDS: s.records = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::PANELS:
@@ -683,6 +687,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaders"] = s.leaders;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
+  doc["records"] = records_live_word((RecordsLive) s.records);
   doc["spark"] = s.spark;
   doc["bigplays"] = s.bigplays;
   doc["bootaddr"] = s.bootaddr;
@@ -951,6 +956,13 @@ void test_parse_set() {
   SCHECK(parse_set("after", "scoreboard", op, kFavMax) && op.value == (int) After::SCOREBOARD, "after scoreboard");
   SCHECK(parse_set("after", "effects", op, kFavMax) && op.value == (int) After::EFFECTS, "after effects");
   SCHECK(!parse_set("after", "fx", op, kFavMax), "after takes the word effects, not fx");
+  SCHECK(parse_set("records", "never", op, kFavMax) && op.kind == SetKind::RECORDS &&
+             op.value == (int) RecordsLive::NEVER,
+         "records never");
+  SCHECK(parse_set("records", "always", op, kFavMax) && op.value == (int) RecordsLive::ALWAYS, "records always");
+  SCHECK(parse_set("records", "breaks", op, kFavMax) && op.value == (int) RecordsLive::BREAKS, "records breaks");
+  SCHECK(!parse_set("records", "1", op, kFavMax), "records takes a word, not a number");
+  SCHECK(!parse_set("records", "", op, kFavMax), "records refuses an empty value");
 
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
@@ -982,6 +994,7 @@ void test_parse_set() {
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
+                 parse_set(key, "breaks", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
