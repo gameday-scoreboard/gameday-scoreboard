@@ -229,10 +229,13 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     return p;
   }
   const GolfBoard &b = boards[p.slot];
+  const bool over = b.end_epoch != 0 && now - b.end_epoch > kGolfStaleSecs;
   if (golf_fresh(b, now)) {
     p.show = GolfPageShow::BOARD;
-  } else if (golf_scored(b) && b.state != GolfState::POST) {
+  } else if (golf_scored(b) && b.state != GolfState::POST && !over) {
     p.show = GolfPageShow::RETRYING;  // scores over an hour old
+  } else if (golf_scored(b) && b.state != GolfState::POST) {
+    p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
   } else if (golf_scored(b)) {
     // A final kept past its four days: the next event, when ESPN named one
     p.show = b.next_epoch > now - kGolfStaleSecs && b.next_epoch != 0 ? GolfPageShow::STARTS : GolfPageShow::NONE;

@@ -660,6 +660,15 @@ static void test_page_pick() {
   p = golf_page_pick(boards, failed, pga, true, now);
   CHECK(p.show == GolfPageShow::RETRYING);
   CHECK_EQ(p.slot, 0);
+  // Read just now, but its last day was 13 days ago and ESPN still says
+  // round 4 (the RSM Classic's 11/23 document read on 12/6): none this week
+  boards[0].read_epoch = now - 600;
+  boards[0].end_epoch = now - 13 * day;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::NONE);
+  // 3 days past its last day, the last read 2 hours ago: still trying again
+  boards[0].end_epoch = now - 3 * day;
+  boards[0].read_epoch = now - 2 * 3600;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::RETRYING);
 
   // A final 2 days old: the board
   boards[0] = pick_board(GolfState::POST, false, now - 3600, now - 2 * day);
