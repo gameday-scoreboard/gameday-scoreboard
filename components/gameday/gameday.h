@@ -2062,6 +2062,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // is the panel's own restart: no lighting a dark panel, no ending effects
   // between games.
   void restart_board_(bool keep_cards = true, bool owner_pick = true);
+  // Live games starting over: favorite #1's card the panel already read goes
+  // up while the scan runs (live_scan.h, kept_card_now). True when it did.
+  bool show_kept_card_();
+  // Leaving Live games: the favorite #1 card it showed goes to that
+  // favorite, so Favorite teams has it up at once instead of reading it again.
+  void keep_fallback_card_();
   // A settings change: the board's reads go first, and the job in flight
   // stops if the change makes it useless (settings_change.h).
   void board_changed_(bool board_cleared);
@@ -2388,6 +2394,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A live mode with nothing live: the board shows favorite #1's card and
   // keeps scanning. The mode the owner picked does not change.
   bool live_fallback_{false};
+  // That card went up from the panel's last read before a scan had answered
+  // (show_kept_card_). Main loop only.
+  bool live_kept_{false};
   // Favorites take over: on, with favorites to look for, in a live mode.
   // A sport playlist has it on for its own teams, whatever the switch says.
   bool take_over_() const {
