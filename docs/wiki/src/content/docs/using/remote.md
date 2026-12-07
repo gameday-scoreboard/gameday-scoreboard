@@ -15,7 +15,7 @@ You don't need one. Without a remote, **Remote** on the device page's Device tab
 
 ## Get one
 
-Look for the WiZ remote (Amazon lists it as the WiZ Remote Light Switch). It runs on a coin cell and needs no WiZ bulbs or WiZ app to work with the panel.
+Look for the WiZ remote (Amazon lists it as the WiZ Remote Light Switch). It runs on two AAA alkaline batteries (WiZ says not to use zinc-carbon ones) and needs no WiZ bulbs or WiZ app to work with the panel.
 
 [WiZmote on Amazon](https://link.amazon/B041Y2Gdy)
 

@@ -5502,7 +5502,10 @@ const homeColleges = (state) => {
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
-        const paired = /^Paired/.test(e.value || "");
+        // While the panel listens the status says Listening whether or not a
+        // remote is paired, so paired keeps its last value until it ends.
+        const listening = /^Listening/.test(e.value || "");
+        const paired = listening ? remotePaired : /^Paired/.test(e.value || "");
         remoteKnown = true;
         if (paired !== remotePaired) {
           remotePaired = paired;

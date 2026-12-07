@@ -2530,7 +2530,11 @@ test("Add a remote: a press before the tap does nothing, a window with no press 
   await expect(page.locator("#remoteAdd")).toBeVisible();
   // A remote pressed while the panel isn't listening pairs nothing.
   expect((await (await wizPress(request, "aa:bb:cc:dd:ee:02")).json()).paired).toBe("");
-  await sleep(700);
+  // A board update sent after the press reaches the page after anything the
+  // press sent, so once the page re-reads the state it has seen it all.
+  const reread = page.waitForRequest((r) => r.url().includes("/gameday/state"));
+  await push(request);
+  await reread;
   await expect(page.locator("#remoteAdd")).toBeVisible();
   await expect(page.locator("#remoteCard")).toBeHidden();
   await expect(page.locator("#remotePair")).toBeHidden();
@@ -2567,6 +2571,11 @@ test("a paired remote's card: Pair a different remote listens, and Unpair goes b
   await swap.click();
   await expect.poll(paths).toContain(LISTEN);
   await expect(swap).toHaveText("Stop listening");
+  // The paired remote's card stays up while the panel listens.
+  await expect(page.locator("#wizStatus")).toHaveText(/^Listening/);
+  await expect(page.locator("#remoteCard")).toBeVisible();
+  await expect(page.locator("#remoteAdd")).toBeHidden();
+  await expect(page.locator("#remoteSwapMsg")).toBeVisible();
   await expect(page.locator("#remoteSwapMsg")).toHaveText("Press any button on the new WiZmote. The panel listens for 30 seconds.");
   await wizTimeout(request);
   await expect(page.locator("#remoteSwapMsg")).toHaveText("No new remote heard. This one stays paired.");
