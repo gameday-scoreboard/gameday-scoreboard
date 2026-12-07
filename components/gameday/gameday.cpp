@@ -8339,7 +8339,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   }
   // The golf page (golf_page.h): the scenes picked, "board,golfer", and
   // golfpage, what the page is doing. on: it is up on a lit screen, so its
-  // tours are read. scene: the scene on screen, "board" or "golfer", ""
+  // tours are read. scene: the scene on screen, "board", "golfer" or "course", ""
   // for a message (no scores yet, the event not started).
   {
     char scenes[24];

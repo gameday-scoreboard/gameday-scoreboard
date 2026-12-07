@@ -156,6 +156,9 @@ void GamedayComponent::golf_page_frame_() {
   ::espn::GolfPageIn in;
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
+  if (g.map_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::COURSE)))
+    g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 64);
+  in.map_bg = g.map_bg;
   const ::espn::GolfPagePick pick = this->golf_page_pick_();
   char title[48] = "", sub[32] = "";
   uint32_t follow[FAV_MAX];
