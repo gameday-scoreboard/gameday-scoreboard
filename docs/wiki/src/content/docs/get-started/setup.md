@@ -119,7 +119,7 @@ To skip the address when the panel starts, turn off **Show how to connect when t
 
 ## Set up on the device page
 
-The first time you open the device page of a panel nobody has set up yet, setup opens over the page by itself. Its top line says what the panel shows right now, like **On your panel now: DAL 21, PHI 17, 3rd quarter**, or **No games on right now**. Then pick one of two ways through:
+The first time you open the device page of a panel nobody has set up yet, setup opens over the page by itself. That includes the page you pressed **Factory reset** on: it reloads by itself once the app has the panel back on your Wi-Fi. Its top line says what the panel shows right now, like **On your panel now: DAL 21, PHI 17, 3rd quarter**, or **No games on right now**. Then pick one of two ways through:
 
 - **Quick start**, about 1 minute: the panel's name, where home is and what the panel is for.
 - **Make it yours**, about 3 minutes: the panel's name, then a few questions about what you watch and what the panel does between games.

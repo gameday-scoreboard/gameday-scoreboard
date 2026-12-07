@@ -122,6 +122,8 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases everything: Wi-Fi, team, favorites and settings. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
+After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
+
 A [USB install](/get-started/install-firmware/) erases everything too.
 
 No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Release to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Release to cancel**, and let go.

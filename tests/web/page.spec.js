@@ -3553,7 +3553,7 @@ test("Reboot says it's restarting and reloads when the panel is back", async ({ 
   await expect(page.locator("#board")).not.toHaveClass(/dim/);
 });
 
-test("both resets say the panel restarts into setup and the page won't reconnect", async ({ page, request, baseURL }) => {
+test("both resets say the panel restarts into setup and the page stops reading it", async ({ page, request, baseURL }) => {
   await reset(request);
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
@@ -3561,9 +3561,10 @@ test("both resets say the panel restarts into setup and the page won't reconnect
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
   await page.locator("#resetActions button", { hasText: "Reset Wi-Fi" }).click();
   await expect(page.locator("#gone")).toHaveText(
-    "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept,"
+    "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept,"
     + " and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows."
-    + " To set it up again, use the Game Day app or join its \"Game Day 2f6a70\" Wi-Fi.");
+    + " To set it up again, use the Game Day app or join its \"Game Day 2f6a70\" Wi-Fi."
+    + " This page opens again by itself once the panel is back on this Wi-Fi.");
   await expect(page.locator("#board")).toHaveClass(/dim/);
   // The page goes to the Home tab, where that line is.
   await expect(page.locator("#pane-board")).toBeVisible();
@@ -3574,14 +3575,50 @@ test("both resets say the panel restarts into setup and the page won't reconnect
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
   await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
   await expect(page.locator("#gone")).toHaveText(
-    "The panel is restarting into setup with everything erased, so this page won't reconnect."
-    + " To set it up again, use the Game Day app or join its \"Game Day 2f6a70\" Wi-Fi.");
-  // The mock still answers, but the page has stopped asking it.
+    "The panel is restarting into setup with everything erased."
+    + " To set it up again, use the Game Day app or join its \"Game Day 2f6a70\" Wi-Fi."
+    + " This page opens again by itself once the panel is back on this Wi-Fi.");
+  // The mock still answers, but the page has stopped its stream and state reads.
   const asked = [];
   page.on("request", (r) => { if (r.url().startsWith(baseURL)) asked.push(r.url()); });
   await sleep(1500);
   expect(asked).toEqual([]);
   await expect(page.locator("#board")).toHaveClass(/dim/);
+});
+
+test("after a factory reset the page reloads once the panel is back, and setup opens", async ({ page, request }) => {
+  await reset(request);
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
+  await expect(page.locator("#gone")).toContainText("This page opens again by itself");
+  // The panel is in its setup hotspot, off this network.
+  await reset(request, {}, ["down"]);
+  await sleep(7000);
+  await expect(page.locator("#wiz")).toBeHidden();
+  // The app puts it back on this Wi-Fi, with everything erased.
+  const reloaded = page.waitForEvent("load", { timeout: 15000 });
+  await reset(request, { setup: false });
+  await reloaded;
+  await expect(page.locator("#wiz")).toBeVisible();
+  await expect(page.locator("#gone")).toBeHidden();
+});
+
+test("a panel still answering just after the reset doesn't reload the page", async ({ page, request }) => {
+  await reset(request);
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  let loads = 0;
+  page.on("load", () => loads++);
+  await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
+  // The mock never goes down: every probe answers, none after a failed one.
+  await sleep(12000);
+  expect(loads).toBe(0);
+  await expect(page.locator("#gone")).toContainText("This page opens again by itself");
 });
 
 test("a reset the panel never got doesn't claim it's resetting", async ({ page, request }) => {
