@@ -1,10 +1,7 @@
 ---
 title: "Safety and FCC information"
 description: "Safety notes, the FCC compliance statement and the responsible party for the Game Day Scoreboard, model GDS-1."
-draft: true
 ---
-
-<!-- Before this page goes live: fill in the responsible party and remove `draft: true`. -->
 
 This page is for the Game Day Scoreboard sold at [gameday-scoreboard.com](https://gameday-scoreboard.com), model GDS-1. A panel you built yourself on another board isn't covered by it.
 
@@ -43,6 +40,6 @@ The panel shows the name, model GDS-1, "Contains FCC ID: 2AC7Z-ESPS3WROOM1" and 
 
 ## Responsible party
 
-[Business name]<br>
-PO Box [number], [city], TX [ZIP]<br>
+Game Day Scoreboard LLC<br>
+[Mailing address]<br>
 [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com)
