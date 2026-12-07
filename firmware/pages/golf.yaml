@@ -38,7 +38,8 @@ esphome:
               }
               if (golf != id(gd_golfp_pinned)) {
                 id(gd_golfp_pinned) = golf;
-                id(gd_golfp_pin_sync).execute();
+                // Into flash 1.1 s later, as the F1 page saves its pin
+                id(gameday_ctl).sync_after(1100);
                 ESP_LOGI("golf", golf ? "Golf picked under Showing"
                                       : "Golf no longer picked under Showing");
               }
@@ -49,29 +50,9 @@ esphome:
               id(page_manager).show_page("gd_golfp_page");
             }
 
-script:
-  # Into flash at once, as gd_f1_pin_sync does for F1.
-  - id: gd_golfp_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
-  - id: gd_golfp_draw
-    mode: single
-    then:
-      - lambda: |-
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
-          lv_obj_t *cv = id(gd_golfp_canvas);
-          lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
-          if (buf == nullptr || buf->data == nullptr)
-            return;
-          ::espn::GolfCanvas c;
-          c.px = (uint16_t *) buf->data;
-          c.stride = (int) (buf->header.stride / 2);
-          c.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
-          c.h = 64;
-          id(gameday_ctl).golf_page_draw(c);
-          lv_obj_invalidate(cv);
+# No scripts: the frame and the flash write are calls into the component
+# (golf_page_frame, sync_after), which keeps the page's objects out of
+# internal RAM.
 
 interval:
   # Ten frames a second while the page is up: the balls roll, the lines
@@ -82,7 +63,7 @@ interval:
           // current_option() is empty, with a null c_str(), before the first page
           const auto cur = id(page_manager).current_option();
           if (!cur.empty() && strcmp(cur.c_str(), "Golf") == 0)
-            id(gd_golfp_draw).execute();
+            id(gameday_ctl).golf_page_frame(id(gd_golfp_canvas));
 
 lvgl:
   pages:
@@ -91,7 +72,7 @@ lvgl:
       scrollbar_mode: "OFF"
       on_load:
         then:
-          - script.execute: gd_golfp_draw
+          - lambda: 'id(gameday_ctl).golf_page_frame(id(gd_golfp_canvas));'
       widgets:
         # The pixels: two panels wide, a single panel uses its left half
         - canvas:

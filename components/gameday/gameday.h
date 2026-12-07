@@ -537,6 +537,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
   }
+  // The same ms from now, once however often it is called before then (a
+  // restart-mode script's delay, without the script's objects in RAM).
+  void sync_after(uint32_t ms) {
+    this->set_timeout("prefs_sync_after", ms, [this]() { this->sync_prefs_(); });
+  }
   // Heat and power marks (guard.h). guard_brightness() is what the display
   // gets for the owner's Brightness, after the night schedule (night.h)
   // unless night is false (the QC screen): the setting itself, or half of it
@@ -602,6 +607,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the golf page draws now (golf_page.h), into its canvas: the scene
   // Director has up, or a message. Main loop only.
   ::espn::GolfScene golf_page_draw(::espn::GolfCanvas &c);
+  // One frame into the page's LVGL canvas (firmware/pages/golf.yaml), at the
+  // display's width: a single panel draws the left half.
+  void golf_page_frame(lv_obj_t *canvas);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes

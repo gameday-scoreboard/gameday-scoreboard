@@ -108,6 +108,20 @@ void GamedayComponent::golf_page_tick_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
+void GamedayComponent::golf_page_frame(lv_obj_t *cv) {
+  lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
+  if (buf == nullptr || buf->data == nullptr)
+    return;
+  const int32_t w = lv_display_get_horizontal_resolution(lv_display_get_default());
+  ::espn::GolfCanvas c;
+  c.px = (uint16_t *) buf->data;
+  c.stride = (int) (buf->header.stride / 2);
+  c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
+  c.h = 64;
+  this->golf_page_draw(c);
+  lv_obj_invalidate(cv);
+}
+
 ::espn::GolfScene GamedayComponent::golf_page_draw(::espn::GolfCanvas &c) {
   GolfPage &g = this->golf_page_;
   const ::espn::GolfScene was = g.ps.scene;
