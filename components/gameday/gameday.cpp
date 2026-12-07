@@ -10505,9 +10505,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   bool walk = this->walk_open();
   for (const auto &op : ops)
     walk = walk || op.kind == ::espn::SetKind::WALK;
-  std::vector<::espn::TeamRef> before;
+  FavRefs before{};
   if (walk)
-    before = this->fav_refs_all_();
+    before = this->fav_refs_fixed_();
   // A playlist or sport row picked here goes up on the board by name, in the
   // playlist's color and icon, as a remote button's does.
   this->apply_ops_(ops, !lists);
@@ -10523,8 +10523,14 @@ static const ::espn::Team *walk_team(uint8_t league, uint32_t id) {
   return nullptr;
 }
 
-void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops,
-                                 const std::vector<::espn::TeamRef> &before) {
+GamedayComponent::FavRefs GamedayComponent::fav_refs_fixed_() const {
+  FavRefs out{};
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    out[i] = {this->fav_league_(i), this->fav_id_(i)};
+  return out;
+}
+
+void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before) {
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request, -1 for none
@@ -10581,7 +10587,7 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops,
     this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
 }
 
-void GamedayComponent::walk_row_build_(const std::vector<::espn::TeamRef> *before) {
+void GamedayComponent::walk_row_build_(const FavRefs *before) {
   WalkScreen &r = this->walk_;
   r.n = 0;
   r.changed = nullptr;
@@ -10610,7 +10616,7 @@ void GamedayComponent::walk_row_build_(const std::vector<::espn::TeamRef> *befor
   if (before == nullptr || r.changed != nullptr)
     return;
   // Nothing new: a team taken off, if one was.
-  const auto now = this->fav_refs_all_();
+  const FavRefs now = this->fav_refs_fixed_();
   for (const auto &b : *before) {
     if (b.id == 0 || std::find(now.begin(), now.end(), b) != now.end())
       continue;

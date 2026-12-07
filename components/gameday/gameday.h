@@ -908,10 +908,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     std::array<lv_obj_t *, FAV_MAX> imgs{};
   };
   WalkScreen &walk_{psram_object<WalkScreen>()};
+  // The favorites as fav_refs_all_() gives them, on the stack: the set
+  // request path keeps them without a heap allocation.
+  using FavRefs = std::array<::espn::TeamRef, FAV_MAX>;
+  FavRefs fav_refs_fixed_() const;
   // walk=1 or walk=0, the rest of the request, and the favorites before it.
-  void walk_set_(const std::vector<::espn::SetOp> &ops, const std::vector<::espn::TeamRef> &before);
+  void walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before);
   // The row from the favorites; with before, the team the change added or took off.
-  void walk_row_build_(const std::vector<::espn::TeamRef> *before);
+  void walk_row_build_(const FavRefs *before);
   void walk_loop_();
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
