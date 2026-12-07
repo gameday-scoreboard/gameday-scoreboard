@@ -519,13 +519,13 @@ const homeColleges = (state) => {
         <summary><h2>Setup</h2><span class="fsum">Time zone, startup, backup</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
           <p class="hint">Things you set once.</p>
-          <div class="ctl"><label>Setup walkthrough<small>Home teams, what the panel is for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>
+          <div class="ctl"><label>Setup walkthrough<small>The panel's name, home teams, what it's for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>
           <div class="sub">Time</div>
           <div class="tzline" id="tzline">Timezone not known yet</div>
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows a QR code and this page's address at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Shows this page's address for a few seconds at startup.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -3151,8 +3151,28 @@ const homeColleges = (state) => {
     nickSeen = nick;
     input.value = nick;
   };
+  // The panel keeps kNickMax bytes (message.h) and cuts a longer name at a
+  // letter's edge; the boxes cut it the same way as it's typed, so what
+  // shows is what's saved. Setup's name box uses the same rules.
+  const NICK_MAX = 32;
+  const nickFit = (s) => {
+    const enc = new TextEncoder();
+    if (enc.encode(s).length <= NICK_MAX) return s;
+    let out = "";
+    for (const ch of s) {
+      if (enc.encode(out + ch).length > NICK_MAX) break;
+      out += ch;
+    }
+    return out;
+  };
+  const nickClean = (s) => nickFit(s.trim()).trim();
+  const nickBox = (input) => {
+    const v = input.value;
+    if (nickFit(v) !== v) input.value = nickFit(v);
+  };
+  $("#nick").oninput = () => nickBox($("#nick"));
   $("#nick").onchange = () => {
-    const nick = $("#nick").value.trim();
+    const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     nickSeen = null;
     setGD({ nick });
@@ -4731,7 +4751,7 @@ const homeColleges = (state) => {
   // Device tab after that. Every choice goes to the panel as it is made,
   // through the same set keys the tabs use; Skip changes nothing and moves on.
   // The iPhone and Android apps show the same screens, wording and order.
-  const WIZ_PATHS = { quick: ["H", "S", "P"], yours: ["Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
+  const WIZ_PATHS = { quick: ["N", "H", "S", "P"], yours: ["N", "Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
   const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
   // The four setups of What's this panel for, and of Between games under
   // another name. set: exactly the keys each sends.
@@ -4745,6 +4765,8 @@ const homeColleges = (state) => {
     { k: "clock", name: "Clock and scores", about: "A clock most of the time. Your teams' games take the panel while they're on.",
       between: "A clock", team: true, set: { mode: 4, cards: "clock:1,next:0" } },
   ];
+  // Where is this scoreboard: one tap names the panel, or type another.
+  const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
   const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl"];
   const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
@@ -5103,11 +5125,37 @@ const homeColleges = (state) => {
           b.onclick = () => wizGo(path, 0);
           paths.appendChild(b);
         };
-        card("quick", "Quick start", "About 1 minute", "Find your home teams, pick what the panel is for, and you're watching.");
+        card("quick", "Quick start", "About 1 minute", "Name the panel, find your home teams, pick what it's for, and you're watching.");
         card("yours", "Make it yours", "About 3 minutes", "A few questions about what you watch and what the panel does between games, so it's tuned to you from the start.");
         body.appendChild(paths);
         body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
       },
+    },
+    N: {
+      title: "Where is this scoreboard?",
+      build: (body) => {
+        body.appendChild(el("p", "hint", "Its name on this page and in the Game Day app, the same on every phone."));
+        const box = el("input");
+        Object.assign(box, { type: "text", id: "wizNick", className: "field", placeholder: "Basement", autocomplete: "off", value: S.nick || "" });
+        box.enterKeyHint = "next";
+        // A tap names the panel at once; a typed name goes with Next.
+        const seg = wizSeg("Pick one", NICK_PICKS.map((n) => [n, n]), S.nick || "", (v) => {
+          box.value = v;
+          wizNick();
+        });
+        box.oninput = () => {
+          nickBox(box);
+          const v = box.value.trim();
+          for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.v === v));
+        };
+        box.onkeydown = (ev) => { if (ev.key === "Enter") wizStepOn(true); };
+        const l = el("label", "fl", "Or type a name");
+        l.htmlFor = "wizNick";
+        const row = el("div", "wizrow");
+        row.appendChild(box);
+        body.append(seg, l, row);
+      },
+      next: () => wizNick(),
     },
     H: {
       title: "Where's home?",
@@ -5309,6 +5357,16 @@ const homeColleges = (state) => {
     draw();
     return box;
   };
+  // The box as the name, cleared too, unless it's the name already.
+  const wizNick = () => {
+    const input = $("#wizNick");
+    if (!input) return;
+    const nick = nickClean(input.value);
+    input.value = nick;
+    if (nick === (S.nick || "")) return;
+    nickSeen = null;
+    setGD({ nick });
+  };
   const wizTown = () => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
@@ -5369,7 +5427,7 @@ const homeColleges = (state) => {
   $("#wizNext").onclick = () => wizStepOn(true);
   $("#wizSkip").onclick = () => wizStepOn(false);
   $("#wizClose").onclick = wizClose;
-  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? 2 : 0));
+  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? WIZ_PATHS.quick.length - 1 : 0));
   $("#wizRun").onclick = wizOpen;
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();

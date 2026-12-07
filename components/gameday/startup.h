@@ -153,6 +153,11 @@ inline bool live_cache_load(const LiveCache &c, int64_t now_epoch, Schedule &out
 // it hides over whatever the board has.
 static const uint32_t BOOT_HOLD_CAP_MS = 10 * 1000;
 
+// How long the boot screen's joined moment (firmware/pages/boot.yaml,
+// boot_joined_show) holds after the panel joins a network it was just
+// given, before the invitation, the address or the board.
+static const uint32_t BOOT_JOINED_MS = 4 * 1000;
+
 // since_ms is millis() when the hold started; 0 means no hold is running.
 // Unsigned subtraction keeps the age right across the millis() wrap.
 inline bool boot_hold(bool board_ready, uint32_t since_ms, uint32_t now_ms) {
