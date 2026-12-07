@@ -751,6 +751,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
+#ifdef USE_CAPTIVE_PORTAL
+  // The hotspot page's Save (GET /wifisave while it is up), answered in the
+  // captive portal's place with a page that links to the panel
+  // (hotspot_save.cpp).
+  static bool is_hotspot_save_(AsyncWebServerRequest *request);
+  void handle_hotspot_save_(AsyncWebServerRequest *request);
+#endif
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);
   // The report's reply and its copy of the log, in PSRAM, allocated on the

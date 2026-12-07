@@ -393,4 +393,10 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
   return out;
 }
 
+// recap_merge and recap_absorb built in recap_store.cpp, for gameday.cpp:
+// its own copy of their sort failed the firmware link (see that file).
+void recap_merge_days(std::vector<RecapDay> &days, RecapDay fresh);
+void recap_absorb_days(std::vector<RecapDay> &days, const FinalList &finals, const PendingList &pending,
+                       int64_t now);
+
 }  // namespace espn
