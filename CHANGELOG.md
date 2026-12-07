@@ -67,6 +67,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🌤️ A town typed under **Weather** is found within a few seconds while a game is live, instead of waiting for the game to end
 - 🔁 Back on the **Scoreboard** from another page, the board comes up with the score current instead of showing the old score for up to a second first
 - ⚡ Switching to **Live games** puts your first favorite's card up at once while the panel checks what's on, instead of **Looking for a live game** for up to 4 seconds, and switching back to **Favorite teams** is quicker too
+- 📜 **FCC information** on the panel shows the FCC ID of the Wi-Fi module the scoreboard really has, 2AC7Z-ESPS3WROOM2
 
 ## v2026.11.7
 
