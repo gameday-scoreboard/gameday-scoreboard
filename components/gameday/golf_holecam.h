@@ -165,7 +165,7 @@ inline float cam_ease_out(float t) {
 // down, 180 left, 215 up and behind. The backswing turns the angle up, the
 // downswing and follow-through turn it down past 0 to over the shoulder.
 constexpr float kSwingAddress = 78;
-constexpr float kSwingTop = 215;
+constexpr float kCamSwingTop = 215;
 constexpr float kSwingFinish = -115;
 constexpr float kSwingImpact = 0.62f;  // of the way through the swing
 
@@ -177,8 +177,8 @@ inline float swing_angle(float t, bool putt) {
     return 72;
   }
   if (t < 0.12f) return kSwingAddress;
-  if (t < 0.5f) return kSwingAddress + (kSwingTop - kSwingAddress) * cam_ease((t - 0.12f) / 0.38f);
-  if (t < kSwingImpact) return kSwingTop + (kSwingAddress - kSwingTop) * ((t - 0.5f) / (kSwingImpact - 0.5f));
+  if (t < 0.5f) return kSwingAddress + (kCamSwingTop - kSwingAddress) * cam_ease((t - 0.12f) / 0.38f);
+  if (t < kSwingImpact) return kCamSwingTop + (kSwingAddress - kCamSwingTop) * ((t - 0.5f) / (kSwingImpact - 0.5f));
   if (t < 0.82f) return kSwingAddress + (kSwingFinish - kSwingAddress) * cam_ease_out((t - kSwingImpact) / (0.82f - kSwingImpact));
   return kSwingFinish;
 }
