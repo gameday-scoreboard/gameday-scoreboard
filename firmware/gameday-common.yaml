@@ -191,7 +191,7 @@ esphome:
     # page (Scoreboard).
     - priority: -200.0
       then:
-        # Every page change from here on gets the short transition
+        # Every page change from here on goes through the page change hold
         # (components/gameday/page_change.h).
         - lambda: |-
             auto &pc = gameday::PageChanger::get();
