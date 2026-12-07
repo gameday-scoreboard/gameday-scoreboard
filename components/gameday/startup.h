@@ -31,6 +31,46 @@ inline int clamp_rotate_minutes(int minutes) {
   return minutes;
 }
 
+// Under a minute, Switch every takes one of these steps, in seconds. They are
+// saved apart from the minutes (a byte of their own), so the minutes stay a
+// valid 1 and firmware from before reads a 1 minute switch.
+static const uint8_t kRotateSecondSteps[] = {5, 10, 15, 30, 45};
+
+inline bool rotate_seconds_valid(int seconds) {
+  for (uint8_t s : kRotateSecondSteps)
+    if (seconds == s)
+      return true;
+  return false;
+}
+
+// The switch in seconds from what is saved: the seconds when they are one of
+// the steps, else the minutes.
+inline int rotate_switch_s(int minutes, int seconds) {
+  if (rotate_seconds_valid(seconds))
+    return seconds;
+  return clamp_rotate_minutes(minutes) * 60;
+}
+
+// A requested switch in seconds onto the nearest step: 5 to 45 s under a
+// minute, then whole minutes from 1 to 30, the way minus and plus step.
+inline int snap_rotate_seconds(int seconds) {
+  if (seconds >= 60) {
+    int minutes = seconds / 60 + (seconds % 60 >= 30 ? 1 : 0);
+    return clamp_rotate_minutes(minutes) * 60;
+  }
+  int best = kRotateSecondSteps[0];
+  for (uint8_t s : kRotateSecondSteps) {
+    int d = seconds > s ? seconds - s : s - seconds;
+    int bd = seconds > best ? seconds - best : best - seconds;
+    if (d <= bd)
+      best = s;
+  }
+  // Between 45 s and a minute, a minute is the closer step.
+  if (seconds > 45 && 60 - seconds <= seconds - 45)
+    return 60;
+  return best;
+}
+
 // The team endpoint's answer for the fallback team (favorite #1), kept in
 // flash so a boot can go straight to the scoreboard instead of reading the
 // team endpoint (about 23 KB) first. Only what the scoreboard request needs.

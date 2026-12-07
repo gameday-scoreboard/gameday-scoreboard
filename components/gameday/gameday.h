@@ -245,7 +245,8 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/heap               free heap now: internal, least internal since boot, largest
 //                                    internal block, PSRAM (KiB);
 //                                    stack never touched since boot (bytes): loop, web server, fetch task
-//   POST /gameday/set?key=value...   team=nfl:6|none mode=0-4 rotate=2-30 fav1..fav4=nfl:6|none
+//   POST /gameday/set?key=value...   team=nfl:6|none mode=0-4 rotate=1-30 (min)
+//                                    rotsec=5-1800 (s, onto Switch every's steps) fav1..fav4=nfl:6|none
 //                                    tz=<name, IANA name or index> tzauto=0/1
 //                                    down/count/match/play/odds/leaders/opp=0/1 panels=1/2
 //                                    (down: football, count: baseball, match: soccer)
@@ -357,7 +358,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // "All favorites".
   void select_playlist(const std::string &option);
   void set_rotate_minutes(int minutes);
+  // Switch every in seconds: a step under a minute (startup.h) or whole minutes.
+  void set_rotate_seconds(int seconds);
   int rotate_minutes() const { return this->prefs2_.rotate_minutes; }
+  int rotate_s() const { return ::espn::rotate_switch_s(this->prefs2_.rotate_minutes, this->prefs_rot_.seconds); }
   // Favorite Teams mode timing (see favorites.h for the rules).
   void set_lockon_minutes(int minutes);
   void set_release_seconds(int seconds);
@@ -2069,6 +2073,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   Prefs prefs_{};
   ESPPreferenceObject pref2_;
   Prefs2 prefs2_{};
+  // Switch every under a minute (startup.h kRotateSecondSteps), in a blob of
+  // its own so Prefs2 keeps its size: seconds is 0 when the minutes in
+  // Prefs2 rule, and Prefs2 holds a 1 while it is set, so firmware without
+  // it switches every minute.
+  struct PrefsRot {
+    uint8_t seconds;
+    uint8_t spare[3];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsRot) == 4,
+                "PrefsRot is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject pref_rot_;
+  PrefsRot prefs_rot_{};
   select::Select *mode_select_{nullptr};
   select::Select *playlist_select_{nullptr};
   ESPPreferenceObject pref3_;

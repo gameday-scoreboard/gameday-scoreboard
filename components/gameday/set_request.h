@@ -34,7 +34,7 @@
 namespace espn {
 
 // In the order the firmware applies them, whatever order the request uses.
-constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "fav3",
+constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
                                     "favs",   "today",    "live",   "autoupd", "count",   "match",
@@ -508,6 +508,7 @@ inline std::string remote_text(const RemoteTarget &t) {
 enum class SetKind : uint8_t {
   MODE,      // value, read_mode's
   ROTATE,    // value, minutes
+  ROTSEC,    // value, seconds on Switch every's steps (startup.h snap_rotate_seconds)
   FAV_SLOT,  // slot (1-4), team (id 0 clears the slot)
   TZ,        // value, index into kTimezones
   TZ_AUTO,   // on
@@ -644,6 +645,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     if (!parse_whole_int(v, op.value))
       return false;
     op.value = clamp_rotate_minutes(op.value);
+    return true;
+  }
+  if (k == "rotsec") {
+    op.kind = SetKind::ROTSEC;
+    if (!parse_whole_int(v, op.value))
+      return false;
+    op.value = snap_rotate_seconds(op.value);
     return true;
   }
   if (k == "lockon") {

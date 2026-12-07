@@ -444,6 +444,9 @@ void GamedayComponent::setup() {
     this->prefs2_.rotate_minutes = ::espn::kRotateDefaultMinutes;
   }
   this->prefs2_.mode = (uint8_t) ::espn::read_mode(this->prefs2_.mode);
+  this->pref_rot_ = global_preferences->make_preference<PrefsRot>(fnv1_hash("gameday_rotsec_v1"));
+  if (!this->pref_rot_.load(&this->prefs_rot_) || !::espn::rotate_seconds_valid(this->prefs_rot_.seconds))
+    this->prefs_rot_ = PrefsRot{};  // none saved, or not a step: the minutes rule
   this->pref3_ = global_preferences->make_preference<Prefs3>(fnv1_hash("gameday_prefs3_v1"));
   if (!this->pref3_.load(&this->prefs3_))
     this->prefs3_ = Prefs3{};
@@ -1969,10 +1972,33 @@ void GamedayComponent::set_mode_(uint8_t m) {
 
 void GamedayComponent::set_rotate_minutes(int minutes) {
   minutes = ::espn::clamp_rotate_minutes(minutes);
-  if (minutes == this->prefs2_.rotate_minutes)
+  if (minutes == this->prefs2_.rotate_minutes && this->prefs_rot_.seconds == 0)
     return;
+  if (this->prefs_rot_.seconds != 0) {
+    this->prefs_rot_ = PrefsRot{};
+    this->pref_rot_.save(&this->prefs_rot_);
+  }
   this->prefs2_.rotate_minutes = (uint8_t) minutes;
   this->pref2_.save(&this->prefs2_);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::set_rotate_seconds(int seconds) {
+  seconds = ::espn::snap_rotate_seconds(seconds);
+  if (seconds >= 60) {
+    this->set_rotate_minutes(seconds / 60);
+    return;
+  }
+  if (seconds == this->prefs_rot_.seconds)
+    return;
+  this->prefs_rot_.seconds = (uint8_t) seconds;
+  this->pref_rot_.save(&this->prefs_rot_);
+  // Firmware without the seconds reads the minutes: the shortest it has.
+  if (this->prefs2_.rotate_minutes != ::espn::kRotateMinMinutes) {
+    this->prefs2_.rotate_minutes = ::espn::kRotateMinMinutes;
+    this->pref2_.save(&this->prefs2_);
+  }
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -2169,7 +2195,7 @@ void GamedayComponent::rebuild_favorites_(bool keep_cards) {
   r.lockon_s = (int64_t) this->prefs4_.lockon_minutes * 60;
   r.release_s = this->prefs4_.release_seconds;
   r.alternate = this->prefs4_.collide == 1;
-  r.rotate_s = (int64_t) this->prefs2_.rotate_minutes * 60;
+  r.rotate_s = this->rotate_s();
   r.dwell_s = ::espn::kCountdownTurnS;
   r.countdown_s = ::espn::kCountdownTurnS;
   ::espn::ListOpt opt = this->list_opt_(this->prefs9_.active);
@@ -4797,7 +4823,7 @@ void GamedayComponent::start_job_() {
         // keeps the one it follows until it is back (back_on_board_).
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
                       ::espn::rotate_due(now - this->live_started_ms_,
-                                         (uint32_t) this->prefs2_.rotate_minutes * MINUTE, held, on_fav,
+                                         (uint32_t) this->rotate_s() * 1000u, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
@@ -7844,7 +7870,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
   doc["mode"] = this->prefs2_.mode;
-  doc["rotate"] = this->prefs2_.rotate_minutes;
+  doc["rotate"] = this->prefs2_.rotate_minutes;  // 1 while Switch every is under a minute
+  doc["rotsec"] = this->rotate_s();             // Switch every in seconds, steps included
   doc["lockon"] = this->prefs4_.lockon_minutes;
   doc["release"] = this->prefs4_.release_seconds;
   doc["collide"] = this->prefs4_.collide;
@@ -10480,6 +10507,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::ROTATE:
         this->set_rotate_minutes(op.value);
+        break;
+      case ::espn::SetKind::ROTSEC:
+        this->set_rotate_seconds(op.value);
         break;
       case ::espn::SetKind::LOCKON:
         this->set_lockon_minutes(op.value);

@@ -10,7 +10,7 @@
     "status 400: no key in the request is one the firmware takes, so nothing changes."
   ],
   "base": {
-    "mode": 5, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
+    "mode": 5, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
     "favs": ["", "", "", ""], "lists": [], "list": 0, "sport": "", "today": false, "jump": false, "banner": true, "favtake": false, "live": [], "live_auto": true, "tz": 1, "tz_auto": true,
     "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
     "autoupd": false, "beta": false, "panels": 1, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "leaderboards": "golf:", "favnames": {},
@@ -34,6 +34,19 @@
     {"name": "rotate above 30 clamps down", "set": [["rotate", "31"]], "expect": {"rotate": 30}},
     {"name": "empty rotate is refused", "start": {"rotate": 10}, "set": [["rotate", ""]], "expect": {"rotate": 10}},
     {"name": "rotate that isn't a number is refused", "start": {"rotate": 10}, "set": [["rotate", "abc"]], "expect": {"rotate": 10}},
+    {"name": "rotate reads back in seconds too", "set": [["rotate", "15"]], "expect": {"rotate": 15, "rotsec": 900}},
+    {"name": "rotsec 5 is the shortest step, and rotate reads 1", "start": {"rotate": 10}, "set": [["rotsec", "5"]], "expect": {"rotate": 1, "rotsec": 5}},
+    {"name": "rotsec on each step under a minute", "set": [["rotsec", "45"]], "expect": {"rotate": 1, "rotsec": 45}},
+    {"name": "rotsec between steps goes to the nearest", "set": [["rotsec", "12"]], "expect": {"rotate": 1, "rotsec": 10}},
+    {"name": "rotsec 40 goes to 45, the nearest", "set": [["rotsec", "40"]], "expect": {"rotate": 1, "rotsec": 45}},
+    {"name": "rotsec below 5 clamps up", "set": [["rotsec", "0"]], "expect": {"rotate": 1, "rotsec": 5}},
+    {"name": "rotsec just under a minute is a minute", "start": {"rotsec": 5}, "set": [["rotsec", "55"]], "expect": {"rotate": 1, "rotsec": 60}},
+    {"name": "rotsec past a minute rounds to whole minutes", "set": [["rotsec", "90"]], "expect": {"rotate": 2, "rotsec": 120}},
+    {"name": "rotsec above 30 minutes clamps down", "set": [["rotsec", "3600"]], "expect": {"rotate": 30, "rotsec": 1800}},
+    {"name": "rotate after seconds goes back to minutes", "start": {"rotsec": 15}, "set": [["rotate", "1"]], "expect": {"rotate": 1, "rotsec": 60}},
+    {"name": "rotsec wins over rotate in one request", "set": [["rotsec", "10"], ["rotate", "5"]], "expect": {"rotate": 1, "rotsec": 10}},
+    {"name": "empty rotsec is refused", "start": {"rotsec": 15}, "set": [["rotsec", ""]], "expect": {"rotate": 1, "rotsec": 15}},
+    {"name": "rotsec that isn't a number is refused", "start": {"rotsec": 15}, "set": [["rotsec", "5s"]], "expect": {"rotate": 1, "rotsec": 15}},
 
     {"name": "lockon in range", "set": [["lockon", "60"]], "expect": {"lockon": 60}},
     {"name": "lockon below 5 clamps up", "set": [["lockon", "4"]], "expect": {"lockon": 5}},

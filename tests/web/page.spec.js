@@ -360,15 +360,19 @@ test("mode pills post the mode and swap the settings bar", async ({ page, reques
 
   // Switch every is on the Teams tab.
   await tab(page, "teams");
-  await page.locator("#rotate").fill("45");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "30" }); // the page clamps to 1..30
-  await expect(page.locator("#rotate")).toHaveValue("30");
-  // A decimal goes as a whole number: the panel refuses anything else.
-  await page.locator("#rotate").fill("7.6");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "8" });
-  await expect(page.locator("#rotate")).toHaveValue("8");
+  // Its steps: 5 to 45 seconds, then 1 to 30 minutes, posted in seconds.
+  await expect(page.locator("#rotate option")).toHaveCount(35);
+  await expect(page.locator("#rotate option").first()).toHaveText("5 s");
+  await expect(page.locator("#rotate option").nth(5)).toHaveText("1 min");
+  await expect(page.locator("#rotate option").last()).toHaveText("30 min");
+  await expect(page.locator("#rotate")).toHaveValue("60");
+  await page.locator("#rotate").selectOption("5");
+  await expectSet(request, { rotsec: "5" });
+  await expect(page.locator("#rotate")).toHaveValue("5");
+  expect((await deviceState(request)).rotate).toBe(1); // older apps read a minute
+  await page.locator("#rotate").selectOption("1800");
+  await expectSet(request, { rotsec: "1800" });
+  expect((await deviceState(request)).rotate).toBe(30);
 
   await tab(page, "board");
   await page.locator('#modes button[data-mode="4"]').click();
@@ -414,9 +418,9 @@ test("favorite teams mode shows each favorite and posts its settings", async ({ 
   await page.locator("#collide").selectOption("1");
   await expectSet(request, { collide: "1" });
   await expect(page.locator("#favrotate")).toBeVisible();
-  await page.locator("#favrotate").fill("5");
-  await page.locator("#favrotate").press("Enter");
-  await expectSet(request, { rotate: "5" });
+  await page.locator("#favrotate").selectOption("15");
+  await expectSet(request, { rotsec: "15" });
+  await expect(page.locator("#favrotate")).toHaveValue("15");
 });
 
 test("the team picker searches the team list and adds a favorite", async ({ page, request }) => {
@@ -1887,10 +1891,13 @@ test("Pick the best game switch posts and changes what the Live games bar says",
   await expect(name).toHaveText("Showing a random live game. A new one every minute, or when it ends.");
   await expect(page.locator("#liveLg")).toBeHidden();
   expect((await deviceState(request)).best).toBe(false);
-  // Off, the line names Switch every's minutes.
-  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5 });
+  // Off, the line names Switch every.
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5, rotsec: 300 });
   await page.reload();
   await expect(name).toHaveText("Showing a random live game. A new one every 5 minutes, or when it ends.");
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 1, rotsec: 15 });
+  await page.reload();
+  await expect(name).toHaveText("Showing a random live game. A new one every 15 seconds, or when it ends.");
 });
 
 test("Favorites take over switch posts, shows the two-favorites rule, and the bar names the favorite", async ({ page, request }) => {
