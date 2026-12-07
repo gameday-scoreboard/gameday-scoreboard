@@ -1645,6 +1645,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // live-game modes: scan the day's games first, then follow one
     bool need_scan{false};
     bool rotate{false};  // the scan is the Switch every look, not a kickoff or a game that ended
+    // Switch every under a minute: live is the last scan's list (rotate_list_)
+    // and no league is read; the pick moves to another of its games.
+    bool scan_cached{false};
     std::vector<League> scan_leagues;
     // The board has no game on it: stop at the first league with one, leave
     // the leagues not read yet in scan_rest, and the main loop shows a game
@@ -2164,6 +2167,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool want_finals{false};
   };
   ScanRest scan_rest_;
+  // Live games with Switch every under a minute: the games the last full scan
+  // found, for the switches until the next one (best_game.h rotate_from_list).
+  // Main loop only: copied into the job, never read by the worker.
+  ::espn::LiveList rotate_list_;
+  uint32_t rotate_list_ms_{0};   // when that scan was applied, 0 for none
+  uint32_t rotate_list_gen_{0};  // generation_ then: a change of what the panel follows drops it
   void keep_scan_rest_();         // main loop, after a job's answer was applied
   bool start_scan_rest_(Job &j);  // start_job_: the shown game's read, then the rest
   void load_night_();

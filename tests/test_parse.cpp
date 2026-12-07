@@ -705,6 +705,23 @@ static void test_best_game() {
   CHECK(rotate_due(m5, sw, true, true, true, false, false));
   CHECK(!rotate_due(m5, 10 * sw, true, true, false, false, false));  // or Switch every when longer
   CHECK(rotate_due(10 * sw, 10 * sw, true, true, false, false, false));
+  // Switch every 5 s: the plain timer at 5 s; a favorite held still waits 5 minutes.
+  CHECK(!rotate_due(4999, 5000, false, false, false, false, false));
+  CHECK(rotate_due(5000, 5000, false, false, false, false, false));
+  CHECK(!rotate_due(5000, 5000, true, true, false, false, false));
+  CHECK(rotate_due(m5, 5000, true, true, false, false, false));
+
+  // Under a minute, a switch picks from the last scan's games while that
+  // scan is under a minute old: the leagues are read once a minute at most.
+  const uint32_t t0 = 100000;
+  CHECK(rotate_from_list(t0 + 5000, t0, 5, 4, true));
+  CHECK(rotate_from_list(t0 + 59999, t0, 45, 2, true));
+  CHECK(!rotate_from_list(t0 + 60000, t0, 5, 4, true));  // a minute old: read the leagues again
+  CHECK(!rotate_from_list(t0 + 5000, t0, 60, 4, true));   // a minute or more: a scan, as before
+  CHECK(!rotate_from_list(t0 + 5000, 0, 5, 4, true));     // no scan kept yet
+  CHECK(!rotate_from_list(t0 + 5000, t0, 5, 1, true));    // only the game up: nothing to move to
+  CHECK(!rotate_from_list(t0 + 5000, t0, 5, 4, false));   // the owner changed the leagues or the mode
+  CHECK(rotate_from_list(5000, 0xFFFFFFFFu - 1000, 5, 3, true));  // millis() wrapped: still 6 s old
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).

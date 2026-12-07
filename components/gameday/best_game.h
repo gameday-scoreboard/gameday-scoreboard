@@ -224,6 +224,19 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
   return at_brk && !break_looked;
 }
 
+// Live games with Switch every under a minute: whether a switch picks from
+// the games the last full scan found instead of reading every league again.
+// A scan reads each league's scoreboard, about a second apiece, so at 5 s the
+// panel would scan without a break and a switch would come long after its
+// time. The list is used while it is younger than a minute, the shortest
+// switch before seconds came in, so the panel reads the leagues no more often
+// than a 1 minute switch did, and only when it has a game to move to and the
+// owner hasn't changed what the panel follows since (same_follow).
+constexpr uint32_t kRotateListMaxAgeMs = 60u * 1000;
+inline bool rotate_from_list(uint32_t now, uint32_t list_ms, int switch_s, size_t list_games, bool same_follow) {
+  return switch_s < 60 && list_ms != 0 && now - list_ms < kRotateListMaxAgeMs && list_games >= 2 && same_follow;
+}
+
 // A Live games scan picked the game already on the board, read from the same
 // side: keep it as it is, its last read included, so a score on the next
 // read is still compared against the one before and gets its splash. That

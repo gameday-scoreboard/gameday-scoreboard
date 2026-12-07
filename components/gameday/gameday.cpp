@@ -4828,11 +4828,25 @@ void GamedayComponent::start_job_() {
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
         j.rotate = rotate;
+        // Switch every under a minute: move to another game the last scan
+        // found and read only that one. Reading every league takes longer
+        // than the switch (best_game.h rotate_from_list). Pick the best game
+        // still reads them all, at its break.
+        j.scan_cached = rotate && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
+                        (on_fav || !this->best_game()) &&
+                        ::espn::rotate_from_list(now, this->rotate_list_ms_, this->rotate_s(),
+                                                 this->rotate_list_.size(), this->rotate_list_gen_ == this->generation_);
+        if (j.scan_cached) {
+          ESP_LOGD(TAG, "Switch every %d s: another of the %u games from the scan %u s ago", this->rotate_s(),
+                   (unsigned) this->rotate_list_.size(), (unsigned) ((now - this->rotate_list_ms_) / 1000));
+          j.scan_leagues.clear();
+          j.live = this->rotate_list_;
+        }
       }
       j.scan_early = j.need_scan && ::espn::scan_may_show_early(this->schedule_.valid, this->live_none_);
       // With no team, nothing live means the finals rotation: the scan keeps
-      // today's finals for it.
-      j.want_finals = j.team == nullptr;
+      // today's finals for it. A switch from the kept list read no finals.
+      j.want_finals = j.team == nullptr && !j.scan_cached;
       j.schedule = this->schedule_;
       this->start_worker_();
       return;
@@ -5339,8 +5353,9 @@ void GamedayComponent::apply_job_() {
     this->clear_backoff_();
     // Favorites take over: when to scan for the next favorite's kickoff. The
     // pick below says again whether a favorite has the board.
-    if (part) {
-      // The rest of this scan is the look take-over asked for.
+    if (part || j.scan_cached) {
+      // The rest of this scan is the look take-over asked for; a switch from
+      // the kept list read no kickoffs, so the last scan's times stand.
     } else if (this->take_over_()) {
       int64_t tnow = (int64_t) this->time_->timestamp_now();
       int64_t at = ::espn::take_over_rescan_at(tnow, j.fav_kickoff);
@@ -5350,6 +5365,18 @@ void GamedayComponent::apply_job_() {
     } else {
       this->take_scan_at_ = 0;
       this->take_kick_ = 0;
+    }
+    // Under a minute's Switch every, the next switches pick from this scan's
+    // games until it is a minute old (rotate_from_list).
+    if (!part && !j.scan_cached) {
+      if (j.scan_ok && this->rotate_s() < 60 && j.generation == this->generation_) {
+        this->rotate_list_ = j.live;
+        this->rotate_list_ms_ = now == 0 ? 1 : now;
+        this->rotate_list_gen_ = j.generation;
+      } else {
+        this->rotate_list_.clear();
+        this->rotate_list_ms_ = 0;
+      }
     }
     this->live_fav_ = -1;
     // For the night schedule: a game of the owner's on now, whichever game
