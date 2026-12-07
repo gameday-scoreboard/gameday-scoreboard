@@ -866,4 +866,15 @@ inline uint32_t wx_fav_read_in_ms(bool missing, uint32_t fetched_ms, uint32_t no
 // A weather read starts only when the next ESPN read is this far off or more.
 inline bool wx_gap_ok(uint32_t espn_quiet_ms) { return espn_quiet_ms >= kWxEspnGapMs; }
 
+// Whether a weather read starts now. A forecast waits for the gap
+// (gap_ok: a picked page, or no board read waiting after a settings change
+// and the next ESPN read kWxEspnGapMs off). A town's lookup goes without the
+// gap: a live game reads ESPN every 10 s and never leaves one, and setup's
+// Where's home needs the place while the game plays. It still runs between
+// ESPN reads, never beside one, so at most the next poll waits for it, and
+// it lets the board's read after a settings change go first (side_wait).
+inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool lookup_due) {
+  return gap_ok || (lookup_due && !side_wait);
+}
+
 }  // namespace espn

@@ -1,0 +1,7 @@
+Maple Street 5G
+[0;32m[I][wifi:625]: Connecting to 'Maple Street 5G' (aa:bb:cc:01:02:03) ch 6[0m
+[I][wifi:1102]: Connected, IP 192.168.1.50 gateway 192.168.1.1
+[W][gameday:4092]: HTTP 503 for https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard
+[W][gameday:6231]: Weather: no answer from https://geocoding-api.open-meteo.com/v1/search?name=Springfield&count=1
+[0;33m[W][gameday:8089][1;31m[hook][0;33m: Webhook: no answer from http://homeassistant.local:8123/api/webhook/x[0m
+caf\xc3\xa9 "quoted" back\slash tab	end

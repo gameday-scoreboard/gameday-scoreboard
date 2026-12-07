@@ -771,6 +771,124 @@ static void test_overtake_rules() {
   CHECK(early.moment[0].kind == F1MomentKind::LIGHTS);
 }
 
+// After the flag, as the panel's main loop runs it: the weekend read once a
+// minute, a round whenever f1_round_every says one is due, the page drawn
+// every second. From the recording: the chequered flag at 6495 s, ESPN's
+// status "post" from 7520 s, lights out at 1276 s, close to the weekend's
+// listed race start (16:00 UTC). The docs page says the result stays up for
+// an hour after the flag: the page draws it, not "Waiting for timing",
+// every second it follows the race.
+static void test_after_flag() {
+  std::vector<TapeRow> tape = load_tape();
+  CHECK(tape.size() > 3000);
+  if (tape.empty())
+    return;
+  F1Weekend w;
+  std::string wdoc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(wdoc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  int race = -1;
+  for (uint8_t i = 0; i < w.ns; i++)
+    if (w.s[i].comp == 401839142)
+      race = i;
+  CHECK(race >= 0);
+  if (race < 0)
+    return;
+  const double kLights = 1276.3, kFlag = 6495.1, kPost = 7519.9;
+  const int64_t start = w.s[race].start;
+  CHECK_EQ(start, (int64_t) 1795968000);  // 2026-11-29 16:00 UTC
+
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  std::string order_doc, status_doc;
+  size_t k = 0;
+  uint32_t round_ms = 0, round_ok_ms = 0, week_ms = 0;
+  int drawn = 0, waiting = 0, rounds_over = 0, first_waiting = -1;
+  double followed_until = 0;
+  // Up to 4 hours after lights out, past the end of the follow window
+  for (double t = kFlag - 300; t < kLights + 4 * 3600; t += 1) {
+    while (k < tape.size() && tape[k].t <= t) {
+      const TapeRow &row = tape[k++];
+      if (row.kind == "order")
+        order_doc = row.doc;
+      else if (row.kind == "status")
+        status_doc = row.doc;
+    }
+    const uint32_t now_ms = (uint32_t) (t * 1000);
+    const int64_t tnow = start + (int64_t) (t - kLights);
+    // The weekend read, once a minute: the race's state as ESPN says it then
+    if (week_ms == 0 || now_ms - week_ms >= kF1WeekendNearMs) {
+      w.s[race].state = t < kPost ? F1State::IN : F1State::POST;
+      week_ms = now_ms;
+    }
+    const int s = f1_active(w, tnow);
+    if (s != race)
+      break;
+    followed_until = t;
+    const bool over = f1_over(w, s, r, round_ok_ms);
+    if (round_ms == 0 || now_ms - round_ms >= f1_round_every(over)) {
+      round_ms = now_ms;
+      F1Status st;
+      StrSource ss(status_doc);
+      CHECK(parse_f1_status_from(ss, st));
+      F1Order o;
+      StrSource so(order_doc);
+      CHECK(parse_f1_order_from(so, o));
+      f1_apply_round(r, st, o, &w, now_ms, round_ok_ms);
+      round_ok_ms = now_ms;
+      if (over)
+        rounds_over++;
+    }
+    if (t < kFlag)
+      continue;
+    if (f1_fresh(f1_over(w, s, r, round_ok_ms), round_ok_ms, now_ms)) {
+      drawn++;
+    } else {
+      waiting++;
+      if (first_waiting < 0)
+        first_waiting = (int) (t - kFlag);
+    }
+  }
+  if (waiting > 0)
+    printf("  after the flag: waiting for timing %d of %d s, first at flag + %d s\n", waiting, drawn + waiting,
+           first_waiting);
+  CHECK_EQ(waiting, 0);
+  // The race is followed at least an hour past the flag
+  CHECK(followed_until - kFlag >= 3600);
+  CHECK(drawn >= 3600);
+  CHECK(r.state == F1State::POST);
+  // Once over, the result is read every 5 minutes, not every 10 s: the
+  // follow window's time after "post" over 5 minutes, give or take one
+  const int want = (int) ((followed_until - kPost) / 300);
+  CHECK(rounds_over >= want - 1 && rounds_over <= want + 1);
+
+  // A session still running is drawn only while its reads keep coming
+  F1Race live;
+  f1_begin(live, 401839142, F1Kind::RACE);
+  live.state = F1State::IN;
+  w.s[race].state = F1State::IN;
+  CHECK(!f1_over(w, race, live, 1000));
+  CHECK(f1_fresh(false, 1000, 1000 + kF1StaleMs - 1));
+  CHECK(!f1_fresh(false, 1000, 1000 + kF1StaleMs));
+  CHECK(!f1_fresh(false, 1000, 1000 + 150 * 1000));
+  // Over only when the weekend and the session's status both say so, for
+  // the session the race is, and a round has read it
+  live.state = F1State::POST;
+  CHECK(!f1_over(w, race, live, 1000));  // the weekend still says "in"
+  w.s[race].state = F1State::POST;
+  CHECK(f1_over(w, race, live, 1000));
+  CHECK(!f1_over(w, race, live, 0));
+  CHECK(!f1_over(w, -1, live, 1000));
+  CHECK(!f1_over(w, race == 0 ? 1 : 0, live, 1000));
+  // Never read: never drawn, over or not
+  CHECK(!f1_fresh(true, 0, 1000));
+  CHECK(!f1_fresh(false, 0, 1000));
+  // A finished session's result stays up between its 5-minute reads, and
+  // past them when one fails
+  CHECK(f1_fresh(true, 1000, 1000 + kF1OverMs - 1));
+  CHECK(f1_fresh(true, 1000, 1000 + 3 * kF1OverMs));
+}
+
 static void test_schedule() {
   F1Weekend w;
   w.valid = true;
@@ -850,6 +968,7 @@ int main() {
   test_director();
   test_overtake_rules();
   test_schedule();
+  test_after_flag();
   test_settings();
   test_wave();
   printf("test_racing: %d checks, %d failures\n", checks, failures);
