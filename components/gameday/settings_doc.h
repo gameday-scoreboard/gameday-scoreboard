@@ -69,7 +69,7 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments"};
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments"};
   static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "flrad", "flface"};
@@ -143,7 +143,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "odds",     "leaders",  "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists"};

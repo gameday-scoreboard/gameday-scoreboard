@@ -106,6 +106,21 @@ A single 64x64 panel shows the same scenes with shorter names, three letters on 
 
 **Your golfer** and the **Hole cam** are for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
 
+### Moments
+
+With **Moments** on (the switch on the **Golf page** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
+
+- **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
+- **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over.
+- **Birdie** by a golfer you follow: the putt rolling in, then **BIRDIE** and their score.
+- **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it.
+- **Back nine**: the leaders turning for home on the last day.
+- **Playoff**: the golfers walking onto the tee, and the winner with the trophy once ESPN names one.
+
+Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score.
+
+The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader and playoff films play.
+
 ### Before and between tournaments
 
 Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.

@@ -749,6 +749,32 @@ static void test_athlete_number() {
   CHECK_EQ(espn::golf::detail::athlete_number("-4"), 0);
 }
 
+// reset_golf_moments, field by field, leaves what a fresh state has: a
+// state with every field set, then reset, matches a new one.
+static void test_reset_matches_fresh() {
+  static GolfMomentState used;
+  static GolfMomentState fresh;
+  used.golfers[0].id = 1;
+  used.golfers[0].seen[0] = 0xFF;
+  used.golfers[0].total = -5;
+  used.golfers[0].place = 2;
+  used.golfers[0].flags = 3;
+  used.top[0] = 7;
+  used.top_count = 1;
+  used.last_sole_leader = 7;
+  used.primed = used.cut_done = used.back_nine_done = used.playoff_done = used.winner_done = true;
+  reset_golf_moments(used);
+  bool same = used.top == fresh.top && used.top_count == fresh.top_count &&
+              used.last_sole_leader == fresh.last_sole_leader && used.primed == fresh.primed &&
+              used.cut_done == fresh.cut_done && used.back_nine_done == fresh.back_nine_done &&
+              used.playoff_done == fresh.playoff_done && used.winner_done == fresh.winner_done;
+  for (size_t i = 0; i < used.golfers.size(); i++) {
+    const GolferMemo &a = used.golfers[i], &b = fresh.golfers[i];
+    same = same && a.id == b.id && a.seen == b.seen && a.total == b.total && a.place == b.place && a.flags == b.flags;
+  }
+  CHECK(same);
+}
+
 int main() {
   Rsm t = load_rsm();
   if (t.field.size() != 147) {
@@ -767,6 +793,7 @@ int main() {
   test_too_many(t);
   test_other_course_eagle(t);
   test_athlete_number();
+  test_reset_matches_fresh();
   printf("sizeof(GolfMomentState) = %u, sizeof(GolfMoments) = %u\n", (unsigned)sizeof(GolfMomentState),
          (unsigned)sizeof(GolfMoments));
   printf("test_golf_moments: %d checks, %d failures\n", checks, failures);

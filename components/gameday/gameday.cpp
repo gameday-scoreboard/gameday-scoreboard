@@ -8346,6 +8346,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     char scenes[48];
     ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
     doc["golfscenes"] = (const char *) scenes;
+    doc["golfmoments"] = this->golf_page_.prefs.moments_off == 0;
     JsonObject gp = doc["golfpage"].to<JsonObject>();
     gp["on"] = this->golf_page_.on;
     const ::espn::GolfScene sc = this->golf_page_.ps.scene;
@@ -9590,6 +9591,9 @@ void GamedayComponent::start_golf_job_() {
   this->job_.golf_course_event = kept.course_event;
   this->job_.golf_course_id = kept.course_id;
   this->job_.golf_courses = kept.courses;
+  // The moments compare every golfer read to read, so the read keeps the
+  // whole field while the Golf page is up with Moments on.
+  this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
   this->start_worker_();
 }
 
@@ -9622,7 +9626,7 @@ void GamedayComponent::run_golf_job_() {
     size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
   } src(reader);
   j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
-                                      j.golf_board);
+                                      j.golf_board, j.golf_keep_field);
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
   if (!j.golf_ok) {
@@ -9703,6 +9707,7 @@ void GamedayComponent::apply_golf_job_() {
            j.golf_board.event, (unsigned) j.golf_board.rows.size(), (unsigned) j.golf_board.field,
            (unsigned) j.golf_bytes, (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
            (unsigned) (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+  this->golf_find_moments_(s, j.golf_board);
   ::espn::golf_take(c.board[s], std::move(j.golf_board),
                     this->time_ != nullptr ? (int64_t) this->time_->now().timestamp : 0);
   // A followed golfer added without a name (an app that sends none) takes
@@ -10797,6 +10802,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   PrefsFl fl = this->fl_;
   PrefsF1 f1 = this->f1_data_.prefs;
   uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
+  int golf_moments = -1;   // the golf page's moments on (1) or off (0), -1 for no change
   // list= with lists= names the playlist playing after the change (a rename
   // loses it by name); it doesn't switch to Favorite teams, as list= alone does.
   // sport= picking a sport row takes over list= in the same request (the
@@ -11101,6 +11107,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::GOLF_SCENES:
         golf_scenes = (uint8_t) op.mask;
         break;
+      case ::espn::SetKind::GOLF_MOMENTS:
+        golf_moments = op.on ? 1 : 0;
+        break;
     }
   }
   if (::espn::night_keep_hours(night, this->night_))
@@ -11112,6 +11121,8 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   this->set_f1_(f1);
   if (golf_scenes != 0)
     this->set_golf_scenes_(golf_scenes);
+  if (golf_moments >= 0)
+    this->set_golf_moments_(golf_moments == 1);
   if (hook_url_set || pregame >= 0)
     this->set_hook_(hook_url_set ? &hook_url : nullptr, pregame);
   if (wx_on >= 0)

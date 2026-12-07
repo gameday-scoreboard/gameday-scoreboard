@@ -6498,6 +6498,30 @@ static void test_golf() {
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
 
+  // The firmware's path, a stream through espn_parse.cpp, reads the same,
+  // and with the field kept for the moments it holds every golfer.
+  {
+    struct Src : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Src(const std::string &str) : s(str) {}
+      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+      size_t readBytes(char *dst, size_t n) override {
+        size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    } src(pga);
+    GolfBoard sb;
+    CHECK(parse_golf_from(src, League::PGA, favs, 2, sb, true));
+    CHECK_EQ(sb.rows.size(), fb.rows.size());
+    CHECK_EQ(sb.rows.back().id, 4426182u);
+    CHECK_EQ(std::string(sb.rows[0].score), std::string(fb.rows[0].score));
+    CHECK(sb.all.size() > fb.rows.size());
+    CHECK(fb.all.empty());
+  }
+
   // The LPGA in Japan: Nasa Hataoka leads at -12. The document has no
   // hole-by-hole linescores, so no thru: the rows say what ESPN said.
   std::string lpga = slurp("fixtures/scoreboard_lpga_20261106.json");

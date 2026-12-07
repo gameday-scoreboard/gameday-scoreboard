@@ -1408,13 +1408,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct PrefsGolfPage {
     uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
     uint8_t pinned;  // 1: Golf picked under Showing
-    uint8_t spare[6];
+    uint8_t moments_off;  // 1: the moments don't cut in. 0 (a spare byte before) is on
+    uint8_t spare[5];
   } __attribute__((packed));
   static_assert(sizeof(PrefsGolfPage) == 8,
                 "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject golf_page_pref_;
   void load_golf_page_();
   void set_golf_scenes_(uint8_t scenes);
+  void set_golf_moments_(bool on);
+  void golf_find_moments_(uint8_t slot, ::espn::GolfBoard &read);
   struct GolfPage {
     ::espn::GolfPageState ps;
     PrefsGolfPage prefs{};
@@ -1432,6 +1435,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // loop only.
     uint16_t *cam_hole_bg{nullptr};
     uint16_t *cam_green_bg{nullptr};
+    // The golf moments (golf_moments.h): what each tour's last read looked
+    // like, made on the first read with Moments on (3.2 KB each, PSRAM). Here
+    // rather than on the component so they add no static RAM. Only the main
+    // loop's apply_golf_job_ touches them.
+    ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
+    uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
+    uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames
@@ -1852,6 +1862,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t golf_slot{0};
     std::array<uint32_t, FAV_MAX> golf_favs{};
     uint8_t golf_fav_n{0};
+    bool golf_keep_field{false};  // the golf moments are on: keep every golfer (GolfBoard::all)
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
