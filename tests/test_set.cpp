@@ -18,6 +18,7 @@
 #include "gameday_card.h"
 #include "playlists.h"
 #include "set_request.h"
+#include "walk.h"
 
 using namespace espn;
 
@@ -71,6 +72,8 @@ struct Settings {
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
   int celebrate{2};  // celebrate.h CelebLevel
+  bool walk{false};  // the setup screen is up (walk.h)
+  int records{0};    // records.h RecordsLive, At breaks
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
   bool field{true}, winbar{true}, spark{true}, bigplays{true};
@@ -107,6 +110,8 @@ struct Settings {
   int f1scenes{kF1AllScenes};
   bool f1moments{true};
   std::string f1driver;
+  // The golf page (golf_settings.h): its scenes as bits.
+  int golfscenes{kGolfAllScenes};
   int msgevery{kMsgEveryDefault};
   int pregame{kPregameDefault};
   NightPrefs night{night_defaults()};
@@ -235,6 +240,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
     s.f1scenes = f1_scenes_from(o["f1scenes"].as<const char *>());
+  if (o["golfscenes"].is<const char *>())
+    s.golfscenes = golf_scenes_from(o["golfscenes"].as<const char *>());
   if (o["f1moments"].is<bool>())
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
@@ -262,6 +269,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("odds", s.odds);
   flag("opp", s.opp);
   flag("best", s.best);
+  flag("walk", s.walk);
   flag("jump", s.jump);
   flag("banner", s.banner);
   flag("favtake", s.favtake);
@@ -314,6 +322,8 @@ void load(Settings &s, JsonObjectConst o) {
   s.wake.lead = (uint8_t) lead;
   if (o["after"].is<const char *>())
     s.wake.after = (uint8_t) after_parse(o["after"].as<const char *>());
+  if (o["records"].is<const char *>())
+    s.records = records_live_parse(o["records"].as<const char *>());
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
@@ -545,6 +555,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
+    case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::NIGHT: s.night.on = op.on ? 1 : 0; break;
     case SetKind::NIGHT_START: s.night.start = (uint16_t) op.value; break;
     case SetKind::NIGHT_END: s.night.end = (uint16_t) op.value; break;
@@ -553,8 +564,10 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE: s.wake.on = op.on ? 1 : 0; break;
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
+    case SetKind::RECORDS: s.records = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
+    case SetKind::WALK: s.walk = op.on; break;
     case SetKind::PANELS:
       if (op.value >= 1 && op.value <= kMaxCols)
         s.panels = op.value;
@@ -671,6 +684,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["odds"] = s.odds;
   doc["opp"] = s.opp;
   doc["celebrate"] = s.celebrate;
+  doc["walk"] = s.walk;
   doc["best"] = s.best;
   doc["jump"] = s.jump;
   doc["banner"] = s.banner;
@@ -678,6 +692,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaders"] = s.leaders;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
+  doc["records"] = records_live_word((RecordsLive) s.records);
   doc["spark"] = s.spark;
   doc["bigplays"] = s.bigplays;
   doc["bootaddr"] = s.bootaddr;
@@ -715,6 +730,11 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   }
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
+  {
+    char scenes[24];
+    golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
+    doc["golfscenes"] = scenes;
+  }
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
   doc["nightend"] = night_time_text(s.night.end);
@@ -941,6 +961,13 @@ void test_parse_set() {
   SCHECK(parse_set("after", "scoreboard", op, kFavMax) && op.value == (int) After::SCOREBOARD, "after scoreboard");
   SCHECK(parse_set("after", "effects", op, kFavMax) && op.value == (int) After::EFFECTS, "after effects");
   SCHECK(!parse_set("after", "fx", op, kFavMax), "after takes the word effects, not fx");
+  SCHECK(parse_set("records", "never", op, kFavMax) && op.kind == SetKind::RECORDS &&
+             op.value == (int) RecordsLive::NEVER,
+         "records never");
+  SCHECK(parse_set("records", "always", op, kFavMax) && op.value == (int) RecordsLive::ALWAYS, "records always");
+  SCHECK(parse_set("records", "breaks", op, kFavMax) && op.value == (int) RecordsLive::BREAKS, "records breaks");
+  SCHECK(!parse_set("records", "1", op, kFavMax), "records takes a word, not a number");
+  SCHECK(!parse_set("records", "", op, kFavMax), "records refuses an empty value");
 
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
@@ -957,13 +984,23 @@ void test_parse_set() {
   SCHECK(!parse_set("f1driver", "NORR", op, kFavMax), "f1driver is two or three letters");
   SCHECK(!parse_set("f1driver", "N0R", op, kFavMax), "f1driver is letters only");
 
+  // The golf page's scenes
+  SCHECK(parse_set("golfscenes", "golfer,board", op, kFavMax) && op.kind == SetKind::GOLF_SCENES && op.mask == 0x03,
+         "golfscenes in any order");
+  SCHECK(parse_set("golfscenes", "golfer", op, kFavMax) && op.mask == 0x02, "golfscenes your golfer alone");
+  SCHECK(!parse_set("golfscenes", "", op, kFavMax), "golfscenes needs at least one scene");
+  SCHECK(!parse_set("golfscenes", "board,board", op, kFavMax), "golfscenes refuses a repeat");
+  SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
+  SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
+
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {
     bool known = parse_set(key, "1", op, kFavMax) || parse_set(key, "nfl:6", op, kFavMax) ||
                  parse_set(key, "", op, kFavMax) || parse_set(key, "07:00", op, kFavMax) ||
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
-                 parse_set(key, "track", op, kFavMax) ||
+                 parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
+                 parse_set(key, "breaks", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
@@ -1704,16 +1741,83 @@ void test_remote() {
              !parse_set("celebnow", "nfl:99999", op, kFavMax),
          "celebnow refuses a team it doesn't know");
   SCHECK(set_key_once("celebnow"), "celebnow is no setting to back up");
+  op = SetOp{};
+  SCHECK(parse_set("walk", "1", op, kFavMax) && op.kind == SetKind::WALK && op.on, "walk 1 opens the setup screen");
+  SCHECK(parse_set("walk", "0", op, kFavMax) && op.kind == SetKind::WALK && !op.on, "walk 0 closes it");
+  SCHECK(!parse_set("walk", "", op, kFavMax) && !parse_set("walk", "2", op, kFavMax) &&
+             !parse_set("walk", "true", op, kFavMax),
+         "walk takes only 1 and 0");
+  SCHECK(set_key_once("walk"), "walk is no setting to back up");
   SCHECK(parse_set("remote1", "league:wnba", op, kFavMax) && op.kind == SetKind::REMOTE && op.text == "league:wnba",
          "remote1 takes a league");
   test_remote_pages();
   test_remote_fx_playlist();
 }
 
+// The setup screen (walk.h), on a clock the test sets.
+void test_walk() {
+  Walk w;
+  walk_post(w, 1000);
+  walk_show(w, WalkView::TEAMS, 1000);
+  SCHECK(!w.open && !walk_shown(w), "a post or a team with no walkthrough open shows nothing");
+  walk_show(w, WalkView::BRIGHT, 1000);
+  SCHECK(!walk_shown(w) && !walk_tick(w, 999999), "a brightness change with it closed shows nothing");
+
+  walk_open(w, 1000);
+  SCHECK(w.open && w.view == WalkView::START && walk_shown(w), "walk=1 puts it up, nothing answered yet");
+  walk_show(w, WalkView::TEAMS, 5000);
+  walk_open(w, 9000);
+  SCHECK(w.view == WalkView::TEAMS && w.last_ms == 9000, "walk=1 again keeps the latest answer up");
+  SCHECK(!walk_tick(w, 9000 + kWalkGiveUpMs - 1) && w.open, "still up a moment short of 2 minutes");
+  SCHECK(walk_tick(w, 9000 + kWalkGiveUpMs) && !w.open && !walk_shown(w), "gives up 2 minutes after the last post");
+
+  walk_open(w, 0);
+  SCHECK(w.view == WalkView::START, "opened again, it starts over");
+  walk_show(w, WalkView::TEAMS, 100);
+  walk_show(w, WalkView::BRIGHT, 200);
+  walk_show(w, WalkView::BRIGHT, 1200);  // the slider still moving
+  SCHECK(!walk_tick(w, 1200 + kWalkBrightMs - 1) && w.view == WalkView::BRIGHT, "brightness stays while it moves");
+  SCHECK(walk_tick(w, 1200 + kWalkBrightMs) && w.view == WalkView::TEAMS,
+         "3 s after the last move, back to the row it covered");
+  walk_show(w, WalkView::ASIDE, 5000);
+  SCHECK(w.open && !walk_shown(w), "a mode picked steps it aside for the real screen");
+  walk_show(w, WalkView::BRIGHT, 6000);
+  SCHECK(walk_shown(w), "a brightness move shows over the real screen");
+  SCHECK(walk_tick(w, 6000 + kWalkBrightMs) && !walk_shown(w) && w.open, "and goes back to it");
+  walk_post(w, 7000);
+  SCHECK(!walk_tick(w, 7000 + kWalkGiveUpMs - 1), "any setup post keeps it open");
+  walk_close(w);
+  SCHECK(!w.open && !walk_tick(w, 0xFFFFFFFFu), "walk=0 takes it down");
+  walk_open(w, 0xFFFFF000u);
+  SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
+
+  // The slider's words: 1 is 0%, 255 is 100%, as the device page says them.
+  SCHECK(walk_bright_pct(1) == 0 && walk_bright_pct(255) == 100 && walk_bright_pct(128) == 50 &&
+             walk_bright_pct(103) == 40 && walk_bright_pct(0) == 0 && walk_bright_pct(300) == 100,
+         "brightness as the slider says it");
+
+  // The row, under the heading: 128 wide, 64 wide, 37 px tall.
+  WalkGrid g = walk_grid(1, 126, 37);
+  SCHECK(g.size == 32 && g.rows == 1 && g.first == 0, "one team: the logo at full size");
+  g = walk_grid(5, 126, 37);
+  SCHECK(g.size == 23 && g.rows == 1 && g.per_row == 5, "five on 128: one row of 23 px (%d, %d rows)", g.size, g.rows);
+  g = walk_grid(5, 62, 37);
+  SCHECK(g.size == 17 && g.rows == 2 && g.per_row == 3, "five on 64: two rows, three and two (%d, %d rows)", g.size,
+         g.rows);
+  g = walk_grid(16, 126, 37);
+  SCHECK(g.first == 0 && g.size >= kWalkLogoMin, "sixteen fit on 128 (%d px, %d rows)", g.size, g.rows);
+  g = walk_grid(16, 62, 37);
+  SCHECK(g.first > 0 && g.size >= kWalkLogoMin && 16 - g.first <= g.rows * g.per_row,
+         "sixteen on 64: the oldest drop out, the newest stays (%d from %d)", 16 - g.first, g.first);
+  g = walk_grid(0, 62, 37);
+  SCHECK(g.size == 0, "no teams, no row");
+}
+
 }  // namespace
 
 int run_set_tests(int &total_checks) {
   fx_stub::install();
+  test_walk();
   test_remote();
   test_list_options();
   test_list_marks();

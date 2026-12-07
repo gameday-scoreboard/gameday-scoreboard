@@ -476,6 +476,12 @@ struct ByteSource {
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
+// parse_golf (espn_parse_impl.h) from a stream, the same way.
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out);
+// The event's leaderboard (golf_leaderboard_url), read for its courses only
+// (golf_course.h): the host course's ESPN id, 0 with none, and how many
+// courses there are. False when the document doesn't parse or has no event.
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard
@@ -544,6 +550,8 @@ void set_core_root(const char *root);
 std::string rankings_url(League league);
 // A golf tour's scoreboard: its current tournament's leaderboard (golf.h).
 std::string golf_url(League league);
+// One event's leaderboard, which has its courses: ".../golf/leaderboard?league=pga&event=401850982".
+std::string golf_leaderboard_url(League league, uint32_t event_id);
 // Home Assistant's Game Status: the matchup, the state and the score, and
 // nothing that changes every play, so the recorder logs a line when the game
 // starts, scores or ends rather than every poll.

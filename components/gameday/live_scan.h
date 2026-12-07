@@ -74,4 +74,20 @@ inline int scan_keep_shown(const LiveList &games, const std::string &shown_event
   return rest_of_scan && !best ? live_index(games, shown_event) : -1;
 }
 
+// A new start for Live games (the mode picked, its leagues or the favorites
+// changed) reads every league before it knows nothing is on, then favorite
+// #1's card: 3.6 to 4 s behind "Looking for live games" on 2026-12-07 with
+// nothing live. When the panel already holds that card, the board puts it up
+// at once and the scan runs behind it, as it does behind the card between
+// scans: nothing live leaves it up, a live game takes over. Only a game
+// still to come, from a team read in the last max_age_ms (the six hours
+// Favorite teams trusts a card for): a score could be minutes old, and a
+// game past its kickoff may be on now.
+inline bool kept_card_now(bool read, bool pre, bool time_tbd, int64_t kickoff, int64_t now, uint32_t age_ms,
+                          uint32_t max_age_ms) {
+  if (!read || !pre || age_ms >= max_age_ms)
+    return false;
+  return time_tbd || kickoff > now;
+}
+
 }  // namespace espn

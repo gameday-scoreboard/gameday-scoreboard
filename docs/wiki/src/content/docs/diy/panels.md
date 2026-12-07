@@ -41,7 +41,7 @@ If the two halves of the board show up in the wrong order, swap the two panels.
 
 ## Change the layout
 
-Under **Matrix** on the device page's Device tab, click the picture that matches your panels. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
+Open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, or **64x64** for a single 64x64 panel. Two 64x64 side by side count as 128x64. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
 
 Factory Reset returns the layout to the build's default. The one-panel build starts as one 64x64 panel. A board installed with the 128x64 choice switches to the one-panel build at its first update, so after a factory reset on that board, pick the 128x64 layout again.
 

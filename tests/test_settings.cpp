@@ -341,6 +341,17 @@ void test_refused() {
     SCHECK(after != nullptr && after->value == (int) After::CLOCK && lead != nullptr && lead->value == 45,
            "after=clock and wakelead=45 restore");
   }
+  {
+    // Team records during games: a word from newer firmware is left out and
+    // listed, the rest of the file still restores.
+    SettingsImport in = import(R"({"schema":1,"records":"dimmed","winbar":false})");
+    SCHECK(in.error.empty() && skipped(in, "records=dimmed") && in.ops.size() == 1 &&
+               in.ops[0].kind == SetKind::WINBAR,
+           "records=dimmed: error '%s', %zu ops", in.error.c_str(), in.ops.size());
+    SettingsImport ok = import(R"({"schema":1,"records":"never"})");
+    const SetOp *never = find(ok, SetKind::RECORDS);
+    SCHECK(never != nullptr && never->value == (int) RecordsLive::NEVER, "records=never restores");
+  }
 
   refused(R"({"schema":1,"brightness":40,"scroll":"5"})", "a good brightness with a bad scroll");
 

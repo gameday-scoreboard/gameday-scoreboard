@@ -15,6 +15,7 @@
 
 #include "espn_parse.h"
 #include "game_leaders.h"
+#include "golf_course.h"
 #include "line_score.h"
 #include "panel_text.h"
 #include "recap.h"
@@ -257,6 +258,12 @@ bool golf_whole_document(const uint8_t *data, size_t size, const uint32_t *fav_i
   b.state = estate == "in" ? GolfState::IN : estate == "post" ? GolfState::POST : GolfState::PRE;
   b.round_live = b.state == GolfState::IN && espn::detail::str_or_empty(comp0["status"]["type"]["state"]) == "in";
   snprintf(b.event, sizeof(b.event), "%s", espn::detail::str_or_empty(pick["name"]).c_str());
+  {
+    const std::string id = espn::detail::str_or_empty(pick["id"]);
+    char *end = nullptr;
+    const unsigned long long n = strtoull(id.c_str(), &end, 10);
+    b.event_id = (end == id.c_str() || *end != '\0' || n > 0xFFFFFFFFull) ? 0 : (uint32_t) n;
+  }
   std::string detail = espn::detail::str_or_empty(comp0["status"]["type"]["shortDetail"]);
   if (detail.empty())
     detail = espn::detail::str_or_empty(comp0["status"]["type"]["detail"]);
@@ -403,7 +410,7 @@ const char *golf_differs(const GolfBoard &a, const GolfBoard &b) {
   if (a.valid != b.valid || a.state != b.state || a.round_live != b.round_live || a.round != b.round ||
       a.round_done != b.round_done || a.playoff != b.playoff)
     return "state or round";
-  if (strcmp(a.event, b.event) != 0 || strcmp(a.detail, b.detail) != 0)
+  if (strcmp(a.event, b.event) != 0 || strcmp(a.detail, b.detail) != 0 || a.event_id != b.event_id)
     return "event or detail";
   if (a.start_epoch != b.start_epoch || a.end_epoch != b.end_epoch || a.field != b.field)
     return "dates or field";
@@ -529,6 +536,23 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       golf_take(kept, std::move(w), now + 60);
       sink = sink + strlen(head) + golf_read_ms(kept) + (golf_fresh(kept, now + 60) ? 1 : 0);
     }
+  }
+
+  {
+    // The event's leaderboard, read for its host course. The stream and
+    // the whole document must name the same course.
+    uint32_t id = 0;
+    uint8_t courses = 0;
+    ChunkSource src(data, size, chunk);
+    const bool ok = parse_golf_courses_from(src, id, courses);
+    golf::GolfTournament t;
+    const bool ok_w = golf::parse_golf_tournament((const char *) data, size, t);
+    if (ok != ok_w || (ok && (id != golf::host_course_id(t) || courses != t.n_courses))) {
+      fprintf(stderr, "the course read (%d, %u, %u) and the whole document (%d) differ\n", ok, (unsigned) id,
+              (unsigned) courses, ok_w);
+      abort();
+    }
+    sink = sink + id + courses;
   }
 
   GameSnapshot prev;

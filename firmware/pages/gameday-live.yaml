@@ -295,7 +295,8 @@ script:
             lv_obj_set_width(id(tt_away_score_lbl), colw);
             lv_obj_set_pos(id(tt_home_score_lbl), W / 2, 18);
             lv_obj_set_width(id(tt_home_score_lbl), colw);
-            // Records sit under each logo so they stay visible during the game
+            // Records sit under each logo; gd_update hides them while the
+            // clock runs, when it has this row (records.h records_on_board).
             lv_obj_set_style_text_font(id(tt_away_rec_lbl), id(spleen_8), 0);
             lv_obj_set_style_text_font(id(tt_home_rec_lbl), id(spleen_8), 0);
             lv_obj_set_pos(id(tt_away_rec_lbl), 0, 38);
@@ -423,6 +424,7 @@ script:
       opponent_timeouts: int
       team_record: string
       opponent_record: string
+      records: bool
       team_rank: int
       opponent_rank: int
       splash_text: string
@@ -652,9 +654,10 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
-          // Records are pre/post-game info; hide them while the game is live
-          // (the layout also hides them entirely on narrow displays).
-          if (W < 128) {
+          // The component says when the records show (records.h): before and
+          // after the game, and at its breaks unless the owner's Team records
+          // during games says always or never. A single panel never has room.
+          if (W < 128 || !records) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {

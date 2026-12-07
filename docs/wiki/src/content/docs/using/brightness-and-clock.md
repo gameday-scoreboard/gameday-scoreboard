@@ -11,7 +11,7 @@ On the device page, **Panel on**, **Brightness** and **Showing** sit under the b
 
 **Brightness** runs from 1 (dimmest) to 255 (brightest). A new panel starts at 255, full brightness. The device page shows it as a percent, so 255 reads 100% and 128 reads 50%. The panel keeps your setting through restarts.
 
-A WizMote remote's brightness buttons move the same setting, a tenth of full at a time, and **NIGHT** dims the panel right down to a night level, about 8% of full. See [WizMote remote](/using/remote/).
+A WiZmote remote's brightness buttons move the same setting, a tenth of full at a time, and **NIGHT** dims the panel right down to a night level, about 8% of full. See [WiZmote remote](/using/remote/).
 
 ## Night schedule
 
@@ -27,7 +27,7 @@ While night mode is on, the device page says so under the board, like **Night mo
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
-- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WizMote](/using/remote/)
+- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WiZmote](/using/remote/)
 - picking a team or a mode, or changing your favorites, in the app or on the device page
 - **Panel on** on the device page
 - **Turn on for tonight** next to **Night mode until** on the device page
@@ -49,7 +49,7 @@ A running [effect](/using/effects/) dims with the night brightness like the boar
 You can also turn it off and on with:
 
 - a quick press of the boot button on the controller
-- **ON** and **OFF** on a WizMote
+- **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
 A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had. During the night schedule's hours the panel comes back at its night setting instead: at the night brightness, or with **Screen at night** off, still dark until the hours end or a game of yours goes live.
@@ -84,7 +84,7 @@ The app and the settings backup have the same settings.
 
 ## Showing: the scoreboard or the clock
 
-**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). The scoreboard is the page that follows your games; the clock page is a plain clock for when you want one. Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current. After an hour or more on another page with no game on, it starts over instead and says **Looking for** your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
+**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). The scoreboard is the page that follows your games; the clock page is a plain clock for when you want one. Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current: the page you left stays on the panel for a moment, usually under a second, while the panel reads the score, so the score from when you left never shows. If that read takes longer than a few seconds, on weak Wi-Fi or while ESPN is slow, the board comes up as it was and updates when the read lands. After an hour or more on another page with no game on, it starts over instead and says **Looking for** your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
 
 ### The off-season clock
 
