@@ -874,8 +874,8 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expect(modes.getByRole("button", { pressed: false })).toHaveText([/^Live games/]);
   await tab(page, "device");
   await unfold(page, "#matrixCard");
-  await expect(page.getByRole("button", { name: /^One 128x64 panel/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "One 64x64 panel" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "128x64", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "64x64", exact: true })).toHaveAttribute("aria-pressed", "false");
 
   // The picker's league tabs: one selected, in the Tab order, the arrow keys move between them.
   await tab(page, "teams");
@@ -3043,11 +3043,54 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await tab(page, "device");
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "2");
-  await expect(page.locator("#panels .panelpick.on")).toContainText("One 128x64 panel");
+  await expect(page.locator("#panels .panelpick.on")).toHaveText("128x64");
   await page.locator('#panels .panelpick[data-cols="1"]').click();
   await expectSet(request, { panels: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
   await expect(page.locator('#panels .panelpick[data-cols="2"]')).toBeDisabled();
+});
+
+// A 128x64 owner sees no 64x64 wording anywhere until the Panel size row is
+// opened, and a panel set to 64x64 gets the hints.
+const visibleText = (page) => page.evaluate(() => document.body.innerText);
+const everyTab = ["board", "teams", "display", "customize", "device"];
+
+test("a 128x64 panel shows no 64x64 wording until Panel size is opened", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  for (const t of everyTab) {
+    await tab(page, t);
+    await expect(page.locator("#pane-" + t)).toBeVisible();
+    expect(await visibleText(page), "tab " + t).not.toContain("64x64");
+  }
+  await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator(".only64")).toHaveCount(2);
+  for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
+
+  await unfold(page, "#matrixCard");
+  const body = page.locator("#matrixCard .cbody");
+  await expect(body.locator(".hint").first()).toHaveText("Only change this if you built your own with one 64x64 panel.");
+  await expect(body.locator(".panelpick")).toHaveText(["128x64", "64x64"]);
+  await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
+});
+
+test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({ page, request }) => {
+  await reset(request, { panels: 1 });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#matrixSum")).toHaveText("64x64");
+  await tab(page, "display");
+  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. Not on a single 64x64 panel.");
+  await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
+
+  // Picking 128x64 from the opened row restarts it the other way.
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await expect(page.getByRole("button", { name: "64x64", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "128x64", exact: true }).click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
 });
 
 test("the device box shows what the panel downloaded from ESPN", async ({ page, request }) => {
@@ -3589,13 +3632,13 @@ test("the Device tab's rarely used cards are folded shut, each with a line on wh
   await page.goto("/");
   await tab(page, "device");
   const folds = page.locator("#pane-device details.card");
-  await expect(folds.locator("summary h2")).toHaveText(["Setup", "Game events", "Wi-Fi networks", "Remote", "Matrix", "Diagnostics", "FCC information"]);
+  await expect(folds.locator("summary h2")).toHaveText(["Setup", "Game events", "Wi-Fi networks", "Remote", "Panel size", "Diagnostics", "FCC information"]);
   for (const d of await folds.all()) expect(await d.evaluate((n) => n.open)).toBe(false);
   await expect(page.locator("#setupCard .fsum")).toHaveText("Time zone, startup, backup");
   await expect(page.locator("#netsSum")).toHaveText("2 saved");
   await expect(page.locator("#diagSum")).toHaveText("Signal -61 dBm");
   await expect(page.locator("#remoteSum")).toHaveText("Paired");
-  await expect(page.locator("#matrixSum")).toHaveText("One 128x64 panel");
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
   // The Panel card and the look stay open.
   await expect(page.locator("#hostname")).toBeVisible();
   await expect(page.locator("#lookCard")).toBeVisible();
@@ -4134,7 +4177,7 @@ test("Export downloads the settings, and Import restores a backup checked whole"
   await page.setInputFiles("#bkFile", file("den.json", JSON.stringify(backup)));
   await expect(page.locator("#bkNote")).toHaveText(
     "Restored. This panel kept its own nickname. This panel's firmware doesn't have: sparkle.");
-  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WiZmote pairing stay as they are, and so do this panel's nickname and layout.");
+  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WiZmote pairing stay as they are, and so do this panel's nickname and panel size.");
   const st = await deviceState(request);
   expect(st.nick).toBe("");
   expect(st.mode).toBe(5);
@@ -4179,7 +4222,7 @@ test("Import of this panel's own backup with another layout waits out the restar
   page.once("dialog", (d) => { asked = d.message(); d.accept(); });
   await page.setInputFiles("#bkFile", { name: "one.json", mimeType: "application/json",
                                         buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 1 })) });
-  await expect(page.locator("#gone")).toHaveText("Restarting with the restored panel layout. This page reconnects when the panel is back.");
+  await expect(page.locator("#gone")).toHaveText("Restarting with the restored panel size. This page reconnects when the panel is back.");
   expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WiZmote pairing stay as they are.");
   expect((await deviceState(request)).panels).toBe(1);
 });
@@ -4193,7 +4236,7 @@ test("Import of another panel's backup keeps this panel's layout", async ({ page
   page.once("dialog", (d) => d.accept());
   await page.setInputFiles("#bkFile", { name: "small.json", mimeType: "application/json",
                                         buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-aba970", panels: 1, down: false })) });
-  await expect(page.locator("#bkNote")).toHaveText("Restored. This panel kept its own panel layout.");
+  await expect(page.locator("#bkNote")).toHaveText("Restored. This panel kept its own panel size.");
   await expect(page.locator("#gone")).toBeHidden();
   const st = await deviceState(request);
   expect(st.panels).toBe(2);
