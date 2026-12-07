@@ -405,10 +405,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint8_t remote_fx_speed() const { return this->remote_fx_.sport; }
   uint8_t remote_fx_intensity() const { return (uint8_t) (this->remote_fx_.id & 0xFF); }
   // Favorites with no favorite set: the panel follows live games and the
-  // finals rotation, and the boot screen gives the app's QR code a turn
-  // every few minutes (boot.yaml, boot_app_qr_turn) until a team is picked.
+  // finals rotation until a team is picked.
   bool no_team_default() const;
-  bool app_qr_turns() const { return this->no_team_default() && !this->demo_playing_(); }
 #ifdef GAMEDAY_DEMO
   // Loops a scripted game through the real splash and render path, for
   // showing the panel off without a live game, until stop_demo().

@@ -38,7 +38,7 @@ script:
       - delay: !lambda 'return (uint32_t) (ms > 0 ? ms : 4000);'
       - lambda: |-
           lv_obj_set_hidden(id(tt_splash), true);
-          gameday::celebration_player().stop();
+          gameday::celebration_player().stop_on(id(tt_fx_canvas));
 
   # Favorites: another favorite scored while this game is on ("KC TD,
   # 21-17"). A band over the situation row and the ticker (the ticker alone
@@ -1131,7 +1131,7 @@ script:
                   lv_obj_set_hidden(id(tt_fx_canvas), false);
                   gameday::celebration_player().start(id(tt_fx_canvas), plan);
                 } else {
-                  gameday::celebration_player().stop();
+                  gameday::celebration_player().stop_on(id(tt_fx_canvas));
                   lv_obj_set_hidden(id(tt_fx_canvas), true);
                   // White on the team color, unless the color is too light for it.
                   uint32_t c = (uint32_t) splash_color;
