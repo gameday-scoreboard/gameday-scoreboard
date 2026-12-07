@@ -119,7 +119,7 @@ With **Moments** on (the switch on the **Golf page** card, on to start with), a 
 
 Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score.
 
-The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; on the LPGA and DP World Tour only the new leader, back nine and playoff films play.
+The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader and playoff films play.
 
 ### Before and between tournaments
 
