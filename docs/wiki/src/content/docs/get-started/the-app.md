@@ -279,7 +279,7 @@ On iPhone and Android:
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
 
 :::note[Coming in the next app update]
-On iPhone and Android, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, touch and hold a panel's row and tap **Rename**, or swipe the row to the right.
+On iPhone and Android, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, touch and hold a panel's row and tap **Rename**, or swipe the row to the right (on iPhone, then tap **Rename**).
 :::
 - **Order**: with two or more panels, put the list in your own order (**Edit** on iPhone, the handle on each row on Android). The order is kept on each phone.
 
