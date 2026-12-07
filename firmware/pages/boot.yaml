@@ -281,22 +281,33 @@ script:
             id(boot_layout).execute(side);
           }
           if (qr) {
-            static std::string shown = "https://app.gameday-scoreboard.com/setup";
-            std::string url = "https://app.gameday-scoreboard.com/setup";
+            // The link last encoded, as an FNV-1a hash: 4 bytes of static
+            // RAM where a std::string took 32, and nothing allocated on the
+            // twice-a-second repaint. 0 is the app link the QR starts with.
+            static uint32_t shown = 0;
+            static const char APP[] = "https://app.gameday-scoreboard.com/setup";
+            char url[48];
+            snprintf(url, sizeof(url), "%s", APP);
             auto *w = wifi::global_wifi_component;
             if (w != nullptr && w->is_connected() && !id(gameday_ctl).captive()) {
               for (auto &a : w->wifi_sta_ip_addresses()) {
                 if (a.is_set() && a.is_ip4()) {
-                  char buf[48];
+                  char buf[40];
                   a.str_to(buf);
-                  url = std::string("http://") + buf + "/";
+                  snprintf(url, sizeof(url), "http://%s/", buf);
                   break;
                 }
               }
             }
-            if (url != shown) {
-              shown = url;
-              lv_qrcode_update(id(boot_qr), url.data(), url.size());
+            uint32_t h = 0;
+            if (strcmp(url, APP) != 0) {
+              h = 2166136261u;
+              for (const char *p = url; *p != '\0'; p++)
+                h = (h ^ (uint8_t) *p) * 16777619u;
+            }
+            if (h != shown) {
+              shown = h;
+              lv_qrcode_update(id(boot_qr), url, strlen(url));
             }
             lv_obj_set_hidden(id(boot_qr_box), false);
           } else
@@ -378,6 +389,13 @@ script:
           if (w == nullptr) return;
           // The boot button's countdown has the screen (boot_hold_tick).
           if (id(boot_hold_stage) >= 2) return;
+          // The button's 20 s (boot_show_address, the only caller with
+          // via_button): boot_check is stopped once the board is up, and it
+          // is what repaints the turns twice a second. boot_hide stops it
+          // again at the end. Here rather than an action in that script:
+          // each action costs static RAM.
+          if (via_button)
+            id(boot_check).start_poller();
           // The app is mid-handover, or the panel is switching to a network
           // picked on the device page or in the app: no QR and no turns,
           // just JOINING.
@@ -818,17 +836,10 @@ script:
       - lvgl.obj.update:
           id: boot_overlay
           hidden: false
-      # Paint it twice a second for the 20 s, so the QR and the address take
-      # their turns: boot_check, which does that elsewhere, is stopped once
-      # the board is up. boot_refresh draws nothing here while the hold's
-      # countdown has the screen.
-      - repeat:
-          count: 40
-          then:
-            - delay: 500ms
-            - script.execute:
-                id: boot_refresh
-                via_button: false
+      # boot_refresh(via_button) above started boot_check again, which paints
+      # it twice a second so the QR and the address take their turns on a
+      # panel already showing the board; boot_hide stops it.
+      - delay: 20s
       - script.execute: boot_hide
 
   # Boot button held down, timed from the press. Nothing is erased while the
