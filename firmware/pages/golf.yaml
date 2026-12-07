@@ -17,29 +17,9 @@
 # and show over it.
 #
 # The component draws the canvas from its loop while the page is up on a lit
-# screen; no scripts, interval or globals here, whose objects would sit in
-# internal RAM.
-
-esphome:
-  on_boot:
-    # After the page manager has published its default page (Scoreboard)
-    - priority: -200.0
-      then:
-        - lambda: |-
-            id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
-            id(page_manager).add_on_state_callback([](size_t index) {
-              const char *page = id(page_manager).option_at(index);
-              if (::espn::golf_page_flags().own_change) {
-                ::espn::golf_page_flags().own_change = false;
-                return;
-              }
-              id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
-            });
-            if (id(gameday_ctl).golf_pinned()) {
-              ESP_LOGI("golf", "Back on Golf after a restart");
-              ::espn::golf_page_flags().own_change = true;
-              id(page_manager).show_page("gd_golfp_page");
-            }
+# screen; no scripts, interval, globals or on_boot here, whose objects would
+# sit in internal RAM. The canvas goes to the component, and the pick comes
+# back after a restart, in gameday-common.yaml's on_boot with the Clock's.
 
 lvgl:
   pages:

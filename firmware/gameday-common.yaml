@@ -212,6 +212,25 @@ esphome:
               ESP_LOGI("clock", "Back on the Clock, as Showing was before the restart");
               id(page_manager).show_page("page_time_date");
             }
+            // The Golf page (pages/golf.yaml): its canvas to the component,
+            // which keeps the pick in the page's preference. Here and not in
+            // an on_boot of its own: each one takes 36 bytes of internal RAM
+            // (its trigger, automation and action), and the build sits at its
+            // static RAM cap (firmware/budget.json).
+            id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
+            id(page_manager).add_on_state_callback([](size_t index) {
+              const char *page = id(page_manager).option_at(index);
+              if (::espn::golf_page_flags().own_change) {
+                ::espn::golf_page_flags().own_change = false;
+                return;
+              }
+              id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
+            });
+            if (id(gameday_ctl).golf_pinned()) {
+              ESP_LOGI("golf", "Back on Golf after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_golfp_page");
+            }
 
 external_components:
   - source:
