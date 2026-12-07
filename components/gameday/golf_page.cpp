@@ -76,14 +76,21 @@ void GamedayComponent::set_golf_moments_(bool on) {
   ESP_LOGI(TAG, "Golf page: moments %s", on ? "on" : "off");
   if (!on)
     this->golf_page_.ps.nfilm = 0;
+  // Back on: the next read learns the field again, so nothing that
+  // happened while Moments was off plays as new
+  if (on) {
+    for (uint32_t &ev : this->golf_page_.moment_event)
+      ev = 0;
+  }
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }
 
 // The golf moments (golf_moments.h) in a new read of the tour the Golf
-// page shows, each queued as a film. The first read of an event, or the
-// first after an hour without one, only learns the field. Empties the
-// read's whole-field copy either way.
+// page shows, each queued as a film. The first read of an event, the
+// first after an hour without one and the first after Moments is turned
+// back on only learn the field. Empties the read's whole-field copy either
+// way.
 void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   if (slot >= ::espn::kGolfSlots || b.all.empty()) {
     b.all.clear();
