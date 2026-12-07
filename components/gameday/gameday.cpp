@@ -2680,7 +2680,7 @@ void GamedayComponent::loop() {
   this->strip_tick_();
   if (this->busy_) {
     // A day read for the ticker's other games never holds up the board's own.
-    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && this->espn_quiet_ms_() == 0)
+    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && this->strip_quiet_ms_() == 0)
       this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
@@ -2806,7 +2806,7 @@ void GamedayComponent::loop() {
   }
   // A followed league's day for the ticker's other games, the same way, and
   // only with kStripGapMs to go before the board's next read.
-  if (!paused && !side_wait && network::is_connected() && this->espn_quiet_ms_() >= ::espn::kStripGapMs &&
+  if (!paused && !side_wait && network::is_connected() && this->strip_quiet_ms_() >= ::espn::kStripGapMs &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const int lg = this->strip_due_();
     if (lg >= 0) {
@@ -6783,6 +6783,46 @@ uint32_t GamedayComponent::espn_quiet_ms_() const {
   }
   if (this->fav_locked_ && this->fav_shown_ >= 0)
     quiet = std::min(quiet, ::espn::wx_due_in_ms(this->fav_poll_ms_, this->interval_for_phase_(), now));
+  return quiet;
+}
+
+// In Favorite teams mode espn_quiet_ms_() is 0 for as long as a favorite is
+// live, so the weather never reads during a game. A ticker day read is cut
+// the moment the board's own read comes due (loop()), so it goes in the
+// gaps a live game leaves: up to the shown game's next poll, and the other
+// live favorites' slower polls (fav_side_due_()).
+uint32_t GamedayComponent::strip_quiet_ms_() const {
+  if (!this->favorites_mode_() || this->demo_playing_())
+    return this->espn_quiet_ms_();
+  if (this->force_schedule_ || this->backing_off_())
+    return 0;
+  const uint32_t now = millis();
+  const int64_t tnow = (int64_t) this->time_->timestamp_now();
+  const bool locked = this->fav_locked_ && this->fav_shown_ >= 0;
+  uint32_t quiet = UINT32_MAX;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const FavEntry &e = this->fav_[i];
+    quiet = std::min(quiet, ::espn::wx_fav_read_in_ms(!e.sched.valid || e.stale, e.fetched_ms, now, RETRY_INTERVAL,
+                                                      SCHEDULE_INTERVAL));
+    if (e.comp_next > 0 && e.comp_next < (int) e.comps.size())
+      return 0;
+    const bool live = e.game.valid && (e.game.state == GameState::IN ||
+                                       (e.game.state == GameState::PRE && !e.game.time_tbd && e.game.kickoff_epoch <= tnow));
+    if (!live || (int) i == this->fav_shown_)
+      continue;
+    // A live game the board hasn't settled on: its read is next.
+    if (!locked)
+      return 0;
+    if (e.game.event_id != this->game_.event_id)
+      quiet = std::min(quiet, ::espn::wx_due_in_ms(e.side_ms, ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL), now));
+  }
+  if (locked)
+    quiet = std::min(quiet, ::espn::wx_due_in_ms(this->fav_poll_ms_, this->interval_for_phase_(), now));
+  else if (this->fav_shown_ >= 0) {
+    const FavEntry &e = this->fav_[this->fav_shown_];
+    if (e.game.valid && e.game.state == GameState::IN)
+      return 0;
+  }
   return quiet;
 }
 
