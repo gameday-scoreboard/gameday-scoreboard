@@ -166,6 +166,14 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
       f(n);
     }
   }
+  // Calls f(const char *ssid) for each saved network, without copying the
+  // list. Holds the lock while it runs, so f must not call back in here.
+  // Safe from the HTTP task.
+  template<typename F> void each_saved(F f) {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    for (size_t i = 0; i < this->list_.count; i++)
+      f(static_cast<const char *>(this->list_.nets[i].ssid));
+  }
   size_t count();
   static constexpr size_t max() { return MAX_NETWORKS; }
   // Hands the whole saved list to the Wi-Fi component again, after something

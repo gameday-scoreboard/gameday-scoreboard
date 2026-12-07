@@ -13,7 +13,7 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
-The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WizMote remote. The page marks those four with their button number.
+The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. The page marks those four with their button number.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
 
@@ -84,7 +84,7 @@ The Game Day app, on iPhone and Android, shows a playlist's sports under its tea
 
 When your favorites cover more than one sport, **Playing** has a row for each of them after **All favorites**, then your own playlists:
 
-- **All football**, **All baseball**, **All basketball**, **All hockey**, **All soccer** and **All volleyball**, for the sports you have favorites in. With favorites in one sport only there are none, since **All favorites** already is that sport.
+- **All football**, **All baseball**, **All basketball**, **All hockey**, **All soccer** and **All volleyball**, for the sports you have favorites in. With favorites in one sport only there are none, since **All favorites** already is that sport. Golfers you follow have no row, since golf has no games to play.
 - Picking one plays every favorite in that sport, with the same rules as a playlist: **Only today's games**, **Take over** and the rest.
 - You don't make or edit these rows. Add a basketball favorite and **All basketball** is there and has the new team in it; take out your last hockey team and **All hockey** goes. If it was playing, the panel goes back to **All favorites**.
 - They aren't playlists: they don't show under **Playlists**, don't count toward the 16, and a remote button plays one only when you set it to (see [The numbered buttons](/using/remote/#the-numbered-buttons)). A playlist of your own named Football sits beside **All football**.
@@ -136,7 +136,7 @@ A favorite you take out of your list leaves every playlist it was in. Adding it 
 
 ## Using the remote
 
-Buttons 1 to 4 on a paired WizMote jump to your first four favorites. In Favorite teams, the panel shows that favorite's card at once. If its game is locked on, the panel stays on it; otherwise the card stays up for its 10 seconds and the cards carry on from there. A button for an empty slot does nothing. See [WizMote remote](/using/remote/).
+Buttons 1 to 4 on a paired WiZmote jump to your first four favorites. In Favorite teams, the panel shows that favorite's card at once. If its game is locked on, the panel stays on it; otherwise the card stays up for its 10 seconds and the cards carry on from there. A button for an empty slot does nothing. See [WiZmote remote](/using/remote/).
 
 Buttons 1 to 4 stay on your first four favorites whatever playlists you make, until you set a button yourself under **Remote** on the device page's Device tab: to any team, one league's live games, a playlist, a sport row, all your favorites or nothing. The **Favorites** list on the Teams tab marks the favorite each button lands on, and a playlist shows the buttons set to it. See [The numbered buttons](/using/remote/#the-numbered-buttons).
 
