@@ -1237,6 +1237,22 @@ static void test_films() {
   GolfPageState ps;
   GolfPageIn in = page_in(b, &extra, 5000);
   CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  {
+    // Only the tour on screen plays its films: the PGA board up, an LPGA
+    // read's moment queues nothing; the PGA's own does.
+    const int pga = golf_slot(League::PGA), lpga = golf_slot(League::LPGA);
+    GolfPagePick pick;
+    pick.show = GolfPageShow::BOARD;
+    pick.slot = pga;
+    CHECK(!golf_film_for_shown(lpga, pick));
+    CHECK(golf_film_for_shown(pga, pick));
+    GolfPageState other;
+    if (golf_film_for_shown(lpga, pick))
+      golf_film_push(other, q);
+    CHECK_EQ((int) other.nfilm, 0);
+    pick.show = GolfPageShow::RETRYING;  // no board up: no films
+    CHECK(!golf_film_for_shown(pga, pick));
+  }
   golf_film_push(ps, q);
   in.now_ms = 5100;
   golf_draw(c, in, ps);

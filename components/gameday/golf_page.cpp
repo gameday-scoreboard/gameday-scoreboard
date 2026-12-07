@@ -130,13 +130,15 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.followed = followed;
   r.followed_count = nf;
   ::espn::golf::GolfMoments found;
+  // Every tour's memory keeps up, but only the tour on screen plays films.
   ::espn::golf::detect_golf_moments(r, *st, found);
+  const bool shown = ::espn::golf_film_for_shown(slot, this->golf_page_pick_());
   for (uint8_t i = 0; i < found.count; i++) {
     ::espn::GolfFilmCue q;
     if (!::espn::golf_film_cue(found.list[i], b, now, q))
       continue;
     ESP_LOGI(TAG, "Golf moment: %s, %s", ::espn::golf_film_name(q.film), q.name[0] != '\0' ? q.name : q.top[0]);
-    if (this->golf_page_.on && this->golf_page_.prefs.moments_off == 0)
+    if (this->golf_page_.on && this->golf_page_.prefs.moments_off == 0 && shown)
       ::espn::golf_film_push(this->golf_page_.ps, q);
   }
   if (found.dropped > 0)

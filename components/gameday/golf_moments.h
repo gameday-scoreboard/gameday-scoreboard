@@ -126,7 +126,7 @@ struct GolferMemo {
 };
 
 // Kept between reads: 3232 bytes on the host, so a panel keeps it in PSRAM.
-// Only the golf fetch reads and writes it.
+// Only the main loop reads and writes it, as each golf read is applied.
 struct GolfMomentState {
   std::array<GolferMemo, kMaxField> golfers{};
   std::array<uint32_t, kMaxTop> top{};  // the top in the read before
@@ -139,7 +139,18 @@ struct GolfMomentState {
   bool winner_done = false;
 };
 
-inline void reset_golf_moments(GolfMomentState &s) { s = GolfMomentState{}; }
+// Field by field, so no 3 KB temporary lands on the caller's stack.
+inline void reset_golf_moments(GolfMomentState &s) {
+  s.golfers.fill(GolferMemo{});
+  s.top.fill(0);
+  s.top_count = 0;
+  s.last_sole_leader = 0;
+  s.primed = false;
+  s.cut_done = false;
+  s.back_nine_done = false;
+  s.playoff_done = false;
+  s.winner_done = false;
+}
 
 namespace detail {
 

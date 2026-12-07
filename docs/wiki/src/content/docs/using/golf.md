@@ -108,7 +108,7 @@ A single 64x64 panel shows the same scenes with shorter names, three letters on 
 
 ### Moments
 
-With **Moments** on (the switch on the **Golf page** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard shows one of these:
+With **Moments** on (the switch on the **Golf page** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
 
 - **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
 - **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over.

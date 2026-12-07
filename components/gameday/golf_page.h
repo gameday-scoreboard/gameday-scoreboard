@@ -543,6 +543,13 @@ inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
   ps.film_q[ps.nfilm - 1] = q;
 }
 
+// Whether a moment found in a read of tour `slot` gets its film: only when
+// that tour's board is the one on screen. A film draws over the shown board's
+// leaders, so another tour's new leader would play over the wrong names.
+inline bool golf_film_for_shown(int slot, const GolfPagePick &pick) {
+  return pick.show == GolfPageShow::BOARD && pick.slot == slot;
+}
+
 
 // The page select moved to or from Golf because the panel did it (the
 // boot's restore), not somebody's pick: pages/golf.yaml's callback skips it.
