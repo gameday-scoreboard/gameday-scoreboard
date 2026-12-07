@@ -818,7 +818,17 @@ script:
       - lvgl.obj.update:
           id: boot_overlay
           hidden: false
-      - delay: 20s
+      # Paint it twice a second for the 20 s, so the QR and the address take
+      # their turns: boot_check, which does that elsewhere, is stopped once
+      # the board is up. boot_refresh draws nothing here while the hold's
+      # countdown has the screen.
+      - repeat:
+          count: 40
+          then:
+            - delay: 500ms
+            - script.execute:
+                id: boot_refresh
+                via_button: false
       - script.execute: boot_hide
 
   # Boot button held down, timed from the press. Nothing is erased while the
