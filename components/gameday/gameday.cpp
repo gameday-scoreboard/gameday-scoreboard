@@ -10656,12 +10656,12 @@ GamedayComponent::FavRefs GamedayComponent::fav_refs_fixed_() const {
 void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before) {
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
-  int want = -1;  // walk= in this request, -1 for none
+  int want = -1;  // walk= in this request (0, 1 or 2), -1 for none
   bool favs = false, aside = false, celeb = false;
   for (const auto &op : ops) {
     switch (op.kind) {
       case ::espn::SetKind::WALK:
-        want = op.on ? 1 : 0;
+        want = op.value;
         break;
       // Big moments: each tap plays a sample of what a score looks like.
       case ::espn::SetKind::CELEBRATE:
@@ -10687,14 +10687,14 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     }
   }
   if (want == 1) {
-    if (!was_open) {
+    if (!was_open || this->walk_.walk.ending) {
       this->walk_row_build_(nullptr);
       this->walk_.level = this->display_level();
       ESP_LOGI(TAG, "Setup screen up");
     }
     ::espn::walk_open(this->walk_.walk, now);
   }
-  if (this->walk_open()) {
+  if (this->walk_open() && want != 2) {
     if (favs) {
       this->walk_row_build_(&before);
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
@@ -10705,6 +10705,26 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     } else {
       ::espn::walk_post(this->walk_.walk, now);
     }
+  }
+  if (want == 2) {
+    // You're all set: ALL SET with every team, then the setup screen goes by
+    // itself.
+    this->walk_row_build_(nullptr);
+    ::espn::walk_end(this->walk_.walk, now);
+    // Confetti in the first two teams' colors, unless Celebrations is a
+    // quick flash or nothing.
+    ::espn::CelebPlan &p = this->walk_.plan;
+    p = ::espn::CelebPlan{};
+    if (this->celebrations() == ::espn::CelebLevel::FULL) {
+      const auto &t = this->walk_.teams;
+      const uint32_t c0 = this->walk_.n > 0 ? this->fav_color_(t[0].league, t[0].id) : 0;
+      const uint32_t c1 = this->walk_.n > 1 ? this->fav_color_(t[1].league, t[1].id) : 0;
+      p.kind = ::espn::CelebKind::WIN;
+      p.color = ::espn::celeb_bright(c0 != 0 ? c0 : ::espn::kCelebNowPanelRgb);
+      p.alt = c1 != 0 ? ::espn::celeb_bright(c1) : ::espn::celeb_alt_for(p.color);
+      p.duration_ms = ::espn::kWalkAllSetMs;
+    }
+    ESP_LOGI(TAG, "Setup screen: You're all set, %u teams", (unsigned) this->walk_.n);
   }
   if (want == 0 && this->walk_open()) {
     ::espn::walk_close(this->walk_.walk);
@@ -10770,16 +10790,22 @@ void GamedayComponent::walk_loop_() {
     redraw = true;
   }
   this->walk_.level = level;
+  const bool ending = this->walk_.walk.ending;
   if (::espn::walk_tick(this->walk_.walk, now)) {
     redraw = true;
     if (!this->walk_open()) {
-      ESP_LOGI(TAG, "Setup screen down: no setup choice for %u s", (unsigned) (::espn::kWalkGiveUpMs / 1000));
+      if (ending)
+        ESP_LOGI(TAG, "Setup screen down: You're all set is over");
+      else
+        ESP_LOGI(TAG, "Setup screen down: no setup choice for %u s", (unsigned) (::espn::kWalkGiveUpMs / 1000));
       this->rebuild_state_(&this->last_fields_);
     }
   }
-  // The row's logos stay the cache's most recent, so none the screen shows
-  // is dropped for another (logo_cache.h pin keeps only the board's two).
-  if (this->walk_.walk.view == ::espn::WalkView::TEAMS && now - this->walk_.touch_ms >= 1000) {
+  // The logos it shows stay the cache's most recent, so none is dropped for
+  // another (logo_cache.h pin keeps only the board's two).
+  const ::espn::WalkView v = this->walk_.walk.view;
+  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET;
+  if (logos && now - this->walk_.touch_ms >= 1000) {
     this->walk_.touch_ms = now;
     for (uint8_t i = 0; i < this->walk_.n; i++)
       this->logos_.get(this->walk_.urls[i]);

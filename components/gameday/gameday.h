@@ -307,10 +307,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The setup screen (walk.h, walk_screen.cpp): up while a phone's setup
   // walkthrough is open. Main loop only.
   bool walk_open() const { return this->walk_.walk.open; }
-  // Draws it on LVGL's top layer, from the "walk" action and, while its row
-  // of logos shows, "logo_ready" (logo true; gameday-common.yaml). The Spleen
-  // fonts (8, 12, 16 and 32 px), the blank logo and whether the QC screen is
-  // up come from the YAML.
+  // Draws it on LVGL's top layer, from the "walk" action and, while it shows
+  // a logo, "logo_ready" (logo true; gameday-common.yaml). The Spleen fonts
+  // (8, 12, 16 and 32 px), the blank logo and whether the QC screen is up
+  // come from the YAML.
   void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
                  const lv_font_t *big, image::Image *blank, bool qc);
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
@@ -901,13 +901,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int newest{-1};
     uint8_t level{0};       // the light as it last saw it, to tell a brightness move
     uint32_t touch_ms{0};   // the row's logos last kept fresh in the cache
-    // The Celebrations sample: the show as a real score of the first team
-    // plays it (celeb_now_plan), kind NONE for Nothing's "No celebrations".
-    // started: the view_ms it began for, so a redraw doesn't start it over.
+    // The Celebrations sample, or You're all set's confetti: the show as a
+    // real score of the first team plays it (celeb_now_plan), kind NONE for
+    // Nothing's "No celebrations". started: the view_ms it began for, so a
+    // redraw doesn't start it over.
     ::espn::CelebPlan plan;
     uint32_t started{0};
     // The LVGL objects, made at the first draw on the top layer. The canvas
-    // and its buffer (128 x 64 RGB565 in PSRAM) are under everything else.
+    // and its buffer (W x 64 RGB565 in PSRAM) are under everything else.
     lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
     lv_obj_t *bar_bg{nullptr}, *bar{nullptr}, *mark{nullptr}, *line{nullptr};
     lv_obj_t *canvas{nullptr}, *words{nullptr};
