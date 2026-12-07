@@ -29,7 +29,8 @@ course an event is played on. 0 means not known.
 
 A point is two bytes, x and y in 0..255 for 0..1 of the course box. An
 outline is simplified with Douglas-Peucker to at most OUTLINE_POINTS points,
-a stream to at most STREAM_POINTS. Each shape is stored once per course and
+or up to OUTLINE_MAX for one that six can't follow (a lake wrapped round a
+fairway would otherwise cover it), a stream to at most STREAM_POINTS. Each shape is stored once per course and
 holes refer to it by index, so a creek beside three holes costs its points
 once.
 
