@@ -1238,20 +1238,33 @@ static void test_films() {
   GolfPageIn in = page_in(b, &extra, 5000);
   CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
   {
-    // Only the tour on screen plays its films: the PGA board up, an LPGA
-    // read's moment queues nothing; the PGA's own does.
+    // Only the tour on screen plays its films. The PGA board up: an LPGA
+    // read's moment isn't queued; the PGA's own is.
     const int pga = golf_slot(League::PGA), lpga = golf_slot(League::LPGA);
+    CHECK(q.league == League::PGA);  // from the board that found it
     GolfPagePick pick;
     pick.show = GolfPageShow::BOARD;
     pick.slot = pga;
     CHECK(!golf_film_for_shown(lpga, pick));
     CHECK(golf_film_for_shown(pga, pick));
+    // No board up yet (the boards let go, a read failing): the read that
+    // brings the board back keeps its moments.
+    pick.show = GolfPageShow::LOADING;
+    pick.slot = -1;
+    CHECK(golf_film_for_shown(pga, pick));
+    pick.show = GolfPageShow::RETRYING;
+    CHECK(golf_film_for_shown(lpga, pick));
+    // Queued while nothing was up, then the PGA board came up: the LPGA
+    // film is dropped when it would start, the PGA's plays.
     GolfPageState other;
-    if (golf_film_for_shown(lpga, pick))
-      golf_film_push(other, q);
+    GolfFilmCue l = q;
+    l.league = League::LPGA;
+    golf_film_push(other, l);
+    CHECK(!espn::detail::golf_film_direct(other, in));
     CHECK_EQ((int) other.nfilm, 0);
-    pick.show = GolfPageShow::RETRYING;  // no board up: no films
-    CHECK(!golf_film_for_shown(pga, pick));
+    golf_film_push(other, q);
+    CHECK(espn::detail::golf_film_direct(other, in));
+    CHECK(other.film.film == ::golf::Film::kHoleInOne);
   }
   golf_film_push(ps, q);
   in.now_ms = 5100;

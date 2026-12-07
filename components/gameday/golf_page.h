@@ -323,6 +323,7 @@ struct GolfFilmCue {
   int8_t cut{::espn::golf::kNoCut};
   uint8_t made{0};
   char event[24]{};
+  League league{League::PGA};  // the tour whose read found it: it plays only over that tour's board
 };
 
 constexpr uint8_t kFilmQueue = 3;          // films waiting behind the one playing
@@ -469,6 +470,7 @@ inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b,
       snprintf(out, len, "%s", b.all_names[i].last);
   };
   q.round = m.round != 0 ? m.round : b.round;
+  q.league = b.league;
   snprintf(q.event, sizeof(q.event), "%s", strncmp(b.event, "The ", 4) == 0 ? b.event + 4 : b.event);
   if (m.golfer >= 0) {
     q.id = id_of(m.golfer);
@@ -543,11 +545,13 @@ inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
   ps.film_q[ps.nfilm - 1] = q;
 }
 
-// Whether a moment found in a read of tour `slot` gets its film: only when
-// that tour's board is the one on screen. A film draws over the shown board's
+// Whether a moment found in a read of tour `slot` is queued: not while
+// another tour's board is on screen. A film draws over the shown board's
 // leaders, so another tour's new leader would play over the wrong names.
+// With no board up yet (this read may be the one that brings it), it's
+// queued, and golf_film_direct checks the tour again when it would start.
 inline bool golf_film_for_shown(int slot, const GolfPagePick &pick) {
-  return pick.show == GolfPageShow::BOARD && pick.slot == slot;
+  return !(pick.show == GolfPageShow::BOARD && pick.slot != slot);
 }
 
 
@@ -1455,6 +1459,7 @@ inline void golf_holecam(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps)
 // Plays the cue at the front of the queue when nothing is playing, and ends
 // the one playing after its length. True while a film is up. A cue older
 // than kFilmStaleMs is dropped unplayed: the read is already minutes late.
+// So is one from a tour other than the board on screen.
 inline bool golf_film_direct(GolfPageState &ps, const GolfPageIn &in) {
   const uint32_t now = in.now_ms == 0 ? 1 : in.now_ms;
   if (!in.moments)
@@ -1470,6 +1475,8 @@ inline bool golf_film_direct(GolfPageState &ps, const GolfPageIn &in) {
     memmove(&ps.film_q[0], &ps.film_q[1], sizeof(GolfFilmCue) * (size_t) (ps.nfilm - 1));
     ps.nfilm--;
     if (now - q.at_ms > kFilmStaleMs)
+      continue;
+    if (in.board != nullptr && q.league != in.board->league)
       continue;
     ps.film = q;
     ps.film_ms = now;
