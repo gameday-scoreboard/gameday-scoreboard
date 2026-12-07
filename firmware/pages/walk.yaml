@@ -1,0 +1,238 @@
+# The setup screen: while a phone's setup walkthrough is open (/gameday/set
+# walk=1, components/gameday/walk.h) the panel answers each choice here, over
+# whatever is on. A heading in gold with a rule under it, and below it:
+# - before any answer, a line saying the choices show here;
+# - each team added or taken off, the favorites as a row of logos, the
+#   newest underlined, with its name under the row;
+# - the brightness slider moving, the level as a number and a white bar,
+#   back 3 s after the last move.
+# What's this panel for steps it aside, so the real screen shows. It goes on
+# walk=0 or 2 minutes after the last setup post. It is on the top layer, so
+# no page changes and nothing under it has to come back; the Display light
+# still decides whether anything lights up.
+
+script:
+  - id: gd_walk_show
+    then:
+      - lambda: |-
+          auto &gd = id(gameday_ctl);
+          lv_obj_t *box = id(gd_walk_box);
+          // The row's logos, made the first time it shows. Not drawn, they
+          // let go of their logos, so none points at one the cache drops.
+          static lv_obj_t *imgs[16] = {};
+          const ::espn::WalkView view = gd.walk_view();
+          // Not over the QC screen, which a technician is reading.
+          const bool show = gd.walk_shown() && !id(qc_active);
+          const bool teams = show && view == ::espn::WalkView::TEAMS && gd.walk_team_count() > 0;
+          if (!teams)
+            for (lv_obj_t *img : imgs)
+              if (img != nullptr) {
+                lv_image_set_src(img, id(gd_logo_blank));
+                lv_obj_set_hidden(img, true);
+              }
+          if (!show) {
+            lv_obj_set_hidden(box, true);
+            return;
+          }
+          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const bool wide = W >= 128;
+          const bool bright = view == ::espn::WalkView::BRIGHT;
+          lv_obj_set_size(box, W, 64);
+          lv_obj_set_width(id(gd_walk_head), W);
+          lv_obj_set_width(id(gd_walk_rule), W - 8);
+          lv_obj_set_width(id(gd_walk_body), W - 2);
+          lv_obj_set_width(id(gd_walk_line), W);
+          lv_label_set_text(id(gd_walk_head), bright ? (wide ? "BRIGHTNESS" : "BRIGHT")
+                                              : view == ::espn::WalkView::TEAMS ? (wide ? "YOUR TEAMS" : "TEAMS")
+                                                                                : (wide ? "SETTING UP" : "SETUP"));
+          lv_obj_set_hidden(id(gd_walk_bar_bg), !bright);
+          lv_obj_set_hidden(id(gd_walk_mark), true);
+          lv_obj_set_style_text_color(id(gd_walk_line), lv_color_hex(0x909090), 0);
+          lv_label_set_text(id(gd_walk_line), "");
+          lv_obj_t *body = id(gd_walk_body);
+          lv_obj_set_style_text_color(body, lv_color_hex(0x909090), 0);
+          lv_obj_set_style_text_font(body, id(spleen_8)->get_lv_font(), 0);
+          if (bright) {
+            // The level and a bar, as the phone's slider says it.
+            const int pct = gd.walk_bright_pct();
+            static char num[8];
+            snprintf(num, sizeof(num), "%d%%", pct);
+            lv_obj_set_style_text_color(body, lv_color_hex(0xFFFFFF), 0);
+            lv_obj_set_style_text_font(body, (wide ? id(spleen_32) : id(spleen_16))->get_lv_font(), 0);
+            lv_label_set_text(body, num);
+            lv_obj_set_y(body, wide ? 12 : 16);
+            const int32_t bx = wide ? 16 : 4, bw = W - 2 * bx, by = wide ? 46 : 38;
+            lv_obj_set_pos(id(gd_walk_bar_bg), bx, by);
+            lv_obj_set_size(id(gd_walk_bar_bg), bw, 6);
+            lv_obj_set_size(id(gd_walk_bar), pct == 0 ? 1 : bw * pct / 100, 6);
+            lv_label_set_text(id(gd_walk_line), wide ? "slide on your phone" : "slide");
+          } else if (teams) {
+            lv_label_set_text(body, "");
+            const int n = gd.walk_team_count();
+            // The area under the rule, less two rows for the underline.
+            const int32_t top = 12, H = 40;
+            const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - 3);
+            const int shown = n - g.first;
+            const int32_t grid_h = g.rows * g.size + (g.rows - 1) * ::espn::kWalkLogoGap;
+            const int32_t y0 = top + (H - 3 - grid_h) / 2;
+            bool added = false;
+            int newest = -1;
+            const char *name = gd.walk_changed(added, newest);
+            for (int k = 0; k < 16; k++) {
+              if (imgs[k] == nullptr) {
+                imgs[k] = lv_image_create(box);
+                lv_image_set_pivot(imgs[k], 0, 0);
+              }
+              lv_obj_t *img = imgs[k];
+              if (k >= shown) {
+                lv_image_set_src(img, id(gd_logo_blank));
+                lv_obj_set_hidden(img, true);
+                continue;
+              }
+              const int i = g.first + k;
+              const int row = k / g.per_row, col = k % g.per_row;
+              // Each row centered, the last one too when it is shorter.
+              const int in_row = std::min(g.per_row, shown - row * g.per_row);
+              const int32_t row_w = in_row * g.size + (in_row - 1) * ::espn::kWalkLogoGap;
+              const int32_t x = (W - row_w) / 2 + col * (g.size + ::espn::kWalkLogoGap);
+              const int32_t y = y0 + row * (g.size + ::espn::kWalkLogoGap);
+              image::Image *logo = gd.walk_logo(i);
+              lv_image_set_src(img, logo != nullptr ? logo : id(gd_logo_blank));
+              lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
+              lv_obj_set_pos(img, x, y);
+              lv_obj_set_hidden(img, false);
+              if (i == newest) {
+                lv_obj_set_pos(id(gd_walk_mark), x, y + g.size + 1);
+                lv_obj_set_size(id(gd_walk_mark), g.size, 1);
+                lv_obj_set_hidden(id(gd_walk_mark), false);
+              }
+            }
+            if (name != nullptr) {
+              // "FC Dallas added" on a wide board, "+FC Dallas" on 64; the
+              // name without its city when the whole one doesn't fit.
+              static char line[48];
+              const lv_font_t *f = id(spleen_8)->get_lv_font();
+              for (int pass = 0; pass < 2; pass++) {
+                const char *nm = name;
+                if (pass == 1 && strchr(name, ' ') != nullptr)
+                  nm = strchr(name, ' ') + 1;
+                if (wide)
+                  snprintf(line, sizeof(line), "%s %s", nm, added ? "added" : "taken off");
+                else
+                  snprintf(line, sizeof(line), "%s%s", added ? "+" : "-", nm);
+                lv_point_t sz{};
+                lv_text_get_size(&sz, line, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                if (sz.x <= W + 1)
+                  break;
+              }
+              lv_obj_set_style_text_color(id(gd_walk_line), lv_color_hex(added ? 0x30D050 : 0x909090), 0);
+              lv_label_set_text(id(gd_walk_line), line);
+            }
+          } else {
+            // No answer yet, or a row with every team taken off.
+            const bool none = view == ::espn::WalkView::TEAMS;
+            lv_label_set_text(body, none ? "No teams yet" : "Your choices\nshow up here");
+            lv_obj_set_y(body, none ? 28 : 24);
+          }
+          if (lv_obj_is_hidden(box)) {
+            lv_obj_move_foreground(box);
+            lv_obj_set_hidden(box, false);
+          }
+
+lvgl:
+  top_layer:
+    widgets:
+      - obj:
+          id: gd_walk_box
+          scrollbar_mode: "OFF"
+          x: 0
+          y: 0
+          width: 64
+          height: 64
+          bg_opa: COVER
+          bg_color: 0x000000
+          radius: 0
+          pad_all: 0
+          border_width: 0
+          hidden: true
+          widgets:
+            - label:
+                id: gd_walk_head
+                x: 0
+                y: 0
+                width: 64
+                text_align: CENTER
+                long_mode: CLIP
+                text: ""
+                text_font: spleen_8
+                text_color: 0xFFB000
+            - obj:
+                id: gd_walk_rule
+                x: 4
+                y: 10
+                width: 56
+                height: 1
+                bg_opa: COVER
+                bg_color: 0x664600
+                radius: 0
+                pad_all: 0
+                border_width: 0
+            - label:
+                id: gd_walk_body
+                x: 1
+                y: 24
+                width: 62
+                text_align: CENTER
+                long_mode: CLIP
+                text: ""
+                text_font: spleen_8
+                text_color: 0x909090
+            # The brightness bar: grey track, white fill from the left.
+            - obj:
+                id: gd_walk_bar_bg
+                scrollbar_mode: "OFF"
+                x: 4
+                y: 38
+                width: 56
+                height: 6
+                bg_opa: COVER
+                bg_color: 0x303030
+                radius: 0
+                pad_all: 0
+                border_width: 0
+                hidden: true
+                widgets:
+                  - obj:
+                      id: gd_walk_bar
+                      x: 0
+                      y: 0
+                      width: 1
+                      height: 6
+                      bg_opa: COVER
+                      bg_color: 0xFFFFFF
+                      radius: 0
+                      pad_all: 0
+                      border_width: 0
+            # The gold line under the team just added.
+            - obj:
+                id: gd_walk_mark
+                x: 0
+                y: 0
+                width: 1
+                height: 1
+                bg_opa: COVER
+                bg_color: 0xFFB000
+                radius: 0
+                pad_all: 0
+                border_width: 0
+                hidden: true
+            - label:
+                id: gd_walk_line
+                x: 0
+                y: 55
+                width: 64
+                text_align: CENTER
+                long_mode: CLIP
+                text: ""
+                text_font: spleen_8
+                text_color: 0x909090

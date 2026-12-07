@@ -399,6 +399,11 @@
     {"name": "celebnow during a live game is refused", "panel": {"live": true}, "set": [["celebnow", "panel"], ["down", "0"]], "status": 409, "why": "live", "expect": {"down": true}},
     {"name": "celebnow on another page is refused", "panel": {"page": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "page", "expect": {}},
     {"name": "celebnow off is said before a dark screen", "start": {"celebrate": 0}, "panel": {"dark": true, "live": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "off", "expect": {}},
-    {"name": "celebnow with a team it doesn't know plays nothing, the rest applies", "set": [["celebnow", "cowboys"], ["opp", "0"]], "expect": {"opp": false}}
+    {"name": "celebnow with a team it doesn't know plays nothing, the rest applies", "set": [["celebnow", "cowboys"], ["opp", "0"]], "expect": {"opp": false}},
+    {"name": "walk 1 puts the setup screen up and sets nothing else", "set": [["walk", "1"]], "expect": {"walk": true, "favs": ["", "", "", ""]}},
+    {"name": "walk 0 takes it down", "start": {"walk": true}, "set": [["walk", "0"]], "expect": {"walk": false}},
+    {"name": "walk with a team added in the same post", "set": [["walk", "1"], ["favs", "nfl:6"]], "expect": {"walk": true, "favs": ["nfl:6", "", "", ""]}},
+    {"name": "walk past 1 is refused, the rest applies", "set": [["walk", "2"], ["opp", "0"]], "expect": {"walk": false, "opp": false}},
+    {"name": "walk yes is refused", "start": {"walk": true}, "set": [["walk", "yes"]], "expect": {"walk": true}}
   ]
 }

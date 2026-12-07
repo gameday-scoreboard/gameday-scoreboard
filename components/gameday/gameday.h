@@ -65,6 +65,7 @@
 #include "night.h"
 #include "playlists.h"
 #include "tourney.h"
+#include "walk.h"
 #include "offseason.h"
 #include "recap.h"
 #include "records.h"
@@ -305,6 +306,25 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Team logos for the board (gameday-common.yaml, gd_show_logos)
   LogoCache &logos() { return this->logos_; }
+  // The setup screen (walk.h, firmware/pages/walk.yaml); main loop only. A
+  // "walk" action redraws it.
+  bool walk_shown() const { return ::espn::walk_shown(this->walk_); }
+  ::espn::WalkView walk_view() const { return this->walk_.view; }
+  // The row: the favorites, oldest first, button-only teams left out.
+  uint8_t walk_team_count() const { return this->walk_row_ == nullptr ? 0 : this->walk_row_->n; }
+  // A team's logo, nullptr while it downloads (logo_ready redraws).
+  image::Image *walk_logo(uint8_t i) {
+    return i < this->walk_team_count() ? this->logos_.get(this->walk_row_->urls[i]) : nullptr;
+  }
+  // The row's last change while open: the team's name, nullptr for none.
+  // added is false for a team taken off; newest is its place in the row,
+  // -1 when it's not in it.
+  const char *walk_changed(bool &added, int &newest) const {
+    added = this->walk_row_ != nullptr && this->walk_row_->added;
+    newest = this->walk_row_ == nullptr ? -1 : this->walk_row_->newest;
+    return this->walk_row_ == nullptr ? nullptr : this->walk_row_->changed;
+  }
+  int walk_bright_pct() const { return ::espn::walk_bright_pct(this->display_level()); }
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) { this->base_ = base; }
   void set_panel_layout(panel_layout::PanelLayout *p) { this->panels_ = p; }
@@ -876,6 +896,28 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Plays the team's score celebration over the board now; league 0 for the
   // panel's own.
   void celebrate_now_(uint8_t league, uint32_t id);
+  // The setup screen (walk.h). walk_ and walk_row_ are the main loop's only.
+  ::espn::Walk walk_;
+  // The row of logos, made at the first walk=1 and kept, in PSRAM.
+  struct WalkRow {
+    static void *operator new(size_t size) { return psram_alloc(size); }
+    static void operator delete(void *p) { psram_free(p); }
+    std::array<::espn::TeamRef, FAV_MAX> teams{};
+    std::array<PsString, FAV_MAX> urls;
+    uint8_t n{0};
+    const char *changed{nullptr};  // a kTeams name
+    bool added{false};
+    int newest{-1};
+  };
+  WalkRow *walk_row_{nullptr};
+  // The light as the setup screen last saw it, to tell a brightness move.
+  uint8_t walk_level_{0};
+  uint32_t walk_touch_ms_{0};  // the row's logos last kept fresh in the cache
+  // walk=1 or walk=0, the rest of the request, and the favorites before it.
+  void walk_set_(const std::vector<::espn::SetOp> &ops, const std::vector<::espn::TeamRef> &before);
+  // The row from the favorites; with before, the team the change added or took off.
+  void walk_row_build_(const std::vector<::espn::TeamRef> *before);
+  void walk_loop_();
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
