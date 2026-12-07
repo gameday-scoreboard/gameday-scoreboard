@@ -14,6 +14,7 @@
 #include "badge.h"
 #include "message.h"
 #include "news.h"
+#include "score_strip.h"
 #include "season.h"
 
 namespace espn {
@@ -591,6 +592,71 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   }
   s.valid = true;
   out = s;
+  return true;
+}
+
+// Every game of a day scoreboard for the ticker's other games
+// (score_strip.h), appended to out with league set: live, final and later
+// today. A postponed or canceled game is left out. A game later today gets
+// its status from the main loop, which has the clock.
+template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  ev["status"]["type"]["state"] = true;
+  ev["status"]["type"]["completed"] = true;
+  ev["status"]["type"]["shortDetail"] = true;
+  JsonObject c = ev["competitions"].add<JsonObject>()["competitors"].add<JsonObject>();
+  c["id"] = true;
+  c["homeAway"] = true;
+  c["team"]["abbreviation"] = true;
+  c["team"]["color"] = true;
+  c["score"] = true;
+  c["curatedRank"]["current"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                              DeserializationOption::NestingLimit(20));
+  if (err)
+    return false;
+  JsonArrayConst events = doc["events"];
+  if (events.isNull())
+    return false;
+  for (JsonObjectConst e : events) {
+    const std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
+    StripGame g;
+    g.league = league;
+    if (state == "in") {
+      g.state = StripState::LIVE;
+      strip_status(detail::str_or_empty(e["status"]["type"]["shortDetail"]), g.status, sizeof g.status);
+    } else if (state == "post") {
+      if (!(e["status"]["type"]["completed"] | false))
+        continue;
+      g.state = StripState::FINAL;
+      snprintf(g.status, sizeof g.status, "%s", detail::str_or_empty(e["status"]["type"]["shortDetail"]).c_str());
+    } else if (state == "pre") {
+      g.state = StripState::LATER;
+    } else {
+      continue;
+    }
+    g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    JsonObjectConst comp = e["competitions"][0];
+    for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
+      const int r = t["curatedRank"]["current"] | 99;
+      if (r >= 1 && r < g.rank)
+        g.rank = (uint8_t) r;
+      const bool home = detail::str_or_empty(t["homeAway"]) == "home";
+      const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+      const uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
+      const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      const int16_t pts = (int16_t) detail::score_value(t["score"]);
+      snprintf(home ? g.home : g.away, sizeof g.home, "%s", abbr.c_str());
+      (home ? g.home_id : g.away_id) = id;
+      (home ? g.home_rgb : g.away_rgb) = rgb;
+      (home ? g.home_score : g.away_score) = pts;
+    }
+    if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
+      out.push_back(g);
+  }
   return true;
 }
 

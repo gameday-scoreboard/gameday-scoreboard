@@ -49,7 +49,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk"};
+                                    "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk", "scores"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -585,6 +585,7 @@ enum class SetKind : uint8_t {
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
   WALK,         // on, a phone's setup walkthrough opened (1) or ended (0): the setup screen (walk.h)
+  SCORES,       // on, other games' scores on the ticker after the game's own line (score_strip.h)
 };
 
 struct TeamRef {
@@ -997,6 +998,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::FAVTAKE);
   if (k == "leaders")
     return on(SetKind::LEADERS);
+  if (k == "scores")
+    return on(SetKind::SCORES);
   return false;
 }
 

@@ -26,6 +26,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "spark": true,

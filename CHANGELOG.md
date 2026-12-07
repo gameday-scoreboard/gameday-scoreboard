@@ -54,6 +54,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 📐 **Panel size** on the Device tab is one row, **128x64** or **64x64**, in place of the **Matrix** pictures; open it only if you built your own with one 64x64 panel
 - 🎛️ **Remote** on the Device tab is one **Add a remote** row until a WiZmote is paired, with a **Get one** link; tap it and press the remote to pair, and the panel listens for 30 seconds only after you tap
 - 📋 Team records under the logos step aside while the game clock runs and come back at breaks, so a long hockey record no longer runs into the clock; **Team records during games** on the Display tab can keep them up or off all game
+- 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
 - 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
 
 ### 🐛 Fixes
