@@ -26,6 +26,11 @@ share their source under the same license.
   and the glyphs in `components/gameday/pixel_font.h` (Spleen 5x8 and 6x12)
   are from [Spleen](https://github.com/fcambus/spleen) 2.1.0, Copyright (c)
   2018-2024 Frederic Cambus, under the BSD 2-Clause license.
+- **Golf course map data is ODbL.** The hole shapes in
+  `scripts/data/golf/` and `components/gameday/golf_holes.h` come from
+  OpenStreetMap, (c) OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
 - **The firmware as built is GPLv3.** It is built on ESPHome, whose C++
   runtime is GPLv3, so a compiled Game Day Scoreboard firmware is a GPLv3
   work as a whole.
