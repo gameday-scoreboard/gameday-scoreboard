@@ -30,6 +30,13 @@ void PageChanger::hook(lv_display_t *disp) {
   if (disp == nullptr || this->disp_ != nullptr)
     return;
   this->disp_ = disp;
+  // ESPHome's LVGL rounds every area to its draw_rounding (2 unless set) on
+  // this same event; what the wipe changes has to stay on that grid, or LVGL
+  // finds no row count that fits and draws one area forever (a watchdog
+  // restart, 12/6). One pixel through the rounder gives the grid.
+  lv_area_t probe{1, 1, 1, 1};
+  lv_display_send_event(disp, LV_EVENT_INVALIDATE_AREA, &probe);
+  this->grid_ = probe.x2 - probe.x1 + 1 > 1 ? probe.x2 - probe.x1 + 1 : 1;
   lv_display_add_event_cb(disp, display_event_, LV_EVENT_SCREEN_UNLOAD_START, this);
   lv_display_add_event_cb(disp, display_event_, LV_EVENT_SCREEN_LOADED, this);
   lv_display_add_event_cb(disp, display_event_, LV_EVENT_INVALIDATE_AREA, this);
@@ -99,17 +106,27 @@ void PageChanger::display_event_(lv_event_t *e) {
       break;
     }
     case LV_EVENT_INVALIDATE_AREA: {
-      if (!self->busy_ || self->style_now_ != PageChange::WIPE)
+      // LVGL also sends this while it draws, to round its row count
+      // (get_max_row in lv_refr.c); that area is left alone.
+      if (!self->busy_ || self->style_now_ != PageChange::WIPE || self->disp_->rendering_in_progress)
         break;
       // Only left of the edge is redrawn; right of it the panel keeps the old
-      // page. An area wholly right of it shrinks to one pixel already drawn.
+      // page. An area wholly right of it becomes the last strip already drawn
+      // (the first strip before the edge moves). The edge moves on the grid.
       auto *a = static_cast<lv_area_t *>(lv_event_get_param(e));
-      const int32_t last = self->edge_ > 0 ? self->edge_ - 1 : 0;
+      const lv_area_t in = *a;
+      const int32_t g = self->grid_;
+      const int32_t last = self->edge_ - 1;
       if (a->x1 > last) {
-        a->x1 = a->x2 = last;
-        a->y2 = a->y1;
+        a->x1 = self->edge_ >= g ? self->edge_ - g : 0;
+        a->x2 = a->x1 + g - 1;
       } else if (a->x2 > last) {
         a->x2 = last;
+      }
+      if (a->x2 < a->x1 || a->y2 < a->y1) {
+        ESP_LOGW(TAG, "Wipe left area %d,%d %d,%d as it was (edge %d)", (int) in.x1, (int) in.y1, (int) in.x2,
+                 (int) in.y2, (int) self->edge_);
+        *a = in;
       }
       break;
     }
@@ -207,6 +224,7 @@ void PageChanger::fade_step_(void *obj, int32_t v) {
 
 void PageChanger::wipe_step_(void *obj, int32_t v) {
   PageChanger &self = get();
+  v = v / self.grid_ * self.grid_;
   const int32_t was = self.edge_;
   if (v <= was)
     return;

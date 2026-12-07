@@ -75,6 +75,7 @@ class PageChanger {
   lv_timer_t *black_{nullptr};
   lv_obj_t *skip_[4]{};
   int32_t edge_{0};             // WIPE: columns left of this are the new page
+  int32_t grid_{1};             // ESPHome's draw_rounding, learned in hook()
   bool busy_{false};
   // Holding: LVGL draws held_from_ over the new screen until release().
   lv_obj_t *hold_screen_{nullptr};
