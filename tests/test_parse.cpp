@@ -542,6 +542,22 @@ static void test_live_scan() {
   CHECK_EQ(live_index(all, "nope"), -1);
   CHECK_EQ(live_index(all, ""), -1);
   CHECK_EQ(scan_keep_shown(all, "b1", true, false), 1);
+
+  // Favorite #1's card while a new Live games scan runs: a game to come, read
+  // in the last six hours. Kickoff 7:15 PM, now 10:16 AM on 2026-12-07 (the
+  // bench run that measured 3.6 s without it).
+  {
+    const uint32_t six_h = 6u * 3600u * 1000u;
+    const int64_t kick = 1796692500, now = 1796660160;
+    CHECK(kept_card_now(true, true, false, kick, now, 20000, six_h));
+    CHECK(!kept_card_now(false, true, false, kick, now, 20000, six_h));  // never read
+    CHECK(!kept_card_now(true, false, false, kick, now, 20000, six_h));  // live or final: a score to read
+    CHECK(!kept_card_now(true, true, false, kick, now, six_h, six_h));   // six hours old
+    CHECK(kept_card_now(true, true, false, kick, now, six_h - 1, six_h));
+    CHECK(!kept_card_now(true, true, false, kick, kick, 20000, six_h));      // kickoff now: may be on
+    CHECK(!kept_card_now(true, true, false, kick, kick + 60, 20000, six_h));  // ESPN still says pre
+    CHECK(kept_card_now(true, true, true, now - 3600, now, 20000, six_h));    // TBD: midnight placeholder
+  }
   // A rescan (Switch every) is not the rest of a scan: it moves on as before.
   CHECK_EQ(scan_keep_shown(all, "b1", false, false), -1);
   // The shown game ended meanwhile and left the list: pick again.
