@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -43,6 +43,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_golf_page
 	./build/test_golf_holes
 	./build/test_golf_coursemap
+	./build/test_golf_holecam
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -161,6 +162,13 @@ build/test_golf_holes: test_golf_holes.cpp ../components/gameday/golf_holes.h ..
 build/test_golf_coursemap: test_golf_coursemap.cpp ../components/gameday/golf_coursemap.h ../components/gameday/golf_coursemap_draw.h ../components/gameday/golf_holes.h ../components/gameday/golf_hole_gen.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_coursemap.cpp -o $@ $(LDFLAGS)
+
+# The golf hole cam: shots planned to fit a recorded score (golf_shots.h),
+# the replay's timing and ball (golf_holecam.h) and its frames
+# (golf_holecam_draw.h).
+build/test_golf_holecam: test_golf_holecam.cpp ../components/gameday/golf_shots.h ../components/gameday/golf_holecam.h ../components/gameday/golf_holecam_draw.h ../components/gameday/golf_holes.h ../components/gameday/golf_hole_gen.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_holecam.cpp -o $@ $(LDFLAGS)
 
 build/test_flights: test_flights.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
