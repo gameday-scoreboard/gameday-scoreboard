@@ -72,8 +72,8 @@ struct MapClip {
 
 namespace map_detail {
 
-constexpr int kMaxPts = 16;  // the longest packed outline or stream is 10
-constexpr int kMaxLine = 8;  // the longest packed center line is 6
+constexpr int kMaxPts = 16;  // the longest packed outline is 16 points, a stream 10
+constexpr int kMaxLine = 8;  // the longest packed center line is 8
 
 struct Poly {
   std::array<MapPt, kMaxPts> p{};

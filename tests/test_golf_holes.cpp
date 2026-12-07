@@ -74,7 +74,7 @@ static void test_augusta() {
   CHECK(c->aspect_milli == 1288, "aspect %u, want 1288", c->aspect_milli);
 
   // Every hole has exactly one green and one tee, and every outline it
-  // refers to has 3 to 6 points (streams up to 10). Rae's Creek runs past
+  // refers to has 3 to 16 points (streams up to 10). Rae's Creek runs past
   // 11, 12 and 13, and 14 is the one hole at Augusta with no bunker.
   for (int i = 0; i < c->hole_count; i++) {
     const PackedHole &h = c->holes[i];
@@ -91,7 +91,7 @@ static void test_augusta() {
       if (s.kind == ShapeKind::STREAM)
         CHECK(s.count >= 2 && s.count <= 10, "hole %d stream has %d points", h.number, s.count);
       else
-        CHECK(s.count >= 3 && s.count <= 6, "hole %d outline has %d points", h.number, s.count);
+        CHECK(s.count >= 3 && s.count <= 16, "hole %d outline has %d points", h.number, s.count);
     }
     CHECK(greens == 1, "hole %d has %d greens", h.number, greens);
     CHECK(tees == 1, "hole %d has %d tees", h.number, tees);
@@ -153,7 +153,12 @@ static void test_every_course() {
             h.line_count);
       int greens = 0, tees = 0;
       for (int r = 0; r < h.ref_count; r++) {
-        ShapeKind kind = c.shapes[c.refs[h.ref_first + r]].kind;
+        const PackedShape &s = c.shapes[c.refs[h.ref_first + r]];
+        ShapeKind kind = s.kind;
+        // The drawing code holds 16 points an outline (golf_shots.h
+        // kMaxOutline, golf_coursemap_draw.h kMaxPts) and 10 a stream.
+        CHECK(s.count >= (kind == ShapeKind::STREAM ? 2 : 3) && s.count <= (kind == ShapeKind::STREAM ? 10 : 16),
+              "%s hole %d shape has %d points", c.key, h.number, s.count);
         greens += kind == ShapeKind::GREEN;
         tees += kind == ShapeKind::TEE;
       }
