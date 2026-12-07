@@ -4036,10 +4036,14 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   this->scan_live_sides_.clear();  // until the next scan
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);
-  this->emit_({});  // clear the board while the next fetch runs
+  // Live games puts favorite #1's card up if the panel holds a fresh one;
+  // otherwise the board clears while the next fetch runs. One draw either way.
+  const bool kept = this->live_mode_() && this->show_kept_card_();
+  if (!kept)
+    this->emit_({});
   this->fire_action_("board_pending");  // the boot screen holds (gameday-common.yaml)
-  if (this->live_mode_())
-    this->show_kept_card_();
+  if (kept)
+    this->mark_board_ready_();  // after board_pending, which would start a new hold
   this->end_backoff_wait_();
   this->schedule_next_(0);
   if (!owner_pick)
@@ -4077,7 +4081,6 @@ bool GamedayComponent::show_kept_card_() {
     ::espn::reset_in_place(this->prev_);
     this->post_since_ms_ = 0;
     this->emit_({});
-    this->mark_board_ready_();
     return true;
   }
   return false;
