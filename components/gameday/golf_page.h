@@ -1,0 +1,896 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// What the golf page (firmware/pages/golf.yaml) draws, one frame at a time,
+// into its canvas: the leaderboard made big (the race, how they got here,
+// movers today; golf_race.h and golf_race_draw.h paint their pixels) and
+// your golfer's scorecard (golf_scorecard.h, golf_scorecard_draw.h), taken
+// in turn by Director as the owner picked them. The text goes into the same
+// canvas in the panel's Spleen fonts (pixel_font.h), so a frame is one
+// picture: the host tests check it and tools can save it.
+//
+// The component keeps the boards (golf.h); this file turns one into a frame.
+// What the read doesn't give yet (a golfer's country, places after each
+// round, hole scores) comes in GolfExtra and the card when it has it, and
+// the page does without: a grey flag, no climb chart, a dash for places
+// moved, the four rounds in place of the holes.
+// Pure, with no ESPHome includes, so the host tests compile it directly.
+#pragma once
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "golf.h"
+#include "golf_flags.h"
+#include "golf_race.h"
+#include "golf_race_draw.h"
+#include "golf_scorecard.h"
+#include "golf_scorecard_draw.h"
+#include "golf_settings.h"
+#include "pixel_font.h"
+
+// Built for size, as the F1 page is: ten small frames a second don't need
+// the speed, and the flash is scarce.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
+namespace espn {
+
+// ---- Pixels and words ------------------------------------------------------
+
+using GolfCanvas = ::golf::RaceCanvas;
+enum class GolfFont : uint8_t { F8, F12 };
+
+// The design mockup's colours (the beta lab's golf experiment).
+constexpr uint32_t kGolfWhite = 0xE1E1E1, kGolfDim = 0x5A5A5A, kGolfGold = 0xFFB000, kGolfRed = 0xFF2828,
+                   kGolfBlue = 0x468CFF, kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
+// A followed golfer's own colour, by their place in the favorites
+inline constexpr uint32_t kGolferColours[5] = {0xFF7800, 0x00C8FF, 0xFF3CC8, 0x8CFF3C, 0xFFE63C};
+
+// A total or a round to par: red under, white level, blue over (a TV board's
+// black for over can't show on LEDs).
+inline uint32_t golf_score_rgb(int to_par) { return to_par < 0 ? kGolfRed : to_par > 0 ? kGolfBlue : kGolfWhite; }
+
+// "-11", "E", "+4"
+inline void golf_par_text(char *out, size_t n, int to_par) {
+  if (to_par == 0)
+    snprintf(out, n, "E");
+  else
+    snprintf(out, n, "%+d", to_par);
+}
+
+inline int golf_cell_w(GolfFont f) { return f == GolfFont::F8 ? 5 : 6; }
+inline int golf_text_w(const char *s, GolfFont f = GolfFont::F8) { return (int) strlen(s) * golf_cell_w(f); }
+
+inline void golf_glyph(GolfCanvas &c, int x, int y, char ch, uint32_t rgb, GolfFont f) {
+  if (ch < kPixelFontFirst || ch > kPixelFontLast)
+    ch = '?';
+  const int i = ch - kPixelFontFirst;
+  const bool small = f == GolfFont::F8;
+  const uint8_t *rows = small ? kSpleen5x8[i] : kSpleen6x12[i];
+  const int h = small ? 8 : 12, w = small ? 5 : 6;
+  for (int r = 0; r < h; r++)
+    for (int k = 0; k < w; k++)
+      if (rows[r] & (0x80 >> k))
+        c.put(x + k, y + r, rgb);
+}
+
+// A line of text with its top left at (x, y)
+inline void golf_text(GolfCanvas &c, int x, int y, const char *s, uint32_t rgb, GolfFont f = GolfFont::F8) {
+  for (; *s != '\0'; s++, x += golf_cell_w(f))
+    golf_glyph(c, x, y, *s, rgb, f);
+}
+// ... ending at `right`
+inline void golf_text_r(GolfCanvas &c, int right, int y, const char *s, uint32_t rgb, GolfFont f = GolfFont::F8) {
+  golf_text(c, right - golf_text_w(s, f), y, s, rgb, f);
+}
+// ... centred on cx
+inline void golf_text_c(GolfCanvas &c, int cx, int y, const char *s, uint32_t rgb, GolfFont f = GolfFont::F8) {
+  golf_text(c, cx - golf_text_w(s, f) / 2, y, s, rgb, f);
+}
+
+inline void golf_fill(GolfCanvas &c, int x0, int y0, int x1, int y1, uint32_t rgb) {
+  for (int y = y0; y <= y1; y++)
+    for (int x = x0; x <= x1; x++)
+      c.put(x, y, rgb);
+}
+
+// Upper case, at most `max` characters
+inline void golf_upper(char *out, size_t n, const char *s, size_t max) {
+  size_t o = 0;
+  for (; s != nullptr && *s != '\0' && o < max && o + 1 < n; s++)
+    out[o++] = (*s >= 'a' && *s <= 'z') ? (char) (*s - 'a' + 'A') : *s;
+  out[o] = '\0';
+}
+
+// The place as the board shows it: "3", "T3", "CUT", "OUT", "-"
+inline void golf_place_text(char *out, size_t n, uint16_t place, bool tied, GolfGone gone = GolfGone::NO) {
+  if (gone != GolfGone::NO)
+    snprintf(out, n, "%s", gone == GolfGone::CUT ? "CUT" : "OUT");
+  else if (place == 0)
+    snprintf(out, n, "-");
+  else
+    snprintf(out, n, "%s%u", tied ? "T" : "", (unsigned) place);
+}
+
+// Words centred on up to `max_lines` lines from y, broken at spaces.
+// Returns the y under the last line.
+inline int golf_wrap(GolfCanvas &c, int y, const char *words, GolfFont f, uint32_t rgb, int max_lines) {
+  const int per = c.w / golf_cell_w(f);
+  const int lh = f == GolfFont::F8 ? 9 : 13;
+  const char *p = words;
+  for (int line = 0; line < max_lines && p != nullptr && *p != '\0'; line++) {
+    while (*p == ' ')
+      p++;
+    int len = (int) strlen(p);
+    if (len > per) {
+      int cut = per;
+      while (cut > 0 && p[cut] != ' ')
+        cut--;
+      len = cut > 0 ? cut : per;
+    }
+    char buf[40];
+    snprintf(buf, sizeof(buf), "%.*s", len < (int) sizeof(buf) - 1 ? len : (int) sizeof(buf) - 1, p);
+    golf_text_c(c, c.w / 2, y, buf, rgb, f);
+    y += lh;
+    p += len;
+  }
+  return y;
+}
+
+// ---- What the page is told -------------------------------------------------
+
+// What the read gives about a golfer beyond the board's row, when it gives
+// it. Every field may be unknown.
+struct GolfExtra {
+  uint32_t id{0};
+  char country[4]{};  // ESPN's flag code, "eng"; "" for none (a grey box)
+  uint8_t after[3]{};  // place after rounds 1, 2 and 3; 0 unknown
+  uint8_t round_start{0};  // place when the round being played started; 0 unknown
+  int8_t rounds[4]{::golf::kNotPlayed, ::golf::kNotPlayed, ::golf::kNotPlayed, ::golf::kNotPlayed};  // each round to par
+};
+
+struct GolfPageIn {
+  const GolfBoard *board{nullptr};
+  const GolfExtra *extra{nullptr};
+  uint8_t nextra{0};
+  const uint32_t *follow{nullptr};  // this tour's followed golfers, in favorites order (their colours)
+  uint8_t nfollow{0};
+  // Your golfer's round hole by hole and the strokes on each hole (by hole
+  // number), when the read has them; the four rounds instead when not.
+  const ::golf::CardRound *card{nullptr};
+  const uint8_t *card_strokes{nullptr};
+  uint32_t card_id{0};  // whose round card is
+  uint8_t scenes{kGolfAllScenes};
+  uint32_t now_ms{0};
+  // A message instead of everything: "GOLF" / "Loading the leaderboard",
+  // or before an event its name and when it starts.
+  const char *msg_title{""};
+  const char *msg_sub{""};
+};
+
+// What the page puts up for the tours it reads: a board, or one of the
+// messages. The board is a tour read at least once (valid), whatever its
+// next read's schedule; a board the golf card would leave off (golf_fresh)
+// gives the message for where its event stands instead.
+enum class GolfPageShow : uint8_t {
+  BOARD,     // slot's board
+  STARTS,    // an event to come: name (none for "GOLF") and start
+  NONE,      // no tournament this week
+  LOADING,   // no tour read yet
+  RETRYING,  // the reads fail, or an event in progress hasn't been read for an hour
+  NO_CLOCK,  // nothing is fresh before the clock is set
+};
+struct GolfPagePick {
+  GolfPageShow show{GolfPageShow::LOADING};
+  int slot{-1};               // the tour picked, -1 when none is read
+  const char *name{nullptr};  // STARTS: the event's name, nullptr for the next one after a final
+  int64_t start{0};           // STARTS: its start
+};
+// boards and failed are kGolfSlots long, by golf_slot(); slots are the
+// page's tours as bits. Of the tours read: a round being played first, then
+// an event in progress, then one over (fresh boards only); a tour with a
+// followed golfer on its board before one without; then the tours' order.
+inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
+                                   int64_t now) {
+  GolfPagePick p;
+  if (!clock) {
+    p.show = GolfPageShow::NO_CLOCK;
+    return p;
+  }
+  int best_rank = -1;
+  bool any_failed = false;
+  for (int s = 0; s < kGolfSlots; s++) {
+    if (!(slots & (1u << s)))
+      continue;
+    any_failed = any_failed || failed[s];
+    const GolfBoard &b = boards[s];
+    if (!b.valid)
+      continue;
+    int rank = 0;
+    if (golf_fresh(b, now))
+      rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank) {
+      p.slot = s;
+      best_rank = rank;
+    }
+  }
+  if (p.slot < 0) {
+    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
+    return p;
+  }
+  const GolfBoard &b = boards[p.slot];
+  const bool over = b.end_epoch != 0 && now - b.end_epoch > kGolfStaleSecs;
+  if (golf_fresh(b, now)) {
+    p.show = GolfPageShow::BOARD;
+  } else if (golf_scored(b) && b.state != GolfState::POST && !over) {
+    p.show = GolfPageShow::RETRYING;  // scores over an hour old
+  } else if (golf_scored(b) && b.state != GolfState::POST) {
+    p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
+  } else if (golf_scored(b)) {
+    // A final kept past its four days: the next event, when ESPN named one
+    p.show = b.next_epoch > now - kGolfStaleSecs && b.next_epoch != 0 ? GolfPageShow::STARTS : GolfPageShow::NONE;
+    p.start = b.next_epoch;
+  } else if (b.event[0] != '\0' && b.start_epoch != 0) {
+    p.show = GolfPageShow::STARTS;
+    p.name = b.event;
+    p.start = b.start_epoch;
+  } else {
+    p.show = GolfPageShow::NONE;
+  }
+  return p;
+}
+
+// ---- What the page keeps between frames ------------------------------------
+
+// One golfer of a read, as the race compares two reads
+struct GolfSeen {
+  uint32_t id{0};
+  int16_t total{0};
+  uint16_t place{0};
+  bool tied{false};
+};
+
+struct GolfPageState {
+  int64_t read_epoch{-1};  // the read `now` is from
+  int league{-1};
+  char event[48]{};
+  GolfSeen now[kGolfRowsMax]{};
+  uint8_t nnow{0};
+  GolfSeen before[kGolfRowsMax]{};  // the read before, for the race's change
+  uint8_t nbefore{0};
+  bool change{false};   // the last read moved somebody, and the race hasn't played it
+  bool playing{false};  // this turn of the race plays it
+  GolfScene scene{GolfScene::COUNT};  // COUNT: a message is up
+  uint32_t since_ms{0};  // the scene's turn began
+  uint32_t frame{0};
+};
+
+// The page select moved to or from Golf because the panel did it (the
+// boot's restore), not somebody's pick: pages/golf.yaml's callback skips it.
+struct GolfPageFlags {
+  bool own_change{false};
+};
+inline GolfPageFlags &golf_page_flags() {
+  static GolfPageFlags f;
+  return f;
+}
+
+constexpr float kGolferTurn = ::golf::kCardDuration;  // your golfer's turn, seconds
+constexpr float kBoardShortLoop = ::golf::kRaceEnd + (::golf::kBoardLoop - ::golf::kClimbEnd);  // with no climb
+
+namespace detail {
+
+inline const GolfExtra *golf_extra(const GolfPageIn &in, uint32_t id) {
+  for (uint8_t i = 0; in.extra != nullptr && i < in.nextra; i++)
+    if (in.extra[i].id == id)
+      return &in.extra[i];
+  return nullptr;
+}
+
+inline const GolfRow *golf_row_of(const GolfBoard &b, uint32_t id) {
+  for (const GolfRow &r : b.rows)
+    if (r.id == id)
+      return &r;
+  return nullptr;
+}
+
+// The followed golfer's colour, or 0 for a golfer nobody follows
+inline uint32_t golf_follow_rgb(const GolfPageIn &in, uint32_t id) {
+  for (uint8_t i = 0; in.follow != nullptr && i < in.nfollow; i++)
+    if (in.follow[i] == id)
+      return kGolferColours[i % 5];
+  return 0;
+}
+
+// A row the race and the movers can draw: still in, with a score
+inline bool golf_drawable(const GolfRow &r) { return r.gone == GolfGone::NO && r.score[0] != '\0'; }
+
+// Takes a new read into the state: the read before becomes `before`, and a
+// change in anybody's total waits for the race's next turn. A new event or
+// tour starts over.
+inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
+  if (b.read_epoch == ps.read_epoch && (int) b.league == ps.league)
+    return;
+  const bool same = (int) b.league == ps.league && strcmp(b.event, ps.event) == 0;
+  ps.read_epoch = b.read_epoch;
+  ps.league = (int) b.league;
+  snprintf(ps.event, sizeof(ps.event), "%s", b.event);
+  memcpy(ps.before, ps.now, sizeof(ps.now));
+  ps.nbefore = same ? ps.nnow : 0;
+  ps.nnow = 0;
+  for (const GolfRow &r : b.rows) {
+    int total = 0;
+    if (!golf_drawable(r) || !golf_score(r.score, total) || ps.nnow >= kGolfRowsMax)
+      continue;
+    GolfSeen &s = ps.now[ps.nnow++];
+    s.id = r.id;
+    s.total = (int16_t) total;
+    s.place = r.place;
+    s.tied = r.tied;
+  }
+  bool moved = false;
+  for (uint8_t i = 0; i < ps.nnow; i++)
+    for (uint8_t k = 0; k < ps.nbefore; k++)
+      if (ps.before[k].id == ps.now[i].id && ps.before[k].total != ps.now[i].total)
+        moved = true;
+  ps.change = moved;
+}
+
+// The climb chart needs the top five's places after rounds 1 to 3, so it
+// shows from the fourth round on.
+inline bool golf_climb_ready(const GolfPageIn &in, const GolfPageState &ps) {
+  if (ps.nnow < 2 || in.board == nullptr || (in.board->round < 4 && in.board->state != GolfState::POST))
+    return false;
+  for (uint8_t i = 0; i < ps.nnow && i < ::golf::kClimbGolfers; i++) {
+    const GolfExtra *e = golf_extra(in, ps.now[i].id);
+    if (e == nullptr || e->after[0] == 0 || e->after[1] == 0 || e->after[2] == 0)
+      return false;
+  }
+  return true;
+}
+
+inline float golf_board_loop(const GolfPageIn &in, const GolfPageState &ps) {
+  return golf_climb_ready(in, ps) ? ::golf::kBoardLoop : kBoardShortLoop;
+}
+
+// The followed golfer your golfer shows: the first one on the board
+inline const GolfRow *golf_your_golfer(const GolfPageIn &in) {
+  if (in.board == nullptr)
+    return nullptr;
+  for (uint8_t i = 0; in.follow != nullptr && i < in.nfollow; i++) {
+    const GolfRow *r = golf_row_of(*in.board, in.follow[i]);
+    if (r != nullptr && r->score[0] != '\0')
+      return r;
+  }
+  return nullptr;
+}
+
+inline bool golf_scene_fits(const GolfPageIn &in, const GolfPageState &ps, GolfScene s) {
+  if (s == GolfScene::BOARD)
+    return ps.nnow > 0;
+  if (s == GolfScene::GOLFER)  // the PGA Tour's alone carries hole-by-hole scores
+    return in.board != nullptr && in.board->league == League::PGA && golf_your_golfer(in) != nullptr;
+  return false;
+}
+
+inline float golf_turn_s(const GolfPageIn &in, const GolfPageState &ps, GolfScene s) {
+  return s == GolfScene::BOARD ? golf_board_loop(in, ps) : kGolferTurn;
+}
+
+// Director: the scene up now. A turn runs its length (one loop of the
+// board, the scorecard's 8 s), then the next picked scene that has
+// something to show takes over; one alone starts its turn again. With
+// nothing picked to show, the board does.
+inline void golf_direct(GolfPageState &ps, const GolfPageIn &in) {
+  const uint32_t now = in.now_ms == 0 ? 1 : in.now_ms;
+  const uint8_t n = (uint8_t) GolfScene::COUNT;
+  const bool up = ps.scene != GolfScene::COUNT;
+  const bool fits = up && (in.scenes & (1u << (uint8_t) ps.scene)) && golf_scene_fits(in, ps, ps.scene);
+  if (fits && (float) (now - ps.since_ms) / 1000.0f < golf_turn_s(in, ps, ps.scene))
+    return;
+  GolfScene next = GolfScene::COUNT;
+  const uint8_t from = up ? (uint8_t) ps.scene : n - 1;
+  for (uint8_t k = 1; k <= n && next == GolfScene::COUNT; k++) {
+    const GolfScene s = (GolfScene) ((from + k) % n);
+    if ((in.scenes & (1u << (uint8_t) s)) && golf_scene_fits(in, ps, s))
+      next = s;
+  }
+  if (next == GolfScene::COUNT && golf_scene_fits(in, ps, GolfScene::BOARD))
+    next = GolfScene::BOARD;
+  ps.scene = next;
+  ps.since_ms = now;
+  if (next == GolfScene::BOARD) {
+    ps.playing = ps.change;
+    ps.change = false;
+  }
+}
+
+// "RSM CLASSIC R4": the event's name in capitals without a leading "The",
+// cut to fit, then the round's word.
+inline void golf_event_head(char *out, size_t n, const GolfBoard &b, int max_chars) {
+  char word[12];
+  if (b.state == GolfState::POST)
+    snprintf(word, sizeof(word), "FINAL");
+  else if (b.playoff)
+    snprintf(word, sizeof(word), "PLAYOFF");
+  else if (b.round > 0)
+    snprintf(word, sizeof(word), "R%u", (unsigned) b.round);
+  else
+    word[0] = '\0';
+  const char *name = b.event;
+  if ((name[0] == 'T' || name[0] == 't') && (name[1] == 'h' || name[1] == 'H') && (name[2] == 'e' || name[2] == 'E') &&
+      name[3] == ' ')
+    name += 4;
+  int room = max_chars - (int) strlen(word) - (word[0] != '\0' ? 1 : 0);
+  char up[48];
+  golf_upper(up, sizeof(up), name, room > 0 ? (size_t) room : 0);
+  int len = (int) strlen(up);
+  // Cut inside a word: back to the space before it, if there is one
+  if (len < (int) strlen(name) && name[len] != ' ') {
+    int k = len;
+    while (k > 0 && up[k - 1] != ' ')
+      k--;
+    if (k > 0)
+      up[len = k] = '\0';
+  }
+  while (len > 0 && up[len - 1] == ' ')
+    up[--len] = '\0';
+  snprintf(out, n, "%s%s%s", up, up[0] != '\0' && word[0] != '\0' ? " " : "", word);
+}
+
+inline void golf_head_bar(GolfCanvas &c, const char *left, const char *right, uint32_t lrgb = kGolfGold,
+                        uint32_t rrgb = kGolfWhite) {
+  golf_fill(c, 0, 0, c.w - 1, 7, 0);
+  golf_text(c, 1, 0, left, lrgb);
+  if (right != nullptr && right[0] != '\0')
+    golf_text_r(c, c.w, 0, right, rrgb);
+}
+
+inline const ::golf::Flag *golf_flag_of(const GolfPageIn &in, uint32_t id) {
+  const GolfExtra *e = golf_extra(in, id);
+  return e != nullptr ? ::golf::find_flag(e->country) : nullptr;
+}
+
+// ---- The race --------------------------------------------------------------
+
+inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  const bool wide = c.w >= 128;
+  const GolfBoard &b = *in.board;
+  // The golfers: the top six of both reads, in the order the read before
+  // had them (so only the golfers who scored move), any it didn't have
+  // last. With no change to play, this read's top six.
+  ::golf::RaceRow rows[::golf::kRaceRows];
+  const ::golf::Flag *flags[::golf::kRaceRows];
+  bool tied_now[::golf::kRaceRows]{}, tied_before[::golf::kRaceRows]{};
+  size_t n = 0;
+  auto add = [&](const GolfSeen &now, const GolfSeen *was) {
+    for (size_t i = 0; i < n; i++)
+      if (rows[i].id == now.id)
+        return;
+    if (n >= (size_t) ::golf::kRaceRows)
+      return;
+    const GolfRow *r = golf_row_of(b, now.id);
+    rows[n] = ::golf::RaceRow{now.id,
+                              now.total,
+                              was != nullptr ? was->total : now.total,
+                              (uint8_t) (was != nullptr ? was->place : now.place),
+                              (uint8_t) now.place,
+                              r != nullptr ? r->thru : (uint8_t) 0};
+    tied_now[n] = now.tied;
+    tied_before[n] = was != nullptr ? was->tied : now.tied;
+    flags[n] = golf_flag_of(in, now.id);
+    n++;
+  };
+  if (ps.playing) {
+    for (uint8_t k = 0; k < ps.nbefore; k++)
+      for (uint8_t i = 0; i < ps.nnow; i++)
+        if (ps.now[i].id == ps.before[k].id && (k < ::golf::kRaceLanes || i < ::golf::kRaceLanes))
+          add(ps.now[i], &ps.before[k]);
+  }
+  for (uint8_t i = 0; i < ps.nnow && i < ::golf::kRaceLanes; i++) {
+    const GolfSeen *was = nullptr;
+    for (uint8_t k = 0; ps.playing && k < ps.nbefore; k++)
+      if (ps.before[k].id == ps.now[i].id)
+        was = &ps.before[k];
+    add(ps.now[i], was);
+  }
+  ::golf::draw_race(c, rows, flags, n, t);
+
+  // The words over each lane: place, name, total
+  std::array<::golf::LaneFrame, ::golf::kRaceRows> lf{};
+  const ::golf::RaceLayout l = ::golf::race_layout(c.w);
+  const size_t laid = ::golf::race_frame(rows, n, l, t, lf);
+  bool better = false, lit_any = false;
+  for (size_t i = 0; i < laid; i++) {
+    const ::golf::LaneFrame &f = lf[i];
+    better = better || rows[i].total < rows[i].prev_total;
+    lit_any = lit_any || f.lit;
+    if (!f.visible)
+      continue;
+    const GolfRow *r = golf_row_of(b, rows[i].id);
+    const uint32_t mine = golf_follow_rgb(in, rows[i].id);
+    uint32_t nc = mine != 0 ? mine : kGolfWhite;
+    if (f.lit && (int) (t * 6) % 2 == 0)
+      nc = kGolfGold;
+    char name[12], tot[8];
+    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 7 : 3);
+    golf_par_text(tot, sizeof(tot), (int) std::lround(f.total));
+    if (wide) {
+      char place[8];
+      const bool now_place = ::golf::change_progress(t) >= 0.5f;  // as race_frame picks the place
+      golf_place_text(place, sizeof(place), f.place, now_place ? tied_now[i] : tied_before[i]);
+      golf_text_r(c, 15, f.y, place, f.place == 1 ? kGolfGold : kGolfDim);
+    }
+    golf_text(c, l.name_x, f.y, name, nc);
+    golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)));
+  }
+  char head[32];
+  if (wide) {
+    const bool cheer = lit_any && t > ::golf::kChangeStart && t < ::golf::kLitEnd;
+    const char *right = cheer ? (better ? "BIRDIES!" : "BOGEYS") : "THE RACE";
+    golf_event_head(head, sizeof(head), b, (c.w - 1 - golf_text_w(right) - 4) / 5);
+    golf_head_bar(c, head, right, kGolfGold, cheer ? ((int) (t * 5) % 2 ? kGolfRed : kGolfGold) : kGolfWhite);
+  } else {
+    char h[kGolfHead];
+    ::espn::golf_header(b, h);
+    golf_head_bar(c, h, "");
+  }
+}
+
+// ---- How they got here -----------------------------------------------------
+
+inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float s) {
+  const bool wide = c.w >= 128;
+  ::golf::ClimbRow rows[::golf::kClimbGolfers]{};
+  uint32_t colours[::golf::kClimbGolfers]{};
+  const size_t n = ps.nnow < ::golf::kClimbGolfers ? ps.nnow : (size_t) ::golf::kClimbGolfers;
+  for (size_t i = 0; i < n; i++) {
+    const GolfExtra *e = golf_extra(in, ps.now[i].id);
+    for (int r = 0; r < 3; r++)
+      rows[i].after[r] = e != nullptr ? e->after[r] : 0;
+    const uint32_t mine = golf_follow_rgb(in, ps.now[i].id);
+    colours[i] = mine != 0 ? mine : ::golf::kClimbColours[i];
+  }
+  ::golf::draw_climb(c, rows, n, s, colours);
+  for (size_t i = 0; i < n; i++) {
+    const float k = ::golf::clamp01((s - 0.4f - (float) i * 0.9f) / 1.4f);
+    if (k < 1.0f)
+      continue;
+    const int y = (int) std::lround(::golf::climb_y((int) i + 1));
+    const GolfRow *r = golf_row_of(*in.board, ps.now[i].id);
+    char name[8];
+    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 5 : 3);
+    const ::golf::Flag *flag = golf_flag_of(in, ps.now[i].id);
+    if (wide) {
+      ::golf::draw_race_flag(c, 71, y + 1, flag);
+      golf_text(c, 80, y, name, colours[i]);
+      const int up = (int) rows[i].after[0] - (int) (i + 1);
+      char tag[6];
+      if (up > 0)
+        snprintf(tag, sizeof(tag), "+%d", up);
+      else if (up == 0)
+        snprintf(tag, sizeof(tag), "=");
+      else
+        snprintf(tag, sizeof(tag), "%d", up);
+      golf_text_r(c, c.w, y, tag, up > 0 ? kGolfUp : kGolfDim);
+    } else {
+      ::golf::draw_race_flag(c, 36, y + 1, flag);
+      golf_text(c, 45, y, name, colours[i]);
+    }
+  }
+  if (s < 1.6f || !wide) {
+    golf_head_bar(c, wide ? "HOW THEY GOT HERE" : "CLIMB", "");
+  } else {
+    golf_fill(c, 0, 0, c.w - 1, 7, 0);
+    const std::array<int16_t, 4> cols = ::golf::climb_cols(c.w);
+    static const char *const kCols[4] = {"R1", "R2", "R3", "NOW"};
+    for (int k = 0; k < 4; k++)
+      golf_text_c(c, cols[k] + 1, 0, kCols[k], k == 3 ? kGolfGold : kGolfDim);
+    golf_text_r(c, c.w, 0, "SINCE R1", kGolfDim);
+  }
+}
+
+// ---- Movers today ----------------------------------------------------------
+
+// Places moved since the round started: up is positive; 0 when unknown.
+inline int golf_moved(const GolfPageIn &in, const GolfSeen &g) {
+  const GolfExtra *e = golf_extra(in, g.id);
+  if (e == nullptr || g.place == 0)
+    return 0;
+  int start = e->round_start;
+  const int round = in.board != nullptr ? in.board->round : 0;
+  if (start == 0 && round >= 2 && round <= 4)
+    start = e->after[round - 2];
+  return start == 0 ? 0 : start - (int) g.place;
+}
+
+inline void golf_movers(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float s) {
+  const bool wide = c.w >= 128;
+  const GolfBoard &b = *in.board;
+  const size_t n = ps.nnow < ::golf::kMoverRows ? ps.nnow : (size_t) ::golf::kMoverRows;
+  int8_t moved[::golf::kMoverRows]{};
+  for (size_t i = 0; i < n; i++) {
+    const int m = golf_moved(in, ps.now[i]);
+    moved[i] = (int8_t) (m > 99 ? 99 : m < -99 ? -99 : m);
+  }
+  ::golf::draw_movers(c, moved, n, s);
+  for (size_t i = 0; i < n; i++) {
+    const int y = ::golf::kLaneTop + (int) i * ::golf::kMoverRowH;
+    const float k = ::golf::ease_out((s - (float) i * 0.12f) / 0.5f);
+    const int dx = (int) ((1.0f - k) * (float) c.w);
+    const GolfSeen &g = ps.now[i];
+    const GolfRow *r = golf_row_of(b, g.id);
+    const uint32_t mine = golf_follow_rgb(in, g.id);
+    const uint32_t nc = mine != 0 ? mine : i == 0 ? kGolfGold : kGolfWhite;
+    char name[10], tot[8];
+    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 8 : 5);
+    golf_par_text(tot, sizeof(tot), g.total);
+    const ::golf::Flag *flag = golf_flag_of(in, g.id);
+    if (wide) {
+      char place[8];
+      golf_place_text(place, sizeof(place), g.place, g.tied);
+      golf_text_r(c, 15 + dx, y, place, kGolfWhite);
+      ::golf::draw_race_flag(c, 17 + dx, y + 1, flag);
+      golf_text(c, 26 + dx, y, name, nc);
+      if (moved[i] != 0) {
+        char num[4];
+        snprintf(num, sizeof(num), "%d", moved[i] > 0 ? moved[i] : -moved[i]);
+        golf_text(c, 77 + dx, y, num, moved[i] > 0 ? kGolfUp : kGolfRed);
+      }
+      if (r != nullptr && r->today[0] != '\0')
+        golf_text_r(c, 104 + dx, y, r->today, kGolfDim);
+    } else {
+      ::golf::draw_race_flag(c, dx, y + 1, flag);
+      golf_text(c, 9 + dx, y, name, nc);
+    }
+    golf_text_r(c, c.w + dx, y, tot, golf_score_rgb(g.total));
+  }
+  golf_head_bar(c, wide ? "MOVERS TODAY" : "MOVERS", wide ? "TODAY  TOT" : "");
+
+  // The ticker, from the same read: the leader's holes, the best round
+  // today among the top ten, how many of them are under par.
+  char msg[128] = "";
+  size_t o = 0;
+  const GolfRow *lead = ps.nnow > 0 ? golf_row_of(b, ps.now[0].id) : nullptr;
+  if (lead != nullptr && lead->thru > 0 && lead->thru < 18)
+    o += (size_t) snprintf(msg + o, sizeof(msg) - o, "LEADER THRU %u    ", (unsigned) lead->thru);
+  const GolfRow *best = nullptr;
+  int best_today = 0, top = 0, under = 0;
+  for (const GolfRow &row : b.rows) {
+    if (row.pos == 0 || row.pos > kGolfTopRows || !golf_drawable(row))
+      continue;
+    int v = 0;
+    top++;
+    if (golf_score(row.score, v) && v < 0)
+      under++;
+    if (golf_score(row.today, v) && (best == nullptr || v < best_today)) {
+      best = &row;
+      best_today = v;
+    }
+  }
+  if (best != nullptr && o < sizeof(msg)) {
+    char who[12], par[8];
+    golf_upper(who, sizeof(who), best->last, 10);
+    golf_par_text(par, sizeof(par), best_today);
+    o += (size_t) snprintf(msg + o, sizeof(msg) - o, "BEST ROUND IN THE TOP %d %s %s    ", top, who, par);
+  }
+  if (top > 0 && o < sizeof(msg))
+    o += (size_t) snprintf(msg + o, sizeof(msg) - o, "%d OF THE TOP %d UNDER PAR    ", under, top);
+  golf_fill(c, 0, c.h - 8, c.w - 1, c.h - 1, 0);
+  for (int x = 0; x < c.w; x++)
+    c.put(x, c.h - 9, kGolfRule);
+  const int tw = golf_text_w(msg);
+  if (tw > 0) {
+    const int off = (int) (s * 22.0f) % tw;
+    golf_text(c, -off, c.h - 8, msg, kGolfWhite);
+    golf_text(c, tw - off, c.h - 8, msg, kGolfWhite);
+  }
+}
+
+// ---- Your golfer -----------------------------------------------------------
+
+inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
+  const bool wide = c.w >= 128;
+  const GolfRow *r = golf_your_golfer(in);
+  if (r == nullptr)
+    return;
+  const GolfExtra *e = golf_extra(in, r->id);
+  const ::golf::CardRound *card = in.card != nullptr && in.card_id == r->id && in.card->round != 0 ? in.card : nullptr;
+  const uint32_t mine = golf_follow_rgb(in, r->id);
+  const uint32_t col = mine != 0 ? mine : kGolfWhite;
+  int total = 0;
+  golf_score(r->score, total);
+  char name[12], tot[8], place[8], today[16] = "", thru[12], on[12] = "";
+  golf_upper(name, sizeof(name), r->last, wide ? 9 : 6);
+  golf_par_text(tot, sizeof(tot), total);
+  golf_place_text(place, sizeof(place), r->place, r->tied, r->gone);
+  unsigned round = card != nullptr ? card->round : in.board->round;
+  int today_v = 0;
+  bool today_known = false;
+  if (card != nullptr && card->today_known) {
+    today_v = card->today;
+    today_known = true;
+  } else {
+    today_known = golf_score(r->today, today_v);
+  }
+  // A finished tournament shows its last round played. After a playoff
+  // ESPN's round is 5, with no score or holes of its own (the RSM Classic's
+  // final, 11/23).
+  const bool over = card == nullptr && in.board->state == GolfState::POST;
+  for (int k = ::golf::kRounds; over && !today_known && e != nullptr && k >= 1; k--)
+    if (e->rounds[k - 1] != ::golf::kNotPlayed) {
+      round = (unsigned) k;
+      today_v = e->rounds[k - 1];
+      today_known = true;
+    }
+  if (today_known) {
+    char par[8];
+    golf_par_text(par, sizeof(par), today_v);
+    snprintf(today, sizeof(today), "R%u %s", round, par);
+  }
+  const unsigned holes = card != nullptr ? card->thru : r->thru;
+  if (holes >= 18 || over)
+    snprintf(thru, sizeof(thru), "F");
+  else
+    snprintf(thru, sizeof(thru), "THRU %u%s", holes, card != nullptr && ::golf::card_thru_starred(*card) ? "*" : "");
+  if (card != nullptr && holes < 18 && card->on_hole != 0 && card->on_par != 0)
+    snprintf(on, sizeof(on), "ON %u P%u", (unsigned) card->on_hole, (unsigned) card->on_par);
+
+  const ::golf::CardGeom &g = ::golf::card_geom(c.w);
+  if (wide) {
+    golf_text(c, 0, g.name_y, name, col, GolfFont::F12);
+    golf_text_r(c, c.w, g.name_y, tot, golf_score_rgb(total), GolfFont::F12);
+    golf_text_r(c, c.w - 26, g.name_y + 2, place, kGolfWhite);
+    golf_text(c, 0, g.line2_y, today, golf_score_rgb(today_v));
+    golf_text(c, 36, g.line2_y, thru, kGolfDim);
+    golf_text_r(c, c.w, g.line2_y, on, kGolfDim);
+  } else {
+    golf_text(c, 0, g.name_y, name, col);
+    golf_text_r(c, c.w, g.name_y, tot, golf_score_rgb(total));
+    golf_text(c, 0, g.line2_y, place, kGolfWhite);
+    golf_text_r(c, c.w, g.line2_y, thru, kGolfDim);
+    golf_text(c, 0, g.today_y, today, golf_score_rgb(today_v));
+    golf_text(c, 0, g.on_y, on, kGolfDim);
+  }
+
+  ::golf::CardCanvas cc{c.px, c.w, c.h, c.stride};
+  if (card != nullptr) {
+    if (wide)
+      for (int h = 1; h <= ::golf::kHoles; h++) {
+        const ::golf::CardRect cell = ::golf::card_cell(c.w, h);
+        char num[4];
+        snprintf(num, sizeof(num), "%d", h);
+        golf_text_c(c, cell.x + 6, g.number_y[(h - 1) / 9], num, kGolfNumber);
+      }
+    ::golf::draw_scorecard(cc, *card, t);
+    for (int h = 1; in.card_strokes != nullptr && h <= ::golf::kHoles; h++) {
+      if (!::golf::card_hole_lit(*card, h, t))
+        continue;
+      const uint8_t st = in.card_strokes[h - 1];
+      char d[2] = {st >= 10 ? '+' : (char) ('0' + st), '\0'};
+      int x = 0, y = 0;
+      ::golf::card_digit_xy(::golf::card_cell(c.w, h), x, y);
+      golf_text(c, x, y, d, ::golf::hole_colours(card->cls[h - 1]).text);
+    }
+    return;
+  }
+  // No holes: the four rounds, each to par where the read has it, today's
+  // from the board.
+  ::golf::CardRound none{};
+  ::golf::draw_scorecard(cc, none, t);
+  for (int k = 1; k <= ::golf::kRounds; k++) {
+    const ::golf::CardRect box = ::golf::card_round_box(c.w, k);
+    int v = e != nullptr ? e->rounds[k - 1] : ::golf::kNotPlayed;
+    bool known = v != ::golf::kNotPlayed;
+    if (!known && (unsigned) k == round && today_known) {
+      v = today_v;
+      known = true;
+    }
+    char text[16], par[8] = "";
+    if (known)
+      golf_par_text(par, sizeof(par), v);
+    snprintf(text, sizeof(text), "R%d%s%s", k, known ? " " : "", par);
+    golf_text_c(c, box.x + box.w / 2, box.y + (box.h - 8) / 2, text, known ? golf_score_rgb(v) : kGolfDim);
+  }
+}
+
+}  // namespace detail
+
+// Draws one frame: clears the canvas, lets Director pick the scene, and
+// draws it, or the message. The page calls this several times a second.
+inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps) {
+  if (c.px != nullptr)
+    for (int y = 0; y < c.h; y++)
+      memset(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), 0, sizeof(uint16_t) * (size_t) c.w);
+  ps.frame++;
+  const bool wide = c.w >= 128;
+  if (in.board != nullptr)
+    detail::golf_take_read(ps, *in.board);
+  if (in.msg_title[0] != '\0' || in.board == nullptr) {
+    ps.scene = GolfScene::COUNT;
+    const GolfFont tf = golf_text_w(in.msg_title, GolfFont::F12) <= c.w ? GolfFont::F12 : GolfFont::F8;
+    const int y = golf_wrap(c, wide ? 14 : 10, in.msg_title, tf, kGolfWhite, 2);
+    golf_wrap(c, y + 6, in.msg_sub, GolfFont::F8, kGolfDim, 2);
+    return GolfScene::COUNT;
+  }
+  detail::golf_direct(ps, in);
+  const float t = (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.since_ms) / 1000.0f;
+  switch (ps.scene) {
+    case GolfScene::BOARD: {
+      if (detail::golf_climb_ready(in, ps)) {
+        const ::golf::PartTime p = ::golf::board_part(t);
+        if (p.part == ::golf::BoardPart::kRace)
+          detail::golf_race(c, in, ps, p.t);
+        else if (p.part == ::golf::BoardPart::kClimb)
+          detail::golf_climb(c, in, ps, p.t);
+        else
+          detail::golf_movers(c, in, ps, p.t);
+      } else if (t < ::golf::kRaceEnd) {
+        detail::golf_race(c, in, ps, t);
+      } else {
+        detail::golf_movers(c, in, ps, t - ::golf::kRaceEnd);
+      }
+      break;
+    }
+    case GolfScene::GOLFER:
+      detail::golf_golfer(c, in, t);
+      break;
+    default:
+      golf_wrap(c, wide ? 14 : 10, "GOLF", GolfFont::F12, kGolfWhite, 1);
+      golf_wrap(c, wide ? 33 : 29, "No scores yet", GolfFont::F8, kGolfDim, 2);
+      break;
+  }
+  return ps.scene;
+}
+
+// What the read has past each row (golf.h GolfRow::scores and after) into
+// `in`: each row's country, rounds and places after each round into
+// `extra` (kGolfRowsMax of them), and your golfer's round hole by hole into
+// `card`. Call with in.board and in.follow set. No course pars yet, so the
+// card's holes are plain cells with their strokes, today from ESPN.
+inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &card) {
+  in.extra = extra;
+  in.nextra = 0;
+  in.card = nullptr;
+  in.card_strokes = nullptr;
+  in.card_id = 0;
+  if (in.board == nullptr)
+    return;
+  for (const GolfRow &r : in.board->rows) {
+    if (in.nextra >= kGolfRowsMax)
+      break;
+    GolfExtra &e = extra[in.nextra++];
+    e = GolfExtra{};
+    e.id = r.id;
+    memcpy(e.country, r.scores.country.data(), sizeof(e.country) - 1);
+    e.country[sizeof(e.country) - 1] = '\0';
+    memcpy(e.after, r.after, sizeof(e.after));
+    for (int k = 0; k < 4; k++)
+      e.rounds[k] = r.scores.round_to_par[k];
+  }
+  const GolfRow *you = detail::golf_your_golfer(in);
+  if (you == nullptr || you->scores.current_round == 0)
+    return;
+  card = ::golf::card_round(you->scores, ::golf::CoursePars{});
+  if (card.round == 0 || card.thru == 0)
+    return;
+  in.card = &card;
+  in.card_strokes = you->scores.strokes[card.round - 1].data();
+  in.card_id = you->id;
+}
+
+}  // namespace espn
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
