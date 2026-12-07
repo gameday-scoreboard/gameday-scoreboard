@@ -1742,10 +1742,14 @@ void test_remote() {
   SCHECK(set_key_once("celebnow"), "celebnow is no setting to back up");
   op = SetOp{};
   SCHECK(parse_set("walk", "1", op, kFavMax) && op.kind == SetKind::WALK && op.on, "walk 1 opens the setup screen");
-  SCHECK(parse_set("walk", "0", op, kFavMax) && op.kind == SetKind::WALK && !op.on, "walk 0 closes it");
-  SCHECK(!parse_set("walk", "", op, kFavMax) && !parse_set("walk", "2", op, kFavMax) &&
+  SCHECK(parse_set("walk", "0", op, kFavMax) && op.kind == SetKind::WALK && !op.on && op.value == 0,
+         "walk 0 closes it");
+  SCHECK(parse_set("walk", "1", op, kFavMax) && op.value == 1, "walk 1 is value 1");
+  SCHECK(parse_set("walk", "2", op, kFavMax) && op.kind == SetKind::WALK && op.on && op.value == 2,
+         "walk 2 is You're all set");
+  SCHECK(!parse_set("walk", "", op, kFavMax) && !parse_set("walk", "3", op, kFavMax) &&
              !parse_set("walk", "true", op, kFavMax),
-         "walk takes only 1 and 0");
+         "walk takes only 1, 0 and 2");
   SCHECK(set_key_once("walk"), "walk is no setting to back up");
   SCHECK(parse_set("remote1", "league:wnba", op, kFavMax) && op.kind == SetKind::REMOTE && op.text == "league:wnba",
          "remote1 takes a league");
@@ -1787,6 +1791,49 @@ void test_walk() {
   SCHECK(!walk_tick(w, 7000 + kWalkGiveUpMs - 1), "any setup post keeps it open");
   walk_close(w);
   SCHECK(!w.open && !walk_tick(w, 0xFFFFFFFFu), "walk=0 takes it down");
+
+  // Nothing, dark until a game: the setup screen says it, and stays.
+  walk_open(w, 0);
+  walk_show(w, WalkView::DARK, 100);
+  SCHECK(walk_shown(w) && !walk_tick(w, 100 + kWalkGiveUpMs - 1) && w.view == WalkView::DARK,
+         "dark until a game stays up like any answer");
+  // Each Celebrations tap: a sample for its length, then back.
+  walk_show(w, WalkView::SAMPLE, 1000, kWalkSampleMs);
+  SCHECK(w.view == WalkView::SAMPLE && !walk_tick(w, 1000 + kWalkSampleMs - 1), "the sample plays");
+  walk_show(w, WalkView::SAMPLE, 2000, kWalkNoCelebMs);  // a second tap starts it over
+  SCHECK(!walk_tick(w, 2000 + kWalkNoCelebMs - 1) && w.view == WalkView::SAMPLE, "a second tap starts over");
+  SCHECK(walk_tick(w, 2000 + kWalkNoCelebMs) && w.view == WalkView::DARK, "and goes back to what was under it");
+  // A brightness move during a sample goes back to what was under both.
+  walk_show(w, WalkView::SAMPLE, 3000, kWalkSampleMs);
+  walk_show(w, WalkView::BRIGHT, 3500);
+  SCHECK(w.under == WalkView::DARK && walk_tick(w, 3500 + kWalkBrightMs) && w.view == WalkView::DARK,
+         "brightness over a sample goes back under both");
+
+  // You're all set: ALL SET, then the next game, then the screen goes.
+  walk_end(w, 10000, WalkView::NEXT);
+  SCHECK(w.open && w.ending && w.view == WalkView::ALLSET && walk_shown(w), "walk=2 puts ALL SET up");
+  walk_show(w, WalkView::BRIGHT, 11000);
+  walk_show(w, WalkView::TEAMS, 11000);
+  walk_post(w, 11000);
+  SCHECK(w.view == WalkView::ALLSET && w.last_ms == 10000, "nothing changes it while it plays");
+  SCHECK(!walk_tick(w, 10000 + kWalkAllSetMs - 1) && w.view == WalkView::ALLSET, "ALL SET for its time");
+  SCHECK(walk_tick(w, 10000 + kWalkAllSetMs) && w.view == WalkView::NEXT && w.open, "then the next game");
+  SCHECK(!walk_tick(w, 10000 + kWalkAllSetMs + kWalkThenMs - 1) && w.open, "the next game for its time");
+  SCHECK(walk_tick(w, 10000 + kWalkAllSetMs + kWalkThenMs) && !w.open && !walk_shown(w),
+         "then the screen goes by itself");
+  SCHECK(kWalkAllSetMs + kWalkThenMs >= 6000 && kWalkAllSetMs + kWalkThenMs <= 8000, "6 to 8 s in all");
+  // With no next game known, ALL SET alone.
+  walk_end(w, 0, WalkView::ALLSET);
+  SCHECK(walk_tick(w, kWalkAllSetMs) && !w.open, "no next game: ALL SET, then the screen goes");
+  // Dark until a game: that again, then it goes (the panel fades out).
+  walk_end(w, 0, WalkView::DARK);
+  SCHECK(walk_tick(w, kWalkAllSetMs) && w.view == WalkView::DARK, "going dark: says it once more");
+  SCHECK(walk_tick(w, kWalkAllSetMs + kWalkThenMs) && !w.open, "then goes");
+  // Back from You're all set while it plays: the walkthrough's screen again.
+  walk_end(w, 0, WalkView::NEXT);
+  walk_open(w, 1000);
+  SCHECK(w.open && !w.ending && w.view == WalkView::START, "walk=1 during You're all set starts over");
+  walk_close(w);
   walk_open(w, 0xFFFFF000u);
   SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
 

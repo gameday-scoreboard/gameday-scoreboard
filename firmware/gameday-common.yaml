@@ -820,8 +820,9 @@ gameday:
         if (logo)
           id(gd_show_logos).execute();
         if (logo || x == "walk")
-          id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_16)->get_lv_font(),
-                                    id(spleen_32)->get_lv_font(), id(gd_logo_blank), id(qc_active));
+          id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                    id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
+                                    id(gd_logo_blank), id(qc_active));
     # Game-day wake: a game is near (the component only asks while Power is
     # off), and After the game's Off once the final has lingered.
     - if:

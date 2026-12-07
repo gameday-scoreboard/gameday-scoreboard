@@ -51,7 +51,7 @@ const playlistsPost = (p) => {
   if (d.list !== undefined) q.list = String(d.list);
   return q;
 };
-// The setup screen's walk=1 and walk=0 posts are left out here; walks() has them.
+// The setup screen's walk=1, walk=0 and walk=2 posts are left out here; walks() has them.
 const isWalk = (q) => Object.keys(q).length === 1 && "walk" in q;
 const sets = async (request) =>
   (await (await request.get("/_log")).json())
@@ -4905,9 +4905,9 @@ test("Quick start: home, what the panel is for and the payoff, each choice sent 
   const before = (await sets(request)).length;
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
-  // Only the celebration: Next on a setup already picked sends nothing again.
-  await expectSet(request, { celebnow: "nfl:6" });
-  expect((await sets(request)).slice(before)).toEqual([{ celebnow: "nfl:6" }]);
+  // Only the panel's payoff: Next on a setup already picked sends nothing again.
+  await expect.poll(async () => (await walks(request)).slice(-1)).toEqual(["2"]);
+  expect((await sets(request)).slice(before)).toEqual([]);
   await expect(page.locator("#wizSays")).toHaveText("The Dallas Cowboys' games, and their next game in between.");
   await expect(page.locator("#wizWeek .n")).toHaveText(["Dallas Cowboys vs PHI"]);
   // 1792531500 is Tue Oct 20 2026, 4:25 PM in the tests' US Central.
@@ -4995,9 +4995,9 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await expect(wizTitle(page)).toHaveText("What's this panel for?");
   await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
-  // Skip sent nothing; the payoff plays its celebration.
-  await expectSet(request, { celebnow: "nfl:6" });
-  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }]);
+  // Skip sent nothing; the panel plays its payoff.
+  await expect.poll(async () => (await walks(request)).slice(-1)).toEqual(["2"]);
+  expect(await sets(request)).toEqual([]);
   await page.locator("#wizMore").click();
   const titles = [];
   for (let i = 0; i < 4; i++) {
@@ -5012,8 +5012,9 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await page.locator("#wizBack").click();
   await expect(wizTitle(page)).toHaveText("Between games");
   await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("A countdown to the next game");
-  // Each path's payoff played the celebration once; nothing else was sent.
-  expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
+  // Each path's payoff played once; nothing else was sent.
+  expect(await sets(request)).toEqual([]);
+  expect((await walks(request)).filter((w) => w === "2")).toEqual(["2", "2"]);
 });
 
 test("setup puts the panel's setup screen up while it is open and gives the panel back at the end", async ({ page, request }) => {
@@ -5037,18 +5038,19 @@ test("setup puts the panel's setup screen up while it is open and gives the pane
   await r.evaluate((r) => { r.value = 90; r.dispatchEvent(new Event("input")); });
   await r.evaluate((r) => r.dispatchEvent(new Event("change")));
   await expect.poll(async () => (await lightPosts(request)).map((p) => p.q.brightness)).toEqual(["60", "90"]);
-  // You're all set hands the panel back before its celebration.
+  // You're all set plays the panel's own payoff (walk=2), which gives the
+  // panel back by itself: no celebnow, and Done sends nothing more.
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
-  await expectSet(request, { celebnow: "nfl:6" });
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "2"]);
   const log = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set").map((p) => p.q);
-  expect(log.slice(-2)).toEqual([{ walk: "0" }, { celebnow: "nfl:6" }]);
-  expect((await deviceState(request)).walk).toBe(false);
+  expect(log.slice(-1)).toEqual([{ walk: "2" }]);
+  expect(log.filter((q) => "celebnow" in q)).toEqual([]);
   // Make it yours puts it back up; closing setup takes it down.
   await page.locator("#wizMore").click();
-  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "0", "1"]);
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "2", "1"]);
   await page.locator("#wizClose").click();
-  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "0", "1", "0"]);
+  await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "2", "1", "0"]);
   expect((await deviceState(request)).walk).toBe(false);
 });
 
@@ -5212,7 +5214,10 @@ test("Where's home follows What you watch: no college row for pro, college first
   await expect(page.locator(".wizcol")).toHaveCount(0);
 });
 
-test("the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
+test("on firmware from before You're all set, the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
+  // That firmware answers walk=2 with 400: the page takes the setup screen
+  // down (walk=0) and asks for the celebration, as before.
+  await page.route("**/gameday/set?walk=2", (route) => route.fulfill({ status: 400, body: '{"error":"walk"}' }));
   // The celebration goes in the page's queue of posts, so a post made after
   // the payoff has the celebration's (or its absence) in the log before it.
   const toPayoff = async () => {
@@ -5232,6 +5237,8 @@ test("the payoff plays a celebration for the first favorite, and none when Celeb
   await page.goto("/");
   await toPayoff();
   await expectSet(request, { celebnow: "nfl:6" });
+  const log = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set").map((p) => p.q);
+  expect(log.slice(-2)).toEqual([{ walk: "0" }, { celebnow: "nfl:6" }]);
   // Back and on again: once a path.
   await page.locator("#wizBack").click();
   await page.locator("#wizSkip").click();

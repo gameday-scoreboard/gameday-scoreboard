@@ -36,6 +36,7 @@ struct Schedule {
   // team endpoint did not say.
   uint32_t opp_id{0};
   std::string opp_abbr;
+  int8_t home{-1};  // the team at home 1, away 0, -1 when the team endpoint did not say
 };
 
 enum class Half : uint8_t { NONE, TOP, MID, BOTTOM, END };

@@ -217,6 +217,7 @@ inline void fill_team_filter(JsonDocument &f) {
   comp["status"]["type"]["state"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
+  c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
 }
 
@@ -583,6 +584,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     std::string us = detail::str_or_empty(team["id"]);
     for (JsonObjectConst c : ne["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       std::string id = detail::str_or_empty(c["id"]);
+      if (!id.empty() && id == us) {
+        const std::string where = detail::str_or_empty(c["homeAway"]);
+        s.home = where == "home" ? 1 : where == "away" ? 0 : -1;
+      }
       if (id.empty() || id == us)
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());

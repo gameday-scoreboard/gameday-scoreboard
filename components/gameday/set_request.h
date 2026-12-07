@@ -584,7 +584,7 @@ enum class SetKind : uint8_t {
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
-  WALK,         // on, a phone's setup walkthrough opened (1) or ended (0): the setup screen (walk.h)
+  WALK,         // value, a phone's setup walkthrough opened (1), ended (0) or reached You're all set (2): walk.h
 };
 
 struct TeamRef {
@@ -730,11 +730,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
   }
   if (k == "walk") {
-    // 1 when a phone's setup walkthrough opens, 0 when it ends. Only those
-    // two, so a typo can't leave the setup screen up.
+    // 1 when a phone's setup walkthrough opens, 0 when it ends, 2 for You're
+    // all set (the payoff, then the screen goes by itself). Only those, so a
+    // typo can't leave the setup screen up.
     op.kind = SetKind::WALK;
-    op.on = v == "1";
-    return v == "1" || v == "0";
+    op.on = v == "1" || v == "2";
+    op.value = v == "2" ? 2 : op.on ? 1 : 0;
+    return v == "1" || v == "0" || v == "2";
   }
   if (k == "msg") {
     op.kind = SetKind::MSG;

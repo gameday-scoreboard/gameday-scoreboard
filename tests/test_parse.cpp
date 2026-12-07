@@ -166,12 +166,14 @@ static void test_team_parse() {
   CHECK_EQ(d.team_record, std::string("2-1"));
   CHECK_EQ(d.opp_id, (uint32_t) 19);
   CHECK_EQ(d.opp_abbr, std::string("NYG"));
+  CHECK_EQ((int) d.home, 0);  // at the Giants
 
   // No next game: no opponent.
   Schedule none;
   CHECK(parse_team_str(R"({"team":{"id":"6","color":"002a5c","nextEvent":[]}})", none));
   CHECK(none.event_id.empty());
   CHECK_EQ(none.opp_id, (uint32_t) 0);
+  CHECK_EQ((int) none.home, -1);
 
   Schedule bad;
   CHECK(!parse_team_str("{not json", bad));
