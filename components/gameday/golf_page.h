@@ -869,38 +869,25 @@ inline void golf_course_pars(const GolfBoard &b, uint8_t *pars) {
   }
 }
 
-// The real course drawn from OpenStreetMap for the events played on one of
-// the courses golf_holes.h packs (the 2026 majors and the Players), else
-// null: their holes are made from par and yards.
-inline const ::golf::PackedCourse *golf_packed_course(const char *event) {
-  static const struct {
-    const char *words;
-    const char *key;
-  } kEvents[] = {{"Masters", "augusta"},
-                 {"PLAYERS", "tpc_sawgrass"},
-                 {"Players Championship", "tpc_sawgrass"},
-                 {"U.S. Open", "shinnecock_hills"},
-                 {"Open Championship", "royal_birkdale"},
-                 {"PGA Championship", "aronimink"}};
-  if (event == nullptr)
+// The real course drawn from OpenStreetMap when the event's leaderboard
+// named a course golf_holes.h packs (course_id, read once an event), else
+// null: the holes are then made from par and yards. So is a week played on
+// more than one course, where a golfer's round may be on the other one.
+inline const ::golf::PackedCourse *golf_packed_course(const GolfBoard &b) {
+  if (b.event_id == 0 || b.course_event != b.event_id || b.courses != 1)
     return nullptr;
-  for (const auto &e : kEvents) {
-    if (strstr(event, e.words) == nullptr)
-      continue;
-    for (size_t i = 0; i < ::golf::kCourseCount; i++)
-      if (strcmp(::golf::kCourses[i].key, e.key) == 0)
-        return &::golf::kCourses[i];
-  }
-  return nullptr;
+  return ::golf::find_course_by_espn_id(b.course_id);
 }
 
-// FNV-1a of the event's name and the round, so the map is painted again for
-// a new event or a round on the other course of a two-course week.
+// FNV-1a of the event's name, the round and the course, so the map is
+// painted again for a new event, a new round, or once the event's course
+// read lands.
 inline uint32_t golf_map_key(const GolfBoard &b, int w) {
   uint32_t h = 2166136261u;
   for (const char *p = b.event; *p != '\0'; p++)
     h = (h ^ (uint8_t) *p) * 16777619u;
   h = (h ^ b.round) * 16777619u;
+  h = (h ^ (golf_packed_course(b) != nullptr ? b.course_id : 0u)) * 16777619u;
   return (h ^ (uint32_t) w) * 16777619u;
 }
 
@@ -933,7 +920,7 @@ inline bool golf_paint_map(const GolfPageIn &in, GolfPageState &ps, int w, int h
   mc.px = in.map_bg;
   mc.w = w;
   mc.h = h;
-  const ::golf::PackedCourse *course = golf_packed_course(b.event);
+  const ::golf::PackedCourse *course = golf_packed_course(b);
   if (course != nullptr && w >= 128) {
     ::golf::paint_course_map(mc, ::golf::course_box(w, h, course->aspect_milli), *course);
     ps.map_painted = ::golf::kMapHoles + 1;
@@ -988,7 +975,7 @@ inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, 
   for (int y = 0; y < c.h; y++)
     memcpy(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), in.map_bg + (size_t) y * c.w,
            sizeof(uint16_t) * (size_t) c.w);
-  const ::golf::PackedCourse *course = golf_packed_course(b.event);
+  const ::golf::PackedCourse *course = golf_packed_course(b);
   const bool real = course != nullptr && wide;
   if (ready) {
     uint8_t pars[::golf::kHoles];

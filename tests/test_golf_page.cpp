@@ -947,9 +947,40 @@ static void test_course() {
   CHECK_EQ(pars[6], 5);
   CHECK_EQ(pars[2], 3);
   CHECK_EQ(pars[0], 0);  // a 4 played with no to-par sent: not known
-  CHECK(espn::detail::golf_packed_course(b.event) == nullptr);
-  CHECK(espn::detail::golf_packed_course("Masters Tournament") != nullptr);
-  CHECK(espn::detail::golf_packed_course("THE PLAYERS Championship") != nullptr);
+  CHECK(espn::detail::golf_packed_course(b) == nullptr);  // no course read yet
+
+  // The course by ESPN's id from the leaderboard read (ids from the recorded
+  // leaderboards in test_golf_leaderboard: Augusta 21, Albany 10697)
+  {
+    GolfBoard m;
+    snprintf(m.event, sizeof(m.event), "Hero World Challenge");
+    m.event_id = 401580344;
+    m.course_event = m.event_id;
+    m.course_id = 21;
+    m.courses = 1;
+    const ::golf::PackedCourse *aug = espn::detail::golf_packed_course(m);
+    CHECK(aug != nullptr && strcmp(aug->key, "augusta") == 0);  // the id picks it, whatever the name
+    const uint32_t key_real = espn::detail::golf_map_key(m, 128);
+    m.courses = 2;  // a two-course week
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.courses = 1;
+    m.course_event = 401580343;  // read for last week's event
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.course_event = 0;  // the read hasn't worked yet
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    const uint32_t key_made_up = espn::detail::golf_map_key(m, 128);
+    CHECK(key_real != key_made_up);  // the map is painted again when the course lands
+    m.course_event = m.event_id;
+    m.course_id = 10697;  // Albany: no packed map
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    CHECK_EQ(espn::detail::golf_map_key(m, 128), key_made_up);  // no repaint for a course with no map
+    m.course_id = 0;
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.event_id = 0;
+    m.course_event = 0;
+    m.course_id = 21;
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);  // no event id: nothing was read for it
+  }
 
   // The course map alone, made-up tiles: three holes painted a frame, the
   // golfers' dots once all 18 are there
@@ -990,8 +1021,12 @@ static void test_course() {
   CHECK(golf_draw(c0, in0, ps0) == GolfScene::BOARD);
 
   // A major on a mapped course: Augusta from OpenStreetMap at once, the top
-  // five beside it
+  // five beside it. The course is ESPN's id from the leaderboard read.
   snprintf(b.event, sizeof(b.event), "Masters Tournament");
+  b.event_id = 401580344;
+  b.course_event = b.event_id;
+  b.course_id = 21;
+  b.courses = 1;
   Pic p(128, 64);
   GolfCanvas c = p.canvas();
   GolfPageState ps;
