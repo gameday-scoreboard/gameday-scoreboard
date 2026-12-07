@@ -4003,6 +4003,7 @@ void GamedayComponent::reset_game_() {
   this->live_none_ = false;
   this->live_rescan_ms_ = NO_LIVE_RESCAN;
   this->live_fallback_ = false;
+  this->live_kept_ = false;
   this->live_fav_ = -1;
   this->take_scan_at_ = 0;
   // The finals and the walks stay: they are per league, not per mode.
@@ -4066,6 +4067,7 @@ bool GamedayComponent::show_kept_card_() {
     // still to come: live_started_ms_ 0 makes it due at once (start_job_).
     this->live_none_ = true;
     this->live_fallback_ = true;
+    this->live_kept_ = true;  // until a scan answers, the ticker doesn't say nothing is live
     this->live_started_ms_ = 0;
     this->live_away_id_ = 0;  // the card is oriented around favorite #1
     this->schedule_ = e.sched;
@@ -4082,8 +4084,10 @@ bool GamedayComponent::show_kept_card_() {
 }
 
 void GamedayComponent::keep_fallback_card_() {
+  // Only a game still to come, as show_kept_card_ keeps: a live or final
+  // card's score is old as soon as Live games stops polling it.
   if (!this->live_mode_() || !this->live_fallback_ || !this->game_.valid || !this->schedule_.valid ||
-      this->schedule_fetched_ms_ == 0)
+      this->schedule_fetched_ms_ == 0 || this->game_.state != GameState::PRE)
     return;
   const ::espn::Team *t = this->live_team_();
   for (auto &e : this->fav_) {
@@ -5372,6 +5376,7 @@ void GamedayComponent::apply_job_() {
       this->schedule_next_(this->back_off_());
       return;
     }
+    this->live_kept_ = false;  // a scan answered: the ticker can say what it found
     // A scan that stopped at its first game: the finals, the next kickoff
     // and the favorites' kickoffs wait for the leagues still to be read.
     const bool part = !j.scan_rest.empty();
@@ -6012,10 +6017,13 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       f.ha_clock.clear();
       f.message = this->recap_message_;
     } else if (this->live_fallback_ && saved != nullptr) {
-      showing = "No live " + league_word + "games, showing " + saved->abbr + " | ";
-      f.row.notice = true;
-      f.status_text = showing + f.status_text;
-      f.ha_status_text = showing + f.ha_status_text;
+      // Not before a scan has answered (show_kept_card_): a game may be on.
+      if (!this->live_kept_) {
+        showing = "No live " + league_word + "games, showing " + saved->abbr + " | ";
+        f.row.notice = true;
+        f.status_text = showing + f.status_text;
+        f.ha_status_text = showing + f.ha_status_text;
+      }
     } else if (!g.valid || g.state == GameState::NOT_FOUND) {
       f.status_text = this->live_none_ ? "No live " + league_word + "games right now"
                                        : "Looking for a live " + league_word + "game";

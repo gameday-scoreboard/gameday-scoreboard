@@ -557,6 +557,12 @@ static void test_live_scan() {
     CHECK(!kept_card_now(true, true, false, kick, kick, 20000, six_h));      // kickoff now: may be on
     CHECK(!kept_card_now(true, true, false, kick, kick + 60, 20000, six_h));  // ESPN still says pre
     CHECK(kept_card_now(true, true, true, now - 3600, now, 20000, six_h));    // TBD: midnight placeholder
+    CHECK(!kept_card_now(true, true, false, kick, now, 0, 0));                // no age allowed: never
+    // millis() wrapped since the read (read at 4294967000, now 100): the
+    // unsigned difference is still the 396 ms that passed.
+    const uint32_t wrapped = 100u - 4294967000u;
+    CHECK_EQ((int) wrapped, 396);
+    CHECK(kept_card_now(true, true, false, kick, now, wrapped, six_h));
   }
   // A rescan (Switch every) is not the rest of a scan: it moves on as before.
   CHECK_EQ(scan_keep_shown(all, "b1", false, false), -1);

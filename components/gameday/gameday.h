@@ -2347,6 +2347,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A live mode with nothing live: the board shows favorite #1's card and
   // keeps scanning. The mode the owner picked does not change.
   bool live_fallback_{false};
+  // That card went up from the panel's last read before a scan had answered
+  // (show_kept_card_). Main loop only.
+  bool live_kept_{false};
   // Favorites take over: on, with favorites to look for, in a live mode.
   // A sport playlist has it on for its own teams, whatever the switch says.
   bool take_over_() const {
