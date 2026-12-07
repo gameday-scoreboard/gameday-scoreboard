@@ -40,6 +40,10 @@ What you reach for during a game:
 
 The panel's name is at the top. Tap it to switch to another panel, to add one, or, with two or more, to manage them.
 
+:::note[Coming in the next app update]
+On iPhone, the menu under the panel's name starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
+:::
+
 In both apps the Board follows the device page's Home tab:
 
 - The modes read **Favorite teams** ("Only the teams you pick") and **Live games** ("Games on right now, in leagues you pick"). The line under them says why the panel shows what it does, like "None of your teams are playing. Showing their next games." With no favorites it offers **Add a team**. On iPhone, with playlists, it has **Playing**; on Android **Playing** stays in **Teams > Favorites**.
@@ -273,6 +277,10 @@ On iPhone and Android:
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
+
+:::note[Coming in the next app update]
+On iPhone, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, swipe a panel's row to the right or touch and hold it, and tap **Rename**.
+:::
 - **Order**: with two or more panels, put the list in your own order (**Edit** on iPhone, the handle on each row on Android). The order is kept on each phone.
 
 ## The Live score widget
