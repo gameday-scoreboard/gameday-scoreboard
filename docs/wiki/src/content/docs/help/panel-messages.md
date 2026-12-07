@@ -51,7 +51,7 @@ These show on the board or in the ticker.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Pick a team in the Game Day app or at** and an IP address | Nobody has picked a team or a mode yet. | Pick one in the app, or open that address in a browser. See [Pick your team](/get-started/pick-your-team/). |
+| **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
 | **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
 | **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |

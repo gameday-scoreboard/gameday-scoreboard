@@ -5984,24 +5984,13 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     f.status_text = ready + f.status_text;
   }
   // Until a team, mode or favorite has been picked once, the ticker asks for
-  // one. The app comes first; the address is for setting up without an
-  // iPhone, over the hotspot and the device page.
+  // one. The app comes first; without it, a hold of the button shows a QR
+  // code for the device page, the one place the panel shows its address.
   if (!this->flag_(FLAG_SETUP) && network::is_connected() && !this->demo_playing_()) {
-    std::string ip;
-    for (auto &a : network::get_ip_addresses()) {
-      if (a.is_set() && a.is_ip4()) {
-        char buf[48];
-        a.str_to(buf);
-        ip = buf;
-        break;
-      }
-    }
-    if (!ip.empty()) {
-      f.row.notice = true;
-      std::string pick = "Pick a team in the Game Day app or at " + ip + " | ";
-      f.status_text = pick + f.status_text;
-      f.ha_status_text = pick + f.ha_status_text;
-    }
+    static const char PICK[] = "Pick a team in the Game Day app, or hold the button for a code to scan | ";
+    f.row.notice = true;
+    f.status_text = PICK + f.status_text;
+    f.ha_status_text = PICK + f.ha_status_text;
   }
 
   if (!f.splash_text.empty()) {

@@ -99,7 +99,7 @@ The panel shows this for 45 seconds, or until you pick a team. You don't have to
 
 When the panel starts after that, it goes straight to the board. It says **Looking for** and your team, or the live games it follows, while the first scoreboard loads, for up to 10 seconds.
 
-Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app or at** followed by the panel's IP address, like `192.168.1.50`.
+Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
 To get back to the device page any time, hold the button on the controller for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan, or type in a browser:**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
