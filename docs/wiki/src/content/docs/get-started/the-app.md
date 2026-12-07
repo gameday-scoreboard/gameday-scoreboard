@@ -155,7 +155,7 @@ On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel si
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
+In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
 :::note[Coming in the next app update]
@@ -238,6 +238,10 @@ On Android, **Customize** has a **Flights** card after **Date countdown**, like 
 
 :::note[Coming in the next app update]
 On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard** or **On screen: your golfer**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for **Leaderboard** and one for **Your golfer**. One stays on screen and both take turns; the last one on stays on.
 :::
 
 :::note[Coming in the next app update]
