@@ -93,4 +93,4 @@ A change to the leagues, or to the favorites they follow, takes effect right awa
 
 ## Remote buttons and modes
 
-Buttons 1 to 4 on a WizMote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WizMote remote](/using/remote/).
+Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).

@@ -70,7 +70,7 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 ### Favorites
 
-Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WizMote is paired, the first four teams say **remote button 1** to **remote button 4**. See [Favorite teams](/using/favorites/).
+Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WiZmote is paired, the first four teams say **remote button 1** to **remote button 4**. See [Favorite teams](/using/favorites/).
 
 Three switches sit above the list:
 
@@ -227,10 +227,10 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
   - **Run setup** opens the setup walkthrough: Quick start or Make it yours, a screen at a time. It opens by itself the first time the page loads on a panel nobody has set up yet. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
   - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone. Tap **choose manually** to pick one from the list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A new panel starts on US Central.
   - **Show how to connect when the panel starts**: after it joins Wi-Fi, the panel shows a QR code for the Game Day app, then its address, for about 20 seconds. Turn it off to go straight to the scoreboard.
-  - **Backup**: **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks and the WizMote pairing aren't in the file. See [Back up and restore settings](/using/backup/).
+  - **Backup**: **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks and the WiZmote pairing aren't in the file. See [Back up and restore settings](/using/backup/).
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).
 - **Wi-Fi networks**: the networks the panel remembers, in the order it tries them, with **Forget** for each. Forgetting the network the panel is on moves it to the next saved one right away. **Add network** lists the networks the panel can see, and saves the one you tap or type, with its password, without taking the panel off its Wi-Fi, and offers to switch to it when it's in range. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
-- **Remote**: pairs and unpairs a WizMote with **Discovery** and **Unpair remote**. It also sets what buttons 1 to 4 show. See [WizMote remote](/using/remote/).
+- **Remote**: with no remote paired, one row, **Add a remote**, and a **Get one** link to the [WiZmote remote](/using/remote/) page. Tap **Add a remote** and press any button on the remote within 30 seconds to pair it. Once a remote is paired, **Remote** shows its status, **Pair a different remote**, **Unpair remote** and what buttons 1 to 4 show.
 - **Matrix**: click the picture that matches your panel: **One 64x64 panel**, or **One 128x64 panel** (or two 64x64 side by side). The panel restarts with the new layout. See [Panel sizes and layouts](/using/panel-sizes/).
 - **Diagnostics**: see [below](#diagnostics).
 

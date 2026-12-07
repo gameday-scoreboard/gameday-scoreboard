@@ -1,21 +1,42 @@
 ---
-title: "WizMote remote"
-description: "Pair a WiZ WizMote with the panel and use it for power, brightness, night mode and four buttons you set to any team, a league's live games, a playlist, a sport, or a page like the Clock, Smart board, an effect or an effect playlist."
+title: "WiZmote remote"
+description: "Where to get a WiZmote, how to pair it with the panel, and what its buttons do: power, brightness, night mode and four buttons you set to any team, a league's live games, a playlist, a sport, or a page like the Clock, Smart board, an effect or an effect playlist."
 sidebar:
   order: 12
 ---
 
-The panel works with a WiZ WizMote, the small battery remote sold for WiZ smart bulbs. It talks to the panel directly, with no hub and no app, and works whether or not your phone is nearby.
+The panel works with the WiZmote, the small battery remote WiZ sells for its smart bulbs. It talks to the panel directly, with no hub and no app, and works whether or not your phone is nearby. With it you can:
+
+- turn the panel on and off, and make it brighter or dimmer from across the room
+- dim it right down for the night with one press, or light it up during the [night schedule](/using/brightness-and-clock/)
+- jump to a team, a playlist, a league's live games, the Clock, the Smart board or an effect with buttons **1** to **4**, each set to what you like
+
+You don't need one. Without a remote, **Remote** on the device page's Device tab is a single **Add a remote** row, and nothing else on the page mentions remote buttons.
+
+## Get one
+
+Look for the WiZ remote (Amazon lists it as the WiZ Remote Light Switch). It runs on a coin cell and needs no WiZ bulbs or WiZ app to work with the panel.
+
+[WiZmote on Amazon](https://link.amazon/B041Y2Gdy)
+
+As an Amazon Associate I earn from qualifying purchases.
 
 ## Pairing
 
-1. Open **Remote** on the device page's Device tab, or **Remote** in the Game Day app (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android).
-2. Turn on **Discovery**. The status line says **Discovery on: press any button on the remote**.
-3. Press any button on the WizMote.
+1. Open the device page's Device tab and tap **Add a remote**.
+2. Press any button on the WiZmote within 30 seconds, close to the panel. The page says **Press any button on your WiZmote** while the panel listens.
 
-The panel pairs with that remote and turns Discovery off by itself. The status line says **Paired:** and the remote's address. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on. Pressing the remote that is already paired while Discovery is on turns Discovery off and does nothing else either.
+The panel pairs with that remote, and the full **Remote** section opens with the remote's status and buttons 1 to 4. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on.
 
-The panel pairs with one remote at a time. Pairing another one replaces the first. **Unpair remote** in the same section forgets the paired remote, and the status says **No remote paired**. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after. Discovery always starts off after the panel restarts, so a remote you haven't paired can't take over the panel.
+If the panel hears no remote in 30 seconds, it stops listening and the page says **No remote heard**. Tap **Try again**. **Cancel** stops listening sooner.
+
+The panel listens only after you tap **Add a remote**, and only for those 30 seconds. A WiZmote pressed at any other time, yours or a neighbor's, does nothing, and nothing ever pops up offering to pair one. After a restart the panel isn't listening.
+
+The panel pairs with one remote at a time. **Pair a different remote** in the **Remote** section listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
+
+:::note[Coming in the next app update]
+In the Game Day app, **Remote** gets the same **Add a remote** row and **Get one** link. Until then, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+:::
 
 ## The buttons
 

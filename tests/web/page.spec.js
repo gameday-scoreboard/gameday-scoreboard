@@ -2481,17 +2481,105 @@ test("Check for updates presses the button, then shows what the panel found", as
   await expect(page.locator("#fwInstall")).toBeVisible();
 });
 
-test("the remote card's Discovery switch and Unpair remote reach the panel", async ({ page, request }) => {
+// A WiZmote button pressed near the mock panel (mock_device.py /_wizmote).
+const wizPress = (request, mac) => request.post("/_wizmote", { data: { press: mac } });
+// The panel's 30 s pairing window running out with nothing heard.
+const wizTimeout = (request) => request.post("/_wizmote", { data: { timeout: true } });
+const LISTEN = "/switch/WizMote%20Auto-Discovery/turn_on";
+
+test("with no remote paired, Remote is one Add a remote row; a tap listens and a press pairs it", async ({ page, request }) => {
+  await request.post("/_reset", { data: { wizmote: "No remote paired" } });
+  await page.goto("/");
+  await tab(page, "device");
+  const add = page.locator("#remoteAdd");
+  await expect(add).toBeVisible();
+  await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
+  await expect(add.locator(".raddsub")).toHaveText("Works with the WiZmote · Get one");
+  // "Get one" goes to the docs page, not a store.
+  const get = add.getByRole("link", { name: "Get one" });
+  await expect(get).toHaveAttribute("href", "https://docs.gameday-scoreboard.com/using/remote/");
+  await expect(get).toHaveAttribute("target", "_blank");
+  // No button settings, no status, no switch: the card isn't there.
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#pane-device details.card summary h2", { hasText: "Remote" })).toBeHidden();
+  await expect(page.locator("#remotePair")).toBeHidden();
+  const paths = async () => (await entityPosts(request)).map((p) => p.path);
+  expect(await paths()).not.toContain(LISTEN);
+
+  await page.locator("#remoteAddBtn").click();
+  await expect.poll(paths).toContain(LISTEN);
+  await expect(page.locator("#remotePairMsg")).toHaveText("Press any button on your WiZmote. The panel listens for 30 seconds.");
+  await expect(page.locator("#remoteAddBtn")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#remotePairBtn")).toHaveText("Cancel");
+
+  await wizPress(request, "aa:bb:cc:dd:ee:01");
+  // Paired: the row goes, the full card comes up open with the buttons.
+  await expect(add).toBeHidden();
+  await expect(page.locator("#remoteCard")).toBeVisible();
+  await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
+  await expect(page.locator("#remoteSum")).toHaveText("Paired");
+  await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
+  await expect(page.locator("#toast")).toHaveText("Remote paired");
+});
+
+test("Add a remote: a press before the tap does nothing, a window with no press says so, Try again and Cancel", async ({ page, request }) => {
+  await request.post("/_reset", { data: { wizmote: "No remote paired" } });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+  // A remote pressed while the panel isn't listening pairs nothing.
+  expect((await (await wizPress(request, "aa:bb:cc:dd:ee:02")).json()).paired).toBe("");
+  await sleep(700);
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remotePair")).toBeHidden();
+
+  const listens = async () => (await entityPosts(request)).filter((p) => p.path === LISTEN).length;
+  await page.locator("#remoteAddBtn").click();
+  await expect.poll(listens).toBe(1);
+  await expect(page.locator("#remotePairMsg")).toHaveText(/^Press any button/);
+  await wizTimeout(request);
+  await expect(page.locator("#remotePairMsg")).toHaveText("No remote heard. Hold the WiZmote near the panel and try again.");
+  await expect(page.locator("#remotePairBtn")).toHaveText("Try again");
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+
+  await page.locator("#remotePairBtn").click();
+  await expect.poll(listens).toBe(2);
+  await expect(page.locator("#remotePairBtn")).toHaveText("Cancel");
+  await page.locator("#remotePairBtn").click();
+  await expect.poll(async () => (await entityPosts(request)).map((p) => p.path)).toContain("/switch/WizMote%20Auto-Discovery/turn_off");
+  // Cancelled: back to the quiet row, no "no remote heard".
+  await expect(page.locator("#remotePair")).toBeHidden();
+  await expect(page.locator("#remoteAddBtn")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a paired remote's card: Pair a different remote listens, and Unpair goes back to the row", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
+  await expect(page.locator("#remoteAdd")).toBeHidden();
   await unfold(page, "#remoteCard");
   const paths = async () => (await entityPosts(request)).map((p) => p.path);
-  const discovery = page.locator("#remoteCtls .sw");
-  await expect(discovery).toHaveAttribute("aria-checked", "false");
-  await discovery.click();
-  await expect(discovery).toHaveAttribute("aria-checked", "true");
-  await expect.poll(paths).toContain("/switch/WizMote%20Auto-Discovery/turn_on");
+  const swap = page.locator("#remoteSwap");
+  await expect(swap).toHaveText("Pair a different remote");
+  await expect(page.locator("#remoteSwapMsg")).toBeHidden();
+  await swap.click();
+  await expect.poll(paths).toContain(LISTEN);
+  await expect(swap).toHaveText("Stop listening");
+  await expect(page.locator("#remoteSwapMsg")).toHaveText("Press any button on the new WiZmote. The panel listens for 30 seconds.");
+  await wizTimeout(request);
+  await expect(page.locator("#remoteSwapMsg")).toHaveText("No new remote heard. This one stays paired.");
+  await expect(swap).toHaveText("Pair a different remote");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: 7C:DF:A1:00:00:01");
+
+  // A new remote heard in the window takes over.
+  await swap.click();
+  await expect(swap).toHaveText("Stop listening");
+  await wizPress(request, "aa:bb:cc:dd:ee:03");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:03");
+  await expect(page.locator("#remoteSwapMsg")).toBeHidden();
+
   // Unpair asks first; no is no.
   const unpair = page.locator("#remoteActions button", { hasText: "Unpair remote" });
   page.once("dialog", (d) => d.dismiss());
@@ -2501,6 +2589,23 @@ test("the remote card's Discovery switch and Unpair remote reach the panel", asy
   page.once("dialog", (d) => d.accept());
   await unpair.click();
   await expect.poll(paths).toContain("/button/Clear%20WizMote%20Pairing/press");
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+});
+
+test("with no remote paired, playlists and favorites don't mention remote buttons", async ({ page, request }) => {
+  const state = { lists: [{ n: "Sundays", f: [0] }], remote: [{ v: "list:Sundays" }, { v: "fav" }, { v: "fav" }, { v: "fav" }] };
+  // Paired, button 1 shows on its playlist.
+  await reset(request, state);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
+  await expect(page.locator("#listCtls .pbtn")).toHaveText("Button 1");
+  await request.post("/_reset", { data: { wizmote: "No remote paired", state } });
+  await page.reload();
+  await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
+  await expect(page.locator("#listCtls .pbtn")).toHaveCount(0);
+  await expect(page.locator("#favCtls .ctl.fav").nth(0).locator("small")).toHaveText("NFL");
 });
 
 test("an important release says so in the Firmware box", async ({ page, request }) => {
@@ -3455,9 +3560,11 @@ test("the Device tab's rarely used cards are folded shut, each with a line on wh
   await page.locator("#diagCard summary").click();
   await expect(page.locator("#rssi")).toBeHidden();
 
+  // No remote paired: one quiet row in the Remote card's place.
   await request.post("/_reset", { data: { wizmote: "No remote paired" } });
   await page.reload();
-  await expect(page.locator("#remoteSum")).toHaveText("No remote paired");
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
 });
 
 test("the Look switch picks Phone, Light or Dark, and this browser keeps it", async ({ page, request }) => {
@@ -3979,7 +4086,7 @@ test("Export downloads the settings, and Import restores a backup checked whole"
   await page.setInputFiles("#bkFile", file("den.json", JSON.stringify(backup)));
   await expect(page.locator("#bkNote")).toHaveText(
     "Restored. This panel kept its own nickname. This panel's firmware doesn't have: sparkle.");
-  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WizMote pairing stay as they are, and so do this panel's nickname and layout.");
+  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WiZmote pairing stay as they are, and so do this panel's nickname and layout.");
   const st = await deviceState(request);
   expect(st.nick).toBe("");
   expect(st.mode).toBe(5);
@@ -4025,7 +4132,7 @@ test("Import of this panel's own backup with another layout waits out the restar
   await page.setInputFiles("#bkFile", { name: "one.json", mimeType: "application/json",
                                         buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 1 })) });
   await expect(page.locator("#gone")).toHaveText("Restarting with the restored panel layout. This page reconnects when the panel is back.");
-  expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WizMote pairing stay as they are.");
+  expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WiZmote pairing stay as they are.");
   expect((await deviceState(request)).panels).toBe(1);
 });
 

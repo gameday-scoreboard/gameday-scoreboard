@@ -44,7 +44,7 @@ If the network name or password you type in the app is wrong, the panel stays in
 
 ## Factory reset
 
-Factory reset erases everything: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WizMote and the panel layout. The panel restarts into setup the way it came out of the box, with the layout its firmware starts on. Do this before you sell or give the panel away.
+Factory reset erases everything: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WiZmote and the panel layout. The panel restarts into setup the way it came out of the box, with the layout its firmware starts on. Do this before you sell or give the panel away.
 
 Before a factory reset you mean to set up again from, save a backup: **Export settings** on the device page, then **Import settings** once the panel is back on Wi-Fi. See [Back up and restore settings](/using/backup/).
 
@@ -59,7 +59,7 @@ With no app and no device page, hold the boot button until the screen says **Rel
 | Saved Wi-Fi networks | Kept (setup for 15 minutes) | Cleared |
 | Team, mode and favorites | Kept | Cleared |
 | Settings (ticker, brightness, timezone and the rest) | Kept | Cleared |
-| WizMote pairing | Kept | Cleared |
+| WiZmote pairing | Kept | Cleared |
 | Panel layout | Kept | Back to the firmware's starting layout |
 | Firmware version | Kept | Kept |
 
