@@ -38,7 +38,7 @@ script:
       - delay: !lambda 'return (uint32_t) (ms > 0 ? ms : 4000);'
       - lambda: |-
           lv_obj_set_hidden(id(tt_splash), true);
-          gameday::celebration_player().stop();
+          gameday::celebration_player().stop_on(id(tt_fx_canvas));
 
   # Favorites: another favorite scored while this game is on ("KC TD,
   # 21-17"). A band over the situation row and the ticker (the ticker alone
@@ -246,6 +246,9 @@ script:
           const int W = lv_disp_get_hor_res(lv_disp_get_default());
           const bool wide = W >= 128;
           id(gameday_ctl).set_top25_cols(wide ? 2 : 1);  // gd_top25_card's columns
+          // The golf card: surname rows on a single panel, wide rows (with
+          // today's score and thru) from 128 up.
+          id(gameday_ctl).set_golf_wide(wide);
           lv_obj_set_size(id(tt_game_container), W, 64);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
           lv_obj_set_size(id(tt_splash), W, 64);
@@ -292,7 +295,8 @@ script:
             lv_obj_set_width(id(tt_away_score_lbl), colw);
             lv_obj_set_pos(id(tt_home_score_lbl), W / 2, 18);
             lv_obj_set_width(id(tt_home_score_lbl), colw);
-            // Records sit under each logo so they stay visible during the game
+            // Records sit under each logo; gd_update hides them while the
+            // clock runs, when it has this row (records.h records_on_board).
             lv_obj_set_style_text_font(id(tt_away_rec_lbl), id(spleen_8), 0);
             lv_obj_set_style_text_font(id(tt_home_rec_lbl), id(spleen_8), 0);
             lv_obj_set_pos(id(tt_away_rec_lbl), 0, 38);
@@ -420,6 +424,7 @@ script:
       opponent_timeouts: int
       team_record: string
       opponent_record: string
+      records: bool
       team_rank: int
       opponent_rank: int
       splash_text: string
@@ -649,9 +654,10 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
-          // Records are pre/post-game info; hide them while the game is live
-          // (the layout also hides them entirely on narrow displays).
-          if (W < 128) {
+          // The component says when the records show (records.h): before and
+          // after the game, and at its breaks unless the owner's Team records
+          // during games says always or never. A single panel never has room.
+          if (W < 128 || !records) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {
@@ -1128,7 +1134,7 @@ script:
                   lv_obj_set_hidden(id(tt_fx_canvas), false);
                   gameday::celebration_player().start(id(tt_fx_canvas), plan);
                 } else {
-                  gameday::celebration_player().stop();
+                  gameday::celebration_player().stop_on(id(tt_fx_canvas));
                   lv_obj_set_hidden(id(tt_fx_canvas), true);
                   // White on the team color, unless the color is too light for it.
                   uint32_t c = (uint32_t) splash_color;
@@ -1243,6 +1249,25 @@ script:
           }
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
+
+  # The golf card (components/gameday/golf.h): a page of the leaderboard,
+  # or nothing. The component turns the pages and sends "golf" for each.
+  - id: gd_golf_card
+    then:
+      - lambda: |-
+          const char *head = id(gameday_ctl).golf_head();
+          if (head[0] == 0) {
+            lv_obj_set_hidden(id(tt_golf), true);
+            return;
+          }
+          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          lv_obj_set_size(id(tt_golf), W, 64);
+          lv_obj_set_width(id(tt_golf_head_lbl), W);
+          lv_label_set_text(id(tt_golf_head_lbl), head);
+          lv_obj_set_width(id(tt_golf_lbl), W + 2);
+          lv_label_set_text(id(tt_golf_lbl), id(gameday_ctl).golf_text());
+          lv_obj_move_foreground(id(tt_golf));
+          lv_obj_set_hidden(id(tt_golf), false);
 
   # The news card (components/gameday/news.h): its top line ("DAL NEWS")
   # and one headline under it, or nothing. Sent as "news", like "msg".
@@ -2517,6 +2542,44 @@ lvgl:
                   width: 62
                   long_mode: CLIP
                   hidden: true
+                  text: ""
+                  text_color: 0xFFFFFF
+                  text_font: spleen_8
+                  text_line_space: 3
+
+        # The golf leaderboard, over the board between games (gd_golf_card):
+        # the tour and round, then five rows in one column the width of the
+        # display.
+        - obj:
+            id: tt_golf
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 64
+            height: 64
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label:
+                  id: tt_golf_head_lbl
+                  x: 0
+                  y: 0
+                  width: 64
+                  text_align: CENTER
+                  long_mode: CLIP
+                  text: ""
+                  text_color: 0xFFB000
+                  text_font: spleen_8
+              - label:
+                  id: tt_golf_lbl
+                  x: 0
+                  y: 10
+                  width: 66
+                  long_mode: CLIP
                   text: ""
                   text_color: 0xFFFFFF
                   text_font: spleen_8
