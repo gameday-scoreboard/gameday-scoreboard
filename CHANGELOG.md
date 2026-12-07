@@ -50,6 +50,7 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
 - 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours in the app (no QR code when the app set it up) and never brings setup back over the board
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
+- 📐 **Panel size** on the Device tab is one row, **128x64** or **64x64**, in place of the **Matrix** pictures; open it only if you built your own with one 64x64 panel
 - 🎛️ **Remote** on the Device tab is one **Add a remote** row until a WiZmote is paired, with a **Get one** link; tap it and press the remote to pair, and the panel listens for 30 seconds only after you tap
 - 📋 Team records under the logos step aside while the game clock runs and come back at breaks, so a long hockey record no longer runs into the clock; **Team records during games** on the Display tab can keep them up or off all game
 - 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
