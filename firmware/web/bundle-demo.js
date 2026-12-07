@@ -327,6 +327,13 @@ const homeColleges = (state) => {
         </div>
       </div>
       <div class="card">
+        <h2>Team records</h2>
+        <p class="hint">Under the logos, before and after every game. Not on a single 64x64 panel.</p>
+        <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
+          <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
+        </select></div>
+      </div>
+      <div class="card">
         <h2>Celebrations</h2>
         <div class="cbody">
           <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
@@ -561,13 +568,20 @@ const homeColleges = (state) => {
           </div>
         </div>
       </details>
-      <details class="card fold" id="remoteCard">
-        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WizMote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="card fold remoteadd" id="remoteAdd" hidden>
+        <button class="raddbtn" id="remoteAddBtn" aria-expanded="false"><span class="xname"><span>Add a remote</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <small class="raddsub">Works with the WiZmote · <a href="https://docs.gameday-scoreboard.com/using/remote/" target="_blank" rel="noopener" id="remoteGetOne">Get one</a></small>
+        <div class="cbody" id="remotePair" hidden>
+          <p class="hint" id="remotePairMsg" role="status"></p>
+          <div class="actions" id="remotePairActs"></div>
+        </div>
+      </div>
+      <details class="card fold" id="remoteCard" hidden>
+        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WiZmote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pair a WizMote: turn on discovery, then press any button on the remote.</p>
           <div class="ctl"><label>Status</label><span class="val" id="wizStatus" style="min-width:0;text-align:left"></span></div>
-          <div id="remoteCtls"></div>
-          <div class="actions" id="remoteActions" style="margin-top:8px"></div>
+          <p class="hint" id="remoteSwapMsg" role="status" hidden></p>
+          <div class="actions" id="remoteActions" style="margin-top:8px"><button class="btn" id="remoteSwap">Pair a different remote</button></div>
           <p class="hint" id="remoteBtnHint">Choose what remote buttons 1 to 4 show. A button that picks teams, a playlist or Live games also brings the panel back to the scoreboard.</p>
           <div id="remoteBtns"></div>
         </div>
@@ -798,7 +812,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1219,6 +1233,8 @@ const homeColleges = (state) => {
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  const recordsSelect = $("#records");
+  recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1325,6 +1341,8 @@ const homeColleges = (state) => {
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
+    // Firmware without the setting sends no records key: it shows them always.
+    if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
@@ -1792,6 +1810,74 @@ const homeColleges = (state) => {
   // From the WizMote Status entity. Without a paired remote the favorite
   // rows leave out which button lands on them.
   let remotePaired = false;
+  // Remote, Device tab: one "Add a remote" row until a remote is paired, the
+  // full card after. The panel listens for a new remote only while WizMote
+  // Auto-Discovery is on, which this page turns on when asked and the panel
+  // turns off by itself after REMOTE_WINDOW_S (pages/wizmote.yaml).
+  const REMOTE_WINDOW_S = 30;
+  let remoteKnown = false;      // a WizMote Status has come in
+  let remoteListening = false;  // the panel's pairing window is open
+  // The window this page asked for: the status before it ("from"), and
+  // whether the panel has said it's listening yet ("open"). What the status
+  // reads once that window closes says whether a remote paired.
+  let remoteAsked = null;
+  let remoteMissed = false;     // the window this page opened closed with no new remote
+  const renderRemoteState = () => {
+    if (!remoteKnown) return;
+    const status = $("#wizStatus").textContent;
+    if (remoteAsked && remoteListening) remoteAsked.open = true;
+    // The switch goes off before the status catches up, so this waits for
+    // the status to stop saying Listening.
+    if (remoteAsked && remoteAsked.open && !remoteListening && !/^Listening/.test(status)) {
+      const fresh = /^Paired/.test(status) && status !== remoteAsked.from;
+      remoteAsked = null;
+      remoteMissed = !fresh;
+      if (fresh) {
+        $("#remoteCard").open = true;
+        toast("Remote paired");
+      }
+    }
+    $("#remoteAdd").hidden = remotePaired;
+    $("#remoteCard").hidden = !remotePaired;
+    const step = remoteListening ? "listen" : remoteMissed ? "missed" : "";
+    const listenText = "The panel listens for " + REMOTE_WINDOW_S + " seconds.";
+    if (!remotePaired) {
+      $("#remoteAdd").classList.toggle("open", !!step);
+      $("#remoteAddBtn").setAttribute("aria-expanded", String(!!step));
+      $("#remotePair").hidden = !step;
+      $("#remotePairMsg").textContent = step === "listen"
+        ? "Press any button on your WiZmote. " + listenText
+        : step === "missed" ? "No remote heard. Hold the WiZmote near the panel and try again." : "";
+      const acts = $("#remotePairActs");
+      const want = step === "listen" ? "Cancel" : step === "missed" ? "Try again" : "";
+      if ((acts.textContent || "") !== want) {
+        acts.textContent = "";
+        if (want) {
+          const b = el("button", "btn" + (step === "missed" ? " primary" : ""), want);
+          b.id = "remotePairBtn";
+          b.onclick = () => remoteListen(step !== "listen");
+          acts.appendChild(b);
+        }
+      }
+      return;
+    }
+    $("#remoteSum").textContent = remoteListening ? "Listening" : "Paired";
+    $("#remoteSwap").textContent = remoteListening ? "Stop listening" : "Pair a different remote";
+    const msg = $("#remoteSwapMsg");
+    msg.textContent = step === "listen" ? "Press any button on the new WiZmote. " + listenText
+      : step === "missed" ? "No new remote heard. This one stays paired." : "";
+    msg.hidden = !step;
+  };
+  const remoteListen = async (on) => {
+    const id = byName["WizMote Auto-Discovery"];
+    if (!id) return;
+    remoteMissed = false;
+    remoteAsked = on ? { from: $("#wizStatus").textContent, open: false } : null;
+    if (!(await post(id, on ? "turn_on" : "turn_off"))) remoteAsked = null;
+    renderRemoteState();
+  };
+  $("#remoteAddBtn").onclick = () => { if (!remoteListening) remoteListen(true); };
+  $("#remoteSwap").onclick = () => remoteListen(!remoteListening);
   let lastFavSig = null;
   const favMax = () => (S && S.favmax) || 4;
   // renderSettings() redraws the list from S, which already carries the post.
@@ -1981,7 +2067,7 @@ const homeColleges = (state) => {
         postLists(next, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -2202,7 +2288,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
     // Redrawn only when something changed, so a name being typed keeps its place.
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
-      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets());
+      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
     if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) return;
@@ -2231,7 +2317,7 @@ const homeColleges = (state) => {
         name.blur();
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const playing = S.fxlist === i + 1;
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
@@ -2684,7 +2770,7 @@ const homeColleges = (state) => {
       $("#favAdd").hidden = favKeys.length >= favMax();
     }
     // Redrawn only when something changed, so a name being typed keeps its place.
-    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets());
+    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     if (sig !== listSig && !(document.activeElement && $("#listCtls").contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) {
       listSig = sig;
@@ -3227,7 +3313,7 @@ const homeColleges = (state) => {
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
     const own = other ? ", and so do this panel's nickname and layout" : "";
-    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WizMote pairing stay as they are" + own + ".")) return;
+    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
       r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
@@ -3277,7 +3363,6 @@ const homeColleges = (state) => {
     { name: "Effect Palette", into: "#fxCtls", label: "Palette" },
     { name: "Effect Speed", into: "#fxCtls", label: "Speed" },
     { name: "Effect Intensity", into: "#fxCtls", label: "Intensity" },
-    { name: "WizMote Auto-Discovery", into: "#remoteCtls", label: "Discovery" },
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
     { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
@@ -5433,14 +5518,23 @@ const homeColleges = (state) => {
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
-        $("#remoteSum").textContent = /^Paired/.test(e.value || "") ? "Paired" : e.value || "WizMote";
-        const paired = /^Paired/.test(e.value || "");
+        // While the panel listens the status says Listening whether or not a
+        // remote is paired, so paired keeps its last value until it ends.
+        const listening = /^Listening/.test(e.value || "");
+        const paired = listening ? remotePaired : /^Paired/.test(e.value || "");
+        remoteKnown = true;
         if (paired !== remotePaired) {
           remotePaired = paired;
           renderFavs();
+          if (S) { renderLists(); renderFxLists(); }
         }
+        renderRemoteState();
         break;
       }
+      case "WizMote Auto-Discovery":
+        remoteListening = ents[e.id].value === true || ents[e.id].state === "ON";
+        renderRemoteState();
+        break;
       case "IP": $("#ip").textContent = e.value || ""; break;
       case "RSSI": if (!(S && (S.wifi || S.health))) signal(e.value ? e.value + " dBm" : ""); break;
       case "Free Heap (PSRAM)": if (!(S && S.health)) $("#psram").textContent = e.value ? Math.round(e.value) + " KiB" : ""; break;

@@ -44,7 +44,11 @@ gone does: "events" for the event stream (an open one ends within half a
 second), "down" for every route but the test hooks. "wifi" replaces the saved
 network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
-the panel starts paired. "settings" is firmware without the backup: /gameday/settings
+the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
+button: it pairs that remote while WizMote Auto-Discovery is on and does
+nothing otherwise; {"timeout": true} is the panel's pairing window running
+out (pages/wizmote.yaml). Both send the switch and the status as the panel
+does, the switch first. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -136,6 +140,9 @@ FX_WAIT_DEFAULT = int(re.search(r"kFxWaitDefault = (\d+);", FX_H)[1])
 # After the game's choices (wake.h after_word), in no particular order.
 AFTER = tuple(re.findall(r'return "(\w+)";', re.search(r"after_word\(.*?\n}\n",
                          (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"), re.S).group(0)))
+# Team records during games (records.h records_live_word).
+RECORDS = tuple(re.findall(r'return "(\w+)";', re.search(r"records_live_word\(.*?\n}\n",
+                           (REPO / "components/gameday/records.h").read_text(encoding="utf-8"), re.S).group(0)))
 FAV_MAX = int(re.search(r"FAV_MAX = (\d+);", (REPO / "components/gameday/gameday.h").read_text(encoding="utf-8"))[1])
 # The Flights page's distance steps (flights.h): miles, km and the default step.
 FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
@@ -224,7 +231,7 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "field": True, "winbar": True, "spark": True, "opp": True, "celebrate": 2, "bigplays": True, "best": False, "bootaddr": True,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "bigplays": True, "best": False, "bootaddr": True,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -399,9 +406,16 @@ def entity_post(path, q):
             STATE["fxlist"] = 0
     elif domain == "text":
         e["state"] = e["value"] = q.get("value", "")[:e["max_length"]]
+    elif domain == "button" and e["name"] == "Clear WizMote Pairing":
+        WIZMOTE["mac"] = ""
+        wizmote_status()
+        return True
     else:
         return True
     PUSHED.append(copy.deepcopy(e))
+    # on_turn_on and on_turn_off update WizMote Status after the switch's own state.
+    if e["name"] == "WizMote Auto-Discovery":
+        wizmote_status()
     # fx_changed_(): Home Assistant's Effect playlist select follows a start or stop.
     if domain in ("select", "number"):
         state_doc()
@@ -1301,6 +1315,9 @@ def apply_set(kv):
         elif k == "after":
             if v in AFTER:
                 STATE["after"] = v
+        elif k == "records":
+            if v in RECORDS:
+                STATE["records"] = v
         elif k == "holidayfx":
             STATE["holidayfx"] = v == "1"
         elif k == "celebrate":
@@ -1317,6 +1334,29 @@ def apply_set(kv):
 
 def entity(name):
     return next(e for e in ENTITIES if e["name"] == name)
+
+
+# The paired WiZmote's address, "" with none (pages/wizmote.yaml wizmote_mac_address).
+WIZMOTE = {"mac": "7C:DF:A1:00:00:01"}
+
+
+def wizmote_status():
+    """pages/wizmote.yaml wizmote_status, sent on the open streams: listening,
+    no remote, or the paired one."""
+    wiz = entity("WizMote Status")
+    if entity("WizMote Auto-Discovery")["value"]:
+        text = "Listening: press any button on your WiZmote"
+    else:
+        text = "Paired: " + WIZMOTE["mac"] if WIZMOTE["mac"] else "No remote paired"
+    wiz["state"] = wiz["value"] = text
+    PUSHED.append(copy.deepcopy(wiz))
+
+
+def wizmote_listen_off():
+    sw = entity("WizMote Auto-Discovery")
+    sw["state"], sw["value"] = "OFF", False
+    PUSHED.append(copy.deepcopy(sw))
+    wizmote_status()
 
 
 def celeb_now_block():
@@ -1628,7 +1668,7 @@ def import_settings(doc):
                 kv.append((k, v if r == 1 else "none"))
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
-                    k == "after" and v not in AFTER) or (
+                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
             elif k == "leaderboards":
@@ -2047,11 +2087,23 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["scanned"] = False
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
+            WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
+                WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
             PUSHED.clear()
             return self._json(200, {"ok": True})
+        if u.path == "/_wizmote":
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            listening = entity("WizMote Auto-Discovery")["value"]
+            if body.get("press") and listening:
+                WIZMOTE["mac"] = body["press"]
+                wizmote_listen_off()
+            elif body.get("timeout") and listening:
+                wizmote_listen_off()
+            return self._json(200, {"ok": True, "paired": WIZMOTE["mac"]})
         if u.path == "/_push":
             # The panel's next board update, which publishes Game Status
             # (gameday-common.yaml on_update) whether or not its text changed.

@@ -24,6 +24,7 @@
 #include "message.h"
 #include "night.h"
 #include "racing_settings.h"
+#include "records.h"
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
@@ -46,7 +47,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
-                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
+                                    "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                     "f1scenes", "f1moments", "f1driver", "celebnow"};
 
 // Set keys that do something once rather than hold a setting, so the
@@ -570,6 +571,7 @@ enum class SetKind : uint8_t {
   FIELD,        // on, football's field strip on the board (game_viz.h)
   WINBAR,       // on, the win chance line on the board's situation row (row_text.h)
   SPARK,        // accepted and ignored: the score margin chart is gone, apps from before still send it
+  RECORDS,      // value, Team records during games: a RecordsLive (records.h)
   CELEBRATE,    // value, celebrate.h CelebLevel: 0 off, 1 subtle, 2 full
   BIGPLAYS,     // on, the big plays' own shows on Full (celeb_<sport>.h)
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
@@ -850,6 +852,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.value = clamp_wake_lead(op.value);
     return true;
+  }
+  if (k == "records") {
+    // "breaks", "always" or "never"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::RECORDS;
+    op.value = records_live_parse(v);
+    return op.value >= 0;
   }
   if (k == "after") {
     // "off", "clock" or "scoreboard"; a choice this firmware doesn't have is refused.

@@ -24,6 +24,8 @@ Basketball teams have no Up next list on the device page: their season schedules
 - **The clock and period** under the scores, like "1:04 4th", or "45.3 4th" in the last minute, when ESPN drops the minutes. Overtime reads "OT", then "2OT" and so on. Men's college games play halves, so the clock reads "12:34 1st" or "12:34 2nd"; women's college games play quarters, like the WNBA.
 - **Breaks**: "Halftime", or "End" and the period, like "End 3rd".
 
+On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+
 On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds each. The upper one, under the clock, names a team in its color and says what's happening; the lower one gives the detail behind it:
 
 - **A run**: "USA on a 16-2 run" over "7 of 13 shooting". The longest stretch that still counts as one, like 8-0, 12-2 or 16-4, while its team has the last basket, and who ended it: "FAMU Williford ends run". When the shooting isn't known for certain the lower row says who scored it, like "Langsy 8 of the 10", or what it did to the score, like "Was down 6, now up 4".

@@ -66,6 +66,7 @@
 #include "tourney.h"
 #include "offseason.h"
 #include "recap.h"
+#include "records.h"
 #include "regulatory.h"
 #include "score_log.h"
 #include "game_viz.h"
@@ -117,6 +118,9 @@ struct UpdateFields {
   int opponent_timeouts{0};
   std::string team_record;
   std::string opponent_record;
+  // The records show under the logos on a wide board (records.h
+  // records_on_board, the owner's Team records during games applied).
+  bool records{true};
   // AP rank 1-25, drawn on the logo's outer top corner; 0 when unranked
   int team_rank{0};
   int opponent_rank{0};
@@ -441,6 +445,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Full. Stored as an "off" bit so panels from before it have it on.
   bool big_plays() const { return (this->prefs8_.viz & VIZ8_NOBIGPLAYS) == 0; }
   void set_big_plays(bool on) { this->set_viz8_(VIZ8_NOBIGPLAYS, !on); }
+  // Team records during games (records.h): at breaks, always or never.
+  // Two bits of the saved live-screen byte; zero, a panel from before it, is
+  // At breaks.
+  ::espn::RecordsLive records_live() const {
+    return ::espn::records_live_from_stored((this->prefs8_.viz & VIZ8_RECORDS) >> VIZ8_RECORDS_SHIFT);
+  }
+  void set_records_live(::espn::RecordsLive r);
   bool setup_done() const { return this->flag_(FLAG_SETUP); }
   // The first real scoreboard since boot, or since the team last changed,
   // is on the board. The boot screen waits for it (boot.yaml, boot_hide).
@@ -1124,7 +1135,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static constexpr uint8_t VIZ8_NOWIN = 2;     // the win chance line off (was the win bar's)
   // 4 was the score margin chart's, now gone; a panel may still have it set.
   static constexpr uint8_t VIZ8_NOBIGPLAYS = 8;  // the big plays' shows off (a celebration, not a picture)
+  // Bits 4 and 5: Team records during games, a RecordsLive (records.h).
+  static constexpr uint8_t VIZ8_RECORDS_SHIFT = 4;
+  static constexpr uint8_t VIZ8_RECORDS = 0x30;
   void set_viz8_(uint8_t f, bool set);
+  void store_viz8_(uint8_t next);
   static constexpr uint8_t TICK8_COUNT = 1;  // baseball count, outs, pitcher and batter
   static constexpr uint8_t TICK8_MATCH = 2;  // soccer goals, cards, possession and shots
   // Season leaders before the start, on by default: set means off.
