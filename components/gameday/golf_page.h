@@ -190,10 +190,29 @@ struct GolfPagePick {
   const char *name{nullptr};  // STARTS: the event's name, nullptr for the next one after a final
   int64_t start{0};           // STARTS: its start
 };
+// A board whose event should be under way, not read for an hour: scores in
+// progress gone old, or an event (or the next one after a final) past its
+// start that the last read still had to come. Its reads are failing, and
+// the board's day on screen may be gone, so the page says it's trying again.
+inline bool golf_page_behind(const GolfBoard &b, int64_t now) {
+  if (!b.valid || now - b.read_epoch <= kGolfOldSecs)
+    return false;
+  if (b.end_epoch != 0 && now - b.end_epoch > kGolfStaleSecs) {
+    // Its last day long gone. Only the next event after a final can still
+    // be due.
+    return golf_scored(b) && b.state == GolfState::POST && b.next_epoch != 0 && now >= b.next_epoch &&
+           now - b.next_epoch <= kGolfStaleSecs;
+  }
+  if (golf_scored(b))
+    return b.state != GolfState::POST;
+  return b.event[0] != '\0' && b.start_epoch != 0 && now >= b.start_epoch;
+}
+
 // boards and failed are kGolfSlots long, by golf_slot(); slots are the
 // page's tours as bits. Of the tours read: a round being played first, then
-// an event in progress, then one over (fresh boards only); a tour with a
-// followed golfer on its board before one without; then the tours' order.
+// an event in progress, then one over (fresh boards only), then a tour the
+// page is trying again for (golf_page_behind); a tour with a followed
+// golfer on its board before one without; then the tours' order.
 inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
                                    int64_t now) {
   GolfPagePick p;
@@ -213,6 +232,8 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     int rank = 0;
     if (golf_fresh(b, now))
       rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
+    else if (golf_page_behind(b, now))
+      rank = 1;  // trying again beats another tour's old final
     rank *= 2;
     for (const auto &r : b.rows)
       if (r.favorite) {
@@ -229,11 +250,10 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     return p;
   }
   const GolfBoard &b = boards[p.slot];
-  const bool over = b.end_epoch != 0 && now - b.end_epoch > kGolfStaleSecs;
   if (golf_fresh(b, now)) {
     p.show = GolfPageShow::BOARD;
-  } else if (golf_scored(b) && b.state != GolfState::POST && !over) {
-    p.show = GolfPageShow::RETRYING;  // scores over an hour old
+  } else if (golf_page_behind(b, now)) {
+    p.show = GolfPageShow::RETRYING;
   } else if (golf_scored(b) && b.state != GolfState::POST) {
     p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
   } else if (golf_scored(b)) {

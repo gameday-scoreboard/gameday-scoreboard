@@ -712,6 +712,63 @@ static void test_page_pick() {
   p = golf_page_pick(boards, failed, pga | lpga, true, now);
   CHECK(p.show == GolfPageShow::BOARD);
   CHECK_EQ(p.slot, 0);
+
+  // A round in play whose reads have failed for 2 hours, beside the other
+  // tour's final from 6 days ago: the page tries again for the round, never
+  // "No tournament this week". With a followed golfer on the old final too.
+  boards[0] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day);
+  failed[0] = true;
+  boards[1] = pick_board(GolfState::POST, false, now - 600, now - 6 * day, true);
+  p = golf_page_pick(boards, failed, pga | lpga, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 0);
+  // ... and the same with the old final in the first slot, nobody followed
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - 6 * day);
+  failed[0] = false;
+  boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day);
+  failed[1] = true;
+  p = golf_page_pick(boards, failed, pga | lpga, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 1);
+  failed[1] = false;
+  // A round gone old still loses to a fresh final (the board beats a message)
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - day);
+  p = golf_page_pick(boards, failed, pga | lpga, true, now);
+  CHECK(p.show == GolfPageShow::BOARD);
+  CHECK_EQ(p.slot, 0);
+
+  // An event due to start 3 hours ago, its board last read 2 hours ago
+  // (before it started) and the reads failing since: the day on screen is
+  // gone, so trying again, not "STARTS"
+  boards[1] = GolfBoard();
+  boards[0] = pick_board(GolfState::PRE, false, now - 2 * 3600, now + 3 * day);
+  boards[0].start_epoch = now - 3 * 3600;
+  failed[0] = true;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 0);
+  // Read 10 minutes ago and ESPN still has it to come (a late start): its
+  // name and start, as ESPN says
+  boards[0].read_epoch = now - 600;
+  failed[0] = false;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.start, now - 3 * 3600);
+  // Not started yet, its reads failing for 2 hours: still when it starts
+  boards[0].start_epoch = now + 3600;
+  boards[0].read_epoch = now - 2 * 3600;
+  failed[0] = true;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::STARTS);
+  // After a final, the next event due an hour ago and the reads failing for
+  // 2 hours: trying again, not "STARTS"
+  boards[0] = pick_board(GolfState::POST, false, now - 2 * 3600, now - 5 * day);
+  boards[0].next_epoch = now - 3600;
+  p = golf_page_pick(boards, failed, pga, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  // ... and the next event 3 days away: when it starts, reads failing or not
+  boards[0].next_epoch = now + 3 * day;
+  CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::STARTS);
+  failed[0] = false;
 }
 
 // The recorded RSM document, round 4 done: parsed by the golf read, drawn
