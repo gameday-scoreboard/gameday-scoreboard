@@ -79,7 +79,7 @@ def release_zip(variant):
 
 def old_release_assets(tag, variant):
     """Releases up to v2026.10.2 also carried factory images on their own: MoonHub75's
-    with no board in its name (renamed with -moonhub75 on v2026.10.2), scoreboard75's with it."""
+    with no board in its name (renamed with -moonhub75 on v2026.10.2), other boards' with it."""
     names = [f"gameday-scoreboard-{tag}-{variant}.factory.bin"]
     if variant == "moonhub75":
         names.append(f"gameday-scoreboard-{tag}.factory.bin")
@@ -452,18 +452,18 @@ def selftest():
     assert parse_mac("MAC: 34:85:18:2F:6A:70") == "34:85:18:2f:6a:70"
     assert panel_name("34:85:18:2f:6a:70") == "gameday-2f6a70"
 
-    assert release_asset("v1.5.5", "scoreboard75") == "gameday-scoreboard-v1.5.5-scoreboard75.factory.bin"
+    assert release_asset("v1.5.5", "waveshare") == "gameday-scoreboard-v1.5.5-waveshare.factory.bin"
     assert release_asset("v2026.10.3", "moonhub75") == "gameday-scoreboard-v2026.10.3-moonhub75.factory.bin"
     assert release_zip("moonhub75") == "firmware-moonhub75.zip"
     assert old_release_assets("v1.5.5", "moonhub75") == ["gameday-scoreboard-v1.5.5-moonhub75.factory.bin",
                                                          "gameday-scoreboard-v1.5.5.factory.bin"]
-    assert old_release_assets("v1.5.5", "scoreboard75") == ["gameday-scoreboard-v1.5.5-scoreboard75.factory.bin"]
+    assert old_release_assets("v1.5.5", "waveshare") == ["gameday-scoreboard-v1.5.5-waveshare.factory.bin"]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("moonhub75/manifest.json", "{}")
         z.writestr("moonhub75/gameday-esp32s3.factory.bin", b"image")
     assert factory_from_zip(buf.getvalue(), "moonhub75") == b"image"
-    assert version_from("gameday-scoreboard-v1.5.5-scoreboard75.factory.bin") == "1.5.5"
+    assert version_from("gameday-scoreboard-v1.5.5-waveshare.factory.bin") == "1.5.5"
     assert version_from("firmware.factory.bin") == ""
     home = b"\0https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json\0" \
            b"https://install.gameday-scoreboard.com/firmware/waveshare/manifest.json\0"
@@ -479,9 +479,9 @@ def selftest():
     assert "header" in check_image(b"\x00" * 0x20000)
     assert "too small" in check_image(b"\xe9")
 
-    built = bytes(good) + (b"https://install.gameday-scoreboard.com/firmware/scoreboard75/manifest.json\x00"
+    built = bytes(good) + (b"https://install.gameday-scoreboard.com/firmware/moonhub75/manifest.json\x00"
                            b"Project Game Day.Scoreboard version 1.5.5\x00")
-    assert image_info(built) == ("scoreboard75", "1.5.5")
+    assert image_info(built) == ("moonhub75", "1.5.5")
     assert image_info(bytes(good)) == ("", "")
 
     table = bytearray(good)
@@ -606,9 +606,9 @@ def main():
     src.add_argument("--release", help="release tag to download the factory image from, e.g. v1.5.5")
     src.add_argument("--image", type=Path, help="local .factory.bin to flash")
     # Ready-made scoreboards ship on the Waveshare ESP32-S3-RGB-Matrix. moonhub75 is the
-    # DIY pinout; scoreboard75 is the early test boards.
+    # DIY pinout.
     ap.add_argument("--variant", default="waveshare",
-                    choices=["waveshare", "moonhub75", "scoreboard75"])
+                    choices=["waveshare", "moonhub75"])
     ap.add_argument("--port", help="serial port, for one board only (default: find the Espressif USB device "
                     "for each unit)")
     ap.add_argument("--baud", type=int, default=460800)

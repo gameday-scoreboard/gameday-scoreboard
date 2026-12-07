@@ -1,7 +1,7 @@
 // Moving a Scroll Speed saved on the old 1 to 10 scale, in a file of its own:
 // gameday.cpp's literal pool is at its limit, and these lines there failed the
 // link ("l32r: literal target out of range", xtensa GCC 14.2 in ESPHome
-// 2026.11.2, the scoreboard75 and Waveshare builds in CI).
+// 2026.11.2, an early test board's build and the Waveshare build in CI).
 
 #include "gameday.h"
 

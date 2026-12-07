@@ -717,7 +717,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     return this->preview_on() ? this->preview_now_.frame(this->preview_info_, this->preview_frame_) : nullptr;
   }
   // The controller the build is for (gameday-common.yaml, ${variant}):
-  // waveshare, moonhub75 or scoreboard75. The state's "board".
+  // waveshare or moonhub75. The state's "board".
   void set_board(const char *board) { this->board_ = board; }
 
   void setup() override;

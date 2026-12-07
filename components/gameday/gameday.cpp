@@ -7942,7 +7942,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["name"] = this->hostname();
   doc["nick"] = this->nick_;  // "" until the owner names the panel
   doc["version"] = App.get_comment();
-  doc["board"] = this->board_;  // waveshare, moonhub75 or scoreboard75 (gameday-common.yaml)
+  doc["board"] = this->board_;  // waveshare or moonhub75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
   doc["mode"] = this->prefs2_.mode;

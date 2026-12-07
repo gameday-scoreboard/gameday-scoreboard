@@ -15,14 +15,14 @@ case "$1" in
   --follow-beta)
     site=$2
     dir="$site/firmware"
-    variants="moonhub75-beta scoreboard75-beta waveshare-beta"
+    variants="moonhub75-beta waveshare-beta"
     beta_mode=1
     want=${3:-}
     ;;
   *)
     site=$1
     dir="$site/firmware"
-    variants="moonhub75 moonhub75-2panel scoreboard75 waveshare"
+    variants="moonhub75 moonhub75-2panel waveshare"
     beta_mode=0
     want=${2#v}
     ;;

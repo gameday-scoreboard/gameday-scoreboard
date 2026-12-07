@@ -47,7 +47,6 @@ Each build has a variant name, and the variant names the folder the panel reads 
 | `waveshare` | `firmware/gameday-waveshare.yaml` | Installer, Waveshare choice | `waveshare` |
 | `moonhub75` | `firmware/gameday.yaml` | Installer, 64x64 choice | `moonhub75` |
 | `moonhub75-2panel` | `firmware/gameday-2panel.yaml` | Installer, 128x64 choice | `moonhub75` |
-| `scoreboard75` | `firmware/gameday-scoreboard75.yaml` | Test controllers on the scoreboard75 pinout only | `scoreboard75` |
 
 The 128x64 build reads its updates from the `moonhub75` folder too. The panel saves its layout the first time it starts, so that update keeps it two panels wide.
 

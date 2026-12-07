@@ -24,8 +24,6 @@ jobs:
         include:
           - variant: moonhub75
             yaml: firmware/gameday.yaml
-          - variant: scoreboard75
-            yaml: firmware/gameday-scoreboard75.yaml
           - variant: waveshare
             yaml: firmware/gameday-waveshare.yaml
     steps:

@@ -5965,7 +5965,7 @@ static void test_auto_update() {
   CHECK(firmware_from_source(beta_bin, beta));
   CHECK(!firmware_from_source(beta_bin, rel));
   CHECK(!firmware_from_source(rel_bin, beta));
-  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/scoreboard75/gameday-esp32s3.ota.bin", rel));
+  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/waveshare/gameday-esp32s3.ota.bin", rel));
   CHECK(firmware_from_source("", rel));  // nothing read yet
   CHECK(firmware_from_source(rel_bin, nullptr));
 
