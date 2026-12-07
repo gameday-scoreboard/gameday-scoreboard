@@ -4675,6 +4675,12 @@ uint32_t GamedayComponent::interval_for_phase_() const {
     uint32_t left = since >= this->live_rescan_ms_ ? 0 : this->live_rescan_ms_ - since;
     if (ms > left)
       ms = left;
+  } else if (this->live_mode_() && this->live_started_ms_ != 0 && this->away_ms_ == 0) {
+    // Live games: the read that comes when Switch every runs out, not the
+    // one after it (rotate_wait_ms). The same on_fav and held as start_job_.
+    bool on_fav = this->take_over_() && this->live_fav_ >= 0;
+    ms = ::espn::rotate_wait_ms(ms, millis() - this->live_started_ms_, (uint32_t) this->rotate_s() * 1000u, on_fav &&
+                                this->prefs4_.collide == 0, on_fav, this->best_game());
   }
   return ms;
 }
@@ -4826,16 +4832,23 @@ void GamedayComponent::start_job_() {
                                          (uint32_t) this->rotate_s() * 1000u, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
-        j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
-        j.rotate = rotate;
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
         // than the switch (best_game.h rotate_from_list). Pick the best game
         // still reads them all, at its break.
-        j.scan_cached = rotate && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
-                        (on_fav || !this->best_game()) &&
-                        ::espn::rotate_from_list(now, this->rotate_list_ms_, this->rotate_s(),
-                                                 this->rotate_list_.size(), this->rotate_list_gen_ == this->generation_);
+        bool listed = rotate && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
+                      (on_fav || !this->best_game()) &&
+                      ::espn::rotate_list_fresh(now, this->rotate_list_ms_, this->rotate_s(),
+                                                this->rotate_list_gen_ == this->generation_);
+        j.scan_cached = listed && this->rotate_list_.size() >= 2;
+        if (listed && !j.scan_cached) {
+          // Nothing else was on at that scan: stay, and look again at the
+          // next switch, which reads the leagues once the list is a minute old.
+          rotate = false;
+          this->live_started_ms_ = now == 0 ? 1 : now;
+        }
+        j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
+        j.rotate = rotate;
         if (j.scan_cached) {
           ESP_LOGD(TAG, "Switch every %d s: another of the %u games from the scan %u s ago", this->rotate_s(),
                    (unsigned) this->rotate_list_.size(), (unsigned) ((now - this->rotate_list_ms_) / 1000));

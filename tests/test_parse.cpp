@@ -722,6 +722,22 @@ static void test_best_game() {
   CHECK(!rotate_from_list(t0 + 5000, t0, 5, 1, true));    // only the game up: nothing to move to
   CHECK(!rotate_from_list(t0 + 5000, t0, 5, 4, false));   // the owner changed the leagues or the mode
   CHECK(rotate_from_list(5000, 0xFFFFFFFFu - 1000, 5, 3, true));  // millis() wrapped: still 6 s old
+  // A fresh list with only the game up: stay without reading the leagues.
+  CHECK(rotate_list_fresh(t0 + 5000, t0, 5, true));
+  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));
+  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));
+  // The next read waits no longer than what's left of Switch every; a game's
+  // read is every 10 s (IN_INTERVAL in gameday.cpp).
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, false), 5000u);
+  CHECK_EQ(rotate_wait_ms(10000, 3000, 5000, false, false, false), 2000u);
+  CHECK_EQ(rotate_wait_ms(10000, 7000, 5000, false, false, false), 0u);      // overdue: read now
+  CHECK_EQ(rotate_wait_ms(10000, 10000, 15000, false, false, false), 5000u);  // 15 s: at 15, not at 20
+  CHECK_EQ(rotate_wait_ms(10000, 0, 60000, false, false, false), 10000u);     // the game's own read comes first
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, true, true), 5000u);         // Alternate over Pick the best game
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, true, true, false), 10000u);        // Stick: at least 5 minutes anyway
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, true), 10000u);       // Pick the best game: at a break
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).

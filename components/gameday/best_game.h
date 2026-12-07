@@ -224,6 +224,21 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
   return at_brk && !break_looked;
 }
 
+// How long the next read may wait so a Switch every that runs on the plain
+// timer (rotate_due) is looked at on time: what's left of switch_ms, or
+// interval_ms when that comes first. A game's read every 10 s (IN_INTERVAL)
+// otherwise rounds the switch up to the next read: 5 s came every 10.6 s and
+// 15 s every 21 s on a MoonHub75 bench, 2026-12-06. Stick with a favorite up
+// (held) and Pick the best game wait on more than the timer, so they keep the
+// plain interval.
+inline uint32_t rotate_wait_ms(uint32_t interval_ms, uint32_t elapsed_ms, uint32_t switch_ms, bool held,
+                               bool on_fav, bool best) {
+  if (held || (best && !on_fav))
+    return interval_ms;
+  uint32_t left = elapsed_ms >= switch_ms ? 0 : switch_ms - elapsed_ms;
+  return left < interval_ms ? left : interval_ms;
+}
+
 // Live games with Switch every under a minute: whether a switch picks from
 // the games the last full scan found instead of reading every league again.
 // A scan reads each league's scoreboard, about a second apiece, so at 5 s the
@@ -231,10 +246,14 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
 // time. The list is used while it is younger than a minute, the shortest
 // switch before seconds came in, so the panel reads the leagues no more often
 // than a 1 minute switch did, and only when it has a game to move to and the
-// owner hasn't changed what the panel follows since (same_follow).
+// owner hasn't changed what the panel follows since (same_follow). A fresh
+// list with no other game in it means stay: nothing else was on a moment ago.
 constexpr uint32_t kRotateListMaxAgeMs = 60u * 1000;
+inline bool rotate_list_fresh(uint32_t now, uint32_t list_ms, int switch_s, bool same_follow) {
+  return switch_s < 60 && list_ms != 0 && now - list_ms < kRotateListMaxAgeMs && same_follow;
+}
 inline bool rotate_from_list(uint32_t now, uint32_t list_ms, int switch_s, size_t list_games, bool same_follow) {
-  return switch_s < 60 && list_ms != 0 && now - list_ms < kRotateListMaxAgeMs && list_games >= 2 && same_follow;
+  return rotate_list_fresh(now, list_ms, switch_s, same_follow) && list_games >= 2;
 }
 
 // A Live games scan picked the game already on the board, read from the same
