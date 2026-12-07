@@ -714,7 +714,7 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   golf_upper(name, sizeof(name), r->last, wide ? 9 : 6);
   golf_par_text(tot, sizeof(tot), total);
   golf_place_text(place, sizeof(place), r->place, r->tied, r->gone);
-  const unsigned round = card != nullptr ? card->round : in.board->round;
+  unsigned round = card != nullptr ? card->round : in.board->round;
   int today_v = 0;
   bool today_known = false;
   if (card != nullptr && card->today_known) {
@@ -723,13 +723,23 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   } else {
     today_known = golf_score(r->today, today_v);
   }
+  // A finished tournament shows its last round played. After a playoff
+  // ESPN's round is 5, with no score or holes of its own (the RSM Classic's
+  // final, 11/23).
+  const bool over = card == nullptr && in.board->state == GolfState::POST;
+  for (int k = ::golf::kRounds; over && !today_known && e != nullptr && k >= 1; k--)
+    if (e->rounds[k - 1] != ::golf::kNotPlayed) {
+      round = (unsigned) k;
+      today_v = e->rounds[k - 1];
+      today_known = true;
+    }
   if (today_known) {
     char par[8];
     golf_par_text(par, sizeof(par), today_v);
     snprintf(today, sizeof(today), "R%u %s", round, par);
   }
   const unsigned holes = card != nullptr ? card->thru : r->thru;
-  if (holes >= 18)
+  if (holes >= 18 || over)
     snprintf(thru, sizeof(thru), "F");
   else
     snprintf(thru, sizeof(thru), "THRU %u%s", holes, card != nullptr && ::golf::card_thru_starred(*card) ? "*" : "");

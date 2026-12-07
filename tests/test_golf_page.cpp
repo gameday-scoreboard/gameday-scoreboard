@@ -859,6 +859,43 @@ static void test_read_extras() {
     save(p, "read_climb_128");
     CHECK(p.lit(80, 9, 127, 63) > 0);
   }
+  // The final, after a playoff: ESPN's round is 5, with no score or holes.
+  // Penge's card says his round 4, -5 in the document, and F.
+  {
+    std::string doc = slurp("fixtures/scoreboard_pga_20261123_final.json");
+    GolfBoard b;
+    CHECK(parse_golf(doc, League::PGA, nullptr, 0, b));
+    CHECK(b.state == GolfState::POST);
+    CHECK_EQ(b.round, 5);
+    b.read_epoch = 1;
+    const uint32_t follow[] = {4585549};
+    GolfPageIn in;
+    in.board = &b;
+    in.follow = follow;
+    in.nfollow = 1;
+    in.scenes = 1u << (uint8_t) GolfScene::GOLFER;
+    GolfExtra extra[kGolfRowsMax];
+    ::golf::CardRound card;
+    golf_page_feed(in, extra, card);
+    CHECK(in.card == nullptr);
+    GolfPageState ps;
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    in.now_ms = 1000;
+    CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+    save(p, "read_final_golfer_128");
+    // The second line against the words drawn by hand on a blank canvas
+    const ::golf::CardGeom &g = ::golf::card_geom(128);
+    Pic want(128, 64);
+    GolfCanvas wc = want.canvas();
+    espn::golf_text(wc, 0, g.line2_y, "R4 -5", kGolfRed);
+    espn::golf_text(wc, 36, g.line2_y, "F", kGolfDim);
+    int differ = 0;
+    for (int y = g.line2_y; y < g.line2_y + 8; y++)
+      for (int x = 0; x < 128; x++)
+        differ += p.at(x, y) != want.at(x, y);
+    CHECK_EQ(differ, 0);
+  }
 }
 
 int main(int argc, char **argv) {
