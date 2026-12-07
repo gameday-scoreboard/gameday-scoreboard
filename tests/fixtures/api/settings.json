@@ -29,6 +29,7 @@
   "field": true,
   "winbar": true,
   "spark": true,
+  "records": "breaks",
   "opp": true,
   "celebrate": 2,
   "bigplays": true,

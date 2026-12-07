@@ -37,6 +37,7 @@
 #include "offseason.h"
 #include "panel_text.h"
 #include "recap.h"
+#include "records.h"
 #include "regulatory.h"
 #include "score_log.h"
 #include "set_request.h"
@@ -11565,6 +11566,87 @@ void test_tourney() {
   CHECK_EQ(recap_later_ticker(p, "Today 3:00 PM"), std::string("Later today's college games | Today 3:00 PM | ESPN"));
 }
 
+// Team records during games (records.h): the records under the logos show
+// before the start, after the final and at a break, and step aside while
+// the clock runs, unless the owner picked Always or Never. Each read is a
+// recorded ESPN document; the break or play in it is ESPN's own status.
+static void test_records_on_board() {
+  const RecordsLive kBreaks = RecordsLive::BREAKS, kAlways = RecordsLive::ALWAYS, kNever = RecordsLive::NEVER;
+  auto check = [&](const GameSnapshot &g, bool at_breaks, const char *what) {
+    CHECK(g.valid);
+    if (records_on_board(g, kBreaks) != at_breaks)
+      fprintf(stderr, "  records at breaks: %s (%s)\n", what, g.short_detail.c_str());
+    CHECK(records_on_board(g, kBreaks) == at_breaks);
+    // Always is the screen from before the setting; Never hides them for
+    // the whole live game, breaks included.
+    CHECK(records_on_board(g, kAlways));
+    CHECK(records_on_board(g, kNever) == (g.state != GameState::IN));
+  };
+
+  // College football, one Saturday's scoreboard: play, the end of a
+  // quarter, halftime, a final and a game still to start.
+  std::string cfb = slurp("fixtures/scoreboard_ncaa_live.json");
+  GameSnapshot f;
+  CHECK(parse_scoreboard_str(cfb, "401856667", 251, f));
+  CHECK_EQ(f.short_detail, std::string("6:00 - 4th"));
+  check(f, false, "football in play");
+  CHECK(parse_scoreboard_str(cfb, "401856777", 2132, f));
+  CHECK_EQ(f.short_detail, std::string("End of 3rd"));
+  check(f, true, "football, end of the 3rd");
+  CHECK(parse_scoreboard_str(cfb, "401862694", 2429, f));
+  CHECK_EQ(f.short_detail, std::string("Halftime"));
+  check(f, true, "football halftime");
+  CHECK(parse_scoreboard_str(cfb, "401858432", 194, f));
+  CHECK(f.state == GameState::POST);
+  check(f, true, "football final");
+  CHECK(parse_scoreboard_str(cfb, "401856668", 245, f));
+  CHECK(f.state == GameState::PRE);
+  check(f, true, "football before kickoff");
+
+  // Hockey, the sport the crowding was seen in (a three-part W-L-OTL):
+  // play, ESPN's "End of 1st", and the late intermission when ESPN has
+  // already moved on to the next period at 20:00.
+  GameSnapshot h = nhl_event("fixtures/event_nhl_live.json", kJets);
+  CHECK(!h.team_record.empty());
+  check(h, false, "hockey in play");
+  check(nhl_event("fixtures/event_nhl_end.json", kPenguins), true, "hockey intermission");
+  check(nhl_event("fixtures/event_nhl_late_intermission.json", 21), true, "hockey late intermission");
+  check(nhl_event("fixtures/event_nhl_faceoff.json", kAvalanche), false, "hockey after the faceoff");
+  check(nhl_event("fixtures/event_nhl_final.json", kCapitals), true, "hockey final");
+
+  // Basketball: play, the end of a quarter, halftime.
+  check(hoops_event("fixtures/event_nba_live.json", kPacers), false, "NBA in play");
+  check(hoops_event("fixtures/event_nba_end.json", kThunder), true, "NBA end of a quarter");
+  check(hoops_event("fixtures/event_wnba_half.json", kLiberty), true, "WNBA halftime");
+
+  // Baseball: a half inning under way, and the end of one. The middle of
+  // an inning is a break too ("Mid 5th"), made from the top's read.
+  GameSnapshot b = mlb_event("fixtures/event_mlb_top.json", kBraves);
+  check(b, false, "baseball, top of an inning");
+  check(mlb_event("fixtures/event_mlb_end.json", kBraves), true, "baseball, end of an inning");
+  b.mlb.half = Half::MID;
+  check(b, true, "baseball, middle of an inning");
+
+  // Soccer: halftime, and the second half under way.
+  check(soccer_event("fixtures/event_soccer_halftime.json", kVasco), true, "soccer halftime");
+  check(soccer_event("fixtures/event_soccer_second_half.json", kMirassol), false, "soccer second half");
+
+  // No game: nothing hides them (the page shows no game layout anyway).
+  GameSnapshot none;
+  CHECK(!none.valid);
+  CHECK(records_on_board(none, kNever));
+
+  // The set key's words, and a stored value from newer firmware.
+  CHECK_EQ(std::string(records_live_word(kBreaks)), std::string("breaks"));
+  CHECK_EQ(std::string(records_live_word(kAlways)), std::string("always"));
+  CHECK_EQ(std::string(records_live_word(kNever)), std::string("never"));
+  CHECK_EQ(records_live_parse("always"), 1);
+  CHECK_EQ(records_live_parse("Always"), -1);
+  CHECK(records_live_from_stored(0) == kBreaks);
+  CHECK(records_live_from_stored(2) == kNever);
+  CHECK(records_live_from_stored(3) == kBreaks);
+}
+
 int main() {
   test_settings_change();
   test_urls();
@@ -11633,6 +11715,7 @@ int main() {
   test_nhl_team();
   test_nhl_live();
   test_nhl_late_intermission();
+  test_records_on_board();
   test_nhl_pre_post();
   test_nhl_row();
   test_pregame_extras();

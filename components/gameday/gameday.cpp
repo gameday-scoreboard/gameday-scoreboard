@@ -3072,7 +3072,15 @@ void GamedayComponent::set_best_game(bool on) {
 // The pictures' bits are "off" bits: a saved zero means on, so every panel
 // from before them comes up with all three.
 void GamedayComponent::set_viz8_(uint8_t f, bool set) {
-  uint8_t next = set ? (this->prefs8_.viz | f) : (this->prefs8_.viz & ~f);
+  this->store_viz8_(set ? (this->prefs8_.viz | f) : (this->prefs8_.viz & ~f));
+}
+
+void GamedayComponent::set_records_live(::espn::RecordsLive r) {
+  this->store_viz8_((this->prefs8_.viz & ~VIZ8_RECORDS) | (((uint8_t) r << VIZ8_RECORDS_SHIFT) & VIZ8_RECORDS));
+}
+
+// Saves the live-screen byte and redraws the board with it.
+void GamedayComponent::store_viz8_(uint8_t next) {
   if (next == this->prefs8_.viz)
     return;
   this->prefs8_.viz = next;
@@ -5744,6 +5752,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   f.opponent_timeouts = g.opp_timeouts;
   f.team_record = g.team_record;
   f.opponent_record = g.opp_record;
+  f.records = ::espn::records_on_board(g, this->records_live());
   f.team_rank = g.team_rank >= 1 && g.team_rank <= 25 ? g.team_rank : 0;
   f.opponent_rank = g.opp_rank >= 1 && g.opp_rank <= 25 ? g.opp_rank : 0;
   f.last_play = g.last_play;
@@ -8006,6 +8015,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // The score margin chart is gone; apps from before still read the key.
   doc["spark"] = false;
   doc["opp"] = this->opponent_splashes();
+  doc["records"] = ::espn::records_live_word(this->records_live());
   doc["celebrate"] = (int) this->celebrations();
   doc["bigplays"] = this->big_plays();
   doc["best"] = this->best_game();
@@ -10628,6 +10638,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::BIGPLAYS:
         this->set_big_plays(op.on);
+        break;
+      case ::espn::SetKind::RECORDS:
+        this->set_records_live((::espn::RecordsLive) op.value);
         break;
       case ::espn::SetKind::FX_LISTS:
         this->set_fx_lists_(op.text);

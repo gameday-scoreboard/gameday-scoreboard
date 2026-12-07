@@ -2641,6 +2641,30 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await expect(sw).toBeHidden();
 });
 
+test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
+  const select = page.getByLabel("Team records during games");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.getByRole("heading", { name: "Team records" })).toBeVisible();
+  await expect(select).toHaveValue("breaks");
+  await select.selectOption("never");
+  await expectSet(request, { records: "never" });
+  expect((await deviceState(request)).records).toBe("never");
+  await select.selectOption("always");
+  await expectSet(request, { records: "always" });
+  expect((await deviceState(request)).records).toBe("always");
+  // The panel keeps it: a reload reads it back.
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
+  // Firmware from before the setting sends no records key and shows them always.
+  await reset(request, { records: null });
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
+});
+
 test("pictures switches: field strip and win chance, by sport", async ({ page, request }) => {
   const sw = (name) => page.getByRole("switch", { name, exact: true });
   // Nothing picked yet: both, on; the score margin chart is gone.
@@ -4596,8 +4620,11 @@ test("Quick start: home, what the panel is for and the payoff, each choice sent 
   await reset(request, { ...NEW_PANEL, next: COWBOYS_NEXT });
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 4");
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("Where's home?");
-  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 3");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 2 of 4");
   // No location button: the page is plain http, and browsers share location with https pages only.
   await expect(page.getByRole("button", { name: /location/i })).toHaveCount(0);
   await page.locator("#wizTown").fill("Coppell");
@@ -4677,8 +4704,11 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 7");
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("What you watch");
-  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 6");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
   await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
   await expect(page.locator(".wizlg .chip")).toHaveText(["NCAAF", "NCAAM", "NCAAW", "NCAAVB", "NCAAH"]);
@@ -4743,6 +4773,7 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
   await page.locator("#wizSkip").click();
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("What's this panel for?");
   await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
@@ -4767,6 +4798,81 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
 });
 
+test("setup asks where the panel is: a tap names it, a typed name goes with Next, cut to the panel's 32 bytes", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizBody .wizseg button")).toHaveText(["Living room", "Office", "Game room", "Garage", "Bar"]);
+  await expect(page.locator("#wizNick")).toHaveValue("");
+  // One tap names the panel, and the page's header shows it.
+  await page.getByRole("radio", { name: "Game room" }).click();
+  await expectSet(request, { nick: "Game room" });
+  await expect(page.locator("#wizNick")).toHaveValue("Game room");
+  await expect(page.locator("#devname")).toHaveText("Game room");
+  // Typing another unmarks the pick; Next sends it, trimmed.
+  await page.locator("#wizNick").fill("  Basement bar ");
+  await expect(page.locator('#wizBody .wizseg button[aria-checked="true"]')).toHaveCount(0);
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expectSet(request, { nick: "Basement bar" });
+  expect((await deviceState(request)).nick).toBe("Basement bar");
+  // Back shows the name filled in; Next with it unchanged sends nothing.
+  await page.locator("#wizBack").click();
+  await expect(page.locator("#wizNick")).toHaveValue("Basement bar");
+  const before = (await sets(request)).length;
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  expect((await sets(request)).length).toBe(before);
+  // The box keeps to the panel's limit in bytes: 16 two-byte letters fill it.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizNick").fill("é".repeat(20));
+  await expect(page.locator("#wizNick")).toHaveValue("é".repeat(16));
+  await page.locator("#wizNick").press("Enter");
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expectSet(request, { nick: "é".repeat(16) });
+  expect((await deviceState(request)).nick).toBe("é".repeat(16));
+});
+
+test("setup run again shows the panel's name filled in and Skip keeps it", async ({ page, request }) => {
+  await reset(request, { nick: "Office" });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizNick")).toHaveValue("Office");
+  await expect(page.getByRole("radio", { name: "Office" })).toHaveAttribute("aria-checked", "true");
+  await page.locator("#wizNick").fill("");
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What you watch");
+  expect(await sets(request)).toEqual([]);
+  expect((await deviceState(request)).nick).toBe("Office");
+});
+
+test("Back from Make it yours after Quick start goes to Quick start's payoff", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 3; i++) await page.locator("#wizSkip").click();
+  await page.locator("#wizMore").click();
+  await expect(wizTitle(page)).toHaveText("What you watch");
+  await page.locator("#wizBack").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 4 of 4");
+});
+
+test("the Settings nickname box keeps to the panel's 32 bytes too", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "device");
+  await page.locator("#nick").fill("ü".repeat(17) + "x");
+  await expect(page.locator("#nick")).toHaveValue("ü".repeat(16));
+  await page.locator("#nick").press("Enter");
+  await expectSet(request, { nick: "ü".repeat(16) });
+});
+
 // Coppell's home teams and Texas's college football schools, from
 // tests/fixtures/home_cases.json (written by hand, the cases the apps run too).
 const homeCases = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "home_cases.json"), "utf8"));
@@ -4779,6 +4885,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
   await page.locator("#wizTown").fill("Coppell");
   await page.locator("#wizFind").click();
   // The mock's geocoder puts any town at Coppell's point, in Texas.
@@ -4819,6 +4926,7 @@ test("Where's home follows What you watch: no college row for pro, college first
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.locator("#wizSkip").click();
   await page.getByRole("radio", { name: "College" }).click();
   await page.locator("#wizNext").click();
   await page.locator("#wizTown").fill("Coppell");
@@ -4843,6 +4951,7 @@ test("the payoff plays a celebration for the first favorite, and none when Celeb
   // the payoff has the celebration's (or its absence) in the log before it.
   const toPayoff = async () => {
     await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
     await page.locator("#wizSkip").click();
     await page.locator("#wizSkip").click();
     await expect(wizTitle(page)).toHaveText("You're all set");
