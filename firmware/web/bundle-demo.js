@@ -4925,17 +4925,21 @@ const homeColleges = (state) => {
   const brightnessRow = () => {
     const e = ents[lightId()] || {};
     let want = null;
+    let sent = null;  // the last level posted, so the release doesn't post it again
     let sending = false;
     const send = async (v) => {
-      want = v;
-      if (sending) return;
+      want = v === sent && !sending ? null : v;
+      if (sending || want === null) return;
       sending = true;
       while (want !== null) {
         const level = want;
         want = null;
+        if (level === sent) continue;
+        sent = level;
         // Read at the move: the event stream may have named the light since.
-        if (lightId()) await post(lightId(), "turn_on", { brightness: level });
-        else toast("The panel hasn't said its brightness yet. Try again in a moment.");
+        // A post that failed leaves nothing sent, so the release tries again.
+        if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
+        else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
       }
       sending = false;
     };
