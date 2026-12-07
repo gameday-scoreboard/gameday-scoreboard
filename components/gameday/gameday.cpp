@@ -6122,10 +6122,12 @@ void GamedayComponent::draw_(const UpdateFields &f) {
 
 // Showing the Scoreboard now would put up the board as it was when it went
 // away, with a read of it to come (back_on_board_ keeps the same board): the
-// page change holds the page it leaves until that read is drawn.
+// page change holds the page it leaves until that read is drawn. An effect
+// yielding the screen (an install, Power off, No internet, a mark) is a cut:
+// what comes up has to show now, and a read may never land.
 bool GamedayComponent::board_waits_read() const {
-  if (this->showing_ != ::espn::Showing::PICKED || this->away_ms_ == 0 || !this->board_ready_ ||
-      this->demo_playing_())
+  if (this->fx_yielding_ || this->showing_ != ::espn::Showing::PICKED || this->away_ms_ == 0 ||
+      !this->board_ready_ || this->demo_playing_())
     return false;
   return ::espn::board_resumes(millis() - this->away_ms_, this->board_live_());
 }
