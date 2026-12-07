@@ -862,6 +862,7 @@ inline void fill_golf_status_filter(JsonObject s) {
 // cut the fixtures down with it.
 inline void fill_golf_filter(JsonDocument &f) {
   JsonObject ev = f["events"].add<JsonObject>();
+  ev["id"] = true;
   ev["name"] = true;
   ev["date"] = true;
   ev["endDate"] = true;
@@ -915,6 +916,9 @@ struct GolfEvent {
   uint16_t played[kGolfLines + 1]{};  // golfers with a line for each round
   uint16_t unplayed3{0};  // golfers with rounds 1 and 2 played and an empty line for round 3
   PsVector<GolfPending> rows;
+  // Every golfer's total after each round, for the places after each round:
+  // one GolfField (1.4 KB), in PSRAM, made by begin_event().
+  PsVector<::espn::golf::GolfField> field;
 
   void clear_field() {
     this->listed = false;
@@ -923,6 +927,8 @@ struct GolfEvent {
     this->run_first = this->run_n = this->lead_n = this->unplayed3 = 0;
     memset(this->played, 0, sizeof(this->played));
     this->rows.clear();
+    if (!this->field.empty())
+      this->field[0].clear();
   }
 };
 
@@ -935,6 +941,8 @@ class GolfRead {
     this->all_.set(true);
     fill_golf_status_filter(this->filters_["status"].to<JsonObject>());
     fill_golf_competitor_filter(this->filters_["golfer"].to<JsonObject>());
+    // The country and every hole's strokes too (golf_scores.h).
+    ::espn::golf::fill_golf_competitor_filter(this->filters_["golfer"].as<JsonObject>());
     // Give back the rest of the document's first block, most of its 4 KB.
     this->filters_.shrinkToFit();
   }
@@ -951,12 +959,14 @@ class GolfRead {
   void begin_event() {
     this->cur_ = GolfEvent();
     this->cur_.rows.reserve(kGolfRowsMax);
+    this->cur_.field.resize(1);
   }
 
   // The filter for one of the event's own keys. Null for a key the board
   // doesn't use.
   JsonVariantConst event_filter(const char *key) const {
-    if (strcmp(key, "name") == 0 || strcmp(key, "date") == 0 || strcmp(key, "endDate") == 0)
+    if (strcmp(key, "id") == 0 || strcmp(key, "name") == 0 || strcmp(key, "date") == 0 ||
+        strcmp(key, "endDate") == 0)
       return this->all_.as<JsonVariantConst>();
     if (strcmp(key, "status") == 0)
       return this->status_filter();
@@ -967,7 +977,12 @@ class GolfRead {
 
   void event_value(const char *key, JsonVariantConst v) {
     GolfBoard &b = this->cur_.b;
-    if (strcmp(key, "name") == 0) {
+    if (strcmp(key, "id") == 0) {
+      const std::string id = str_or_empty(v);
+      char *end = nullptr;
+      const unsigned long long n = strtoull(id.c_str(), &end, 10);
+      b.event_id = (end == id.c_str() || *end != '\0' || n > 0xFFFFFFFFull) ? 0 : (uint32_t) n;
+    } else if (strcmp(key, "name") == 0) {
       snprintf(b.event, sizeof(b.event), "%s", str_or_empty(v).c_str());
     } else if (strcmp(key, "date") == 0) {
       b.start_epoch = parse_iso8601_z(str_or_empty(v));
@@ -1011,6 +1026,10 @@ class GolfRead {
     ev.b.field++;
     GolfPending p;
     GolfRow &r = p.row;
+    // Every golfer counts in the places after each round, kept or not.
+    ::espn::golf::parse_golf_competitor(gc, r.scores);
+    if (!ev.field.empty())
+      ev.field[0].add(r.scores);
     r.pos = (uint16_t) (gc["order"] | 0);
     r.id = (uint32_t) atol(str_or_empty(gc["id"]).c_str());
     int total = 0;
@@ -1106,8 +1125,20 @@ class GolfRead {
     b.round_live = b.state == GolfState::IN && ev.round_in;
     b.rows.clear();
     b.rows.reserve(ev.rows.size());
+    // The read handed over the whole field: places after each round count.
+    if (!ev.field.empty())
+      ev.field[0].finish();
     for (const GolfPending &p : ev.rows) {
       GolfRow r = p.row;
+      // Only rounds the competition is past: the LPGA and the DP World Tour
+      // send a round being played with its to-par and no holes, which would
+      // count as done.
+      for (int k = 0; k < 3 && !ev.field.empty(); k++) {
+        if (k + 1 >= (int) b.round && b.state != GolfState::POST)
+          break;
+        const uint16_t at = ev.field[0].place_after(r.scores, k + 1).place;
+        r.after[k] = (uint8_t) (at > 255 ? 255 : at);
+      }
       const GolfLine *line = p.round(b.round);
       if (line != nullptr) {
         memcpy(r.today, line->today, sizeof(r.today));

@@ -41,7 +41,7 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
 3. Once it's on WiFi the panel shows a QR code for the Game Day app, then the `gameday-xxxxxx.local` name of its own page. Pick your teams in the app, or open that name on your phone and add them there as favorites. Until you pick a team or a mode, from that page, the Game Day app or Home Assistant, the ticker asks you to and gives the panel's IP address for phones that can't resolve `.local` names. Holding the controller's boot button for 1.5 seconds shows the name and the IP address again any time.
 
-Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Matrix and click the matching picture. Nothing needs reflashing to change teams or layouts.
+Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture. Nothing needs reflashing to change teams or layouts.
 
 ## The device page
 
@@ -57,7 +57,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Big plays | On Full celebrations, a dunk or an alley-oop, or a soccer brace, hat trick, penalty or late go-ahead goal, gets its own pixel-art scene; turn it off to keep only the score and win splashes |
 | Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
 | Remote | Pair a WizMote: turn discovery on, press any button on the remote. ON/OFF, brightness and NIGHT buttons control the panel |
-| Panels | One 64x64 panel, or one 128x64 panel or two 64x64 side by side. Changing it restarts the device |
+| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
 | Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, scoreboard or clock page |
@@ -122,6 +122,8 @@ to the internet, so do not forward a port to it.
 ## Credits
 
 Built on hub75-studio's LVGL pages and controller packages, and on the attribute model of the ha-teamtracker integration. Thanks to both projects.
+
+Golf hole shapes: map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License 1.0.
 
 ## Contributing
 

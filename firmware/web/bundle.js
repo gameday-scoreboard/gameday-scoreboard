@@ -186,6 +186,10 @@ const homeColleges = (state) => {
           <p class="hint" id="f1Now" hidden></p>
           <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
+        <div id="golfpCtls" hidden>
+          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
+          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -320,7 +324,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="vizCard">
         <h2>Live pictures</h2>
-        <p class="hint">Under the clock during a game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
@@ -328,7 +332,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card">
         <h2>Team records</h2>
-        <p class="hint">Under the logos, before and after every game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
           <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
         </select></div>
@@ -473,6 +477,15 @@ const homeColleges = (state) => {
           <p class="hint" id="f1Status"></p>
         </div>
       </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf page</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+        </div>
+      </div>
     </div>
     </section>
 
@@ -587,20 +600,20 @@ const homeColleges = (state) => {
         </div>
       </details>
       <details class="card fold" id="matrixCard">
-        <summary><h2>Matrix</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pick the layout that matches your panel.</p>
+          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
           <div class="panels" id="panels">
-            <button class="panelpick" data-cols="1" aria-label="One 64x64 panel">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 64x64 panel</span>
+            <button class="panelpick" data-cols="2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
+              <span>128x64</span>
             </button>
-            <button class="panelpick" data-cols="2" aria-label="One 128x64 panel, or two 64x64 side by side">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="10" y="6" width="36" height="36" rx="3"/><rect x="50" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 128x64 panel</span>
-              <small>or two 64x64 side by side</small>
+            <button class="panelpick" data-cols="1">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
+              <span>64x64</span>
             </button>
           </div>
+          <p class="hint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -827,6 +840,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
+    golfscenes: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1119,7 +1133,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1788,6 +1802,27 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+  };
+  // ---- the golf page (components/gameday/golf_page.h) -----------------
+  // The scenes in the panel's order (golf_settings.h golf_scenes_text).
+  const GOLF_SCENES = ["board", "golfer", "course"];
+  const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(golfPicked());
+      if (on.has(sw.dataset.golfp)) on.delete(sw.dataset.golfp);
+      else on.add(sw.dataset.golfp);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  const renderGolfPage = () => {
+    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    if (!S.golfscenes) return;
+    const picked = golfPicked();
+    document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
@@ -2804,6 +2839,7 @@ const homeColleges = (state) => {
     renderWeather();
     renderFlights();
     renderF1();
+    renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -3237,6 +3273,9 @@ const homeColleges = (state) => {
     const cur = String(S.panels);
     const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
     $("#matrixSum").textContent = on ? on.textContent : "";
+    // A 128x64 owner never needs the 64x64 wording, so these hints show only
+    // on a panel set to one 64x64.
+    document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
       b.onclick = () => {
@@ -3312,7 +3351,7 @@ const homeColleges = (state) => {
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and layout" : "";
+    const own = other ? ", and so do this panel's nickname and panel size" : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
@@ -3324,11 +3363,11 @@ const homeColleges = (state) => {
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel layout" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel layout. This page reconnects when the panel is back.");
+      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
       toBoard();
       return;
     }
@@ -3352,6 +3391,7 @@ const homeColleges = (state) => {
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
+      $("#golfpCtls").hidden = v !== "Golf";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -4883,13 +4923,47 @@ const homeColleges = (state) => {
     return row;
   };
   // The panel's brightness, live: the same light the Home tab's slider moves.
+  // It follows the finger: each move goes as soon as the one before it is
+  // answered, the latest value only, so the light keeps up without a queue
+  // of stale levels, and the panel's setup screen shows each one.
   const brightnessRow = () => {
     const e = ents[lightId()] || {};
-    return wizSlider("Brightness", "wizBright", e.brightness || 255, (v) => {
-      // Read at the tap: the event stream may have named the light since.
-      if (lightId()) post(lightId(), "turn_on", { brightness: v });
-      else toast("The panel hasn't said its brightness yet. Try again in a moment.");
-    });
+    let want = null;
+    let sent = null;  // the last level posted, so the release doesn't post it again
+    let sending = false;
+    const send = async (v) => {
+      want = v === sent && !sending ? null : v;
+      if (sending || want === null) return;
+      sending = true;
+      while (want !== null) {
+        const level = want;
+        want = null;
+        if (level === sent) continue;
+        sent = level;
+        // Read at the move: the event stream may have named the light since.
+        // A post that failed leaves nothing sent, so the release tries again.
+        if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
+        else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
+      }
+      sending = false;
+    };
+    const row = wizSlider("Brightness", "wizBright", e.brightness || 255, send);
+    const r = row.querySelector("input");
+    const show = r.oninput;
+    r.oninput = () => {
+      show();
+      send(Number(r.value));
+    };
+    return row;
+  };
+  // The panel's setup screen (walk=1) is up while the walkthrough is open, so
+  // the panel answers each choice; walk=0 hands the panel back. In the
+  // settings posts' queue, so it lands before the choices after it. Firmware
+  // from before the key answers 400 and the walkthrough carries on as it was.
+  let walkOn = false;
+  const walkPost = (on) => {
+    walkOn = on;
+    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -5433,6 +5507,10 @@ const homeColleges = (state) => {
     $("#wizTitle").textContent = def.title;
     const body = $("#wizBody");
     body.innerHTML = "";
+    // Each screen keeps the panel's setup screen up (it gives up 2 minutes
+    // after the last post); You're all set hands the panel back before its
+    // celebration plays.
+    walkPost(scr !== "P");
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
@@ -5458,6 +5536,7 @@ const homeColleges = (state) => {
     wizGo("", 0);
   };
   const wizClose = () => {
+    if (walkOn) walkPost(false);
     wiz = null;
     $("#wiz").hidden = true;
     document.body.classList.remove("wizopen");

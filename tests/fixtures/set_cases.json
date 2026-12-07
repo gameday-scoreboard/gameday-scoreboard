@@ -14,7 +14,7 @@
     "favs": ["", "", "", ""], "lists": [], "list": 0, "sport": "", "today": false, "jump": false, "banner": true, "favtake": false, "live": [], "live_auto": true, "tz": 1, "tz_auto": true,
     "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "records": "breaks", "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
     "autoupd": false, "beta": false, "panels": 1, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "leaderboards": "golf:", "favnames": {},
-    "flrad": 1, "flface": 0, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "",
+    "flrad": 1, "flface": 0, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "golfscenes": "board,golfer,course",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
     "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true
   },
@@ -373,6 +373,10 @@
     {"name": "f1 one scene", "set": [["f1scenes", "battle"]], "expect": {"f1scenes": "battle"}},
     {"name": "f1 no scene is refused", "start": {"f1scenes": "track"}, "set": [["f1scenes", ""]], "expect": {"f1scenes": "track"}},
     {"name": "f1 an unknown scene is refused", "set": [["f1scenes", "track,map"]], "expect": {"f1scenes": "track,ribbon,battle,driver"}},
+    {"name": "golf scenes in any order read back in the panel's", "set": [["golfscenes", "course,golfer,board"]], "expect": {"golfscenes": "board,golfer,course"}},
+    {"name": "golf your golfer alone", "set": [["golfscenes", "golfer"]], "expect": {"golfscenes": "golfer"}},
+    {"name": "golf no scene is refused", "start": {"golfscenes": "board"}, "set": [["golfscenes", ""]], "expect": {"golfscenes": "board"}},
+    {"name": "golf an unknown scene is refused", "set": [["golfscenes", "board,map"]], "expect": {"golfscenes": "board,golfer,course"}},
     {"name": "f1 moments off", "set": [["f1moments", "0"]], "expect": {"f1moments": false}},
     {"name": "f1 follow a driver in lower case", "set": [["f1driver", "nor"]], "expect": {"f1driver": "NOR"}},
     {"name": "f1 follow nobody", "start": {"f1driver": "NOR"}, "set": [["f1driver", ""]], "expect": {"f1driver": ""}},
@@ -395,6 +399,11 @@
     {"name": "celebnow during a live game is refused", "panel": {"live": true}, "set": [["celebnow", "panel"], ["down", "0"]], "status": 409, "why": "live", "expect": {"down": true}},
     {"name": "celebnow on another page is refused", "panel": {"page": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "page", "expect": {}},
     {"name": "celebnow off is said before a dark screen", "start": {"celebrate": 0}, "panel": {"dark": true, "live": true}, "set": [["celebnow", "nfl:6"]], "status": 409, "why": "off", "expect": {}},
-    {"name": "celebnow with a team it doesn't know plays nothing, the rest applies", "set": [["celebnow", "cowboys"], ["opp", "0"]], "expect": {"opp": false}}
+    {"name": "celebnow with a team it doesn't know plays nothing, the rest applies", "set": [["celebnow", "cowboys"], ["opp", "0"]], "expect": {"opp": false}},
+    {"name": "walk 1 puts the setup screen up and sets nothing else", "set": [["walk", "1"]], "expect": {"walk": true, "favs": ["", "", "", ""]}},
+    {"name": "walk 0 takes it down", "start": {"walk": true}, "set": [["walk", "0"]], "expect": {"walk": false}},
+    {"name": "walk with a team added in the same post", "set": [["walk", "1"], ["favs", "nfl:6"]], "expect": {"walk": true, "favs": ["nfl:6", "", "", ""]}},
+    {"name": "walk past 1 is refused, the rest applies", "set": [["walk", "2"], ["opp", "0"]], "expect": {"walk": false, "opp": false}},
+    {"name": "walk yes is refused", "start": {"walk": true}, "set": [["walk", "yes"]], "expect": {"walk": true}}
   ]
 }
