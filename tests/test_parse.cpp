@@ -5010,6 +5010,24 @@ static void test_recap() {
   hd.league = NFL;
   CHECK_EQ(recap_header(hd, espn_day_epoch(sat)), std::string("Today's NFL scores"));
 
+  // recap_stable_sort keeps ties in order: the host's std::stable_sort is
+  // the reference, on lists with many equal keys, from empty to a big day.
+  {
+    uint32_t seed = 12345;
+    for (int n = 0; n <= 150; n += (n < 10 ? 1 : 7)) {
+      std::vector<std::pair<int, int>> a;
+      for (int i = 0; i < n; i++) {
+        seed = seed * 1103515245u + 12345u;
+        a.push_back({(int) ((seed >> 16) % 6), i});  // key 0 to 5, then where it started
+      }
+      auto by_key = [](const std::pair<int, int> &x, const std::pair<int, int> &y) { return x.first < y.first; };
+      std::vector<std::pair<int, int>> want = a;
+      std::stable_sort(want.begin(), want.end(), by_key);
+      recap_stable_sort(a.begin(), a.end(), by_key);
+      CHECK(a == want);
+    }
+  }
+
   // Merge: newest day first, ranked games first, a rescan replaces the day
   std::vector<RecapDay> days;
   RecapDay d1;
