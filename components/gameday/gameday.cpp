@@ -6135,18 +6135,9 @@ void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
     return;
   }
   const bool has_team = league != 0 || id != 0;
-  std::string color;
-  if (has_team) {
-    for (const auto &e : this->fav_) {
-      if (e.team == nullptr || (uint8_t) e.team->league != league || e.team->espn_id != id)
-        continue;
-      color = e.game.valid && !e.game.team_color.empty() ? e.game.team_color : e.sched.team_color;
-      break;
-    }
-  }
   const ::espn::CelebPlan plan =
       ::espn::celeb_now_plan(this->celebrations(), has_team, ::espn::league_sport((::espn::League) league),
-                             color.empty() ? 0 : ::espn::parse_color(color));
+                             has_team ? this->fav_color_(league, id) : 0);
   ESP_LOGI(TAG, "Celebration now: %s", plan.text.c_str());
   UpdateFields f = this->last_fields_;
   f.splash_text = plan.text;
@@ -6157,6 +6148,16 @@ void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
   f.celeb_ms = plan.duration_ms;
   this->splash_up_(plan.duration_ms);
   this->draw_(f);
+}
+
+uint32_t GamedayComponent::fav_color_(uint8_t league, uint32_t id) const {
+  for (const auto &e : this->fav_) {
+    if (e.team == nullptr || (uint8_t) e.team->league != league || e.team->espn_id != id)
+      continue;
+    const std::string &c = e.game.valid && !e.game.team_color.empty() ? e.game.team_color : e.sched.team_color;
+    return c.empty() ? 0 : ::espn::parse_color(c);
+  }
+  return 0;
 }
 
 // A board with different logos from the one up now waits for them, so it goes
@@ -10647,11 +10648,15 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request, -1 for none
-  bool favs = false, aside = false;
+  bool favs = false, aside = false, celeb = false;
   for (const auto &op : ops) {
     switch (op.kind) {
       case ::espn::SetKind::WALK:
         want = op.on ? 1 : 0;
+        break;
+      // Big moments: each tap plays a sample of what a score looks like.
+      case ::espn::SetKind::CELEBRATE:
+        celeb = true;
         break;
       case ::espn::SetKind::FAVS:
       case ::espn::SetKind::FAV_SLOT:
@@ -10686,6 +10691,8 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
     } else if (aside) {
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::ASIDE, now);
+    } else if (celeb) {
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::SAMPLE, now, this->walk_sample_());
     } else {
       ::espn::walk_post(this->walk_.walk, now);
     }
@@ -10770,6 +10777,26 @@ void GamedayComponent::walk_loop_() {
   }
   if (redraw)
     this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
+}
+
+uint32_t GamedayComponent::walk_sample_() {
+  WalkScreen &r = this->walk_;
+  const ::espn::CelebLevel level = this->celebrations();
+  if (level == ::espn::CelebLevel::OFF) {
+    r.plan = ::espn::CelebPlan{};
+    ESP_LOGI(TAG, "Setup screen: no celebrations");
+    return ::espn::kWalkNoCelebMs;
+  }
+  // The first team's score as a real one plays it (celebrate_now_), the
+  // panel's own with no team, cut to the sample's length.
+  const bool team = r.n > 0;
+  const uint8_t league = team ? r.teams[0].league : 0;
+  r.plan = ::espn::celeb_now_plan(level, team, ::espn::league_sport((::espn::League) league),
+                                  team ? this->fav_color_(league, r.teams[0].id) : 0);
+  if (r.plan.duration_ms > ::espn::kWalkSampleMs)
+    r.plan.duration_ms = ::espn::kWalkSampleMs;
+  ESP_LOGI(TAG, "Setup screen: a sample of %s for %u ms", r.plan.text.c_str(), (unsigned) r.plan.duration_ms);
+  return r.plan.duration_ms;
 }
 
 void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {

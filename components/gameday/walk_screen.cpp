@@ -9,14 +9,20 @@
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
 //   back 3 s after the last move.
+// Without the heading, each Celebrations tap plays a sample: the show a score
+// of the first team plays, from the same plan and the same player as the
+// board's, or "No celebrations".
 // What's this panel for steps it aside, so the real screen shows. It is on
 // LVGL's top layer, so no page changes and nothing under it has to come
 // back; the Display light still decides whether anything lights up.
 //
 // Drawn here rather than as YAML widgets and a script: every widget id,
 // script and action in YAML is an object in static internal RAM, and its
-// budget had 16 bytes left. These objects are made at the first draw.
+// budget had 16 bytes left. These objects are made at the first draw, the
+// show's canvas buffer in PSRAM.
 #include "gameday.h"
+
+#include <esp_heap_caps.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -27,6 +33,7 @@ namespace esphome::gameday {
 namespace {
 
 constexpr uint32_t kGold = 0xFFB000, kGoldDim = 0x664600, kGrey = 0x909090, kGreen = 0x30D050;
+constexpr int32_t kCanvasW = 128, kCanvasH = 64;
 
 lv_obj_t *walk_rect(lv_obj_t *parent, uint32_t color) {
   lv_obj_t *o = lv_obj_create(parent);
@@ -49,23 +56,46 @@ lv_obj_t *walk_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color) {
 
 void walk_src(lv_obj_t *img, image::Image *image) { lv_image_set_src(img, image->get_lv_image_dsc()); }
 
+void walk_hide(lv_obj_t *o, bool hide) {
+  if (hide)
+    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  else
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+int32_t walk_text_w(const char *text, const lv_font_t *font) {
+  lv_point_t sz{};
+  lv_text_get_size(&sz, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  return sz.x;
+}
+
 }  // namespace
 
-void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_font_t *mid, const lv_font_t *big,
-                                 image::Image *blank, bool qc) {
+void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
+                                 const lv_font_t *big, image::Image *blank, bool qc) {
+  using ::espn::WalkView;
   WalkScreen &w = this->walk_;
-  const ::espn::WalkView view = w.walk.view;
+  const WalkView view = w.walk.view;
   // Not over the QC screen, which a technician is reading.
   const bool show = ::espn::walk_shown(w.walk) && !qc;
-  const bool teams = show && view == ::espn::WalkView::TEAMS && w.n > 0;
+  // The row of logos: each team added.
+  const bool grid = show && view == WalkView::TEAMS && w.n > 0;
+  // A show on the canvas: a celebration's sample.
+  const bool fx = show && view == WalkView::SAMPLE && ::espn::celeb_animated(w.plan.kind);
   // A logo came: only the row waits on one.
-  if (logo && !teams)
+  if (logo && !grid)
     return;
   if (w.box == nullptr) {
     if (!show)
       return;  // never drawn, nothing to hide
     w.box = walk_rect(lv_layer_top(), 0x000000);
     lv_obj_add_flag(w.box, LV_OBJ_FLAG_HIDDEN);
+    // The show's canvas first, so everything else is drawn over it.
+    w.canvas = lv_canvas_create(w.box);
+    w.px = (uint16_t *) heap_caps_calloc(kCanvasW * kCanvasH, sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+    if (w.px != nullptr)
+      lv_canvas_set_buffer(w.canvas, w.px, kCanvasW, kCanvasH, LV_COLOR_FORMAT_RGB565);
+    lv_obj_add_flag(w.canvas, LV_OBJ_FLAG_HIDDEN);
     w.head = walk_label(w.box, small, kGold);
     w.rule = walk_rect(w.box, kGoldDim);
     w.body = walk_label(w.box, small, kGrey);
@@ -75,43 +105,59 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     // The gold line under the team just added.
     w.mark = walk_rect(w.box, kGold);
     w.line = walk_label(w.box, small, kGrey);
+    // A show's words.
+    w.words = walk_label(w.box, mid, 0xFFFFFF);
+    lv_obj_set_style_text_line_space(w.words, 2, 0);
   }
-  // Not drawn, the row's logos let go of their images, so none points at one
-  // the cache drops.
-  if (!teams)
+  // Not drawn, the logos let go of their images, so none points at one the
+  // cache drops.
+  if (!grid)
     for (lv_obj_t *img : w.imgs)
       if (img != nullptr) {
         walk_src(img, blank);
         lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
       }
+  // A show not up any more stops; the same one isn't started over by a redraw.
+  if (!fx) {
+    celebration_player().stop_on(w.canvas);
+    lv_obj_add_flag(w.canvas, LV_OBJ_FLAG_HIDDEN);
+    w.started = 0;
+  }
   if (!show) {
     lv_obj_add_flag(w.box, LV_OBJ_FLAG_HIDDEN);
     return;
   }
   const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
   const bool wide = W >= 128;
-  const bool bright = view == ::espn::WalkView::BRIGHT;
+  const bool bright = view == WalkView::BRIGHT;
+  // The heading and its rule: the answers to a choice. The sample fills the
+  // screen itself.
+  const bool headed = view != WalkView::SAMPLE;
   lv_obj_set_size(w.box, W, 64);
+  lv_obj_set_style_bg_color(w.box, lv_color_hex(0x000000), 0);
   lv_obj_set_pos(w.head, 0, 0);
   lv_obj_set_width(w.head, W);
   lv_obj_set_pos(w.rule, 4, 10);
   lv_obj_set_size(w.rule, W - 8, 1);
+  walk_hide(w.head, !headed);
+  walk_hide(w.rule, !headed);
   lv_obj_set_x(w.body, 1);
   lv_obj_set_width(w.body, W - 2);
+  lv_obj_set_style_text_align(w.body, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_pos(w.line, 0, 55);
   lv_obj_set_width(w.line, W);
-  lv_label_set_text_static(w.head, bright                                ? (wide ? "BRIGHTNESS" : "BRIGHT")
-                                   : view == ::espn::WalkView::TEAMS ? (wide ? "YOUR TEAMS" : "TEAMS")
-                                                                     : (wide ? "SETTING UP" : "SETUP"));
-  if (bright)
-    lv_obj_remove_flag(w.bar_bg, LV_OBJ_FLAG_HIDDEN);
-  else
-    lv_obj_add_flag(w.bar_bg, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text_static(w.head, bright                    ? (wide ? "BRIGHTNESS" : "BRIGHT")
+                                   : view == WalkView::TEAMS ? (wide ? "YOUR TEAMS" : "TEAMS")
+                                                             : (wide ? "SETTING UP" : "SETUP"));
+  walk_hide(w.bar_bg, !bright);
   lv_obj_add_flag(w.mark, LV_OBJ_FLAG_HIDDEN);
   lv_obj_set_style_text_color(w.line, lv_color_hex(kGrey), 0);
   lv_label_set_text_static(w.line, "");
   lv_obj_set_style_text_color(w.body, lv_color_hex(kGrey), 0);
   lv_obj_set_style_text_font(w.body, small, 0);
+  lv_label_set_text_static(w.body, "");
+  lv_label_set_text_static(w.words, "");
+  lv_obj_set_width(w.words, W);
   char text[48];
   if (bright) {
     // The level and a bar, as the phone's slider says it.
@@ -127,15 +173,32 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_pos(w.bar, 0, 0);
     lv_obj_set_size(w.bar, pct == 0 ? 1 : bw * pct / 100, 6);
     lv_label_set_text_static(w.line, wide ? "slide on your phone" : "slide");
-  } else if (teams) {
-    lv_label_set_text_static(w.body, "");
+  } else if (view == WalkView::SAMPLE) {
+    // What a score of the first team plays, where the board puts its words.
+    const ::espn::CelebPlan &p = w.plan;
+    if (p.kind == ::espn::CelebKind::NONE) {
+      lv_obj_set_style_text_font(w.words, wide ? f12 : small, 0);
+      lv_obj_set_style_text_color(w.words, lv_color_hex(kGrey), 0);
+      lv_label_set_text_static(w.words, wide ? "No celebrations" : "No\ncelebrations");
+      lv_obj_set_y(w.words, wide ? 26 : 23);
+    } else {
+      const ::espn::CelebTextPlace place = ::espn::celeb_text_place(p.kind, W, 64);
+      lv_obj_set_style_text_font(w.words, place.font == 16 ? mid : place.font == 12 ? f12 : small, 0);
+      lv_obj_set_style_text_color(w.words, lv_color_hex(::espn::celeb_words_rgb(p.kind, p.color)), 0);
+      lv_label_set_text(w.words, p.text.c_str());
+      lv_obj_set_y(w.words, place.y);
+      // A quick flash: the team's color, solid.
+      if (!::espn::celeb_animated(p.kind))
+        lv_obj_set_style_bg_color(w.box, lv_color_hex(p.color), 0);
+    }
+  } else if (grid) {
     const int n = w.n;
     // The area under the rule, less three rows for the underline.
-    const int32_t top = 12, H = 40;
-    const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - 3);
+    const int32_t top = 12, H = 40, under = 3;
+    const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - under);
     const int shown = n - g.first;
     const int32_t grid_h = g.rows * g.size + (g.rows - 1) * ::espn::kWalkLogoGap;
-    const int32_t y0 = top + (H - 3 - grid_h) / 2;
+    const int32_t y0 = top + (H - under - grid_h) / 2;
     for (int k = 0; k < FAV_MAX; k++) {
       if (w.imgs[k] == nullptr) {
         w.imgs[k] = lv_image_create(w.box);
@@ -176,9 +239,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
           snprintf(text, sizeof(text), "%s %s", nm, w.added ? "added" : "taken off");
         else
           snprintf(text, sizeof(text), "%s%s", w.added ? "+" : "-", nm);
-        lv_point_t sz{};
-        lv_text_get_size(&sz, text, small, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (sz.x <= W + 1)
+        if (walk_text_w(text, small) <= W + 1)
           break;
       }
       lv_obj_set_style_text_color(w.line, lv_color_hex(w.added ? kGreen : kGrey), 0);
@@ -186,9 +247,18 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     }
   } else {
     // No answer yet, or a row with every team taken off.
-    const bool none = view == ::espn::WalkView::TEAMS;
+    const bool none = view == WalkView::TEAMS;
     lv_label_set_text_static(w.body, none ? "No teams yet" : "Your choices\nshow up here");
     lv_obj_set_y(w.body, none ? 28 : 24);
+  }
+  // The show starts once a view: a logo coming in redraws, and mustn't
+  // start it over.
+  if (fx && w.px != nullptr && w.started != w.walk.view_ms + 1) {
+    w.started = w.walk.view_ms + 1;
+    lv_obj_set_size(w.canvas, kCanvasW, kCanvasH);
+    lv_obj_set_pos(w.canvas, 0, 0);
+    lv_obj_remove_flag(w.canvas, LV_OBJ_FLAG_HIDDEN);
+    celebration_player().start(w.canvas, w.plan);
   }
   if (lv_obj_has_flag(w.box, LV_OBJ_FLAG_HIDDEN)) {
     lv_obj_move_foreground(w.box);
