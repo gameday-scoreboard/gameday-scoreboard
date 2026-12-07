@@ -95,18 +95,22 @@ Some bar, hotel and dorm Wi-Fi lets the panel join and then wants a sign-in on a
 
 ## What the panel shows once it's online
 
-Right after it joins your Wi-Fi, the panel shows the QR code for the Game Day app. On the 128x64 panel the words **Scan for Game Day app** sit beside it. After about 13 seconds the panel's address takes a 5 second turn: **Open gameday-2f6a70.local**, with your panel's own six characters.
+The moment the panel joins the Wi-Fi you just gave it, it says so: **ON WI-FI** in big letters over your network's name, with gold confetti, for about 4 seconds. That's your sign that setup worked.
+
+Then it asks once: **Make it yours in the app**. If you set the panel up from the app, the app is already open on your phone, so these words show on their own. If you set it up on the hotspot page, the QR code for the Game Day app sits beside them on the 128x64 panel, or takes turns with them on a single 64x64 panel. Every so often the panel's address takes a 5 second turn: **Open gameday-2f6a70.local**, with your panel's own six characters.
 
 That address is the panel's device page. The six characters are the same ones in the hotspot's name. Open the address in a browser on any phone or computer on the same Wi-Fi to pick your team and change settings. See [The device page](/using/device-page/).
 
-A new panel keeps the QR code and the address up for 45 seconds, or until you pick a team. A panel that already has a team shows them once, for about 18 seconds, every time it starts. Then it says **Looking for** and your team, or the live games it follows, while the first scoreboard loads, for up to 10 seconds.
+The panel asks for 45 seconds, or until you pick a team, and only that once. You don't have to pick a team: a panel with none shows live games from every league. It never brings setup back over the board, even after a restart. Pick a team any time later in the app or on the device page.
+
+After that, a panel shows its address for about 8 seconds when it starts. Then it says **Looking for** and your team, or the live games it follows, while the first scoreboard loads, for up to 10 seconds.
 
 Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app or at** followed by the panel's IP address, like `192.168.1.50`. Use the IP address if your phone won't open a `.local` address.
 
 To see the address again any time, hold the button on the controller for about 1.5 seconds and let go. The panel shows its full address and IP address for 20 seconds. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
-To skip the QR code and the address when the panel starts, turn off **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. The panel then goes straight to the scoreboard.
+To skip the address when the panel starts, turn off **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. The panel then goes straight to the scoreboard.
 :::
 
 ## Set up on the device page
