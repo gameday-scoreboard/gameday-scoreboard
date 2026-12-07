@@ -3243,14 +3243,16 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await expect(page.locator("#netsCard")).toBeHidden();
 });
 
-test("a network is added by name, and the page offers to switch when the panel sees it", async ({ page, request }) => {
-  await reset(request);
+// The Device tab's saved network card, after a reset (wifi as in reset), and
+// the Add network form. Each save waits on the page's own timers: 1.5 s for
+// the panel's scan, then 5 s before the first read after a switch. So each
+// case below is a test of its own, well inside the 30 s a test gets on a
+// busy machine; as one test they took 23 s with nothing else running.
+const netForm = async (page, request, wifi) => {
+  await reset(request, {}, [], wifi);
   await page.goto("/");
   await tab(page, "device");
   await unfold(page, "#netsCard");
-  const rows = page.locator("#nets .ctl");
-  const msg = page.locator("#netMsg");
-  await expect(rows).toHaveCount(2);
   // The scans the open form asks for are checked in their own test.
   const posts = async () =>
     (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi" && !p.q.scan);
@@ -3260,6 +3262,12 @@ test("a network is added by name, and the page offers to switch when the panel s
     await page.locator("#netPass").fill(pass);
     await page.locator("#netSave").click();
   };
+  return { rows: page.locator("#nets .ctl"), msg: page.locator("#netMsg"), posts, add };
+};
+
+test("a network is added by name, checked on the page first, and saved behind the one it is on", async ({ page, request }) => {
+  const { rows, msg, posts, add } = await netForm(page, request);
+  await expect(rows).toHaveCount(2);
 
   // Checked on the page first: nothing is posted.
   await add("Lake", "short");
@@ -3277,16 +3285,20 @@ test("a network is added by name, and the page offers to switch when the panel s
   await expect(page.locator("#netForm")).toBeHidden();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1).locator("label")).toContainText("Lake");
+});
 
-  // In range, but the switch fails: the panel is back on Home.
+test("an added network in range that the panel can't join says it went back", async ({ page, request }) => {
+  const { msg, posts, add } = await netForm(page, request);
+  page.on("dialog", (d) => d.accept());
   await add("Attic", "atticpass");
   await expect(msg).toHaveText("The panel couldn't join Attic, so it went back to Home. Check the name and password, then add it again.",
     { timeout: 15000 });
   expect((await posts()).map((p) => p.q).filter((q) => q.switch)).toEqual([{ switch: "Attic" }]);
+});
 
-  // In range and it joins.
+test("an added network in range is offered, and the panel joins it", async ({ page, request }) => {
+  const { rows, msg, add } = await netForm(page, request);
   const offers = [];
-  page.removeAllListeners("dialog");
   page.on("dialog", (d) => { offers.push(d.message()); d.accept(); });
   await add("Cabin", "cabinpass");
   await expect(msg).toHaveText("The panel is on Cabin now.", { timeout: 15000 });
@@ -3295,27 +3307,30 @@ test("a network is added by name, and the page offers to switch when the panel s
   expect(offers[0]).toContain("it goes back to Home within a minute");
   await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
   await expect(rows.nth(0).locator("label")).toContainText("Cabin");
+});
 
-  // Declining the offer leaves it saved; a saved name asks before its password changes.
-  page.removeAllListeners("dialog");
+test("a saved network asks before its password changes, a declined offer keeps it saved, and a full list says which one drops", async ({ page, request }) => {
+  let f = await netForm(page, request, [
+    { ssid: "Home", connected: true },
+    { ssid: "Attic", connected: false },
+    { ssid: "iPhone", connected: false },
+  ]);
   const asked = [];
   page.on("dialog", (d) => { asked.push(d.message()); asked.length === 1 ? d.accept() : d.dismiss(); });
-  await add("Attic", "atticpass2");
-  await expect(msg).toHaveText("Saved Attic. The panel joins it wherever it can't find a network it already knows.");
+  await f.add("Attic", "atticpass2");
+  await expect(f.msg).toHaveText("Saved Attic. The panel joins it wherever it can't find a network it already knows.");
   expect(asked[0]).toBe("Attic is already saved. Replace its password?");
   expect(asked[1]).toContain("The panel can see Attic.");
+  expect((await f.posts()).map((p) => p.q).filter((q) => q.switch)).toEqual([]);
 
   // Full: the page says which one drops.
   page.removeAllListeners("dialog");
-  await reset(request, {}, [], [1, 2, 3, 4, 5].map((i) => ({ ssid: "n" + i, connected: i === 1 })));
-  await page.goto("/");
-  await tab(page, "device");
-  await unfold(page, "#netsCard");
-  await expect(rows).toHaveCount(5);
+  f = await netForm(page, request, [1, 2, 3, 4, 5].map((i) => ({ ssid: "n" + i, connected: i === 1 })));
+  await expect(f.rows).toHaveCount(5);
   page.once("dialog", (d) => { asked.push(d.message()); d.dismiss(); });
-  await add("Lake", "lakepass1");
+  await f.add("Lake", "lakepass1");
   await expect.poll(() => asked[asked.length - 1]).toBe("The list is full, so adding Lake drops n5. Add it?");
-  expect(await posts()).toEqual([]);
+  expect(await f.posts()).toEqual([]);
 });
 
 test("the Add network form lists the networks the panel can see, and a tap fills in the name", async ({ page, request }) => {
