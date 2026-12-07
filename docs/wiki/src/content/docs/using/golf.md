@@ -108,7 +108,7 @@ A single 64x64 panel shows the same scenes with shorter names, three letters on 
 
 Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
 
-If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, it says **No scores right now, trying again** and keeps trying. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
+If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, or a tournament's start day has come and the panel hasn't read it since, it says **No scores right now, trying again** and keeps trying. That beats another tour's result from last week, so a round under way never shows as no tournament. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
 
 ## Turning it off
 
