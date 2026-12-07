@@ -319,7 +319,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="vizCard">
         <h2>Live pictures</h2>
-        <p class="hint">Under the clock during a game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
@@ -327,7 +327,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card">
         <h2>Team records</h2>
-        <p class="hint">Under the logos, before and after every game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
           <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
         </select></div>
@@ -595,20 +595,20 @@ const homeColleges = (state) => {
         </div>
       </details>
       <details class="card fold" id="matrixCard">
-        <summary><h2>Matrix</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pick the layout that matches your panel.</p>
+          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
           <div class="panels" id="panels">
-            <button class="panelpick" data-cols="1" aria-label="One 64x64 panel">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 64x64 panel</span>
+            <button class="panelpick" data-cols="2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
+              <span>128x64</span>
             </button>
-            <button class="panelpick" data-cols="2" aria-label="One 128x64 panel, or two 64x64 side by side">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="10" y="6" width="36" height="36" rx="3"/><rect x="50" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 128x64 panel</span>
-              <small>or two 64x64 side by side</small>
+            <button class="panelpick" data-cols="1">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
+              <span>64x64</span>
             </button>
           </div>
+          <p class="hint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -3268,6 +3268,9 @@ const homeColleges = (state) => {
     const cur = String(S.panels);
     const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
     $("#matrixSum").textContent = on ? on.textContent : "";
+    // A 128x64 owner never needs the 64x64 wording, so these hints show only
+    // on a panel set to one 64x64.
+    document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
       b.onclick = () => {
@@ -3343,7 +3346,7 @@ const homeColleges = (state) => {
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and layout" : "";
+    const own = other ? ", and so do this panel's nickname and panel size" : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
@@ -3355,11 +3358,11 @@ const homeColleges = (state) => {
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel layout" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel layout. This page reconnects when the panel is back.");
+      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
       toBoard();
       return;
     }

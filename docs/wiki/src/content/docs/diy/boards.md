@@ -9,7 +9,7 @@ The prebuilt firmware targets two boards: the Waveshare ESP32-S3-RGB-Matrix, the
 
 ## Waveshare ESP32-S3-RGB-Matrix
 
-The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Matrix** on the device page's **Device** tab once it's on Wi-Fi and pick the one-panel picture.
+The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Panel size** on the device page's **Device** tab once it's on Wi-Fi and pick **64x64**.
 
 It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build, `firmware/gameday-waveshare.yaml`. The board has a HUB75 connector for the panel, so there are no pins to wire by hand. These are the GPIO numbers under the names ESPHome uses:
 
