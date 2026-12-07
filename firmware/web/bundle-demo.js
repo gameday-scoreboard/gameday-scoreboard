@@ -327,6 +327,13 @@ const homeColleges = (state) => {
         </div>
       </div>
       <div class="card">
+        <h2>Team records</h2>
+        <p class="hint">Under the logos, before and after every game. Not on a single 64x64 panel.</p>
+        <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
+          <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
+        </select></div>
+      </div>
+      <div class="card">
         <h2>Celebrations</h2>
         <div class="cbody">
           <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
@@ -798,7 +805,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1219,6 +1226,8 @@ const homeColleges = (state) => {
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  const recordsSelect = $("#records");
+  recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1325,6 +1334,8 @@ const homeColleges = (state) => {
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
+    // Firmware without the setting sends no records key: it shows them always.
+    if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();

@@ -148,6 +148,18 @@ Drawn in the row under the clock during a game, on a 128-wide board (not on a si
 | **Field strip** | Football: the field across the row, with the ball, the line to gain and the direction of play. See [Football](/using/football/#during-the-game). |
 | **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). This switch turns that line on or off. |
 
+### Team records
+
+Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **Team records during games** picks what happens then:
+
+| Choice | During the game |
+| --- | --- |
+| **At breaks** (the default) | Off while the clock runs, back when it stops between periods: the end of a quarter or period, halftime, a hockey intermission, between half innings in baseball and between sets in volleyball. |
+| **Always** | Up the whole game, beside the clock. |
+| **Never** | Off from the start until the final. |
+
+Football's timeout pips and soccer's red card marks stay under the logos either way.
+
 ### Celebrations
 
 The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball only celebrates the win, so the switch makes no difference there.
