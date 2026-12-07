@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The setup screen: while a phone's setup walkthrough is open (/gameday/set
 // walk=1 when it opens, walk=0 when it ends), the panel answers each choice
-// on a screen of its own (firmware/pages/walk.yaml). Each team added joins a
+// on a screen of its own (walk_screen.cpp). Each team added joins a
 // row of logos; the brightness slider shows the level as a number and a bar
 // and goes back 3 s after the last move. A phone put down leaves nothing
 // stuck: the screen gives up 2 minutes after the last setup post.

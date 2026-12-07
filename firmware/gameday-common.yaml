@@ -262,8 +262,6 @@ packages:
   regulatory: !include pages/regulatory.yaml
   # A short animation from the apps over everything, then back (POST /gameday/preview)
   preview: !include pages/preview.yaml
-  # The setup screen while a phone's setup walkthrough is open (/gameday/set walk=1)
-  walk: !include pages/walk.yaml
 
 # The theme's Spleen fonts, with Latin-1 added to ESPHome's default ASCII so
 # accented names (São Paulo, Atlético) draw. Text from outside the panel goes
@@ -794,19 +792,17 @@ gameday:
     stable: ${update_source}
     beta: ${beta_update_source}
   on_action:
-    - if:
-        condition:
-          lambda: 'return x == "logo_ready";'
-        then:
-          - script.execute: gd_show_logos
-    # The setup screen changed, or a logo its row waits on came (pages/walk.yaml)
-    - if:
-        condition:
-          lambda: |-
-            return x == "walk" || (x == "logo_ready" && id(gameday_ctl).walk_shown() &&
-                                   id(gameday_ctl).walk_view() == ::espn::WalkView::TEAMS);
-        then:
-          - script.execute: gd_walk_show
+    # A logo came: the board's logos, and the setup screen's row if it waits
+    # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
+    # for both: each if, condition and action here is an object in static
+    # internal RAM, which has no room to spare.
+    - lambda: |-
+        const bool logo = x == "logo_ready";
+        if (logo)
+          id(gd_show_logos).execute();
+        if (logo || x == "walk")
+          id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_16)->get_lv_font(),
+                                    id(spleen_32)->get_lv_font(), id(gd_logo_blank), id(qc_active));
     # Game-day wake: a game is near (the component only asks while Power is
     # off), and After the game's Off once the final has lingered.
     - if:

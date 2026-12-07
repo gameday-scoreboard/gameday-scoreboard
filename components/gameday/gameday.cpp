@@ -8026,7 +8026,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["records"] = ::espn::records_live_word(this->records_live());
   doc["celebrate"] = (int) this->celebrations();
   // The setup screen is up: a phone's setup walkthrough is open (walk.h).
-  doc["walk"] = this->walk_.open;
+  doc["walk"] = this->walk_open();
   doc["bigplays"] = this->big_plays();
   doc["best"] = this->best_game();
   doc["bootaddr"] = this->show_boot_address();
@@ -10502,7 +10502,7 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
     this->night_skip("a team pick");
   // The setup screen answers a change made while it is up (walk.h), so it
   // needs the favorites from before.
-  bool walk = this->walk_.open;
+  bool walk = this->walk_open();
   for (const auto &op : ops)
     walk = walk || op.kind == ::espn::SetKind::WALK;
   std::vector<::espn::TeamRef> before;
@@ -10526,7 +10526,7 @@ static const ::espn::Team *walk_team(uint8_t league, uint32_t id) {
 void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops,
                                  const std::vector<::espn::TeamRef> &before) {
   const uint32_t now = millis();
-  const bool was_open = this->walk_.open;
+  const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request, -1 for none
   bool favs = false, aside = false;
   for (const auto &op : ops) {
@@ -10556,35 +10556,33 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops,
   if (want == 1) {
     if (!was_open) {
       this->walk_row_build_(nullptr);
-      this->walk_level_ = this->display_level();
+      this->walk_.level = this->display_level();
       ESP_LOGI(TAG, "Setup screen up");
     }
-    ::espn::walk_open(this->walk_, now);
+    ::espn::walk_open(this->walk_.walk, now);
   }
-  if (this->walk_.open) {
+  if (this->walk_open()) {
     if (favs) {
       this->walk_row_build_(&before);
-      ::espn::walk_show(this->walk_, ::espn::WalkView::TEAMS, now);
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
     } else if (aside) {
-      ::espn::walk_show(this->walk_, ::espn::WalkView::ASIDE, now);
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::ASIDE, now);
     } else {
-      ::espn::walk_post(this->walk_, now);
+      ::espn::walk_post(this->walk_.walk, now);
     }
   }
-  if (want == 0 && this->walk_.open) {
-    ::espn::walk_close(this->walk_);
+  if (want == 0 && this->walk_open()) {
+    ::espn::walk_close(this->walk_.walk);
     ESP_LOGI(TAG, "Setup screen down");
   }
-  if (this->walk_.open != was_open)
+  if (this->walk_open() != was_open)
     this->rebuild_state_(&this->last_fields_);
-  if (this->walk_.open || was_open)
-    this->fire_action_("walk");  // firmware/pages/walk.yaml
+  if (this->walk_open() || was_open)
+    this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
 }
 
 void GamedayComponent::walk_row_build_(const std::vector<::espn::TeamRef> *before) {
-  if (this->walk_row_ == nullptr)
-    this->walk_row_ = new WalkRow();
-  WalkRow &r = *this->walk_row_;
+  WalkScreen &r = this->walk_;
   r.n = 0;
   r.changed = nullptr;
   r.added = false;
@@ -10625,34 +10623,34 @@ void GamedayComponent::walk_row_build_(const std::vector<::espn::TeamRef> *befor
 }
 
 void GamedayComponent::walk_loop_() {
-  if (!this->walk_.open)
+  if (!this->walk_open())
     return;
   const uint32_t now = millis();
   bool redraw = false;
   // A brightness move while it is up, from the walkthrough's slider: the
   // brightness screen, following the light.
   const uint8_t level = this->display_level();
-  if (this->display_on() && level != this->walk_level_) {
-    ::espn::walk_show(this->walk_, ::espn::WalkView::BRIGHT, now);
+  if (this->display_on() && level != this->walk_.level) {
+    ::espn::walk_show(this->walk_.walk, ::espn::WalkView::BRIGHT, now);
     redraw = true;
   }
-  this->walk_level_ = level;
-  if (::espn::walk_tick(this->walk_, now)) {
+  this->walk_.level = level;
+  if (::espn::walk_tick(this->walk_.walk, now)) {
     redraw = true;
-    if (!this->walk_.open) {
+    if (!this->walk_open()) {
       ESP_LOGI(TAG, "Setup screen down: no setup choice for %u s", (unsigned) (::espn::kWalkGiveUpMs / 1000));
       this->rebuild_state_(&this->last_fields_);
     }
   }
   // The row's logos stay the cache's most recent, so none the screen shows
   // is dropped for another (logo_cache.h pin keeps only the board's two).
-  if (this->walk_.view == ::espn::WalkView::TEAMS && now - this->walk_touch_ms_ >= 1000) {
-    this->walk_touch_ms_ = now;
-    for (uint8_t i = 0; i < this->walk_team_count(); i++)
-      this->logos_.get(this->walk_row_->urls[i]);
+  if (this->walk_.walk.view == ::espn::WalkView::TEAMS && now - this->walk_.touch_ms >= 1000) {
+    this->walk_.touch_ms = now;
+    for (uint8_t i = 0; i < this->walk_.n; i++)
+      this->logos_.get(this->walk_.urls[i]);
   }
   if (redraw)
-    this->fire_action_("walk");  // firmware/pages/walk.yaml
+    this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
 }
 
 void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
