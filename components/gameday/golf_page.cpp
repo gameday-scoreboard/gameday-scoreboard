@@ -101,11 +101,8 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     }
     st = new (mem) ::espn::golf::GolfMomentState();
   }
-  char &seen = this->golf_moment_event_[slot][0];
-  if (strncmp(&seen, b.event, sizeof(this->golf_moment_event_[slot]) - 1) != 0) {
-    ::espn::golf::reset_golf_moments(*st);
-    snprintf(this->golf_moment_event_[slot], sizeof(this->golf_moment_event_[slot]), "%s", b.event);
-  }
+  if (::espn::golf_moments_event(*st, this->golf_moment_event_[slot], b.event_id))
+    ESP_LOGI(TAG, "Golf moments: learning the field of event %u", (unsigned) b.event_id);
   char ids[FAV_MAX][12];
   const char *followed[FAV_MAX];
   uint8_t nf = 0;

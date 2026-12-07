@@ -404,6 +404,19 @@ inline const char *golf_playoff_winner(const GolfBoard &b, bool seen) {
   return b.all[0].id.data();
 }
 
+// Before a read's moments are found: a read of another event, by ESPN's
+// event id, starts the moments' memory over, so the first read of the next
+// tournament only learns its field and fires nothing. An id, not the name:
+// the same event a year on keeps its name. seen is the event the memory
+// learned, 0 for none. True when it started over.
+inline bool golf_moments_event(::espn::golf::GolfMomentState &st, uint32_t &seen, uint32_t event_id) {
+  if (event_id == seen)
+    return false;
+  ::espn::golf::reset_golf_moments(st);
+  seen = event_id;
+  return true;
+}
+
 inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b, uint32_t now_ms, GolfFilmCue &q) {
   using K = ::espn::golf::GolfMomentKind;
   using ::golf::Film;

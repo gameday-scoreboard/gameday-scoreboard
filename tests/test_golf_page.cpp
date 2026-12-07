@@ -1360,6 +1360,71 @@ static void test_films() {
     CHECK(winner);
   }
 
+  // The RSM ends and the next read is another event, already in round 3
+  // (the panel was off between): its leader is no new leader, because the
+  // memory starts over on the new event id and only learns the field.
+  {
+    auto golfer = [](const char *id, int rounds_done, int8_t to_par, int thru) {
+      ::espn::golf::GolfCompetitor g;
+      snprintf(g.id.data(), g.id.size(), "%s", id);
+      for (int r = 0; r < rounds_done; r++) {
+        g.round_to_par[r] = to_par;
+        for (int h = 0; h < 18; h++)
+          g.strokes[r][h] = 4;
+      }
+      g.round_to_par[rounds_done] = 0;
+      for (int h = 0; h < thru; h++)
+        g.strokes[rounds_done][h] = 4;
+      g.current_round = (uint8_t) (rounds_done + 1);
+      g.thru = (uint8_t) thru;
+      return g;
+    };
+    std::vector<::espn::golf::GolfCompetitor> rsm = {golfer("4848", 3, -4, 18), golfer("9221", 3, -3, 18)};
+    std::vector<::espn::golf::GolfCompetitor> next = {golfer("3470", 2, -5, 6), golfer("10140", 2, -2, 6)};
+    ::espn::golf::GolfRead rr;
+    rr.field = rsm.data();
+    rr.count = (uint16_t) rsm.size();
+    rr.round = 4;
+    ::espn::golf::GolfRead nr;
+    nr.field = next.data();
+    nr.count = (uint16_t) next.size();
+    nr.round = 3;
+    auto leaders = [](const ::espn::golf::GolfMoments &m) {
+      int n = 0;
+      for (uint8_t i = 0; i < m.count; i++)
+        n += m.list[i].kind == ::espn::golf::GolfMomentKind::kNewLeader;
+      return n;
+    };
+    ::espn::golf::GolfMoments m;
+    // Without the reset the next event's leader reads as a new leader, so
+    // this test would catch the reset going missing
+    ::espn::golf::GolfMomentState kept;
+    ::espn::golf::detect_golf_moments(rr, kept, m);
+    ::espn::golf::detect_golf_moments(rr, kept, m);
+    ::espn::golf::detect_golf_moments(nr, kept, m);
+    CHECK(leaders(m) > 0);
+    // With it, nothing fires on the first read, and a real change after does
+    ::espn::golf::GolfMomentState st;
+    uint32_t seen = 0;
+    CHECK(golf_moments_event(st, seen, 401703518));  // the RSM
+    ::espn::golf::detect_golf_moments(rr, st, m);
+    CHECK(!golf_moments_event(st, seen, 401703518));
+    ::espn::golf::detect_golf_moments(rr, st, m);
+    CHECK_EQ(m.count, 0);
+    CHECK(st.primed);
+    CHECK(golf_moments_event(st, seen, 401811924));  // another event
+    CHECK(!st.primed);
+    ::espn::golf::detect_golf_moments(nr, st, m);
+    CHECK_EQ(m.count, 0);
+    next[1].round_to_par[2] = -7;  // 10140: -4 after two rounds, -7 today, -11 past 3470 at -10
+    for (int h = 6; h < 9; h++)
+      next[1].strokes[2][h] = 4;
+    next[1].thru = 9;
+    CHECK(!golf_moments_event(st, seen, 401811924));
+    ::espn::golf::detect_golf_moments(nr, st, m);
+    CHECK_EQ(leaders(m), 1);
+  }
+
   // Every film draws something at both sizes, with its words
   const ::golf::Film films[] = {::golf::Film::kHoleInOne, ::golf::Film::kNewLeader, ::golf::Film::kPlayoff,
                                 ::golf::Film::kEagle, ::golf::Film::kBackNine, ::golf::Film::kBirdiePutt};

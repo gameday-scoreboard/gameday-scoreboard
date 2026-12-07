@@ -1379,7 +1379,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // like, made on the first read with Moments on (3.2 KB each, PSRAM). Only
   // the main loop's apply_golf_job_ touches them.
   ::espn::golf::GolfMomentState *golf_moment_state_[::espn::kGolfSlots]{};
-  char golf_moment_event_[::espn::kGolfSlots][48]{};  // the event each state learned; a new one starts over
+  uint32_t golf_moment_event_[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
   void golf_find_moments_(uint8_t slot, ::espn::GolfBoard &read);
   struct GolfPage {
     ::espn::GolfPageState ps;

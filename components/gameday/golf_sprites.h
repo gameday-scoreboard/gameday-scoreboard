@@ -326,7 +326,9 @@ inline int draw_posed(RaceCanvas &c, int x, int y_feet, uint32_t shirt, Pose pos
 }
 
 // Swing angles in degrees on screen (y down): 0 points right, 90 straight
-// down, 215 up and behind. Impact is at kImpactT of the swing.
+// down, 215 up and behind. Impact is at kImpactT of the swing. The films'
+// swing: the hole cam keeps the same four numbers (golf_holecam.h
+// kSwingAddress and on) with its own easing, so change both together.
 constexpr float kAddress = 78.0f;
 constexpr float kSwingTop = 215.0f;
 constexpr float kFinish = -115.0f;

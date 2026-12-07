@@ -324,6 +324,9 @@ inline void draw_playoff(RaceCanvas &c, float t, const uint32_t *shirts, int n) 
     draw_trophy(c, 4, 16, 3, s);
     if (n > 0) draw_posed(c, 110, h - 3 - playoff_jump(s), shirts[0], Pose::kArmsUp, s, 1);
   } else {
+    // 64 wide: the winner's name fills the top line and the title sits
+    // beside the trophy (golf_films.h film_texts), so no room is left for
+    // the winner jumping. The trophy alone.
     draw_trophy(c, 2, 22, 2, s);
   }
 }
