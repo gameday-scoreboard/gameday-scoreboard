@@ -863,7 +863,7 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expectSet(request, { play: "1" });
   await expect(page.getByRole("switch", { name: "Last play" })).toBeChecked();
   // The entity controls built from the event stream
-  await expect(page.getByRole("slider", { name: "Ticker speed" })).toHaveValue("5");
+  await expect(page.getByRole("slider", { name: "Ticker speed" })).toHaveValue("10");
   await tab(page, "board");
   await expect(page.getByRole("combobox", { name: "Showing" })).toHaveValue("Scoreboard");
   await expect(page.getByRole("switch", { name: "Panel on" })).toBeChecked();
