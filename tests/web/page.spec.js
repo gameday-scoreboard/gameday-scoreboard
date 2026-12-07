@@ -2481,17 +2481,114 @@ test("Check for updates presses the button, then shows what the panel found", as
   await expect(page.locator("#fwInstall")).toBeVisible();
 });
 
-test("the remote card's Discovery switch and Unpair remote reach the panel", async ({ page, request }) => {
+// A WiZmote button pressed near the mock panel (mock_device.py /_wizmote).
+const wizPress = (request, mac) => request.post("/_wizmote", { data: { press: mac } });
+// The panel's 30 s pairing window running out with nothing heard.
+const wizTimeout = (request) => request.post("/_wizmote", { data: { timeout: true } });
+const LISTEN = "/switch/WizMote%20Auto-Discovery/turn_on";
+
+test("with no remote paired, Remote is one Add a remote row; a tap listens and a press pairs it", async ({ page, request }) => {
+  await request.post("/_reset", { data: { wizmote: "No remote paired" } });
+  await page.goto("/");
+  await tab(page, "device");
+  const add = page.locator("#remoteAdd");
+  await expect(add).toBeVisible();
+  await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
+  await expect(add.locator(".raddsub")).toHaveText("Works with the WiZmote · Get one");
+  // "Get one" goes to the docs page, not a store.
+  const get = add.getByRole("link", { name: "Get one" });
+  await expect(get).toHaveAttribute("href", "https://docs.gameday-scoreboard.com/using/remote/");
+  await expect(get).toHaveAttribute("target", "_blank");
+  // No button settings, no status, no switch: the card isn't there.
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#pane-device details.card summary h2", { hasText: "Remote" })).toBeHidden();
+  await expect(page.locator("#remotePair")).toBeHidden();
+  const paths = async () => (await entityPosts(request)).map((p) => p.path);
+  expect(await paths()).not.toContain(LISTEN);
+
+  await page.locator("#remoteAddBtn").click();
+  await expect.poll(paths).toContain(LISTEN);
+  await expect(page.locator("#remotePairMsg")).toHaveText("Press any button on your WiZmote. The panel listens for 30 seconds.");
+  await expect(page.locator("#remoteAddBtn")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#remotePairBtn")).toHaveText("Cancel");
+
+  await wizPress(request, "aa:bb:cc:dd:ee:01");
+  // Paired: the row goes, the full card comes up open with the buttons.
+  await expect(add).toBeHidden();
+  await expect(page.locator("#remoteCard")).toBeVisible();
+  await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
+  await expect(page.locator("#remoteSum")).toHaveText("Paired");
+  await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
+  await expect(page.locator("#toast")).toHaveText("Remote paired");
+});
+
+test("Add a remote: a press before the tap does nothing, a window with no press says so, Try again and Cancel", async ({ page, request }) => {
+  await request.post("/_reset", { data: { wizmote: "No remote paired" } });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+  // A remote pressed while the panel isn't listening pairs nothing.
+  expect((await (await wizPress(request, "aa:bb:cc:dd:ee:02")).json()).paired).toBe("");
+  // A board update sent after the press reaches the page after anything the
+  // press sent, so once the page re-reads the state it has seen it all.
+  const reread = page.waitForRequest((r) => r.url().includes("/gameday/state"));
+  await push(request);
+  await reread;
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remotePair")).toBeHidden();
+
+  const listens = async () => (await entityPosts(request)).filter((p) => p.path === LISTEN).length;
+  await page.locator("#remoteAddBtn").click();
+  await expect.poll(listens).toBe(1);
+  await expect(page.locator("#remotePairMsg")).toHaveText(/^Press any button/);
+  await wizTimeout(request);
+  await expect(page.locator("#remotePairMsg")).toHaveText("No remote heard. Hold the WiZmote near the panel and try again.");
+  await expect(page.locator("#remotePairBtn")).toHaveText("Try again");
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+
+  await page.locator("#remotePairBtn").click();
+  await expect.poll(listens).toBe(2);
+  await expect(page.locator("#remotePairBtn")).toHaveText("Cancel");
+  await page.locator("#remotePairBtn").click();
+  await expect.poll(async () => (await entityPosts(request)).map((p) => p.path)).toContain("/switch/WizMote%20Auto-Discovery/turn_off");
+  // Cancelled: back to the quiet row, no "no remote heard".
+  await expect(page.locator("#remotePair")).toBeHidden();
+  await expect(page.locator("#remoteAddBtn")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a paired remote's card: Pair a different remote listens, and Unpair goes back to the row", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
+  await expect(page.locator("#remoteAdd")).toBeHidden();
   await unfold(page, "#remoteCard");
   const paths = async () => (await entityPosts(request)).map((p) => p.path);
-  const discovery = page.locator("#remoteCtls .sw");
-  await expect(discovery).toHaveAttribute("aria-checked", "false");
-  await discovery.click();
-  await expect(discovery).toHaveAttribute("aria-checked", "true");
-  await expect.poll(paths).toContain("/switch/WizMote%20Auto-Discovery/turn_on");
+  const swap = page.locator("#remoteSwap");
+  await expect(swap).toHaveText("Pair a different remote");
+  await expect(page.locator("#remoteSwapMsg")).toBeHidden();
+  await swap.click();
+  await expect.poll(paths).toContain(LISTEN);
+  await expect(swap).toHaveText("Stop listening");
+  // The paired remote's card stays up while the panel listens.
+  await expect(page.locator("#wizStatus")).toHaveText(/^Listening/);
+  await expect(page.locator("#remoteCard")).toBeVisible();
+  await expect(page.locator("#remoteAdd")).toBeHidden();
+  await expect(page.locator("#remoteSwapMsg")).toBeVisible();
+  await expect(page.locator("#remoteSwapMsg")).toHaveText("Press any button on the new WiZmote. The panel listens for 30 seconds.");
+  await wizTimeout(request);
+  await expect(page.locator("#remoteSwapMsg")).toHaveText("No new remote heard. This one stays paired.");
+  await expect(swap).toHaveText("Pair a different remote");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: 7C:DF:A1:00:00:01");
+
+  // A new remote heard in the window takes over.
+  await swap.click();
+  await expect(swap).toHaveText("Stop listening");
+  await wizPress(request, "aa:bb:cc:dd:ee:03");
+  await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:03");
+  await expect(page.locator("#remoteSwapMsg")).toBeHidden();
+
   // Unpair asks first; no is no.
   const unpair = page.locator("#remoteActions button", { hasText: "Unpair remote" });
   page.once("dialog", (d) => d.dismiss());
@@ -2501,6 +2598,23 @@ test("the remote card's Discovery switch and Unpair remote reach the panel", asy
   page.once("dialog", (d) => d.accept());
   await unpair.click();
   await expect.poll(paths).toContain("/button/Clear%20WizMote%20Pairing/press");
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remoteAdd")).toBeVisible();
+});
+
+test("with no remote paired, playlists and favorites don't mention remote buttons", async ({ page, request }) => {
+  const state = { lists: [{ n: "Sundays", f: [0] }], remote: [{ v: "list:Sundays" }, { v: "fav" }, { v: "fav" }, { v: "fav" }] };
+  // Paired, button 1 shows on its playlist.
+  await reset(request, state);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
+  await expect(page.locator("#listCtls .pbtn")).toHaveText("Button 1");
+  await request.post("/_reset", { data: { wizmote: "No remote paired", state } });
+  await page.reload();
+  await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
+  await expect(page.locator("#listCtls .pbtn")).toHaveCount(0);
+  await expect(page.locator("#favCtls .ctl.fav").nth(0).locator("small")).toHaveText("NFL");
 });
 
 test("an important release says so in the Firmware box", async ({ page, request }) => {
@@ -2639,6 +2753,30 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await reset(request, { favs: [{ l: "epl", id: 359, abbr: "ARS", name: "Arsenal" }, {}, {}, {}] });
   await page.reload();
   await expect(sw).toBeHidden();
+});
+
+test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
+  const select = page.getByLabel("Team records during games");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.getByRole("heading", { name: "Team records" })).toBeVisible();
+  await expect(select).toHaveValue("breaks");
+  await select.selectOption("never");
+  await expectSet(request, { records: "never" });
+  expect((await deviceState(request)).records).toBe("never");
+  await select.selectOption("always");
+  await expectSet(request, { records: "always" });
+  expect((await deviceState(request)).records).toBe("always");
+  // The panel keeps it: a reload reads it back.
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
+  // Firmware from before the setting sends no records key and shows them always.
+  await reset(request, { records: null });
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
 });
 
 test("pictures switches: field strip and win chance, by sport", async ({ page, request }) => {
@@ -3455,9 +3593,11 @@ test("the Device tab's rarely used cards are folded shut, each with a line on wh
   await page.locator("#diagCard summary").click();
   await expect(page.locator("#rssi")).toBeHidden();
 
+  // No remote paired: one quiet row in the Remote card's place.
   await request.post("/_reset", { data: { wizmote: "No remote paired" } });
   await page.reload();
-  await expect(page.locator("#remoteSum")).toHaveText("No remote paired");
+  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
 });
 
 test("the Look switch picks Phone, Light or Dark, and this browser keeps it", async ({ page, request }) => {
@@ -3979,7 +4119,7 @@ test("Export downloads the settings, and Import restores a backup checked whole"
   await page.setInputFiles("#bkFile", file("den.json", JSON.stringify(backup)));
   await expect(page.locator("#bkNote")).toHaveText(
     "Restored. This panel kept its own nickname. This panel's firmware doesn't have: sparkle.");
-  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WizMote pairing stay as they are, and so do this panel's nickname and layout.");
+  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WiZmote pairing stay as they are, and so do this panel's nickname and layout.");
   const st = await deviceState(request);
   expect(st.nick).toBe("");
   expect(st.mode).toBe(5);
@@ -4025,7 +4165,7 @@ test("Import of this panel's own backup with another layout waits out the restar
   await page.setInputFiles("#bkFile", { name: "one.json", mimeType: "application/json",
                                         buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 1 })) });
   await expect(page.locator("#gone")).toHaveText("Restarting with the restored panel layout. This page reconnects when the panel is back.");
-  expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WizMote pairing stay as they are.");
+  expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WiZmote pairing stay as they are.");
   expect((await deviceState(request)).panels).toBe(1);
 });
 
@@ -4596,8 +4736,11 @@ test("Quick start: home, what the panel is for and the payoff, each choice sent 
   await reset(request, { ...NEW_PANEL, next: COWBOYS_NEXT });
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 4");
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("Where's home?");
-  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 3");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 2 of 4");
   // No location button: the page is plain http, and browsers share location with https pages only.
   await expect(page.getByRole("button", { name: /location/i })).toHaveCount(0);
   await page.locator("#wizTown").fill("Coppell");
@@ -4677,8 +4820,11 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 7");
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("What you watch");
-  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 6");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
   await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
   await expect(page.locator(".wizlg .chip")).toHaveText(["NCAAF", "NCAAM", "NCAAW", "NCAAVB", "NCAAH"]);
@@ -4743,6 +4889,7 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
   await page.locator("#wizSkip").click();
+  await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("What's this panel for?");
   await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
@@ -4767,6 +4914,81 @@ test("Quick start's payoff offers Make it yours, which skips Where's home", asyn
   expect(await sets(request)).toEqual([{ celebnow: "nfl:6" }, { celebnow: "nfl:6" }]);
 });
 
+test("setup asks where the panel is: a tap names it, a typed name goes with Next, cut to the panel's 32 bytes", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizBody .wizseg button")).toHaveText(["Living room", "Office", "Game room", "Garage", "Bar"]);
+  await expect(page.locator("#wizNick")).toHaveValue("");
+  // One tap names the panel, and the page's header shows it.
+  await page.getByRole("radio", { name: "Game room" }).click();
+  await expectSet(request, { nick: "Game room" });
+  await expect(page.locator("#wizNick")).toHaveValue("Game room");
+  await expect(page.locator("#devname")).toHaveText("Game room");
+  // Typing another unmarks the pick; Next sends it, trimmed.
+  await page.locator("#wizNick").fill("  Basement bar ");
+  await expect(page.locator('#wizBody .wizseg button[aria-checked="true"]')).toHaveCount(0);
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expectSet(request, { nick: "Basement bar" });
+  expect((await deviceState(request)).nick).toBe("Basement bar");
+  // Back shows the name filled in; Next with it unchanged sends nothing.
+  await page.locator("#wizBack").click();
+  await expect(page.locator("#wizNick")).toHaveValue("Basement bar");
+  const before = (await sets(request)).length;
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  expect((await sets(request)).length).toBe(before);
+  // The box keeps to the panel's limit in bytes: 16 two-byte letters fill it.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizNick").fill("é".repeat(20));
+  await expect(page.locator("#wizNick")).toHaveValue("é".repeat(16));
+  await page.locator("#wizNick").press("Enter");
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expectSet(request, { nick: "é".repeat(16) });
+  expect((await deviceState(request)).nick).toBe("é".repeat(16));
+});
+
+test("setup run again shows the panel's name filled in and Skip keeps it", async ({ page, request }) => {
+  await reset(request, { nick: "Office" });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizNick")).toHaveValue("Office");
+  await expect(page.getByRole("radio", { name: "Office" })).toHaveAttribute("aria-checked", "true");
+  await page.locator("#wizNick").fill("");
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What you watch");
+  expect(await sets(request)).toEqual([]);
+  expect((await deviceState(request)).nick).toBe("Office");
+});
+
+test("Back from Make it yours after Quick start goes to Quick start's payoff", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 3; i++) await page.locator("#wizSkip").click();
+  await page.locator("#wizMore").click();
+  await expect(wizTitle(page)).toHaveText("What you watch");
+  await page.locator("#wizBack").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 4 of 4");
+});
+
+test("the Settings nickname box keeps to the panel's 32 bytes too", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "device");
+  await page.locator("#nick").fill("ü".repeat(17) + "x");
+  await expect(page.locator("#nick")).toHaveValue("ü".repeat(16));
+  await page.locator("#nick").press("Enter");
+  await expectSet(request, { nick: "ü".repeat(16) });
+});
+
 // Coppell's home teams and Texas's college football schools, from
 // tests/fixtures/home_cases.json (written by hand, the cases the apps run too).
 const homeCases = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "home_cases.json"), "utf8"));
@@ -4779,6 +5001,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
   await page.locator("#wizTown").fill("Coppell");
   await page.locator("#wizFind").click();
   // The mock's geocoder puts any town at Coppell's point, in Texas.
@@ -4819,6 +5042,7 @@ test("Where's home follows What you watch: no college row for pro, college first
   await reset(request, NEW_PANEL);
   await page.goto("/");
   await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.locator("#wizSkip").click();
   await page.getByRole("radio", { name: "College" }).click();
   await page.locator("#wizNext").click();
   await page.locator("#wizTown").fill("Coppell");
@@ -4843,6 +5067,7 @@ test("the payoff plays a celebration for the first favorite, and none when Celeb
   // the payoff has the celebration's (or its absence) in the log before it.
   const toPayoff = async () => {
     await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
     await page.locator("#wizSkip").click();
     await page.locator("#wizSkip").click();
     await expect(wizTitle(page)).toHaveText("You're all set");

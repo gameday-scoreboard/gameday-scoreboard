@@ -3,9 +3,9 @@
 #include "esphome/core/defines.h"
 #ifdef USE_CAPTIVE_PORTAL
 
-// The hotspot page's Save, in a file of its own: with it in gameday.cpp,
-// that file's literal pool overflowed and the link failed ("l32r: literal
-// target out of range", xtensa GCC 14.2 in ESPHome 2026.11.2).
+// The hotspot page's Save, in a file of its own like the problem report
+// page (report_page.cpp), so gameday.cpp doesn't grow for a handler that
+// only runs during setup.
 
 #include "gameday.h"
 

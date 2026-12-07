@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live copy of the board and the firmware updates; open it in any browser on your Wi-Fi. The **button on the controller** turns the panel on and off, shows its address and resets it, and a **WizMote remote** handles power, brightness and your first four favorite teams from across the room.
+You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live copy of the board and the firmware updates; open it in any browser on your Wi-Fi. The **button on the controller** turns the panel on and off, shows its address and resets it, and a **WiZmote remote** handles power, brightness and your first four favorite teams from across the room.
 
 ## In this section
 
@@ -28,7 +28,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Volleyball: women's college](/using/volleyball/)
 - [The ticker](/using/ticker/): the scrolling line along the bottom.
 - [Panel sizes and layouts](/using/panel-sizes/): one 64x64 panel, or a 128x64 display.
-- [WizMote remote](/using/remote/): pairing and what each button does.
+- [WiZmote remote](/using/remote/): pairing and what each button does.
 - [Your own messages](/using/messages/): a banner over the board, or a message card between games.
 - [Effects](/using/effects/): a moving pattern in place of the scoreboard.
 - [Firmware updates](/using/updates/): checking, installing and automatic updates.
