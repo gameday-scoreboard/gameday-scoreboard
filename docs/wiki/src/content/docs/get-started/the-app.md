@@ -41,7 +41,7 @@ What you reach for during a game:
 The panel's name is at the top. Tap it to switch to another panel, to add one, or, with two or more, to manage them.
 
 :::note[Coming in the next app update]
-On iPhone, the menu under the panel's name starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
+On iPhone and Android, the menu under the panel's name starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
 :::
 
 In both apps the Board follows the device page's Home tab:
@@ -279,7 +279,7 @@ On iPhone and Android:
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
 
 :::note[Coming in the next app update]
-On iPhone, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, swipe a panel's row to the right or touch and hold it, and tap **Rename**.
+On iPhone and Android, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, touch and hold a panel's row and tap **Rename**, or swipe the row to the right.
 :::
 - **Order**: with two or more panels, put the list in your own order (**Edit** on iPhone, the handle on each row on Android). The order is kept on each phone.
 
