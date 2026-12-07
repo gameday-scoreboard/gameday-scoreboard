@@ -1416,11 +1416,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_golf_page_();
   void set_golf_scenes_(uint8_t scenes);
   void set_golf_moments_(bool on);
-  // The golf moments (golf_moments.h): what each tour's last read looked
-  // like, made on the first read with Moments on (3.2 KB each, PSRAM). Only
-  // the main loop's apply_golf_job_ touches them.
-  ::espn::golf::GolfMomentState *golf_moment_state_[::espn::kGolfSlots]{};
-  uint32_t golf_moment_event_[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
   void golf_find_moments_(uint8_t slot, ::espn::GolfBoard &read);
   struct GolfPage {
     ::espn::GolfPageState ps;
@@ -1439,6 +1434,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // loop only.
     uint16_t *cam_hole_bg{nullptr};
     uint16_t *cam_green_bg{nullptr};
+    // The golf moments (golf_moments.h): what each tour's last read looked
+    // like, made on the first read with Moments on (3.2 KB each, PSRAM). Here
+    // rather than on the component so they add no static RAM. Only the main
+    // loop's apply_golf_job_ touches them.
+    ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
+    uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames

@@ -89,7 +89,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     b.all_names.clear();
     return;
   }
-  ::espn::golf::GolfMomentState *&st = this->golf_moment_state_[slot];
+  ::espn::golf::GolfMomentState *&st = this->golf_page_.moment_state[slot];
   if (st == nullptr) {
     void *mem = heap_caps_malloc(sizeof(::espn::golf::GolfMomentState), MALLOC_CAP_SPIRAM);
     if (mem == nullptr) {
@@ -101,7 +101,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     }
     st = new (mem) ::espn::golf::GolfMomentState();
   }
-  if (::espn::golf_moments_event(*st, this->golf_moment_event_[slot], b.event_id))
+  if (::espn::golf_moments_event(*st, this->golf_page_.moment_event[slot], b.event_id))
     ESP_LOGI(TAG, "Golf moments: learning the field of event %u", (unsigned) b.event_id);
   char ids[FAV_MAX][12];
   const char *followed[FAV_MAX];
