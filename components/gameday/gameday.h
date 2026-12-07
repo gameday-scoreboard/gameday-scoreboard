@@ -1440,6 +1440,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // loop's apply_golf_job_ touches them.
     ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
     uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
+    uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames

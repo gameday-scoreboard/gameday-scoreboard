@@ -407,10 +407,18 @@ inline const char *golf_playoff_winner(const GolfBoard &b, bool seen) {
 // Before a read's moments are found: a read of another event, by ESPN's
 // event id, starts the moments' memory over, so the first read of the next
 // tournament only learns its field and fires nothing. An id, not the name:
-// the same event a year on keeps its name. seen is the event the memory
-// learned, 0 for none. True when it started over.
-inline bool golf_moments_event(::espn::golf::GolfMomentState &st, uint32_t &seen, uint32_t event_id) {
-  if (event_id == seen)
+// the same event a year on keeps its name. So does a read more than
+// kGolfMomentsGapMs after the last one the memory saw: the memory learns only
+// while the page is up, and a page back after a dark night would otherwise
+// play everything since as new. seen is the event the memory learned, 0 for
+// none; seen_ms is millis() at its last read, set here. True when it started
+// over.
+constexpr uint32_t kGolfMomentsGapMs = 60u * 60 * 1000;  // past a break's 30 minute reads
+inline bool golf_moments_event(::espn::golf::GolfMomentState &st, uint32_t &seen, uint32_t &seen_ms,
+                               uint32_t event_id, uint32_t now_ms) {
+  const bool fresh = event_id == seen && seen_ms != 0 && now_ms - seen_ms <= kGolfMomentsGapMs;
+  seen_ms = now_ms == 0 ? 1 : now_ms;
+  if (fresh)
     return false;
   ::espn::golf::reset_golf_moments(st);
   seen = event_id;

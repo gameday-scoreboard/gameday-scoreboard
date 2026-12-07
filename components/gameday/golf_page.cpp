@@ -81,8 +81,9 @@ void GamedayComponent::set_golf_moments_(bool on) {
 }
 
 // The golf moments (golf_moments.h) in a new read of the tour the Golf
-// page shows, each queued as a film. The first read of an event only
-// learns the field. Empties the read's whole-field copy either way.
+// page shows, each queued as a film. The first read of an event, or the
+// first after an hour without one, only learns the field. Empties the
+// read's whole-field copy either way.
 void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   if (slot >= ::espn::kGolfSlots || b.all.empty()) {
     b.all.clear();
@@ -101,7 +102,9 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     }
     st = new (mem) ::espn::golf::GolfMomentState();
   }
-  if (::espn::golf_moments_event(*st, this->golf_page_.moment_event[slot], b.event_id))
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  if (::espn::golf_moments_event(*st, this->golf_page_.moment_event[slot], this->golf_page_.moment_ms[slot],
+                                 b.event_id, now))
     ESP_LOGI(TAG, "Golf moments: learning the field of event %u", (unsigned) b.event_id);
   char ids[FAV_MAX][12];
   const char *followed[FAV_MAX];
@@ -121,7 +124,6 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.followed_count = nf;
   ::espn::golf::GolfMoments found;
   ::espn::golf::detect_golf_moments(r, *st, found);
-  const uint32_t now = millis() == 0 ? 1 : millis();
   for (uint8_t i = 0; i < found.count; i++) {
     ::espn::GolfFilmCue q;
     if (!::espn::golf_film_cue(found.list[i], b, now, q))

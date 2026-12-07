@@ -1405,14 +1405,14 @@ static void test_films() {
     CHECK(leaders(m) > 0);
     // With it, nothing fires on the first read, and a real change after does
     ::espn::golf::GolfMomentState st;
-    uint32_t seen = 0;
-    CHECK(golf_moments_event(st, seen, 401703518));  // the RSM
+    uint32_t seen = 0, seen_ms = 0;
+    CHECK(golf_moments_event(st, seen, seen_ms, 401703518, 1000));  // the RSM
     ::espn::golf::detect_golf_moments(rr, st, m);
-    CHECK(!golf_moments_event(st, seen, 401703518));
+    CHECK(!golf_moments_event(st, seen, seen_ms, 401703518, 1000 + 5 * 60 * 1000));  // a live read later
     ::espn::golf::detect_golf_moments(rr, st, m);
     CHECK_EQ(m.count, 0);
     CHECK(st.primed);
-    CHECK(golf_moments_event(st, seen, 401811924));  // another event
+    CHECK(golf_moments_event(st, seen, seen_ms, 401811924, 1000 + 10 * 60 * 1000));  // another event
     CHECK(!st.primed);
     ::espn::golf::detect_golf_moments(nr, st, m);
     CHECK_EQ(m.count, 0);
@@ -1420,7 +1420,26 @@ static void test_films() {
     for (int h = 6; h < 9; h++)
       next[1].strokes[2][h] = 4;
     next[1].thru = 9;
-    CHECK(!golf_moments_event(st, seen, 401811924));
+    // The same lead change read after the page was away all night: the
+    // memory starts over, learns the field and fires nothing
+    {
+      ::espn::golf::GolfMomentState night = st;
+      uint32_t nseen = seen, nms = seen_ms;
+      CHECK(golf_moments_event(night, nseen, nms, 401811924, seen_ms + 9u * 60 * 60 * 1000));
+      ::espn::golf::detect_golf_moments(nr, night, m);
+      CHECK_EQ(m.count, 0);
+      CHECK_EQ(nms, seen_ms + 9u * 60 * 60 * 1000);
+      // An hour on the dot still counts as the same run; past it starts over
+      uint32_t hseen = seen, hms = seen_ms;
+      CHECK(!golf_moments_event(night, hseen, hms, 401811924, seen_ms + 60u * 60 * 1000));
+      CHECK(golf_moments_event(night, hseen, hms, 401811924, hms + 60u * 60 * 1000 + 1));
+      // millis() wraps after 49 days: 5 minutes across the wrap is 5 minutes
+      uint32_t wseen = 401811924, wms = 0xFFFFFFFFu - 60u * 1000;
+      CHECK(!golf_moments_event(night, wseen, wms, 401811924, 4u * 60 * 1000));
+    }
+    // A read 30 minutes on (a break between rounds reads every 30): the
+    // memory carries on and the lead change fires
+    CHECK(!golf_moments_event(st, seen, seen_ms, 401811924, seen_ms + 30u * 60 * 1000));
     ::espn::golf::detect_golf_moments(nr, st, m);
     CHECK_EQ(leaders(m), 1);
   }
