@@ -339,6 +339,15 @@ jobs:
           mkdir -p out
           cp -r "${{ steps.esphome.outputs.name }}" out/${{ matrix.variant }}
           ls -R out
+      # A build whose rodata ends a few bytes short of a 64 KiB page faults in
+      # ESP-IDF's startup, before any of our code runs, and an updated panel
+      # rolls back. Which build lands there is down to layout alone, so this
+      # reads the ELF and fails one that would (scripts/psram_gap_check.py).
+      - name: The build's PSRAM layout boots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/psram_gap_check.py "out/$VARIANT/gameday-esp32s3.elf"
       # An ESPHome pin bump can put ESPHome's own page at / with a green build.
       # This reads the page out of the image and fails when it isn't ours.
       - name: The panel's address opens our device page
@@ -686,6 +695,7 @@ jobs:
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
           python3 scripts/osm_golf_course.py --selftest
