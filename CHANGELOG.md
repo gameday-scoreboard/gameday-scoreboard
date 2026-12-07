@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, and Playing gets Bowl season, NFL playoffs and NCAA volleyball rows while each tournament is on.
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf leaderboards show between games.
 
 ### ✨ New
 
@@ -46,10 +46,12 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
 - 🧭 Setup on the device page: **Quick start** or **Make it yours**, with your home teams in one tap, opening by itself on a new panel and from **Run setup** on the Device tab after that
 - 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
 - 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
 - 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours, and never brings setup back over the board. Set up from the app, it shows no QR code and no address. Set up on the hotspot page, the phone's setup page ends with an **Open my scoreboard** button and the panel shows a QR code that opens its own device page, so nothing has to be typed
 - 🔳 Holding the button shows a QR code for the device page beside the address and IP, and a panel with no team asks you to pick one in the app or hold the button, in place of its IP. The address no longer shows at start-up unless you turn on **Show how to connect when the panel starts**, which every panel has off after this update
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
+- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
 
 ### 🐛 Fixes
 
