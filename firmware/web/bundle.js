@@ -4924,13 +4924,47 @@ const homeColleges = (state) => {
     return row;
   };
   // The panel's brightness, live: the same light the Home tab's slider moves.
+  // It follows the finger: each move goes as soon as the one before it is
+  // answered, the latest value only, so the light keeps up without a queue
+  // of stale levels, and the panel's setup screen shows each one.
   const brightnessRow = () => {
     const e = ents[lightId()] || {};
-    return wizSlider("Brightness", "wizBright", e.brightness || 255, (v) => {
-      // Read at the tap: the event stream may have named the light since.
-      if (lightId()) post(lightId(), "turn_on", { brightness: v });
-      else toast("The panel hasn't said its brightness yet. Try again in a moment.");
-    });
+    let want = null;
+    let sent = null;  // the last level posted, so the release doesn't post it again
+    let sending = false;
+    const send = async (v) => {
+      want = v === sent && !sending ? null : v;
+      if (sending || want === null) return;
+      sending = true;
+      while (want !== null) {
+        const level = want;
+        want = null;
+        if (level === sent) continue;
+        sent = level;
+        // Read at the move: the event stream may have named the light since.
+        // A post that failed leaves nothing sent, so the release tries again.
+        if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
+        else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
+      }
+      sending = false;
+    };
+    const row = wizSlider("Brightness", "wizBright", e.brightness || 255, send);
+    const r = row.querySelector("input");
+    const show = r.oninput;
+    r.oninput = () => {
+      show();
+      send(Number(r.value));
+    };
+    return row;
+  };
+  // The panel's setup screen (walk=1) is up while the walkthrough is open, so
+  // the panel answers each choice; walk=0 hands the panel back. In the
+  // settings posts' queue, so it lands before the choices after it. Firmware
+  // from before the key answers 400 and the walkthrough carries on as it was.
+  let walkOn = false;
+  const walkPost = (on) => {
+    walkOn = on;
+    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -5474,6 +5508,10 @@ const homeColleges = (state) => {
     $("#wizTitle").textContent = def.title;
     const body = $("#wizBody");
     body.innerHTML = "";
+    // Each screen keeps the panel's setup screen up (it gives up 2 minutes
+    // after the last post); You're all set hands the panel back before its
+    // celebration plays.
+    walkPost(scr !== "P");
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
@@ -5499,6 +5537,7 @@ const homeColleges = (state) => {
     wizGo("", 0);
   };
   const wizClose = () => {
+    if (walkOn) walkPost(false);
     wiz = null;
     $("#wiz").hidden = true;
     document.body.classList.remove("wizopen");

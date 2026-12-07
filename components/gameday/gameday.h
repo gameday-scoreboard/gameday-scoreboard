@@ -65,6 +65,7 @@
 #include "night.h"
 #include "playlists.h"
 #include "tourney.h"
+#include "walk.h"
 #include "offseason.h"
 #include "recap.h"
 #include "records.h"
@@ -305,6 +306,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Team logos for the board (gameday-common.yaml, gd_show_logos)
   LogoCache &logos() { return this->logos_; }
+  // The setup screen (walk.h, walk_screen.cpp): up while a phone's setup
+  // walkthrough is open. Main loop only.
+  bool walk_open() const { return this->walk_.walk.open; }
+  // Draws it on LVGL's top layer, from the "walk" action and, while its row
+  // of logos shows, "logo_ready" (logo true; gameday-common.yaml). The fonts,
+  // the blank logo and whether the QC screen is up come from the YAML.
+  void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *mid, const lv_font_t *big,
+                 image::Image *blank, bool qc);
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) { this->base_ = base; }
   void set_panel_layout(panel_layout::PanelLayout *p) { this->panels_ = p; }
@@ -876,6 +885,38 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Plays the team's score celebration over the board now; league 0 for the
   // panel's own.
   void celebrate_now_(uint8_t league, uint32_t id);
+  // The setup screen (walk.h, walk_screen.cpp), in PSRAM: only the
+  // reference is in internal RAM, whose static budget has no room for more.
+  // The main loop's only.
+  struct WalkScreen {
+    ::espn::Walk walk;
+    // The row: the favorites, oldest first, button-only teams left out, each
+    // logo URL made once a team so redraws allocate nothing.
+    std::array<::espn::TeamRef, FAV_MAX> teams{};
+    std::array<PsString, FAV_MAX> urls;
+    uint8_t n{0};
+    // The row's last change while open: a kTeams name, nullptr for none;
+    // added is false for a team taken off; newest is its place, -1 if none.
+    const char *changed{nullptr};
+    bool added{false};
+    int newest{-1};
+    uint8_t level{0};       // the light as it last saw it, to tell a brightness move
+    uint32_t touch_ms{0};   // the row's logos last kept fresh in the cache
+    // The LVGL objects, made at the first draw on the top layer.
+    lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
+    lv_obj_t *bar_bg{nullptr}, *bar{nullptr}, *mark{nullptr}, *line{nullptr};
+    std::array<lv_obj_t *, FAV_MAX> imgs{};
+  };
+  WalkScreen &walk_{psram_object<WalkScreen>()};
+  // The favorites as fav_refs_all_() gives them, on the stack: the set
+  // request path keeps them without a heap allocation.
+  using FavRefs = std::array<::espn::TeamRef, FAV_MAX>;
+  FavRefs fav_refs_fixed_() const;
+  // walk=1 or walk=0, the rest of the request, and the favorites before it.
+  void walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before);
+  // The row from the favorites; with before, the team the change added or took off.
+  void walk_row_build_(const FavRefs *before);
+  void walk_loop_();
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
