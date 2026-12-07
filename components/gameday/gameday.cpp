@@ -548,6 +548,7 @@ void GamedayComponent::setup() {
   this->apply_channel_();
 #endif
   this->settle_update_mark_();
+  this->move_scroll_scale_();
   this->team_cache_pref_ =
       global_preferences->make_preference<::espn::TeamCache>(fnv1_hash("gameday_team_cache_v1"));
   this->live_cache_pref_ =
@@ -590,6 +591,25 @@ void GamedayComponent::setup() {
       ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
   }
   this->wake_loaded_ = true;
+}
+
+// Scroll Speed ran 1 to 10 before it became 1 to 20, with 10 where the old
+// 1 was (scroll_speed.h). A number saved on the old scale means something
+// else on the new one, so the first start on this firmware sets it to 10,
+// once; the number saves that itself, and the mark keeps the owner's later
+// choices. The number has loaded its value by now (it sets up earlier).
+void GamedayComponent::move_scroll_scale_() {
+  if (this->scroll_number_ == nullptr)
+    return;
+  ESPPreferenceObject pref = global_preferences->make_preference<uint8_t>(fnv1_hash("gameday_scroll20_v1"));
+  uint8_t moved = 0;
+  if (pref.load(&moved) && moved == 1)
+    return;
+  const float was = this->scroll_number_->has_state() ? this->scroll_number_->state : NAN;
+  ESP_LOGI(TAG, "Scroll Speed is 1 to 20 now: %.0f set to %d", was, ::espn::kScrollDefault);
+  this->scroll_number_->make_call().set_value((float) ::espn::kScrollDefault).perform();
+  moved = 1;
+  pref.save(&moved);
 }
 
 std::string GamedayComponent::hostname() const { return std::string(App.get_name().c_str()); }

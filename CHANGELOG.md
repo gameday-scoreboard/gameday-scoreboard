@@ -39,6 +39,10 @@ through `update_important` in the panel's state.
 
 F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf leaderboards show between games.
 
+### ⚠️ Heads up
+
+- 🐢 **Ticker speed** runs from 1 to 20 in even steps, so the slow end is slower and the fast end can still be read. Every panel goes to 10 at this update, the old slowest
+
 ### ✨ New
 
 - 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize

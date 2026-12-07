@@ -90,7 +90,7 @@ void test_export() {
   JsonDocument state, fixture, out;
   SCHECK(!deserializeJson(state, slurp("fixtures/api/state.json")), "fixtures/api/state.json doesn't parse");
   SCHECK(!deserializeJson(fixture, slurp("fixtures/api/settings.json")), "fixtures/api/settings.json doesn't parse");
-  settings_from_state(state.as<JsonObjectConst>(), 0, 128, 5, out);
+  settings_from_state(state.as<JsonObjectConst>(), 0, 128, 10, out);
   std::string got, want;
   serializeJson(out, got);
   serializeJson(fixture, want);
@@ -102,7 +102,7 @@ void test_export() {
   std::set<std::string> set_keys(std::begin(kSetKeys), std::end(kSetKeys));
   for (JsonPairConst p : out.as<JsonObjectConst>()) {
     std::string k = p.key().c_str();
-    bool own = k == "schema" || k == "version" || k == "name" || k == "brightness" || k == "scroll";
+    bool own = k == "schema" || k == "version" || k == "name" || k == "brightness" || k == "speed";
     SCHECK(own || set_keys.count(k), "the export writes %s, which POST /gameday/set doesn't take", k.c_str());
   }
   // Every set key but the remote's four slots (favs has them) is exported,
@@ -153,7 +153,7 @@ void test_round_trip() {
   for (const char *k : kSetKeys)
     want -= set_key_once(k) || set_key_secret(k) ? 1 : 0;
   SCHECK(in.ops.size() == want, "the fixture gives %zu ops, not %zu", in.ops.size(), want);
-  SCHECK(in.brightness == 128 && in.scroll == 5, "brightness %d scroll %d", in.brightness, in.scroll);
+  SCHECK(in.brightness == 128 && in.scroll == 10, "brightness %d speed %d", in.brightness, in.scroll);
   SCHECK(!in.restart, "the same panel count restarts the panel");
   SCHECK(!in.ops.empty() && in.ops[0].kind == SetKind::MODE && in.ops[0].value == 4, "the first op isn't the mode");
   const SetOp *favs = find(in, SetKind::FAVS);
@@ -315,7 +315,8 @@ void test_refused() {
       R"({"schema":1,"nightlevel":0,"down":false})", R"({"schema":1,"nightlevel":256,"down":false})",
       R"({"schema":1,"collide":2,"down":false})",    R"({"schema":1,"panels":3,"down":false})",
       R"({"schema":1,"panels":0,"down":false})",     R"({"schema":1,"brightness":0,"down":false})",
-      R"({"schema":1,"brightness":256,"down":false})", R"({"schema":1,"scroll":11,"down":false})"};
+      R"({"schema":1,"brightness":256,"down":false})", R"({"schema":1,"speed":21,"down":false})",
+      R"({"schema":1,"speed":0,"down":false})"};
   for (const char *doc : out_of_range) {
     SettingsImport in = import(doc);
     SCHECK(in.error.empty() && in.ops.size() == 1 && in.ops[0].kind == SetKind::DOWN && in.skipped.size() == 1 &&
@@ -324,7 +325,18 @@ void test_refused() {
            in.ops.size(), in.skipped.size());
   }
   SCHECK(skipped(import(R"({"schema":1,"mode":6})"), "mode=6"), "mode=6 isn't listed");
-  SCHECK(skipped(import(R"({"schema":1,"scroll":11})"), "scroll=11"), "scroll=11 isn't listed");
+  SCHECK(skipped(import(R"({"schema":1,"speed":21})"), "speed=21"), "speed=21 isn't listed");
+  {
+    // A backup from the old 1 to 10 scale: its "scroll" is listed and left
+    // out, so the panel keeps its own Scroll Speed (scroll_speed.h).
+    SettingsImport old = import(R"({"schema":1,"version":"v2026.11.7","scroll":5,"down":false})");
+    SCHECK(old.error.empty() && old.scroll < 0 && skipped(old, "scroll") && old.ops.size() == 1,
+           "an old-scale scroll: error '%s', scroll %d, %zu ops", old.error.c_str(), old.scroll, old.ops.size());
+    SettingsImport both = import(R"({"schema":1,"scroll":5,"speed":14})");
+    SCHECK(both.error.empty() && both.scroll == 14, "speed with an old scroll beside it gave %d", both.scroll);
+    SCHECK(import(R"({"schema":1,"speed":1})").scroll == 1 && import(R"({"schema":1,"speed":20})").scroll == 20,
+           "the ends of the scale don't restore");
+  }
   {
     // An After the game choice from newer firmware is left out, not a refusal;
     // a lead out of range is left out rather than clamped.
@@ -342,7 +354,7 @@ void test_refused() {
            "after=clock and wakelead=45 restore");
   }
 
-  refused(R"({"schema":1,"brightness":40,"scroll":"5"})", "a good brightness with a bad scroll");
+  refused(R"({"schema":1,"brightness":40,"speed":"5"})", "a good brightness with a bad speed");
 
   // Values the panel doesn't take
   refused(R"({"schema":1,"fav2":"dallas"})", "a slot that isn't a team");
@@ -436,11 +448,11 @@ void test_left_out() {
 
   // A bar or demo build: no update switches, no panel layout, no numbers.
   SettingsTarget bare;
-  in = import(R"({"schema":1,"autoupd":true,"beta":true,"panels":2,"brightness":40,"scroll":3,"down":false})", bare);
+  in = import(R"({"schema":1,"autoupd":true,"beta":true,"panels":2,"brightness":40,"speed":3,"down":false})", bare);
   SCHECK(in.error.empty() && in.ops.size() == 1 && find(in, SetKind::DOWN) != nullptr, "bare build applied %zu ops",
          in.ops.size());
   SCHECK(skipped(in, "autoupd") && skipped(in, "beta") && skipped(in, "panels") && skipped(in, "brightness=40") &&
-             skipped(in, "scroll=3"),
+             skipped(in, "speed=3"),
          "a bare build didn't list what it can't take");
   SCHECK(in.brightness < 0 && in.scroll < 0 && !in.restart, "a bare build kept numbers it can't set");
   // Still checked when the build can't take them.

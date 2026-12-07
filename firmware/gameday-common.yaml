@@ -1169,12 +1169,15 @@ number:
     name: "Scroll Speed"
     id: shared_scroll_speed
     icon: "mdi:speedometer"
+    # 1 to 20 in even steps (components/gameday/scroll_speed.h). A value
+    # saved on the old 1 to 10 scale is set to 10 once, at the first start
+    # of firmware with this scale (GamedayComponent::setup).
     min_value: 1
-    max_value: 10
+    max_value: 20
     step: 1
     optimistic: true
     restore_value: true
-    initial_value: 5
+    initial_value: 10
     entity_category: config
     set_action:
       - lambda: 'id(gameday_ctl).sync_soon();'
