@@ -6436,6 +6436,8 @@ static void test_golf() {
   CHECK(parse_golf(pga, League::PGA, nullptr, 0, b));
   CHECK(b.valid && b.state == GolfState::IN);
   CHECK_EQ(std::string(b.event), std::string("World Wide Technology Championship"));
+  CHECK_EQ(b.event_id, 401850979u);
+  CHECK_EQ(b.course_event, 0u);  // the scoreboard names no course
   CHECK_EQ((int) b.round, 2);
   CHECK_EQ((int) b.field, 120);
   CHECK_EQ(b.rows.size(), (size_t) kGolfTopRows);
@@ -6481,6 +6483,7 @@ static void test_golf() {
   CHECK(parse_golf(lpga, League::LPGA, nullptr, 0, lb));
   CHECK(lb.state == GolfState::IN);
   CHECK_EQ(std::string(lb.event), std::string("TOTO Japan Classic"));
+  CHECK_EQ(lb.event_id, 401835175u);
   CHECK_EQ((int) lb.field, 78);
   CHECK_EQ(lb.rows[0].id, 10484u);
   CHECK_EQ(std::string(lb.rows[0].score), std::string("-12"));
@@ -6493,6 +6496,7 @@ static void test_golf() {
   GolfBoard eb;
   CHECK(parse_golf(eur, League::EUR, nullptr, 0, eb));
   CHECK_EQ(std::string(eb.event), std::string("Abu Dhabi Aldar Championship"));
+  CHECK_EQ(eb.event_id, 401822708u);
   CHECK_EQ(eb.rows[0].id, 5553u);
   CHECK_EQ(std::string(eb.rows[0].today), std::string("-7"));
   CHECK_EQ(golf_head(eb), std::string("DPWT R2"));
@@ -6691,8 +6695,23 @@ static void test_golf_weeks() {
   CHECK(!golf_fresh(next, tue));
   GolfBoard kept;
   golf_take(kept, std::move(f), tue - 86400);
+  const uint32_t final_event = kept.event_id;
   golf_take(kept, GolfBoard(next), tue);
   CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.course_event, 0u);  // no course read for the next event: nothing carried
+  // The next event's course, read with it (Albany GC, from its recorded
+  // leaderboard), rides on the kept final, so the next read carries it over
+  // instead of reading the leaderboard again.
+  GolfBoard next_course(next);
+  next_course.course_event = next.event_id;
+  next_course.course_id = 10697;
+  next_course.courses = 1;
+  golf_take(kept, std::move(next_course), tue);
+  CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.event_id, final_event);
+  CHECK(next.event_id != 0 && kept.course_event == next.event_id);
+  CHECK_EQ(kept.course_id, 10697u);
+  CHECK_EQ((int) kept.courses, 1);
   CHECK(golf_fresh(kept, tue));
   CHECK_EQ(kept.next_epoch, next.start_epoch);
   CHECK_EQ(golf_read_ms(kept), kGolfIdleReadMs);
