@@ -51,6 +51,7 @@ script:
             - logger.log:
                 format: "No remote heard in ${WIZMOTE_LISTEN_SECONDS} s, stopped listening"
                 tag: wizmote
+                level: INFO
             - switch.turn_off: wizmote_discovery_mode
   - id: process_wizmote_button
     parameters:
