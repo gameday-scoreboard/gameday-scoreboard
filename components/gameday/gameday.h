@@ -537,11 +537,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
   }
-  // The same ms from now, once however often it is called before then (a
-  // restart-mode script's delay, without the script's objects in RAM).
-  void sync_after(uint32_t ms) {
-    this->set_timeout("prefs_sync_after", ms, [this]() { this->sync_prefs_(); });
-  }
   // Heat and power marks (guard.h). guard_brightness() is what the display
   // gets for the owner's Brightness, after the night schedule (night.h)
   // unless night is false (the QC screen): the setting itself, or half of it
@@ -607,9 +602,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the golf page draws now (golf_page.h), into its canvas: the scene
   // Director has up, or a message. Main loop only.
   ::espn::GolfScene golf_page_draw(::espn::GolfCanvas &c);
-  // One frame into the page's LVGL canvas (firmware/pages/golf.yaml), at the
-  // display's width: a single panel draws the left half.
-  void golf_page_frame(lv_obj_t *canvas);
+  // The page's LVGL canvas (firmware/pages/golf.yaml), drawn from loop() ten
+  // times a second while the page is up on a lit screen.
+  void set_golf_canvas(lv_obj_t *canvas) { this->golf_page_.canvas = canvas; }
+  // Golf picked under Showing, so it comes back after a restart. Saved at
+  // once with the page's scenes.
+  bool golf_pinned() const { return this->golf_page_.prefs.pinned != 0; }
+  void set_golf_pinned(bool pinned);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1347,7 +1346,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // it is up.
   struct PrefsGolfPage {
     uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
-    uint8_t spare[7];
+    uint8_t pinned;  // 1: Golf picked under Showing
+    uint8_t spare[6];
   } __attribute__((packed));
   static_assert(sizeof(PrefsGolfPage) == 8,
                 "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1360,9 +1360,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool on{false};  // the page is up on a lit screen
     bool state_due{false};  // the scene changed: the state is rebuilt from loop(), not the draw
     uint32_t tick_ms{0};
+    uint32_t frame_ms{0};
+    lv_obj_t *canvas{nullptr};
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
-  void golf_page_tick_();             // from loop(): whether the page is up
+  void golf_page_tick_();             // from loop(): whether the page is up, and its frames
+  void golf_page_frame_();
   uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
   ::espn::GolfPagePick golf_page_pick_() const;  // the board or message the page puts up
   // Playlists (playlists.h): a name and a mask over the favorites each. Its

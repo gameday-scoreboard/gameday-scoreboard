@@ -10,18 +10,15 @@
 # panel's Spleen fonts too. The canvas is allocated two panels wide; a
 # single panel draws its left half.
 #
-# Picked under Showing, Golf stays up through restarts and power cuts
-# (gd_golfp_pinned) until somebody picks something else there, as F1 does.
-# The screens that tell the owner something (Wi-Fi, a banner, the night
-# schedule) are on LVGL's top layer and show over it.
-
-globals:
-  # Showing is on Golf because somebody picked it there, so it comes back
-  # after a restart
-  - id: gd_golfp_pinned
-    type: bool
-    restore_value: yes
-    initial_value: 'false'
+# Picked under Showing, Golf stays up through restarts and power cuts (the
+# component saves the pick with the page's scenes) until somebody picks
+# something else there, as F1 does. The screens that tell the owner
+# something (Wi-Fi, a banner, the night schedule) are on LVGL's top layer
+# and show over it.
+#
+# The component draws the canvas from its loop while the page is up on a lit
+# screen; no scripts, interval or globals here, whose objects would sit in
+# internal RAM.
 
 esphome:
   on_boot:
@@ -29,50 +26,26 @@ esphome:
     - priority: -200.0
       then:
         - lambda: |-
+            id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
-              const bool golf = page != nullptr && strcmp(page, "Golf") == 0;
               if (::espn::golf_page_flags().own_change) {
                 ::espn::golf_page_flags().own_change = false;
                 return;
               }
-              if (golf != id(gd_golfp_pinned)) {
-                id(gd_golfp_pinned) = golf;
-                // Into flash 1.1 s later, as the F1 page saves its pin
-                id(gameday_ctl).sync_after(1100);
-                ESP_LOGI("golf", golf ? "Golf picked under Showing"
-                                      : "Golf no longer picked under Showing");
-              }
+              id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
             });
-            if (id(gd_golfp_pinned)) {
+            if (id(gameday_ctl).golf_pinned()) {
               ESP_LOGI("golf", "Back on Golf after a restart");
               ::espn::golf_page_flags().own_change = true;
               id(page_manager).show_page("gd_golfp_page");
             }
-
-# No scripts: the frame and the flash write are calls into the component
-# (golf_page_frame, sync_after), which keeps the page's objects out of
-# internal RAM.
-
-interval:
-  # Ten frames a second while the page is up: the balls roll, the lines
-  # climb, the ticker slides and Director takes its turns.
-  - interval: 100ms
-    then:
-      - lambda: |-
-          // current_option() is empty, with a null c_str(), before the first page
-          const auto cur = id(page_manager).current_option();
-          if (!cur.empty() && strcmp(cur.c_str(), "Golf") == 0)
-            id(gameday_ctl).golf_page_frame(id(gd_golfp_canvas));
 
 lvgl:
   pages:
     - id: gd_golfp_page
       bg_color: 0x000000
       scrollbar_mode: "OFF"
-      on_load:
-        then:
-          - lambda: 'id(gameday_ctl).golf_page_frame(id(gd_golfp_canvas));'
       widgets:
         # The pixels: two panels wide, a single panel uses its left half
         - canvas:

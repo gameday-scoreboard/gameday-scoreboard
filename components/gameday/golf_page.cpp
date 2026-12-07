@@ -38,6 +38,16 @@ void GamedayComponent::load_golf_page_() {
   p.scenes &= ::espn::kGolfAllScenes;
   if (p.scenes == 0)
     p.scenes = ::espn::kGolfAllScenes;
+  p.pinned = p.pinned != 0 ? 1 : 0;
+}
+
+void GamedayComponent::set_golf_pinned(bool pinned) {
+  if (pinned == this->golf_pinned())
+    return;
+  this->golf_page_.prefs.pinned = pinned ? 1 : 0;
+  this->golf_page_pref_.save(&this->golf_page_.prefs);
+  ESP_LOGI(TAG, pinned ? "Golf picked under Showing" : "Golf no longer picked under Showing");
+  this->sync_soon();
 }
 
 void GamedayComponent::set_golf_scenes_(uint8_t scenes) {
@@ -78,6 +88,12 @@ uint8_t GamedayComponent::golf_page_slots_() const {
 // read for it).
 void GamedayComponent::golf_page_tick_() {
   const uint32_t now = millis();
+  // Ten frames a second: the balls roll, the lines climb, the ticker slides
+  // and Director takes its turns
+  if (this->golf_page_.on && now - this->golf_page_.frame_ms >= 100) {
+    this->golf_page_.frame_ms = now;
+    this->golf_page_frame_();
+  }
   if (now - this->golf_page_.tick_ms < 250)
     return;
   this->golf_page_.tick_ms = now;
@@ -108,7 +124,10 @@ void GamedayComponent::golf_page_tick_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-void GamedayComponent::golf_page_frame(lv_obj_t *cv) {
+// One frame into the canvas at the display's width: a single panel draws
+// the left half.
+void GamedayComponent::golf_page_frame_() {
+  lv_obj_t *cv = this->golf_page_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
   if (buf == nullptr || buf->data == nullptr)
     return;
