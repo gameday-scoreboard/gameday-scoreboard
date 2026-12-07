@@ -2755,6 +2755,30 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await expect(sw).toBeHidden();
 });
 
+test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
+  const select = page.getByLabel("Team records during games");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.getByRole("heading", { name: "Team records" })).toBeVisible();
+  await expect(select).toHaveValue("breaks");
+  await select.selectOption("never");
+  await expectSet(request, { records: "never" });
+  expect((await deviceState(request)).records).toBe("never");
+  await select.selectOption("always");
+  await expectSet(request, { records: "always" });
+  expect((await deviceState(request)).records).toBe("always");
+  // The panel keeps it: a reload reads it back.
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
+  // Firmware from before the setting sends no records key and shows them always.
+  await reset(request, { records: null });
+  await page.reload();
+  await tab(page, "display");
+  await expect(select).toHaveValue("always");
+});
+
 test("pictures switches: field strip and win chance, by sport", async ({ page, request }) => {
   const sw = (name) => page.getByRole("switch", { name, exact: true });
   // Nothing picked yet: both, on; the score margin chart is gone.
