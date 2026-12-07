@@ -2610,6 +2610,9 @@ void GamedayComponent::loop() {
   this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
+#ifdef USE_LVGL
+  PageChanger::get().tick(millis());  // a page change held too long goes ahead
+#endif
   if (millis() - this->auto_update_ms_ >= AUTO_UPDATE_TICK) {
     this->auto_update_ms_ = millis();
     this->auto_update_tick_();
@@ -6117,6 +6120,25 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   this->shown_opp_logo_ = f.opponent_logo;
   for (auto &cb : this->callbacks_)
     cb(f);
+#ifdef USE_LVGL
+  // Back on the Scoreboard, the page change waits for the board drawn from
+  // a read made since (board_waits_read): this is it.
+  PageChanger &pc = PageChanger::get();
+  if (pc.holding() && this->game_read_ms_ != 0 && (int32_t) (this->game_read_ms_ - pc.held_since()) >= 0)
+    pc.release();
+#endif
+}
+
+// Showing the Scoreboard now would put up the board as it was when it went
+// away, with a read of it to come (back_on_board_ keeps the same board): the
+// page change holds the page it leaves until that read is drawn. An effect
+// yielding the screen (an install, Power off, No internet, a mark) is a cut:
+// what comes up has to show now, and a read may never land.
+bool GamedayComponent::board_waits_read() const {
+  if (this->fx_yielding_ || this->showing_ != ::espn::Showing::PICKED || this->away_ms_ == 0 ||
+      !this->board_ready_ || this->demo_playing_())
+    return false;
+  return ::espn::board_resumes(millis() - this->away_ms_, this->board_live_());
 }
 
 // The clock card (offseason.h): favorite #1 between seasons as a Live
