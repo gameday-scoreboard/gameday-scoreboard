@@ -185,26 +185,9 @@ inline void recap_sort(RecapList<Final> &finals) {
 // for that league and day (a scan later the same day has more finals and
 // fewer games to come), newest day first. A day keeps only what one loop
 // could show; an empty day is not stored.
-inline void recap_merge(std::vector<RecapDay> &days, RecapDay fresh) {
-  for (auto it = days.begin(); it != days.end(); ++it) {
-    if (it->league == fresh.league && it->day == fresh.day) {
-      days.erase(it);
-      break;
-    }
-  }
-  if (fresh.finals.empty() && fresh.later.empty())
-    return;
-  recap_sort(fresh.finals);
-  if (fresh.finals.size() > kRecapCap)
-    fresh.finals.resize(kRecapCap);
-  std::stable_sort(fresh.later.begin(), fresh.later.end(), pending_before);
-  if (fresh.later.size() > kRecapLaterCap)
-    fresh.later.resize(kRecapLaterCap);
-  auto at = days.begin();
-  while (at != days.end() && (at->day > fresh.day || (at->day == fresh.day && at->league < fresh.league)))
-    ++at;
-  days.insert(at, std::move(fresh));
-}
+// Out of line, in espn_parse.cpp: its two sorts instantiated in gameday.cpp put
+// their literals out of l32r's reach and the firmware stopped linking.
+void recap_merge(std::vector<RecapDay> &days, RecapDay fresh);
 
 // Drops days a week old or more, and per league every day older than the
 // ones that already make up kRecapMinFinals: a new game day pushes out the

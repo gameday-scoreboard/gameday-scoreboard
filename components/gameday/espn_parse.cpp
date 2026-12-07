@@ -822,4 +822,26 @@ const char *state_name(GameState s) {
   }
 }
 
+// recap.h
+void recap_merge(std::vector<RecapDay> &days, RecapDay fresh) {
+  for (auto it = days.begin(); it != days.end(); ++it) {
+    if (it->league == fresh.league && it->day == fresh.day) {
+      days.erase(it);
+      break;
+    }
+  }
+  if (fresh.finals.empty() && fresh.later.empty())
+    return;
+  recap_sort(fresh.finals);
+  if (fresh.finals.size() > kRecapCap)
+    fresh.finals.resize(kRecapCap);
+  std::stable_sort(fresh.later.begin(), fresh.later.end(), pending_before);
+  if (fresh.later.size() > kRecapLaterCap)
+    fresh.later.resize(kRecapLaterCap);
+  auto at = days.begin();
+  while (at != days.end() && (at->day > fresh.day || (at->day == fresh.day && at->league < fresh.league)))
+    ++at;
+  days.insert(at, std::move(fresh));
+}
+
 }  // namespace espn
