@@ -56,7 +56,7 @@ void GamedayComponent::set_golf_scenes_(uint8_t scenes) {
     return;
   this->golf_page_.prefs.scenes = scenes;
   this->golf_page_pref_.save(&this->golf_page_.prefs);
-  char text[24];
+  char text[48];
   ::espn::golf_scenes_text(scenes, text, sizeof(text));
   ESP_LOGI(TAG, "Golf page: scenes %s", text);
   this->sync_prefs_();
@@ -159,6 +159,12 @@ void GamedayComponent::golf_page_frame_() {
   if (g.map_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::COURSE)))
     g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 64);
   in.map_bg = g.map_bg;
+  if (g.cam_hole_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::HOLECAM))) {
+    g.cam_hole_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
+    g.cam_green_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
+  }
+  in.cam_hole_bg = g.cam_hole_bg;
+  in.cam_green_bg = g.cam_green_bg;
   const ::espn::GolfPagePick pick = this->golf_page_pick_();
   char title[48] = "", sub[32] = "";
   uint32_t follow[FAV_MAX];

@@ -8340,10 +8340,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   }
   // The golf page (golf_page.h): the scenes picked, "board,golfer", and
   // golfpage, what the page is doing. on: it is up on a lit screen, so its
-  // tours are read. scene: the scene on screen, "board", "golfer" or "course", ""
+  // tours are read. scene: the scene on screen, "board", "golfer", "course" or "holecam", ""
   // for a message (no scores yet, the event not started).
   {
-    char scenes[24];
+    char scenes[48];
     ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
     doc["golfscenes"] = (const char *) scenes;
     JsonObject gp = doc["golfpage"].to<JsonObject>();
