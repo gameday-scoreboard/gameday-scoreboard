@@ -4,6 +4,7 @@
 #include "flights.h"
 #include "game_leaders.h"
 #include "racing.h"
+#include "recap.h"
 #include "weather.h"
 
 #include <atomic>
