@@ -11,7 +11,7 @@ On the device page, **Panel on**, **Brightness** and **Showing** sit under the b
 
 **Brightness** runs from 1 (dimmest) to 255 (brightest). A new panel starts at 255, full brightness. The device page shows it as a percent, so 255 reads 100% and 128 reads 50%. The panel keeps your setting through restarts.
 
-A WizMote remote's brightness buttons move the same setting, a tenth of full at a time, and **NIGHT** dims the panel right down to a night level, about 8% of full. See [WizMote remote](/using/remote/).
+A WiZmote remote's brightness buttons move the same setting, a tenth of full at a time, and **NIGHT** dims the panel right down to a night level, about 8% of full. See [WiZmote remote](/using/remote/).
 
 ## Night schedule
 
@@ -27,7 +27,7 @@ While night mode is on, the device page says so under the board, like **Night mo
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
-- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WizMote](/using/remote/)
+- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WiZmote](/using/remote/)
 - picking a team or a mode, or changing your favorites, in the app or on the device page
 - **Panel on** on the device page
 - **Turn on for tonight** next to **Night mode until** on the device page
@@ -49,7 +49,7 @@ A running [effect](/using/effects/) dims with the night brightness like the boar
 You can also turn it off and on with:
 
 - a quick press of the boot button on the controller
-- **ON** and **OFF** on a WizMote
+- **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
 A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had. During the night schedule's hours the panel comes back at its night setting instead: at the night brightness, or with **Screen at night** off, still dark until the hours end or a game of yours goes live.

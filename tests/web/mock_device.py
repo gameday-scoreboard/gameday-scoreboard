@@ -44,7 +44,11 @@ gone does: "events" for the event stream (an open one ends within half a
 second), "down" for every route but the test hooks. "wifi" replaces the saved
 network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
-the panel starts paired. "settings" is firmware without the backup: /gameday/settings
+the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
+button: it pairs that remote while WizMote Auto-Discovery is on and does
+nothing otherwise; {"timeout": true} is the panel's pairing window running
+out (pages/wizmote.yaml). Both send the switch and the status as the panel
+does, the switch first. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -402,9 +406,16 @@ def entity_post(path, q):
             STATE["fxlist"] = 0
     elif domain == "text":
         e["state"] = e["value"] = q.get("value", "")[:e["max_length"]]
+    elif domain == "button" and e["name"] == "Clear WizMote Pairing":
+        WIZMOTE["mac"] = ""
+        wizmote_status()
+        return True
     else:
         return True
     PUSHED.append(copy.deepcopy(e))
+    # on_turn_on and on_turn_off update WizMote Status after the switch's own state.
+    if e["name"] == "WizMote Auto-Discovery":
+        wizmote_status()
     # fx_changed_(): Home Assistant's Effect playlist select follows a start or stop.
     if domain in ("select", "number"):
         state_doc()
@@ -1325,6 +1336,29 @@ def entity(name):
     return next(e for e in ENTITIES if e["name"] == name)
 
 
+# The paired WiZmote's address, "" with none (pages/wizmote.yaml wizmote_mac_address).
+WIZMOTE = {"mac": "7C:DF:A1:00:00:01"}
+
+
+def wizmote_status():
+    """pages/wizmote.yaml wizmote_status, sent on the open streams: listening,
+    no remote, or the paired one."""
+    wiz = entity("WizMote Status")
+    if entity("WizMote Auto-Discovery")["value"]:
+        text = "Listening: press any button on your WiZmote"
+    else:
+        text = "Paired: " + WIZMOTE["mac"] if WIZMOTE["mac"] else "No remote paired"
+    wiz["state"] = wiz["value"] = text
+    PUSHED.append(copy.deepcopy(wiz))
+
+
+def wizmote_listen_off():
+    sw = entity("WizMote Auto-Discovery")
+    sw["state"], sw["value"] = "OFF", False
+    PUSHED.append(copy.deepcopy(sw))
+    wizmote_status()
+
+
 def celeb_now_block():
     """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
     a celebration now, "" when it will. Off, a dark screen (the light off or
@@ -2053,11 +2087,23 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["scanned"] = False
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
+            WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
+                WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
             PUSHED.clear()
             return self._json(200, {"ok": True})
+        if u.path == "/_wizmote":
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            listening = entity("WizMote Auto-Discovery")["value"]
+            if body.get("press") and listening:
+                WIZMOTE["mac"] = body["press"]
+                wizmote_listen_off()
+            elif body.get("timeout") and listening:
+                wizmote_listen_off()
+            return self._json(200, {"ok": True, "paired": WIZMOTE["mac"]})
         if u.path == "/_push":
             # The panel's next board update, which publishes Game Status
             # (gameday-common.yaml on_update) whether or not its text changed.
