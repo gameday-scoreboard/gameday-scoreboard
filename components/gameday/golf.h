@@ -147,12 +147,21 @@ inline bool golf_fresh(const GolfBoard &b, int64_t now) {
 
 // A good read at now replaces the board kept, except that a final stays up
 // until it is stale or the next event has scores: ESPN drops a final for the
-// next event, listed with no field or no scores, a day or two later.
+// next event, listed with no field or no scores, a day or two later. The
+// next event's course, read with it, goes on the kept final too, so the
+// next read carries it over rather than reading the leaderboard again
+// every few hours until the first tee. Nothing draws a final's course.
 inline void golf_take(GolfBoard &kept, GolfBoard &&read, int64_t now) {
-  if (!golf_scored(read) && kept.state == GolfState::POST && golf_scored(kept))
+  if (!golf_scored(read) && kept.state == GolfState::POST && golf_scored(kept)) {
     kept.next_epoch = read.start_epoch;
-  else
+    if (read.course_event != 0) {
+      kept.course_event = read.course_event;
+      kept.course_id = read.course_id;
+      kept.courses = read.courses;
+    }
+  } else {
     kept = std::move(read);
+  }
   kept.read_epoch = now;
 }
 

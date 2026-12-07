@@ -6695,8 +6695,23 @@ static void test_golf_weeks() {
   CHECK(!golf_fresh(next, tue));
   GolfBoard kept;
   golf_take(kept, std::move(f), tue - 86400);
+  const uint32_t final_event = kept.event_id;
   golf_take(kept, GolfBoard(next), tue);
   CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.course_event, 0u);  // no course read for the next event: nothing carried
+  // The next event's course, read with it (Albany GC, from its recorded
+  // leaderboard), rides on the kept final, so the next read carries it over
+  // instead of reading the leaderboard again.
+  GolfBoard next_course(next);
+  next_course.course_event = next.event_id;
+  next_course.course_id = 10697;
+  next_course.courses = 1;
+  golf_take(kept, std::move(next_course), tue);
+  CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.event_id, final_event);
+  CHECK(next.event_id != 0 && kept.course_event == next.event_id);
+  CHECK_EQ(kept.course_id, 10697u);
+  CHECK_EQ((int) kept.courses, 1);
   CHECK(golf_fresh(kept, tue));
   CHECK_EQ(kept.next_epoch, next.start_epoch);
   CHECK_EQ(golf_read_ms(kept), kGolfIdleReadMs);
