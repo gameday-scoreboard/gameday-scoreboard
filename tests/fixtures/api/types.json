@@ -457,7 +457,7 @@
     "release": "int",
     "rotate": "int",
     "schema": "int",
-    "scroll": "int",
+    "speed": "int",
     "sport": "string",
     "today": "bool",
     "top25": "bool",

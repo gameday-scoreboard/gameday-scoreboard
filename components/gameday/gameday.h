@@ -54,6 +54,7 @@
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
+#include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
@@ -2209,6 +2210,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool update_important_{false};  // the release waiting is marked important
   void update_nudge_tick_();
   void settle_update_mark_();
+  void move_scroll_scale_();
   void update_state_changed_();
   // The list the message card reads: the panel's own address.
   const std::string &msg_src_() const {

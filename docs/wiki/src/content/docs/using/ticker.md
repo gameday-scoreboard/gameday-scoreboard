@@ -81,4 +81,16 @@ The two lines read "Running warm" and "Power dipped". The panel no longer dims i
 
 ## Ticker speed
 
-**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 10 (fastest). A new panel starts at 5. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+
+| Ticker speed | About how many letters a second |
+| --- | --- |
+| 1 | 1 |
+| 5 | 2 |
+| 10 | 4 |
+| 15 | 9 |
+| 20 | 22 |
+
+A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+
+Ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.
