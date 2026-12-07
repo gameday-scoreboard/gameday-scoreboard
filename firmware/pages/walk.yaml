@@ -15,15 +15,15 @@ script:
   - id: gd_walk_show
     then:
       - lambda: |-
-          auto &gd = id(gameday_ctl);
+          auto *gd = id(gameday_ctl);
           lv_obj_t *box = id(gd_walk_box);
           // The row's logos, made the first time it shows. Not drawn, they
           // let go of their logos, so none points at one the cache drops.
           static lv_obj_t *imgs[16] = {};
-          const ::espn::WalkView view = gd.walk_view();
+          const ::espn::WalkView view = gd->walk_view();
           // Not over the QC screen, which a technician is reading.
-          const bool show = gd.walk_shown() && !id(qc_active);
-          const bool teams = show && view == ::espn::WalkView::TEAMS && gd.walk_team_count() > 0;
+          const bool show = gd->walk_shown() && !id(qc_active);
+          const bool teams = show && view == ::espn::WalkView::TEAMS && gd->walk_team_count() > 0;
           if (!teams)
             for (lv_obj_t *img : imgs)
               if (img != nullptr) {
@@ -54,7 +54,7 @@ script:
           lv_obj_set_style_text_font(body, id(spleen_8)->get_lv_font(), 0);
           if (bright) {
             // The level and a bar, as the phone's slider says it.
-            const int pct = gd.walk_bright_pct();
+            const int pct = gd->walk_bright_pct();
             static char num[8];
             snprintf(num, sizeof(num), "%d%%", pct);
             lv_obj_set_style_text_color(body, lv_color_hex(0xFFFFFF), 0);
@@ -68,7 +68,7 @@ script:
             lv_label_set_text(id(gd_walk_line), wide ? "slide on your phone" : "slide");
           } else if (teams) {
             lv_label_set_text(body, "");
-            const int n = gd.walk_team_count();
+            const int n = gd->walk_team_count();
             // The area under the rule, less two rows for the underline.
             const int32_t top = 12, H = 40;
             const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - 3);
@@ -77,7 +77,7 @@ script:
             const int32_t y0 = top + (H - 3 - grid_h) / 2;
             bool added = false;
             int newest = -1;
-            const char *name = gd.walk_changed(added, newest);
+            const char *name = gd->walk_changed(added, newest);
             for (int k = 0; k < 16; k++) {
               if (imgs[k] == nullptr) {
                 imgs[k] = lv_image_create(box);
@@ -96,7 +96,7 @@ script:
               const int32_t row_w = in_row * g.size + (in_row - 1) * ::espn::kWalkLogoGap;
               const int32_t x = (W - row_w) / 2 + col * (g.size + ::espn::kWalkLogoGap);
               const int32_t y = y0 + row * (g.size + ::espn::kWalkLogoGap);
-              image::Image *logo = gd.walk_logo(i);
+              image::Image *logo = gd->walk_logo(i);
               lv_image_set_src(img, logo != nullptr ? logo : id(gd_logo_blank));
               lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
               lv_obj_set_pos(img, x, y);
