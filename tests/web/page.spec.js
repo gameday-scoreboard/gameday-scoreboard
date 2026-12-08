@@ -2655,8 +2655,10 @@ test("an important release says so in the Firmware box", async ({ page, request 
   await page.reload();
   await expect(page.locator("#fwText")).toHaveText("Update available: v2026.10.3");
   await expect(page.locator("#fw")).not.toHaveClass(/important/);
+  // The panel's next board update is the cue to read it, not the page's 15 s poll.
   await reset(request, { update_important: true });
-  await expect(page.locator("#fwText")).toHaveText("Important update: v2026.10.3", { timeout: 15000 });
+  await push(request);
+  await expect(page.locator("#fwText")).toHaveText("Important update: v2026.10.3");
 });
 
 test("Diagnostics says when the ticker last said an update is ready", async ({ page, request }) => {
