@@ -181,6 +181,8 @@ When the panel loses its Wi-Fi for more than about 10 seconds, it covers the sco
 1. Open the Game Day app. About 30 seconds into the outage the panel turns Bluetooth back on, so the app can find it.
 2. Give it the new network or password, the same way as the first time.
 
+Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the button on the panel past 10 seconds and let go when the screen says **Release to reset Wi-Fi**. The panel goes back to **SETUP**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
+
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage. It never does that while you're connected to it from the app.

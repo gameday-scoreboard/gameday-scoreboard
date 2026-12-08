@@ -54,6 +54,7 @@
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
+#include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
@@ -716,7 +717,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     return this->preview_on() ? this->preview_now_.frame(this->preview_info_, this->preview_frame_) : nullptr;
   }
   // The controller the build is for (gameday-common.yaml, ${variant}):
-  // waveshare, moonhub75 or scoreboard75. The state's "board".
+  // waveshare or moonhub75. The state's "board".
   void set_board(const char *board) { this->board_ = board; }
 
   void setup() override;
@@ -1407,13 +1408,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct PrefsGolfPage {
     uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
     uint8_t pinned;  // 1: Golf picked under Showing
-    uint8_t spare[6];
+    uint8_t moments_off;  // 1: the moments don't cut in. 0 (a spare byte before) is on
+    uint8_t spare[5];
   } __attribute__((packed));
   static_assert(sizeof(PrefsGolfPage) == 8,
                 "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject golf_page_pref_;
   void load_golf_page_();
   void set_golf_scenes_(uint8_t scenes);
+  void set_golf_moments_(bool on);
+  void golf_find_moments_(uint8_t slot, ::espn::GolfBoard &read);
   struct GolfPage {
     ::espn::GolfPageState ps;
     PrefsGolfPage prefs{};
@@ -1422,6 +1426,22 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
+    // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
+    // the first time the map shows and kept. Only the main loop's page
+    // drawing touches it.
+    uint16_t *map_bg{nullptr};
+    // The hole cam's hole and green, 128x56 RGB565 each (28 KB of PSRAM
+    // together), made the first time the hole cam is picked and kept. Main
+    // loop only.
+    uint16_t *cam_hole_bg{nullptr};
+    uint16_t *cam_green_bg{nullptr};
+    // The golf moments (golf_moments.h): what each tour's last read looked
+    // like, made on the first read with Moments on (3.2 KB each, PSRAM). Here
+    // rather than on the component so they add no static RAM. Only the main
+    // loop's apply_golf_job_ touches them.
+    ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
+    uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
+    uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames
@@ -1842,6 +1862,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t golf_slot{0};
     std::array<uint32_t, FAV_MAX> golf_favs{};
     uint8_t golf_fav_n{0};
+    bool golf_keep_field{false};  // the golf moments are on: keep every golfer (GolfBoard::all)
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
@@ -2062,6 +2083,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // is the panel's own restart: no lighting a dark panel, no ending effects
   // between games.
   void restart_board_(bool keep_cards = true, bool owner_pick = true);
+  // Live games starting over: favorite #1's card the panel already read goes
+  // up while the scan runs (live_scan.h, kept_card_now). True when it did.
+  bool show_kept_card_();
+  // Leaving Live games: the favorite #1 card it showed goes to that
+  // favorite, so Favorite teams has it up at once instead of reading it again.
+  void keep_fallback_card_();
   // A settings change: the board's reads go first, and the job in flight
   // stops if the change makes it useless (settings_change.h).
   void board_changed_(bool board_cleared);
@@ -2199,6 +2226,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool update_important_{false};  // the release waiting is marked important
   void update_nudge_tick_();
   void settle_update_mark_();
+  void move_scroll_scale_();
   void update_state_changed_();
   // The list the message card reads: the panel's own address.
   const std::string &msg_src_() const {
@@ -2388,6 +2416,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A live mode with nothing live: the board shows favorite #1's card and
   // keeps scanning. The mode the owner picked does not change.
   bool live_fallback_{false};
+  // That card went up from the panel's last read before a scan had answered
+  // (show_kept_card_). Main loop only.
+  bool live_kept_{false};
   // Favorites take over: on, with favorites to look for, in a live mode.
   // A sport playlist has it on for its own teams, whatever the switch says.
   bool take_over_() const {

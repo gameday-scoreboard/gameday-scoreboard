@@ -112,6 +112,7 @@ struct Settings {
   std::string f1driver;
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
+  bool golfmoments{true};
   int msgevery{kMsgEveryDefault};
   int pregame{kPregameDefault};
   NightPrefs night{night_defaults()};
@@ -240,6 +241,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
     s.f1scenes = f1_scenes_from(o["f1scenes"].as<const char *>());
+  if (o["golfmoments"].is<bool>())
+    s.golfmoments = o["golfmoments"].as<bool>();
   if (o["golfscenes"].is<const char *>())
     s.golfscenes = golf_scenes_from(o["golfscenes"].as<const char *>());
   if (o["f1moments"].is<bool>())
@@ -556,6 +559,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
+    case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::NIGHT: s.night.on = op.on ? 1 : 0; break;
     case SetKind::NIGHT_START: s.night.start = (uint16_t) op.value; break;
     case SetKind::NIGHT_END: s.night.end = (uint16_t) op.value; break;
@@ -731,9 +735,10 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   {
-    char scenes[24];
+    char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
     doc["golfscenes"] = scenes;
+    doc["golfmoments"] = s.golfmoments;
   }
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
@@ -990,7 +995,10 @@ void test_parse_set() {
   SCHECK(parse_set("golfscenes", "golfer", op, kFavMax) && op.mask == 0x02, "golfscenes your golfer alone");
   SCHECK(!parse_set("golfscenes", "", op, kFavMax), "golfscenes needs at least one scene");
   SCHECK(!parse_set("golfscenes", "board,board", op, kFavMax), "golfscenes refuses a repeat");
-  SCHECK(!parse_set("golfscenes", "board,course", op, kFavMax), "golfscenes refuses an unknown scene");
+  SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
+  SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
+  SCHECK(parse_set("golfscenes", "holecam", op, kFavMax) && op.mask == 0x08, "golfscenes the hole cam alone");
+  SCHECK(parse_set("golfmoments", "0", op, kFavMax) && op.kind == SetKind::GOLF_MOMENTS && !op.on, "golfmoments 0");
 
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {

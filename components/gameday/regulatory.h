@@ -20,7 +20,7 @@ namespace espn {
 // The first page, one entry per line or group of lines. '~' is a space the
 // wrap never breaks at, so "FCC ID:" stays on one line.
 constexpr const char *kRegIdentity[] = {"Game Day Scoreboard", "Model GDS-1", "Contains FCC~ID:",
-                                        "2AC7Z-ESPS3WROOM1"};
+                                        "2AC7Z-ESPS3WROOM2"};
 // 15.19(a)(3), word for word
 constexpr const char *kRegPart15 =
     "This device complies with Part 15 of the FCC Rules. Operation is subject to the following two conditions: "

@@ -207,13 +207,17 @@ static void test_scene_words() {
   CHECK_EQ(golf_scenes_from(""), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from("board,board"), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from("board,"), (uint8_t) 0);
-  CHECK_EQ(golf_scenes_from("holecam"), (uint8_t) 0);
+  CHECK_EQ(golf_scenes_from("holecam"), (uint8_t) 8);
+  CHECK_EQ(golf_scenes_from("map"), (uint8_t) 0);
   CHECK_EQ(golf_scenes_from(nullptr), (uint8_t) 0);
   char t[32];
   golf_scenes_text(3, t, sizeof(t));
   CHECK(strcmp(t, "board,golfer") == 0);
   golf_scenes_text(2, t, sizeof(t));
   CHECK(strcmp(t, "golfer") == 0);
+  CHECK_EQ(golf_scenes_from("course,board"), (uint8_t) 5);
+  golf_scenes_text(7, t, sizeof(t));
+  CHECK(strcmp(t, "board,golfer,course") == 0);
   CHECK(strcmp(golf_scene_key(GolfScene::BOARD), "board") == 0);
   CHECK(strcmp(golf_scene_key(GolfScene::COUNT), "") == 0);
 }
@@ -526,7 +530,7 @@ static void test_golfer() {
   CHECK(!doc.empty());
   JsonDocument d;
   CHECK(!deserializeJson(d, doc, DeserializationOption::NestingLimit(20)));
-  ::golf::GolfCompetitor penge{};
+  ::espn::golf::GolfCompetitor penge{};
   bool found = false;
   JsonArrayConst field = d["events"][0]["competitions"][0]["competitors"].as<JsonArrayConst>();
   for (JsonObjectConst comp : field) {
@@ -955,6 +959,563 @@ static void test_read_extras() {
   }
 }
 
+// ---- The course map ----------------------------------------------------------
+
+// A hole's par as ESPN scores it (golf_scores.h hole_par's 2-bit code)
+static void set_par(::espn::golf::GolfCompetitor &g, int round, int hole, int par) {
+  const int bit = ((round - 1) * ::golf::kHoles + (hole - 1)) * 2;
+  g.hole_pars[bit >> 3] |= (uint8_t) ((par - 2) << (bit & 7));
+}
+
+// Round 4 holes `first` to `first + n - 1`, wrapping past the 18th, 4
+// strokes each
+static void play(GolfRow &r, int first, int n) {
+  r.scores.current_round = 4;
+  r.scores.thru = (uint8_t) n;
+  for (int k = 0; k < n; k++)
+    r.scores.strokes[3][(first - 1 + k) % ::golf::kHoles] = 4;
+}
+
+static void test_course() {
+  GolfBoard b = rsm_board(true, 100);
+  GolfRow *hoj = nullptr, *grey = nullptr, *vali = nullptr, *li = nullptr;
+  for (GolfRow &r : b.rows) {
+    if (r.id == HOJGAARD) hoj = &r;
+    if (r.id == GREYSERMAN) grey = &r;
+    if (r.id == VALIMAKI) vali = &r;
+    if (r.id == LI) li = &r;
+  }
+  CHECK(hoj && grey && vali && li);
+  if (!(hoj && grey && vali && li))
+    return;
+  play(*hoj, 1, 6);    // from the 1st, through 6: on the 7th
+  play(*grey, 10, 11);  // from the 10th, through 11 (10 to 18, 1, 2): on the 3rd
+  play(*vali, 1, 7);   // on the 8th
+  play(*li, 1, 18);    // done for the day: no dot
+  set_par(hoj->scores, 4, 7, 5);
+  set_par(grey->scores, 4, 3, 3);
+  CHECK_EQ(espn::detail::golf_on_hole(hoj->scores), 7);
+  CHECK_EQ(espn::detail::golf_on_hole(grey->scores), 3);
+  CHECK_EQ(espn::detail::golf_on_hole(vali->scores), 8);
+  CHECK_EQ(espn::detail::golf_on_hole(li->scores), 0);
+  ::espn::golf::GolfCompetitor none;
+  CHECK_EQ(espn::detail::golf_on_hole(none), 0);
+  uint8_t pars[::golf::kHoles];
+  espn::detail::golf_course_pars(b, pars);
+  CHECK_EQ(pars[6], 5);
+  CHECK_EQ(pars[2], 3);
+  CHECK_EQ(pars[0], 0);  // a 4 played with no to-par sent: not known
+  CHECK(espn::detail::golf_packed_course(b) == nullptr);  // no course read yet
+
+  // The course by ESPN's id from the leaderboard read (ids from the recorded
+  // leaderboards in test_golf_leaderboard: Augusta 21, Albany 10697)
+  {
+    GolfBoard m;
+    snprintf(m.event, sizeof(m.event), "Hero World Challenge");
+    m.event_id = 401580344;
+    m.course_event = m.event_id;
+    m.course_id = 21;
+    m.courses = 1;
+    const ::golf::PackedCourse *aug = espn::detail::golf_packed_course(m);
+    CHECK(aug != nullptr && strcmp(aug->key, "augusta") == 0);  // the id picks it, whatever the name
+    const uint32_t key_real = espn::detail::golf_map_key(m, 128);
+    m.courses = 2;  // a two-course week
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.courses = 1;
+    m.course_event = 401580343;  // read for last week's event
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.course_event = 0;  // the read hasn't worked yet
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    const uint32_t key_made_up = espn::detail::golf_map_key(m, 128);
+    CHECK(key_real != key_made_up);  // the map is painted again when the course lands
+    m.course_event = m.event_id;
+    m.course_id = 10697;  // Albany: no packed map
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    CHECK_EQ(espn::detail::golf_map_key(m, 128), key_made_up);  // no repaint for a course with no map
+    m.course_id = 0;
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);
+    m.event_id = 0;
+    m.course_event = 0;
+    m.course_id = 21;
+    CHECK(espn::detail::golf_packed_course(m) == nullptr);  // no event id: nothing was read for it
+  }
+
+  // The course map alone, made-up tiles: three holes painted a frame, the
+  // golfers' dots once all 18 are there
+  static uint16_t bg[128 * 64];
+  for (int w : {128, 64}) {
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+    in.map_bg = bg;
+    CHECK(golf_draw(c, in, ps) == GolfScene::COURSE);
+    CHECK_EQ(ps.map_painted, 3);
+    CHECK_EQ(p.count_in(::golf::kMapGold, 0, 8, w - 1, 63), 0);  // no dots until the map is whole
+    for (int f = 1; f < 6; f++) {
+      in.now_ms = 1000 + 100 * f;
+      golf_draw(c, in, ps);
+    }
+    CHECK_EQ(ps.map_painted, ::golf::kMapHoles + 1);
+    CHECK_EQ(p.count_in(::golf::kMapGold, 0, 8, w - 1, 63), 4);  // the leader's 2x2, on the 7th
+    const ::golf::TileLayout l = ::golf::tile_layout(w, 64);
+    const ::golf::MapPx t7 = ::golf::tile_origin(l, 6);
+    CHECK_EQ(p.count_in(::golf::kMapGold, t7.x, t7.y, t7.x + l.tile_w - 1, t7.y + l.tile_h - 1), 4);
+    const ::golf::MapPx t8 = ::golf::tile_origin(l, 7);  // the followed golfer, in their colour
+    CHECK(p.count_in(kGolferColours[0], t8.x, t8.y, t8.x + l.tile_w - 1, t8.y + l.tile_h - 1) +
+              p.count_in(::golf::kMapBlinkOff, t8.x, t8.y, t8.x + l.tile_w - 1, t8.y + l.tile_h - 1) >=
+          4);
+    CHECK(p.lit(0, 0, w - 1, 7) > 0);  // the header
+    save(p, w == 128 ? "course_tiles_128" : "course_tiles_64");
+  }
+
+  // Nobody out on a hole: the board instead
+  GolfBoard done = rsm_board(true, 100);
+  GolfPageState ps0;
+  GolfPageIn in0 = page_in(done, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+  in0.map_bg = bg;
+  Pic p0(128, 64);
+  GolfCanvas c0 = p0.canvas();
+  CHECK(golf_draw(c0, in0, ps0) == GolfScene::BOARD);
+
+  // A major on a mapped course: Augusta from OpenStreetMap at once, the top
+  // five beside it. The course is ESPN's id from the leaderboard read.
+  snprintf(b.event, sizeof(b.event), "Masters Tournament");
+  b.event_id = 401580344;
+  b.course_event = b.event_id;
+  b.course_id = 21;
+  b.courses = 1;
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageState ps;
+  GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+  in.map_bg = bg;
+  CHECK(golf_draw(c, in, ps) == GolfScene::COURSE);
+  CHECK_EQ(ps.map_painted, ::golf::kMapHoles + 1);
+  CHECK(p.count(::golf::kMapGreen2) > 0);
+  const ::golf::MapBox box = ::golf::course_box(128, 64, ::golf::kCourses[1].aspect_milli);
+  CHECK(p.lit(box.x + box.w + 1, 9, 127, 63) > 0);
+  save(p, "course_real_128");
+}
+
+// ---- The hole cam ------------------------------------------------------------
+
+static void test_holecam() {
+  GolfBoard b = rsm_board(true, 100);
+  GolfRow *hoj = nullptr, *grey = nullptr;
+  for (GolfRow &r : b.rows) {
+    if (r.id == HOJGAARD) hoj = &r;
+    if (r.id == GREYSERMAN) grey = &r;
+  }
+  CHECK(hoj && grey);
+  if (!(hoj && grey))
+    return;
+  play(*hoj, 1, 6);  // last finished the 6th
+  hoj->scores.strokes[3][5] = 3;
+  set_par(hoj->scores, 4, 6, 4);  // a birdie 3 on a par 4
+  play(*grey, 10, 11);
+  CHECK_EQ(espn::detail::golf_last_hole(hoj->scores), 6);
+  CHECK_EQ(espn::detail::golf_last_hole(grey->scores), 2);  // from the 10th: 10 to 18, 1, 2
+  ::espn::golf::GolfCompetitor all18;
+  all18.current_round = 1;
+  for (int h = 0; h < 18; h++)
+    all18.strokes[0][h] = 4;
+  CHECK_EQ(espn::detail::golf_last_hole(all18), 18);
+  CHECK_EQ(espn::detail::golf_last_hole(::espn::golf::GolfCompetitor{}), 0);
+  CHECK(strcmp(espn::detail::golf_result_word(3, 4), "BIRDIE") == 0);
+  CHECK(strcmp(espn::detail::golf_result_word(1, 3), "HOLE IN ONE") == 0);
+  CHECK(strcmp(espn::detail::golf_result_word(6, 4), "DOUBLE BOGEY") == 0);
+
+  // The followed golfer (Valimaki) has no holes, so the cam takes the leader
+  GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::HOLECAM);
+  static uint16_t hole_bg[128 * 56], green_bg[128 * 56];
+  in.cam_hole_bg = hole_bg;
+  in.cam_green_bg = green_bg;
+  CHECK(espn::detail::golf_cam_subject(in) == hoj);
+  // The LPGA sends no holes: no hole cam there
+  GolfBoard lpga = b;
+  lpga.league = League::LPGA;
+  GolfPageIn inl = in;
+  inl.board = &lpga;
+  CHECK(espn::detail::golf_cam_subject(inl) == nullptr);
+
+  for (int w : {128, 64}) {
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.now_ms = 1000;
+    CHECK(golf_draw(c, in, ps) == GolfScene::HOLECAM);
+    CHECK(!ps.cam_painted);
+    CHECK(p.lit(0, 0, w - 1, 7) > 0);  // the header shows while the hole paints
+    int frames = 1;
+    while (!ps.cam_painted && frames < 40) {
+      in.now_ms += 100;
+      golf_draw(c, in, ps);
+      frames++;
+    }
+    CHECK(ps.cam_painted);
+    CHECK(frames <= 16);  // 8 rows a frame: 56 of hole, 56 of green, then the outlines
+    CHECK_EQ(ps.cam.strokes, 3);
+    CHECK_EQ(ps.cam.hole.par, 4);
+    CHECK(ps.cam.tl.duration > 3.0f);
+    const uint32_t t0 = in.now_ms;
+    in.now_ms = t0 + 1500;
+    golf_draw(c, in, ps);
+    CHECK(p.lit(0, 8, w - 1, 55) > 200);  // the hole is drawn
+    save(p, w == 128 ? "holecam_play_128" : "holecam_play_64");
+    in.now_ms = t0 + (uint32_t) (ps.cam.tl.duration * 1000.0f) + 200;
+    CHECK(golf_draw(c, in, ps) == GolfScene::HOLECAM);
+    CHECK(p.count_in(kGolfRed, 0, 50, w - 1, 63) > 0);  // BIRDIE, in red
+    save(p, w == 128 ? "holecam_result_128" : "holecam_result_64");
+    // The turn ends after the result has held
+    in.now_ms = ps.since_ms + (uint32_t) (espn::detail::golf_cam_turn(ps) * 1000.0f) + 100;
+    golf_draw(c, in, ps);
+    CHECK(ps.since_ms == in.now_ms);  // alone: a new turn, the same hole again
+    in.now_ms += 100;
+    golf_draw(c, in, ps);
+    CHECK(ps.cam_t0 == ps.since_ms);
+  }
+
+  // The event's course read lands mid-turn and names Augusta National (ESPN
+  // course 21): the same golfer and hole are planned again on the real 6th,
+  // a par 3 at Augusta, so the 3 is a par there, not a birdie
+  {
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.now_ms = 1000;
+    golf_draw(c, in, ps);
+    const uint32_t made_up = ps.cam_key;
+    CHECK_EQ(ps.cam.hole.par, 4);
+    b.event_id = 401580344;
+    b.course_event = b.event_id;
+    b.course_id = 21;
+    b.courses = 1;
+    in.now_ms += 100;
+    CHECK(golf_draw(c, in, ps) == GolfScene::HOLECAM);
+    CHECK(ps.cam_key != made_up);
+    CHECK_EQ(ps.cam.hole.par, 3);
+    CHECK_EQ(ps.cam.strokes, 3);
+    b.course_id = 0;
+    b.course_event = 0;
+  }
+}
+
+// ---- The moments' films ----------------------------------------------------
+
+static void test_films() {
+  // A hole in one by Koepka on the 3rd (par 3) of the RSM's round 4: the
+  // cue carries the hole and his name, cuts in over the scene for the
+  // film's length and the scene comes back after it.
+  GolfBoard b = rsm_board(true, 2000);
+  ::espn::golf::GolfCompetitor k{};
+  snprintf(k.id.data(), k.id.size(), "%u", (unsigned) KOEPKA);
+  b.all.push_back(k);
+  GolfBoard::Name kn{};
+  snprintf(kn.last, sizeof(kn.last), "Koepka");
+  b.all_names.push_back(kn);
+  ::espn::golf::GolfMoment m;
+  m.kind = ::espn::golf::GolfMomentKind::kHoleInOne;
+  m.golfer = 0;
+  m.round = 4;
+  m.hole = 3;
+  m.strokes = 1;
+  m.par = 3;
+  m.yards = 196;
+  m.total_after = -12;
+  m.place_after = 2;
+  GolfFilmCue q;
+  CHECK(golf_film_cue(m, b, 5000, q));
+  CHECK(q.film == ::golf::Film::kHoleInOne);
+  CHECK(q.id == KOEPKA);
+  CHECK(strcmp(q.name, "Koepka") == 0);
+  CHECK(q.hole == 3 && q.strokes == 1 && q.yards == 196);
+
+  const std::vector<GolfExtra> extra = rsm_extra();
+  Pic p(128, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageState ps;
+  GolfPageIn in = page_in(b, &extra, 5000);
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  {
+    // Only the tour on screen plays its films. The PGA board up: an LPGA
+    // read's moment isn't queued; the PGA's own is.
+    const int pga = golf_slot(League::PGA), lpga = golf_slot(League::LPGA);
+    CHECK(q.league == League::PGA);  // from the board that found it
+    GolfPagePick pick;
+    pick.show = GolfPageShow::BOARD;
+    pick.slot = pga;
+    CHECK(!golf_film_for_shown(lpga, pick));
+    CHECK(golf_film_for_shown(pga, pick));
+    // No board up yet (the boards let go, a read failing): the read that
+    // brings the board back keeps its moments.
+    pick.show = GolfPageShow::LOADING;
+    pick.slot = -1;
+    CHECK(golf_film_for_shown(pga, pick));
+    pick.show = GolfPageShow::RETRYING;
+    CHECK(golf_film_for_shown(lpga, pick));
+    // Queued while nothing was up, then the PGA board came up: the LPGA
+    // film is dropped when it would start, the PGA's plays.
+    GolfPageState other;
+    GolfFilmCue l = q;
+    l.league = League::LPGA;
+    golf_film_push(other, l);
+    CHECK(!espn::detail::golf_film_direct(other, in));
+    CHECK_EQ((int) other.nfilm, 0);
+    golf_film_push(other, q);
+    CHECK(espn::detail::golf_film_direct(other, in));
+    CHECK(other.film.film == ::golf::Film::kHoleInOne);
+  }
+  golf_film_push(ps, q);
+  in.now_ms = 5100;
+  golf_draw(c, in, ps);
+  CHECK(ps.film.film == ::golf::Film::kHoleInOne);
+  in.now_ms = 5100 + 500;
+  golf_draw(c, in, ps);
+  save(p, "film-ace-128-tee");
+  CHECK(p.count(0xFFB000) > 0);  // the gold header, "3 PAR 3 196Y"
+  {
+    char head[24];
+    GolfFilmCue h = q;
+    h.hole = 3;
+    h.par = 3;
+    h.yards = 196;
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, true);
+    CHECK(strcmp(head, "3 PAR 3 196Y") == 0);
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, false);
+    CHECK(strcmp(head, "3 P3 196") == 0);
+    h.yards = 0;  // a course read without yardage
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, true);
+    CHECK(strcmp(head, "HOLE 3 PAR 3") == 0);
+    ::espn::detail::golf_film_hole_head(head, sizeof(head), h, false);
+    CHECK(strcmp(head, "3 P3") == 0);
+  }
+  in.now_ms = 5100 + 8000;
+  golf_draw(c, in, ps);
+  save(p, "film-ace-128-party");
+  in.now_ms = 5100 + (uint32_t) (q.dur * 1000.0f) + 100;
+  CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+  CHECK(ps.film.film == ::golf::Film::kCount);
+
+  // Moments off: a queued film never plays
+  GolfPageState ps2;
+  in.now_ms = 20000;
+  golf_draw(c, in, ps2);
+  golf_film_push(ps2, q);
+  in.moments = false;
+  in.now_ms = 20100;
+  golf_draw(c, in, ps2);
+  CHECK(ps2.film.film == ::golf::Film::kCount && ps2.nfilm == 0);
+  in.moments = true;
+
+  // A stale film is dropped: found more than 3 minutes before it could play
+  GolfPageState ps3;
+  in.now_ms = 300000;
+  golf_draw(c, in, ps3);
+  golf_film_push(ps3, q);  // found at 5 s
+  in.now_ms = 300100;
+  golf_draw(c, in, ps3);
+  CHECK(ps3.film.film == ::golf::Film::kCount);
+
+  // A full queue: the RSM replay's 15th found three eagles and then a new
+  // leader in one read. The lead change takes the last eagle's place and
+  // goes to the back; a back nine after it is dropped.
+  {
+    GolfPageState pq;
+    GolfFilmCue e = q;
+    e.film = ::golf::Film::kEagle;
+    const char *who[] = {"KOIVUN", "KOEPKA", "HISATSUNE"};
+    for (const char *n : who) {
+      snprintf(e.name, sizeof(e.name), "%s", n);
+      golf_film_push(pq, e);
+    }
+    GolfFilmCue lead = q;
+    lead.film = ::golf::Film::kNewLeader;
+    snprintf(lead.name, sizeof(lead.name), "LI");
+    golf_film_push(pq, lead);
+    CHECK(pq.nfilm == 3);
+    CHECK(pq.film_q[0].film == ::golf::Film::kEagle && strcmp(pq.film_q[0].name, "KOIVUN") == 0);
+    CHECK(pq.film_q[1].film == ::golf::Film::kEagle && strcmp(pq.film_q[1].name, "KOEPKA") == 0);
+    CHECK(pq.film_q[2].film == ::golf::Film::kNewLeader && strcmp(pq.film_q[2].name, "LI") == 0);
+    GolfFilmCue nine = q;
+    nine.film = ::golf::Film::kBackNine;
+    golf_film_push(pq, nine);
+    CHECK(pq.nfilm == 3 && pq.film_q[2].film == ::golf::Film::kNewLeader);
+    // An ace still gets in past a queue of lead changes
+    GolfPageState pl;
+    for (int i = 0; i < 3; i++)
+      golf_film_push(pl, lead);
+    golf_film_push(pl, q);
+    CHECK(pl.film_q[2].film == ::golf::Film::kHoleInOne && pl.film_q[0].film == ::golf::Film::kNewLeader);
+  }
+
+  // The playoff winner: the RSM's final reads "Final", not "Playoff", so the
+  // winner comes from the playoff the moments already saw.
+  {
+    GolfBoard fb;
+    fb.state = GolfState::POST;
+    fb.playoff = false;
+    CHECK(golf_playoff_winner(fb, true) == nullptr);  // no field kept
+    ::espn::golf::GolfCompetitor penge, li;
+    snprintf(penge.id.data(), penge.id.size(), "4858859");
+    snprintf(li.id.data(), li.id.size(), "9221");
+    fb.all.push_back(penge);
+    fb.all.push_back(li);
+    CHECK(golf_playoff_winner(fb, false) == nullptr);  // no playoff, no winner moment
+    CHECK(golf_playoff_winner(fb, true) != nullptr && strcmp(golf_playoff_winner(fb, true), "4858859") == 0);
+    fb.state = GolfState::IN;
+    fb.playoff = true;
+    CHECK(golf_playoff_winner(fb, true) == nullptr);  // still playing
+    // Through the moments: the playoff read, then the final
+    ::espn::golf::GolfMomentState st;
+    st.primed = true;
+    ::espn::golf::GolfRead r;
+    r.field = fb.all.data();
+    r.count = (uint16_t) fb.all.size();
+    r.round = 4;
+    r.playoff = true;
+    ::espn::golf::GolfMoments found;
+    ::espn::golf::detect_golf_moments(r, st, found);
+    CHECK(st.playoff_done);
+    fb.state = GolfState::POST;
+    fb.playoff = false;
+    r.playoff = false;
+    r.winner_id = golf_playoff_winner(fb, st.playoff_done);
+    ::espn::golf::GolfMoments won;
+    ::espn::golf::detect_golf_moments(r, st, won);
+    bool winner = false;
+    for (uint8_t i = 0; i < won.count; i++)
+      winner = winner || won.list[i].kind == ::espn::golf::GolfMomentKind::kPlayoffWinner;
+    CHECK(winner);
+  }
+
+  // The RSM ends and the next read is another event, already in round 3
+  // (the panel was off between): its leader is no new leader, because the
+  // memory starts over on the new event id and only learns the field.
+  {
+    auto golfer = [](const char *id, int rounds_done, int8_t to_par, int thru) {
+      ::espn::golf::GolfCompetitor g;
+      snprintf(g.id.data(), g.id.size(), "%s", id);
+      for (int r = 0; r < rounds_done; r++) {
+        g.round_to_par[r] = to_par;
+        for (int h = 0; h < 18; h++)
+          g.strokes[r][h] = 4;
+      }
+      g.round_to_par[rounds_done] = 0;
+      for (int h = 0; h < thru; h++)
+        g.strokes[rounds_done][h] = 4;
+      g.current_round = (uint8_t) (rounds_done + 1);
+      g.thru = (uint8_t) thru;
+      return g;
+    };
+    std::vector<::espn::golf::GolfCompetitor> rsm = {golfer("4848", 3, -4, 18), golfer("9221", 3, -3, 18)};
+    std::vector<::espn::golf::GolfCompetitor> next = {golfer("3470", 2, -5, 6), golfer("10140", 2, -2, 6)};
+    ::espn::golf::GolfRead rr;
+    rr.field = rsm.data();
+    rr.count = (uint16_t) rsm.size();
+    rr.round = 4;
+    ::espn::golf::GolfRead nr;
+    nr.field = next.data();
+    nr.count = (uint16_t) next.size();
+    nr.round = 3;
+    auto leaders = [](const ::espn::golf::GolfMoments &m) {
+      int n = 0;
+      for (uint8_t i = 0; i < m.count; i++)
+        n += m.list[i].kind == ::espn::golf::GolfMomentKind::kNewLeader;
+      return n;
+    };
+    ::espn::golf::GolfMoments m;
+    // Without the reset the next event's leader reads as a new leader, so
+    // this test would catch the reset going missing
+    ::espn::golf::GolfMomentState kept;
+    ::espn::golf::detect_golf_moments(rr, kept, m);
+    ::espn::golf::detect_golf_moments(rr, kept, m);
+    ::espn::golf::detect_golf_moments(nr, kept, m);
+    CHECK(leaders(m) > 0);
+    // With it, nothing fires on the first read, and a real change after does
+    ::espn::golf::GolfMomentState st;
+    uint32_t seen = 0, seen_ms = 0;
+    CHECK(golf_moments_event(st, seen, seen_ms, 401703518, 1000));  // the RSM
+    ::espn::golf::detect_golf_moments(rr, st, m);
+    CHECK(!golf_moments_event(st, seen, seen_ms, 401703518, 1000 + 5 * 60 * 1000));  // a live read later
+    ::espn::golf::detect_golf_moments(rr, st, m);
+    CHECK_EQ(m.count, 0);
+    CHECK(st.primed);
+    CHECK(golf_moments_event(st, seen, seen_ms, 401811924, 1000 + 10 * 60 * 1000));  // another event
+    CHECK(!st.primed);
+    ::espn::golf::detect_golf_moments(nr, st, m);
+    CHECK_EQ(m.count, 0);
+    next[1].round_to_par[2] = -7;  // 10140: -4 after two rounds, -7 today, -11 past 3470 at -10
+    for (int h = 6; h < 9; h++)
+      next[1].strokes[2][h] = 4;
+    next[1].thru = 9;
+    // The same lead change read after the page was away all night: the
+    // memory starts over, learns the field and fires nothing
+    {
+      ::espn::golf::GolfMomentState night = st;
+      uint32_t nseen = seen, nms = seen_ms;
+      CHECK(golf_moments_event(night, nseen, nms, 401811924, seen_ms + 9u * 60 * 60 * 1000));
+      ::espn::golf::detect_golf_moments(nr, night, m);
+      CHECK_EQ(m.count, 0);
+      CHECK_EQ(nms, seen_ms + 9u * 60 * 60 * 1000);
+      // An hour on the dot still counts as the same run; past it starts over
+      uint32_t hseen = seen, hms = seen_ms;
+      CHECK(!golf_moments_event(night, hseen, hms, 401811924, seen_ms + 60u * 60 * 1000));
+      CHECK(golf_moments_event(night, hseen, hms, 401811924, hms + 60u * 60 * 1000 + 1));
+      // millis() wraps after 49 days: 5 minutes across the wrap is 5 minutes
+      uint32_t wseen = 401811924, wms = 0xFFFFFFFFu - 60u * 1000;
+      CHECK(!golf_moments_event(night, wseen, wms, 401811924, 4u * 60 * 1000));
+    }
+    // A read 30 minutes on (a break between rounds reads every 30): the
+    // memory carries on and the lead change fires
+    CHECK(!golf_moments_event(st, seen, seen_ms, 401811924, seen_ms + 30u * 60 * 1000));
+    ::espn::golf::detect_golf_moments(nr, st, m);
+    CHECK_EQ(leaders(m), 1);
+  }
+
+  // Every film draws something at both sizes, with its words
+  const ::golf::Film films[] = {::golf::Film::kHoleInOne, ::golf::Film::kNewLeader, ::golf::Film::kPlayoff,
+                                ::golf::Film::kEagle, ::golf::Film::kBackNine, ::golf::Film::kBirdiePutt};
+  const char *names[] = {"ace", "leader", "playoff", "eagle", "nine", "birdie"};
+  for (int w : {128, 64}) {
+    for (size_t f = 0; f < sizeof(films) / sizeof(films[0]); f++) {
+      GolfFilmCue fq = q;
+      fq.film = films[f];
+      fq.dur = ::golf::film_duration(films[f]);
+      fq.at_ms = 1000;
+      fq.ntop = 2;
+      fq.top_id[0] = KOEPKA;
+      snprintf(fq.top[0], sizeof(fq.top[0]), "Koepka");
+      fq.top_id[1] = GREYSERMAN;
+      snprintf(fq.top[1], sizeof(fq.top[1]), "Greyserman");
+      fq.strokes = films[f] == ::golf::Film::kEagle ? 3 : films[f] == ::golf::Film::kBirdiePutt ? 4 : 1;
+      fq.par = films[f] == ::golf::Film::kHoleInOne ? 3 : 5;
+      fq.margin = 1;
+      fq.thru = 14;
+      snprintf(fq.event, sizeof(fq.event), "RSM Classic");
+      Pic fp(w, 64);
+      GolfCanvas fc = fp.canvas();
+      GolfPageState fps;
+      GolfPageIn fin = page_in(b, &extra, 1000);
+      golf_draw(fc, fin, fps);
+      golf_film_push(fps, fq);
+      const float dur = fq.dur;
+      for (int k = 1; k <= 4; k++) {
+        fin.now_ms = 1100 + (uint32_t) (dur * 1000.0f * (float) k / 5.0f);
+        golf_draw(fc, fin, fps);
+        CHECK(fps.film.film == films[f]);
+        int lit = 0;
+        for (uint16_t v : fp.px)
+          lit += v != 0;
+        CHECK(lit > 50);
+        char name[48];
+        snprintf(name, sizeof(name), "film-%s-%d-%d", names[f], w, k);
+        save(fp, name);
+      }
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -970,6 +1531,9 @@ int main(int argc, char **argv) {
   test_page_pick();
   test_recorded();
   test_read_extras();
+  test_course();
+  test_holecam();
+  test_films();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

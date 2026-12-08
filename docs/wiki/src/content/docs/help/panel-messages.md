@@ -7,6 +7,19 @@ sidebar:
 
 The panel says what's going on in words on the screen, or in the ticker along the bottom. Find the words you see below. Your panel's own six characters, like `2f6a70`, and its own IP address stand in for the examples here.
 
+## What's on your panel?
+
+Pick the picture that matches the screen.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<a href="#while-it-starts-and-sets-up" style="text-decoration:none;color:inherit"><img src="/panel-help/setup.png" alt="The panel showing SETUP and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Ready to set up</strong><br><small>SETUP and a QR code: new or reset, not on Wi-Fi yet</small></a>
+<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Wi-Fi lost and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
+<a href="/help/troubleshooting/#the-screen-is-dark" style="text-decoration:none;color:inherit"><img src="/panel-help/dark.png" alt="A dark panel" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>A dark screen</strong><br><small>Turned off, no power, or its night schedule</small></a>
+<a href="#red-green-blue-and-white-screens" style="text-decoration:none;color:inherit"><img src="/panel-help/color-test.png" alt="The panel lit red, green, blue and white" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>The color test</strong><br><small>Red, green, blue, white, at each power-up until the button is pressed</small></a>
+</div>
+
+Something else? Find the words you see in the tables below.
+
 ## While it starts and sets up
 
 These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the QR code sits on the left half with the words beside it. On a single 64x64 panel the words and the QR code take turns.
@@ -37,7 +50,7 @@ After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Befor
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Wi-Fi lost / open app**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Wi-Fi lost / open app**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -56,7 +69,7 @@ These show on the board or in the ticker.
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
 | **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
 | **No upcoming game** | ESPN lists no next game for your team. | Nothing. Between seasons the panel shows a clock instead, below. |
-| **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. | Wait. |
+| **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. With favorites, your first favorite's card usually shows instead while it checks. | Wait. |
 | **No live games right now** | In Live games, nothing is being played in the leagues you picked. | Nothing. The panel shows today's later games and recent final scores, and picks up the next game when it starts. |
 | **No live NFL games, showing CHI** | In Live games with nothing on, the panel shows your own team until a game starts. | Nothing. |
 | **Favorites: add teams in the app or on the page** | The panel is in Favorite teams with no favorites. | Add a favorite, or switch to Live games. See [Favorite teams](/using/favorites/). |

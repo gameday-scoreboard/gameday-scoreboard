@@ -11,7 +11,9 @@
 #include <cctype>
 #include <cstring>
 #include <ctime>
+#include <new>
 
+#include "esp_heap_caps.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
@@ -39,6 +41,8 @@ void GamedayComponent::load_golf_page_() {
   if (p.scenes == 0)
     p.scenes = ::espn::kGolfAllScenes;
   p.pinned = p.pinned != 0 ? 1 : 0;
+  if (p.moments_off > 1)
+    p.moments_off = 0;
 }
 
 void GamedayComponent::set_golf_pinned(bool pinned) {
@@ -56,11 +60,93 @@ void GamedayComponent::set_golf_scenes_(uint8_t scenes) {
     return;
   this->golf_page_.prefs.scenes = scenes;
   this->golf_page_pref_.save(&this->golf_page_.prefs);
-  char text[24];
+  char text[48];
   ::espn::golf_scenes_text(scenes, text, sizeof(text));
   ESP_LOGI(TAG, "Golf page: scenes %s", text);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::set_golf_moments_(bool on) {
+  const uint8_t off = on ? 0 : 1;
+  if (off == this->golf_page_.prefs.moments_off)
+    return;
+  this->golf_page_.prefs.moments_off = off;
+  this->golf_page_pref_.save(&this->golf_page_.prefs);
+  ESP_LOGI(TAG, "Golf page: moments %s", on ? "on" : "off");
+  if (!on)
+    this->golf_page_.ps.nfilm = 0;
+  // Back on: the next read learns the field again, so nothing that
+  // happened while Moments was off plays as new
+  if (on) {
+    for (uint32_t &ev : this->golf_page_.moment_event)
+      ev = 0;
+  }
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// The golf moments (golf_moments.h) in a new read of the tour the Golf
+// page shows, each queued as a film. The first read of an event, the
+// first after an hour without one and the first after Moments is turned
+// back on only learn the field. Empties the read's whole-field copy either
+// way.
+void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
+  if (slot >= ::espn::kGolfSlots || b.all.empty()) {
+    b.all.clear();
+    b.all_names.clear();
+    return;
+  }
+  ::espn::golf::GolfMomentState *&st = this->golf_page_.moment_state[slot];
+  if (st == nullptr) {
+    void *mem = heap_caps_malloc(sizeof(::espn::golf::GolfMomentState), MALLOC_CAP_SPIRAM);
+    if (mem == nullptr) {
+      ESP_LOGW(TAG, "Golf moments: no room for the state (%u bytes)",
+               (unsigned) sizeof(::espn::golf::GolfMomentState));
+      b.all.clear();
+      b.all_names.clear();
+      return;
+    }
+    st = new (mem) ::espn::golf::GolfMomentState();
+  }
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  if (::espn::golf_moments_event(*st, this->golf_page_.moment_event[slot], this->golf_page_.moment_ms[slot],
+                                 b.event_id, now))
+    ESP_LOGI(TAG, "Golf moments: learning the field of event %u", (unsigned) b.event_id);
+  char ids[FAV_MAX][12];
+  const char *followed[FAV_MAX];
+  uint8_t nf = 0;
+  for (uint8_t i = 0; i < this->job_.golf_fav_n && nf < FAV_MAX; i++, nf++) {
+    snprintf(ids[nf], sizeof(ids[nf]), "%u", (unsigned) this->job_.golf_favs[i]);
+    followed[nf] = ids[nf];
+  }
+  ::espn::golf::GolfRead r;
+  r.field = b.all.data();
+  r.count = (uint16_t) b.all.size();
+  r.round = b.round;
+  r.round_complete = b.round_done;
+  r.playoff = b.playoff;
+  r.winner_id = ::espn::golf_playoff_winner(b, st->playoff_done);
+  r.followed = followed;
+  r.followed_count = nf;
+  ::espn::golf::GolfMoments found;
+  // Every tour's memory keeps up, but only the tour on screen plays films.
+  ::espn::golf::detect_golf_moments(r, *st, found);
+  const bool shown = ::espn::golf_film_for_shown(slot, this->golf_page_pick_());
+  for (uint8_t i = 0; i < found.count; i++) {
+    ::espn::GolfFilmCue q;
+    if (!::espn::golf_film_cue(found.list[i], b, now, q))
+      continue;
+    ESP_LOGI(TAG, "Golf moment: %s, %s", ::espn::golf_film_name(q.film), q.name[0] != '\0' ? q.name : q.top[0]);
+    if (this->golf_page_.on && this->golf_page_.prefs.moments_off == 0 && shown)
+      ::espn::golf_film_push(this->golf_page_.ps, q);
+  }
+  if (found.dropped > 0)
+    ESP_LOGI(TAG, "Golf moments: %u more dropped", (unsigned) found.dropped);
+  b.all.clear();
+  b.all.shrink_to_fit();
+  b.all_names.clear();
+  b.all_names.shrink_to_fit();
 }
 
 // The tours the page reads: the ones the golf card shows (the leaderboards
@@ -156,6 +242,16 @@ void GamedayComponent::golf_page_frame_() {
   ::espn::GolfPageIn in;
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
+  in.moments = g.prefs.moments_off == 0;
+  if (g.map_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::COURSE)))
+    g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 64);
+  in.map_bg = g.map_bg;
+  if (g.cam_hole_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::HOLECAM))) {
+    g.cam_hole_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
+    g.cam_green_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
+  }
+  in.cam_hole_bg = g.cam_hole_bg;
+  in.cam_green_bg = g.cam_green_bg;
   const ::espn::GolfPagePick pick = this->golf_page_pick_();
   char title[48] = "", sub[32] = "";
   uint32_t follow[FAV_MAX];

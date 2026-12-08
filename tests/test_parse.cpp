@@ -542,6 +542,28 @@ static void test_live_scan() {
   CHECK_EQ(live_index(all, "nope"), -1);
   CHECK_EQ(live_index(all, ""), -1);
   CHECK_EQ(scan_keep_shown(all, "b1", true, false), 1);
+
+  // Favorite #1's card while a new Live games scan runs: a game to come, read
+  // in the last six hours. Kickoff 7:15 PM, now 10:16 AM on 2026-12-07 (the
+  // bench run that measured 3.6 s without it).
+  {
+    const uint32_t six_h = 6u * 3600u * 1000u;
+    const int64_t kick = 1796692500, now = 1796660160;
+    CHECK(kept_card_now(true, true, false, kick, now, 20000, six_h));
+    CHECK(!kept_card_now(false, true, false, kick, now, 20000, six_h));  // never read
+    CHECK(!kept_card_now(true, false, false, kick, now, 20000, six_h));  // live or final: a score to read
+    CHECK(!kept_card_now(true, true, false, kick, now, six_h, six_h));   // six hours old
+    CHECK(kept_card_now(true, true, false, kick, now, six_h - 1, six_h));
+    CHECK(!kept_card_now(true, true, false, kick, kick, 20000, six_h));      // kickoff now: may be on
+    CHECK(!kept_card_now(true, true, false, kick, kick + 60, 20000, six_h));  // ESPN still says pre
+    CHECK(kept_card_now(true, true, true, now - 3600, now, 20000, six_h));    // TBD: midnight placeholder
+    CHECK(!kept_card_now(true, true, false, kick, now, 0, 0));                // no age allowed: never
+    // millis() wrapped since the read (read at 4294967000, now 100): the
+    // unsigned difference is still the 396 ms that passed.
+    const uint32_t wrapped = 100u - 4294967000u;
+    CHECK_EQ((int) wrapped, 396);
+    CHECK(kept_card_now(true, true, false, kick, now, wrapped, six_h));
+  }
   // A rescan (Switch every) is not the rest of a scan: it moves on as before.
   CHECK_EQ(scan_keep_shown(all, "b1", false, false), -1);
   // The shown game ended meanwhile and left the list: pick again.
@@ -5943,7 +5965,7 @@ static void test_auto_update() {
   CHECK(firmware_from_source(beta_bin, beta));
   CHECK(!firmware_from_source(beta_bin, rel));
   CHECK(!firmware_from_source(rel_bin, beta));
-  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/scoreboard75/gameday-esp32s3.ota.bin", rel));
+  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/waveshare/gameday-esp32s3.ota.bin", rel));
   CHECK(firmware_from_source("", rel));  // nothing read yet
   CHECK(firmware_from_source(rel_bin, nullptr));
 
@@ -6475,6 +6497,30 @@ static void test_golf() {
   CHECK(fisk.favorite);
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
+
+  // The firmware's path, a stream through espn_parse.cpp, reads the same,
+  // and with the field kept for the moments it holds every golfer.
+  {
+    struct Src : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Src(const std::string &str) : s(str) {}
+      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+      size_t readBytes(char *dst, size_t n) override {
+        size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    } src(pga);
+    GolfBoard sb;
+    CHECK(parse_golf_from(src, League::PGA, favs, 2, sb, true));
+    CHECK_EQ(sb.rows.size(), fb.rows.size());
+    CHECK_EQ(sb.rows.back().id, 4426182u);
+    CHECK_EQ(std::string(sb.rows[0].score), std::string(fb.rows[0].score));
+    CHECK(sb.all.size() > fb.rows.size());
+    CHECK(fb.all.empty());
+  }
 
   // The LPGA in Japan: Nasa Hataoka leads at -12. The document has no
   // hole-by-hole linescores, so no thru: the rows say what ESPN said.
@@ -8562,8 +8608,8 @@ static void test_kickoff_weather() {
 static void test_regulatory() {
   CHECK(reg_wrap("Contains FCC~ID:", 13) == (std::vector<std::string>{"Contains", "FCC ID:"}));
   CHECK(reg_wrap("Contains FCC~ID:", 21) == (std::vector<std::string>{"Contains FCC ID:"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM1"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM1"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM2"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM2"}));
   CHECK(reg_wrap("abcdefghij", 4) == (std::vector<std::string>{"abcd", "efgh", "ij"}));
   CHECK(reg_wrap("  a  b ", 4) == (std::vector<std::string>{"a b"}));
   CHECK(reg_wrap("text", 0).empty());
@@ -8605,9 +8651,9 @@ static void test_regulatory() {
     CHECK(pages[0].find("FCC ID:") != std::string::npos);
   }
   const auto small = reg_pages(13, 7);
-  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM1"));
+  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM2"));
   const auto wide = reg_pages(21, 4);
-  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM1"));
+  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
 static void test_message() {
