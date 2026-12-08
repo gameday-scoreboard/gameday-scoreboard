@@ -20,7 +20,7 @@ CrashReport = crash_report_ns.class_("CrashReport", cg.Component)
 CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(): cv.declare_id(CrashReport),
-        # The manifest folder this build updates from (moonhub75, scoreboard75),
+        # The manifest folder this build updates from (waveshare, moonhub75),
         # so a script can find the matching ELF in the release.
         cv.Optional(CONF_VARIANT, default=""): cv.string,
     }

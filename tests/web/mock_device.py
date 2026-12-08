@@ -114,7 +114,7 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
-GOLF_SCENES = ("board", "golfer", "course")
+GOLF_SCENES = ("board", "golfer", "course", "holecam")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -266,7 +266,8 @@ INITIAL = {
            "drivers": []},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
-    "golfscenes": "board,golfer,course",
+    "golfscenes": "board,golfer,course,holecam",
+    "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
@@ -306,8 +307,8 @@ ENTITIES = [
     # The panel's light has no name of its own, so ESPHome gives it the device's.
     {"id": "light/Game Day Scoreboard 2f6a70", "domain": "light", "name": "Game Day Scoreboard 2f6a70", "state": "ON", "brightness": 128,
      "color_mode": "brightness"},
-    {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "5", "value": "5",
-     "min_value": "1", "max_value": "10", "step": "1"},
+    {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
+     "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
      "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
@@ -1256,6 +1257,8 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in F1_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
+        elif k == "golfmoments":
+            STATE["golfmoments"] = v == "1"
         elif k == "golfscenes":
             # golf_settings.h golf_scenes_from, as f1scenes
             words = v.split(",")
@@ -1344,9 +1347,14 @@ def apply_set(kv):
             # The request was refused already when it wouldn't play.
             pass
         elif k == "walk":
-            # walk_set_(): the setup screen while a walkthrough is open.
-            if v in ("0", "1"):
-                STATE["walk"] = v == "1"
+            # walk_set_(): the setup screen while a walkthrough is open, and
+            # through You're all set (2) until it ends by itself.
+            if v in ("0", "1", "2"):
+                STATE["walk"] = v != "0"
+        elif k in ("hometeams", "offer"):
+            # walk_set_(): the count, or Use my location's offered teams, on the
+            # setup screen's Where's home; nothing in the state.
+            pass
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours
@@ -1465,7 +1473,7 @@ def settings_doc():
     if s.get("panels"):
         out["panels"] = s["panels"]
     out["brightness"] = int(entity("Game Day Scoreboard 2f6a70")["brightness"])
-    out["scroll"] = int(entity("Scroll Speed")["value"])
+    out["speed"] = int(entity("Scroll Speed")["value"])
     return out
 
 
@@ -1530,7 +1538,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1733,7 +1741,7 @@ def import_settings(doc):
     if len(hours) == 2 and night_time(hours["nightstart"]) == night_time(hours["nightend"]):
         kv = [p for p in kv if p[0] != "nightend"]
         skipped.append("nightend=" + night_time(hours["nightend"]))
-    for name, ent, lo, hi in (("brightness", "Game Day Scoreboard 2f6a70", 1, 255), ("scroll", "Scroll Speed", 1, 10)):
+    for name, ent, lo, hi in (("brightness", "Game Day Scoreboard 2f6a70", 1, 255), ("speed", "Scroll Speed", 1, 20)):
         if name in doc and doc[name] is not None:
             if not is_int(doc[name]):
                 return fail(name + " should be a whole number.")
@@ -1741,7 +1749,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
@@ -1848,7 +1856,7 @@ def selftest():
     reset_state(fixture_state)
     STATE["live"] = fixture_state["live"]
     LIVE_LIST[0] = []
-    entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["scroll"])
+    entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["speed"])
     have = settings_doc()
     if have != want or list(have) != list(want):
         bad += 1
@@ -1858,7 +1866,7 @@ def selftest():
     if code != 200 or reply["skipped"] or settings_doc() != want:
         bad += 1
         print(f"FAIL the settings fixture didn't come back whole: {code} {json.dumps(reply)}")
-    for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "scroll": "5"}):
+    for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "speed": "5"}):
         before = json.dumps(STATE, sort_keys=True)
         code, _ = import_settings(doc)
         if code != 400 or json.dumps(STATE, sort_keys=True) != before:

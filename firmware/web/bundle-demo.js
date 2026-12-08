@@ -484,6 +484,8 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
         </div>
       </div>
     </div>
@@ -840,7 +842,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
-    golfscenes: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1805,7 +1807,7 @@ const homeColleges = (state) => {
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
-  const GOLF_SCENES = ["board", "golfer", "course"];
+  const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
   const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
     sw.setAttribute("role", "switch");
@@ -4965,6 +4967,18 @@ const homeColleges = (state) => {
     walkOn = on;
     setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+  };
   const teamWord = () => {
     const keys = realFavKeys();
     if (keys.length !== 1) return keys.length ? "your teams" : "";
@@ -5162,6 +5176,7 @@ const homeColleges = (state) => {
         const n = ticked().length;
         add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
         add.disabled = !n;
+        if (n) homeCount(n);
       };
       for (const k of pro) {
         const b = logoBtn(k);
@@ -5219,18 +5234,28 @@ const homeColleges = (state) => {
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
     starterChips(host);
   };
-  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
-  // score show in its colors, or the panel's own with no favorite. Nothing
-  // when Celebrations is off. The panel refuses one while a game is live or
-  // the screen is dark or on another page (409), and firmware from before
-  // the key doesn't know it (400): either way the walkthrough says nothing.
-  const celebrate = () => {
-    if (S.celebrate === 0) return;
-    // In the settings posts' queue, after the choices made before it.
-    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
+  // The payoff (walk=2): the panel's You're all set, ALL SET with every
+  // team's logo, then the next game, then its own screen, the setup screen
+  // going by itself. In the settings posts' queue, after the choices made
+  // before it. Firmware from before it answers 400: the setup screen goes
+  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
+  // key): the first favorite's score show in its colors, or the panel's own
+  // with no favorite, nothing when Celebrations is off. The panel refuses one
+  // while a game is live or the screen is dark or on another page (409), and
+  // firmware from before that key doesn't know it (400): either way the
+  // walkthrough says nothing.
+  const payoff = () => {
+    walkOn = false;
+    const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    setQueue = setQueue.then(async () => {
+      if (await post("/gameday/set?walk=2")) return;
+      await post("/gameday/set?walk=0");
+      if (celeb) await post(celeb);
+    });
   };
   const SCREENS = {
     W: {
@@ -5422,10 +5447,13 @@ const homeColleges = (state) => {
     P: {
       title: "You're all set",
       build: (body) => {
-        // Once a path: Back and Next again don't play it twice.
+        // Once a path: Back and Next again don't play it twice, and only
+        // hand the panel back.
         if (wiz.played !== wiz.path) {
           wiz.played = wiz.path;
-          celebrate();
+          payoff();
+        } else if (walkOn) {
+          walkPost(false);
         }
         const says = el("p", "wizsays");
         says.id = "wizSays";
@@ -5494,7 +5522,9 @@ const homeColleges = (state) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was.
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
@@ -5508,9 +5538,9 @@ const homeColleges = (state) => {
     const body = $("#wizBody");
     body.innerHTML = "";
     // Each screen keeps the panel's setup screen up (it gives up 2 minutes
-    // after the last post); You're all set hands the panel back before its
-    // celebration plays.
-    walkPost(scr !== "P");
+    // after the last post); You're all set plays the panel's payoff, after
+    // which the panel takes its screen back by itself.
+    if (scr !== "P") walkPost(true);
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";

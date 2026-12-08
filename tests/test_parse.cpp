@@ -166,12 +166,14 @@ static void test_team_parse() {
   CHECK_EQ(d.team_record, std::string("2-1"));
   CHECK_EQ(d.opp_id, (uint32_t) 19);
   CHECK_EQ(d.opp_abbr, std::string("NYG"));
+  CHECK_EQ((int) d.home, 0);  // at the Giants
 
   // No next game: no opponent.
   Schedule none;
   CHECK(parse_team_str(R"({"team":{"id":"6","color":"002a5c","nextEvent":[]}})", none));
   CHECK(none.event_id.empty());
   CHECK_EQ(none.opp_id, (uint32_t) 0);
+  CHECK_EQ((int) none.home, -1);
 
   Schedule bad;
   CHECK(!parse_team_str("{not json", bad));
@@ -1578,6 +1580,48 @@ static void test_status_text() {
   CHECK_EQ(status_text(f, all, ""), std::string("Final | DAL 3-0 | PHI 2-1"));
   f.short_detail = "Final/OT";
   CHECK_EQ(status_text(f, all, ""), std::string("Final | DAL 3-0 | PHI 2-1"));
+  // A side in the AP Top 25 has its rank in front of its abbreviation, in
+  // the ticker and nowhere on the board. 99 (and anything outside 1 to 25)
+  // is unranked.
+  {
+    GameSnapshot r = live(71, 76, GameState::POST);
+    r.team_abbr = "ORE";
+    r.opp_abbr = "ILL";
+    r.team_record = "21-10";
+    r.opp_record = "7-0";
+    r.team_rank = 8;
+    r.opp_rank = 19;
+    CHECK_EQ(status_text(r, all, ""), std::string("Final | #8 ORE 21-10 | #19 ILL 7-0"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string("#8 ORE, #19 ILL"));
+    r.short_detail = "Halftime";
+    r.state = GameState::IN;
+    CHECK_EQ(status_text(r, all, ""), std::string("Halftime | #8 ORE 21-10 | #19 ILL 7-0"));
+    r.state = GameState::PRE;
+    r.short_detail = "";
+    r.team_rank = 99;
+    r.opp_rank = 25;
+    TickerOptions plain;
+    plain.odds = false;
+    plain.leaders = false;
+    plain.records = true;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | ORE 21-10, #25 ILL 7-0"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string("#25 ILL"));
+    // A wide board has the records under the logos, so its pre-game ticker
+    // names the ranked side alone
+    plain.records = false;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | #25 ILL"));
+    plain.records = true;
+    // A ranked side with no record yet is still named; an unranked one with
+    // no record is left out as before
+    r.team_record = "";
+    r.opp_record = "";
+    r.team_rank = 1;
+    r.opp_rank = 26;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | #1 ORE"));
+    r.team_rank = 0;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string(""));
+  }
   // Postponed or canceled: post too, but never called a final
   GameSnapshot pp = live(0, 0, GameState::POST);
   pp.completed = false;
@@ -3348,7 +3392,7 @@ static void test_mcbb() {
   CHECK_EQ((int) f.nba.regulation, 2);
   CHECK_EQ(f.team_score, 63);
   CHECK_EQ(f.opp_score, 69);
-  CHECK_EQ(status_text(f, o, ""), std::string("Final | CONN 34-6 | MICH 37-3"));
+  CHECK_EQ(status_text(f, o, ""), std::string("Final | #2 CONN 34-6 | #1 MICH 37-3"));
   CHECK_EQ(basketball_series(f), std::string(""));
 
   // Overtime is period 3 after two halves.
@@ -3430,7 +3474,7 @@ static void test_wcbb() {
   CHECK_EQ(p.opp_abbr, std::string("STO"));
   TickerOptions o;
   CHECK_EQ(status_text(p, o, "Nov 6 7:00 PM"),
-           std::string("Nov 6 7:00 PM | ND -45.5 | O/U 146.5 | ACCNX | Hidalgo 32.0 PPG | Paquette 21.0 PPG | Purcell Pavilion"));
+           std::string("Nov 6 7:00 PM | #13 ND | ND -45.5 | O/U 146.5 | ACCNX | Hidalgo 32.0 PPG | Paquette 21.0 PPG | Purcell Pavilion"));
 
   // Texas Tech's 71-60 win at Cincinnati: four quarters, no series.
   GameSnapshot f = hoops_event("fixtures/event_wcbb_final.json", kTexasTechW);
@@ -3438,7 +3482,7 @@ static void test_wcbb() {
   CHECK_EQ((int) f.nba.regulation, 4);
   CHECK_EQ(f.team_score, 71);
   CHECK_EQ(f.opp_score, 60);
-  CHECK_EQ(status_text(f, o, ""), std::string("Final | TTU 18-0 | CIN 6-11"));
+  CHECK_EQ(status_text(f, o, ""), std::string("Final | #17 TTU 18-0 | CIN 6-11"));
   CHECK_EQ(basketball_series(f), std::string(""));
 
   // The day's Division I scoreboard names Notre Dame's game that night.
@@ -3755,7 +3799,7 @@ static void test_pregame_extras() {
   TickerOptions o;
   o.odds = false;
   CHECK_EQ(status_text(nu, o, "Sat 2:30 PM"),
-           std::string("Week 8 | Sat 2:30 PM | Chiles 1,398 yds 9 TD | Lonergan 1,066 yds 10 TD | 54F Clear at Ryan Field"));
+           std::string("Week 8 | Sat 2:30 PM | #24 NU | Chiles 1,398 yds 9 TD | Lonergan 1,066 yds 10 TD | 54F Clear at Ryan Field"));
   // A named game leads instead of the week, and a venue that repeats the
   // name leaves the forecast on its own
   GameSnapshot bowl = nu;
@@ -4579,7 +4623,7 @@ static void test_postseason() {
   CHECK_EQ(ala.opp_score, 38);
   CHECK(!ala.team_winner);
   CHECK_EQ(ala.venue, std::string("Rose Bowl"));
-  CHECK_EQ(status_text(ala, all, ""), std::string("Final | ALA 11-4 | IU 14-0"));
+  CHECK_EQ(status_text(ala, all, ""), std::string("Final | #9 ALA 11-4 | #1 IU 14-0"));
   GameSnapshot iu;
   CHECK(parse_scoreboard_str(qf, "401769072", 84, iu));
   CHECK(iu.team_winner);
@@ -4606,7 +4650,7 @@ static void test_postseason() {
   CHECK(duke.completed);
   CHECK(duke.team_winner);
   CHECK_EQ(duke.short_detail, std::string("Final/OT"));
-  CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | UVA 10-3"));
+  CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | #17 UVA 10-3"));
 
   // NFL wild card and the Super Bowl
   GameSnapshot chi;
@@ -5965,7 +6009,7 @@ static void test_auto_update() {
   CHECK(firmware_from_source(beta_bin, beta));
   CHECK(!firmware_from_source(beta_bin, rel));
   CHECK(!firmware_from_source(rel_bin, beta));
-  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/scoreboard75/gameday-esp32s3.ota.bin", rel));
+  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/waveshare/gameday-esp32s3.ota.bin", rel));
   CHECK(firmware_from_source("", rel));  // nothing read yet
   CHECK(firmware_from_source(rel_bin, nullptr));
 
@@ -6497,6 +6541,30 @@ static void test_golf() {
   CHECK(fisk.favorite);
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
+
+  // The firmware's path, a stream through espn_parse.cpp, reads the same,
+  // and with the field kept for the moments it holds every golfer.
+  {
+    struct Src : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Src(const std::string &str) : s(str) {}
+      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+      size_t readBytes(char *dst, size_t n) override {
+        size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    } src(pga);
+    GolfBoard sb;
+    CHECK(parse_golf_from(src, League::PGA, favs, 2, sb, true));
+    CHECK_EQ(sb.rows.size(), fb.rows.size());
+    CHECK_EQ(sb.rows.back().id, 4426182u);
+    CHECK_EQ(std::string(sb.rows[0].score), std::string(fb.rows[0].score));
+    CHECK(sb.all.size() > fb.rows.size());
+    CHECK(fb.all.empty());
+  }
 
   // The LPGA in Japan: Nasa Hataoka leads at -12. The document has no
   // hole-by-hole linescores, so no thru: the rows say what ESPN said.
@@ -8565,18 +8633,26 @@ static void test_kickoff_weather() {
   CHECK_EQ(wx_due_in_ms(t - 70000, 60000, t), 0u);
   CHECK(wx_gap_ok(kWxEspnGapMs) && !wx_gap_ok(kWxEspnGapMs - 1));
 
-  // A town's lookup goes during a live game: its polls every 10 s leave no
-  // gap, and setup's Where's home waits on the place. A forecast still waits
-  // for the gap, and the lookup still lets the board's read after a settings
-  // change go first.
+  // A new town's lookup and first forecast go during a live game: its polls
+  // every 10 s leave no gap, and setup's Where's home waits on the place and
+  // its weather. A later forecast still waits for the gap, and a new town's
+  // reads still let the board's read after a settings change go first.
   const bool live_gap = wx_gap_ok(10000);  // a live game: the next poll 10 s off
   CHECK(!live_gap);
-  CHECK(wx_read_may_start(live_gap, false, true));    // the lookup, mid-game
-  CHECK(!wx_read_may_start(live_gap, false, false));  // the forecast waits
+  CHECK(wx_read_may_start(live_gap, false, true));    // the new town's reads, mid-game
+  CHECK(!wx_read_may_start(live_gap, false, false));  // a later forecast waits
   CHECK(!wx_read_may_start(live_gap, true, true));    // the board's read first
   CHECK(wx_read_may_start(true, false, false));       // a gap: either read
   CHECK(wx_read_may_start(true, false, true));
   CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
+
+  // A live game holds the forecast until it ends, but not the place's first
+  // one, nor the Weather page's (12/5: a town typed mid-game had its place
+  // and no weather until the final).
+  CHECK(wx_live_holds(true, false, false));   // a later forecast, mid-game
+  CHECK(!wx_live_holds(true, false, true));   // the new town's first
+  CHECK(!wx_live_holds(true, true, false));   // the Weather page up
+  CHECK(!wx_live_holds(false, false, false)); // no game live
 }
 
 // The FCC screen (regulatory.h): every page fits its board, and the words
@@ -8584,8 +8660,8 @@ static void test_kickoff_weather() {
 static void test_regulatory() {
   CHECK(reg_wrap("Contains FCC~ID:", 13) == (std::vector<std::string>{"Contains", "FCC ID:"}));
   CHECK(reg_wrap("Contains FCC~ID:", 21) == (std::vector<std::string>{"Contains FCC ID:"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM1"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM1"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM2"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM2"}));
   CHECK(reg_wrap("abcdefghij", 4) == (std::vector<std::string>{"abcd", "efgh", "ij"}));
   CHECK(reg_wrap("  a  b ", 4) == (std::vector<std::string>{"a b"}));
   CHECK(reg_wrap("text", 0).empty());
@@ -8627,9 +8703,9 @@ static void test_regulatory() {
     CHECK(pages[0].find("FCC ID:") != std::string::npos);
   }
   const auto small = reg_pages(13, 7);
-  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM1"));
+  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM2"));
   const auto wide = reg_pages(21, 4);
-  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM1"));
+  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
 static void test_message() {
