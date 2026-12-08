@@ -250,6 +250,13 @@ button { font: inherit; color: inherit; }
 .card.fold[open] summary .chev { transform: rotate(90deg); }
 .grid .card.fold { margin-bottom: 4px; }
 .grid .card.fold[open] { margin-bottom: 18px; }
+/* Remote before one is paired: one quiet row, a line on what it works with,
+   and the pairing step under it once asked */
+.raddbtn { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 11px 4px 0; cursor: pointer; text-align: left; color: var(--text); font-size: 13px; }
+.raddsub { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; padding: 0 4px 11px; }
+.remoteadd.open .chev { transform: rotate(90deg); }
+.grid .card.remoteadd.open { margin-bottom: 18px; }
+#remotePair > p.hint { padding-top: 10px; }
 .dangercard { margin-top: 14px; }
 .dangercard > .cbody { border: 1px solid rgba(255,59,59,.45); padding-top: 12px; padding-bottom: 14px; }
 .card p.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
@@ -322,6 +329,7 @@ button { font: inherit; color: inherit; }
 .netpick.on::after { content: "\2713"; flex: none; color: var(--accent); }
 /* panel picker */
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card .panels + p.hint { margin: 10px 0 0; }
 .panelpick {
   background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px 8px;
   display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; color: var(--ink2); font-size: 12px;
@@ -332,7 +340,6 @@ button { font: inherit; color: inherit; }
 .panelpick svg { width: 100%; max-width: 150px; height: auto; }
 .panelpick svg rect { fill: var(--pick); stroke: var(--pick-line); stroke-width: 2; }
 .panelpick.on svg rect { fill: var(--pick-on); stroke: var(--gold); }
-.panelpick small { color: var(--muted); font-size: 11px; margin-top: -4px; }
 
 .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 22px; }
 /* Help shape Game Day: the link at the bottom and its box */

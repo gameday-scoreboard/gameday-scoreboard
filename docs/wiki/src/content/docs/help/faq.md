@@ -27,7 +27,7 @@ The panel is made for indoor use. Keep it, its controller and its power supply o
 
 Yes. The Game Day app is for Android too, and you don't need the app at all. Set the panel up from any phone or laptop through its own hotspot. While the panel shows **SETUP**, join the Wi-Fi network it names, like `Game Day 2f6a70`, and a setup page opens. Pick your Wi-Fi network, enter the password and save.
 
-Once it's on your Wi-Fi, open the panel's address in a browser to pick your team and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
+Once it's on your Wi-Fi, the setup page's **Open my scoreboard** button, or the QR code the panel shows, opens the panel's device page in your browser. Pick your team there and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
 
 ## Does it need Home Assistant?
 
@@ -56,7 +56,7 @@ Yes. **Favorite teams** holds up to 16 teams from any league, in priority order.
 
 ## Can I use a remote?
 
-Yes, a WiZ WizMote, the small battery remote sold for WiZ smart bulbs. It talks to the panel directly, with no hub. To pair it, open **Remote** on the device page's Device tab or in the app, turn on **Discovery**, then press any button on the remote.
+Yes, the WiZmote, the small battery remote WiZ sells for its smart bulbs. It talks to the panel directly, with no hub. To pair it, tap **Add a remote** on the device page's Device tab, then press any button on the remote within 30 seconds.
 
 - **ON** and **OFF** turn the panel on and off.
 - The brightness buttons make it brighter or dimmer, and the night button dims it right down.

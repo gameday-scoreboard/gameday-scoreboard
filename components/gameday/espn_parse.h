@@ -36,6 +36,7 @@ struct Schedule {
   // team endpoint did not say.
   uint32_t opp_id{0};
   std::string opp_abbr;
+  int8_t home{-1};  // the team at home 1, away 0, -1 when the team endpoint did not say
 };
 
 enum class Half : uint8_t { NONE, TOP, MID, BOTTOM, END };
@@ -476,6 +477,14 @@ struct ByteSource {
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
+// parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
+// every golfer also goes into out.all, for the golf moments.
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field = false);
+// The event's leaderboard (golf_leaderboard_url), read for its courses only
+// (golf_course.h): the host course's ESPN id, 0 with none, and how many
+// courses there are. False when the document doesn't parse or has no event.
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard
@@ -544,6 +553,8 @@ void set_core_root(const char *root);
 std::string rankings_url(League league);
 // A golf tour's scoreboard: its current tournament's leaderboard (golf.h).
 std::string golf_url(League league);
+// One event's leaderboard, which has its courses: ".../golf/leaderboard?league=pga&event=401850982".
+std::string golf_leaderboard_url(League league, uint32_t event_id);
 // Home Assistant's Game Status: the matchup, the state and the score, and
 // nothing that changes every play, so the recorder logs a line when the game
 // starts, scores or ends rather than every poll.
@@ -566,6 +577,9 @@ inline int64_t local_day(const struct tm &t) {
 // "Sat 3:30 PM", or "Sat TBD" with time_tbd, when ESPN has no kickoff time
 // yet (then kick_local is from tbd_day_epoch).
 std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd = false);
+// The same into the caller's buffer, for draw code that can't allocate
+// ("Tomorrow 12:30 PM" is past std::string's 15 characters kept inline).
+void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struct tm &now_local, bool time_tbd);
 // ESPN lists a game with no kickoff time yet (timeValid false: college games
 // a week or two out, TBD playoff slots) at midnight Eastern of its day. That
 // instant is the evening before in Central and Pacific time, so anything that
@@ -666,10 +680,18 @@ std::string volleyball_sets(const GameSnapshot &s, const char *sep = " ");
 namespace detail {
 // Ticker helpers shared by the sport files.
 void add_part(std::string &out, const std::string &part);
+// Both records as ticker parts, ours first: "DAL 2-3 | GB 3-2". A side in
+// the AP Top 25 has its rank in front, "#19 ILL 7-0", and is named even with
+// no record yet.
 std::string records_line(const GameSnapshot &s);
-// Both records as one pre-game part, ours first: "DAL 2-3, GB 3-2". A side
-// with no record is left out; "" when neither has one.
-std::string pregame_records(const GameSnapshot &s);
+// The ranked sides alone, for a ticker that has no records: "#8 ORE, #19
+// ILL", "#19 ILL", or "" when neither is in the Top 25.
+std::string ranked_teams(const GameSnapshot &s);
+// The pre-game part about the two sides, ours first. records: both records,
+// "DAL 2-3, GB 3-2", ranks as in records_line; a side with no record and no
+// rank is left out. Without records (a wide board has them under the
+// logos), ranked_teams(). "" when there is nothing to say.
+std::string pregame_records(const GameSnapshot &s, bool records);
 // A football leader for the ticker from ESPN's short name and stat line:
 // "D. Prescott" + "129/192, 1381 YDS, 9 TD, 3 INT" gives "Prescott 1,381 yds
 // 9 TD". "" when the line has no yards.

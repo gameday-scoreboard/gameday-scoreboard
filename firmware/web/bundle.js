@@ -186,6 +186,10 @@ const homeColleges = (state) => {
           <p class="hint" id="f1Now" hidden></p>
           <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
+        <div id="golfpCtls" hidden>
+          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
+          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -320,11 +324,18 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="vizCard">
         <h2>Live pictures</h2>
-        <p class="hint">Under the clock during a game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
+      </div>
+      <div class="card">
+        <h2>Team records</h2>
+        <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
+        <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
+          <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
+        </select></div>
       </div>
       <div class="card">
         <h2>Celebrations</h2>
@@ -466,6 +477,17 @@ const homeColleges = (state) => {
           <p class="hint" id="f1Status"></p>
         </div>
       </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf page</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
     </div>
     </section>
 
@@ -513,7 +535,7 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows this page's address for a few seconds at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -561,32 +583,39 @@ const homeColleges = (state) => {
           </div>
         </div>
       </details>
-      <details class="card fold" id="remoteCard">
-        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WizMote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="card fold remoteadd" id="remoteAdd" hidden>
+        <button class="raddbtn" id="remoteAddBtn" aria-expanded="false"><span class="xname"><span>Add a remote</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <small class="raddsub">Works with the WiZmote · <a href="https://docs.gameday-scoreboard.com/using/remote/" target="_blank" rel="noopener" id="remoteGetOne">Get one</a></small>
+        <div class="cbody" id="remotePair" hidden>
+          <p class="hint" id="remotePairMsg" role="status"></p>
+          <div class="actions" id="remotePairActs"></div>
+        </div>
+      </div>
+      <details class="card fold" id="remoteCard" hidden>
+        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WiZmote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pair a WizMote: turn on discovery, then press any button on the remote.</p>
           <div class="ctl"><label>Status</label><span class="val" id="wizStatus" style="min-width:0;text-align:left"></span></div>
-          <div id="remoteCtls"></div>
-          <div class="actions" id="remoteActions" style="margin-top:8px"></div>
+          <p class="hint" id="remoteSwapMsg" role="status" hidden></p>
+          <div class="actions" id="remoteActions" style="margin-top:8px"><button class="btn" id="remoteSwap">Pair a different remote</button></div>
           <p class="hint" id="remoteBtnHint">Choose what remote buttons 1 to 4 show. A button that picks teams, a playlist or Live games also brings the panel back to the scoreboard.</p>
           <div id="remoteBtns"></div>
         </div>
       </details>
       <details class="card fold" id="matrixCard">
-        <summary><h2>Matrix</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pick the layout that matches your panel.</p>
+          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
           <div class="panels" id="panels">
-            <button class="panelpick" data-cols="1" aria-label="One 64x64 panel">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 64x64 panel</span>
+            <button class="panelpick" data-cols="2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
+              <span>128x64</span>
             </button>
-            <button class="panelpick" data-cols="2" aria-label="One 128x64 panel, or two 64x64 side by side">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="10" y="6" width="36" height="36" rx="3"/><rect x="50" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 128x64 panel</span>
-              <small>or two 64x64 side by side</small>
+            <button class="panelpick" data-cols="1">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
+              <span>64x64</span>
             </button>
           </div>
+          <p class="hint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -798,7 +827,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -813,6 +842,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1105,7 +1135,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1219,6 +1249,8 @@ const homeColleges = (state) => {
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  const recordsSelect = $("#records");
+  recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1325,6 +1357,8 @@ const homeColleges = (state) => {
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
+    // Firmware without the setting sends no records key: it shows them always.
+    if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
@@ -1771,6 +1805,27 @@ const homeColleges = (state) => {
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
   };
+  // ---- the golf page (components/gameday/golf_page.h) -----------------
+  // The scenes in the panel's order (golf_settings.h golf_scenes_text).
+  const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
+  const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(golfPicked());
+      if (on.has(sw.dataset.golfp)) on.delete(sw.dataset.golfp);
+      else on.add(sw.dataset.golfp);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  const renderGolfPage = () => {
+    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    if (!S.golfscenes) return;
+    const picked = golfPicked();
+    document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
+  };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
   let favKeys = [];
@@ -1792,6 +1847,74 @@ const homeColleges = (state) => {
   // From the WizMote Status entity. Without a paired remote the favorite
   // rows leave out which button lands on them.
   let remotePaired = false;
+  // Remote, Device tab: one "Add a remote" row until a remote is paired, the
+  // full card after. The panel listens for a new remote only while WizMote
+  // Auto-Discovery is on, which this page turns on when asked and the panel
+  // turns off by itself after REMOTE_WINDOW_S (pages/wizmote.yaml).
+  const REMOTE_WINDOW_S = 30;
+  let remoteKnown = false;      // a WizMote Status has come in
+  let remoteListening = false;  // the panel's pairing window is open
+  // The window this page asked for: the status before it ("from"), and
+  // whether the panel has said it's listening yet ("open"). What the status
+  // reads once that window closes says whether a remote paired.
+  let remoteAsked = null;
+  let remoteMissed = false;     // the window this page opened closed with no new remote
+  const renderRemoteState = () => {
+    if (!remoteKnown) return;
+    const status = $("#wizStatus").textContent;
+    if (remoteAsked && remoteListening) remoteAsked.open = true;
+    // The switch goes off before the status catches up, so this waits for
+    // the status to stop saying Listening.
+    if (remoteAsked && remoteAsked.open && !remoteListening && !/^Listening/.test(status)) {
+      const fresh = /^Paired/.test(status) && status !== remoteAsked.from;
+      remoteAsked = null;
+      remoteMissed = !fresh;
+      if (fresh) {
+        $("#remoteCard").open = true;
+        toast("Remote paired");
+      }
+    }
+    $("#remoteAdd").hidden = remotePaired;
+    $("#remoteCard").hidden = !remotePaired;
+    const step = remoteListening ? "listen" : remoteMissed ? "missed" : "";
+    const listenText = "The panel listens for " + REMOTE_WINDOW_S + " seconds.";
+    if (!remotePaired) {
+      $("#remoteAdd").classList.toggle("open", !!step);
+      $("#remoteAddBtn").setAttribute("aria-expanded", String(!!step));
+      $("#remotePair").hidden = !step;
+      $("#remotePairMsg").textContent = step === "listen"
+        ? "Press any button on your WiZmote. " + listenText
+        : step === "missed" ? "No remote heard. Hold the WiZmote near the panel and try again." : "";
+      const acts = $("#remotePairActs");
+      const want = step === "listen" ? "Cancel" : step === "missed" ? "Try again" : "";
+      if ((acts.textContent || "") !== want) {
+        acts.textContent = "";
+        if (want) {
+          const b = el("button", "btn" + (step === "missed" ? " primary" : ""), want);
+          b.id = "remotePairBtn";
+          b.onclick = () => remoteListen(step !== "listen");
+          acts.appendChild(b);
+        }
+      }
+      return;
+    }
+    $("#remoteSum").textContent = remoteListening ? "Listening" : "Paired";
+    $("#remoteSwap").textContent = remoteListening ? "Stop listening" : "Pair a different remote";
+    const msg = $("#remoteSwapMsg");
+    msg.textContent = step === "listen" ? "Press any button on the new WiZmote. " + listenText
+      : step === "missed" ? "No new remote heard. This one stays paired." : "";
+    msg.hidden = !step;
+  };
+  const remoteListen = async (on) => {
+    const id = byName["WizMote Auto-Discovery"];
+    if (!id) return;
+    remoteMissed = false;
+    remoteAsked = on ? { from: $("#wizStatus").textContent, open: false } : null;
+    if (!(await post(id, on ? "turn_on" : "turn_off"))) remoteAsked = null;
+    renderRemoteState();
+  };
+  $("#remoteAddBtn").onclick = () => { if (!remoteListening) remoteListen(true); };
+  $("#remoteSwap").onclick = () => remoteListen(!remoteListening);
   let lastFavSig = null;
   const favMax = () => (S && S.favmax) || 4;
   // renderSettings() redraws the list from S, which already carries the post.
@@ -1981,7 +2104,7 @@ const homeColleges = (state) => {
         postLists(next, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -2202,7 +2325,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
     // Redrawn only when something changed, so a name being typed keeps its place.
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
-      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets());
+      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
     if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) return;
@@ -2231,7 +2354,7 @@ const homeColleges = (state) => {
         name.blur();
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const playing = S.fxlist === i + 1;
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
@@ -2684,7 +2807,7 @@ const homeColleges = (state) => {
       $("#favAdd").hidden = favKeys.length >= favMax();
     }
     // Redrawn only when something changed, so a name being typed keeps its place.
-    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets());
+    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     if (sig !== listSig && !(document.activeElement && $("#listCtls").contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) {
       listSig = sig;
@@ -2718,6 +2841,7 @@ const homeColleges = (state) => {
     renderWeather();
     renderFlights();
     renderF1();
+    renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -3151,6 +3275,9 @@ const homeColleges = (state) => {
     const cur = String(S.panels);
     const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
     $("#matrixSum").textContent = on ? on.textContent : "";
+    // A 128x64 owner never needs the 64x64 wording, so these hints show only
+    // on a panel set to one 64x64.
+    document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
       b.onclick = () => {
@@ -3226,8 +3353,8 @@ const homeColleges = (state) => {
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and layout" : "";
-    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WizMote pairing stay as they are" + own + ".")) return;
+    const own = other ? ", and so do this panel's nickname and panel size" : "";
+    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
       r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
@@ -3238,11 +3365,11 @@ const homeColleges = (state) => {
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel layout" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel layout. This page reconnects when the panel is back.");
+      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
       toBoard();
       return;
     }
@@ -3266,6 +3393,7 @@ const homeColleges = (state) => {
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
+      $("#golfpCtls").hidden = v !== "Golf";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -3277,7 +3405,6 @@ const homeColleges = (state) => {
     { name: "Effect Palette", into: "#fxCtls", label: "Palette" },
     { name: "Effect Speed", into: "#fxCtls", label: "Speed" },
     { name: "Effect Intensity", into: "#fxCtls", label: "Intensity" },
-    { name: "WizMote Auto-Discovery", into: "#remoteCtls", label: "Discovery" },
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
     { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
@@ -3287,9 +3414,9 @@ const homeColleges = (state) => {
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
-      restart: "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
+      restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
     { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
-      restart: "The panel is restarting into setup with everything erased, so this page won't reconnect." },
+      restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
   const ICONS = {
@@ -4264,7 +4391,10 @@ const homeColleges = (state) => {
     setTimeout(tick, 3000);
   };
   // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot and never on this one. Stop asking it.
+  // setup hotspot. Stop the stream and the state reads, and ask quietly every
+  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
+  // and on a factory-reset panel that first read opens setup. An answer only
+  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -4272,7 +4402,21 @@ const homeColleges = (state) => {
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
-    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "") + "\" Wi-Fi.");
+    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
+      + "\" Wi-Fi. This page opens again by itself once the panel is back on this Wi-Fi.");
+    let sawDown = false;
+    const probe = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (r.ok && sawDown) { await r.json(); location.reload(); return; }
+        if (!r.ok) sawDown = true;
+      } catch (_) { sawDown = true; }
+      clearTimeout(timer);
+      setTimeout(probe, 5000);
+    };
+    setTimeout(probe, 5000);
   };
 
   // ---- check for updates -----------------------------------------------------
@@ -4798,13 +4942,59 @@ const homeColleges = (state) => {
     return row;
   };
   // The panel's brightness, live: the same light the Home tab's slider moves.
+  // It follows the finger: each move goes as soon as the one before it is
+  // answered, the latest value only, so the light keeps up without a queue
+  // of stale levels, and the panel's setup screen shows each one.
   const brightnessRow = () => {
     const e = ents[lightId()] || {};
-    return wizSlider("Brightness", "wizBright", e.brightness || 255, (v) => {
-      // Read at the tap: the event stream may have named the light since.
-      if (lightId()) post(lightId(), "turn_on", { brightness: v });
-      else toast("The panel hasn't said its brightness yet. Try again in a moment.");
-    });
+    let want = null;
+    let sent = null;  // the last level posted, so the release doesn't post it again
+    let sending = false;
+    const send = async (v) => {
+      want = v === sent && !sending ? null : v;
+      if (sending || want === null) return;
+      sending = true;
+      while (want !== null) {
+        const level = want;
+        want = null;
+        if (level === sent) continue;
+        sent = level;
+        // Read at the move: the event stream may have named the light since.
+        // A post that failed leaves nothing sent, so the release tries again.
+        if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
+        else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
+      }
+      sending = false;
+    };
+    const row = wizSlider("Brightness", "wizBright", e.brightness || 255, send);
+    const r = row.querySelector("input");
+    const show = r.oninput;
+    r.oninput = () => {
+      show();
+      send(Number(r.value));
+    };
+    return row;
+  };
+  // The panel's setup screen (walk=1) is up while the walkthrough is open, so
+  // the panel answers each choice; walk=0 hands the panel back. In the
+  // settings posts' queue, so it lands before the choices after it. Firmware
+  // from before the key answers 400 and the walkthrough carries on as it was.
+  let walkOn = false;
+  const walkPost = (on) => {
+    walkOn = on;
+    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
+  };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -5003,6 +5193,7 @@ const homeColleges = (state) => {
         const n = ticked().length;
         add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
         add.disabled = !n;
+        if (n) homeCount(n);
       };
       for (const k of pro) {
         const b = logoBtn(k);
@@ -5060,18 +5251,28 @@ const homeColleges = (state) => {
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
     starterChips(host);
   };
-  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
-  // score show in its colors, or the panel's own with no favorite. Nothing
-  // when Celebrations is off. The panel refuses one while a game is live or
-  // the screen is dark or on another page (409), and firmware from before
-  // the key doesn't know it (400): either way the walkthrough says nothing.
-  const celebrate = () => {
-    if (S.celebrate === 0) return;
-    // In the settings posts' queue, after the choices made before it.
-    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
+  // The payoff (walk=2): the panel's You're all set, ALL SET with every
+  // team's logo, then the next game, then its own screen, the setup screen
+  // going by itself. In the settings posts' queue, after the choices made
+  // before it. Firmware from before it answers 400: the setup screen goes
+  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
+  // key): the first favorite's score show in its colors, or the panel's own
+  // with no favorite, nothing when Celebrations is off. The panel refuses one
+  // while a game is live or the screen is dark or on another page (409), and
+  // firmware from before that key doesn't know it (400): either way the
+  // walkthrough says nothing.
+  const payoff = () => {
+    walkOn = false;
+    const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    setQueue = setQueue.then(async () => {
+      if (await post("/gameday/set?walk=2")) return;
+      await post("/gameday/set?walk=0");
+      if (celeb) await post(celeb);
+    });
   };
   const SCREENS = {
     W: {
@@ -5263,10 +5464,13 @@ const homeColleges = (state) => {
     P: {
       title: "You're all set",
       build: (body) => {
-        // Once a path: Back and Next again don't play it twice.
+        // Once a path: Back and Next again don't play it twice, and only
+        // hand the panel back.
         if (wiz.played !== wiz.path) {
           wiz.played = wiz.path;
-          celebrate();
+          payoff();
+        } else if (walkOn) {
+          walkPost(false);
         }
         const says = el("p", "wizsays");
         says.id = "wizSays";
@@ -5335,7 +5539,9 @@ const homeColleges = (state) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was.
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
@@ -5348,6 +5554,10 @@ const homeColleges = (state) => {
     $("#wizTitle").textContent = def.title;
     const body = $("#wizBody");
     body.innerHTML = "";
+    // Each screen keeps the panel's setup screen up (it gives up 2 minutes
+    // after the last post); You're all set plays the panel's payoff, after
+    // which the panel takes its screen back by itself.
+    if (scr !== "P") walkPost(true);
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
@@ -5373,6 +5583,7 @@ const homeColleges = (state) => {
     wizGo("", 0);
   };
   const wizClose = () => {
+    if (walkOn) walkPost(false);
     wiz = null;
     $("#wiz").hidden = true;
     document.body.classList.remove("wizopen");
@@ -5433,14 +5644,23 @@ const homeColleges = (state) => {
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
-        $("#remoteSum").textContent = /^Paired/.test(e.value || "") ? "Paired" : e.value || "WizMote";
-        const paired = /^Paired/.test(e.value || "");
+        // While the panel listens the status says Listening whether or not a
+        // remote is paired, so paired keeps its last value until it ends.
+        const listening = /^Listening/.test(e.value || "");
+        const paired = listening ? remotePaired : /^Paired/.test(e.value || "");
+        remoteKnown = true;
         if (paired !== remotePaired) {
           remotePaired = paired;
           renderFavs();
+          if (S) { renderLists(); renderFxLists(); }
         }
+        renderRemoteState();
         break;
       }
+      case "WizMote Auto-Discovery":
+        remoteListening = ents[e.id].value === true || ents[e.id].state === "ON";
+        renderRemoteState();
+        break;
       case "IP": $("#ip").textContent = e.value || ""; break;
       case "RSSI": if (!(S && (S.wifi || S.health))) signal(e.value ? e.value + " dBm" : ""); break;
       case "Free Heap (PSRAM)": if (!(S && S.health)) $("#psram").textContent = e.value ? Math.round(e.value) + " KiB" : ""; break;

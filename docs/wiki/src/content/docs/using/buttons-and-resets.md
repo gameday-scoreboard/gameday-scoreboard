@@ -14,15 +14,15 @@ A scoreboard with a button on the top of its case works the same way: that butto
 | Press or hold | What happens |
 | --- | --- |
 | Quick press | Turns the panel on or off. |
-| Hold about 1.5 seconds | Shows the panel's `.local` address and its IP address for 20 seconds, then goes back to the board. Nothing is reset. |
+| Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan, or type in a browser:**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
 
-The address hold is the quickest way to find the panel again. See [Wi-Fi](/using/wifi/).
+This hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
 
 Holding longer resets the panel, but nothing resets until you let go. Hold it and watch the screen:
 
 | Hold | The screen says | Let go then and |
 | --- | --- | --- |
-| About 1.5 seconds | The address and IP | nothing is reset; the address stays up for 20 seconds |
+| About 1.5 seconds | The QR code, the address and IP | nothing is reset; they stay up for 20 seconds |
 | 5 to 10 seconds | **Keep holding**, **Wi-Fi reset**, counting down, with a bar filling | nothing is reset |
 | 10 to 20 seconds | **Release to reset Wi-Fi**, and how long to hold to erase all | the panel resets Wi-Fi |
 | 20 to 30 seconds | **Release to erase all**, and how long to hold to cancel | the panel does a factory reset |
@@ -44,7 +44,7 @@ If the network name or password you type in the app is wrong, the panel stays in
 
 ## Factory reset
 
-Factory reset erases everything: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WizMote and the panel layout. The panel restarts into setup the way it came out of the box, with the layout its firmware starts on. Do this before you sell or give the panel away.
+Factory reset erases everything: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WiZmote and the panel layout. The panel restarts into setup the way it came out of the box, with the layout its firmware starts on. Do this before you sell or give the panel away.
 
 Before a factory reset you mean to set up again from, save a backup: **Export settings** on the device page, then **Import settings** once the panel is back on Wi-Fi. See [Back up and restore settings](/using/backup/).
 
@@ -59,7 +59,7 @@ With no app and no device page, hold the boot button until the screen says **Rel
 | Saved Wi-Fi networks | Kept (setup for 15 minutes) | Cleared |
 | Team, mode and favorites | Kept | Cleared |
 | Settings (ticker, brightness, timezone and the rest) | Kept | Cleared |
-| WizMote pairing | Kept | Cleared |
+| WiZmote pairing | Kept | Cleared |
 | Panel layout | Kept | Back to the firmware's starting layout |
 | Firmware version | Kept | Kept |
 

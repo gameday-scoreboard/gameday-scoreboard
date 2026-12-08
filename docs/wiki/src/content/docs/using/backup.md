@@ -30,7 +30,7 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 
 - The panel's **Nickname**. A backup loaded onto a second panel gives it the same nickname, so rename that one afterwards.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
-- Your favorites in their order, with the WizMote's buttons 1 to 4 on the same teams
+- Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
@@ -50,7 +50,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 ## What isn't
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
-- **The WizMote pairing.** Pair the remote again. See [WizMote remote](/using/remote/).
+- **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
 - **Your pictures**. Add them again from your own files. See [Pictures](/using/pictures/).
 
 ## When it won't restore
@@ -66,6 +66,8 @@ The panel checks the whole file before it changes anything. If a setting in it h
 ## When something is left out
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
+
+**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Screen** if you like. See [Ticker speed](/using/ticker/#ticker-speed).
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 

@@ -29,6 +29,8 @@ The next-game card shows both logos, your club on the left, with each club's rec
 - **Red cards** as small red marks under the carded club's logo, one per red card, up to three.
 - **The ticker** with the match stats and the latest goal or card. See below.
 
+On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+
 On a single 64x64 panel there is no room for the latest goal row, the red card marks or the records. The match stats in the ticker carry the goals and cards.
 
 ### Match stats in the ticker
