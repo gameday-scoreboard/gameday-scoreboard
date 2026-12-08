@@ -37,9 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's gaps in small text are easier to read, and the problem report says which log level the panel was at.
+F1's gaps in small text are easier to read, the device page can send a problem report to support, and the problem report says which log level the panel was at.
 
 ### ✨ New
+
+- 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 

@@ -328,3 +328,11 @@ their second round, and a final read back with `?dates=20261101`:
 | `scoreboard_eur_20260906_final.json` | `.../golf/eur/scoreboard?dates=20260906`, Omega European Masters, Final after a playoff (round 5): the 84 who missed the cut have empty lines for rounds 3 and 4 |
 | `scoreboard_lpga_20260531_final.json` | `.../golf/lpga/scoreboard?dates=20260531`, ShopRite LPGA Classic, a 54-hole Final: the 64 who missed the cut have lines for rounds 1 and 2 |
 | `scoreboard_pga_20260924_presidents_cup.json` | `.../golf/pga/scoreboard?dates=20260924`, the Presidents Cup, Final: two sides (`type` "team", USA 17 and INTL 13) and 30 matches, the first kept |
+
+## The problem report
+
+`report/report-waveshare.json` is `GET /gameday/report` (components/gameday/report_page.cpp)
+recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
+seconds after an update, before the log object carried `level`. The device
+page tests (tests/web/report.spec.js) read it through mock_device.py and
+check the form shows it and sends it as it is.

@@ -30,6 +30,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
+                         report recorded from a Waveshare panel,
+                         tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
 
@@ -47,7 +50,9 @@ answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
 the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
-out (pages/wizmote.yaml). Both send the switch and the status as the panel
+out (pages/wizmote.yaml). "report" in the reset body replaces top-level keys of
+the recorded problem report; fail "report" is firmware without it (404), and
+"report_full" a panel with no PSRAM left for it (500, as report_page.cpp). Both send the switch and the status as the panel
 does, the switch first. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
@@ -431,6 +436,8 @@ def entity_post(path, q):
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 LOG = []
+REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
+REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
@@ -2058,6 +2065,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/report":
+            if "report" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "report_full" in FAIL:
+                return self._json(500, {"error": "no room for the report"})
+            return self._json(200, REPORT)
         if u.path == "/events":
             return self._events()
         if u.path == "/_log":
@@ -2108,6 +2121,9 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            REPORT.clear()
+            REPORT.update(copy.deepcopy(REPORT_INITIAL))
+            REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
