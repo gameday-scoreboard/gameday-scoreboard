@@ -810,6 +810,16 @@ static void test_celeb_now() {
         p.duration_ms == kCelebNowPanelMs);
   CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, 0).color == celeb_bright(kCelebNowPanelRgb));
   CHECK(celeb_now_plan(CelebLevel::OFF, true, Sport::FOOTBALL, dal).kind == CelebKind::NONE);
+
+  // The words over a show: the team's color over the dark shows, white over
+  // the wave, the lamp and confetti; on a flash white, or black on a color
+  // too light for white (yellow 0xFFFF00 weighs 225,930 against 160,000).
+  CHECK(celeb_words_rgb(CelebKind::TOUCHDOWN, 0x0050C0) == 0x0050C0);
+  CHECK(celeb_words_rgb(CelebKind::WAVE, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::GOAL_LAMP, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::WIN, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0x002A5C) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
 }
 
 int main() {

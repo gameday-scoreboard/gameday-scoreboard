@@ -9,7 +9,7 @@ NBA, WNBA and men's and women's college basketball games share one board. This p
 
 ## Before the game
 
-The next-game card shows both logos, your team on the left, with the records under them. A men's college basketball team in the AP Top 25 has its rank on the outer top corner of its logo, small white digits on a black patch, before and during the game; see [Football](/using/football/#before-the-game) for the details. The ticker carries the tip-off day and time in the panel's timezone, the playoff series when there is one, the betting line, over/under and TV channel when ESPN has them and **Odds, TV and win chance** is on, and the arena.
+The next-game card shows both logos, your team on the left, with the records under them. A men's college basketball team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#19 ILL**, before the game and at the final; see [Football](/using/football/#before-the-game) for the details. The ticker carries the tip-off day and time in the panel's timezone, the playoff series when there is one, the betting line, over/under and TV channel when ESPN has them and **Odds, TV and win chance** is on, and the arena.
 
 A team ESPN has no logo for, like a Division III school playing a Division I team, shows its abbreviation in the logo's place, in its team color. A team color too dark to read on the panel uses the team's second color, or white when that is dark too or ESPN has no color for the team.
 

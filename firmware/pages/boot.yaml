@@ -1,30 +1,38 @@
 # Boot and setup screen. Shown over everything until the panel is on WiFi
 # and has shown its connect hint for a while; the boot button brings the
-# full address back.
+# panel's page and address back.
 #
 # Five states, driven by the real WiFi state every half second. Each is a
 # title plus up to four lines: small, big, small, small. boot_refresh tests
 # them in this order: connected, waiting, wifi lost, setup, connecting.
 #
-# Three of them carry a QR code for https://app.gameday-scoreboard.com/setup,
-# an app link: the phone opens the Game Day app when it is installed and
-# the setup web page when it is not. Keep it at 42 bytes or less (it is
-# 40): LVGL encodes at error correction M, so 42 bytes is the most that
-# fits QR version 3, the largest that draws 2 px a module in 64 px. On a
-# 128 px chain the code sits on the left half and the lines move to the right half, so
-# nothing has to take turns with it. On a single 64 px panel there is no
-# room for both, so the code takes turns with the lines. See boot_qr_box
-# below for the sizing and boot_qr_cycle for the timing.
+# Off Wi-Fi (wifi lost, setup, sign-in) the QR code is an app link,
+# https://app.gameday-scoreboard.com/setup: the phone opens the Game Day app
+# when it is installed and the setup web page when it is not. On Wi-Fi
+# (invited, the boot button) it is the panel's own page by IP,
+# http://192.168.1.63/ (boot_view picks). The IP and not the .local name,
+# which needs Bonjour on the phone and wasn't tried from a camera on an
+# iPhone. Keep either at 42 bytes or less (the app link is 40, an IP link
+# 23 at most): LVGL encodes at error correction M, so 42 bytes is the most
+# that fits QR version 3, the largest that draws 2 px a module in 64 px. On
+# a 128 px chain the code sits on the left half and the lines move to the
+# right half, so the code never takes turns. On a single 64 px panel there
+# is no room for both, so the code takes turns with the lines. See
+# boot_qr_box below for the sizing and boot_qr_cycle for the timing.
 #
 #   joined      ON WI-FI over the network's name and confetti, full width,
 #               no QR, for 4 s (boot_joined_show)
-#   invited     64:  Make it / yours in / the app (5 s), QR (8 s), then
-#                    Open / gameday- / 2f6a70.local (5 s)
-#               128: QR + the same lines, the address taking the 5 s turn
-#                    on the right
-#               Set up from the app: the same turns with no QR, full width
-#               on 128
-#   address     Open / gameday- / 2f6a70.local, no QR, for 8 s
+#   invited     64:  Scan to / make it / yours (5 s), the panel's QR (8 s)
+#               128: the panel's QR + the same lines
+#               Set up from the app: Make it yours / in the app, full
+#               width, no QR and no address, since the app is open on the
+#               phone that did it
+#   address     Open / gameday- / 2f6a70.local, no QR, for 8 s, only with
+#               "Show address at boot" on (off unless the owner turns it on)
+#   button      64:  Scan, or / type in a / browser: (5 s), the panel's QR
+#                    (8 s), gameday- / 2f6a70.local / <IP> (5 s)
+#               128: the panel's QR + the words (5 s), then the address
+#                    (13 s) on the right
 #   wifi lost   64:  Wi-Fi / lost / open app (5 s), QR (8 s)
 #               128: QR + Wi-Fi / lost / open app
 #   setup       64:  SETUP / Game Day / app (5 s), QR (8 s), then once the
@@ -67,18 +75,19 @@
 # Then the panel asks once. A panel with no team picked that has never
 # shown it (boot_invited, kept through restarts) gets "invited" for up to
 # 45 seconds, or until a team is picked, and never again after that: no
-# setup screen comes back over the board. Only a panel set up on the hotspot
-# page (boot_hotspot_setup, kept through restarts) gets the QR that opens
-# the app. Every other panel leaves it out: the app set it up and is
-# already on the phone, or it was set up before the panel kept track. The
-# address turn is what "Show address at boot" on the device page controls,
-# since it is how someone who set the panel up through the hotspot finds it
-# again. Any other new join shows "address" for 8 seconds
-# with the setting on and goes straight to the board with it off. Coming
-# back to the same network after a drop shows nothing. A boot button hold
-# always shows the full address and IP, full width, with no QR, for 20
-# seconds. Off Wi-Fi the overlay never hides, so the button cannot blank a
-# panel that is in setup or has lost its network.
+# setup screen comes back over the board. A panel set up on the hotspot
+# page (boot_hotspot_setup, kept through restarts) always gets it, team or
+# not, with a QR that opens the panel's own page: the phone's last screen
+# there points at this QR (hotspot_page.h), so one scan gets there with
+# nothing typed. Every other panel gets it with no QR and no address: the
+# app set it up and is already on the phone, or it was set up before the
+# panel kept track. Any other new join shows "address" for 8 seconds with
+# "Show address at boot" on and goes straight to the board with it off,
+# which is the default. Coming back to the same network after a drop shows
+# nothing. A boot button hold always shows the panel's QR, the address and
+# the IP for 20 seconds: the one place the address stays, for typing it or
+# for support. Off Wi-Fi the overlay never hides, so the button cannot
+# blank a panel that is in setup or has lost its network.
 #
 # Nothing here should scroll. Lines are kept to 12 characters (60 px of
 # Spleen 5x8) on a 64 px column, the hostname is split at its dash to fit,
@@ -200,9 +209,9 @@ globals:
     restore_value: yes
     initial_value: 'false'
   # The panel was last set up on the hotspot page, and the invitation hasn't
-  # drawn since: its invitation gets the QR to the app. Kept through restarts
-  # so a put-off invitation keeps it; cleared when the invitation draws or
-  # the panel goes back into setup. A panel set up from the app, or before
+  # drawn since: it gets the invitation, with the QR to the panel's page.
+  # Kept through restarts so a put-off invitation keeps it; cleared when the
+  # invitation draws or the panel goes back into setup. A panel set up from the app, or before
   # this was saved, has it false and gets no QR.
   - id: boot_hotspot_setup
     type: bool
@@ -258,7 +267,9 @@ script:
 
   # Pick the layout (see boot_layout) and show or hide the QR. The layout is
   # only reapplied when it changes, since boot_refresh calls this twice a
-  # second.
+  # second. The QR opens the panel's page on a Wi-Fi it can be reached on,
+  # and the app anywhere else (off Wi-Fi, or a Wi-Fi that wants a sign-in).
+  # It is encoded again only when that link changes.
   - id: boot_view
     parameters:
       side: bool
@@ -269,8 +280,38 @@ script:
             id(boot_layout_side) = side;
             id(boot_layout).execute(side);
           }
-          if (qr) lv_obj_set_hidden(id(boot_qr_box), false);
-          else lv_obj_set_hidden(id(boot_qr_box), true);
+          if (qr) {
+            // The link last encoded, as an FNV-1a hash: 4 bytes of static
+            // RAM where a std::string took 32, and nothing allocated on the
+            // twice-a-second repaint. 0 is the app link the QR starts with.
+            static uint32_t shown = 0;
+            static const char APP[] = "https://app.gameday-scoreboard.com/setup";
+            char url[48];
+            snprintf(url, sizeof(url), "%s", APP);
+            auto *w = wifi::global_wifi_component;
+            if (w != nullptr && w->is_connected() && !id(gameday_ctl).captive()) {
+              for (auto &a : w->wifi_sta_ip_addresses()) {
+                if (a.is_set() && a.is_ip4()) {
+                  char buf[40];
+                  a.str_to(buf);
+                  snprintf(url, sizeof(url), "http://%s/", buf);
+                  break;
+                }
+              }
+            }
+            uint32_t h = 0;
+            if (strcmp(url, APP) != 0) {
+              h = 2166136261u;
+              for (const char *p = url; *p != '\0'; p++)
+                h = (h ^ (uint8_t) *p) * 16777619u;
+            }
+            if (h != shown) {
+              shown = h;
+              lv_qrcode_update(id(boot_qr), url, strlen(url));
+            }
+            lv_obj_set_hidden(id(boot_qr_box), false);
+          } else
+            lv_obj_set_hidden(id(boot_qr_box), true);
 
   # Write the four lines. A line wider than its column scrolls at 12 px/s,
   # about two and a half characters a second, not LVGL's 40 px/s default.
@@ -313,7 +354,7 @@ script:
   # first 5 s, 1 for the next 8 s, then 2 for 5 s when extra is true, and for
   # owner 4 a last 5 s as 3, round and round. boot_refresh decides what each
   # frame shows. owner says whose run it is (1 invited, 2 wifi lost, 3
-  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 invited with no QR, 0
+  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0
   # none): a new owner, or
   # the same one gaining or losing its extra turn, starts again at frame 0,
   # so a run never opens partway through. 0 stops the turns.
@@ -348,6 +389,13 @@ script:
           if (w == nullptr) return;
           // The boot button's countdown has the screen (boot_hold_tick).
           if (id(boot_hold_stage) >= 2) return;
+          // The button's 20 s (boot_show_address, the only caller with
+          // via_button): boot_check is stopped once the board is up, and it
+          // is what repaints the turns twice a second. boot_hide stops it
+          // again at the end. Here rather than an action in that script:
+          // each action costs static RAM.
+          if (via_button)
+            id(boot_check).start_poller();
           // The app is mid-handover, or the panel is switching to a network
           // picked on the device page or in the app: no QR and no turns,
           // just JOINING.
@@ -451,12 +499,14 @@ script:
               id(boot_joined_ssid) = ssid;
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
-              // keeps it for the next.
-              id(boot_join_invite) = !id(gameday_ctl).setup_done() && !id(boot_invited);
+              // keeps it for the next. After a hotspot setup it shows even
+              // on a panel with a team: the phone's last screen there points
+              // at its QR.
+              id(boot_join_invite) = id(boot_join_qr) || (!id(gameday_ctl).setup_done() && !id(boot_invited));
               id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
               ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
                        app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
-                       id(boot_join_invite) ? (id(boot_join_qr) ? "the invitation with the app's QR code" : "the invitation, no QR")
+                       id(boot_join_invite) ? (id(boot_join_qr) ? "the invitation with the panel's QR code" : "the invitation, no QR")
                        : id(boot_join_addr) ? "the address"
                                             : "the board");
               if (moment)
@@ -471,8 +521,7 @@ script:
               id(boot_view).execute(false, false);
               id(boot_set_lines).execute("", "", "", "", false);
             } else if (via_button || id(boot_show_address).is_running()) {
-              // Boot button hold: always the full address and IP, never the
-              // QR, full width.
+              // Boot button hold.
               std::string ip;
               for (auto &a : w->wifi_sta_ip_addresses()) {
                 if (a.is_set() && a.is_ip4()) {
@@ -482,14 +531,26 @@ script:
                   break;
                 }
               }
-              id(boot_qr_cycle).execute(0, false);
-              id(boot_view).execute(false, false);
-              if (wide)
-                id(boot_set_lines).execute("On your phone, open", host, "or " + ip, "then pick your team", false);
-              else if (h2.empty())
-                id(boot_set_lines).execute("Open", h1, ip, "pick a team", false);
+              // The panel's QR, then the address and IP to type. On 64 they
+              // take turns: the words (5 s), the QR (8 s), the address
+              // (5 s). On 128 the QR stays on the left and the right half
+              // goes from the words to the address. A Wi-Fi that wants a
+              // sign-in often keeps phones from reaching the panel, so
+              // there the address alone, full width, as before.
+              const bool qr = !id(gameday_ctl).captive();
+              id(boot_qr_cycle).execute(qr ? 6 : 0, qr);
+              const int frame = id(boot_qr_frame);
+              id(boot_view).execute(wide && qr, qr && (wide || frame == 1));
+              if (!qr && wide)
+                id(boot_set_lines).execute("On your phone, open", host, "or " + ip, "", false);
+              else if (!qr)
+                id(boot_set_lines).execute(h2.empty() ? "Open" : h1, h2.empty() ? h1 : h2, ip, "", false);
+              else if (frame == 1 && !wide)
+                id(boot_set_lines).execute("", "", "", "", false);
+              else if (frame == 0)
+                id(boot_set_lines).execute("Scan, or", "type in a", "browser:", "", false);
               else
-                id(boot_set_lines).execute(h1, h2, ip, "pick a team", false);
+                id(boot_set_lines).execute(h1, h2.empty() ? ip : h2, h2.empty() ? "" : ip, "", false);
             } else if (id(gameday_ctl).captive()) {
               // On Wi-Fi, but it holds everything behind a sign-in page
               // (components/gameday/captive.h). The panel can't sign in, so
@@ -509,28 +570,35 @@ script:
               if (id(boot_join_invite)) {
                 // Not while the screen is dark (the night schedule, the
                 // panel turned off): nobody saw it, so it waits for a
-                // later boot. The hotspot flag goes with it; this join keeps
-                // its QR through boot_join_qr.
-                if (!id(boot_invited) && !id(gameday_ctl).screen_dark()) {
+                // later boot. The hotspot flag goes with it, also on a panel
+                // invited before (it gets the invitation again after a
+                // hotspot setup), so it shows once; this join keeps its QR
+                // through boot_join_qr.
+                if ((!id(boot_invited) || id(boot_hotspot_setup)) && !id(gameday_ctl).screen_dark()) {
                   id(boot_invited) = true;
                   id(boot_hotspot_setup) = false;
                   id(boot_invited_save).execute();
                 }
-                // On 64 the lines (5 s), the QR (8 s), the address (5 s);
-                // on 128 the QR stays beside them. Any setup but the hotspot
-                // page: the same turns with no QR, full width on 128.
-                id(boot_qr_cycle).execute(qr ? 1 : 6, id(gameday_ctl).show_boot_address());
-                const int frame = id(boot_qr_frame);
-                const bool show_qr = qr && (wide || frame == 1);
-                id(boot_view).execute(wide && qr, show_qr);
-                if (frame == 2)
-                  id(boot_set_lines).execute("Open", wide && !qr ? host : h1, wide && !qr ? "" : h2, "", false);
-                else if (show_qr && !wide)
-                  id(boot_set_lines).execute("", "", "", "", false);
-                else if (wide && !qr)
-                  id(boot_set_lines).execute("", "Make it yours", "in the app", "", false);
-                else
-                  id(boot_set_lines).execute("Make it", "yours in", "the app", "", false);
+                if (!qr) {
+                  // Set up from the app, which is open on the phone that
+                  // did it: no QR and no address.
+                  id(boot_qr_cycle).execute(0, false);
+                  id(boot_view).execute(false, false);
+                  if (wide)
+                    id(boot_set_lines).execute("", "Make it yours", "in the app", "", false);
+                  else
+                    id(boot_set_lines).execute("Make it", "yours in", "the app", "", false);
+                } else {
+                  // The panel's own page: on 64 the words (5 s), then the
+                  // QR (8 s); on 128 the QR stays beside them.
+                  id(boot_qr_cycle).execute(1, false);
+                  const bool show_qr = wide || id(boot_qr_frame) == 1;
+                  id(boot_view).execute(wide, show_qr);
+                  if (show_qr && !wide)
+                    id(boot_set_lines).execute("", "", "", "", false);
+                  else
+                    id(boot_set_lines).execute("Scan to", "make it", "yours", "", false);
+                }
               } else if (id(boot_join_addr)) {
                 id(boot_qr_cycle).execute(0, false);
                 id(boot_view).execute(false, false);
@@ -768,6 +836,9 @@ script:
       - lvgl.obj.update:
           id: boot_overlay
           hidden: false
+      # boot_refresh(via_button) above started boot_check again, which paints
+      # it twice a second so the QR and the address take their turns on a
+      # panel already showing the board; boot_hide stops it.
       - delay: 20s
       - script.execute: boot_hide
 
@@ -1179,20 +1250,23 @@ lvgl:
                 indicator:
                   bg_opa: COVER
                   bg_color: 0xFFD000
-            # QR code for the app. boot_view shows and hides it. Always the
+            # QR code for the app or the panel's page (boot_view picks and
+            # shows it). Always the
             # left 64 px: the whole screen of a single panel, taking turns
             # with the lines, or the left half of a 128 px chain with the
             # lines beside it. Listed last so it draws over the lines and bar,
             # and the black box keeps them out from under the code.
             #
             # LVGL encodes it in byte mode at error correction M and picks the
-            # smallest version that fits: the 35 character URL is version 3,
-            # 29x29 modules (Q does not fit at version 3, so M is the
-            # strongest that keeps modules this big). At 64 px that is 2 px
-            # per module, 58 px, with a 3 px lit border as the quiet zone,
-            # which is all that is left on a 64 px panel. Apple's barcode
-            # reader decodes that offline with a dark frame right against
-            # the border; bench it with a real phone before release.
+            # smallest version that fits: the 40 character app link is
+            # version 3, 29x29 modules (Q does not fit at version 3, so M is
+            # the strongest that keeps modules this big). At 64 px that is
+            # 2 px per module, 58 px, with a 3 px lit border as the quiet
+            # zone, which is all that is left on a 64 px panel. Apple's
+            # barcode reader decodes that offline with a dark frame right
+            # against the border; bench it with a real phone before release.
+            # The panel's page, 15 to 23 characters, is always version 2,
+            # 25x25: 50 px with a 7 px border.
             #
             # A QR wants dark modules on a light background, so the light
             # modules and the border are the lit ones. They are grey, not
