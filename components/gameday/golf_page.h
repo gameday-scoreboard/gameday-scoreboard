@@ -1564,7 +1564,10 @@ inline bool golf_film_word(const GolfFilmCue &q, const ::golf::FilmText &ft, flo
       else if (ft.id == I::kName)
         golf_upper(out, n, q.name, 9);
       else if (ft.id == I::kScore) {
-        // The total before the eagle, ticking down to the one after
+        // The total before the eagle, ticking down to the one after. None
+        // for a golfer out of the standings (still finishing an earlier round)
+        if (q.total == ::espn::golf::kNoTotal)
+          break;
         const int off = ::golf::eagle_tick(t).strokes_off;
         const int gain = q.par > q.strokes ? q.par - q.strokes : 2;
         golf_par_text(out, n, q.total + gain - (off >= 2 ? gain : off));
