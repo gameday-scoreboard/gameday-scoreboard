@@ -4962,6 +4962,18 @@ const homeColleges = (state) => {
     walkOn = on;
     setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+  };
   const teamWord = () => {
     const keys = realFavKeys();
     if (keys.length !== 1) return keys.length ? "your teams" : "";
@@ -5159,6 +5171,7 @@ const homeColleges = (state) => {
         const n = ticked().length;
         add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
         add.disabled = !n;
+        if (n) homeCount(n);
       };
       for (const k of pro) {
         const b = logoBtn(k);
@@ -5216,6 +5229,7 @@ const homeColleges = (state) => {
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
     starterChips(host);
   };
   // The payoff (walk=2): the panel's You're all set, ALL SET with every
@@ -5503,7 +5517,9 @@ const homeColleges = (state) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was.
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {

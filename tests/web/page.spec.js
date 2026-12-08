@@ -5162,15 +5162,20 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   expect((await pro.evaluateAll((bs) => bs.map((b) => b.dataset.key))).sort()).toEqual(COPPELL.teams.slice().sort());
   await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6);
   await expect(page.locator("#wizAddAll")).toHaveText("Add all 6");
+  // The panel's Where's home says the same number as the button.
+  await expectSet(request, { hometeams: "6" });
   // Untick one first.
   await page.locator('.wizpro .wizlogo[data-key="wnba:3"]').click();
   await expect(page.locator("#wizAddAll")).toHaveText("Add all 5");
+  await expectSet(request, { hometeams: "5" });
   await page.locator("#wizAddAll").click();
   await expectSet(request, { favs: "nfl:6,nba:6,nhl:9,mlb:13,mls:185" });
   // The one left unticked stays out.
   await expect(page.locator("#wizAddAll")).toHaveText("Add all");
   await expect(page.locator("#wizAddAll")).toBeDisabled();
   await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
+  // Added, the button offers none: the panel keeps its count (it shows the team row now).
+  expect((await sets(request)).filter((q) => "hometeams" in q).map((q) => q.hometeams)).toEqual(["6", "5"]);
 
   // Texas's colleges: the football schools, then More for the rest.
   const col = page.locator(".wizcol .wizlogo");
@@ -5203,6 +5208,8 @@ test("Where's home follows What you watch: no college row for pro, college first
   // The pro teams' leagues were left out of what they watch: none ticked.
   await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(0);
   await expect(page.locator("#wizAddAll")).toBeDisabled();
+  // Add all offers none, and the town has home teams: no count for the panel, not "No home teams".
+  expect((await sets(request)).filter((q) => "hometeams" in q)).toEqual([]);
   // A college tap adds the school's team in a league they kept.
   await page.locator('.wizcol .wizlogo[data-key="ncaa:251"]').click();
   await expectSet(request, { favs: "ncaa:251" });
