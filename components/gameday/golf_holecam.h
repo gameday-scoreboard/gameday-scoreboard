@@ -164,6 +164,10 @@ inline float cam_ease_out(float t) {
 // Club angles in degrees on screen (y down): 0 points right, 90 straight
 // down, 180 left, 215 up and behind. The backswing turns the angle up, the
 // downswing and follow-through turn it down past 0 to over the shoulder.
+// The hole cam's swing: the films keep the same four numbers
+// (golf_sprites.h kAddress and on) with their own easing, so change both
+// together. Both headers share one build unit on the panel, so the names
+// differ.
 constexpr float kSwingAddress = 78;
 constexpr float kCamSwingTop = 215;
 constexpr float kSwingFinish = -115;
