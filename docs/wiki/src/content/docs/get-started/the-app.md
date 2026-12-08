@@ -141,6 +141,10 @@ On iPhone, once the panel runs firmware with setup on its device page, **Walk th
 :::
 
 :::note[Coming in the next app update]
+On iPhone, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 :::
 
