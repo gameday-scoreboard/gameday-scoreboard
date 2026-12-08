@@ -10681,8 +10681,14 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       case ::espn::SetKind::TOWN:
         home = true;
         this->walk_.home_n = -1;
+        this->walk_.offer_n = 0;
         break;
       case ::espn::SetKind::HOMETEAMS:
+        home = true;
+        break;
+      // Use my location's home teams, offered on Where's home; none takes
+      // the offer off.
+      case ::espn::SetKind::OFFER:
         home = true;
         break;
       // Big moments: each tap plays a sample of what a score looks like.
@@ -10716,17 +10722,28 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       this->walk_row_build_(nullptr);
       this->walk_.level = this->display_level();
       this->walk_.home_n = -1;
+      this->walk_.offer_n = 0;
+      this->walk_.slide_ms = 0;
       ESP_LOGI(TAG, "Setup screen up");
     }
     ::espn::walk_open(this->walk_.walk, now);
   }
   // After the town's reset above, so a count posted with its town stands.
-  for (const auto &op : ops)
+  for (const auto &op : ops) {
     if (op.kind == ::espn::SetKind::HOMETEAMS)
       this->walk_.home_n = (int8_t) op.value;
+    if (op.kind == ::espn::SetKind::OFFER)
+      this->walk_offer_set_(op.teams);
+  }
+  // The offer up and some of it added: they slide into the row.
+  const bool offered = this->walk_home_up_() && this->walk_.offer_n > 0;
   if (this->walk_open() && want != 2) {
     if (favs) {
       this->walk_row_build_(&before);
+      if (offered && this->walk_.added_n > 0) {
+        this->walk_.slide_ms = now != 0 ? now : 1;
+        ESP_LOGI(TAG, "Setup screen: %u offered home teams added", (unsigned) this->walk_.added_n);
+      }
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
     } else if (name && !this->nick_.empty()) {
       // Until the next choice it answers, as every step's answer stays.
@@ -10787,6 +10804,7 @@ void GamedayComponent::walk_row_build_(const FavRefs *before) {
   r.changed = nullptr;
   r.added = false;
   r.newest = -1;
+  r.added_n = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++) {
     const uint32_t id = this->fav_id_(i);
     const uint8_t league = this->fav_league_(i);
@@ -10799,11 +10817,13 @@ void GamedayComponent::walk_row_build_(const FavRefs *before) {
       r.urls[r.n].assign(url.data(), url.size());
       r.teams[r.n] = {league, id};
     }
-    if (before != nullptr && r.changed == nullptr &&
-        std::find(before->begin(), before->end(), r.teams[r.n]) == before->end()) {
-      r.changed = t->name;
-      r.added = true;
-      r.newest = r.n;
+    if (before != nullptr && std::find(before->begin(), before->end(), r.teams[r.n]) == before->end()) {
+      r.added_n++;
+      if (r.changed == nullptr) {
+        r.changed = t->name;
+        r.added = true;
+        r.newest = r.n;
+      }
     }
     r.n++;
   }
@@ -10820,6 +10840,25 @@ void GamedayComponent::walk_row_build_(const FavRefs *before) {
       break;
     }
   }
+}
+
+void GamedayComponent::walk_offer_set_(const std::vector<::espn::TeamRef> &teams) {
+  WalkScreen &r = this->walk_;
+  r.offer_n = 0;
+  r.slide_ms = 0;
+  for (const auto &ref : teams) {
+    const ::espn::Team *t = walk_team(ref.league, ref.id);
+    if (t == nullptr || r.offer_n >= FAV_MAX)
+      continue;
+    // Made once a team, as the row's are: in PSRAM, so redraws allocate nothing.
+    if (!(r.offer[r.offer_n] == ref) || r.offer_urls[r.offer_n].empty()) {
+      const std::string url = ::espn::team_logo_url(t->league, t->espn_id, t->abbr);
+      r.offer_urls[r.offer_n].assign(url.data(), url.size());
+      r.offer[r.offer_n] = ref;
+    }
+    r.offer_n++;
+  }
+  ESP_LOGI(TAG, "Setup screen: %u home teams offered", (unsigned) r.offer_n);
 }
 
 void GamedayComponent::walk_loop_() {
@@ -10862,10 +10901,22 @@ void GamedayComponent::walk_loop_() {
   const ::espn::WalkView v = this->walk_.walk.view;
   const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET ||
                      v == ::espn::WalkView::NEXT || v == ::espn::WalkView::DARK;
-  if (logos && now - this->walk_.touch_ms >= 1000) {
+  const bool offer = v == ::espn::WalkView::HOME && this->walk_.offer_n > 0;
+  if ((logos || offer) && now - this->walk_.touch_ms >= 1000) {
     this->walk_.touch_ms = now;
     for (uint8_t i = 0; i < this->walk_.n; i++)
       this->logos_.get(this->walk_.urls[i]);
+    for (uint8_t i = 0; offer && i < this->walk_.offer_n; i++)
+      this->logos_.get(this->walk_.offer_urls[i]);
+  }
+  // Offered teams sliding into the row: a frame each loop, and once more in
+  // place. Then the offer is spent.
+  if (this->walk_.slide_ms != 0) {
+    redraw = true;
+    if (v != ::espn::WalkView::TEAMS || now - this->walk_.slide_ms >= ::espn::kWalkSlideMs) {
+      this->walk_.slide_ms = 0;
+      this->walk_.offer_n = 0;
+    }
   }
   if (redraw)
     this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
@@ -11045,6 +11096,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::WALK:
       case ::espn::SetKind::HOMETEAMS:
+      case ::espn::SetKind::OFFER:
         break;  // apply_set_'s, around the rest of the request (walk_set_)
       case ::espn::SetKind::REMOTE: {
         ::espn::RemoteTarget t;

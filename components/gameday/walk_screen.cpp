@@ -6,7 +6,9 @@
 // whatever is on. A heading in gold with a rule under it, and below it:
 // - before any answer, a line saying the choices show here;
 // - Where is this scoreboard?: "This panel is" and the name under it;
-// - Where's home: the town, its weather and how many home teams setup offers;
+// - Where's home: the town, its weather and how many home teams setup offers,
+//   or with a phone's Use my location the home teams' logos, dim, offered
+//   until the owner adds them, then sliding into the row;
 // - each team added or taken off, the favorites as a row of logos, the
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
@@ -71,6 +73,22 @@ void walk_hide(lv_obj_t *o, bool hide) {
     lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
+// The k-th logo of the row or the offer, made at its first use.
+lv_obj_t *walk_img(lv_obj_t *box, std::array<lv_obj_t *, FAV_MAX> &imgs, int k) {
+  if (imgs[k] == nullptr) {
+    imgs[k] = lv_image_create(box);
+    lv_image_set_pivot(imgs[k], 0, 0);
+  }
+  return imgs[k];
+}
+
+// A logo dimmed toward black by opa: an offered team not added yet.
+constexpr lv_opa_t kOfferDim = 166;
+void walk_dim(lv_obj_t *img, lv_opa_t opa) {
+  lv_obj_set_style_image_recolor(img, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_image_recolor_opa(img, opa, 0);
+}
+
 int32_t walk_text_w(const char *text, const lv_font_t *font) {
   lv_point_t sz{};
   lv_text_get_size(&sz, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -88,12 +106,14 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const bool show = ::espn::walk_shown(w.walk) && !qc;
   // The row of logos: each team added, and You're all set's.
   const bool grid = show && (view == WalkView::TEAMS || view == WalkView::ALLSET) && w.n > 0;
+  // Where's home's offer: the home teams Use my location found, dim.
+  const bool offer = show && view == WalkView::HOME && w.offer_n > 0;
   // One logo: the next game's team.
   const bool one = show && (view == WalkView::DARK || view == WalkView::NEXT) && w.next >= 0 && w.next < w.n;
   // A show on the canvas: a celebration's sample, or You're all set's confetti.
   const bool fx = show && (view == WalkView::SAMPLE || view == WalkView::ALLSET) && ::espn::celeb_animated(w.plan.kind);
   // A logo came: only the views with logos wait on one.
-  if (logo && !grid && !one)
+  if (logo && !grid && !one && !offer)
     return;
   if (w.box == nullptr) {
     if (!show)
@@ -126,7 +146,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   }
   // Not drawn, the logos let go of their images, so none points at one the
   // cache drops.
-  if (!grid)
+  if (!grid && !offer)
     for (lv_obj_t *img : w.imgs)
       if (img != nullptr) {
         walk_src(img, blank);
@@ -230,7 +250,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_label_set_text(w.words, name);
     lv_obj_set_y(w.words, nm.name_y);
   } else if (view == WalkView::HOME) {
-    this->walk_home_draw_(wide, W, small, f12, mid);
+    this->walk_home_draw_(wide, W, small, f12, mid, blank);
   } else if (view == WalkView::SAMPLE) {
     // What a score of the first team plays, where the board puts its words.
     const ::espn::CelebPlan &p = w.plan;
@@ -257,33 +277,42 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     const int32_t top = all ? 19 : 12, H = all ? 44 : 40, under = all ? 0 : 3;
     const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - under);
     const int shown = n - g.first;
-    const int32_t grid_h = g.rows * g.size + (g.rows - 1) * ::espn::kWalkLogoGap;
-    const int32_t y0 = top + (H - under - grid_h) / 2;
+    // Offered teams just added come from their places in the offer, lighting
+    // up as they go; the gold line waits for them to land.
+    const bool sliding = !all && w.slide_ms != 0;
+    const uint32_t t = sliding ? millis() - w.slide_ms : ::espn::kWalkSlideMs;
+    char town_out[8], wx_out[8];  // only the layout is wanted
+    const ::espn::WalkOffer o = ::espn::walk_offer("", "", W, town_out, sizeof(town_out), wx_out, sizeof(wx_out));
+    const ::espn::WalkGrid og = ::espn::walk_offer_grid(w.offer_n, W, o);
     for (int k = 0; k < FAV_MAX; k++) {
-      if (w.imgs[k] == nullptr) {
-        w.imgs[k] = lv_image_create(w.box);
-        lv_image_set_pivot(w.imgs[k], 0, 0);
-      }
-      lv_obj_t *img = w.imgs[k];
+      lv_obj_t *img = walk_img(w.box, w.imgs, k);
       if (k >= shown) {
         walk_src(img, blank);
         lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
         continue;
       }
       const int i = g.first + k;
-      const int row = k / g.per_row, col = k % g.per_row;
-      // Each row centered, the last one too when it is shorter.
-      const int in_row = std::min(g.per_row, shown - row * g.per_row);
-      const int32_t row_w = in_row * g.size + (in_row - 1) * ::espn::kWalkLogoGap;
-      const int32_t x = (W - row_w) / 2 + col * (g.size + ::espn::kWalkLogoGap);
-      const int32_t y = y0 + row * (g.size + ::espn::kWalkLogoGap);
+      const ::espn::WalkAt at = ::espn::walk_grid_at(g, k, shown, W, top, H - under);
+      int32_t x = at.x, y = at.y, size = g.size;
+      lv_opa_t dim = 0;
+      for (int j = 0; sliding && j < w.offer_n; j++) {
+        if (!(w.offer[j] == w.teams[i]))
+          continue;
+        const ::espn::WalkAt from = ::espn::walk_grid_at(og, j, w.offer_n, W, o.logo_y, o.logo_h);
+        x = ::espn::walk_slide(from.x, at.x, t);
+        y = ::espn::walk_slide(from.y, at.y, t);
+        size = ::espn::walk_slide(og.size, g.size, t);
+        dim = (lv_opa_t) ::espn::walk_slide(kOfferDim, 0, t);
+        break;
+      }
       image::Image *got = this->logos_.get(w.urls[i]);  // nullptr while it downloads: logo_ready redraws
       walk_src(img, got != nullptr ? got : blank);
-      lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
+      lv_image_set_scale(img, size * 256 / ::espn::kWalkLogo);
       lv_obj_set_pos(img, x, y);
+      walk_dim(img, dim);
       lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);
-      if (!all && i == w.newest) {
-        lv_obj_set_pos(w.mark, x, y + g.size + 1);
+      if (!all && i == w.newest && t >= ::espn::kWalkSlideMs) {
+        lv_obj_set_pos(w.mark, at.x, at.y + g.size + 1);
         lv_obj_set_size(w.mark, g.size, 1);
         lv_obj_remove_flag(w.mark, LV_OBJ_FLAG_HIDDEN);
       }
@@ -293,6 +322,11 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
       lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
       lv_label_set_text_static(w.words, "ALL SET");
       lv_obj_set_y(w.words, 1);
+    } else if (w.added_n > 1) {
+      // Several at once (Add all): "5 teams added", "+5 teams" on 64.
+      ::espn::walk_added_n(w.added_n, W, text, sizeof(text));
+      lv_obj_set_style_text_color(w.line, lv_color_hex(kGreen), 0);
+      lv_label_set_text(w.line, text);
     } else if (w.changed != nullptr) {
       // "FC Dallas added" on a wide board, "+FC Dallas" on 64; the name
       // without its city when the whole one doesn't fit.
@@ -407,7 +441,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
 // no letters (a ZIP code): then the place the lookup found. 64x64 drops what
 // follows the first comma ("Coppell, TX" is "Coppell").
 void GamedayComponent::walk_home_draw_(bool wide, int32_t W, const lv_font_t *small, const lv_font_t *f12,
-                                       const lv_font_t *mid) {
+                                       const lv_font_t *mid, image::Image *blank) {
   WalkScreen &w = this->walk_;
   const char *typed = this->wx_.town;
   bool letters = false;
@@ -433,6 +467,40 @@ void GamedayComponent::walk_home_draw_(bool wide, int32_t W, const lv_font_t *sm
     snprintf(wx, sizeof(wx), "%s", not_found ? (wide ? "Town not found" : "Not found") : "Looking it up");
   }
   char town_out[56], wx_out[56];
+  if (w.offer_n > 0) {
+    // Use my location's offer: the town on one line, the home teams' logos
+    // dim under it, the weather, and the phone's question.
+    const ::espn::WalkOffer o = ::espn::walk_offer(town, wx, W, town_out, sizeof(town_out), wx_out, sizeof(wx_out));
+    lv_obj_set_style_text_font(w.words, o.town.px >= 12 ? f12 : small, 0);
+    lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text(w.words, town_out);
+    lv_obj_set_y(w.words, o.town_y);
+    const ::espn::WalkGrid g = ::espn::walk_offer_grid(w.offer_n, W, o);
+    for (int k = 0; k < FAV_MAX; k++) {
+      lv_obj_t *img = walk_img(w.box, w.imgs, k);
+      if (k >= w.offer_n) {
+        walk_src(img, blank);
+        lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
+        continue;
+      }
+      const ::espn::WalkAt at = ::espn::walk_grid_at(g, k, w.offer_n, W, o.logo_y, o.logo_h);
+      image::Image *got = this->logos_.get(w.offer_urls[k]);  // nullptr while it downloads: logo_ready redraws
+      walk_src(img, got != nullptr ? got : blank);
+      lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
+      lv_obj_set_pos(img, at.x, at.y);
+      walk_dim(img, kOfferDim);
+      lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_style_text_color(w.body, lv_color_hex(wx_rgb), 0);
+    lv_label_set_text(w.body, wx_out);
+    lv_obj_set_y(w.body, o.wx_y);
+    char ask[32];
+    ::espn::walk_offer_ask(w.offer_n, W, ask, sizeof(ask));
+    lv_obj_set_style_text_color(w.line, lv_color_hex(kGreen), 0);
+    lv_label_set_text(w.line, ask);
+    lv_obj_set_y(w.line, o.ask_y);
+    return;
+  }
   const ::espn::WalkHome h = ::espn::walk_home(town, wx, W, town_out, sizeof(town_out), wx_out, sizeof(wx_out));
   lv_obj_set_style_text_font(w.words, h.town.px >= 16 ? mid : h.town.px >= 12 ? f12 : small, 0);
   lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);

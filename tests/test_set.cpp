@@ -1877,7 +1877,7 @@ void test_walk() {
   g = walk_grid(0, 62, 37);
   SCHECK(g.size == 0, "no teams, no row");
 
-  // Where is this scoreboard?: the names on sheet N, at both sizes.
+  // Where is this scoreboard?: the names as drawn, at both sizes.
   char out[48];
   WalkName nm = walk_name("Living room", 128, out, sizeof(out));
   SCHECK(nm.lead && nm.fit.px == 16 && nm.fit.lines == 1 && strcmp(out, "Living room") == 0,
@@ -1910,7 +1910,7 @@ void test_walk() {
   // Accented letters count once: "Café" is 4 letters, 5 bytes.
   nm = walk_name("Café room", 64, out, sizeof(out));
   SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Café\nroom") == 0, "an accented name on 64 (%s)", out);
-  // Where's home: the towns on the redrawn sheet 1, at both sizes.
+  // Where's home: the towns as drawn, at both sizes.
   char town[56], wxl[56], cnt[32];
   WalkHome hm = walk_home("Coppell, TX", "54\xC2\xB0 Cloudy", 128, town, sizeof(town), wxl, sizeof(wxl));
   SCHECK(hm.town.px == 16 && hm.town.lines == 1 && hm.town_y == 13 && hm.wx_y == 34 && hm.count_y == 47 &&
@@ -1935,6 +1935,12 @@ void test_walk() {
   hm = walk_home("Rancho Cucamonga", "71\xC2\xB0 Snow showers", 64, town, sizeof(town), wxl, sizeof(wxl));
   SCHECK(hm.wx_lines == 1 && strcmp(wxl, "71\xC2\xB0") == 0 && hm.count_y + 8 <= 64,
          "a long town and condition on 64: the temperature alone (%s)", wxl);
+  // A 30-letter town with no space on 64: 12 letters a line at 8 px would
+  // take three lines; it keeps the first two.
+  hm = walk_home("Llanfairpwllgwyngyllgogerychwy", "54\xC2\xB0 Cloudy", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 8 && hm.town.lines == 2 && strcmp(town, "Llanfairpwll\ngwyngyllgoge") == 0 &&
+             hm.count_y + 8 <= 64,
+         "a town too long for two lines on 64 keeps two (%s)", town);
   walk_home_count(5, cnt, sizeof(cnt));
   SCHECK(strcmp(cnt, "5 home teams") == 0, "five home teams");
   walk_home_count(1, cnt, sizeof(cnt));
@@ -1948,6 +1954,60 @@ void test_walk() {
              !parse_set("hometeams", "", op, kFavMax),
          "hometeams takes 0 to 99");
   SCHECK(set_key_once("hometeams"), "hometeams isn't a setting the backup keeps");
+  // Use my location's offer, as drawn: the town on one
+  // line of 12 px, five Dallas logos (22 px in one row on 128, 11 px in rows
+  // of three and two on 64), the weather and the phone's question.
+  WalkOffer of = walk_offer("Coppell, TX", "54\xC2\xB0 Cloudy", 128, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(of.town.px == 12 && of.town_y == 11 && of.logo_y == 23 && of.logo_h == 22 && of.wx_y == 46 &&
+             of.ask_y == 55 && strcmp(town, "Coppell, TX") == 0 && strcmp(wxl, "54\xC2\xB0 Cloudy") == 0,
+         "the offer on 128 (%d px at %d, weather at %d)", of.town.px, of.town_y, of.wx_y);
+  WalkGrid og = walk_offer_grid(5, 128, of);
+  WalkAt at0 = walk_grid_at(og, 0, 5, 128, of.logo_y, of.logo_h), at4 = walk_grid_at(og, 4, 5, 128, of.logo_y, of.logo_h);
+  SCHECK(og.size == 22 && og.rows == 1 && at0.x == 5 && at0.y == 23 && at4.x == 101 && at4.y == 23,
+         "five offered logos on 128: 22 px, one row from x 5 (%d px, %d rows, %d..%d)", og.size, og.rows, at0.x, at4.x);
+  of = walk_offer("Coppell", "54\xC2\xB0 Cloudy", 64, town, sizeof(town), wxl, sizeof(wxl));
+  og = walk_offer_grid(5, 64, of);
+  at0 = walk_grid_at(og, 0, 5, 64, of.logo_y, of.logo_h);
+  WalkAt at3 = walk_grid_at(og, 3, 5, 64, of.logo_y, of.logo_h);
+  SCHECK(of.town.px == 12 && of.wx_y == 47 && of.ask_y == 56 && og.size == 11 && og.rows == 2 && at0.x == 13 &&
+             at0.y == 23 && at3.x == 20 && at3.y == 36 && of.wx_y >= at3.y + og.size,
+         "five offered logos on 64: rows of three and two, 11 px, above the weather (%d px, %d rows)", og.size, og.rows);
+  // Eleven (Los Angeles) all show, however small.
+  og = walk_offer_grid(11, 64, of);
+  SCHECK(og.size > 0 && og.rows * og.per_row >= 11, "eleven offered logos on 64 all show (%d px)", og.size);
+  of = walk_offer("Coppell", "54\xC2\xB0 Partly cloudy", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(strcmp(wxl, "54\xC2\xB0") == 0, "a long condition under the offer on 64: the temperature alone (%s)", wxl);
+  of = walk_offer("Truth or Consequences, NM", "60\xC2\xB0 Clear", 128, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(of.town.px == 8 && of.town_y == 13 && strcmp(town, "Truth or Consequences, NM") == 0,
+         "a long town over the offer on 128: 8 px (%d px)", of.town.px);
+  of = walk_offer("Llanfairpwllgwyngyll Village, XX", "60\xC2\xB0 Clear", 128, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(of.town.px == 8 && strlen(town) == 25, "a town too long even at 8 px: its first 25 letters (%s)", town);
+  walk_offer_ask(5, 128, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "Add all 5 on your phone") == 0, "the question on 128");
+  walk_offer_ask(5, 64, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "Add all 5?") == 0, "the question on 64");
+  walk_added_n(5, 128, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "5 teams added") == 0, "five added at once on 128");
+  walk_added_n(5, 64, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "+5 teams") == 0, "five added at once on 64");
+  // The slide: from the offer at 0, in place at kWalkSlideMs and after,
+  // three quarters of the way at half time (easing out).
+  SCHECK(walk_slide(0, 100, 0) == 0 && walk_slide(0, 100, kWalkSlideMs) == 100 &&
+             walk_slide(0, 100, kWalkSlideMs * 3) == 100 && walk_slide(0, 100, kWalkSlideMs / 2) == 75 &&
+             walk_slide(100, 0, kWalkSlideMs / 2) == 25,
+         "the slide eases out from the offer into place");
+  // The row's places, worked by hand: seven teams on 128 under YOUR TEAMS are
+  // two rows of 17 px, the second row's first logo at 36, 31.
+  WalkGrid rg = walk_grid(7, 126, 37);
+  WalkAt r4 = walk_grid_at(rg, 4, 7, 128, 12, 37);
+  SCHECK(rg.size == 17 && rg.rows == 2 && rg.per_row == 4 && r4.x == 36 && r4.y == 31,
+         "the row's second line starts where it did (%d px, %d, %d)", rg.size, r4.x, r4.y);
+  SCHECK(parse_set("offer", "nfl:6,nba:6,nfl:6,xyz,nhl:9", op, kFavMax) && op.kind == SetKind::OFFER &&
+             op.teams.size() == 3 && op.teams[1] == (TeamRef{op.teams[1].league, 6}) && op.refused.size() == 1,
+         "offer keeps the known teams in order, once each (%d)", (int) op.teams.size());
+  SCHECK(parse_set("offer", "", op, kFavMax) && op.kind == SetKind::OFFER && op.teams.empty(),
+         "an empty offer takes it off");
+  SCHECK(set_key_once("offer"), "offer isn't a setting the backup keeps");
 
   static const int k16[] = {16};
   SCHECK(walk_fit("Bar", 62, k16, 1, 1, false, out, sizeof(out)).px == 16 && strcmp(out, "Bar") == 0,
