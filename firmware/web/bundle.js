@@ -269,7 +269,7 @@ const homeColleges = (state) => {
           <p class="hint">Follows a live game, then moves to the next one.</p>
           <div class="livectls">
           <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every minutes. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
+          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
           <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>

@@ -2446,6 +2446,12 @@ static void test_rotate_minutes() {
   CHECK(espn::rotate_switch_s(30, 0) == 1800);
   CHECK(espn::rotate_switch_s(3, 7) == 180);
   CHECK(espn::rotate_switch_s(0, 0) == 60);  // a minutes byte out of range reads as the shortest
+  // Saved seconds stand only beside the 1 minute they were saved with.
+  CHECK(espn::rotate_saved_seconds(15, 1) == 15);
+  CHECK(espn::rotate_saved_seconds(15, 5) == 0);  // older firmware set 5 minutes since
+  CHECK(espn::rotate_switch_s(5, espn::rotate_saved_seconds(15, 5)) == 300);
+  CHECK(espn::rotate_saved_seconds(7, 1) == 0);   // not a step
+  CHECK(espn::rotate_saved_seconds(0, 1) == 0);
   // A request onto the nearest step, worked out by hand.
   CHECK(espn::snap_rotate_seconds(-5) == 5);
   CHECK(espn::snap_rotate_seconds(0) == 5);

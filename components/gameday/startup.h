@@ -51,6 +51,14 @@ inline int rotate_switch_s(int minutes, int seconds) {
   return clamp_rotate_minutes(minutes) * 60;
 }
 
+// The saved seconds at startup: they stand only while the saved minutes
+// are still the 1 they were saved beside. Firmware without the seconds
+// changes only the minutes, so other minutes mean the owner picked a time
+// there since, and that time rules. 0 is none.
+inline int rotate_saved_seconds(int seconds, int minutes) {
+  return rotate_seconds_valid(seconds) && minutes == kRotateMinMinutes ? seconds : 0;
+}
+
 // A requested switch in seconds onto the nearest step: 5 to 45 s under a
 // minute, then whole minutes from 1 to 30, the way minus and plus step.
 inline int snap_rotate_seconds(int seconds) {

@@ -445,8 +445,14 @@ void GamedayComponent::setup() {
   }
   this->prefs2_.mode = (uint8_t) ::espn::read_mode(this->prefs2_.mode);
   this->rot_.pref = global_preferences->make_preference<PrefsRot>(fnv1_hash("gameday_rotsec_v1"));
-  if (!this->rot_.pref.load(&this->rot_.prefs) || !::espn::rotate_seconds_valid(this->rot_.prefs.seconds))
-    this->rot_.prefs = PrefsRot{};  // none saved, or not a step: the minutes rule
+  if (!this->rot_.pref.load(&this->rot_.prefs)) {
+    this->rot_.prefs = PrefsRot{};  // none saved: the minutes rule
+  } else if (::espn::rotate_saved_seconds(this->rot_.prefs.seconds, this->prefs2_.rotate_minutes) == 0 &&
+             this->rot_.prefs.seconds != 0) {
+    // Not a step, or older firmware set other minutes since: the minutes rule.
+    this->rot_.prefs = PrefsRot{};
+    this->rot_.pref.save(&this->rot_.prefs);
+  }
   this->pref3_ = global_preferences->make_preference<Prefs3>(fnv1_hash("gameday_prefs3_v1"));
   if (!this->pref3_.load(&this->prefs3_))
     this->prefs3_ = Prefs3{};
@@ -4946,8 +4952,9 @@ void GamedayComponent::start_job_() {
         // found and read only that one. Reading every league takes longer
         // than the switch (best_game.h rotate_from_list). Pick the best game
         // still reads them all, at its break. An early start reads them all.
+        // Not while reads fail: a full scan that fails keeps the game up.
         bool listed = rotate && !early && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
-                      (on_fav || !this->best_game()) &&
+                      this->fail_run_.streak == 0 && (on_fav || !this->best_game()) &&
                       ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
                                                 this->rot_.list_gen == this->generation_);
         j.scan_cached = listed && this->rot_.list.size() >= 2;
@@ -5476,7 +5483,9 @@ void GamedayComponent::apply_job_() {
                                                        j.scan_ok && !part);
     if (j.want_finals && !part)
       this->recap_absorb_(j, (int64_t) this->time_->timestamp_now());
-    this->clear_backoff_();
+    // A switch from the kept list read nothing, so it says nothing about ESPN.
+    if (!j.scan_cached)
+      this->clear_backoff_();
     // Favorites take over: when to scan for the next favorite's kickoff. The
     // pick below says again whether a favorite has the board.
     if (part || j.scan_cached) {
