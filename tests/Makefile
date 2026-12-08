@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_score_strip
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_score_strip
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -47,6 +47,8 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_golf_holecam
 	./build/test_golf_moments
 	./build/test_golf_films
+	./build/test_scroll_speed
+	./build/test_hotspot_page
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -229,6 +231,11 @@ build/test_settings: test_settings.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_settings.cpp -o $@ $(LDFLAGS)
 
+# The Scroll Speed scale (scroll_speed.h) against the decided numbers.
+build/test_scroll_speed: test_scroll_speed.cpp ../components/gameday/scroll_speed.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_scroll_speed.cpp -o $@ $(LDFLAGS)
+
 # The logo cache's state machine, with FreeRTOS, http_request and RuntimeImage
 # replaced by the stand-ins in logo_stubs/.
 build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
@@ -250,6 +257,11 @@ build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 build/test_preview: test_preview.cpp ../components/gameday/preview.h ../components/gameday/psram.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_preview.cpp -o $@ $(LDFLAGS)
+
+# The hotspot page's last screen, with the button to the panel's page.
+build/test_hotspot_page: test_hotspot_page.cpp ../components/gameday/hotspot_page.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_hotspot_page.cpp -o $@ $(LDFLAGS)
 
 # Not part of `all`: replays a folder of recorded single-event documents
 # (`.../scoreboard/<event id>`, named ev_<id>_<UTC time>.json) through the

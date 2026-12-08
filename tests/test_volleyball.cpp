@@ -188,7 +188,7 @@ static void test_pre_post() {
   CHECK_EQ(p.team_record, std::string("30-0"));
   TickerOptions o;
   CHECK_EQ(status_text(p, o, "Today 7:00 PM"),
-           std::string("Big Ten Women's Volleyball Tournament - Championship | Today 7:00 PM | Fishers Event Center"));
+           std::string("Big Ten Women's Volleyball Tournament - Championship | Today 7:00 PM | #1 NEB, #8 WIS | Fishers Event Center"));
   o.records = true;
   CHECK_EQ(board_team_score(p), 0);
   CHECK_EQ(volleyball_sets(p), std::string(""));

@@ -416,8 +416,6 @@ script:
       team_record: string
       opponent_record: string
       records: bool
-      team_rank: int
-      opponent_rank: int
       splash_text: string
       splash_color: int
       celeb_kind: int
@@ -481,37 +479,11 @@ script:
           id: tt_home_rec_lbl
           text: !lambda 'return opponent_record;'
       - lambda: |-
-          // A ranked college side's AP rank: small digits on a black patch over
-          // the logo's outer top corner (the top left of ours, the top right of
-          // the other side's), the same on either panel size, before and during
-          // the game. Unranked sides draw nothing.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
-          const bool wide = W >= 128;
-          lv_obj_t *boxes[2] = {id(gd_team_rank_box), id(gd_opp_rank_box)};
-          lv_obj_t *lbls[2] = {id(gd_team_rank_lbl), id(gd_opp_rank_lbl)};
-          const int ranks[2] = {team_rank, opponent_rank};
-          const lv_font_t *f8 = id(spleen_8)->get_lv_font();
-          for (int i = 0; i < 2; i++) {
-            if (ranks[i] < 1 || ranks[i] > 25) {
-              lv_obj_set_hidden(boxes[i], true);
-              continue;
-            }
-            const std::string rk = std::to_string(ranks[i]);
-            lv_point_t size;
-            lv_text_get_size(&size, rk.c_str(), f8, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            const int tw = size.x - 1;  // Spleen 5x8 leaves its last column blank
-            const int lx = i == 0 ? (wide ? 2 : 0) : (wide ? W - 34 : W - 32);  // the logo's place
-            const int ly = wide ? 4 : 0;
-            lv_obj_set_pos(boxes[i], i == 0 ? lx : lx + 32 - tw - 2, ly);
-            lv_obj_set_size(boxes[i], tw + 2, 9);
-            lv_label_set_text(lbls[i], rk.c_str());
-            lv_obj_set_hidden(boxes[i], false);
-          }
-      - lambda: |-
           // The ticker: this line, and with other games' scores on, the next
           // other games after it (score_strip.h). The component writes the
-          // label only when its text changed, at the Scroll Speed's pace.
-          float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : 5.0f;
+          // label only when its text changed, at the Scroll Speed's pace
+          // (scroll_speed.h).
+          float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
           id(gameday_ctl).ticker_draw(id(tt_game_status_lbl), status_text, sp);
       - lambda: |-
           // Timeout pips: lit bar = timeout remaining, dim bar = used
@@ -1103,10 +1075,8 @@ script:
                 if (::espn::celeb_animated(kind)) {
                   // White words over the sweep, the red lamp and the win's
                   // confetti; the team's color on black for the rest.
-                  const bool white = kind == ::espn::CelebKind::WAVE || kind == ::espn::CelebKind::GOAL_LAMP ||
-                                     kind == ::espn::CelebKind::WIN;
                   lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(0x000000), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(white ? 0xFFFFFF : (uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                   ::espn::CelebPlan plan;
                   plan.kind = kind;
                   plan.color = (uint32_t) splash_color;
@@ -1120,11 +1090,8 @@ script:
                   gameday::celebration_player().stop_on(id(tt_fx_canvas));
                   lv_obj_set_hidden(id(tt_fx_canvas), true);
                   // White on the team color, unless the color is too light for it.
-                  uint32_t c = (uint32_t) splash_color;
-                  uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-                  bool light = r * 299 + g * 587 + b * 114 > 160000;
-                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(c), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(light ? 0x000000 : 0xFFFFFF), 0);
+                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex((uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                 }
                 // Over everything, including the no-game screen should the
                 // board change under a long celebration.
@@ -1859,51 +1826,6 @@ lvgl:
                   text_align: CENTER
                   text: ""
                   styles: ["tt_st_status_text"]
-
-              # A ranked college side's AP rank: digits on a black patch over
-              # the logo's outer top corner. gd_update places and shows them.
-              - obj:
-                  id: gd_team_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 0
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_team_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
-              - obj:
-                  id: gd_opp_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 53
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_opp_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
 
               # Possession: a gold underline under the side that has the ball
               - obj:

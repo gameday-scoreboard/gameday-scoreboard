@@ -480,6 +480,8 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
         </div>
       </div>
     </div>
@@ -529,7 +531,7 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows this page's address for a few seconds at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -836,7 +838,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
-    golfscenes: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1801,7 +1803,7 @@ const homeColleges = (state) => {
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
-  const GOLF_SCENES = ["board", "golfer", "course"];
+  const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
   const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
     sw.setAttribute("role", "switch");
@@ -3408,9 +3410,9 @@ const homeColleges = (state) => {
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
-      restart: "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
+      restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
     { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
-      restart: "The panel is restarting into setup with everything erased, so this page won't reconnect." },
+      restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
   const ICONS = {
@@ -4385,7 +4387,10 @@ const homeColleges = (state) => {
     setTimeout(tick, 3000);
   };
   // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot and never on this one. Stop asking it.
+  // setup hotspot. Stop the stream and the state reads, and ask quietly every
+  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
+  // and on a factory-reset panel that first read opens setup. An answer only
+  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -4393,7 +4398,21 @@ const homeColleges = (state) => {
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
-    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "") + "\" Wi-Fi.");
+    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
+      + "\" Wi-Fi. This page opens again by itself once the panel is back on this Wi-Fi.");
+    let sawDown = false;
+    const probe = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (r.ok && sawDown) { await r.json(); location.reload(); return; }
+        if (!r.ok) sawDown = true;
+      } catch (_) { sawDown = true; }
+      clearTimeout(timer);
+      setTimeout(probe, 5000);
+    };
+    setTimeout(probe, 5000);
   };
 
   // ---- check for updates -----------------------------------------------------
@@ -4961,6 +4980,18 @@ const homeColleges = (state) => {
     walkOn = on;
     setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+  };
   const teamWord = () => {
     const keys = realFavKeys();
     if (keys.length !== 1) return keys.length ? "your teams" : "";
@@ -5158,6 +5189,7 @@ const homeColleges = (state) => {
         const n = ticked().length;
         add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
         add.disabled = !n;
+        if (n) homeCount(n);
       };
       for (const k of pro) {
         const b = logoBtn(k);
@@ -5215,18 +5247,28 @@ const homeColleges = (state) => {
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
     starterChips(host);
   };
-  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
-  // score show in its colors, or the panel's own with no favorite. Nothing
-  // when Celebrations is off. The panel refuses one while a game is live or
-  // the screen is dark or on another page (409), and firmware from before
-  // the key doesn't know it (400): either way the walkthrough says nothing.
-  const celebrate = () => {
-    if (S.celebrate === 0) return;
-    // In the settings posts' queue, after the choices made before it.
-    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
+  // The payoff (walk=2): the panel's You're all set, ALL SET with every
+  // team's logo, then the next game, then its own screen, the setup screen
+  // going by itself. In the settings posts' queue, after the choices made
+  // before it. Firmware from before it answers 400: the setup screen goes
+  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
+  // key): the first favorite's score show in its colors, or the panel's own
+  // with no favorite, nothing when Celebrations is off. The panel refuses one
+  // while a game is live or the screen is dark or on another page (409), and
+  // firmware from before that key doesn't know it (400): either way the
+  // walkthrough says nothing.
+  const payoff = () => {
+    walkOn = false;
+    const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    setQueue = setQueue.then(async () => {
+      if (await post("/gameday/set?walk=2")) return;
+      await post("/gameday/set?walk=0");
+      if (celeb) await post(celeb);
+    });
   };
   const SCREENS = {
     W: {
@@ -5418,10 +5460,13 @@ const homeColleges = (state) => {
     P: {
       title: "You're all set",
       build: (body) => {
-        // Once a path: Back and Next again don't play it twice.
+        // Once a path: Back and Next again don't play it twice, and only
+        // hand the panel back.
         if (wiz.played !== wiz.path) {
           wiz.played = wiz.path;
-          celebrate();
+          payoff();
+        } else if (walkOn) {
+          walkPost(false);
         }
         const says = el("p", "wizsays");
         says.id = "wizSays";
@@ -5490,7 +5535,9 @@ const homeColleges = (state) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was.
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
@@ -5504,9 +5551,9 @@ const homeColleges = (state) => {
     const body = $("#wizBody");
     body.innerHTML = "";
     // Each screen keeps the panel's setup screen up (it gives up 2 minutes
-    // after the last post); You're all set hands the panel back before its
-    // celebration plays.
-    walkPost(scr !== "P");
+    // after the last post); You're all set plays the panel's payoff, after
+    // which the panel takes its screen back by itself.
+    if (scr !== "P") walkPost(true);
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";

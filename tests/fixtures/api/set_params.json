@@ -61,6 +61,7 @@
   "f1moments",
   "f1driver",
   "golfscenes",
+  "golfmoments",
   "cards",
   "leaderboards",
   "wake",
@@ -81,5 +82,7 @@
   "fxlists",
   "fxlist",
   "celebnow",
-  "walk"
+  "walk",
+  "hometeams",
+  "offer"
 ]

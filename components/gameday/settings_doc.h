@@ -16,8 +16,11 @@
 // between-games cards by id, {"next": true, "clock": false} (cards.h); remote1 to
 // remote4 what the WizMote's buttons do (set_request.h RemoteTarget); fxlists the
 // effect playlists, [{"n": "Party", "shuffle": true, "fx": [{"e": "Matrix", "p": "Party",
-// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). Brightness and
-// scroll are the Home Assistant numbers of the same names.
+// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). brightness and
+// speed are the Home Assistant numbers Brightness and Scroll Speed (speed 1 to
+// 20, scroll_speed.h). Firmware before the 1 to 20 scale wrote "scroll", 1 to
+// 10; a restore leaves that out, since a step on the old scale isn't one on
+// this.
 //
 // An import is checked whole before anything changes: a value of the wrong
 // type, or text the panel can't read (a team, a time, an address), refuses
@@ -43,6 +46,7 @@
 #include "espn_parse.h"
 #include "fx_playlists.h"
 #include "playlists.h"
+#include "scroll_speed.h"
 #include "set_request.h"
 
 namespace espn {
@@ -56,8 +60,6 @@ constexpr int kSettingsSchema = 1;
 // add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
 // buffer is PSRAM, held only during an import.
 constexpr size_t kSettingsMaxBytes = 16384;
-constexpr int kScrollMin = 1;
-constexpr int kScrollMax = 10;
 
 enum class SettingType : uint8_t { NONE, BOOL, INT, TEXT, LIST, PLAYLISTS, CARDS, FX_PLAYLISTS };
 
@@ -67,7 +69,7 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments", "scores"};
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores"};
   static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "flrad", "flface"};
@@ -123,7 +125,7 @@ inline std::string fav_ref_text(JsonObjectConst t) {
 // the panel keeps built on its main loop, so the web server never reads a
 // setting while the loop changes it. live_mask is Live games' own list (0 for
 // automatic): the state's live list is what the panel scans now, every league
-// while no favorite is picked. brightness and scroll are -1 in a build without
+// while no favorite is picked. brightness and scroll (Scroll Speed) are -1 in a build without
 // those numbers. Keys the state leaves out (autoupd and beta in some builds)
 // are left out here too.
 inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out) {
@@ -141,7 +143,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists"};
@@ -266,7 +268,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   if (brightness >= 0)
     out["brightness"] = brightness;
   if (scroll >= 0)
-    out["scroll"] = scroll;
+    out["speed"] = scroll;
 }
 
 // Pick the best game was on by default through this release, so a backup
@@ -703,7 +705,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     }
   }
 
-  for (const char *n : {"brightness", "scroll"}) {
+  // The old scale's "scroll" isn't read: the unknown keys below list it.
+  for (const char *n : {"brightness", "speed"}) {
     JsonVariantConst v = doc[n];
     if (v.isNull())
       continue;
@@ -722,7 +725,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
   for (JsonPairConst p : doc) {
     const char *k = p.key().c_str();
     bool known = strcmp(k, "schema") == 0 || strcmp(k, "version") == 0 || strcmp(k, "name") == 0 ||
-                 strcmp(k, "brightness") == 0 || strcmp(k, "scroll") == 0;
+                 strcmp(k, "brightness") == 0 || strcmp(k, "speed") == 0;
     for (const char *s : kSetKeys)
       known = known || (strcmp(k, s) == 0 && !set_key_once(s) && !set_key_secret(s));
     if (!known)

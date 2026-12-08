@@ -231,6 +231,10 @@ bool golf_whole_document(const uint8_t *data, size_t size, const uint32_t *fav_i
   JsonDocument filter;
   // The read's own filter: a bad value fails a read only where it is kept.
   espn::detail::fill_golf_filter(filter);
+  // And the fields the streaming read keeps for each golfer's scorecard
+  // (golf_scores.h), so both reads fail on the same bad values: without
+  // them this read skipped a hole's {"period":} that the stream refuses.
+  espn::golf::fill_golf_competitor_filter(filter["events"][0]["competitions"][0]["competitors"][0].as<JsonObject>());
   JsonDocument doc;
   if (deserializeJson(doc, (const char *) data, size, DeserializationOption::Filter(filter),
                       DeserializationOption::NestingLimit(20)))

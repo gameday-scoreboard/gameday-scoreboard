@@ -21,18 +21,18 @@ fi
 # unzip -d makes only the last directory, not firmware/ above it.
 mkdir -p "$tmp/firmware"
 ok=1
-for v in moonhub75 scoreboard75; do
+for v in moonhub75; do
   if ! gh release download beta-firmware --repo "$GITHUB_REPOSITORY" -p "firmware-$v-beta.zip" -D "$tmp" ||
      ! unzip -q -o "$tmp/firmware-$v-beta.zip" -d "$tmp/firmware"; then
     ok=0
   fi
 done
-if [ $ok = 1 ] && VARIANTS="moonhub75-beta scoreboard75-beta" bash "$(dirname "$0")/check_site_firmware.sh" --follow-beta "$tmp"; then
-  for v in moonhub75 scoreboard75; do
+if [ $ok = 1 ] && VARIANTS=moonhub75-beta bash "$(dirname "$0")/check_site_firmware.sh" --follow-beta "$tmp"; then
+  for v in moonhub75; do
     rm -rf "$site/firmware/$v-beta"
     cp -r "$tmp/firmware/$v-beta" "$site/firmware/$v-beta"
   done
-  echo "Follow beta channel: $(jq -r .version "$site/firmware/scoreboard75-beta/manifest.json")"
+  echo "Follow beta channel: $(jq -r .version "$site/firmware/moonhub75-beta/manifest.json")"
 else
   echo "::warning::The beta-firmware prerelease has no Follow beta builds, or they don't check out; this deploy leaves them out."
 fi
@@ -40,7 +40,7 @@ fi
 # Waveshare's Follow beta goes on by itself: prereleases published before
 # publish-beta built it have no Waveshare file, and that mustn't take the
 # other boards' channel down. It has to be the same beta as theirs.
-want=$(jq -r .version "$tmp/firmware/scoreboard75-beta/manifest.json" 2>/dev/null || true)
+want=$(jq -r .version "$tmp/firmware/moonhub75-beta/manifest.json" 2>/dev/null || true)
 if gh release download beta-firmware --repo "$GITHUB_REPOSITORY" -p "firmware-waveshare-beta.zip" -D "$tmp" &&
    unzip -q -o "$tmp/firmware-waveshare-beta.zip" -d "$tmp/firmware" &&
    VARIANTS=waveshare-beta bash "$(dirname "$0")/check_site_firmware.sh" --follow-beta "$tmp" "$want"; then
