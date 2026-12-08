@@ -444,9 +444,9 @@ void GamedayComponent::setup() {
     this->prefs2_.rotate_minutes = ::espn::kRotateDefaultMinutes;
   }
   this->prefs2_.mode = (uint8_t) ::espn::read_mode(this->prefs2_.mode);
-  this->pref_rot_ = global_preferences->make_preference<PrefsRot>(fnv1_hash("gameday_rotsec_v1"));
-  if (!this->pref_rot_.load(&this->prefs_rot_) || !::espn::rotate_seconds_valid(this->prefs_rot_.seconds))
-    this->prefs_rot_ = PrefsRot{};  // none saved, or not a step: the minutes rule
+  this->rot_.pref = global_preferences->make_preference<PrefsRot>(fnv1_hash("gameday_rotsec_v1"));
+  if (!this->rot_.pref.load(&this->rot_.prefs) || !::espn::rotate_seconds_valid(this->rot_.prefs.seconds))
+    this->rot_.prefs = PrefsRot{};  // none saved, or not a step: the minutes rule
   this->pref3_ = global_preferences->make_preference<Prefs3>(fnv1_hash("gameday_prefs3_v1"));
   if (!this->pref3_.load(&this->prefs3_))
     this->prefs3_ = Prefs3{};
@@ -1978,11 +1978,11 @@ void GamedayComponent::set_mode_(uint8_t m) {
 
 void GamedayComponent::set_rotate_minutes(int minutes) {
   minutes = ::espn::clamp_rotate_minutes(minutes);
-  if (minutes == this->prefs2_.rotate_minutes && this->prefs_rot_.seconds == 0)
+  if (minutes == this->prefs2_.rotate_minutes && this->rot_.prefs.seconds == 0)
     return;
-  if (this->prefs_rot_.seconds != 0) {
-    this->prefs_rot_ = PrefsRot{};
-    this->pref_rot_.save(&this->prefs_rot_);
+  if (this->rot_.prefs.seconds != 0) {
+    this->rot_.prefs = PrefsRot{};
+    this->rot_.pref.save(&this->rot_.prefs);
   }
   this->prefs2_.rotate_minutes = (uint8_t) minutes;
   this->pref2_.save(&this->prefs2_);
@@ -1996,10 +1996,10 @@ void GamedayComponent::set_rotate_seconds(int seconds) {
     this->set_rotate_minutes(seconds / 60);
     return;
   }
-  if (seconds == this->prefs_rot_.seconds)
+  if (seconds == this->rot_.prefs.seconds)
     return;
-  this->prefs_rot_.seconds = (uint8_t) seconds;
-  this->pref_rot_.save(&this->prefs_rot_);
+  this->rot_.prefs.seconds = (uint8_t) seconds;
+  this->rot_.pref.save(&this->rot_.prefs);
   // Firmware without the seconds reads the minutes: the shortest it has.
   if (this->prefs2_.rotate_minutes != ::espn::kRotateMinMinutes) {
     this->prefs2_.rotate_minutes = ::espn::kRotateMinMinutes;
@@ -4788,8 +4788,8 @@ uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
   uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
   if (held || (this->best_game() && !on_fav))
     return sw;
-  return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rotate_list_ms_, this->rotate_s(),
-                                     this->rotate_list_gen_ == this->generation_, this->rotate_scan_ms_);
+  return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rot_.list_ms, this->rotate_s(),
+                                     this->rot_.list_gen == this->generation_, this->rot_.scan_ms);
 }
 
 uint32_t GamedayComponent::linger_ms_() const {
@@ -4948,9 +4948,9 @@ void GamedayComponent::start_job_() {
         // still reads them all, at its break. An early start reads them all.
         bool listed = rotate && !early && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
                       (on_fav || !this->best_game()) &&
-                      ::espn::rotate_list_fresh(now, this->rotate_list_ms_, this->rotate_s(),
-                                                this->rotate_list_gen_ == this->generation_);
-        j.scan_cached = listed && this->rotate_list_.size() >= 2;
+                      ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
+                                                this->rot_.list_gen == this->generation_);
+        j.scan_cached = listed && this->rot_.list.size() >= 2;
         if (listed && !j.scan_cached) {
           // Nothing else was on at that scan: stay, and look again at the
           // next switch, which reads the leagues once the list is a minute old.
@@ -4960,12 +4960,12 @@ void GamedayComponent::start_job_() {
         j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
         j.rotate = rotate;
         // A switch that reads every league: timed for the next one's lead.
-        this->rotate_scan_start_ms_ = rotate && !j.scan_cached ? (now == 0 ? 1 : now) : 0;
+        this->rot_.scan_start_ms = rotate && !j.scan_cached ? (now == 0 ? 1 : now) : 0;
         if (j.scan_cached) {
           ESP_LOGD(TAG, "Switch every %d s: another of the %u games from the scan %u s ago", this->rotate_s(),
-                   (unsigned) this->rotate_list_.size(), (unsigned) ((now - this->rotate_list_ms_) / 1000));
+                   (unsigned) this->rot_.list.size(), (unsigned) ((now - this->rot_.list_ms) / 1000));
           j.scan_leagues.clear();
-          j.live = this->rotate_list_;
+          j.live = this->rot_.list;
         }
       }
       j.scan_early = j.need_scan && ::espn::scan_may_show_early(this->schedule_.valid, this->live_none_);
@@ -5496,18 +5496,18 @@ void GamedayComponent::apply_job_() {
     // games until it is a minute old (rotate_from_list).
     if (!part && !j.scan_cached) {
       if (j.scan_ok && this->rotate_s() < 60 && j.generation == this->generation_) {
-        this->rotate_list_ = j.live;
-        this->rotate_list_ms_ = now == 0 ? 1 : now;
-        this->rotate_list_gen_ = j.generation;
-        if (j.rotate && this->rotate_scan_start_ms_ != 0) {
-          uint32_t took = now - this->rotate_scan_start_ms_;
-          this->rotate_scan_ms_ = took < 10000u ? took : 10000u;
+        this->rot_.list = j.live;
+        this->rot_.list_ms = now == 0 ? 1 : now;
+        this->rot_.list_gen = j.generation;
+        if (j.rotate && this->rot_.scan_start_ms != 0) {
+          uint32_t took = now - this->rot_.scan_start_ms;
+          this->rot_.scan_ms = took < 10000u ? took : 10000u;
           ESP_LOGD(TAG, "Switch every %d s: reading the leagues took %u ms; the next such switch starts that early",
                    this->rotate_s(), (unsigned) took);
         }
       } else {
-        this->rotate_list_.clear();
-        this->rotate_list_ms_ = 0;
+        this->rot_.list.clear();
+        this->rot_.list_ms = 0;
       }
     }
     this->live_fav_ = -1;

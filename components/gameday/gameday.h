@@ -375,7 +375,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Switch every in seconds: a step under a minute (startup.h) or whole minutes.
   void set_rotate_seconds(int seconds);
   int rotate_minutes() const { return this->prefs2_.rotate_minutes; }
-  int rotate_s() const { return ::espn::rotate_switch_s(this->prefs2_.rotate_minutes, this->prefs_rot_.seconds); }
+  int rotate_s() const { return ::espn::rotate_switch_s(this->prefs2_.rotate_minutes, this->rot_.prefs.seconds); }
   // Favorite Teams mode timing (see favorites.h for the rules).
   void set_lockon_minutes(int minutes);
   void set_release_seconds(int seconds);
@@ -1835,7 +1835,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // live-game modes: scan the day's games first, then follow one
     bool need_scan{false};
     bool rotate{false};  // the scan is the Switch every look, not a kickoff or a game that ended
-    // Switch every under a minute: live is the last scan's list (rotate_list_)
+    // Switch every under a minute: live is the last scan's list (rot_.list)
     // and no league is read; the pick moves to another of its games.
     bool scan_cached{false};
     std::vector<League> scan_leagues;
@@ -2289,8 +2289,25 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   } __attribute__((packed));
   static_assert(sizeof(PrefsRot) == 4,
                 "PrefsRot is saved: a new size needs a new preference key or a migration, not a new number");
-  ESPPreferenceObject pref_rot_;
-  PrefsRot prefs_rot_{};
+  // Switch every's own state, in PSRAM (psram_object) so the component in
+  // internal RAM grows by one reference.
+  struct RotateState {
+    ESPPreferenceObject pref;
+    PrefsRot prefs{};
+    // Live games with Switch every under a minute: the games the last full
+    // scan found, for the switches until the next one (best_game.h
+    // rotate_from_list). Main loop only: copied into the job, never read by
+    // the worker.
+    ::espn::LiveList list;
+    uint32_t list_ms{0};   // when that scan was applied, 0 for none
+    uint32_t list_gen{0};  // generation_ then: a change of what the panel follows drops it
+    // A switch under a minute that reads every league: when it started, and
+    // how long the last one took (capped at 10 s). The next such switch
+    // starts that much early (rotate_switch_ms_, best_game.h rotate_lead_ms).
+    uint32_t scan_start_ms{0};
+    uint32_t scan_ms{0};
+  };
+  RotateState &rot_{psram_object<RotateState>()};
   select::Select *mode_select_{nullptr};
   select::Select *playlist_select_{nullptr};
   ESPPreferenceObject pref3_;
@@ -2371,17 +2388,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool want_finals{false};
   };
   ScanRest scan_rest_;
-  // Live games with Switch every under a minute: the games the last full scan
-  // found, for the switches until the next one (best_game.h rotate_from_list).
-  // Main loop only: copied into the job, never read by the worker.
-  ::espn::LiveList rotate_list_;
-  uint32_t rotate_list_ms_{0};   // when that scan was applied, 0 for none
-  uint32_t rotate_list_gen_{0};  // generation_ then: a change of what the panel follows drops it
-  // A switch under a minute that reads every league: when it started, and
-  // how long the last one took (capped at 10 s). The next such switch starts
-  // that much early (rotate_switch_ms_, best_game.h rotate_lead_ms).
-  uint32_t rotate_scan_start_ms_{0};
-  uint32_t rotate_scan_ms_{0};
   // Switch every in ms for Live games' plain timer, less the lead above.
   uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
   void keep_scan_rest_();         // main loop, after a job's answer was applied
