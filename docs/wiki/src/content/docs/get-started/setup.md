@@ -148,6 +148,10 @@ The app shows your home teams' logos and their count on the panel once it's upda
 
 **You're all set** is the payoff: the panel shows **ALL SET** with every team's logo, with confetti when **Celebrations** is **Fireworks and confetti**, then your next game, like **YOU'RE ALL SET** and **Next: vs PHI, Sun 3:25 PM**, then its own screen, about 7 seconds in all. With **Nothing, dark until a game** and no game coming up soon, it says **Dark until your next game** once more and fades out; it comes back on before your next game.
 
+<img src="/panel-gifs/setup-allset.gif" alt="ALL SET in white with gold and white confetti falling, then the clock" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
+<small>A panel with no team picked yet, so there are no logos and no next game.</small>
+
 **You're all set**, **Done**, **Skip setup** or closing setup gives the panel back. If the page is closed some other way, like a phone going to sleep, the panel goes back on its own 2 minutes after the last choice. With setup closed, brightness or teams changed anywhere else, on the page's tabs, in the app or in Home Assistant, never bring up the setup screen.
 
 ### Name the panel

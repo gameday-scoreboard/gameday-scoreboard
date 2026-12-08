@@ -37,6 +37,8 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Open gameday-2f6a70.local** | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
 | **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
+<img src="/panel-gifs/boot.gif" alt="The start-up screen: GAME DAY and Starting over a gold bar filling up, then Make it yours in the app" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Unplug it to rejoin saved Wi-Fi** | The panel is in setup after a Wi-Fi reset and still knows its old networks. | Set it up on a new network, or unplug it and plug it back in to go back to the old one. It goes back by itself after 15 minutes. |
@@ -57,6 +59,8 @@ After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Befor
 | --- | --- | --- |
 | **Waiting for** and a network name, with **Just had a power cut? / Routers take a few min** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Wi-Fi lost / open app**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
+
+<img src="/panel-gifs/wifi-signin.gif" alt="A QR code on the left, with GAME DAY and Wi-Fi needs sign-in, use home or a hotspot beside it" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 ## On the scoreboard
 
@@ -125,9 +129,16 @@ The panel no longer dims itself and there is nothing to clear. The icons only sa
 | An orange thermometer and **Running warm** | The controller's chip reads 75 C or more. | Keep the panel out of direct sun and give it air behind it. The icon goes once the chip reads under 70 C. |
 | A red plug and **Power dipped** | The panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. | Use the power supply that came with it, not a phone charger or a USB port. The icon goes after 10 minutes without another dip. |
 
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/running-warm.gif" alt="An orange thermometer pulsing in the top right corner, with Running warm along the bottom" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Running warm</small></div>
+<div><img src="/panel-gifs/power-dipped.gif" alt="A red plug pulsing in the top right corner, with Power dipped along the bottom" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Power dipped</small></div>
+</div>
+
 ## Red, green, blue and white screens
 
 If the whole panel lights red, green, blue and white in turn, then a white line runs down it and a screen of details ends with **Press button**, the panel is running its factory check. Press the button on the controller once. The panel says **Button OK** and goes back to normal.
+
+<img src="/panel-gifs/color-test.gif" alt="The whole panel red, then green, blue and white, then a white line running down it, then a screen of details ending with Press button" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 ## During an update
 

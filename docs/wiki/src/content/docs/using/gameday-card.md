@@ -18,6 +18,8 @@ Every 20 minutes between games the card takes the screen for 10 seconds, then th
 - **On a 128x64 display** the code is on the left and the words are beside it.
 - **On one 64x64 panel** the words show first, then the code takes the screen for the rest of the turn.
 
+<img src="/panel-gifs/gameday-card.gif" alt="A 128x64 display with the QR code on the left and BUY ONE OF THESE AT gameday-scoreboard.com beside it, then the clock comes back" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ## When it steps aside
 
 The card works like the [message card](/using/messages/#a-message-card): it never covers a live game, a celebration or the panel's own trouble messages, like **No internet**. It doesn't come up while another between-games card is showing, and it waits 10 seconds after the message card, the news card or a picture goes down. A message card on **Whenever no game is on** keeps it off.

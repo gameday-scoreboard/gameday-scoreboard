@@ -29,6 +29,8 @@ On a 128-wide board the records under the logos step aside while the clock runs,
 
 On a 128-wide board the row under the clock spells out **shots on goal**, like "Shots on goal 12-16", your team's shots first, the way the scores sit. After the first goal it adds **the latest goal**: when it went in and who scored it, like "Shots 12-16  12:04 Kane". A goal from an earlier period shows its period instead of the clock, like "Shots 21-19  1st Kane", since the clock row above already says which period it is now. A long name shows on its own, like "Shots 6-16  MacKinnon", and one too long to fit leaves the row to the shots. The goal stays on the row until the next one; a goal taken back on review comes off. Now and then ESPN never shows a goal on its own, often one that went to video review; the row then shows just the shots until the next goal. Shots come from ESPN's saves and goals, so shootout attempts don't count. Between periods and after the final the row is left to the line score and leaders cards. A panel that starts mid-game shows the shots right away and the goal from the next one on.
 
+<img src="/panel-gifs/hockey-live.gif" alt="IRN 1, HBR 2 at 11:52 in the 2nd, with Shots 16-13 and 12:04 Marlow on the row under the clock and the last play in the ticker" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 The board doesn't show power plays. ESPN's NHL data has no power play field, and working one out from the penalties would be wrong when penalties offset.
 
 On a single 64x64 panel the clock takes the abbreviations' place during play, and there is no room for the records.
@@ -41,9 +43,15 @@ When your team wins, a victory splash with fireworks says your abbreviation and 
 
 With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam spins from the middle of the board, the red glow pulses and the frame flashes, with "GOAL!" in white, for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
 
+<img src="/panel-gifs/hockey-score.gif" alt="The goal lamp: a red beam spins and the red glow pulses around HBR GOAL, then the board at 1-2 with 12:04 Marlow under the clock" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
+<small>Filmed in [Live games](/using/modes/#live-games), where the splash names the team that scored.</small>
+
 ### Big plays
 
 With **Celebrations** on **Full** and **Big plays** on (the default), a **hat trick**, one player's third goal of the game, gets a pixel-art show in your team's colors in place of the plain goal lamp: the lamp spins, "HAT TRICK!" drops in letter by letter and hats rain down onto the ice. 4.5 seconds.
+
+<img src="/panel-gifs/hat-trick-hockey.gif" alt="The red goal lamp spins, then HAT TRICK! drops in letter by letter as hats rain down onto the ice" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 Your team's hat tricks show; in the Live games mode either team's do, the second team's only with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** on the device page to keep the plain goal lamp. On **Subtle** the goal flashes like any other.
 

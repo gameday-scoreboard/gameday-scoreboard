@@ -69,9 +69,19 @@ When the score changes, the panel fills the screen with a splash for 4 seconds, 
 
 A touchdown gets fireworks on black with the words in your team's color. The smaller scores flash the screen in your team's color with white words.
 
+<img src="/panel-gifs/flash.gif" alt="The panel flashing blue with EXTRA POINT! in white" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 The other side's scores show the same way in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
 
+<img src="/panel-gifs/muted.gif" alt="A dim red flash with IRN TOUCHDOWN for the other side's score" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. **Subtle** keeps every score to the quick flash; **Off** shows no splash at all.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/football-touchdown.gif" alt="The scoreboard at 7-10, then TOUCHDOWN! in blue with fireworks over a gold goalpost as the ball sails through, then 14-10" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Touchdown on Full</small></div>
+<div><img src="/panel-gifs/field-goal.gif" alt="FIELD GOAL! with a bar of light sweeping across the board twice" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Field goal on Full</small></div>
+<div><img src="/panel-gifs/football-win.gif" alt="The scoreboard at 24-10 late in the 4th, then HBR WINS! and 24-10 with confetti falling in blue, gold and white" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>The win on Full</small></div>
+</div>
 
 The panel compares each score with the one before, about every 10 seconds, so a touchdown and the extra point that land in the same update show as one TOUCHDOWN.
 
@@ -85,6 +95,13 @@ With **Celebrations** on **Full** and **Big plays** on, your defense's big plays
 - **Pick six**: the same catch and return, then the end zone: he spikes the ball under the goalposts, sparks go up and "PICK SIX!" drops in. It plays in place of the touchdown's fireworks. 6 seconds.
 - **Fumble**: the ball bounces loose end over end, your defender dives on it and comes up holding it high. "FUMBLE!" 4 seconds.
 - **Sack**: the quarterback sets to throw and your defender buries him. The board jolts and "SACK!" slams in. 2 seconds, the shortest, since a team gets two or three a game.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/interception.gif" alt="A defender leaps and picks off the pass, runs it back, and PICKED OFF! drops in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Interception</small></div>
+<div><img src="/panel-gifs/pick-six.gif" alt="The pick and return, then the ball spiked under the goalposts as sparks go up and PICK SIX! drops in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Pick six</small></div>
+<div><img src="/panel-gifs/fumble.gif" alt="The ball bounces loose, a defender dives on it and holds it up, with FUMBLE!" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Fumble</small></div>
+<div><img src="/panel-gifs/sack.gif" alt="A defender buries the quarterback, the board jolts and SACK! slams in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Sack</small></div>
+</div>
 
 A fumble counts only when your defense comes up with the ball, and a sack only on the other team's quarterback. Each play celebrates once, even when ESPN rewrites it a few times afterward (adding "Touchback" or an injury update). A two-panel board gets the wide scene; a single panel gets a tighter one drawn for 64 pixels.
 

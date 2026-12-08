@@ -36,6 +36,10 @@ The date countdown gets a switch in the **Between games** list on the [device pa
 
 The name can be up to 20 characters long, fewer with accented letters. Emoji are left out, since the panel can't draw them. Without a name, the panel shows the day, like "Dec 25". It's in your team's colors, or your favorite's in Favorite teams. When Live games is showing other teams' games, or no team is picked, it's gray.
 
+<img src="/panel-gifs/countdown-own.gif" alt="The gray clock, then the countdown 16d 11h over Christmas, then the clock again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ## On a 64x64 panel
 
 A single 64x64 panel shows the countdown in the same size as the off-season clock's time, with the matchup or the name under it.
+
+<img src="/panel-gifs/countdown-own-64.gif" alt="A 64x64 panel: the countdown 16d 11h over Christmas, taking turns with the clock" width="256" height="256" loading="lazy" style="width:100%;max-width:256px;height:auto;border-radius:6px">

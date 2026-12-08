@@ -30,6 +30,8 @@ MLB has no Up next list on the device page: a team's season schedule is too larg
 - **The runners**: the diamond's bases light gold for each runner. With the bases loaded they turn red.
 - **The ticker** with the count, the outs, the pitcher and the batter, and the last play. Turn them off with **Count and at-bat** and **Last play** under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
 
+<img src="/panel-gifs/baseball-live.gif" alt="IRN 2, HBR 2 in the top of the 6th, with the count, the diamond and 1 OUT, and the ticker naming the pitcher and the batter" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 Between half innings the ticker shows each team's hits and errors instead, with the series when there is one.
 
 On a 128-wide board the records under the logos step aside during a half inning, so the inning row reads on its own, and come back between half innings and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
@@ -52,12 +54,21 @@ When your team wins, a victory splash with fireworks says your abbreviation and 
 
 With **Celebrations** on **Full**, a home run shows the ball arcing up and out over the outfield wall under the stadium lights and bursting in your team's colors as it leaves the park. Other runs sweep a bar of light across the board. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's runs are a dim 2-second flash. **Subtle** keeps every score to the quick flash; **Off** shows no splash at all.
 
+<img src="/panel-gifs/baseball-score.gif" alt="IRN HOME RUN in red as the ball arcs out over the stadium lights and bursts, then the board at 5-2 with the bases empty" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
+<small>Filmed in [Live games](/using/modes/#live-games), where the splash names the team that scored.</small>
+
 ### Big plays
 
 Two plays get their own pixel-art show in your team's colors, drawn for a 128x64 board and for a single 64x64 panel:
 
 - **Grand slam**: a home run with the bases loaded. The batter swings, the ball sails out over the right-center wall, all four runners come around to score while fireworks go off, and "GRAND SLAM!" drops in. 5 seconds, in place of the home run's show.
 - **Walk-off**: your team wins at home on a run in the bottom of the 9th inning or later. The winning run slides home, your team's color floods up from the bottom of the board as the dugout empties onto the field, and "WALK-OFF!" drops in. The victory screen follows. A walk-off grand slam shows the walk-off.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/grand-slam.gif" alt="The batter swings with the bases loaded, all four runners come around as fireworks go off, and GRAND SLAM! drops in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Grand slam</small></div>
+<div><img src="/panel-gifs/walk-off.gif" alt="The winning run slides home, blue floods up from the bottom as the dugout empties onto the field, and WALK-OFF! drops in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Walk-off</small></div>
+</div>
 
 They play only with **Celebrations** on **Full** and **Big plays** on, and only for your team's plays. In the Live games mode the second team's big plays show too when **Opponent scores too** is on. With **Celebrations** on **Subtle** a grand slam still gets the home run's quick flash.
 

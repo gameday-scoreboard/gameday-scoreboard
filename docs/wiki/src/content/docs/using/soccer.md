@@ -29,6 +29,8 @@ The next-game card shows both logos, your club on the left, with each club's rec
 - **Red cards** as small red marks under the carded club's logo, one per red card, up to three.
 - **The ticker** with the match stats and the latest goal or card. See below.
 
+<img src="/panel-gifs/soccer-live.gif" alt="CPT 1, SUM 1 at 64 minutes, with 52' Marlow under the clock, a red card mark under CPT and the match stats in the ticker" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a single 64x64 panel there is no room for the latest goal row, the red card marks or the records. The match stats in the ticker carry the goals and cards.
@@ -51,12 +53,21 @@ At full time a win gets a victory splash with fireworks, your abbreviation and "
 
 With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
 
+<img src="/panel-gifs/goal-soccer.gif" alt="The board becomes the back of the net, the strands roll outward from where the ball hit and sparks fly under GOAL! in blue" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 **Big plays.** With **Celebrations** on **Full** and **Big plays** on, some goals get their own 5-second pixel-art show in your club's colors in place of the plain net ripple:
 
 - **BRACE!** A player's second goal of the match: the ball hits the net and it ripples, then the scorer's name, like "SAKA", with two balls bouncing in under it.
 - **HAT TRICK!** That player's third: the same, with three balls.
 - **PENALTY!** A penalty kick scored in the match (not the shootout): the ball on the spot, the keeper dives the wrong way, and the ball hits the other corner.
 - **LATE GOAL!** A goal from the 85th minute on that puts you ahead (or in the last five minutes of extra time): the net ripples, then the minute, like "89'", flashing in a clock ring.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/brace.gif" alt="The ball hits the net and it ripples, then BRACE! over MARLOW with two balls bouncing in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Brace</small></div>
+<div><img src="/panel-gifs/hat-trick-soccer.gif" alt="The ball hits the net and it ripples, then HAT TRICK! over JONAH MERCER with three balls bouncing in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Hat trick</small></div>
+<div><img src="/panel-gifs/penalty.gif" alt="The ball on the spot, the keeper dives the wrong way and the ball hits the other corner, then PENALTY!" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Penalty</small></div>
+<div><img src="/panel-gifs/late-goal.gif" alt="The net ripples, then LATE GOAL! with 89' flashing in a clock ring" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Late goal</small></div>
+</div>
 
 When a goal is more than one of these, the rarest wins: a hat trick, then a late goal, then a brace, then a penalty. An own goal never counts toward a player's brace. On a single 64x64 panel each show is drawn to fit: the titles split over two lines and a long name shows smaller or by its last word.
 

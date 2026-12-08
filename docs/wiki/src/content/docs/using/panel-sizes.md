@@ -21,11 +21,15 @@ The Game Day Scoreboard ships with one 128x64 panel, and its firmware starts on 
 
 The logos sit at the far edges with the abbreviations and big scores between them. Under the scores is the game clock, and under that the situation row: down and distance in football, red in the red zone; the count, a diamond of the runners and the outs in baseball; the latest goal in soccer; a team and what is happening to it in basketball, with the detail on the row below ([Basketball](/using/basketball/#during-the-game)); the finished sets in volleyball. The records sit under the logos before and after a game and at its breaks; while the clock runs they step aside so the clock row reads on its own (the device page's **Team records during games** changes that). Football's timeout pips and soccer's red card marks stay under the logos. The ticker runs along the bottom.
 
+<img src="/panel-gifs/size-128.gif" alt="A 128x64 football board: 0-0 before the game with the start time and timeout pips, then after kickoff the game clock, a field strip with 3rd and 4 in red for the red zone, and the last play in the ticker" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 During setup, the QR code for the Game Day app sits on the left half with the words beside it.
 
 ### Single: 64x64
 
 The two logos sit side by side at the top, with the abbreviations and scores stacked under them. During play the game clock takes the abbreviations' place, and the gold possession line in football goes under the score. Baseball's diamond sits between the two scores with the outs as three dots under it.
+
+<img src="/panel-gifs/size-64.gif" alt="A 64x64 football board: HBR and IRN at the top with the scores under them, the game clock in the abbreviations' place, the gold possession line under the score and the ticker along the bottom" width="256" height="256" loading="lazy" style="width:100%;max-width:256px;height:auto;border-radius:6px">
 
 A single panel has no room for the records, the timeout pips, the red card marks or the situation row, so down and distance, the count and the soccer goals are in the ticker only, when their switches are on, and so are volleyball's finished sets. See [The ticker](/using/ticker/).
 

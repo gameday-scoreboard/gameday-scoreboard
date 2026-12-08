@@ -25,6 +25,8 @@ The weather card takes 10 seconds of every minute, from 40 to 49 seconds past th
 
 On a wide board the temperature is big, with **Hi** and **Lo** beside it, the sky in words under it, and the next two days side by side at the bottom. A temperature of 100 or more, or -10 or below, leaves off the degree sign there so the number fits. A single 64x64 panel stacks the same things in smaller letters.
 
+<img src="/panel-gifs/weather-card.gif" alt="The clock, then the weather card: 55 degrees with Hi 58 and Lo 33 beside it, Partly cloudy under it, and Wed 59/44 and Thu 62/42 along the bottom, then the clock again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
@@ -46,6 +48,8 @@ A line along the bottom is always there, so nothing else moves:
 - Otherwise, when rain, snow or storms have a 50% chance or more in the next 12 hours, when they start, like **Storms after 4 PM**, or **Rain now**.
 - Otherwise, from 9 PM to midnight, tomorrow's high and low, like **Tomorrow 81 / 63**.
 - Otherwise, the next sunrise or sunset, like **Sunset 5:22 PM**.
+
+<img src="/panel-gifs/weather-page.gif" alt="The Weather page: 54 degrees, Some clouds, Hi 57 Lo 33 on the left, the 2PM, 4PM and 6PM columns on the right, and Sunset 5:21 PM along the bottom" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 At night a clear sky shows a moon, and the page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 

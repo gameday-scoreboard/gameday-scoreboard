@@ -93,4 +93,8 @@ The two lines read "Running warm" and "Power dipped". The panel no longer dims i
 
 A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
 
+<img src="/panel-gifs/ticker-speed.gif" alt="A football board with the ticker scrolling slowly, then much faster" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
+<small>Ticker speed 4, then 17.</small>
+
 Ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.

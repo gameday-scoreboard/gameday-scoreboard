@@ -108,6 +108,8 @@ Effects you picked stays up through a restart or a power cut, with its playlist 
 
 The 52 patterns in the list. Some, like **Scrolling Text** (it says GAME DAY) and **Halloween Eyes**, suit a particular night; most look best with a palette that fits the room.
 
+<img src="/panel-gifs/effects-montage.gif" alt="Four effects in turn on a two-panel board: Waving Cell, PS Fire, Soap and Octopus" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 - Black Hole
 - Blobs
 - Colored Bursts

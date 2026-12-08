@@ -38,6 +38,8 @@ The scoreboard has no label with this information on it. The panel shows it on i
 
 The panel shows the name, model GDS-1, "Contains FCC ID: 2AC7Z-ESPS3WROOM2" and the compliance statement above, a page at a time, 8 seconds a page, twice through. Then it goes back to the board. A panel that was switched off turns on for it.
 
+<img src="/panel-gifs/fcc-screen.gif" alt="The FCC screen: page 1 of 5 with the name, model GDS-1 and the FCC ID, then page 2 of 5 with the Part 15 statement" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ## Responsible party
 
 Game Day Scoreboard LLC<br>

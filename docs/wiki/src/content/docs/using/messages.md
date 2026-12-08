@@ -20,6 +20,8 @@ On the device page's Customize tab, find **Banner**. Type your words, set **Seco
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
+<img src="/panel-gifs/message-banner.gif" alt="The clock page, then the banner Pizza's here! across the whole screen, then the clock again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 From Home Assistant, set the panel's **Message** text entity, which shows the banner for 10 seconds, or call the **show_message** action with the text and the seconds. See [Home Assistant](/using/home-assistant/#messages).
 
 Anything else on your network can show one too, with a web request to the panel:
@@ -42,6 +44,8 @@ On the same tab, under **Message card**, type your message and press **Save**. E
 | **Whenever no game is on** | The card holds the board between games, moving to the next page every 10 seconds. Your pictures, the news, the weather and the other cards don't come up while it does. Good for a panel on a wall of names. |
 
 Each turn shows up to four entries. With more than that, the next turn picks up where the last one stopped, and after the last entry it starts again at the top.
+
+<img src="/panel-gifs/message-card.gif" alt="The clock between games, then the message card Happy birthday, Sam! takes the board" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 The card never covers a live game or a score celebration.
 

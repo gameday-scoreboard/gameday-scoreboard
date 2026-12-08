@@ -40,6 +40,8 @@ On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds
 - **Where the game is**: "USA vs FAMU" over the arena in the first minutes, before anything has happened.
 - **The team stats**: both teams' shooting, threes and rebounds, each number after its team's name, like "USA 47%  FAMU 29%" over "Shooting". First in a timeout and between periods, and when nothing else is going on, including the end of a blowout.
 
+<img src="/panel-gifs/basketball-live.gif" alt="CPT 73, SUM 74 at 7:52 in the 3rd, with the bottom rows taking turns: CPT turnover over Reyes bad pass, CPT Okafor 22 pts over Reyes 8 ast, SUM driving layup over Brandt, Vance assist" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 The panel works all of it out from the scores, plays and team stats it reads, and shows only what those prove. Shooting in a run, a drought or a period waits until ESPN's team stats have caught up with the score, and the lower row says something the score itself shows until then. A line about the whole game, like "has never led", needs the panel to have watched from the start. A team color too dark to read is brightened for the name.
 
 At halftime the rows go back to the playoff series and the ticker, and the line score and leaders cards take their turns. When the panel has something to tell you, like "no update for 5 min", the ticker takes the bottom row until it's over.
@@ -56,10 +58,17 @@ Basketball doesn't splash every basket: a game has around a hundred scoring play
 
 With **Celebrations** on **Full**, a three gets 3 seconds: the ball arcs up and drops through the hoop, the net swings and sparks pop in your team's colors under "THREE!". It takes a made three that is the last play in ESPN's play-by-play and the only change between two reads, so an and-one, three free throws, or a three read together with another basket stay quiet, and so does a three that ESPN logs with another play after it (a missed shot, a foul) before the panel reads the game. The other side's threes stay quiet too. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. **Subtle** keeps the win to a quick flash and leaves baskets alone; **Off** shows no splash at all.
 
+<img src="/panel-gifs/three.gif" alt="THREE! in blue as the ball arcs up and drops through the hoop and sparks pop under the net" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 **Big plays.** With **Celebrations** on **Full** and **Big plays** on (the default), two baskets get a pixel-art scene of their own, drawn in your team's colors:
 
 - **Dunk**: a player dribbles in, rises and slams it through. The rim bends and shakes, the net snaps, the crowd lights up and "DUNK!" drops in. 2.5 seconds.
 - **Alley-oop**: the lob floats high to the rim (thrown by a teammate on a two-panel board), the player catches it at the top of the leap and throws it down, then "ALLEY-OOP!" drops in. On a single 64x64 panel the words come one at a time, "ALLEY" then "OOP!". 3.5 seconds.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<div><img src="/panel-gifs/basketball-score.gif" alt="CPT 73, SUM 72, then a SUM player in green dribbles in and dunks as DUNK! drops in, then SUM leads 74-73 with SUM dunk over Marlow, Vance assist" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>A dunk, filmed in Live games</small></div>
+<div><img src="/panel-gifs/alley-oop.gif" alt="A teammate lobs the ball high, the player catches it at the rim and throws it down, then ALLEY-OOP! drops in" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px"><small>Alley-oop on a two-panel board</small></div>
+</div>
 
 The panel goes by the play type ESPN gives the basket: any dunk (running, cutting, driving, tip, putback) is a dunk, and an alley-oop, dunked or laid in, is an alley-oop. Like the three, it takes a made basket that is the last play ESPN lists and the only change between two reads, so a dunk with an and-one free throw read together, or one ESPN follows with another play before the panel reads the game, stays quiet. A team gets about four of these a game. Your team's show; in the Live games mode either team's do, the second team's only with **Opponent scores too** on.
 
