@@ -37,11 +37,16 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Switch every goes below a minute, down to 5 seconds.
+Switch every goes below a minute, down to 5 seconds, F1's gaps in small text are easier to read, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
 - ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
+- 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
+
+### 🐛 Fixes
+
+- 🏎️ **F1**: a gap in small text, like **+4.588**, has a pixel between its characters, so the **+** no longer runs into the number
 
 ## v2026.12.0
 
