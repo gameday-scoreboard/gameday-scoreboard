@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The setup screen: while a phone's setup walkthrough is open (/gameday/set
 // walk=1 when it opens, walk=0 when it ends), the panel answers each choice
-// on a screen of its own (walk_screen.cpp). Each team added joins a
-// row of logos; the brightness slider shows the level as a number and a bar
-// and goes back 3 s after the last move; Nothing, dark until a game, says so
+// on a screen of its own (walk_screen.cpp). The name the panel is given
+// shows under "This panel is"; each team added joins a row of logos; the
+// brightness slider shows the level as a number and a bar and goes back
+// 3 s after the last move; Nothing, dark until a game, says so
 // and when the panel wakes; each Celebrations tap plays a sample. A phone put
 // down leaves nothing stuck: the screen gives up 2 minutes after the last
 // setup post.
@@ -37,8 +38,9 @@ constexpr uint32_t kWalkThenMs = 3000;      // then the next game, or dark until
 // answers; Nothing, dark until a game is the one pick it answers itself
 // (DARK), since its real screen is the same as before until the panel goes
 // dark. BRIGHT and SAMPLE last a while and go back to what was under them.
-// ALLSET and NEXT are You're all set's.
-enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, DARK, SAMPLE, ALLSET, NEXT };
+// ALLSET and NEXT are You're all set's. NAME answers Where is this
+// scoreboard?: the name the panel was just given.
+enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, DARK, SAMPLE, ALLSET, NEXT, NAME };
 
 struct Walk {
   bool open{false};
@@ -144,6 +146,113 @@ inline int walk_bright_pct(int level) {
   if (level >= 255)
     return 100;
   return ((level - 1) * 100 + 127) / 254;
+}
+
+// Text in the biggest letters that fit. The setup screen's fonts are
+// Spleen, every letter the same width: the 8 px tall one 5 px wide, 12 px 6
+// and 16 px 8. Each letter's last column is blank, so a line may run 1 px
+// past the width.
+inline int walk_font_w(int px) { return px >= 16 ? 8 : px >= 12 ? 6 : 5; }
+
+// Letters, not bytes: a UTF-8 lead byte starts each.
+inline int walk_letters_(const char *s, int n) {
+  int k = 0;
+  for (int i = 0; i < n; i++)
+    k += ((unsigned char) s[i] & 0xC0) != 0x80;
+  return k;
+}
+
+struct WalkFit {
+  int px{0};     // the size it fits at, 0 for none
+  int lines{0};
+};
+
+// text in the biggest of sizes (n of them, biggest first) that fits in
+// max_lines lines of width px, breaking at spaces. out (out_size bytes)
+// gets the text with a newline at each break. With cut, a word too long for
+// a line at the last size is cut across lines instead of not fitting.
+inline WalkFit walk_fit(const char *text, int width, const int *sizes, int n, int max_lines, bool cut, char *out,
+                        int out_size) {
+  int len = 0;
+  while (text[len] != 0)
+    len++;
+  for (int k = 0; k < n; k++) {
+    const int cols = (width + 1) / walk_font_w(sizes[k]);
+    const bool may_cut = cut && k == n - 1;
+    int o = 0, lines = 1, at = 0;  // at: letters on the line so far
+    bool ok = cols > 0;
+    for (int i = 0; ok && i < len;) {
+      while (i < len && text[i] == ' ')
+        i++;
+      int e = i;
+      while (e < len && text[e] != ' ')
+        e++;
+      if (e == i)
+        break;
+      int word = walk_letters_(text + i, e - i);
+      const bool fits_after = at > 0 && at + 1 + word <= cols;
+      if (at > 0 && !fits_after) {
+        out[o++] = '\n';
+        lines++;
+        at = 0;
+      } else if (at > 0) {
+        out[o++] = ' ';
+        at++;
+      }
+      if (word > cols && !may_cut) {
+        ok = false;
+        break;
+      }
+      // The word, cut at the line's end when it is longer than a line.
+      for (int b = i; b < e && o < out_size - 2;) {
+        if (at == cols) {
+          out[o++] = '\n';
+          lines++;
+          at = 0;
+        }
+        do
+          out[o++] = text[b++];
+        while (b < e && ((unsigned char) text[b] & 0xC0) == 0x80 && o < out_size - 2);
+        at++;
+      }
+      i = e;
+    }
+    out[o] = 0;
+    if (ok && lines <= max_lines)
+      return WalkFit{sizes[k], lines};
+  }
+  return WalkFit{};
+}
+
+// Where is this scoreboard?'s screen: "This panel is" ("This is" on 64x64)
+// and the name in the biggest letters that fit in two lines. On 64x64 a name
+// that doesn't fit two lines of 12 px letters drops "This is" and takes up
+// to four lines of 12 or 8.
+struct WalkName {
+  WalkFit fit;
+  bool lead{true};  // "This panel is" or "This is" over it
+  int lead_y{0};    // its top, under the heading's rule
+  int name_y{0};    // the name's first line's top
+};
+
+inline WalkName walk_name(const char *name, int W, char *out, int out_size) {
+  static constexpr int kBig[] = {16, 12, 8};
+  static constexpr int kSmall[] = {12, 8};
+  WalkName r;
+  const bool wide = W >= 128;
+  r.fit = walk_fit(name, W - (wide ? 4 : 2), kBig, wide ? 3 : 2, 2, wide, out, out_size);
+  if (r.fit.px == 0) {
+    r.lead = false;
+    r.fit = walk_fit(name, W - 1, kSmall, 2, 4, true, out, out_size);
+  }
+  if (r.fit.px == 0)
+    r.fit = WalkFit{8, 4};  // never: 32 bytes cut at 12 letters fit four lines
+  const int h = r.fit.lines * (r.fit.px + 1) - 1;
+  // The area under the rule, rows 12 to 63, the lead 10 rows over the name.
+  const int total = r.lead ? 10 + h : h;
+  r.lead_y = 12 + (52 - total) / 2;
+  r.name_y = r.lead ? r.lead_y + 10 : r.lead_y;
+  return r;
 }
 
 // The row of logos: how big, how many rows, and which teams fit. The teams

@@ -131,6 +131,7 @@ Each choice goes to the panel as you make it. **Skip** leaves that setting as it
 While setup is open, the panel answers each choice on its own screen, so you can see what you picked from across the room:
 
 - At first it says **SETTING UP** (**SETUP** on a single 64x64 panel) in gold, and **Your choices show up here**.
+- The name you give it under **Where is this scoreboard?** shows under **This panel is** (**This is** on 64x64) in the biggest letters that fit, like **Living room**: as soon as you tap one, or when you tap **Next** after typing one. A long name takes two lines. On a 64x64 panel, a name too long for two lines of big letters takes up to four lines of smaller ones, without **This is**. It stays until your next choice.
 - Each team you add, one at a time or with **Add all**, joins a row of logos under **YOUR TEAMS** (**TEAMS** on 64x64). The newest has a gold line under it and its name in green below, like **FC Dallas added** (**+FC Dallas** on 64x64). A team you take off leaves the row. The logos get smaller as the row grows; on a 64x64 panel with a long list, the oldest teams drop off the screen to make room.
 - Moving the **Brightness** slider shows **BRIGHTNESS** (**BRIGHT** on 64x64), the level as a number like **40%** and a white bar that follows your finger. 3 seconds after you stop, the panel goes back to what it showed before.
 - **What's this panel for?** and **Between games** step the setup screen aside, so the panel shows what it will really look like.

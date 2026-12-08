@@ -1876,6 +1876,43 @@ void test_walk() {
          "sixteen on 64: the oldest drop out, the newest stays (%d from %d)", 16 - g.first, g.first);
   g = walk_grid(0, 62, 37);
   SCHECK(g.size == 0, "no teams, no row");
+
+  // Where is this scoreboard?: the names on sheet N, at both sizes.
+  char out[48];
+  WalkName nm = walk_name("Living room", 128, out, sizeof(out));
+  SCHECK(nm.lead && nm.fit.px == 16 && nm.fit.lines == 1 && strcmp(out, "Living room") == 0,
+         "Living room on 128: one line of 16 px under This panel is (%d px, %d lines, %s)", nm.fit.px, nm.fit.lines,
+         out);
+  SCHECK(nm.lead_y >= 12 && nm.name_y == nm.lead_y + 10 && nm.name_y + 16 <= 64, "Living room on 128: under the rule");
+  nm = walk_name("Living room", 64, out, sizeof(out));
+  SCHECK(nm.lead && nm.fit.px == 16 && nm.fit.lines == 2 && strcmp(out, "Living\nroom") == 0,
+         "Living room on 64: This is, two lines of 16 px (%s)", out);
+  nm = walk_name("Basement Man Cave TV", 128, out, sizeof(out));
+  SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Basement Man\nCave TV") == 0,
+         "Basement Man Cave TV on 128: two lines of 16 px (%s)", out);
+  nm = walk_name("Basement Man Cave TV", 64, out, sizeof(out));
+  SCHECK(!nm.lead && nm.fit.px == 12 && nm.fit.lines == 3 && strcmp(out, "Basement\nMan Cave\nTV") == 0,
+         "Basement Man Cave TV on 64: This is drops, three lines of 12 px (%d px, %s)", nm.fit.px, out);
+  nm = walk_name("Upstairs bonus room by the bar", 128, out, sizeof(out));
+  SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Upstairs bonus\nroom by the bar") == 0,
+         "a 30-letter name on 128: two lines of 16 px (%s)", out);
+  nm = walk_name("Upstairs bonus room by the bar", 64, out, sizeof(out));
+  SCHECK(!nm.lead && nm.fit.px == 12 && strcmp(out, "Upstairs\nbonus room\nby the bar") == 0,
+         "a 30-letter name on 64: three lines of 12 px (%s)", out);
+  // 32 bytes with no space at all still fits, cut across lines.
+  const char *run = "Abcdefghijklmnopqrstuvwxyz012345";
+  nm = walk_name(run, 128, out, sizeof(out));
+  SCHECK(nm.fit.px != 0 && nm.fit.lines <= 2 && nm.name_y + nm.fit.lines * (nm.fit.px + 1) <= 65,
+         "32 letters, no space, on 128 (%d px, %d lines)", nm.fit.px, nm.fit.lines);
+  nm = walk_name(run, 64, out, sizeof(out));
+  SCHECK(!nm.lead && nm.fit.px != 0 && nm.fit.lines <= 4 && nm.name_y + nm.fit.lines * (nm.fit.px + 1) <= 65,
+         "32 letters, no space, on 64 (%d px, %d lines)", nm.fit.px, nm.fit.lines);
+  // Accented letters count once: "Café" is 4 letters, 5 bytes.
+  nm = walk_name("Café room", 64, out, sizeof(out));
+  SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Café\nroom") == 0, "an accented name on 64 (%s)", out);
+  static const int k16[] = {16};
+  SCHECK(walk_fit("Bar", 62, k16, 1, 1, false, out, sizeof(out)).px == 16 && strcmp(out, "Bar") == 0,
+         "a short name on one line");
 }
 
 }  // namespace
