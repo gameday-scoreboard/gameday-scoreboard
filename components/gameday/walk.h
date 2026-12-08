@@ -295,8 +295,17 @@ inline WalkHome walk_home(const char *town, const char *wx, int W, char *town_ou
     return r;
   }
   r.town = walk_fit(town, W - 2, kNarrow, 2, 2, true, town_out, town_size);
-  if (r.town.px == 0)
+  if (r.town.px == 0) {
+    // Over 24 letters (a town can be 40): walk_fit left it cut across three
+    // or four lines of 8 px. Keep the first two so it stays off the weather.
     r.town = WalkFit{8, 2};
+    int nl = 0;
+    for (int i = 0; town_out[i] != 0; i++)
+      if (town_out[i] == '\n' && ++nl == 2) {
+        town_out[i] = 0;
+        break;
+      }
+  }
   const bool one12 = r.town.px >= 12 && r.town.lines == 1;
   r.town_y = one12 ? 13 : 12;
   r.wx_y = r.town_y + r.town.lines * (r.town.px + 1) - 1 + (one12 ? 5 : 3);

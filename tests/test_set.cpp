@@ -1877,7 +1877,7 @@ void test_walk() {
   g = walk_grid(0, 62, 37);
   SCHECK(g.size == 0, "no teams, no row");
 
-  // Where is this scoreboard?: the names on sheet N, at both sizes.
+  // Where is this scoreboard?: the names as drawn, at both sizes.
   char out[48];
   WalkName nm = walk_name("Living room", 128, out, sizeof(out));
   SCHECK(nm.lead && nm.fit.px == 16 && nm.fit.lines == 1 && strcmp(out, "Living room") == 0,
@@ -1910,7 +1910,7 @@ void test_walk() {
   // Accented letters count once: "Café" is 4 letters, 5 bytes.
   nm = walk_name("Café room", 64, out, sizeof(out));
   SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Café\nroom") == 0, "an accented name on 64 (%s)", out);
-  // Where's home: the towns on the redrawn sheet 1, at both sizes.
+  // Where's home: the towns as drawn, at both sizes.
   char town[56], wxl[56], cnt[32];
   WalkHome hm = walk_home("Coppell, TX", "54\xC2\xB0 Cloudy", 128, town, sizeof(town), wxl, sizeof(wxl));
   SCHECK(hm.town.px == 16 && hm.town.lines == 1 && hm.town_y == 13 && hm.wx_y == 34 && hm.count_y == 47 &&
@@ -1935,6 +1935,12 @@ void test_walk() {
   hm = walk_home("Rancho Cucamonga", "71\xC2\xB0 Snow showers", 64, town, sizeof(town), wxl, sizeof(wxl));
   SCHECK(hm.wx_lines == 1 && strcmp(wxl, "71\xC2\xB0") == 0 && hm.count_y + 8 <= 64,
          "a long town and condition on 64: the temperature alone (%s)", wxl);
+  // A 30-letter town with no space on 64: 12 letters a line at 8 px would
+  // take three lines; it keeps the first two.
+  hm = walk_home("Llanfairpwllgwyngyllgogerychwy", "54\xC2\xB0 Cloudy", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 8 && hm.town.lines == 2 && strcmp(town, "Llanfairpwll\ngwyngyllgoge") == 0 &&
+             hm.count_y + 8 <= 64,
+         "a town too long for two lines on 64 keeps two (%s)", town);
   walk_home_count(5, cnt, sizeof(cnt));
   SCHECK(strcmp(cnt, "5 home teams") == 0, "five home teams");
   walk_home_count(1, cnt, sizeof(cnt));
@@ -1948,7 +1954,7 @@ void test_walk() {
              !parse_set("hometeams", "", op, kFavMax),
          "hometeams takes 0 to 99");
   SCHECK(set_key_once("hometeams"), "hometeams isn't a setting the backup keeps");
-  // Use my location's offer, as the offer sheet draws it: the town on one
+  // Use my location's offer, as drawn: the town on one
   // line of 12 px, five Dallas logos (22 px in one row on 128, 11 px in rows
   // of three and two on 64), the weather and the phone's question.
   WalkOffer of = walk_offer("Coppell, TX", "54\xC2\xB0 Cloudy", 128, town, sizeof(town), wxl, sizeof(wxl));
