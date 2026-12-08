@@ -6796,12 +6796,14 @@ static void test_golf_weeks() {
   next_course.course_event = next.event_id;
   next_course.course_id = 10697;
   next_course.courses = 1;
+  next_course.cut.round = 2;  // and its cut round, so the cut is read again after it
   golf_take(kept, std::move(next_course), tue);
   CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
   CHECK_EQ(kept.event_id, final_event);
   CHECK(next.event_id != 0 && kept.course_event == next.event_id);
   CHECK_EQ(kept.course_id, 10697u);
   CHECK_EQ((int) kept.courses, 1);
+  CHECK_EQ((int) kept.cut.round, 2);
   CHECK(golf_fresh(kept, tue));
   CHECK_EQ(kept.next_epoch, next.start_epoch);
   CHECK_EQ(golf_read_ms(kept), kGolfIdleReadMs);

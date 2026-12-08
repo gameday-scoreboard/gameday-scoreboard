@@ -89,6 +89,17 @@ struct GolfRow {
   uint8_t after[3]{};
 };
 
+// The event's cut, from its leaderboard (golf_course.h GolfCut): the round
+// it falls after (0 for an event with no cut), the score to par and whether
+// ESPN has made it, not just projected it. tries counts the leaderboard
+// reads made for it after the cut round (golf_cut_read_due).
+struct GolfBoardCut {
+  uint8_t round{0};
+  int8_t score{0};
+  bool made{false};
+  uint8_t tries{0};
+};
+
 struct GolfBoard {
   bool valid{false};
   League league{League::PGA};
@@ -112,6 +123,7 @@ struct GolfBoard {
   uint32_t course_event{0};
   uint32_t course_id{0};
   uint8_t courses{0};
+  GolfBoardCut cut;  // from the same read, for the golf moments' cut line
   PsVector<GolfRow> rows;  // the top of the board, then followed golfers, in position order
   // Every golfer of the read in the document's order, each one's surname,
   // and 1 for each one the board would mark CUT or OUT (gone), for the golf
@@ -169,11 +181,28 @@ inline void golf_take(GolfBoard &kept, GolfBoard &&read, int64_t now) {
       kept.course_event = read.course_event;
       kept.course_id = read.course_id;
       kept.courses = read.courses;
+      kept.cut = read.cut;
     }
   } else {
     kept = std::move(read);
   }
   kept.read_epoch = now;
+}
+
+// The leaderboard read for the course comes in round 1 or before, when
+// there is no cut yet, so it is read once more after the cut round is over:
+// on each board read of that event until ESPN has made the cut, at most
+// kGolfCutTries times (an event whose cut never comes, a week cut short by
+// weather). False before the event's first course read has worked, which
+// reads the cut too.
+constexpr uint8_t kGolfCutTries = 4;
+inline bool golf_cut_read_due(const GolfBoard &b) {
+  if (b.event_id == 0 || b.course_event != b.event_id)
+    return false;
+  const GolfBoardCut &c = b.cut;
+  if (c.round == 0 || c.made || c.tries >= kGolfCutTries)
+    return false;
+  return b.round > c.round || (b.round == c.round && b.round_done) || b.state == GolfState::POST;
 }
 
 // When a tour's board is read again, from its last read.

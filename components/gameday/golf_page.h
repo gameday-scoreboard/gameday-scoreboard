@@ -405,6 +405,10 @@ inline const char *golf_playoff_winner(const GolfBoard &b, bool seen) {
   return b.all[0].id.data();
 }
 
+// The cut for the moments: the score ESPN made, or none while it is only
+// projected or not sent, so the cut line plays once the cut is made.
+inline int8_t golf_moments_cut(const GolfBoard &b) { return b.cut.made ? b.cut.score : ::espn::golf::kNoCut; }
+
 // Before a read's moments are found: a read of another event, by ESPN's
 // event id, starts the moments' memory over, so the first read of the next
 // tournament only learns its field and fires nothing. An id, not the name:

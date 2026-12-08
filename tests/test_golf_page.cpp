@@ -1656,6 +1656,121 @@ static void test_eagle_no_total() {
 // par 4s here): his eagle film says 66th, alone, from +1 to -1. Counting the
 // missed cuts it said T93 before (27 of them at -1 or E, 13 more on +1) and
 // T66 after (9 on -1).
+// The cut line on a panel: the cut comes from the event's leaderboard, read
+// in round 1 when there is none yet, so it is read again after round 2 and
+// the moments get it from the board. Real documents: the RSM Classic's
+// scoreboard in round 3 (66 golfers through, 81 out) and its leaderboard,
+// whose cut ESPN sent as -2 with 66 through.
+struct DocSource : espn::ByteSource {
+  const std::string &s;
+  size_t at{0};
+  explicit DocSource(const std::string &str) : s(str) {}
+  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+  size_t readBytes(char *dst, size_t n) override {
+    size_t k = std::min(n, s.size() - at);
+    memcpy(dst, s.data() + at, k);
+    at += k;
+    return k;
+  }
+};
+
+static void test_cut_line() {
+  // When the leaderboard is read again for the cut
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    b.course_event = b.event_id;
+    b.cut.round = 2;
+    b.round = 1;
+    b.state = GolfState::IN;
+    CHECK(!golf_cut_read_due(b));  // round 1
+    b.round = 2;
+    CHECK(!golf_cut_read_due(b));  // round 2 under way
+    b.round_done = true;
+    CHECK(golf_cut_read_due(b));  // round 2 over
+    b.round = 3;
+    b.round_done = false;
+    CHECK(golf_cut_read_due(b));  // round 3 under way, no cut read yet
+    b.cut.tries = kGolfCutTries - 1;
+    CHECK(golf_cut_read_due(b));
+    b.cut.tries = kGolfCutTries;
+    CHECK(!golf_cut_read_due(b));  // tried enough: an event whose cut never comes
+    b.cut.tries = 0;
+    b.cut.made = true;
+    CHECK(!golf_cut_read_due(b));  // made: read once is enough
+    b.cut.made = false;
+    b.cut.round = 0;
+    CHECK(!golf_cut_read_due(b));  // no cut this week (the Hero World Challenge)
+    b.cut.round = 2;
+    b.course_event = 0;
+    CHECK(!golf_cut_read_due(b));  // the first course read hasn't worked: it reads the cut too
+    b.course_event = 401850980;
+    CHECK(!golf_cut_read_due(b));  // read for last week's event
+    b.course_event = b.event_id;
+    b.round = 0;
+    b.state = GolfState::POST;
+    CHECK(golf_cut_read_due(b));  // a final with no round: past the cut either way
+    b.event_id = 0;
+    b.course_event = 0;
+    CHECK(!golf_cut_read_due(b));
+  }
+
+  const std::string sb = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+  const std::string lb = slurp("fixtures/golf_lb_rsm.json");
+  CHECK(!sb.empty() && !lb.empty());
+  GolfBoard b;
+  CHECK(parse_golf(sb, League::PGA, nullptr, 0, b, true));
+  CHECK_EQ(b.round, 3);
+  if (b.all.size() != 147)
+    return;
+  // The course read from round 1: the cut round is known, the cut isn't
+  b.course_event = b.event_id;
+  b.cut.round = 2;
+  CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
+  CHECK(golf_cut_read_due(b));
+
+  std::vector<::espn::golf::GolfCompetitor> field(b.all.begin(), b.all.end());
+  ::espn::golf::GolfRead r;
+  r.field = field.data();
+  r.count = (uint16_t) field.size();
+  r.round = b.round;
+  r.round_complete = b.round_done;
+  r.gone = b.all_gone.data();
+  r.cut = golf_moments_cut(b);
+  static ::espn::golf::GolfMomentState st;
+  ::espn::golf::reset_golf_moments(st);
+  ::espn::golf::GolfMoments m;
+  ::espn::golf::detect_golf_moments(r, st, m);  // learns the field
+  CHECK_EQ(m.count, 0);
+  ::espn::golf::detect_golf_moments(r, st, m);  // no cut yet: nothing to say
+  CHECK_EQ(m.count, 0);
+
+  // The leaderboard read again: ESPN's cut, made
+  uint32_t id = 0;
+  uint8_t courses = 0;
+  b.cut.tries = 1;
+  DocSource src(lb);
+  CHECK(espn::parse_golf_courses_from(src, id, courses, b.cut));
+  CHECK(b.cut.made);
+  CHECK_EQ(b.cut.score, -2);
+  CHECK_EQ(b.cut.round, 2);
+  CHECK_EQ(b.cut.tries, 1);  // the read leaves the count to the caller
+  CHECK(!golf_cut_read_due(b));
+  r.cut = golf_moments_cut(b);
+  CHECK_EQ(r.cut, -2);
+  ::espn::golf::detect_golf_moments(r, st, m);
+  CHECK_EQ(m.count, 1);
+  if (m.count == 1) {
+    const ::espn::golf::GolfMoment &c = m.list[0];
+    CHECK(c.kind == ::espn::golf::GolfMomentKind::kCutLine);
+    CHECK_EQ(c.cut, -2);
+    CHECK_EQ(c.made, 66);  // ESPN's cutCount
+    CHECK_EQ(c.inside_total, -2);
+  }
+  ::espn::golf::detect_golf_moments(r, st, m);  // once
+  CHECK_EQ(m.count, 0);
+}
+
 static void test_missed_cut_place() {
   std::string doc = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
   CHECK(!doc.empty());
@@ -1751,6 +1866,7 @@ int main(int argc, char **argv) {
   test_films();
   test_eagle_no_total();
   test_missed_cut_place();
+  test_cut_line();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

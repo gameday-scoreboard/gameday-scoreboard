@@ -665,9 +665,16 @@ struct ChunkSource : espn::ByteSource {
   }
 };
 
-static bool course_read(const std::string &doc, uint32_t &id, uint8_t &n, size_t chunk = 7) {
+static bool course_read(const std::string &doc, uint32_t &id, uint8_t &n, size_t chunk = 7,
+                        espn::GolfBoardCut *cut = nullptr) {
   ChunkSource src(doc, chunk);
-  return espn::parse_golf_courses_from(src, id, n);
+  espn::GolfBoardCut c;
+  c.tries = 3;
+  const bool ok = espn::parse_golf_courses_from(src, id, n, c);
+  CHECK_EQ(c.tries, 3);  // left as it was
+  if (cut != nullptr)
+    *cut = c;
+  return ok;
 }
 
 static void test_course_read() {
@@ -691,6 +698,33 @@ static void test_course_read() {
   CHECK(course_read(hero(), id, n));
   CHECK_EQ(id, 10697);
   CHECK_EQ(n, 1);
+
+  // The cut, as each leaderboard sent it: the RSM's -2 after round 2 and
+  // the Masters' +4, both made; Australia before round 1 has the round but
+  // no cut; the Hero World Challenge has no cut.
+  espn::GolfBoardCut cut;
+  CHECK(course_read(rsm(), id, n, 7, &cut));
+  CHECK(cut.made && cut.round == 2 && cut.score == -2);
+  CHECK(course_read(masters(), id, n, 7, &cut));
+  CHECK(cut.made && cut.round == 2 && cut.score == 4);
+  CHECK(course_read(aus(), id, n, 7, &cut));
+  CHECK(!cut.made && cut.round == 2 && cut.score == 0);
+  CHECK(course_read(hero(), id, n, 7, &cut));
+  CHECK(!cut.made && cut.round == 0);
+  // A count sent while round 2 is still being played is a projection, not
+  // the cut
+  const std::string projected =
+      "{\"events\":[{\"tournament\":{\"cutRound\":2,\"cutScore\":1,\"cutCount\":70},"
+      "\"competitions\":[{\"status\":{\"period\":2,\"type\":{\"name\":\"STATUS_IN_PROGRESS\","
+      "\"state\":\"in\"}}}]}]}";
+  CHECK(course_read(projected, id, n, 7, &cut));
+  CHECK(!cut.made && cut.round == 2 && cut.score == 0);
+  const std::string over =
+      "{\"events\":[{\"tournament\":{\"cutRound\":2,\"cutScore\":1,\"cutCount\":70},"
+      "\"competitions\":[{\"status\":{\"period\":2,\"type\":{\"name\":\"STATUS_PLAY_COMPLETE\","
+      "\"state\":\"post\"}}}]}]}";
+  CHECK(course_read(over, id, n, 7, &cut));
+  CHECK(cut.made && cut.round == 2 && cut.score == 1);
 
   // The host listed second wins over the first.
   const std::string second =

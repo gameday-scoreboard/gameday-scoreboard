@@ -41,6 +41,7 @@ F1's gaps in small text are easier to read, and the problem report says which lo
 
 ### ✨ New
 
+- ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
