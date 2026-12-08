@@ -1270,6 +1270,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
   bool wx_due_() const;      // a lookup or a forecast read is due now
+  // A new town's reads, which go between two live polls (wx_read_may_start):
+  // its lookup, or the first forecast for the place it found.
+  bool wx_new_town_due_() const {
+    return this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
+  }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
   void run_wx_job_();
