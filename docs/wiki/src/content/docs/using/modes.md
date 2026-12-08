@@ -25,6 +25,8 @@ Your team is always on the left of the board.
 
 Before the game, the board takes turns with a big countdown to kickoff in your team's colors, like "2d 14h". See [Countdowns](/using/countdowns/).
 
+<img src="/panel-gifs/favorites-rotation.gif" alt="The countdown 2d 2h over HBR vs IRN in blue, then the board before the game: HBR and IRN at 0-0 with their records, 54 degrees and the ticker, then the countdown again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ### When your teams have no game coming
 
 Between seasons the board shows a clock instead of an empty scoreboard. See [Favorite teams](/using/favorites/) and [Brightness and the clock](/using/brightness-and-clock/).

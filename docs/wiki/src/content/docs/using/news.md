@@ -15,6 +15,8 @@ The news card is off to start. Turn on **News headlines** under **Between games*
 
 Every 3 minutes between games, one headline takes the screen for at least 10 seconds, under a line that says whose news it is, like **DAL NEWS** or **NFL NEWS**. A headline too long for the screen rolls up slowly, then the board comes back. The next turn shows the next headline, six in all, then they start over.
 
+<img src="/panel-gifs/news-card.gif" alt="The board before a game, then HBR NEWS over the headline Hawks stay unbeaten as Harbor City rolls past Granite Falls 38-17, then the board again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 Where the headlines come from follows the panel's mode:
 
 - **Favorite teams**: your favorites' news, from the playlist that's playing. The panel reads one favorite's headlines, then the next favorite's an hour later, and so on down the list.

@@ -24,6 +24,8 @@ A team is between seasons when the panel's [off-season clock](/using/brightness-
 
 Each card stays up for 10 seconds, longer if its lines roll, then the board comes back.
 
+<img src="/panel-gifs/schedule-card.gif" alt="HBR SCHEDULE over three games, one a line: Sat 10/31 vs IRN 7P, Sat 11/7 @ SUM 2:30P and Sat 11/14 vs CPT 11A" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ## Where it comes from
 
 The panel reads each team's season schedule from ESPN: about 200 to 400 KB for a football, soccer, volleyball or college hockey team, and up to 2 MB for a basketball or NHL team (an NHL team's whole season), which takes the panel 10 to 20 seconds. It reads each football, soccer, volleyball or college hockey favorite at most once every 6 hours and each basketball or NHL favorite at most once a day, and only while one of the two cards is on and it's that team's turn. If a read fails, the panel tries that team again in 15 minutes (an hour for basketball and the NHL) and goes on to the next one meanwhile. When a team's season ends, or its next one starts, the panel reads it again first (once its retry time has passed), so the recap includes the last game.

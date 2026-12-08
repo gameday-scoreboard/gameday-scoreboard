@@ -37,7 +37,11 @@ The card shows one plane:
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the distance line says **Overhead in 40 s** instead, counting down.
 
+<img src="/panel-gifs/flights-overhead.gif" alt="HBR412 from HBC to SMT, a Boeing 737-800 at 6,400 ft and 288 mph, with Overhead in 10 s counting down to 0, then the list of the four nearest planes" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 When there's more than one plane nearby, a list of the nearest four (callsign, altitude and distance) takes turns with the card, about 8 seconds each. The card stays on the same plane until another one is clearly nearer, so it doesn't flip between two planes at about the same distance.
+
+<img src="/panel-gifs/flights-list.gif" alt="The card for HBR412, 0.4 mi NE with a green arrow as it climbs, then the four nearest planes with their callsigns, altitudes and distances, the distances changing every second" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
 
 The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the distance and direction change every second.
 

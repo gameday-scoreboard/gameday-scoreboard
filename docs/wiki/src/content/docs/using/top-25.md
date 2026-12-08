@@ -34,6 +34,8 @@ Before a team has played, as in the preseason poll, the record is left off. Team
 
 A single 64x64 panel shows five teams a page, so a turn is five pages. A 128x64 display shows ten teams a page in two columns, so a turn is three pages.
 
+<img src="/panel-gifs/top25-card.gif" alt="A 128x64 display: CFB AP WK 9 over ranks 1 to 10 in two columns, like 1 HBR 7-0, then 11 to 20, then the last page with two teams sharing 20th and 22 to 25" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 ## Turning it off
 
 The Top 25 is on for every panel. Turn it off with **College Top 25** under **Between games** on the [device page](/using/device-page/). A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown; this switch doesn't change it.

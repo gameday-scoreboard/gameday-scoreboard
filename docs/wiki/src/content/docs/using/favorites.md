@@ -31,6 +31,8 @@ When none of your favorites has a game on, the panel shows each favorite's card 
 
 A favorite whose next game is still to come gets a second 10 seconds for its countdown, like "2d 14h", before the playlist moves on. See [Countdowns](/using/countdowns/).
 
+<img src="/panel-gifs/favorites-rotation.gif" alt="The countdown 2d 2h over HBR vs IRN in blue, then the favorite's card: HBR and IRN at 0-0 with their records, 54 degrees and the ticker, then the countdown again" width="512" height="256" loading="lazy" style="width:100%;height:auto;border-radius:6px">
+
 The line under the mode cards on the device page's Home tab says **Cycling through your favorites**.
 
 ## When a game is on
