@@ -17,6 +17,10 @@
 #include "esphome/core/log.h"
 #include <esp_heap_caps.h>
 
+#ifdef USE_LOGGER
+#include "esphome/components/logger/logger.h"
+#endif
+
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #endif
@@ -64,7 +68,10 @@ void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   }
   ::espn::ReportWriter out(this->report_buf_, REPORT_BUF_SIZE);
   out.add("{\"v\":1,\"panel\":\"");
-  out.add_escaped(App.get_name().c_str(), strlen(App.get_name().c_str()));
+  {
+    const std::string &name = App.get_name();
+    out.add_escaped(name.data(), name.size());
+  }
   out.add("\",\"board\":\"");
   out.add_escaped(crash->variant(), strlen(crash->variant()));
   const time_t now = ::time(nullptr);
@@ -117,7 +124,16 @@ void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   }
 #endif
   n = ::espn::scrub_patterns(log, n);
-  out.addf(",\"log\":{\"ring\":%s,\"dropped\":%u,\"lines\":\"", crash->log_on() ? "true" : "false", (unsigned) dropped);
+  out.addf(",\"log\":{\"ring\":%s,\"dropped\":%u,", crash->log_on() ? "true" : "false", (unsigned) dropped);
+#ifdef USE_LOGGER
+  // The Log Level select's setting, as ESPHome's number (0 NONE, 1 ERROR,
+  // 2 WARN, 3 INFO, up to 7 VERY_VERBOSE). Below WARN the logger drops
+  // warnings before the ring sees them, so an empty log then says nothing
+  // about how the panel is doing.
+  if (logger::global_logger != nullptr)
+    out.addf("\"level\":%u,", (unsigned) logger::global_logger->get_log_level());
+#endif
+  out.add("\"lines\":\"");
   out.add_escaped(log, n);
   out.add("\"}}");
   if (!out.ok()) {
