@@ -17,6 +17,7 @@
 #include <cstring>
 #include <utility>
 
+#include "golf_scores.h"
 #include "leagues.h"
 #include "psram.h"
 
@@ -78,6 +79,14 @@ struct GolfRow {
   char today[6]{};       // the current round's, the same way; "" when there is none yet
   uint8_t thru{0};       // holes finished in the current round, 0 when the document has none
   bool favorite{false};  // the owner follows this golfer
+  // The country, each round to par and every hole's strokes (golf_scores.h),
+  // as far as the document has them: the LPGA's and the DP World Tour's
+  // list no holes.
+  golf::GolfCompetitor scores{};
+  // The place after rounds 1, 2 and 3 among the whole field, ties sharing
+  // one (golf_scores.h GolfField); 0 before that round is done or when the
+  // read didn't take the whole field.
+  uint8_t after[3]{};
 };
 
 struct GolfBoard {
@@ -95,7 +104,25 @@ struct GolfBoard {
   int64_t next_epoch{0};  // on a final kept between events: the next event's start
   int64_t read_epoch{0};  // the clock at the last good read
   uint16_t field{0};     // competitors in the document
+  uint32_t event_id{0};  // ESPN's id for the event, for its leaderboard read
+  // From the event's leaderboard, read once an event (the scoreboard
+  // document has no course): ESPN's id for the host course and how many
+  // courses the event is played on, two at the RSM Classic. course_event
+  // is the event they were read for, 0 until a read worked.
+  uint32_t course_event{0};
+  uint32_t course_id{0};
+  uint8_t courses{0};
   PsVector<GolfRow> rows;  // the top of the board, then followed golfers, in position order
+  // Every golfer of the read in the document's order, and each one's
+  // surname, for the golf moments (golf_moments.h): kept only when the read
+  // is asked to (Moments on), else empty. About 18 KB for a full field, in
+  // PSRAM; the fetch fills them and the main loop empties them once the
+  // moments are found.
+  struct Name {
+    char last[16];
+  };
+  PsVector<golf::GolfCompetitor> all;
+  PsVector<Name> all_names;
 };
 
 // A golf score as ESPN writes it: "-11", "E" for level par, "+4", "-" or ""
@@ -130,12 +157,21 @@ inline bool golf_fresh(const GolfBoard &b, int64_t now) {
 
 // A good read at now replaces the board kept, except that a final stays up
 // until it is stale or the next event has scores: ESPN drops a final for the
-// next event, listed with no field or no scores, a day or two later.
+// next event, listed with no field or no scores, a day or two later. The
+// next event's course, read with it, goes on the kept final too, so the
+// next read carries it over rather than reading the leaderboard again
+// every few hours until the first tee. Nothing draws a final's course.
 inline void golf_take(GolfBoard &kept, GolfBoard &&read, int64_t now) {
-  if (!golf_scored(read) && kept.state == GolfState::POST && golf_scored(kept))
+  if (!golf_scored(read) && kept.state == GolfState::POST && golf_scored(kept)) {
     kept.next_epoch = read.start_epoch;
-  else
+    if (read.course_event != 0) {
+      kept.course_event = read.course_event;
+      kept.course_id = read.course_id;
+      kept.courses = read.courses;
+    }
+  } else {
     kept = std::move(read);
+  }
   kept.read_epoch = now;
 }
 

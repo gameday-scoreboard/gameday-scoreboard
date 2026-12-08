@@ -60,6 +60,8 @@
   "f1scenes",
   "f1moments",
   "f1driver",
+  "golfscenes",
+  "golfmoments",
   "cards",
   "leaderboards",
   "wake",
@@ -74,9 +76,11 @@
   "field",
   "winbar",
   "spark",
+  "records",
   "bigplays",
   "keepfav",
   "fxlists",
   "fxlist",
-  "celebnow"
+  "celebnow",
+  "walk"
 ]

@@ -3,17 +3,22 @@
 """gameday: polls ESPN for one team's football game and hands the page
 the same fields the Home Assistant blueprint used to push."""
 
+import logging
 import re
 from pathlib import Path
 
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import http_request, light, number, runtime_image, time, web_server_base
+from esphome.components.esp32 import add_src_cmake
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TRIGGER_ID, __version__ as ESPHOME_VERSION
+from esphome.core import CORE
+
+_LOGGER = logging.getLogger(__name__)
 
 
 DEPENDENCIES = ["network", "http_request", "time"]
@@ -118,8 +123,8 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         cv.Optional(CONF_DISPLAY_ID): cv.use_id(light.LightState),
         cv.Optional(CONF_SCROLL_SPEED_ID): cv.use_id(number.Number),
         cv.Optional(CONF_DEMO, default=False): cv.boolean,
-        # The controller the build is for, the state's "board" (waveshare,
-        # moonhub75, scoreboard75).
+        # The controller the build is for, the state's "board" (waveshare or
+        # moonhub75).
         cv.Optional(CONF_BOARD, default=""): cv.string,
         cv.Optional(CONF_BETA_CHANNEL): cv.Schema(
             {
@@ -145,6 +150,24 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         ),
     }
 ).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta)
+
+
+def _literals_beside_code():
+    """Compile the firmware's own sources with -mtext-section-literals.
+
+    An Xtensa l32r load reaches back at most 256 KB. Without the flag each
+    function's literal pool is a section of its own, and the linker places
+    a pool used by two functions in front of the first one. gameday.cpp
+    builds to about 480 KB of code, so the second user can end up more than
+    256 KB away. The link then fails with "l32r: literal target out of
+    range" on whichever change moves them. The flag keeps each pool inside
+    its function's text section. It covers ESPHome's src library (our
+    components, ESPHome's and main.cpp), not ESP-IDF.
+    """
+    if not CORE.using_toolchain_esp_idf:
+        _LOGGER.warning("gameday: not the ESP-IDF toolchain, so literal pools stay in their own sections")
+        return
+    add_src_cmake("target_compile_options(${COMPONENT_LIB} PRIVATE -mtext-section-literals)\n")
 
 
 async def to_code(config):
@@ -178,6 +201,7 @@ async def to_code(config):
     # compiled out. The celebrations replaced that component; this keeps the
     # build as it was (about 2.4 KB of IRAM and 1.5 KB of DRAM otherwise).
     cg.add_build_flag("-DNDEBUG=1")
+    _literals_beside_code()
     runtime_image.enable_format("PNG")  # logo_cache.cpp decodes ESPN's PNG logos
     cg.add(var.set_http(await cg.get_variable(config[CONF_HTTP_REQUEST_ID])))
     cg.add(var.set_board(config[CONF_BOARD]))

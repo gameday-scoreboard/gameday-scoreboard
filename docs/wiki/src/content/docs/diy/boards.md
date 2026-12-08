@@ -9,7 +9,7 @@ The prebuilt firmware targets two boards: the Waveshare ESP32-S3-RGB-Matrix, the
 
 ## Waveshare ESP32-S3-RGB-Matrix
 
-The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Matrix** on the device page's **Device** tab once it's on Wi-Fi and pick the one-panel picture.
+The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Panel size** on the device page's **Device** tab once it's on Wi-Fi and pick **64x64**.
 
 It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build, `firmware/gameday-waveshare.yaml`. The board has a HUB75 connector for the panel, so there are no pins to wire by hand. These are the GPIO numbers under the names ESPHome uses:
 
@@ -76,11 +76,3 @@ Any other ESP32-S3 HUB75 board with at least 16 MB of flash and octal PSRAM need
 Give your copy its own `variant` name in the top-level file. The variant picks the folder the panel checks for updates. A build that keeps `moonhub75` installs the MoonHub75 release over itself when an update comes out, with the wrong pins. With its own name, the panel updates when you rebuild it.
 
 A pin map in `firmware/controllers/` and a line on the DIY page make a good first pull request. Say which panel you used and how long it ran. See [CONTRIBUTING.md](https://github.com/gameday-scoreboard/gameday-scoreboard/blob/dev/CONTRIBUTING.md#where-help-is-wanted).
-
-## The scoreboard75 test controllers
-
-The early Game Day Scoreboard test controllers use different pins, the scoreboard75 pinout. Their pin map is `firmware/controllers/scoreboard75.yaml`, their build is `firmware/gameday-scoreboard75.yaml`, and they have their own [scoreboard75 installer](https://install.gameday-scoreboard.com/install/scoreboard75/).
-
-:::caution
-On a MoonHub75-pinout board, use the [main installer](https://install.gameday-scoreboard.com/) or build `gameday.yaml`. Never flash `gameday-scoreboard75.yaml` or the scoreboard75 installer's firmware to it. The panel pins won't match, and that build takes its updates from the scoreboard75 feed.
-:::

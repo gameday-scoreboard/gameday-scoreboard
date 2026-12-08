@@ -32,6 +32,8 @@ MLB has no Up next list on the device page: a team's season schedule is too larg
 
 Between half innings the ticker shows each team's hits and errors instead, with the series when there is one.
 
+On a 128-wide board the records under the logos step aside during a half inning, so the inning row reads on its own, and come back between half innings and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+
 On a single 64x64 panel the diamond sits between the two scores, with the outs as three dots under it. The count is in the ticker.
 
 ## Runs and home runs

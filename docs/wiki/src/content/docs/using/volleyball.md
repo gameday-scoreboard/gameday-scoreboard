@@ -11,7 +11,7 @@ Every Division I team is in the **NCAAVB** tab of the team picker. The season ru
 
 ## Before the match
 
-The next-match card shows both logos, your team on the left, with the records under them. A team in the Top 25 has its rank on the outer top corner of its logo, small white digits on a black patch, before and during the match. In the NCAA tournament the number is the team's seed. The ticker carries the day and time in the panel's timezone, the TV channel when ESPN has one and **Odds, TV and win chance** is on, and the arena. A tournament match starts with its name.
+The next-match card shows both logos, your team on the left, with the records under them. A team in the Top 25 has its rank in the ticker, in front of its abbreviation, like **#1 NEB**, before the match and at the final. In the NCAA tournament the number is the team's seed. The ticker carries the day and time in the panel's timezone, the TV channel when ESPN has one and **Odds, TV and win chance** is on, and the arena. A tournament match starts with its name.
 
 Volleyball teams have the Up next list on the device page, like football and soccer teams.
 
@@ -20,6 +20,8 @@ Volleyball teams have the Up next list on the device page, like football and soc
 - **The big numbers** are the points in the set being played, your team's first.
 - **The set and the sets won** are under them, like "Set 3  1-1": the third set, one set each, your team's sets first.
 - **Between sets** the numbers stay on the set that just ended, and the line under them says which, like "End 2  1-1", until the next set starts.
+
+On a 128-wide board the records under the logos step aside while a set is on, so the set row reads on its own, and come back between sets and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a 128-wide board the row under that lists the **finished sets**, your team's points first, like "25-19 17-25". The ticker shows the tournament's name, and the TV channel when ESPN has one and **Odds, TV and win chance** is on. With neither, it shows both records.
 
