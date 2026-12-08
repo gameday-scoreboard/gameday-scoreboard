@@ -64,7 +64,7 @@ On iPhone, once the panel runs firmware with setup on its device page, the walkt
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel, says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
-On **Where's home?** the app also has **Use my location**. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. If you say no, or the phone can't tell where it is, type your city or town and tap **Find** instead. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+**Where's home?** starts with **Use my location**, and **Type a city instead** under it. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. Then it asks **Add all 5?** with the number of home teams it found; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
 
 :::note[Coming in the next app update]
