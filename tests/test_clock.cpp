@@ -168,8 +168,13 @@ static void sweep_kickoff_label(const Zone &z) {
     const bool edge = z.day[i] != z.day[i - 1] || z.day[i] != z.day[i + 1];
     if (i % 4 != 0 && !edge)
       continue;
-    for (int a : kAhead)
+    for (int a : kAhead) {
       SWEEP_EQ(kickoff_label(z.tm[i + a], z.tm[i]), want_label(z, i + a, i), "kickoff_label", Zone::at(i));
+      // The setup screen's draw code formats into its own buffer.
+      char buf[32];
+      kickoff_label(buf, sizeof(buf), z.tm[i + a], z.tm[i], false);
+      SWEEP_EQ(std::string(buf), want_label(z, i + a, i), "kickoff_label into a buffer", Zone::at(i));
+    }
     if (!edge)
       continue;
     const int day_out = i + kPerDay;

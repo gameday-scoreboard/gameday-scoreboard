@@ -216,8 +216,7 @@ std::string basketball_status_text(const GameSnapshot &s, const TickerOptions &o
       add_part(out, s.game_name);  // a playoff round, like "East 1st Round - Game 2"
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
       add_part(out, b.series);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       add_odds(out, s, o);
       detail::add_leaders(out, s, o);
       add_part(out, detail::venue_line(s, o));

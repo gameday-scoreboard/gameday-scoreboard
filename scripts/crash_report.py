@@ -8,7 +8,7 @@ release of the version the panel was running (firmware-<variant>.zip has it),
 downloaded once into ~/.cache/gameday-scoreboard/elf.
 
     python3 scripts/crash_report.py 192.168.1.104
-    python3 scripts/crash_report.py 192.168.1.104 --elf firmware/.esphome/build/gameday-scoreboard75/.pioenvs/gameday-scoreboard75/firmware.elf
+    python3 scripts/crash_report.py 192.168.1.104 --elf firmware/.esphome/build/gameday-waveshare/.pioenvs/gameday-waveshare/firmware.elf
     python3 scripts/crash_report.py --file crash.json    # a report saved from the device page or a customer
     python3 scripts/crash_report.py 192.168.1.104 --clear
     python3 scripts/crash_report.py --selftest
@@ -173,7 +173,7 @@ def selftest():
     assert is_foreign(foreign)
     assert addresses(foreign) == [], addresses(foreign)
     assert addresses(foreign, foreign_ok=True) == [("pc", "0x40055EBF"), ("bt0", "0x40386CDF")]
-    assert asset_name("scoreboard75") == "firmware-scoreboard75.zip"
+    assert asset_name("waveshare") == "firmware-waveshare.zip"
     assert build_matches(1760000000, 1760000000 + 600)
     assert not build_matches(1760000000, 1760000000 + 86400)
     assert not build_matches(0, 1760000000)

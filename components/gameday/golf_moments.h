@@ -54,6 +54,10 @@ struct GolfRead {
   bool round_complete = false;  // the status says `round` is over
   bool playoff = false;         // the status says a playoff is on or was played
   int8_t cut = kNoCut;          // the cut score to par, once ESPN sends one
+  // One per golfer of `field`, nonzero for a golfer the board has as out of
+  // the tournament (missed the cut or withdrew; espn_parse_impl.h gone_).
+  // They aren't in the standings. Null when not known.
+  const uint8_t *gone = nullptr;
   const char *winner_id = nullptr;  // the winner's athlete id, once ESPN names one
   const MomentCourse *course = nullptr;
   const char *const *followed = nullptr;  // athlete ids the owner follows
@@ -126,7 +130,7 @@ struct GolferMemo {
 };
 
 // Kept between reads: 3232 bytes on the host, so a panel keeps it in PSRAM.
-// Only the golf fetch reads and writes it.
+// Only the main loop reads and writes it, as each golf read is applied.
 struct GolfMomentState {
   std::array<GolferMemo, kMaxField> golfers{};
   std::array<uint32_t, kMaxTop> top{};  // the top in the read before
@@ -139,7 +143,18 @@ struct GolfMomentState {
   bool winner_done = false;
 };
 
-inline void reset_golf_moments(GolfMomentState &s) { s = GolfMomentState{}; }
+// Field by field, so no 3 KB temporary lands on the caller's stack.
+inline void reset_golf_moments(GolfMomentState &s) {
+  s.golfers.fill(GolferMemo{});
+  s.top.fill(0);
+  s.top_count = 0;
+  s.last_sole_leader = 0;
+  s.primed = false;
+  s.cut_done = false;
+  s.back_nine_done = false;
+  s.playoff_done = false;
+  s.winner_done = false;
+}
 
 namespace detail {
 
@@ -172,7 +187,8 @@ inline bool round_finished(const GolfCompetitor &g, int r) {
 
 // The golfer's total to par, or kNoTotal when they aren't in the standings:
 // no round yet, a round before the current one not finished (withdrawn), or
-// past the cut over it.
+// past the cut over it. A golfer GolfRead::gone marks is left out before
+// this; it's what tells a missed cut in round 3 from a golfer yet to tee off.
 inline int16_t standing_total(const GolfRead &read, const GolfCompetitor &g) {
   int total = 0;
   bool any = false;
@@ -283,7 +299,8 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
   int16_t totals[kMaxField];
   int16_t best = kNoTotal;
   for (int i = 0; i < n; i++) {
-    totals[i] = detail::standing_total(read, read.field[i]);
+    const bool out_of_it = read.gone != nullptr && read.gone[i] != 0;
+    totals[i] = out_of_it ? kNoTotal : detail::standing_total(read, read.field[i]);
     if (totals[i] != kNoTotal && (best == kNoTotal || totals[i] < best)) best = totals[i];
   }
 

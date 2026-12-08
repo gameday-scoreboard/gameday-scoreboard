@@ -128,6 +128,12 @@ A [USB install](/get-started/install-firmware/) erases everything too.
 
 No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Release to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Release to cancel**, and let go.
 
+## The screen is dark
+
+Press the button on the panel once. A quick press turns the screen on and off, so a dark panel may only be turned off.
+
+Still dark? Check it's on the power supply that came with it, not a phone charger or a USB port. Dark only at night? That's the night schedule: see [The panel goes dark or dim at night](#the-panel-goes-dark-or-dim-at-night). If none of that helps, see the next section.
+
 ## The panel won't start
 
 If it stays dark or keeps restarting, check that it's on the power supply that came with it. If that doesn't help, reinstall the firmware over USB from a desktop browser such as Chrome or Edge. See [Install or reinstall the firmware](/get-started/install-firmware/). That erases its settings, so set it up again afterwards.
