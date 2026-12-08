@@ -1120,7 +1120,16 @@ static void test_holecam() {
   all18.current_round = 1;
   for (int h = 0; h < 18; h++)
     all18.strokes[0][h] = 4;
+  CHECK_EQ(espn::detail::golf_last_hole(all18), 18);  // start tee not known
+  all18.start_hole = 1;
   CHECK_EQ(espn::detail::golf_last_hole(all18), 18);
+  all18.start_hole = 10;  // a 10th-tee starter finishes on the 9th
+  CHECK_EQ(espn::detail::golf_last_hole(all18), 9);
+  all18.start_hole = 5;  // a shotgun start on the 5th finishes on the 4th
+  CHECK_EQ(espn::detail::golf_last_hole(all18), 4);
+  // Part way round, the hole before the one they're on, whatever the tee
+  grey->scores.start_hole = 10;
+  CHECK_EQ(espn::detail::golf_last_hole(grey->scores), 2);
   CHECK_EQ(espn::detail::golf_last_hole(::espn::golf::GolfCompetitor{}), 0);
   CHECK(strcmp(espn::detail::golf_result_word(3, 4), "BIRDIE") == 0);
   CHECK(strcmp(espn::detail::golf_result_word(1, 3), "HOLE IN ONE") == 0);
