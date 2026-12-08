@@ -41,7 +41,7 @@ The problem report now says which log level the panel was at.
 
 ### ✨ New
 
-- 🩺 The problem report shows the panel's Log Level, so a report with no warnings tells you whether the panel was quiet or set to keep errors only.
+- 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ## v2026.12.0
 

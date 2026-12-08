@@ -69,8 +69,8 @@ void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   ::espn::ReportWriter out(this->report_buf_, REPORT_BUF_SIZE);
   out.add("{\"v\":1,\"panel\":\"");
   {
-    const std::string &name = App.get_name();
-    out.add_escaped(name.data(), name.size());
+    const StringRef &name = App.get_name();
+    out.add_escaped(name.c_str(), name.size());
   }
   out.add("\",\"board\":\"");
   out.add_escaped(crash->variant(), strlen(crash->variant()));
