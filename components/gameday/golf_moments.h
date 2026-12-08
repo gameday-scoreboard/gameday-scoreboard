@@ -54,6 +54,10 @@ struct GolfRead {
   bool round_complete = false;  // the status says `round` is over
   bool playoff = false;         // the status says a playoff is on or was played
   int8_t cut = kNoCut;          // the cut score to par, once ESPN sends one
+  // One per golfer of `field`, nonzero for a golfer the board has as out of
+  // the tournament (missed the cut or withdrew; espn_parse_impl.h gone_).
+  // They aren't in the standings. Null when not known.
+  const uint8_t *gone = nullptr;
   const char *winner_id = nullptr;  // the winner's athlete id, once ESPN names one
   const MomentCourse *course = nullptr;
   const char *const *followed = nullptr;  // athlete ids the owner follows
@@ -183,7 +187,8 @@ inline bool round_finished(const GolfCompetitor &g, int r) {
 
 // The golfer's total to par, or kNoTotal when they aren't in the standings:
 // no round yet, a round before the current one not finished (withdrawn), or
-// past the cut over it.
+// past the cut over it. A golfer GolfRead::gone marks is left out before
+// this; it's what tells a missed cut in round 3 from a golfer yet to tee off.
 inline int16_t standing_total(const GolfRead &read, const GolfCompetitor &g) {
   int total = 0;
   bool any = false;
@@ -294,7 +299,8 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
   int16_t totals[kMaxField];
   int16_t best = kNoTotal;
   for (int i = 0; i < n; i++) {
-    totals[i] = detail::standing_total(read, read.field[i]);
+    const bool out_of_it = read.gone != nullptr && read.gone[i] != 0;
+    totals[i] = out_of_it ? kNoTotal : detail::standing_total(read, read.field[i]);
     if (totals[i] != kNoTotal && (best == kNoTotal || totals[i] < best)) best = totals[i];
   }
 
