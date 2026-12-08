@@ -1516,6 +1516,129 @@ static void test_films() {
   }
 }
 
+// An eagle by a golfer whose total isn't known: after a weather delay they
+// are still finishing round 1 while the read is in round 2. The film draws
+// no score, as the birdie film does, rather than INT16_MIN's "-32766".
+static void test_eagle_no_total() {
+  ::golf::FilmText score{};
+  score.id = ::golf::FilmTextId::kScore;
+  ::golf::FilmText place{};
+  place.id = ::golf::FilmTextId::kPlace;
+  ::golf::FilmText title{};
+  title.id = ::golf::FilmTextId::kTitle;
+  const float end = ::golf::film_duration(::golf::Film::kEagle);
+  char out[24];
+
+  GolfFilmCue q;
+  q.film = ::golf::Film::kEagle;
+  snprintf(q.name, sizeof(q.name), "Koepka");
+  q.par = 5;
+  q.strokes = 3;
+  q.total = ::espn::golf::kNoTotal;
+  for (bool wide : {true, false}) {
+    for (float t : {0.0f, 1.0f, end / 2, end}) {
+      CHECK(!::espn::detail::golf_film_word(q, score, t, wide, out, sizeof(out)));
+      CHECK(strchr(out, '3') == nullptr);  // no "-32766" to "-32768"
+    }
+    CHECK(!::espn::detail::golf_film_word(q, place, end, wide, out, sizeof(out)));
+    CHECK(::espn::detail::golf_film_word(q, title, 1.0f, wide, out, sizeof(out)) && strcmp(out, "EAGLE") == 0);
+  }
+
+  // A known total still ticks: -4 before the eagle, -6 after
+  q.total = -6;
+  CHECK(::espn::detail::golf_film_word(q, score, 0.0f, true, out, sizeof(out)) && strcmp(out, "-4") == 0);
+  CHECK(::espn::detail::golf_film_word(q, score, end, true, out, sizeof(out)) && strcmp(out, "-6") == 0);
+
+  // Through the moments: the read is in round 2, the golfer is through 14
+  // holes of round 1 (all 4s on par 4s), then makes a 3 on the par 5 15th
+  ::espn::golf::GolfCompetitor late{}, ahead{};
+  snprintf(late.id.data(), late.id.size(), "%u", (unsigned) KOEPKA);
+  late.round_to_par[0] = 0;
+  for (int h = 0; h < 14; h++) {
+    late.strokes[0][h] = 4;
+    set_par(late, 1, h + 1, 4);
+  }
+  late.current_round = 1;
+  late.thru = 14;
+  // Someone through round 1 and into round 2, so the field has a standing
+  snprintf(ahead.id.data(), ahead.id.size(), "%u", (unsigned) GREYSERMAN);
+  ahead.round_to_par[0] = -3;
+  for (int h = 0; h < 18; h++)
+    ahead.strokes[0][h] = 4;
+  ahead.round_to_par[1] = 0;
+  for (int h = 0; h < 5; h++)
+    ahead.strokes[1][h] = 4;
+  ahead.current_round = 2;
+  ahead.thru = 5;
+  ::espn::golf::GolfCompetitor field[2] = {late, ahead};
+  ::espn::golf::GolfRead r;
+  r.field = field;
+  r.count = 2;
+  r.round = 2;
+  ::espn::golf::GolfMomentState st;
+  ::espn::golf::GolfMoments m;
+  ::espn::golf::detect_golf_moments(r, st, m);  // learns the field
+  CHECK_EQ(m.count, 0);
+  field[0].strokes[0][14] = 3;
+  set_par(field[0], 1, 15, 5);
+  field[0].round_to_par[0] = -2;
+  field[0].thru = 15;
+  ::espn::golf::detect_golf_moments(r, st, m);
+  const ::espn::golf::GolfMoment *eagle = nullptr;
+  for (uint8_t i = 0; i < m.count; i++)
+    if (m.list[i].kind == ::espn::golf::GolfMomentKind::kEagle)
+      eagle = &m.list[i];
+  CHECK(eagle != nullptr);
+  if (eagle == nullptr)
+    return;
+  CHECK_EQ(eagle->round, 1);
+  CHECK_EQ(eagle->hole, 15);
+  CHECK_EQ(eagle->par, 5);
+  CHECK_EQ(eagle->total_after, ::espn::golf::kNoTotal);
+  CHECK_EQ(eagle->place_after, 0);
+
+  GolfBoard b = rsm_board(true, 2000);
+  b.all.assign(field, field + 2);
+  GolfBoard::Name kn{};
+  snprintf(kn.last, sizeof(kn.last), "Koepka");
+  b.all_names.push_back(kn);
+  b.all_names.push_back(GolfBoard::Name{});
+  GolfFilmCue cue;
+  CHECK(golf_film_cue(*eagle, b, 5000, cue));
+  CHECK(cue.film == ::golf::Film::kEagle);
+  CHECK_EQ(cue.total, ::espn::golf::kNoTotal);
+  for (float t : {1.0f, end})
+    CHECK(!::espn::detail::golf_film_word(cue, score, t, true, out, sizeof(out)));
+
+  // The film still plays at both sizes, its title up and no red score in
+  // the band at the bottom; the same frame with a known total has one
+  const std::vector<GolfExtra> extra = rsm_extra();
+  for (int w : {128, 64}) {
+    for (bool known : {false, true}) {
+      GolfFilmCue fq = cue;
+      if (known)
+        fq.total = -6;
+      Pic p(w, 64);
+      GolfCanvas c = p.canvas();
+      GolfPageState ps;
+      GolfPageIn in = page_in(b, &extra, 5000);
+      golf_draw(c, in, ps);
+      golf_film_push(ps, fq);
+      in.now_ms = 5100;
+      golf_draw(c, in, ps);
+      in.now_ms = 5100 + (uint32_t) (end * 1000.0f * 0.9f);
+      golf_draw(c, in, ps);
+      CHECK(ps.film.film == ::golf::Film::kEagle);
+      CHECK(p.count(::golf::kTextGold) > 0);  // EAGLE
+      const int red = p.count_in(::golf::kTextRed, 0, 64 - 14, w - 1, 63);
+      CHECK(known ? red > 0 : red == 0);
+      char name[40];
+      snprintf(name, sizeof(name), "film-eagle-%s-%d", known ? "total" : "nototal", w);
+      save(p, name);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -1534,6 +1657,7 @@ int main(int argc, char **argv) {
   test_course();
   test_holecam();
   test_films();
+  test_eagle_no_total();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
