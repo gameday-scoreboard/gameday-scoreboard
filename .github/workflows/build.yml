@@ -699,8 +699,11 @@ jobs:
           python3 scripts/build_home_teams.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
+          python3 scripts/build_f1_circuits.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
+      - name: F1 circuit outlines header matches its data
+        run: python3 scripts/build_f1_circuits.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted

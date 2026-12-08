@@ -19,6 +19,7 @@
 #include <strings.h>
 #include <vector>
 
+#include "f1_circuits.h"
 #include "gzip_stream.h"
 #include "logo_lru.h"
 #include "panel_text.h"
@@ -7555,7 +7556,7 @@ void GamedayComponent::apply_f1_job_() {
   in.race = &d.race;
   in.weekend = &d.week;
   in.dir = &d.dir;
-  in.outline = ::espn::f1_generic_outline();
+  in.outline = ::espn::f1_circuit_outline(d.week.circuit);
   in.follow = this->f1_follow_();
   in.now_ms = now;
   char when[24] = "";

@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's gaps in small text are easier to read and its track map outlines the leader and your driver, and the problem report says which log level the panel was at.
+F1's track map draws each Grand Prix's own circuit and outlines the leader and your driver, its gaps in small text are easier to read, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
+- 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes

@@ -123,7 +123,7 @@ to the internet, so do not forward a port to it.
 
 Built on hub75-studio's LVGL pages and controller packages, and on the attribute model of the ha-teamtracker integration. Thanks to both projects.
 
-Golf hole shapes: map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License 1.0.
+Golf hole shapes and F1 circuit outlines: map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License 1.0. F1 start/finish points at some circuits: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). The Spa-Francorchamps start/finish line position is read from Service public de Wallonie Orthophotos 2023 (CC BY 4.0).
 
 ## Contributing
 
