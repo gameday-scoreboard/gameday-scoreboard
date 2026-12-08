@@ -1347,9 +1347,10 @@ def apply_set(kv):
             # The request was refused already when it wouldn't play.
             pass
         elif k == "walk":
-            # walk_set_(): the setup screen while a walkthrough is open.
-            if v in ("0", "1"):
-                STATE["walk"] = v == "1"
+            # walk_set_(): the setup screen while a walkthrough is open, and
+            # through You're all set (2) until it ends by itself.
+            if v in ("0", "1", "2"):
+                STATE["walk"] = v != "0"
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours

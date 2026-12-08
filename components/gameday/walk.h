@@ -8,6 +8,9 @@
 // sample. A phone put down leaves nothing stuck: the screen gives up 2
 // minutes after the last setup post.
 //
+// You're all set (walk=2) is the payoff: ALL SET with every team's logo,
+// then the screen goes by itself and the panel shows its own screen.
+//
 // Only the walk key opens it. A brightness or team change from Home
 // Assistant, the app's settings or the device page's tabs with no
 // walkthrough open changes the panel and shows nothing.
@@ -23,29 +26,34 @@ constexpr uint32_t kWalkGiveUpMs = 120000;  // after the last setup post
 constexpr uint32_t kWalkBrightMs = 3000;    // the brightness screen, after the last move
 constexpr uint32_t kWalkSampleMs = 4000;    // a Celebrations tap's sample, at most
 constexpr uint32_t kWalkNoCelebMs = 2000;   // Nothing: "No celebrations"
+constexpr uint32_t kWalkAllSetMs = 4000;    // You're all set: ALL SET and the logos
 
 // What the setup screen shows. ASIDE: nothing, the real screen under it.
 // What's this panel for goes straight to the real screen, so a pick of what
 // the panel runs steps the setup screen aside until the next choice it answers.
 // BRIGHT and SAMPLE last a while and go back to what was under them.
-enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, SAMPLE };
+// ALLSET is You're all set's.
+enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, SAMPLE, ALLSET };
 
 struct Walk {
   bool open{false};
+  // You're all set: ALLSET, then the screen goes by itself.
+  bool ending{false};
   WalkView view{WalkView::START};
   WalkView under{WalkView::START};  // what BRIGHT or SAMPLE goes back to
   uint32_t last_ms{0};              // the last setup post
   uint32_t view_ms{0};              // the view up now went up (BRIGHT: the last move)
-  uint32_t len_ms{0};               // how long it lasts
+  uint32_t len_ms{0};               // how long SAMPLE lasts
 };
 
 // The views that last a while and then give the screen back.
 inline bool walk_timed(WalkView v) { return v == WalkView::BRIGHT || v == WalkView::SAMPLE; }
 
 // walk=1. Again while open, it only counts as a post: the screen stays on
-// its latest answer as the walkthrough moves from step to step.
+// its latest answer as the walkthrough moves from step to step. During You're
+// all set (Back from it, or Make it yours) it starts over.
 inline void walk_open(Walk &w, uint32_t now) {
-  if (!w.open)
+  if (!w.open || w.ending)
     w = Walk{};
   w.open = true;
   w.last_ms = now;
@@ -53,16 +61,26 @@ inline void walk_open(Walk &w, uint32_t now) {
 
 inline void walk_close(Walk &w) { w = Walk{}; }
 
+// walk=2, You're all set: open or not, the payoff plays and then the screen
+// goes.
+inline void walk_end(Walk &w, uint32_t now) {
+  w = Walk{};
+  w.open = true;
+  w.ending = true;
+  w.view = WalkView::ALLSET;
+  w.last_ms = w.view_ms = now;
+}
+
 // Any other setup post while open keeps the screen up for 2 more minutes.
 inline void walk_post(Walk &w, uint32_t now) {
-  if (w.open)
+  if (w.open && !w.ending)
     w.last_ms = now;
 }
 
 // A choice the setup screen answers: it shows that answer. len_ms is how
-// long a SAMPLE lasts.
+// long a SAMPLE lasts. Nothing changes it while You're all set plays.
 inline void walk_show(Walk &w, WalkView v, uint32_t now, uint32_t len_ms = 0) {
-  if (!w.open)
+  if (!w.open || w.ending)
     return;
   w.last_ms = now;
   if (walk_timed(v)) {
@@ -75,10 +93,16 @@ inline void walk_show(Walk &w, WalkView v, uint32_t now, uint32_t len_ms = 0) {
 }
 
 // Called every loop. True when what the screen shows changed: a timed view
-// went back, or the screen gave up.
+// went back, You're all set moved on or ended, or the screen gave up.
 inline bool walk_tick(Walk &w, uint32_t now) {
   if (!w.open)
     return false;
+  if (w.ending) {
+    if (now - w.view_ms < kWalkAllSetMs)
+      return false;
+    walk_close(w);
+    return true;
+  }
   if (now - w.last_ms >= kWalkGiveUpMs) {
     walk_close(w);
     return true;

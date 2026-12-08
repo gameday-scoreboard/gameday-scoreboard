@@ -9,9 +9,11 @@
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
 //   back 3 s after the last move.
-// Without the heading, each Celebrations tap plays a sample: the show a score
-// of the first team plays, from the same plan and the same player as the
-// board's, or "No celebrations".
+// Without the heading:
+// - each Celebrations tap, a sample: the show a score of the first team
+//   plays, from the same plan and the same player as the board's, or "No
+//   celebrations";
+// - You're all set: ALL SET over every team's logo and confetti.
 // What's this panel for steps it aside, so the real screen shows. It is on
 // LVGL's top layer, so no page changes and nothing under it has to come
 // back; the Display light still decides whether anything lights up.
@@ -78,11 +80,11 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const WalkView view = w.walk.view;
   // Not over the QC screen, which a technician is reading.
   const bool show = ::espn::walk_shown(w.walk) && !qc;
-  // The row of logos: each team added.
-  const bool grid = show && view == WalkView::TEAMS && w.n > 0;
-  // A show on the canvas: a celebration's sample.
-  const bool fx = show && view == WalkView::SAMPLE && ::espn::celeb_animated(w.plan.kind);
-  // A logo came: only the row waits on one.
+  // The row of logos: each team added, and You're all set's.
+  const bool grid = show && (view == WalkView::TEAMS || view == WalkView::ALLSET) && w.n > 0;
+  // A show on the canvas: a celebration's sample, or You're all set's confetti.
+  const bool fx = show && (view == WalkView::SAMPLE || view == WalkView::ALLSET) && ::espn::celeb_animated(w.plan.kind);
+  // A logo came: only the views with logos wait on one.
   if (logo && !grid)
     return;
   if (w.box == nullptr) {
@@ -105,7 +107,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     // The gold line under the team just added.
     w.mark = walk_rect(w.box, kGold);
     w.line = walk_label(w.box, small, kGrey);
-    // A show's words.
+    // The big words: a show's, or ALL SET.
     w.words = walk_label(w.box, mid, 0xFFFFFF);
     lv_obj_set_style_text_line_space(w.words, 2, 0);
   }
@@ -130,9 +132,9 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
   const bool wide = W >= 128;
   const bool bright = view == WalkView::BRIGHT;
-  // The heading and its rule: the answers to a choice. The sample fills the
-  // screen itself.
-  const bool headed = view != WalkView::SAMPLE;
+  // The heading and its rule: the answers to a choice. The sample and You're
+  // all set fill the screen themselves.
+  const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright;
   lv_obj_set_size(w.box, W, 64);
   lv_obj_set_style_bg_color(w.box, lv_color_hex(0x000000), 0);
   lv_obj_set_pos(w.head, 0, 0);
@@ -193,8 +195,10 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     }
   } else if (grid) {
     const int n = w.n;
-    // The area under the rule, less three rows for the underline.
-    const int32_t top = 12, H = 40, under = 3;
+    // TEAMS: the area under the rule, less three rows for the underline.
+    // ALLSET: under the words.
+    const bool all = view == WalkView::ALLSET;
+    const int32_t top = all ? 19 : 12, H = all ? 44 : 40, under = all ? 0 : 3;
     const ::espn::WalkGrid g = ::espn::walk_grid(n, W - 2, H - under);
     const int shown = n - g.first;
     const int32_t grid_h = g.rows * g.size + (g.rows - 1) * ::espn::kWalkLogoGap;
@@ -222,13 +226,18 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
       lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
       lv_obj_set_pos(img, x, y);
       lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);
-      if (i == w.newest) {
+      if (!all && i == w.newest) {
         lv_obj_set_pos(w.mark, x, y + g.size + 1);
         lv_obj_set_size(w.mark, g.size, 1);
         lv_obj_remove_flag(w.mark, LV_OBJ_FLAG_HIDDEN);
       }
     }
-    if (w.changed != nullptr) {
+    if (all) {
+      lv_obj_set_style_text_font(w.words, mid, 0);
+      lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+      lv_label_set_text_static(w.words, "ALL SET");
+      lv_obj_set_y(w.words, 1);
+    } else if (w.changed != nullptr) {
       // "FC Dallas added" on a wide board, "+FC Dallas" on 64; the name
       // without its city when the whole one doesn't fit.
       for (int pass = 0; pass < 2; pass++) {
@@ -245,6 +254,12 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
       lv_obj_set_style_text_color(w.line, lv_color_hex(w.added ? kGreen : kGrey), 0);
       lv_label_set_text(w.line, text);
     }
+  } else if (view == WalkView::ALLSET) {
+    // You're all set with no team: the words alone.
+    lv_obj_set_style_text_font(w.words, mid, 0);
+    lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text_static(w.words, "ALL SET");
+    lv_obj_set_y(w.words, 24);
   } else {
     // No answer yet, or a row with every team taken off.
     const bool none = view == WalkView::TEAMS;
