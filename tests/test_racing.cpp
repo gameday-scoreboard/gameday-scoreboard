@@ -243,11 +243,57 @@ static void test_parsers() {
 static uint16_t g_px[128 * 64];
 static int frames_drawn = 0;
 
-// Every text on the panel, none clipped at an edge, none over another.
+// The panel's 5x8 font (firmware/fonts/spleen-5x8.bdf): each ASCII glyph's
+// rows, bit 4 its left column.
+static uint8_t g_f8[128][8];
+static bool g_f8_loaded = false;
+
+static void load_f8() {
+  std::istringstream in(slurp("../firmware/fonts/spleen-5x8.bdf"));
+  std::string line;
+  int enc = -1, row = -1;
+  while (std::getline(in, line)) {
+    if (line.rfind("ENCODING ", 0) == 0) {
+      enc = atoi(line.c_str() + 9);
+      row = -1;
+    } else if (line == "BITMAP") {
+      row = 0;
+    } else if (line == "ENDCHAR") {
+      row = -1;
+    } else if (row >= 0 && row < 8 && enc >= 0 && enc < 128) {
+      g_f8[enc][row++] = (uint8_t) (strtoul(line.c_str(), nullptr, 16) >> 3);
+      g_f8_loaded = true;
+    }
+  }
+}
+
+// Two 5x8 glyphs side by side, `space` pixels apart, have ink in
+// neighbouring columns on some row.
+static bool f8_touch(char a, char b, int space) {
+  if (space > 0)
+    return false;
+  for (int y = 0; y < 8; y++)
+    if ((g_f8[(uint8_t) a & 127][y] & 1) && (g_f8[(uint8_t) b & 127][y] & 16))
+      return true;
+  return false;
+}
+
+static int signs_drawn = 0;
+
+// Every text on the panel, none clipped at an edge, none over another, and
+// no 5x8 "+" run into the glyph after it.
 static void check_frame(const F1Frame &f, const char *what) {
   frames_drawn++;
   for (uint8_t i = 0; i < f.nt; i++) {
     const F1Text &t = f.t[i];
+    if (t.font == F1Font::F8)
+      for (const char *p = t.s; p[0] != '\0' && p[1] != '\0'; p++)
+        if (p[0] == '+') {
+          signs_drawn++;
+          if (f8_touch(p[0], p[1], t.space))
+            printf("  %s %dx%d: \"%s\": its + touches the %c\n", what, f.w, f.h, t.s, p[1]);
+          CHECK(!f8_touch(p[0], p[1], t.space));
+        }
     const int w = f1_text_w(t.s, t.font), h = f1_cell_h(t.font);
     const bool inside = t.x >= 0 && t.y >= 0 && t.x + w <= f.w && t.y + h <= f.h;
     if (!inside)
@@ -457,7 +503,9 @@ static void test_replay() {
       f1_pop_moment(r);
     }
   }
-  printf("replay: %d rounds, %d overtakes told, %d frames drawn\n", rounds, overtakes, frames_drawn);
+  printf("replay: %d rounds, %d overtakes told, %d frames drawn, %d 5x8 signs checked\n", rounds, overtakes, frames_drawn,
+         signs_drawn);
+  CHECK(signs_drawn > 0);
   CHECK_EQ(lights, 1);
   CHECK_EQ(finish, 1);
   // The result: Antonelli, Russell, Piastri (the recorded final order)
@@ -1043,7 +1091,44 @@ static void test_wave() {
   CHECK(std::fabs(espn::f1_wave(-3.14159265f / 2) + 1.0f) < 1e-5f);
 }
 
+// A 5x8 line with a signed number gets a pixel between letters, and its
+// width counts them as LVGL does: the cells, and one space fewer than letters.
+static void test_letter_space() {
+  CHECK(g_f8_loaded);
+  // The font as the bug found it: "+" fills its cell and runs into 0, 4, 6, 8
+  CHECK(f8_touch('+', '4', 0));
+  CHECK(f8_touch('+', '0', 0));
+  CHECK(!f8_touch('+', '1', 0));
+  CHECK(!f8_touch('-', '4', 0));
+  CHECK(!f8_touch('+', '4', 1));
+  CHECK_EQ((int) f1_letter_space("+4.588", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("VER +4.588", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+1L", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+3 VS GRID", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("NOR -0.84", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+4.588", F1Font::F12), 0);
+  CHECK_EQ((int) f1_letter_space("L34", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("FOR P1", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("IN 3H 05M", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("= GRID", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("", F1Font::F8), 0);
+  CHECK_EQ(f1_text_w("+4.588", F1Font::F8), 6 * 5 + 5);
+  CHECK_EQ(f1_text_w("+", F1Font::F8), 5);
+  CHECK_EQ(f1_text_w("VER", F1Font::F8), 15);
+  CHECK_EQ(f1_text_w("+4.588", F1Font::F12), 36);
+  // A label keeps the spacing it was measured with; right-aligned, it
+  // still ends at the edge.
+  F1Frame f;
+  f1_text(f, 128, 0, "+4.588", kF1Grey, F1Font::F8, F1Align::RIGHT);
+  f1_text(f, 0, 9, "VER", kF1White);
+  CHECK_EQ((int) f.t[0].space, 1);
+  CHECK_EQ((int) f.t[0].x, 128 - 35);
+  CHECK_EQ((int) f.t[1].space, 0);
+}
+
 int main() {
+  load_f8();
+  test_letter_space();
   test_names();
   test_parsers();
   test_replay();
