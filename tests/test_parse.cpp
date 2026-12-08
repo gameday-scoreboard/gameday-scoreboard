@@ -1578,6 +1578,48 @@ static void test_status_text() {
   CHECK_EQ(status_text(f, all, ""), std::string("Final | DAL 3-0 | PHI 2-1"));
   f.short_detail = "Final/OT";
   CHECK_EQ(status_text(f, all, ""), std::string("Final | DAL 3-0 | PHI 2-1"));
+  // A side in the AP Top 25 has its rank in front of its abbreviation, in
+  // the ticker and nowhere on the board. 99 (and anything outside 1 to 25)
+  // is unranked.
+  {
+    GameSnapshot r = live(71, 76, GameState::POST);
+    r.team_abbr = "ORE";
+    r.opp_abbr = "ILL";
+    r.team_record = "21-10";
+    r.opp_record = "7-0";
+    r.team_rank = 8;
+    r.opp_rank = 19;
+    CHECK_EQ(status_text(r, all, ""), std::string("Final | #8 ORE 21-10 | #19 ILL 7-0"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string("#8 ORE, #19 ILL"));
+    r.short_detail = "Halftime";
+    r.state = GameState::IN;
+    CHECK_EQ(status_text(r, all, ""), std::string("Halftime | #8 ORE 21-10 | #19 ILL 7-0"));
+    r.state = GameState::PRE;
+    r.short_detail = "";
+    r.team_rank = 99;
+    r.opp_rank = 25;
+    TickerOptions plain;
+    plain.odds = false;
+    plain.leaders = false;
+    plain.records = true;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | ORE 21-10, #25 ILL 7-0"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string("#25 ILL"));
+    // A wide board has the records under the logos, so its pre-game ticker
+    // names the ranked side alone
+    plain.records = false;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | #25 ILL"));
+    plain.records = true;
+    // A ranked side with no record yet is still named; an unranked one with
+    // no record is left out as before
+    r.team_record = "";
+    r.opp_record = "";
+    r.team_rank = 1;
+    r.opp_rank = 26;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM | #1 ORE"));
+    r.team_rank = 0;
+    CHECK_EQ(status_text(r, plain, "Sat 7:00 PM"), std::string("Sat 7:00 PM"));
+    CHECK_EQ(espn::detail::ranked_teams(r), std::string(""));
+  }
   // Postponed or canceled: post too, but never called a final
   GameSnapshot pp = live(0, 0, GameState::POST);
   pp.completed = false;
@@ -3348,7 +3390,7 @@ static void test_mcbb() {
   CHECK_EQ((int) f.nba.regulation, 2);
   CHECK_EQ(f.team_score, 63);
   CHECK_EQ(f.opp_score, 69);
-  CHECK_EQ(status_text(f, o, ""), std::string("Final | CONN 34-6 | MICH 37-3"));
+  CHECK_EQ(status_text(f, o, ""), std::string("Final | #2 CONN 34-6 | #1 MICH 37-3"));
   CHECK_EQ(basketball_series(f), std::string(""));
 
   // Overtime is period 3 after two halves.
@@ -3430,7 +3472,7 @@ static void test_wcbb() {
   CHECK_EQ(p.opp_abbr, std::string("STO"));
   TickerOptions o;
   CHECK_EQ(status_text(p, o, "Nov 6 7:00 PM"),
-           std::string("Nov 6 7:00 PM | ND -45.5 | O/U 146.5 | ACCNX | Hidalgo 32.0 PPG | Paquette 21.0 PPG | Purcell Pavilion"));
+           std::string("Nov 6 7:00 PM | #13 ND | ND -45.5 | O/U 146.5 | ACCNX | Hidalgo 32.0 PPG | Paquette 21.0 PPG | Purcell Pavilion"));
 
   // Texas Tech's 71-60 win at Cincinnati: four quarters, no series.
   GameSnapshot f = hoops_event("fixtures/event_wcbb_final.json", kTexasTechW);
@@ -3438,7 +3480,7 @@ static void test_wcbb() {
   CHECK_EQ((int) f.nba.regulation, 4);
   CHECK_EQ(f.team_score, 71);
   CHECK_EQ(f.opp_score, 60);
-  CHECK_EQ(status_text(f, o, ""), std::string("Final | TTU 18-0 | CIN 6-11"));
+  CHECK_EQ(status_text(f, o, ""), std::string("Final | #17 TTU 18-0 | CIN 6-11"));
   CHECK_EQ(basketball_series(f), std::string(""));
 
   // The day's Division I scoreboard names Notre Dame's game that night.
@@ -3755,7 +3797,7 @@ static void test_pregame_extras() {
   TickerOptions o;
   o.odds = false;
   CHECK_EQ(status_text(nu, o, "Sat 2:30 PM"),
-           std::string("Week 8 | Sat 2:30 PM | Chiles 1,398 yds 9 TD | Lonergan 1,066 yds 10 TD | 54F Clear at Ryan Field"));
+           std::string("Week 8 | Sat 2:30 PM | #24 NU | Chiles 1,398 yds 9 TD | Lonergan 1,066 yds 10 TD | 54F Clear at Ryan Field"));
   // A named game leads instead of the week, and a venue that repeats the
   // name leaves the forecast on its own
   GameSnapshot bowl = nu;
@@ -4579,7 +4621,7 @@ static void test_postseason() {
   CHECK_EQ(ala.opp_score, 38);
   CHECK(!ala.team_winner);
   CHECK_EQ(ala.venue, std::string("Rose Bowl"));
-  CHECK_EQ(status_text(ala, all, ""), std::string("Final | ALA 11-4 | IU 14-0"));
+  CHECK_EQ(status_text(ala, all, ""), std::string("Final | #9 ALA 11-4 | #1 IU 14-0"));
   GameSnapshot iu;
   CHECK(parse_scoreboard_str(qf, "401769072", 84, iu));
   CHECK(iu.team_winner);
@@ -4606,7 +4648,7 @@ static void test_postseason() {
   CHECK(duke.completed);
   CHECK(duke.team_winner);
   CHECK_EQ(duke.short_detail, std::string("Final/OT"));
-  CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | UVA 10-3"));
+  CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | #17 UVA 10-3"));
 
   // NFL wild card and the Super Bowl
   GameSnapshot chi;

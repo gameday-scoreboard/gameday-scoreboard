@@ -676,10 +676,18 @@ std::string volleyball_sets(const GameSnapshot &s, const char *sep = " ");
 namespace detail {
 // Ticker helpers shared by the sport files.
 void add_part(std::string &out, const std::string &part);
+// Both records as ticker parts, ours first: "DAL 2-3 | GB 3-2". A side in
+// the AP Top 25 has its rank in front, "#19 ILL 7-0", and is named even with
+// no record yet.
 std::string records_line(const GameSnapshot &s);
-// Both records as one pre-game part, ours first: "DAL 2-3, GB 3-2". A side
-// with no record is left out; "" when neither has one.
-std::string pregame_records(const GameSnapshot &s);
+// The ranked sides alone, for a ticker that has no records: "#8 ORE, #19
+// ILL", "#19 ILL", or "" when neither is in the Top 25.
+std::string ranked_teams(const GameSnapshot &s);
+// The pre-game part about the two sides, ours first. records: both records,
+// "DAL 2-3, GB 3-2", ranks as in records_line; a side with no record and no
+// rank is left out. Without records (a wide board has them under the
+// logos), ranked_teams(). "" when there is nothing to say.
+std::string pregame_records(const GameSnapshot &s, bool records);
 // A football leader for the ticker from ESPN's short name and stat line:
 // "D. Prescott" + "129/192, 1381 YDS, 9 TD, 3 INT" gives "Prescott 1,381 yds
 // 9 TD". "" when the line has no yards.

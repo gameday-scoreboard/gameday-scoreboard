@@ -5804,8 +5804,6 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   f.team_record = g.team_record;
   f.opponent_record = g.opp_record;
   f.records = ::espn::records_on_board(g, this->records_live());
-  f.team_rank = g.team_rank >= 1 && g.team_rank <= 25 ? g.team_rank : 0;
-  f.opponent_rank = g.opp_rank >= 1 && g.opp_rank <= 25 ? g.opp_rank : 0;
   f.last_play = g.last_play;
   if (g.valid && g.state == GameState::IN) {
     f.clock_text = ::espn::clock_text(g);
@@ -7798,6 +7796,9 @@ void GamedayComponent::recap_show_() {
       if (round[0] != '\0')
         this->recap_ticker_.append(round).append(" | ");
       this->recap_ticker_.append(detail);
+      // No records on this ticker, so a Top 25 side is named: "... | Final | #19 ILL".
+      if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
+        this->recap_ticker_.append(" | ").append(ranked);
       break;
     }
     case ::espn::RecapKind::LATER_HEADER:
@@ -7812,6 +7813,8 @@ void GamedayComponent::recap_show_() {
       struct tm k = ESPTime::from_epoch_local((time_t) p.kickoff_epoch).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
       this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::kickoff_label(k, n));
+      if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
+        this->recap_ticker_.append(" | ").append(ranked);
       break;
     }
     case ::espn::RecapKind::NEXT: {

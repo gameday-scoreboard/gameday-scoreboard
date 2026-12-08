@@ -409,21 +409,47 @@ void add_part(std::string &out, const std::string &part) {
   out += part;
 }
 
+// "#19 ILL" for a side in the AP Top 25, the plain abbreviation otherwise.
+static std::string ranked_abbr(const std::string &abbr, uint8_t rank) {
+  if (rank < 1 || rank > 25)
+    return abbr;
+  char num[8];
+  snprintf(num, sizeof(num), "#%u ", (unsigned) rank);
+  return num + abbr;
+}
+
+// One side's ticker part: "#19 ILL 7-0", "ILL 7-0", or "#19 ILL" for a
+// ranked side with no record yet. "" when it has neither.
+static std::string side_part(const std::string &abbr, uint8_t rank, const std::string &record) {
+  const bool ranked = rank >= 1 && rank <= 25;
+  if (record.empty())
+    return ranked ? ranked_abbr(abbr, rank) : std::string();
+  return ranked_abbr(abbr, rank) + " " + record;
+}
+
 std::string records_line(const GameSnapshot &s) {
   std::string out;
-  if (!s.team_record.empty())
-    add_part(out, s.team_abbr + " " + s.team_record);
-  if (!s.opp_record.empty())
-    add_part(out, s.opp_abbr + " " + s.opp_record);
+  add_part(out, side_part(s.team_abbr, s.team_rank, s.team_record));
+  add_part(out, side_part(s.opp_abbr, s.opp_rank, s.opp_record));
   return out;
 }
 
-std::string pregame_records(const GameSnapshot &s) {
+std::string ranked_teams(const GameSnapshot &s) {
   std::string out;
-  if (!s.team_record.empty())
-    out = s.team_abbr + " " + s.team_record;
-  if (!s.opp_record.empty())
-    out += (out.empty() ? "" : ", ") + s.opp_abbr + " " + s.opp_record;
+  if (s.team_rank >= 1 && s.team_rank <= 25)
+    out = ranked_abbr(s.team_abbr, s.team_rank);
+  if (s.opp_rank >= 1 && s.opp_rank <= 25)
+    out += (out.empty() ? "" : ", ") + ranked_abbr(s.opp_abbr, s.opp_rank);
+  return out;
+}
+
+std::string pregame_records(const GameSnapshot &s, bool records) {
+  if (!records)
+    return ranked_teams(s);
+  std::string out = side_part(s.team_abbr, s.team_rank, s.team_record);
+  const std::string opp = side_part(s.opp_abbr, s.opp_rank, s.opp_record);
+  if (!opp.empty())
+    out += (out.empty() ? "" : ", ") + opp;
   return out;
 }
 
@@ -554,8 +580,7 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
     case GameState::PRE:
       add_part(out, pregame_name(s));
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       add_odds(out, s, o);
       detail::add_leaders(out, s, o);
       add_part(out, venue_line(s, o));

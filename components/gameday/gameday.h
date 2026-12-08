@@ -124,9 +124,6 @@ struct UpdateFields {
   // The records show under the logos on a wide board (records.h
   // records_on_board, the owner's Team records during games applied).
   bool records{true};
-  // AP rank 1-25, drawn on the logo's outer top corner; 0 when unranked
-  int team_rank{0};
-  int opponent_rank{0};
   std::string splash_text;
   uint32_t splash_color{0};
   // The celebration for this splash (celebrate.h decide_celebration): the
