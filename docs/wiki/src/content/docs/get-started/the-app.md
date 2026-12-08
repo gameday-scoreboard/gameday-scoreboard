@@ -193,7 +193,7 @@ On iPhone, **Display** gets a **Live pictures** section after the ticker too, wi
 :::
 
 :::note[Coming in the next app update]
-On Android, **Display** gets a **Team records** card after **Live pictures**, like the device page's. **Team records during games** picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back at the end of a quarter or period, halftime and intermissions, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page/#team-records)). A single 64x64 panel doesn't show records. The card shows once the panel runs firmware with the setting.
+On iPhone and Android, **Display** gets **Team records** after **Live pictures**, like the device page's (a section on iPhone, a card on Android). **Team records during games** picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back when it stops between periods, like the end of a quarter or period, halftime or an intermission, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page/#team-records)). A single 64x64 panel doesn't show records. **Team records** shows once the panel runs firmware with the setting.
 :::
 
 On iPhone and Android, **Between games** under **Display** has a **Game leaders** switch after **Countdown to the next game**. At halftime and the final, each team's top players from the box score take a turn with the board (see [Between games](/using/device-page/#between-games)). The switch shows once the panel runs firmware with the card.
