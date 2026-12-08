@@ -8633,18 +8633,26 @@ static void test_kickoff_weather() {
   CHECK_EQ(wx_due_in_ms(t - 70000, 60000, t), 0u);
   CHECK(wx_gap_ok(kWxEspnGapMs) && !wx_gap_ok(kWxEspnGapMs - 1));
 
-  // A town's lookup goes during a live game: its polls every 10 s leave no
-  // gap, and setup's Where's home waits on the place. A forecast still waits
-  // for the gap, and the lookup still lets the board's read after a settings
-  // change go first.
+  // A new town's lookup and first forecast go during a live game: its polls
+  // every 10 s leave no gap, and setup's Where's home waits on the place and
+  // its weather. A later forecast still waits for the gap, and a new town's
+  // reads still let the board's read after a settings change go first.
   const bool live_gap = wx_gap_ok(10000);  // a live game: the next poll 10 s off
   CHECK(!live_gap);
-  CHECK(wx_read_may_start(live_gap, false, true));    // the lookup, mid-game
-  CHECK(!wx_read_may_start(live_gap, false, false));  // the forecast waits
+  CHECK(wx_read_may_start(live_gap, false, true));    // the new town's reads, mid-game
+  CHECK(!wx_read_may_start(live_gap, false, false));  // a later forecast waits
   CHECK(!wx_read_may_start(live_gap, true, true));    // the board's read first
   CHECK(wx_read_may_start(true, false, false));       // a gap: either read
   CHECK(wx_read_may_start(true, false, true));
   CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
+
+  // A live game holds the forecast until it ends, but not the place's first
+  // one, nor the Weather page's (12/5: a town typed mid-game had its place
+  // and no weather until the final).
+  CHECK(wx_live_holds(true, false, false));   // a later forecast, mid-game
+  CHECK(!wx_live_holds(true, false, true));   // the new town's first
+  CHECK(!wx_live_holds(true, true, false));   // the Weather page up
+  CHECK(!wx_live_holds(false, false, false)); // no game live
 }
 
 // The FCC screen (regulatory.h): every page fits its board, and the words

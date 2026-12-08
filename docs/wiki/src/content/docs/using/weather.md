@@ -69,7 +69,7 @@ This works without a town set and whether the weather card is on or off. The pan
 
 ## How often it reads
 
-The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. It doesn't read while a game it follows is live, so the forecast never takes time from the scores; it reads again once the game ends. The Weather page is the exception: while it's on screen, the forecast keeps its 30 minutes, live game or not.
+The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. It doesn't read while a game it follows is live, so the forecast never takes time from the scores; it reads again once the game ends. A town set during a live game is the exception: its first forecast comes in a few seconds after the town is found, between two score reads. The Weather page is the exception: while it's on screen, the forecast keeps its 30 minutes, live game or not.
 
 If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
 
