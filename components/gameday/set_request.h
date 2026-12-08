@@ -50,17 +50,18 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                     "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                    "golfmoments"};
+                                    "golfmoments", "hometeams"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
 // tourney, a tournament row that is only there while its tournament is on,
-// celebnow, a celebration played now (celeb_now.h), and walk, the setup
-// screen while a phone's setup walkthrough is open (walk.h).
+// celebnow, a celebration played now (celeb_now.h), walk, the setup
+// screen while a phone's setup walkthrough is open (walk.h), and hometeams,
+// the count its Where's home shows.
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
-         strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0;
+         strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -587,6 +588,7 @@ enum class SetKind : uint8_t {
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
   WALK,         // value, a phone's setup walkthrough opened (1), ended (0) or reached You're all set (2): walk.h
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
+  HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
 };
 
 struct TeamRef {
@@ -771,6 +773,17 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     // 0 off, 1 subtle, 2 full; anything else is refused.
     op.kind = SetKind::CELEBRATE;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value <= 2;
+  }
+  if (k == "hometeams") {
+    // The home teams near the town setup's Where's home just found, as many
+    // as its Add all offers: the panel's setup screen says the number. A
+    // whole number 0 to 99; anything else is refused.
+    op.kind = SetKind::HOMETEAMS;
+    int n = -1;
+    if (!parse_whole_int(v, n) || n < 0 || n > 99)
+      return false;
+    op.value = n;
+    return true;
   }
   if (k == "nightlevel") {
     // A whole number, held to 1..255; text is refused.

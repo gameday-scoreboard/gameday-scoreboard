@@ -1910,6 +1910,45 @@ void test_walk() {
   // Accented letters count once: "Café" is 4 letters, 5 bytes.
   nm = walk_name("Café room", 64, out, sizeof(out));
   SCHECK(nm.lead && nm.fit.px == 16 && strcmp(out, "Café\nroom") == 0, "an accented name on 64 (%s)", out);
+  // Where's home: the towns on the redrawn sheet 1, at both sizes.
+  char town[56], wxl[56], cnt[32];
+  WalkHome hm = walk_home("Coppell, TX", "54\xC2\xB0 Cloudy", 128, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 16 && hm.town.lines == 1 && hm.town_y == 13 && hm.wx_y == 34 && hm.count_y == 47 &&
+             strcmp(town, "Coppell, TX") == 0,
+         "Coppell, TX on 128: one line of 16 px, the weather at 34, the count at 47 (%d px, %d)", hm.town.px, hm.wx_y);
+  hm = walk_home("Rancho Cucamonga, CA", "71\xC2\xB0 Clear", 128, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 12 && hm.town.lines == 1 && hm.town_y == 15, "Rancho Cucamonga, CA on 128: 12 px (%d px)",
+         hm.town.px);
+  hm = walk_home("Coppell", "54\xC2\xB0 Cloudy", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 12 && hm.town.lines == 1 && hm.town_y == 13 && hm.wx_y == 30 && hm.count_y == 41 &&
+             hm.nearby_y == 50,
+         "Coppell on 64: 12 px, weather, count, nearby (%d, %d, %d)", hm.wx_y, hm.count_y, hm.nearby_y);
+  hm = walk_home("Rancho Cucamonga", "71\xC2\xB0 Clear", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.town.px == 12 && hm.town.lines == 2 && strcmp(town, "Rancho\nCucamonga") == 0 && hm.nearby_y == -1 &&
+             hm.count_y + 8 <= 64,
+         "Rancho Cucamonga on 64: two lines, nearby drops (%s, count at %d)", town, hm.count_y);
+  // A weather line too long for 64 px: two lines under a one-line town, the
+  // temperature alone under a two-line one; the count fits either way.
+  hm = walk_home("Coppell", "54\xC2\xB0 Mostly clear", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.wx_lines == 2 && strcmp(wxl, "54\xC2\xB0 Mostly\nclear") == 0 && hm.count_y + 8 <= 64,
+         "a long condition on 64 takes two lines (%s)", wxl);
+  hm = walk_home("Rancho Cucamonga", "71\xC2\xB0 Snow showers", 64, town, sizeof(town), wxl, sizeof(wxl));
+  SCHECK(hm.wx_lines == 1 && strcmp(wxl, "71\xC2\xB0") == 0 && hm.count_y + 8 <= 64,
+         "a long town and condition on 64: the temperature alone (%s)", wxl);
+  walk_home_count(5, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "5 home teams") == 0, "five home teams");
+  walk_home_count(1, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "1 home team") == 0, "one home team, singular");
+  walk_home_count(0, cnt, sizeof(cnt));
+  SCHECK(strcmp(cnt, "No home teams") == 0, "none");
+  SetOp op;
+  SCHECK(parse_set("hometeams", "5", op, kFavMax) && op.kind == SetKind::HOMETEAMS && op.value == 5 &&
+             parse_set("hometeams", "0", op, kFavMax) && op.value == 0 && !parse_set("hometeams", "-1", op, kFavMax) &&
+             !parse_set("hometeams", "100", op, kFavMax) && !parse_set("hometeams", "five", op, kFavMax) &&
+             !parse_set("hometeams", "", op, kFavMax),
+         "hometeams takes 0 to 99");
+  SCHECK(set_key_once("hometeams"), "hometeams isn't a setting the backup keeps");
+
   static const int k16[] = {16};
   SCHECK(walk_fit("Bar", 62, k16, 1, 1, false, out, sizeof(out)).px == 16 && strcmp(out, "Bar") == 0,
          "a short name on one line");

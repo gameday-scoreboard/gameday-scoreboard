@@ -6,6 +6,7 @@
 // whatever is on. A heading in gold with a rule under it, and below it:
 // - before any answer, a line saying the choices show here;
 // - Where is this scoreboard?: "This panel is" and the name under it;
+// - Where's home: the town, its weather and how many home teams setup offers;
 // - each team added or taken off, the favorites as a row of logos, the
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
@@ -39,7 +40,7 @@ namespace esphome::gameday {
 namespace {
 
 constexpr uint32_t kGold = 0xFFB000, kGoldDim = 0x664600, kGrey = 0x909090, kGreen = 0x30D050;
-constexpr uint32_t kRuleGrey = 0x505050;
+constexpr uint32_t kRuleGrey = 0x505050, kSky = 0x3CC8E6;
 constexpr int32_t kCanvasW = 128, kCanvasH = 64;
 
 lv_obj_t *walk_rect(lv_obj_t *parent, uint32_t color) {
@@ -151,7 +152,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   // The heading and its rule: the answers to a choice. The sample and You're
   // all set fill the screen themselves.
   const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright || view == WalkView::DARK ||
-                      view == WalkView::NAME;
+                      view == WalkView::NAME || view == WalkView::HOME;
   lv_obj_set_size(w.box, W, 64);
   lv_obj_set_style_bg_color(w.box, lv_color_hex(0x000000), 0);
   lv_obj_set_pos(w.head, 0, 0);
@@ -179,7 +180,9 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_label_set_text_static(w.body, "");
   lv_label_set_text_static(w.words, "");
   lv_obj_set_width(w.words, W);
-  lv_obj_set_style_text_line_space(w.words, view == WalkView::NAME ? 1 : 2, 0);
+  lv_obj_set_style_text_line_space(w.words, view == WalkView::NAME || view == WalkView::HOME ? 1 : 2, 0);
+  lv_obj_set_style_text_line_space(w.body, 0, 0);
+  lv_obj_set_style_text_color(w.when, lv_color_hex(kGrey), 0);
   lv_label_set_text_static(w.when, "");
   lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_LEFT, 0);
   char text[48];
@@ -226,6 +229,8 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
     lv_label_set_text(w.words, name);
     lv_obj_set_y(w.words, nm.name_y);
+  } else if (view == WalkView::HOME) {
+    this->walk_home_draw_(wide, W, small, f12, mid);
   } else if (view == WalkView::SAMPLE) {
     // What a score of the first team plays, where the board puts its words.
     const ::espn::CelebPlan &p = w.plan;
@@ -394,6 +399,68 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   if (lv_obj_has_flag(w.box, LV_OBJ_FLAG_HIDDEN)) {
     lv_obj_move_foreground(w.box);
     lv_obj_remove_flag(w.box, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
+// Where's home: the town big, its weather, and the home teams setup's Add all
+// offers (walk.h walk_home). The town as the owner typed it, unless that has
+// no letters (a ZIP code): then the place the lookup found. 64x64 drops what
+// follows the first comma ("Coppell, TX" is "Coppell").
+void GamedayComponent::walk_home_draw_(bool wide, int32_t W, const lv_font_t *small, const lv_font_t *f12,
+                                       const lv_font_t *mid) {
+  WalkScreen &w = this->walk_;
+  const char *typed = this->wx_.town;
+  bool letters = false;
+  for (const char *c = typed; *c != 0 && !letters; c++)
+    letters = (*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || ((unsigned char) *c & 0x80) != 0;
+  const char *src = letters || !this->wx_place_known_() ? typed : this->wx_.place;
+  char town[48];
+  snprintf(town, sizeof(town), "%s", src);
+  if (!wide) {
+    char *comma = strchr(town, ',');
+    if (comma != nullptr)
+      *comma = 0;
+  }
+  // The weather as it is now, "54° Cloudy", or what the panel is doing about it.
+  char wx[48];
+  uint32_t wx_rgb = kSky;
+  if (this->wx_forecast_.valid) {
+    const int t = ::espn::wx_deg(this->wx_forecast_.t10, this->wx_fahrenheit_());
+    snprintf(wx, sizeof(wx), "%d\xC2\xB0 %s", t, ::espn::wx_words(this->wx_forecast_.code, wide));
+  } else {
+    wx_rgb = kGrey;
+    const bool not_found = this->wx_lookup_status_ == 200 && !this->wx_place_known_();
+    snprintf(wx, sizeof(wx), "%s", not_found ? (wide ? "Town not found" : "Not found") : "Looking it up");
+  }
+  char town_out[56], wx_out[56];
+  const ::espn::WalkHome h = ::espn::walk_home(town, wx, W, town_out, sizeof(town_out), wx_out, sizeof(wx_out));
+  lv_obj_set_style_text_font(w.words, h.town.px >= 16 ? mid : h.town.px >= 12 ? f12 : small, 0);
+  lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+  lv_label_set_text(w.words, town_out);
+  lv_obj_set_y(w.words, h.town_y);
+  // The weather in the body label, the count in the bottom one, and on 64x64
+  // "nearby" in the start's label, all 8 px.
+  lv_obj_set_style_text_color(w.body, lv_color_hex(wx_rgb), 0);
+  lv_label_set_text(w.body, wx_out);
+  lv_obj_set_style_text_line_space(w.body, 1, 0);
+  lv_obj_set_y(w.body, h.wx_y);
+  if (w.home_n < 0)
+    return;  // the walkthrough hasn't said how many yet
+  char count[32];
+  ::espn::walk_home_count(w.home_n, count, sizeof(count));
+  if (wide)
+    strncat(count, " nearby", sizeof(count) - strlen(count) - 1);
+  const uint32_t rgb = w.home_n > 0 ? kGreen : kGrey;
+  lv_obj_set_style_text_color(w.line, lv_color_hex(rgb), 0);
+  lv_label_set_text(w.line, count);
+  lv_obj_set_y(w.line, h.count_y);
+  if (h.nearby_y >= 0) {
+    lv_obj_set_style_text_font(w.when, small, 0);
+    lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(w.when, lv_color_hex(rgb), 0);
+    lv_obj_set_pos(w.when, 0, h.nearby_y);
+    lv_obj_set_width(w.when, W);
+    lv_label_set_text_static(w.when, "nearby");
   }
 }
 

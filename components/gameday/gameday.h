@@ -914,6 +914,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool tbd{false};
     int8_t home{-1};  // the first team at home 1, away 0, -1 not known
     char opp[8]{};
+    // Where's home: the home teams setup's Add all offers (hometeams=), -1
+    // until the walkthrough says.
+    int8_t home_n{-1};
     // The LVGL objects, made at the first draw on the top layer. The canvas
     // and its buffer (W x 64 RGB565 in PSRAM) are under everything else.
     lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
@@ -939,6 +942,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool walk_dark_end_();
   // A Celebrations tap's sample into walk_.plan, and how long it lasts.
   uint32_t walk_sample_();
+  // Where's home is on the setup screen: the forecast is read for it with the
+  // Weather card off, and a read or lookup that lands redraws it.
+  void walk_home_draw_(bool wide, int32_t W, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid);
+  bool walk_home_up_() const {
+    return ::espn::walk_shown(this->walk_.walk) && this->walk_.walk.view == ::espn::WalkView::HOME;
+  }
   // A favorite's color as the panel last read it (its game, else its
   // schedule), 0 when it hasn't read one: what a score of theirs plays in.
   uint32_t fav_color_(uint8_t league, uint32_t id) const;

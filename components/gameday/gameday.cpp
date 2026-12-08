@@ -6493,7 +6493,8 @@ bool GamedayComponent::wx_due_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  if (!(this->weather_on() || this->wxp_on_) || !this->wx_place_known_() || !this->clock_set_() ||
+  if (!(this->weather_on() || this->wxp_on_ || this->walk_home_up_()) || !this->wx_place_known_() ||
+      !this->clock_set_() ||
       this->demo_playing_() ||
       ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
     return false;
@@ -6669,6 +6670,8 @@ void GamedayComponent::apply_wx_job_() {
              this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows", (double) this->wx_.lat,
              (double) this->wx_.lon);
     this->save_wx_();  // rebuilds the state; the forecast read is due now
+    if (this->walk_home_up_())
+      this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
     return;
   }
   this->wx_status_ = 200;
@@ -6681,6 +6684,8 @@ void GamedayComponent::apply_wx_job_() {
   this->rebuild_state_(&this->last_fields_);
   if (this->countdown_shown_ == ::espn::CountdownCard::WEATHER)
     this->emit_({});  // the card is up: redraw it with the new numbers
+  if (this->walk_home_up_())
+    this->fire_action_("walk");  // Where's home: its weather
 }
 
 void GamedayComponent::wx_fields_(UpdateFields &f) {
@@ -10661,7 +10666,7 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request (0, 1 or 2), -1 for none
-  bool favs = false, aside = false, celeb = false, dark = false, name = false;
+  bool favs = false, aside = false, celeb = false, dark = false, name = false, home = false;
   for (const auto &op : ops) {
     switch (op.kind) {
       case ::espn::SetKind::WALK:
@@ -10670,6 +10675,15 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       // Where is this scoreboard?: the panel says its new name.
       case ::espn::SetKind::NICK:
         name = true;
+        break;
+      // Where's home: the town, then the home teams Add all offers there. A
+      // new town's count is the walkthrough's to say again.
+      case ::espn::SetKind::TOWN:
+        home = true;
+        this->walk_.home_n = -1;
+        break;
+      case ::espn::SetKind::HOMETEAMS:
+        home = true;
         break;
       // Big moments: each tap plays a sample of what a score looks like.
       case ::espn::SetKind::CELEBRATE:
@@ -10701,10 +10715,15 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     if (!was_open || this->walk_.walk.ending) {
       this->walk_row_build_(nullptr);
       this->walk_.level = this->display_level();
+      this->walk_.home_n = -1;
       ESP_LOGI(TAG, "Setup screen up");
     }
     ::espn::walk_open(this->walk_.walk, now);
   }
+  // After the town's reset above, so a count posted with its town stands.
+  for (const auto &op : ops)
+    if (op.kind == ::espn::SetKind::HOMETEAMS)
+      this->walk_.home_n = (int8_t) op.value;
   if (this->walk_open() && want != 2) {
     if (favs) {
       this->walk_row_build_(&before);
@@ -10712,6 +10731,8 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     } else if (name && !this->nick_.empty()) {
       // Until the next choice it answers, as every step's answer stays.
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::NAME, now);
+    } else if (home && this->wx_.town[0] != '\0') {
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::HOME, now);
     } else if (dark && this->wake_.on && this->wake_.after == (uint8_t) ::espn::After::OFF) {
       // Nothing, dark until a game (or Game days only): the panel stays lit
       // until You're all set, so the setup screen says what it will do.
@@ -11023,6 +11044,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         celeb_team = op.team;
         break;
       case ::espn::SetKind::WALK:
+      case ::espn::SetKind::HOMETEAMS:
         break;  // apply_set_'s, around the rest of the request (walk_set_)
       case ::espn::SetKind::REMOTE: {
         ::espn::RemoteTarget t;

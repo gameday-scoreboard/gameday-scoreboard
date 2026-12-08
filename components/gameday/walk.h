@@ -3,7 +3,8 @@
 // The setup screen: while a phone's setup walkthrough is open (/gameday/set
 // walk=1 when it opens, walk=0 when it ends), the panel answers each choice
 // on a screen of its own (walk_screen.cpp). The name the panel is given
-// shows under "This panel is"; each team added joins a row of logos; the
+// shows under "This panel is"; Where's home shows the town, its weather and
+// how many home teams setup offers; each team added joins a row of logos; the
 // brightness slider shows the level as a number and a bar and goes back
 // 3 s after the last move; Nothing, dark until a game, says so
 // and when the panel wakes; each Celebrations tap plays a sample. A phone put
@@ -22,6 +23,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 
 namespace espn {
 
@@ -39,8 +41,9 @@ constexpr uint32_t kWalkThenMs = 3000;      // then the next game, or dark until
 // (DARK), since its real screen is the same as before until the panel goes
 // dark. BRIGHT and SAMPLE last a while and go back to what was under them.
 // ALLSET and NEXT are You're all set's. NAME answers Where is this
-// scoreboard?: the name the panel was just given.
-enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, DARK, SAMPLE, ALLSET, NEXT, NAME };
+// scoreboard?: the name the panel was just given. HOME answers Where's home:
+// the town, its weather and the home teams count.
+enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, DARK, SAMPLE, ALLSET, NEXT, NAME, HOME };
 
 struct Walk {
   bool open{false};
@@ -253,6 +256,76 @@ inline WalkName walk_name(const char *name, int W, char *out, int out_size) {
   r.lead_y = 12 + (52 - total) / 2;
   r.name_y = r.lead ? r.lead_y + 10 : r.lead_y;
   return r;
+}
+
+// Where's home's screen, under the heading: the town in the biggest
+// letters that fit, its weather in 8 px letters and the home teams count in
+// 8 px. On 128x64 the town is one line as typed ("Coppell, TX") and the
+// count is "5 home teams nearby". On 64x64 the town loses its state
+// ("Coppell") and may take two lines, the weather two when it doesn't fit
+// one and there's room, and the count's "nearby" goes on a line of its own,
+// or goes when there's no room.
+struct WalkHome {
+  WalkFit town;
+  int town_y{0};
+  int wx_lines{1};  // 2: on 64x64 the weather breaks after the temperature's first word
+  int wx_y{0};
+  int count_y{0};
+  int nearby_y{-1};  // 64x64: "nearby" under the count, -1 for none
+};
+
+// town: as it should show (the caller drops the state on 64x64). wx: the
+// weather line as it would read on one line.
+inline WalkHome walk_home(const char *town, const char *wx, int W, char *town_out, int town_size, char *wx_out,
+                          int wx_size) {
+  static constexpr int kWide[] = {16, 12, 8};
+  static constexpr int kNarrow[] = {12, 8};
+  static constexpr int k8[] = {8};
+  WalkHome r;
+  if (W >= 128) {
+    r.town = walk_fit(town, W - 4, kWide, 3, 1, false, town_out, town_size);
+    if (r.town.px == 0)
+      r.town = walk_fit(town, W - 4, k8, 1, 2, true, town_out, town_size);
+    r.town_y = r.town.px >= 16 ? 13 : 15;
+    const int end = r.town_y + r.town.lines * (r.town.px + 1) - 1;
+    r.wx_y = end + 5 > 33 ? end + 5 : 33;
+    walk_fit(wx, W - 4, k8, 1, 2, true, wx_out, wx_size);
+    r.count_y = 47;
+    return r;
+  }
+  r.town = walk_fit(town, W - 2, kNarrow, 2, 2, true, town_out, town_size);
+  if (r.town.px == 0)
+    r.town = WalkFit{8, 2};
+  const bool one12 = r.town.px >= 12 && r.town.lines == 1;
+  r.town_y = one12 ? 13 : 12;
+  r.wx_y = r.town_y + r.town.lines * (r.town.px + 1) - 1 + (one12 ? 5 : 3);
+  // The weather on one line if it fits; else two if the count still fits
+  // under them; else the temperature alone (its first word).
+  WalkFit f = walk_fit(wx, W - 1, k8, 1, 1, false, wx_out, wx_size);
+  if (f.px == 0) {
+    f = walk_fit(wx, W - 1, k8, 1, 2, true, wx_out, wx_size);
+    if (r.wx_y + 9 + 11 + 8 > 64) {
+      int i = 0;
+      while (wx[i] != 0 && wx[i] != ' ' && i < wx_size - 1) {
+        wx_out[i] = wx[i];
+        i++;
+      }
+      wx_out[i] = 0;
+      f.lines = 1;
+    }
+  }
+  r.wx_lines = f.lines;
+  r.count_y = r.wx_y + (r.wx_lines - 1) * 9 + 11;
+  r.nearby_y = r.count_y + 9 + 8 <= 64 ? r.count_y + 9 : -1;
+  return r;
+}
+
+// "5 home teams", "1 home team", "No home teams": n from setup's walkthrough.
+inline void walk_home_count(int n, char *out, int out_size) {
+  if (n <= 0)
+    snprintf(out, out_size, "No home teams");
+  else
+    snprintf(out, out_size, "%d home team%s", n, n == 1 ? "" : "s");
 }
 
 // The row of logos: how big, how many rows, and which teams fit. The teams
