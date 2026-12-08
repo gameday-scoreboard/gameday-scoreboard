@@ -731,37 +731,41 @@ std::string short_game_name(const std::string &headline) {
   return s;
 }
 
-static std::string clock_12h(const struct tm &t) {
-  int h = t.tm_hour % 12;
-  if (h == 0)
-    h = 12;
-  char buf[16];
-  snprintf(buf, sizeof(buf), "%d:%02d %s", h, t.tm_min, t.tm_hour < 12 ? "AM" : "PM");
-  return buf;
-}
-
-std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-  static const char *kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
+  if (n == 0)
+    return;
+  out[0] = '\0';
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   // An ESPTime the panel couldn't convert comes out with month and weekday
   // -1: no kickoff time to show.
   if (kick_local.tm_mon < 0 || kick_local.tm_mon > 11 || kick_local.tm_wday < 0 || kick_local.tm_wday > 6)
-    return "";
+    return;
   int64_t diff = local_day(kick_local) - local_day(now_local);
-  std::string when;
+  char when[16];
   if (diff == 0)
-    when = "Today";
+    snprintf(when, sizeof(when), "Today");
   else if (diff == 1)
-    when = "Tomorrow";
+    snprintf(when, sizeof(when), "Tomorrow");
   else if (diff > 1 && diff < 7)
-    when = kDays[kick_local.tm_wday];
-  else {
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%s %d", kMonths[kick_local.tm_mon], kick_local.tm_mday);
-    when = buf;
+    snprintf(when, sizeof(when), "%s", kDays[kick_local.tm_wday]);
+  else
+    snprintf(when, sizeof(when), "%s %d", kMonths[kick_local.tm_mon], kick_local.tm_mday);
+  if (time_tbd) {
+    snprintf(out, n, "%s TBD", when);
+    return;
   }
-  return when + " " + (time_tbd ? std::string("TBD") : clock_12h(kick_local));
+  int h = kick_local.tm_hour % 12;
+  if (h == 0)
+    h = 12;
+  snprintf(out, n, "%s %d:%02d %s", when, h, kick_local.tm_min, kick_local.tm_hour < 12 ? "AM" : "PM");
+}
+
+std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
+  char buf[32];
+  kickoff_label(buf, sizeof(buf), kick_local, now_local, time_tbd);
+  return buf;
 }
 
 static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {

@@ -36,6 +36,7 @@ struct Schedule {
   // team endpoint did not say.
   uint32_t opp_id{0};
   std::string opp_abbr;
+  int8_t home{-1};  // the team at home 1, away 0, -1 when the team endpoint did not say
 };
 
 enum class Half : uint8_t { NONE, TOP, MID, BOTTOM, END };
@@ -576,6 +577,9 @@ inline int64_t local_day(const struct tm &t) {
 // "Sat 3:30 PM", or "Sat TBD" with time_tbd, when ESPN has no kickoff time
 // yet (then kick_local is from tbd_day_epoch).
 std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd = false);
+// The same into the caller's buffer, for draw code that can't allocate
+// ("Tomorrow 12:30 PM" is past std::string's 15 characters kept inline).
+void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struct tm &now_local, bool time_tbd);
 // ESPN lists a game with no kickoff time yet (timeValid false: college games
 // a week or two out, TBD playoff slots) at midnight Eastern of its day. That
 // instant is the evening before in Central and Pacific time, so anything that

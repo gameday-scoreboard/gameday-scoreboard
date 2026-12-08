@@ -1815,18 +1815,26 @@ void test_walk() {
          "brightness over a sample goes back under both");
   SCHECK(kWalkSampleMs <= 4000, "a sample is at most 4 s");
 
-  // You're all set: ALL SET, then the screen goes.
-  walk_end(w, 10000);
+  // You're all set: ALL SET, then the next game, then the screen goes.
+  walk_end(w, 10000, WalkView::NEXT);
   SCHECK(w.open && w.ending && w.view == WalkView::ALLSET && walk_shown(w), "walk=2 puts ALL SET up");
   walk_show(w, WalkView::BRIGHT, 11000);
   walk_show(w, WalkView::TEAMS, 11000);
   walk_post(w, 11000);
   SCHECK(w.view == WalkView::ALLSET && w.last_ms == 10000, "nothing changes it while it plays");
   SCHECK(!walk_tick(w, 10000 + kWalkAllSetMs - 1) && w.view == WalkView::ALLSET, "ALL SET for its time");
-  SCHECK(walk_tick(w, 10000 + kWalkAllSetMs) && !w.open && !walk_shown(w), "then the screen goes by itself");
+  SCHECK(walk_tick(w, 10000 + kWalkAllSetMs) && w.view == WalkView::NEXT && w.open, "then the next game");
+  SCHECK(!walk_tick(w, 10000 + kWalkAllSetMs + kWalkThenMs - 1) && w.open, "the next game for its time");
+  SCHECK(walk_tick(w, 10000 + kWalkAllSetMs + kWalkThenMs) && !w.open && !walk_shown(w),
+         "then the screen goes by itself");
+  SCHECK(kWalkAllSetMs + kWalkThenMs >= 6000 && kWalkAllSetMs + kWalkThenMs <= 8000, "6 to 8 s in all");
+  // With no next game known, ALL SET alone.
+  walk_end(w, 0, WalkView::ALLSET);
+  SCHECK(!walk_tick(w, kWalkAllSetMs - 1) && walk_tick(w, kWalkAllSetMs) && !w.open,
+         "no next game: ALL SET, then the screen goes");
   // walk=2 with setup closed plays it too.
   walk_close(w);
-  walk_end(w, 0);
+  walk_end(w, 0, WalkView::NEXT);
   SCHECK(w.open && w.view == WalkView::ALLSET, "walk=2 with setup closed plays it");
   // Back from You're all set while it plays: the walkthrough's screen again.
   walk_open(w, 1000);
