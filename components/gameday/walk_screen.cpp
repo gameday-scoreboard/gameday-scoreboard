@@ -8,13 +8,15 @@
 // - each team added or taken off, the favorites as a row of logos, the
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
-//   back 3 s after the last move.
+//   back 3 s after the last move;
+// - Between games picked as Nothing, dark until a game: that, and the next
+//   game's logo and start.
 // Without the heading:
 // - each Celebrations tap, a sample: the show a score of the first team
 //   plays, from the same plan and the same player as the board's, or "No
 //   celebrations";
 // - You're all set: ALL SET over every team's logo and confetti, then the
-//   next game.
+//   next game, or dark until it.
 // What's this panel for steps it aside, so the real screen shows. It is on
 // LVGL's top layer, so no page changes and nothing under it has to come
 // back; the Display light still decides whether anything lights up.
@@ -85,7 +87,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   // The row of logos: each team added, and You're all set's.
   const bool grid = show && (view == WalkView::TEAMS || view == WalkView::ALLSET) && w.n > 0;
   // One logo: the next game's team.
-  const bool one = show && view == WalkView::NEXT && w.next >= 0 && w.next < w.n;
+  const bool one = show && (view == WalkView::DARK || view == WalkView::NEXT) && w.next >= 0 && w.next < w.n;
   // A show on the canvas: a celebration's sample, or You're all set's confetti.
   const bool fx = show && (view == WalkView::SAMPLE || view == WalkView::ALLSET) && ::espn::celeb_animated(w.plan.kind);
   // A logo came: only the views with logos wait on one.
@@ -111,7 +113,8 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     // The gold line under the team just added.
     w.mark = walk_rect(w.box, kGold);
     w.line = walk_label(w.box, small, kGrey);
-    // The big words (a show's, ALL SET), the next game's logo and its start.
+    // The big words (a show's, ALL SET, dark until a game), the next game's
+    // logo and its start.
     w.words = walk_label(w.box, mid, 0xFFFFFF);
     lv_obj_set_style_text_line_space(w.words, 2, 0);
     w.one = lv_image_create(w.box);
@@ -146,7 +149,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const bool bright = view == WalkView::BRIGHT;
   // The heading and its rule: the answers to a choice. The sample and You're
   // all set fill the screen themselves.
-  const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright;
+  const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright || view == WalkView::DARK;
   lv_obj_set_size(w.box, W, 64);
   lv_obj_set_style_bg_color(w.box, lv_color_hex(0x000000), 0);
   lv_obj_set_pos(w.head, 0, 0);
@@ -163,6 +166,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_obj_set_width(w.line, W);
   lv_label_set_text_static(w.head, bright                    ? (wide ? "BRIGHTNESS" : "BRIGHT")
                                    : view == WalkView::TEAMS ? (wide ? "YOUR TEAMS" : "TEAMS")
+                                   : view == WalkView::DARK  ? (wide ? "BETWEEN GAMES" : "BETWEEN")
                                                              : (wide ? "SETTING UP" : "SETUP"));
   walk_hide(w.bar_bg, !bright);
   lv_obj_add_flag(w.mark, LV_OBJ_FLAG_HIDDEN);
@@ -176,7 +180,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_label_set_text_static(w.when, "");
   lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_LEFT, 0);
   char text[48];
-  // The next game's start, "Sun 3:25 PM".
+  // The next game's start, "Sun 3:25 PM", for DARK and NEXT.
   char when[32] = "";
   if (one && this->clock_set_()) {
     const int64_t at = w.tbd ? ::espn::tbd_day_epoch(w.kick) : w.kick;
@@ -291,6 +295,30 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
     lv_label_set_text_static(w.words, "ALL SET");
     lv_obj_set_y(w.words, 24);
+  } else if (view == WalkView::DARK) {
+    // Nothing, dark until a game: what the panel will do, and when it wakes.
+    lv_obj_set_style_text_font(w.words, wide ? mid : f12, 0);
+    lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text_static(w.words, wide ? "Dark until\nyour next game" : "Dark until\nnext game");
+    lv_obj_set_y(w.words, 13);
+    if (one) {
+      // The logo, 16 px, and the start beside it, centered together; on 64
+      // a start too wide for one line takes two.
+      const lv_font_t *font = wide ? f12 : small;
+      lv_obj_set_style_text_font(w.when, font, 0);
+      int32_t tw = walk_text_w(when, font);
+      if (!wide && tw > W - 19) {
+        char *sp = strchr(when, ' ');
+        if (sp != nullptr)
+          *sp = '\n';
+        tw = walk_text_w(when, font);
+      }
+      lv_label_set_text(w.when, when);
+      lv_obj_set_width(w.when, tw + 1);
+      const int32_t x0 = std::max<int32_t>(0, (W - (16 + 3 + tw)) / 2);
+      put_one(16, x0, wide ? 47 : 46);
+      lv_obj_set_pos(w.when, x0 + 19, wide ? 49 : (strchr(when, '\n') != nullptr ? 45 : 50));
+    }
   } else if (view == WalkView::NEXT) {
     // Then the next game: YOU'RE ALL SET over a rule, the team's logo, the
     // other side and the start.
