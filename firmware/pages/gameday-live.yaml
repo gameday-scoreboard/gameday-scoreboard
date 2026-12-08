@@ -17,11 +17,7 @@ esphome:
         - lambda: |-
             id(shared_scroll_speed).add_on_state_callback([](float sp) {
               const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-              size_t len = cur ? strlen(cur) : 0;
-              uint32_t per = (uint32_t) (280 - sp * 26);
-              uint32_t anim_ms = (uint32_t) (len * per);
-              if (anim_ms < 3000) anim_ms = 3000;
-              lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
+              lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(cur, sp), LV_PART_MAIN);
               lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_CLIP);
               lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_SCROLL_CIRCULAR);
             });
@@ -295,7 +291,8 @@ script:
             lv_obj_set_width(id(tt_away_score_lbl), colw);
             lv_obj_set_pos(id(tt_home_score_lbl), W / 2, 18);
             lv_obj_set_width(id(tt_home_score_lbl), colw);
-            // Records sit under each logo so they stay visible during the game
+            // Records sit under each logo; gd_update hides them while the
+            // clock runs, when it has this row (records.h records_on_board).
             lv_obj_set_style_text_font(id(tt_away_rec_lbl), id(spleen_8), 0);
             lv_obj_set_style_text_font(id(tt_home_rec_lbl), id(spleen_8), 0);
             lv_obj_set_pos(id(tt_away_rec_lbl), 0, 38);
@@ -423,6 +420,7 @@ script:
       opponent_timeouts: int
       team_record: string
       opponent_record: string
+      records: bool
       team_rank: int
       opponent_rank: int
       splash_text: string
@@ -517,16 +515,13 @@ script:
       - lambda: |-
           // Update the ticker only when its text changed: rewriting the label
           // restarts the scroll animation, and pushes arrive every few seconds.
-          // Scale the animation time with the text length so the scroll speed
-          // stays constant (LVGL animates over a fixed TIME, not a fixed speed).
+          // The animation time follows the text's length, so every line moves
+          // at the Scroll Speed's pace (scroll_speed.h).
           const char *cur = lv_label_get_text(id(tt_game_status_lbl));
           if (cur == nullptr || status_text != cur) {
+            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
+            lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(status_text.c_str(), sp), LV_PART_MAIN);
             lv_label_set_text(id(tt_game_status_lbl), status_text.c_str());
-            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : 5.0f;
-            uint32_t per = (uint32_t) (280 - sp * 26);
-            uint32_t anim_ms = (uint32_t) (status_text.length() * per);
-            if (anim_ms < 3000) anim_ms = 3000;
-            lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
           }
       - lambda: |-
           // Timeout pips: lit bar = timeout remaining, dim bar = used
@@ -652,9 +647,10 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
-          // Records are pre/post-game info; hide them while the game is live
-          // (the layout also hides them entirely on narrow displays).
-          if (W < 128) {
+          // The component says when the records show (records.h): before and
+          // after the game, and at its breaks unless the owner's Team records
+          // during games says always or never. A single panel never has room.
+          if (W < 128 || !records) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {

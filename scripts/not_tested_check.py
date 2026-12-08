@@ -8,7 +8,7 @@ A PR into dev that changes firmware/, components/ or tests/ says in its
 description what it didn't cover (a board, a layout, a league, hardware),
 on its own line:
 
-    Not tested: the scoreboard75 board, the two-panel layout
+    Not tested: the MoonHub75 board, the two-panel layout
 
 The line may be a bullet (`- ` or `* `), as in the PR template, the words
 may be bold, and a few words may come before the colon ("Not tested on a
@@ -90,8 +90,8 @@ def selftest():
     assert answer("Not tested: <what>\n") is None
     assert answer("Not tested: n/a\n") is None
     # Inside an HTML comment it doesn't count, on one line or several.
-    assert answer("<!-- Not tested: the scoreboard75 board -->\n") is None
-    assert answer("<!--\nNot tested: the scoreboard75 board\n-->\n- Not tested:\n") is None
+    assert answer("<!-- Not tested: the MoonHub75 board -->\n") is None
+    assert answer("<!--\nNot tested: the MoonHub75 board\n-->\n- Not tested:\n") is None
     assert answer("<!-- a note -->\nNot tested: the Waveshare board\n") == "the Waveshare board"
     # Bullets, a checkbox, bold, any case.
     assert answer("* Not tested: hardware\n") == "hardware"

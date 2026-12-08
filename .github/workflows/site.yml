@@ -96,7 +96,7 @@ jobs:
           ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           RUN=""
           CHECK=""
-          for v in moonhub75 moonhub75-2panel scoreboard75 waveshare; do
+          for v in moonhub75 moonhub75-2panel waveshare; do
             CHECK="$CHECK $v"
             if echo "$ASSETS" | grep -qx "firmware-$v.zip"; then
               echo "$v firmware from the $TAG release asset firmware-$v.zip"
@@ -134,12 +134,12 @@ jobs:
       - name: The beta channel is live
         run: |
           set -uo pipefail
-          m=site/firmware/scoreboard75-beta/manifest.json
+          m=site/firmware/moonhub75-beta/manifest.json
           if [ ! -f "$m" ]; then echo "No beta channel in this deploy."; exit 0; fi
           want=$(jq -r .version "$m")
           got=""
           for i in $(seq 1 30); do
-            got=$(curl -fsS "https://install.gameday-scoreboard.com/firmware/scoreboard75-beta/manifest.json?run=$GITHUB_RUN_ID-$i" | jq -r .version)
+            got=$(curl -fsS "https://install.gameday-scoreboard.com/firmware/moonhub75-beta/manifest.json?run=$GITHUB_RUN_ID-$i" | jq -r .version)
             if [ "$got" = "$want" ]; then echo "Live: beta $got"; exit 0; fi
             sleep 20
           done

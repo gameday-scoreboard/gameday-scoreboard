@@ -37,6 +37,7 @@
 #include "offseason.h"
 #include "panel_text.h"
 #include "recap.h"
+#include "records.h"
 #include "regulatory.h"
 #include "score_log.h"
 #include "set_request.h"
@@ -541,6 +542,28 @@ static void test_live_scan() {
   CHECK_EQ(live_index(all, "nope"), -1);
   CHECK_EQ(live_index(all, ""), -1);
   CHECK_EQ(scan_keep_shown(all, "b1", true, false), 1);
+
+  // Favorite #1's card while a new Live games scan runs: a game to come, read
+  // in the last six hours. Kickoff 7:15 PM, now 10:16 AM on 2026-12-07 (the
+  // bench run that measured 3.6 s without it).
+  {
+    const uint32_t six_h = 6u * 3600u * 1000u;
+    const int64_t kick = 1796692500, now = 1796660160;
+    CHECK(kept_card_now(true, true, false, kick, now, 20000, six_h));
+    CHECK(!kept_card_now(false, true, false, kick, now, 20000, six_h));  // never read
+    CHECK(!kept_card_now(true, false, false, kick, now, 20000, six_h));  // live or final: a score to read
+    CHECK(!kept_card_now(true, true, false, kick, now, six_h, six_h));   // six hours old
+    CHECK(kept_card_now(true, true, false, kick, now, six_h - 1, six_h));
+    CHECK(!kept_card_now(true, true, false, kick, kick, 20000, six_h));      // kickoff now: may be on
+    CHECK(!kept_card_now(true, true, false, kick, kick + 60, 20000, six_h));  // ESPN still says pre
+    CHECK(kept_card_now(true, true, true, now - 3600, now, 20000, six_h));    // TBD: midnight placeholder
+    CHECK(!kept_card_now(true, true, false, kick, now, 0, 0));                // no age allowed: never
+    // millis() wrapped since the read (read at 4294967000, now 100): the
+    // unsigned difference is still the 396 ms that passed.
+    const uint32_t wrapped = 100u - 4294967000u;
+    CHECK_EQ((int) wrapped, 396);
+    CHECK(kept_card_now(true, true, false, kick, now, wrapped, six_h));
+  }
   // A rescan (Switch every) is not the rest of a scan: it moves on as before.
   CHECK_EQ(scan_keep_shown(all, "b1", false, false), -1);
   // The shown game ended meanwhile and left the list: pick again.
@@ -5009,6 +5032,24 @@ static void test_recap() {
   hd.league = NFL;
   CHECK_EQ(recap_header(hd, espn_day_epoch(sat)), std::string("Today's NFL scores"));
 
+  // recap_stable_sort keeps ties in order: the host's std::stable_sort is
+  // the reference, on lists with many equal keys, from empty to a big day.
+  {
+    uint32_t seed = 12345;
+    for (int n = 0; n <= 150; n += (n < 10 ? 1 : 7)) {
+      std::vector<std::pair<int, int>> a;
+      for (int i = 0; i < n; i++) {
+        seed = seed * 1103515245u + 12345u;
+        a.push_back({(int) ((seed >> 16) % 6), i});  // key 0 to 5, then where it started
+      }
+      auto by_key = [](const std::pair<int, int> &x, const std::pair<int, int> &y) { return x.first < y.first; };
+      std::vector<std::pair<int, int>> want = a;
+      std::stable_sort(want.begin(), want.end(), by_key);
+      recap_stable_sort(a.begin(), a.end(), by_key);
+      CHECK(a == want);
+    }
+  }
+
   // Merge: newest day first, ranked games first, a rescan replaces the day
   std::vector<RecapDay> days;
   RecapDay d1;
@@ -5924,7 +5965,7 @@ static void test_auto_update() {
   CHECK(firmware_from_source(beta_bin, beta));
   CHECK(!firmware_from_source(beta_bin, rel));
   CHECK(!firmware_from_source(rel_bin, beta));
-  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/scoreboard75/gameday-esp32s3.ota.bin", rel));
+  CHECK(!firmware_from_source("https://install.gameday-scoreboard.com/firmware/waveshare/gameday-esp32s3.ota.bin", rel));
   CHECK(firmware_from_source("", rel));  // nothing read yet
   CHECK(firmware_from_source(rel_bin, nullptr));
 
@@ -6417,6 +6458,8 @@ static void test_golf() {
   CHECK(parse_golf(pga, League::PGA, nullptr, 0, b));
   CHECK(b.valid && b.state == GolfState::IN);
   CHECK_EQ(std::string(b.event), std::string("World Wide Technology Championship"));
+  CHECK_EQ(b.event_id, 401850979u);
+  CHECK_EQ(b.course_event, 0u);  // the scoreboard names no course
   CHECK_EQ((int) b.round, 2);
   CHECK_EQ((int) b.field, 120);
   CHECK_EQ(b.rows.size(), (size_t) kGolfTopRows);
@@ -6455,6 +6498,30 @@ static void test_golf() {
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
 
+  // The firmware's path, a stream through espn_parse.cpp, reads the same,
+  // and with the field kept for the moments it holds every golfer.
+  {
+    struct Src : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Src(const std::string &str) : s(str) {}
+      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+      size_t readBytes(char *dst, size_t n) override {
+        size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    } src(pga);
+    GolfBoard sb;
+    CHECK(parse_golf_from(src, League::PGA, favs, 2, sb, true));
+    CHECK_EQ(sb.rows.size(), fb.rows.size());
+    CHECK_EQ(sb.rows.back().id, 4426182u);
+    CHECK_EQ(std::string(sb.rows[0].score), std::string(fb.rows[0].score));
+    CHECK(sb.all.size() > fb.rows.size());
+    CHECK(fb.all.empty());
+  }
+
   // The LPGA in Japan: Nasa Hataoka leads at -12. The document has no
   // hole-by-hole linescores, so no thru: the rows say what ESPN said.
   std::string lpga = slurp("fixtures/scoreboard_lpga_20261106.json");
@@ -6462,6 +6529,7 @@ static void test_golf() {
   CHECK(parse_golf(lpga, League::LPGA, nullptr, 0, lb));
   CHECK(lb.state == GolfState::IN);
   CHECK_EQ(std::string(lb.event), std::string("TOTO Japan Classic"));
+  CHECK_EQ(lb.event_id, 401835175u);
   CHECK_EQ((int) lb.field, 78);
   CHECK_EQ(lb.rows[0].id, 10484u);
   CHECK_EQ(std::string(lb.rows[0].score), std::string("-12"));
@@ -6474,6 +6542,7 @@ static void test_golf() {
   GolfBoard eb;
   CHECK(parse_golf(eur, League::EUR, nullptr, 0, eb));
   CHECK_EQ(std::string(eb.event), std::string("Abu Dhabi Aldar Championship"));
+  CHECK_EQ(eb.event_id, 401822708u);
   CHECK_EQ(eb.rows[0].id, 5553u);
   CHECK_EQ(std::string(eb.rows[0].today), std::string("-7"));
   CHECK_EQ(golf_head(eb), std::string("DPWT R2"));
@@ -6672,8 +6741,23 @@ static void test_golf_weeks() {
   CHECK(!golf_fresh(next, tue));
   GolfBoard kept;
   golf_take(kept, std::move(f), tue - 86400);
+  const uint32_t final_event = kept.event_id;
   golf_take(kept, GolfBoard(next), tue);
   CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.course_event, 0u);  // no course read for the next event: nothing carried
+  // The next event's course, read with it (Albany GC, from its recorded
+  // leaderboard), rides on the kept final, so the next read carries it over
+  // instead of reading the leaderboard again.
+  GolfBoard next_course(next);
+  next_course.course_event = next.event_id;
+  next_course.course_id = 10697;
+  next_course.courses = 1;
+  golf_take(kept, std::move(next_course), tue);
+  CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
+  CHECK_EQ(kept.event_id, final_event);
+  CHECK(next.event_id != 0 && kept.course_event == next.event_id);
+  CHECK_EQ(kept.course_id, 10697u);
+  CHECK_EQ((int) kept.courses, 1);
   CHECK(golf_fresh(kept, tue));
   CHECK_EQ(kept.next_epoch, next.start_epoch);
   CHECK_EQ(golf_read_ms(kept), kGolfIdleReadMs);
@@ -8524,8 +8608,8 @@ static void test_kickoff_weather() {
 static void test_regulatory() {
   CHECK(reg_wrap("Contains FCC~ID:", 13) == (std::vector<std::string>{"Contains", "FCC ID:"}));
   CHECK(reg_wrap("Contains FCC~ID:", 21) == (std::vector<std::string>{"Contains FCC ID:"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM1"}));
-  CHECK(reg_wrap("2AC7Z-ESPS3WROOM1", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM1"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 13) == (std::vector<std::string>{"2AC7Z-", "ESPS3WROOM2"}));
+  CHECK(reg_wrap("2AC7Z-ESPS3WROOM2", 21) == (std::vector<std::string>{"2AC7Z-ESPS3WROOM2"}));
   CHECK(reg_wrap("abcdefghij", 4) == (std::vector<std::string>{"abcd", "efgh", "ij"}));
   CHECK(reg_wrap("  a  b ", 4) == (std::vector<std::string>{"a b"}));
   CHECK(reg_wrap("text", 0).empty());
@@ -8567,9 +8651,9 @@ static void test_regulatory() {
     CHECK(pages[0].find("FCC ID:") != std::string::npos);
   }
   const auto small = reg_pages(13, 7);
-  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM1"));
+  CHECK_EQ(small[0], std::string("Game Day\nScoreboard\nModel GDS-1\nContains\nFCC ID:\n2AC7Z-\nESPS3WROOM2"));
   const auto wide = reg_pages(21, 4);
-  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM1"));
+  CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
 static void test_message() {
@@ -11565,6 +11649,87 @@ void test_tourney() {
   CHECK_EQ(recap_later_ticker(p, "Today 3:00 PM"), std::string("Later today's college games | Today 3:00 PM | ESPN"));
 }
 
+// Team records during games (records.h): the records under the logos show
+// before the start, after the final and at a break, and step aside while
+// the clock runs, unless the owner picked Always or Never. Each read is a
+// recorded ESPN document; the break or play in it is ESPN's own status.
+static void test_records_on_board() {
+  const RecordsLive kBreaks = RecordsLive::BREAKS, kAlways = RecordsLive::ALWAYS, kNever = RecordsLive::NEVER;
+  auto check = [&](const GameSnapshot &g, bool at_breaks, const char *what) {
+    CHECK(g.valid);
+    if (records_on_board(g, kBreaks) != at_breaks)
+      fprintf(stderr, "  records at breaks: %s (%s)\n", what, g.short_detail.c_str());
+    CHECK(records_on_board(g, kBreaks) == at_breaks);
+    // Always is the screen from before the setting; Never hides them for
+    // the whole live game, breaks included.
+    CHECK(records_on_board(g, kAlways));
+    CHECK(records_on_board(g, kNever) == (g.state != GameState::IN));
+  };
+
+  // College football, one Saturday's scoreboard: play, the end of a
+  // quarter, halftime, a final and a game still to start.
+  std::string cfb = slurp("fixtures/scoreboard_ncaa_live.json");
+  GameSnapshot f;
+  CHECK(parse_scoreboard_str(cfb, "401856667", 251, f));
+  CHECK_EQ(f.short_detail, std::string("6:00 - 4th"));
+  check(f, false, "football in play");
+  CHECK(parse_scoreboard_str(cfb, "401856777", 2132, f));
+  CHECK_EQ(f.short_detail, std::string("End of 3rd"));
+  check(f, true, "football, end of the 3rd");
+  CHECK(parse_scoreboard_str(cfb, "401862694", 2429, f));
+  CHECK_EQ(f.short_detail, std::string("Halftime"));
+  check(f, true, "football halftime");
+  CHECK(parse_scoreboard_str(cfb, "401858432", 194, f));
+  CHECK(f.state == GameState::POST);
+  check(f, true, "football final");
+  CHECK(parse_scoreboard_str(cfb, "401856668", 245, f));
+  CHECK(f.state == GameState::PRE);
+  check(f, true, "football before kickoff");
+
+  // Hockey, the sport the crowding was seen in (a three-part W-L-OTL):
+  // play, ESPN's "End of 1st", and the late intermission when ESPN has
+  // already moved on to the next period at 20:00.
+  GameSnapshot h = nhl_event("fixtures/event_nhl_live.json", kJets);
+  CHECK(!h.team_record.empty());
+  check(h, false, "hockey in play");
+  check(nhl_event("fixtures/event_nhl_end.json", kPenguins), true, "hockey intermission");
+  check(nhl_event("fixtures/event_nhl_late_intermission.json", 21), true, "hockey late intermission");
+  check(nhl_event("fixtures/event_nhl_faceoff.json", kAvalanche), false, "hockey after the faceoff");
+  check(nhl_event("fixtures/event_nhl_final.json", kCapitals), true, "hockey final");
+
+  // Basketball: play, the end of a quarter, halftime.
+  check(hoops_event("fixtures/event_nba_live.json", kPacers), false, "NBA in play");
+  check(hoops_event("fixtures/event_nba_end.json", kThunder), true, "NBA end of a quarter");
+  check(hoops_event("fixtures/event_wnba_half.json", kLiberty), true, "WNBA halftime");
+
+  // Baseball: a half inning under way, and the end of one. The middle of
+  // an inning is a break too ("Mid 5th"), made from the top's read.
+  GameSnapshot b = mlb_event("fixtures/event_mlb_top.json", kBraves);
+  check(b, false, "baseball, top of an inning");
+  check(mlb_event("fixtures/event_mlb_end.json", kBraves), true, "baseball, end of an inning");
+  b.mlb.half = Half::MID;
+  check(b, true, "baseball, middle of an inning");
+
+  // Soccer: halftime, and the second half under way.
+  check(soccer_event("fixtures/event_soccer_halftime.json", kVasco), true, "soccer halftime");
+  check(soccer_event("fixtures/event_soccer_second_half.json", kMirassol), false, "soccer second half");
+
+  // No game: nothing hides them (the page shows no game layout anyway).
+  GameSnapshot none;
+  CHECK(!none.valid);
+  CHECK(records_on_board(none, kNever));
+
+  // The set key's words, and a stored value from newer firmware.
+  CHECK_EQ(std::string(records_live_word(kBreaks)), std::string("breaks"));
+  CHECK_EQ(std::string(records_live_word(kAlways)), std::string("always"));
+  CHECK_EQ(std::string(records_live_word(kNever)), std::string("never"));
+  CHECK_EQ(records_live_parse("always"), 1);
+  CHECK_EQ(records_live_parse("Always"), -1);
+  CHECK(records_live_from_stored(0) == kBreaks);
+  CHECK(records_live_from_stored(2) == kNever);
+  CHECK(records_live_from_stored(3) == kBreaks);
+}
+
 int main() {
   test_settings_change();
   test_urls();
@@ -11633,6 +11798,7 @@ int main() {
   test_nhl_team();
   test_nhl_live();
   test_nhl_late_intermission();
+  test_records_on_board();
   test_nhl_pre_post();
   test_nhl_row();
   test_pregame_extras();

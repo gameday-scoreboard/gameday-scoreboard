@@ -3,6 +3,7 @@
 #include "espn_parse.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "golf_course.h"
 #include "racing.h"
 #include "weather.h"
 
@@ -35,6 +36,11 @@ static std::string site_base(League league) {
 }
 
 std::string golf_url(League league) { return site_base(league) + "/scoreboard"; }
+
+std::string golf_leaderboard_url(League league, uint32_t event_id) {
+  return std::string(site_root.load(std::memory_order_relaxed)) + "golf/leaderboard?league=" + league_path(league) +
+         "&event=" + std::to_string(event_id);
+}
 
 const char *league_path(League league) {
   const LeagueInfo *l = league_info(league);
@@ -285,6 +291,20 @@ bool parse_summary_str(const std::string &json, Sport sport, uint32_t our_team_i
 int parse_news_str(const std::string &json, std::string &list) { return parse_news(json, list); }
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out) {
   return parse_season(in, our_team_id, out);
+}
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field) {
+  return parse_golf(in, league, fav_ids, fav_count, out, keep_field);
+}
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses) {
+  golf::GolfTournament t;
+  host_id = 0;
+  courses = 0;
+  if (!golf::parse_golf_tournament_from(t, in))
+    return false;
+  host_id = golf::host_course_id(t);
+  courses = t.n_courses;
+  return true;
 }
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {

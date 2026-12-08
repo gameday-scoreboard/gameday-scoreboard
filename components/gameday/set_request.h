@@ -23,7 +23,9 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "golf_settings.h"
 #include "racing_settings.h"
+#include "records.h"
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
@@ -46,17 +48,19 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
-                                    "field",   "winbar",  "spark",   "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver", "celebnow"};
+                                    "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
+                                    "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
+                                    "golfmoments"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
 // tourney, a tournament row that is only there while its tournament is on,
-// and celebnow, a celebration played now (celeb_now.h).
+// celebnow, a celebration played now (celeb_now.h), and walk, the setup
+// screen while a phone's setup walkthrough is open (walk.h).
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
-         strcmp(k, "celebnow") == 0;
+         strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -570,6 +574,7 @@ enum class SetKind : uint8_t {
   FIELD,        // on, football's field strip on the board (game_viz.h)
   WINBAR,       // on, the win chance line on the board's situation row (row_text.h)
   SPARK,        // accepted and ignored: the score margin chart is gone, apps from before still send it
+  RECORDS,      // value, Team records during games: a RecordsLive (records.h)
   CELEBRATE,    // value, celebrate.h CelebLevel: 0 off, 1 subtle, 2 full
   BIGPLAYS,     // on, the big plays' own shows on Full (celeb_<sport>.h)
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
@@ -579,6 +584,9 @@ enum class SetKind : uint8_t {
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
+  GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
+  WALK,         // on, a phone's setup walkthrough opened (1) or ended (0): the setup screen (walk.h)
+  GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
 };
 
 struct TeamRef {
@@ -723,6 +731,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return true;
     return parse_team_ref(v, op.team.league, op.team.id) && known_team(op.team.league, op.team.id);
   }
+  if (k == "walk") {
+    // 1 when a phone's setup walkthrough opens, 0 when it ends. Only those
+    // two, so a typo can't leave the setup screen up.
+    op.kind = SetKind::WALK;
+    op.on = v == "1";
+    return v == "1" || v == "0";
+  }
   if (k == "msg") {
     op.kind = SetKind::MSG;
     op.text = message_clean(v, kMsgTextMax, true);
@@ -792,8 +807,16 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.mask = f1_scenes_from(v.c_str());
     return op.mask != 0;
   }
+  if (k == "golfmoments")
+    return on(SetKind::GOLF_MOMENTS);
   if (k == "f1moments")
     return on(SetKind::F1_MOMENTS);
+  if (k == "golfscenes") {
+    // "golfer,board": the scene words in any order, at least one
+    op.kind = SetKind::GOLF_SCENES;
+    op.mask = golf_scenes_from(v.c_str());
+    return op.mask != 0;
+  }
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;
@@ -850,6 +873,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.value = clamp_wake_lead(op.value);
     return true;
+  }
+  if (k == "records") {
+    // "breaks", "always" or "never"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::RECORDS;
+    op.value = records_live_parse(v);
+    return op.value >= 0;
   }
   if (k == "after") {
     // "off", "clock" or "scoreboard"; a choice this firmware doesn't have is refused.

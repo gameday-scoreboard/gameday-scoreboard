@@ -39,7 +39,8 @@ globals:
 
 script:
   # The pairing window: listening turns itself off when no remote is heard.
-  # Turning it on again starts the window over.
+  # It runs from on_turn_on, so a turn on while already listening doesn't
+  # start it over.
   - id: wizmote_listen_window
     mode: restart
     then:

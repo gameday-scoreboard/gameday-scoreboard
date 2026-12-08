@@ -128,9 +128,11 @@
   "leaders": true,
   "field": true,
   "winbar": true,
+  "records": "breaks",
   "spark": true,
   "opp": true,
   "celebrate": 2,
+  "walk": false,
   "bigplays": true,
   "best": false,
   "bootaddr": true,
@@ -215,6 +217,12 @@
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
   "f1driver": "NOR",
+  "golfscenes": "board,golfer,course,holecam",
+  "golfmoments": true,
+  "golfpage": {
+    "on": false,
+    "scene": ""
+  },
   "f1": {
     "on": true,
     "gp": "QATAR GRAND PRIX",

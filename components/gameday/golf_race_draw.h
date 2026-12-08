@@ -144,7 +144,7 @@ inline void draw_race_rect(RaceCanvas &c, int x0, int y0, int x1, int y1, uint32
 
 constexpr int kClimbGolfers = 5;
 // The leader in gold, then four colours that read apart on the LEDs.
-constexpr uint32_t kClimbColours[kClimbGolfers] = {0xFFB000, 0x78C8FF, 0xFF9696, 0xAAFFAA, 0xDCAAFF};
+inline constexpr uint32_t kClimbColours[kClimbGolfers] = {0xFFB000, 0x78C8FF, 0xFF9696, 0xAAFFAA, 0xDCAAFF};
 constexpr uint32_t kClimbGuide = 0x282828;
 
 // A golfer's places after rounds 1, 2 and 3 (0 when unknown, drawn at 60th).
@@ -156,8 +156,10 @@ struct ClimbRow {
 // i + 1 now, at most five. Each line grows across the three gaps between
 // the columns over 1.4 s, one golfer 0.9 s after the other, with a dot at
 // each round and a marker at "now" once the line is done. Lines are at 80%
-// of the golfer's colour so the dots stand out.
-inline void draw_climb(RaceCanvas &c, const ClimbRow *rows, size_t count, float s) {
+// of the golfer's colour so the dots stand out. colours[i], when given, is
+// row i's colour (a followed golfer's own); otherwise kClimbColours.
+inline void draw_climb(RaceCanvas &c, const ClimbRow *rows, size_t count, float s,
+                       const uint32_t *colours = nullptr) {
   std::array<int16_t, 4> cols = climb_cols(c.w);
   for (int x : cols)
     for (int y = kLaneTop; y < c.h; y += 2) c.put(x, y, kClimbGuide);
@@ -166,7 +168,7 @@ inline void draw_climb(RaceCanvas &c, const ClimbRow *rows, size_t count, float 
     float ys[4];
     for (int r = 0; r < 3; r++) ys[r] = climb_y(rows[i].after[r]);
     ys[3] = climb_y(static_cast<int>(i) + 1);
-    uint32_t col = kClimbColours[i];
+    uint32_t col = colours != nullptr ? colours[i] : kClimbColours[i];
     uint32_t line = (((col >> 16 & 0xFF) * 4 / 5) << 16) | (((col >> 8 & 0xFF) * 4 / 5) << 8) | ((col & 0xFF) * 4 / 5);
     float k = clamp01((s - 0.4f - i * 0.9f) / 1.4f);
     float seg = k * 3.0f;
@@ -197,7 +199,7 @@ constexpr uint32_t kMoverSame = 0x5A5A5A;  // (90, 90, 90)
 constexpr uint32_t kLeaderBar = 0x322200;  // (50, 34, 0)
 // The light sweeping the leader's bar: (110, 80, 10) at 100%, 75%, 50% and
 // 25% from its middle out.
-constexpr uint32_t kLeaderSweep[4] = {0x6E500A, 0x523C07, 0x372805, 0x1B1402};
+inline constexpr uint32_t kLeaderSweep[4] = {0x6E500A, 0x523C07, 0x372805, 0x1B1402};
 
 // The arrow at (x, y) for a row whose top is y: a 5 px wide triangle,
 // green pointing up (bobbing a pixel with the sine of 6 s), red pointing

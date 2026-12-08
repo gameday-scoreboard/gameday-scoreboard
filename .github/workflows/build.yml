@@ -254,14 +254,14 @@ jobs:
     # site, and the updater on a panel only ever looks in its own folder.
     # moonhub75-2panel is the same firmware booting two panels wide, for the
     # DIY installer only; it updates from moonhub75's folder. A pull request
-    # into dev builds the three boards (it is a full compile for one default),
-    # and every push, promotion and tag builds all four.
+    # into dev builds the two boards (it is a full compile for one default),
+    # and every push, promotion and tag builds all three.
     name: Build ${{ matrix.variant }}
     needs: [notes, branch-rules, changes]
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        variant: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'dev' && '["moonhub75","scoreboard75","waveshare"]' || '["moonhub75","moonhub75-2panel","scoreboard75","waveshare"]') }}
+        variant: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'dev' && '["moonhub75","waveshare"]' || '["moonhub75","moonhub75-2panel","waveshare"]') }}
     steps:
       - uses: actions/checkout@v7
         if: needs.changes.outputs.firmware == 'true'
@@ -274,7 +274,6 @@ jobs:
           case "$VARIANT" in
             moonhub75) f=firmware/gameday.yaml ;;
             moonhub75-2panel) f=firmware/gameday-2panel.yaml ;;
-            scoreboard75) f=firmware/gameday-scoreboard75.yaml ;;
             waveshare) f=firmware/gameday-waveshare.yaml ;;
             *) echo "::error::No YAML for $VARIANT"; exit 1 ;;
           esac
@@ -339,6 +338,15 @@ jobs:
           mkdir -p out
           cp -r "${{ steps.esphome.outputs.name }}" out/${{ matrix.variant }}
           ls -R out
+      # A build whose rodata ends a few bytes short of a 64 KiB page faults in
+      # ESP-IDF's startup, before any of our code runs, and an updated panel
+      # rolls back. Which build lands there is down to layout alone, so this
+      # reads the ELF and fails one that would (scripts/psram_gap_check.py).
+      - name: The build's PSRAM layout boots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/psram_gap_check.py "out/$VARIANT/gameday-esp32s3.elf"
       # An ESPHome pin bump can put ESPHome's own page at / with a green build.
       # This reads the page out of the image and fails when it isn't ours.
       - name: The panel's address opens our device page
@@ -564,8 +572,6 @@ jobs:
             yaml: firmware/gameday-waveshare-demo.yaml
           - variant: moonhub75
             yaml: firmware/gameday-demo.yaml
-          - variant: scoreboard75
-            yaml: firmware/gameday-scoreboard75-demo.yaml
     steps:
       - uses: actions/checkout@v7
       - name: Build firmware
@@ -604,10 +610,6 @@ jobs:
           path: stage/release
       - uses: actions/download-artifact@v8
         with:
-          name: firmware-scoreboard75
-          path: stage/release
-      - uses: actions/download-artifact@v8
-        with:
           name: firmware-waveshare
           path: stage/release
       - name: Check the files and store them on the beta-firmware prerelease
@@ -617,18 +619,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p stage/firmware
-          for v in moonhub75 scoreboard75 waveshare; do
+          for v in moonhub75 waveshare; do
             mv "stage/release/$v" "stage/firmware/$v-beta"
           done
           ls -R stage
           bash scripts/check_site_firmware.sh --follow-beta stage "$BETA"
           mkdir -p release
-          for v in moonhub75 scoreboard75 waveshare; do
+          for v in moonhub75 waveshare; do
             (cd stage/firmware && zip -r "../../release/firmware-$v-beta.zip" "$v-beta")
           done
           notes="Beta firmware, not for customers. $BETA from $GITHUB_SHA. Panels with Follow beta on read it from install.gameday-scoreboard.com/firmware/<variant>-beta/; this prerelease only stores the files between site deploys."
           if gh release view beta-firmware >/dev/null 2>&1; then
             gh release upload beta-firmware release/*.zip --clobber
+            # A file this run didn't make is a board no longer built. Left on,
+            # it is an older beta than the rest, and add_beta_channel.sh then
+            # leaves the other boards' beta out of the site.
+            for a in $(gh release view beta-firmware --json assets --jq '.assets[].name'); do
+              [ -f "release/$a" ] || gh release delete-asset beta-firmware "$a" -y
+            done
             gh release edit beta-firmware --prerelease --title "Beta $BETA" --notes "$notes"
           else
             gh release create beta-firmware release/*.zip --prerelease --target "$GITHUB_SHA" --title "Beta $BETA" --notes "$notes"
@@ -686,8 +694,12 @@ jobs:
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
+          python3 scripts/osm_golf_course.py --selftest
+      - name: Golf hole shapes header matches its data
+        run: python3 scripts/build_golf_holes.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
@@ -840,8 +852,7 @@ jobs:
           mkdir -p release
           # Waveshare's and MoonHub75's factory images on their own, for flashing
           # by hand (the board we ship, and the one DIY builders use), plus the
-          # variant zips below. scoreboard75 is the early test boards: its image
-          # stays in its zip. scripts/factory_flash.py reads the image out of a zip.
+          # variant zips below. scripts/factory_flash.py reads the image out of a zip.
           ASSETS=""
           for v in waveshare moonhub75; do
             f=$(ls artifacts/$v/*.factory.bin | head -1)
@@ -853,7 +864,7 @@ jobs:
           # resolve the same wherever the folder lands) so site.yml can
           # rebuild site/firmware/<variant>/ from a release asset instead of
           # a Build artifact, which expires after 90 days.
-          for v in moonhub75 moonhub75-2panel scoreboard75 waveshare; do
+          for v in moonhub75 moonhub75-2panel waveshare; do
             (cd artifacts && zip -r "../release/firmware-$v.zip" "$v")
             ASSETS="$ASSETS release/firmware-$v.zip"
           done

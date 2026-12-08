@@ -38,8 +38,10 @@ While the panel joins, it shows **JOINING** and the name of the network the app 
 :::note[Coming in the next app update]
 The Android app has setup too. After a first setup, once the panel answers, it opens over the app. Once the panel runs firmware with setup on its device page, it offers the same two ways through, with the same screens and words:
 
-- **Quick start**: **Where's home?**, **What's this panel for?** and **You're all set**.
-- **Make it yours**: **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+- **Quick start**: **Where is this scoreboard?**, **Where's home?**, **What's this panel for?** and **You're all set**.
+- **Make it yours**: **Where is this scoreboard?**, **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
+
+**Where is this scoreboard?** names the panel. Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's its name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the Board and in your panel list instead of the panel's own name with its six letters and numbers, the same on every phone and on the device page. It's the panel's **Nickname**: up to 32 characters, fewer with accents. Running setup again shows the name the panel already has, and **Skip** keeps it. **Want to make it yours?** on **You're all set** doesn't ask for the name again.
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays a score celebration on the panel (none when **Celebrations** is off or a game is on the panel), says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
@@ -124,6 +126,17 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again.
 
+### What the panel shows during setup
+
+While setup is open, the panel answers each choice on its own screen, so you can see what you picked from across the room:
+
+- At first it says **SETTING UP** (**SETUP** on a single 64x64 panel) in gold, and **Your choices show up here**.
+- Each team you add, one at a time or with **Add all**, joins a row of logos under **YOUR TEAMS** (**TEAMS** on 64x64). The newest has a gold line under it and its name in green below, like **FC Dallas added** (**+FC Dallas** on 64x64). A team you take off leaves the row. The logos get smaller as the row grows; on a 64x64 panel with a long list, the oldest teams drop off the screen to make room.
+- Moving the **Brightness** slider shows **BRIGHTNESS** (**BRIGHT** on 64x64), the level as a number like **40%** and a white bar that follows your finger. 3 seconds after you stop, the panel goes back to what it showed before.
+- **What's this panel for?** and **Between games** step the setup screen aside, so the panel shows what it will really look like.
+
+**You're all set**, **Done**, **Skip setup** or closing setup gives the panel back. If the page is closed some other way, like a phone going to sleep, the panel goes back on its own 2 minutes after the last choice. Brightness or teams changed anywhere else, on the page's tabs, in the app or in Home Assistant, never bring up the setup screen.
+
 ### Name the panel
 
 Both ways start with **Where is this scoreboard?** Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's the panel's name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the device page and in the Game Day app, the same on every phone, instead of the panel's own name with its six letters and numbers. It's the panel's **Nickname**, which you can change later on the Device tab.
@@ -167,6 +180,8 @@ When the panel loses its Wi-Fi for more than about 10 seconds, it covers the sco
 
 1. Open the Game Day app. About 30 seconds into the outage the panel turns Bluetooth back on, so the app can find it.
 2. Give it the new network or password, the same way as the first time.
+
+Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the button on the panel past 10 seconds and let go when the screen says **Release to reset Wi-Fi**. The panel goes back to **SETUP**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 

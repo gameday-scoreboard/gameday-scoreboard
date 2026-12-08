@@ -69,16 +69,16 @@ Check that other devices on the same network can get online, then restart the ro
 
 ## Half the board is blank, or the picture shows twice
 
-Open the device page and find **Matrix** on the Device tab. Click the picture that matches your panel:
+Open the device page, go to the Device tab and open **Panel size**. Click the picture that matches your panel:
 
 | Your panel | Pick |
 | --- | --- |
-| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **One 128x64 panel** |
-| A single 64x64 panel | **One 64x64 panel** |
+| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
+| A single 64x64 panel | **64x64** |
 
 The panel restarts with the new layout.
 
-**Why:** the panel's layout setting doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **One 64x64 panel**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
+**Why:** the panel's **Panel size** doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **64x64**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
 
 ## Lines on the panel, or the wrong colors
 
@@ -125,6 +125,12 @@ Use **Factory reset** in the red box at the bottom of the device page's Device t
 A [USB install](/get-started/install-firmware/) erases everything too.
 
 No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Release to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Release to cancel**, and let go.
+
+## The screen is dark
+
+Press the button on the panel once. A quick press turns the screen on and off, so a dark panel may only be turned off.
+
+Still dark? Check it's on the power supply that came with it, not a phone charger or a USB port. Dark only at night? That's the night schedule: see [The panel goes dark or dim at night](#the-panel-goes-dark-or-dim-at-night). If none of that helps, see the next section.
 
 ## The panel won't start
 
