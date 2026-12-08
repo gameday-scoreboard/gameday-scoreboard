@@ -104,6 +104,8 @@ A golfer from a country the panel has no flag for gets a grey box. Places moved 
 
 A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway. Its course map shows the 18 holes side by side, never the whole course at once: on a course the panel has a map of, each is that hole's real shape.
 
+The real courses and holes are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
+
 **Your golfer** and the **Hole cam** are for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
 
 ### Moments
