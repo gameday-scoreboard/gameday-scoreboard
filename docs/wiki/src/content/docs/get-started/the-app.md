@@ -284,6 +284,10 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
+:::note[Coming in the next app update]
+On Android, **Settings > Help** starts with **Report a problem**: the same form as the device page's, for the panel you're looking at. Type your email and what happened, and tap **Send**. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the screen sends nothing. See [Report a problem from the device page](/help/support/#report-a-problem-from-the-device-page).
+:::
+
 ## Your panels
 
 The panel list is **Settings > Panels**, and it's what the Board shows until you have a panel. It shows each panel's nickname, with a dot for online and **Offline** next to a panel the app can't reach.
