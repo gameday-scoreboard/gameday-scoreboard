@@ -5,6 +5,7 @@
 // open (/gameday/set walk=1) the panel answers each choice here, over
 // whatever is on. A heading in gold with a rule under it, and below it:
 // - before any answer, a line saying the choices show here;
+// - Where is this scoreboard?: "This panel is" and the name under it;
 // - each team added or taken off, the favorites as a row of logos, the
 //   newest underlined, with its name under the row;
 // - the brightness slider moving, the level as a number and a white bar,
@@ -149,7 +150,8 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   const bool bright = view == WalkView::BRIGHT;
   // The heading and its rule: the answers to a choice. The sample and You're
   // all set fill the screen themselves.
-  const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright || view == WalkView::DARK;
+  const bool headed = view == WalkView::START || view == WalkView::TEAMS || bright || view == WalkView::DARK ||
+                      view == WalkView::NAME;
   lv_obj_set_size(w.box, W, 64);
   lv_obj_set_style_bg_color(w.box, lv_color_hex(0x000000), 0);
   lv_obj_set_pos(w.head, 0, 0);
@@ -177,6 +179,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   lv_label_set_text_static(w.body, "");
   lv_label_set_text_static(w.words, "");
   lv_obj_set_width(w.words, W);
+  lv_obj_set_style_text_line_space(w.words, view == WalkView::NAME ? 1 : 2, 0);
   lv_label_set_text_static(w.when, "");
   lv_obj_set_style_text_align(w.when, LV_TEXT_ALIGN_LEFT, 0);
   char text[48];
@@ -210,6 +213,19 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_pos(w.bar, 0, 0);
     lv_obj_set_size(w.bar, pct == 0 ? 1 : bw * pct / 100, 6);
     lv_label_set_text_static(w.line, wide ? "slide on your phone" : "slide");
+  } else if (view == WalkView::NAME) {
+    // Where is this scoreboard?: "This panel is" in grey, the name under it
+    // in the biggest letters that fit (walk.h walk_name).
+    char name[48];
+    const ::espn::WalkName nm = ::espn::walk_name(this->nick_.c_str(), W, name, sizeof(name));
+    if (nm.lead) {
+      lv_label_set_text_static(w.body, wide ? "This panel is" : "This is");
+      lv_obj_set_y(w.body, nm.lead_y);
+    }
+    lv_obj_set_style_text_font(w.words, nm.fit.px >= 16 ? mid : nm.fit.px >= 12 ? f12 : small, 0);
+    lv_obj_set_style_text_color(w.words, lv_color_hex(0xFFFFFF), 0);
+    lv_label_set_text(w.words, name);
+    lv_obj_set_y(w.words, nm.name_y);
   } else if (view == WalkView::SAMPLE) {
     // What a score of the first team plays, where the board puts its words.
     const ::espn::CelebPlan &p = w.plan;

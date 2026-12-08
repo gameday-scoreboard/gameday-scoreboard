@@ -10657,11 +10657,15 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request (0, 1 or 2), -1 for none
-  bool favs = false, aside = false, celeb = false, dark = false;
+  bool favs = false, aside = false, celeb = false, dark = false, name = false;
   for (const auto &op : ops) {
     switch (op.kind) {
       case ::espn::SetKind::WALK:
         want = op.value;
+        break;
+      // Where is this scoreboard?: the panel says its new name.
+      case ::espn::SetKind::NICK:
+        name = true;
         break;
       // Big moments: each tap plays a sample of what a score looks like.
       case ::espn::SetKind::CELEBRATE:
@@ -10701,6 +10705,9 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     if (favs) {
       this->walk_row_build_(&before);
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
+    } else if (name && !this->nick_.empty()) {
+      // Until the next choice it answers, as every step's answer stays.
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::NAME, now);
     } else if (dark && this->wake_.on && this->wake_.after == (uint8_t) ::espn::After::OFF) {
       // Nothing, dark until a game (or Game days only): the panel stays lit
       // until You're all set, so the setup screen says what it will do.
