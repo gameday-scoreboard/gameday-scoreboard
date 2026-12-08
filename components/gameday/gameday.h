@@ -308,10 +308,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // walkthrough is open. Main loop only.
   bool walk_open() const { return this->walk_.walk.open; }
   // Draws it on LVGL's top layer, from the "walk" action and, while its row
-  // of logos shows, "logo_ready" (logo true; gameday-common.yaml). The fonts,
-  // the blank logo and whether the QC screen is up come from the YAML.
-  void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *mid, const lv_font_t *big,
-                 image::Image *blank, bool qc);
+  // of logos shows, "logo_ready" (logo true; gameday-common.yaml). The Spleen
+  // fonts (8, 12, 16 and 32 px), the blank logo and whether the QC screen is
+  // up come from the YAML.
+  void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
+                 const lv_font_t *big, image::Image *blank, bool qc);
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) { this->base_ = base; }
   void set_panel_layout(panel_layout::PanelLayout *p) { this->panels_ = p; }
@@ -900,9 +901,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int newest{-1};
     uint8_t level{0};       // the light as it last saw it, to tell a brightness move
     uint32_t touch_ms{0};   // the row's logos last kept fresh in the cache
-    // The LVGL objects, made at the first draw on the top layer.
+    // The Celebrations sample: the show as a real score of the first team
+    // plays it (celeb_now_plan), kind NONE for Nothing's "No celebrations".
+    // started: the view_ms it began for, so a redraw doesn't start it over.
+    ::espn::CelebPlan plan;
+    uint32_t started{0};
+    // The LVGL objects, made at the first draw on the top layer. The canvas
+    // and its buffer (128 x 64 RGB565 in PSRAM) are under everything else.
     lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
     lv_obj_t *bar_bg{nullptr}, *bar{nullptr}, *mark{nullptr}, *line{nullptr};
+    lv_obj_t *canvas{nullptr}, *words{nullptr};
+    uint16_t *px{nullptr};
     std::array<lv_obj_t *, FAV_MAX> imgs{};
   };
   WalkScreen &walk_{psram_object<WalkScreen>()};
@@ -915,6 +924,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The row from the favorites; with before, the team the change added or took off.
   void walk_row_build_(const FavRefs *before);
   void walk_loop_();
+  // A Celebrations tap's sample into walk_.plan, and how long it lasts.
+  uint32_t walk_sample_();
+  // A favorite's color as the panel last read it (its game, else its
+  // schedule), 0 when it hasn't read one: what a score of theirs plays in.
+  uint32_t fav_color_(uint8_t league, uint32_t id) const;
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];

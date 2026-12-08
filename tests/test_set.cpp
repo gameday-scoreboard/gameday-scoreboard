@@ -1795,6 +1795,22 @@ void test_walk() {
   SCHECK(!walk_tick(w, 7000 + kWalkGiveUpMs - 1), "any setup post keeps it open");
   walk_close(w);
   SCHECK(!w.open && !walk_tick(w, 0xFFFFFFFFu), "walk=0 takes it down");
+
+  // Each Celebrations tap: a sample for its length, then back.
+  walk_open(w, 0);
+  walk_show(w, WalkView::TEAMS, 100);
+  walk_show(w, WalkView::SAMPLE, 1000, kWalkSampleMs);
+  SCHECK(w.view == WalkView::SAMPLE && !walk_tick(w, 1000 + kWalkSampleMs - 1), "the sample plays");
+  walk_show(w, WalkView::SAMPLE, 2000, kWalkNoCelebMs);  // a second tap starts it over
+  SCHECK(!walk_tick(w, 2000 + kWalkNoCelebMs - 1) && w.view == WalkView::SAMPLE, "a second tap starts over");
+  SCHECK(walk_tick(w, 2000 + kWalkNoCelebMs) && w.view == WalkView::TEAMS, "and goes back to what was under it");
+  // A brightness move during a sample goes back to what was under both.
+  walk_show(w, WalkView::SAMPLE, 3000, kWalkSampleMs);
+  walk_show(w, WalkView::BRIGHT, 3500);
+  SCHECK(w.under == WalkView::TEAMS && walk_tick(w, 3500 + kWalkBrightMs) && w.view == WalkView::TEAMS,
+         "brightness over a sample goes back under both");
+  SCHECK(kWalkSampleMs <= 4000, "a sample is at most 4 s");
+  walk_close(w);
   walk_open(w, 0xFFFFF000u);
   SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
 

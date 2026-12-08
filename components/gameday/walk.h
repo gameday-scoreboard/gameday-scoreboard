@@ -4,8 +4,9 @@
 // walk=1 when it opens, walk=0 when it ends), the panel answers each choice
 // on a screen of its own (walk_screen.cpp). Each team added joins a
 // row of logos; the brightness slider shows the level as a number and a bar
-// and goes back 3 s after the last move. A phone put down leaves nothing
-// stuck: the screen gives up 2 minutes after the last setup post.
+// and goes back 3 s after the last move; each Celebrations tap plays a
+// sample. A phone put down leaves nothing stuck: the screen gives up 2
+// minutes after the last setup post.
 //
 // Only the walk key opens it. A brightness or team change from Home
 // Assistant, the app's settings or the device page's tabs with no
@@ -20,19 +21,26 @@ namespace espn {
 
 constexpr uint32_t kWalkGiveUpMs = 120000;  // after the last setup post
 constexpr uint32_t kWalkBrightMs = 3000;    // the brightness screen, after the last move
+constexpr uint32_t kWalkSampleMs = 4000;    // a Celebrations tap's sample, at most
+constexpr uint32_t kWalkNoCelebMs = 2000;   // Nothing: "No celebrations"
 
 // What the setup screen shows. ASIDE: nothing, the real screen under it.
 // What's this panel for goes straight to the real screen, so a pick of what
 // the panel runs steps the setup screen aside until the next choice it answers.
-enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE };
+// BRIGHT and SAMPLE last a while and go back to what was under them.
+enum class WalkView : uint8_t { START, TEAMS, BRIGHT, ASIDE, SAMPLE };
 
 struct Walk {
   bool open{false};
   WalkView view{WalkView::START};
-  WalkView under{WalkView::START};  // what the brightness screen goes back to
+  WalkView under{WalkView::START};  // what BRIGHT or SAMPLE goes back to
   uint32_t last_ms{0};              // the last setup post
-  uint32_t bright_ms{0};            // the last brightness move
+  uint32_t view_ms{0};              // the view up now went up (BRIGHT: the last move)
+  uint32_t len_ms{0};               // how long it lasts
 };
+
+// The views that last a while and then give the screen back.
+inline bool walk_timed(WalkView v) { return v == WalkView::BRIGHT || v == WalkView::SAMPLE; }
 
 // walk=1. Again while open, it only counts as a post: the screen stays on
 // its latest answer as the walkthrough moves from step to step.
@@ -51,21 +59,23 @@ inline void walk_post(Walk &w, uint32_t now) {
     w.last_ms = now;
 }
 
-// A choice the setup screen answers: it shows that answer.
-inline void walk_show(Walk &w, WalkView v, uint32_t now) {
+// A choice the setup screen answers: it shows that answer. len_ms is how
+// long a SAMPLE lasts.
+inline void walk_show(Walk &w, WalkView v, uint32_t now, uint32_t len_ms = 0) {
   if (!w.open)
     return;
   w.last_ms = now;
-  if (v == WalkView::BRIGHT) {
-    if (w.view != WalkView::BRIGHT)
+  if (walk_timed(v)) {
+    if (!walk_timed(w.view))
       w.under = w.view;
-    w.bright_ms = now;
+    w.view_ms = now;
+    w.len_ms = v == WalkView::BRIGHT ? kWalkBrightMs : len_ms;
   }
   w.view = v;
 }
 
-// Called every loop. True when what the screen shows changed: the
-// brightness screen went back, or the screen gave up.
+// Called every loop. True when what the screen shows changed: a timed view
+// went back, or the screen gave up.
 inline bool walk_tick(Walk &w, uint32_t now) {
   if (!w.open)
     return false;
@@ -73,7 +83,7 @@ inline bool walk_tick(Walk &w, uint32_t now) {
     walk_close(w);
     return true;
   }
-  if (w.view == WalkView::BRIGHT && now - w.bright_ms >= kWalkBrightMs) {
+  if (walk_timed(w.view) && now - w.view_ms >= w.len_ms) {
     w.view = w.under;
     return true;
   }
