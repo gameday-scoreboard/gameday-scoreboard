@@ -10657,7 +10657,7 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
   const uint32_t now = millis();
   const bool was_open = this->walk_open();
   int want = -1;  // walk= in this request (0, 1 or 2), -1 for none
-  bool favs = false, aside = false, celeb = false;
+  bool favs = false, aside = false, celeb = false, dark = false;
   for (const auto &op : ops) {
     switch (op.kind) {
       case ::espn::SetKind::WALK:
@@ -10675,9 +10675,12 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       // What the panel runs (the walkthrough's What's this panel for and
       // Between games): the real screen shows it, so the setup screen steps
       // aside until the next choice it answers.
-      case ::espn::SetKind::MODE:
       case ::espn::SetKind::WAKE:
       case ::espn::SetKind::AFTER:
+        dark = true;  // a pick about going dark, answered below if it does
+        aside = true;
+        break;
+      case ::espn::SetKind::MODE:
       case ::espn::SetKind::FAVTAKE:
       case ::espn::SetKind::CARDS:
         aside = true;
@@ -10698,6 +10701,11 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     if (favs) {
       this->walk_row_build_(&before);
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
+    } else if (dark && this->wake_.on && this->wake_.after == (uint8_t) ::espn::After::OFF) {
+      // Nothing, dark until a game (or Game days only): the panel stays lit
+      // until You're all set, so the setup screen says what it will do.
+      this->walk_next_();
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::DARK, now);
     } else if (aside) {
       ::espn::walk_show(this->walk_.walk, ::espn::WalkView::ASIDE, now);
     } else if (celeb) {
@@ -10707,12 +10715,14 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     }
   }
   if (want == 2) {
-    // You're all set: ALL SET with every team, then the next game, then the
-    // setup screen goes by itself.
+    // You're all set: ALL SET with every team, then the next game (or,
+    // going dark, that again), then the setup screen goes by itself.
     this->walk_row_build_(nullptr);
     this->walk_next_();
-    ::espn::walk_end(this->walk_.walk, now,
-                     this->walk_.next >= 0 ? ::espn::WalkView::NEXT : ::espn::WalkView::ALLSET);
+    const bool fade = this->walk_dark_end_();
+    const ::espn::WalkView then =
+        fade ? ::espn::WalkView::DARK : this->walk_.next >= 0 ? ::espn::WalkView::NEXT : ::espn::WalkView::ALLSET;
+    ::espn::walk_end(this->walk_.walk, now, then);
     // Confetti in the first two teams' colors, unless Celebrations is a
     // quick flash or nothing.
     ::espn::CelebPlan &p = this->walk_.plan;
@@ -10727,7 +10737,7 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
       p.duration_ms = ::espn::kWalkAllSetMs;
     }
     ESP_LOGI(TAG, "Setup screen: You're all set, %u teams, then %s", (unsigned) this->walk_.n,
-             this->walk_.next >= 0 ? "the next game" : "the panel's own screen");
+             fade ? "dark until the next game" : this->walk_.next >= 0 ? "the next game" : "the panel's own screen");
   }
   if (want == 0 && this->walk_open()) {
     ::espn::walk_close(this->walk_.walk);
@@ -10794,6 +10804,7 @@ void GamedayComponent::walk_loop_() {
   }
   this->walk_.level = level;
   const bool ending = this->walk_.walk.ending;
+  const bool dark = ending && this->walk_.walk.then == ::espn::WalkView::DARK;
   if (::espn::walk_tick(this->walk_.walk, now)) {
     redraw = true;
     if (!this->walk_open()) {
@@ -10802,12 +10813,23 @@ void GamedayComponent::walk_loop_() {
       else
         ESP_LOGI(TAG, "Setup screen down: no setup choice for %u s", (unsigned) (::espn::kWalkGiveUpMs / 1000));
       this->rebuild_state_(&this->last_fields_);
+      // Nothing, dark until a game: the panel fades out, and Game-day wake
+      // turns it back on before the next game, as After the game's Off does.
+      if (dark && this->walk_dark_end_()) {
+        ESP_LOGI(TAG, "Game-day wake: dark until the next game, turning the panel off");
+        this->wake_state_.asleep = true;
+        this->save_wake_state_();
+        auto call = this->display_->turn_off();
+        call.set_transition_length(2000);
+        call.perform();
+      }
     }
   }
   // The logos it shows stay the cache's most recent, so none is dropped for
   // another (logo_cache.h pin keeps only the board's two).
   const ::espn::WalkView v = this->walk_.walk.view;
-  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET || v == ::espn::WalkView::NEXT;
+  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET ||
+                     v == ::espn::WalkView::NEXT || v == ::espn::WalkView::DARK;
   if (logos && now - this->walk_.touch_ms >= 1000) {
     this->walk_.touch_ms = now;
     for (uint8_t i = 0; i < this->walk_.n; i++)
@@ -10862,6 +10884,14 @@ void GamedayComponent::walk_next_() {
         break;
       }
   }
+}
+
+bool GamedayComponent::walk_dark_end_() {
+  if (!this->wake_.on || this->wake_.after != (uint8_t) ::espn::After::OFF || !this->display_on())
+    return false;
+  // Between games: a game of the owner's live, near or just over keeps the
+  // panel on.
+  return ::espn::wake_between(this->wake_, this->wake_state_, this->wake_inputs_());
 }
 
 uint32_t GamedayComponent::walk_sample_() {

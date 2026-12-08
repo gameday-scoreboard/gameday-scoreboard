@@ -1814,6 +1814,13 @@ void test_walk() {
   SCHECK(w.under == WalkView::TEAMS && walk_tick(w, 3500 + kWalkBrightMs) && w.view == WalkView::TEAMS,
          "brightness over a sample goes back under both");
   SCHECK(kWalkSampleMs <= 4000, "a sample is at most 4 s");
+  // Nothing, dark until a game: the setup screen says it and stays, like any
+  // answer; a sample over it goes back to it.
+  walk_show(w, WalkView::DARK, 5000);
+  SCHECK(walk_shown(w) && !walk_tick(w, 5000 + kWalkGiveUpMs - 1) && w.view == WalkView::DARK,
+         "dark until a game stays up like any answer");
+  walk_show(w, WalkView::SAMPLE, 6000, kWalkNoCelebMs);
+  SCHECK(walk_tick(w, 6000 + kWalkNoCelebMs) && w.view == WalkView::DARK, "a sample over it goes back to it");
 
   // You're all set: ALL SET, then the next game, then the screen goes.
   walk_end(w, 10000, WalkView::NEXT);
@@ -1832,6 +1839,12 @@ void test_walk() {
   walk_end(w, 0, WalkView::ALLSET);
   SCHECK(!walk_tick(w, kWalkAllSetMs - 1) && walk_tick(w, kWalkAllSetMs) && !w.open,
          "no next game: ALL SET, then the screen goes");
+  // Going dark: ALL SET, then dark until a game once more, then the screen
+  // goes (and the panel fades out, walk_loop_).
+  walk_end(w, 0, WalkView::DARK);
+  SCHECK(walk_tick(w, kWalkAllSetMs) && w.view == WalkView::DARK && w.open, "going dark: says it once more");
+  SCHECK(!walk_tick(w, kWalkAllSetMs + kWalkThenMs - 1) && w.open, "for its time");
+  SCHECK(walk_tick(w, kWalkAllSetMs + kWalkThenMs) && !w.open, "then goes");
   // walk=2 with setup closed plays it too.
   walk_close(w);
   walk_end(w, 0, WalkView::NEXT);

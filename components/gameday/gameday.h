@@ -934,6 +934,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_loop_();
   // The soonest game ahead of a team in the row into walk_ (next, kick, opp).
   void walk_next_();
+  // Whether Between games is Nothing, dark until a game, and it is between
+  // games now: You're all set then ends with the panel going dark.
+  bool walk_dark_end_();
   // A Celebrations tap's sample into walk_.plan, and how long it lasts.
   uint32_t walk_sample_();
   // A favorite's color as the panel last read it (its game, else its
