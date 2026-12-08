@@ -1639,6 +1639,89 @@ static void test_eagle_no_total() {
   }
 }
 
+// Round 3 of the RSM (suspended before anyone teed off): 66 made the cut at
+// -2 or better, 79 missed it with 36-hole totals from -1 to +13, and two
+// withdrew after round 1. The read keeps the whole field for the moments and
+// marks those 81 as gone, so a moment's place leaves them out as the board
+// does. Kevin Mitchell (66th, -2) makes 7 on the 1st and 2 on the 2nd (all
+// par 4s here): his eagle film says 66th, alone, from +1 to -1. Counting the
+// missed cuts it said T93 before (27 of them at -1 or E, 13 more on +1) and
+// T66 after (9 on -1).
+static void test_missed_cut_place() {
+  std::string doc = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+  CHECK(!doc.empty());
+  GolfBoard b;
+  CHECK(parse_golf(doc, League::PGA, nullptr, 0, b, true));
+  CHECK_EQ(b.round, 3);
+  CHECK_EQ(b.all.size(), (size_t) 147);
+  CHECK_EQ(b.all_gone.size(), b.all.size());
+  if (b.all.size() != 147 || b.all_gone.size() != 147)
+    return;
+  int gone = 0;
+  for (size_t i = 0; i < b.all_gone.size(); i++) {
+    gone += b.all_gone[i];
+    CHECK_EQ(b.all_gone[i], i < 66 ? 0 : 1);
+  }
+  CHECK_EQ(gone, 81);
+  // The board's own rows agree: the top ten are all in
+  for (const GolfRow &r : b.rows)
+    CHECK(r.gone == GolfGone::NO);
+
+  const int mitchell = 65;
+  CHECK(strcmp(b.all[mitchell].id.data(), "8906") == 0);
+  CHECK_EQ(b.all[mitchell].round_to_par[0] + b.all[mitchell].round_to_par[1], -2);
+  std::vector<::espn::golf::GolfCompetitor> field(b.all.begin(), b.all.end());
+  ::espn::golf::MomentCourse course;
+  course.par.fill(4);
+
+  for (bool flags : {true, false}) {
+    ::espn::golf::GolfRead r;
+    r.field = field.data();
+    r.count = (uint16_t) field.size();
+    r.round = 3;
+    r.course = &course;
+    r.gone = flags ? b.all_gone.data() : nullptr;
+    static ::espn::golf::GolfMomentState st;
+    ::espn::golf::reset_golf_moments(st);
+    ::espn::golf::GolfMoments m;
+    ::espn::golf::GolfCompetitor &k = field[mitchell];
+    k = b.all[mitchell];
+    ::espn::golf::detect_golf_moments(r, st, m);  // learns the field
+    CHECK_EQ(m.count, 0);
+    k.strokes[2][0] = 7;
+    k.round_to_par[2] = 3;
+    k.current_round = 3;
+    k.thru = 1;
+    ::espn::golf::detect_golf_moments(r, st, m);
+    CHECK_EQ(m.count, 0);
+    k.strokes[2][1] = 2;
+    k.round_to_par[2] = 1;
+    k.thru = 2;
+    ::espn::golf::detect_golf_moments(r, st, m);
+    CHECK_EQ(m.count, 1);
+    if (m.count != 1)
+      continue;
+    const ::espn::golf::GolfMoment &e = m.list[0];
+    CHECK(e.kind == ::espn::golf::GolfMomentKind::kEagle);
+    CHECK_EQ(e.golfer, mitchell);
+    CHECK_EQ(e.hole, 2);
+    CHECK_EQ(e.total_before, 1);
+    CHECK_EQ(e.total_after, -1);
+    if (flags) {
+      CHECK_EQ(e.place_before, 66);
+      CHECK(!e.tied_before);
+      CHECK_EQ(e.place_after, 66);
+      CHECK(!e.tied_after);
+    } else {
+      // What dev showed: the missed cuts counted
+      CHECK_EQ(e.place_before, 93);
+      CHECK(e.tied_before);
+      CHECK_EQ(e.place_after, 66);
+      CHECK(e.tied_after);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
@@ -1658,6 +1741,7 @@ int main(int argc, char **argv) {
   test_holecam();
   test_films();
   test_eagle_no_total();
+  test_missed_cut_place();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
