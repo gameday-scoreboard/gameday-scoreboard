@@ -3409,9 +3409,9 @@ const homeColleges = (state) => {
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
-      restart: "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
+      restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
     { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
-      restart: "The panel is restarting into setup with everything erased, so this page won't reconnect." },
+      restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
   const ICONS = {
@@ -4386,7 +4386,10 @@ const homeColleges = (state) => {
     setTimeout(tick, 3000);
   };
   // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot and never on this one. Stop asking it.
+  // setup hotspot. Stop the stream and the state reads, and ask quietly every
+  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
+  // and on a factory-reset panel that first read opens setup. An answer only
+  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -4394,7 +4397,21 @@ const homeColleges = (state) => {
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
-    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "") + "\" Wi-Fi.");
+    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
+      + "\" Wi-Fi. This page opens again by itself once the panel is back on this Wi-Fi.");
+    let sawDown = false;
+    const probe = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (r.ok && sawDown) { await r.json(); location.reload(); return; }
+        if (!r.ok) sawDown = true;
+      } catch (_) { sawDown = true; }
+      clearTimeout(timer);
+      setTimeout(probe, 5000);
+    };
+    setTimeout(probe, 5000);
   };
 
   // ---- check for updates -----------------------------------------------------
