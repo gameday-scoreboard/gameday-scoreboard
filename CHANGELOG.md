@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's gaps in small text are easier to read, and the problem report says which log level the panel was at.
+The start-up and Wi-Fi screens say what to do next in plain words, F1's gaps in small text are easier to read, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
+- 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
