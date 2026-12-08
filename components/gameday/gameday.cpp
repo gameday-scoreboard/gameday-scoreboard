@@ -538,6 +538,9 @@ void GamedayComponent::setup() {
   this->load_fl_();
   this->load_f1_();
   this->load_golf_page_();
+  this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
+  if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
+    this->prefs_boot_ = PrefsBoot{};
   this->pref6_ = global_preferences->make_preference<Prefs6>(fnv1_hash("gameday_prefs6_v1"));
   if (!this->pref6_.load(&this->prefs6_) || this->prefs6_.auto_update > 1)
     this->prefs6_ = Prefs6{};
@@ -3042,6 +3045,22 @@ void GamedayComponent::set_flag_(uint8_t f, bool on) {
   if (next == this->prefs_.flags)
     return;
   this->prefs_.flags = next;
+  this->save_prefs_();
+  this->sync_prefs_();
+  if (this->game_.valid)
+    this->emit_({});
+  else
+    this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::set_show_boot_address(bool on) {
+  if (this->show_boot_address() == on)
+    return;
+  this->prefs_boot_.addr = on ? 1 : 0;
+  this->pref_boot_.save(&this->prefs_boot_);
+  // The old bit too, for older firmware after a rollback. Not through
+  // set_flag_, which sends no state when that bit was already right.
+  this->prefs_.flags = on ? (this->prefs_.flags & ~FLAG_NOBOOTADDR) : (this->prefs_.flags | FLAG_NOBOOTADDR);
   this->save_prefs_();
   this->sync_prefs_();
   if (this->game_.valid)
@@ -6076,24 +6095,13 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     f.status_text = ready + f.status_text;
   }
   // Until a team, mode or favorite has been picked once, the ticker asks for
-  // one. The app comes first; the address is for setting up without an
-  // iPhone, over the hotspot and the device page.
+  // one. The app comes first; without it, a hold of the button shows a QR
+  // code for the device page, the one place the panel shows its address.
   if (!this->flag_(FLAG_SETUP) && network::is_connected() && !this->demo_playing_()) {
-    std::string ip;
-    for (auto &a : network::get_ip_addresses()) {
-      if (a.is_set() && a.is_ip4()) {
-        char buf[48];
-        a.str_to(buf);
-        ip = buf;
-        break;
-      }
-    }
-    if (!ip.empty()) {
-      f.row.notice = true;
-      std::string pick = "Pick a team in the Game Day app or at " + ip + " | ";
-      f.status_text = pick + f.status_text;
-      f.ha_status_text = pick + f.ha_status_text;
-    }
+    static const char PICK[] = "Pick a team in the Game Day app, or hold the button for a code to scan | ";
+    f.row.notice = true;
+    f.status_text = PICK + f.status_text;
+    f.ha_status_text = PICK + f.ha_status_text;
   }
 
   if (!f.splash_text.empty()) {
@@ -10335,11 +10343,21 @@ static StringRef request_path(AsyncWebServerRequest *request) {
 }
 
 bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
+#ifdef USE_CAPTIVE_PORTAL
+  if (is_hotspot_save_(request))
+    return true;
+#endif
   return request_path(request).starts_with("/gameday/");
 }
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
+#ifdef USE_CAPTIVE_PORTAL
+  if (is_hotspot_save_(request)) {
+    this->handle_hotspot_save_(request);  // hotspot_save.cpp
+    return;
+  }
+#endif
   // A preview upload that broke off never gets here (the web server drops
   // the request), so the next request on this task frees what it left.
   if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
