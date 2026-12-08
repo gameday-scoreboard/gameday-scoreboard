@@ -2303,6 +2303,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::LiveList rotate_list_;
   uint32_t rotate_list_ms_{0};   // when that scan was applied, 0 for none
   uint32_t rotate_list_gen_{0};  // generation_ then: a change of what the panel follows drops it
+  // A switch under a minute that reads every league: when it started, and
+  // how long the last one took (capped at 10 s). The next such switch starts
+  // that much early (rotate_switch_ms_, best_game.h rotate_lead_ms).
+  uint32_t rotate_scan_start_ms_{0};
+  uint32_t rotate_scan_ms_{0};
+  // Switch every in ms for Live games' plain timer, less the lead above.
+  uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
   void keep_scan_rest_();         // main loop, after a job's answer was applied
   bool start_scan_rest_(Job &j);  // start_job_: the shown game's read, then the rest
   void load_night_();

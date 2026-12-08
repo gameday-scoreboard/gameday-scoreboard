@@ -761,6 +761,16 @@ static void test_best_game() {
   CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, true, true), 5000u);         // Alternate over Pick the best game
   CHECK_EQ(rotate_wait_ms(10000, 0, 5000, true, true, false), 10000u);        // Stick: at least 5 minutes anyway
   CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, true), 10000u);       // Pick the best game: at a break
+  // A switch that will read every league starts early by the last such
+  // read's time, at most half the switch; one from a fresh list is on time.
+  CHECK_EQ(rotate_lead_ms(t0 + 30000, t0, 30, true, 4000), 0u);       // list 30 s old then: from the list
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 4000), 4000u);    // a minute old then: read them, 4 s early
+  CHECK_EQ(rotate_lead_ms(t0 + 90000, t0, 45, true, 4300), 4300u);
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 5, true, 4000), 2500u);     // at most half of 5 s
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, 0, 15, true, 3000), 3000u);      // no list kept: reads them
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, t0, 15, false, 3000), 3000u);    // the owner changed what it follows
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 60, true, 4000), 0u);       // a minute or more: as before
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 0), 0u);          // no read timed yet
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).

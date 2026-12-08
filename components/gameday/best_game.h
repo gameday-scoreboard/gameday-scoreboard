@@ -256,6 +256,21 @@ inline bool rotate_from_list(uint32_t now, uint32_t list_ms, int switch_s, size_
   return rotate_list_fresh(now, list_ms, switch_s, same_follow) && list_games >= 2;
 }
 
+// How much sooner than Switch every a switch under a minute starts when it
+// will read every league: the time the last such scan took, at most half the
+// switch. The timer starts when a scan is applied, so without this a switch
+// that scans lands that much late: 30 s came every 31.6 s and 45 s every
+// 46.7 s on a MoonHub75 bench, 2026-12-07, every second switch about 4 s
+// late. due_at is when the switch is due on the plain timer; a list still
+// fresh then means a switch from the list, which starts on time.
+inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, bool same_follow,
+                               uint32_t scan_ms) {
+  if (switch_s >= 60 || rotate_list_fresh(due_at, list_ms, switch_s, same_follow))
+    return 0;
+  uint32_t half = (uint32_t) switch_s * 500u;
+  return scan_ms < half ? scan_ms : half;
+}
+
 // A Live games scan picked the game already on the board, read from the same
 // side: keep it as it is, its last read included, so a score on the next
 // read is still compared against the one before and gets its splash. That

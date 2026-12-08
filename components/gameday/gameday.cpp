@@ -4757,10 +4757,19 @@ uint32_t GamedayComponent::interval_for_phase_() const {
     // Live games: the read that comes when Switch every runs out, not the
     // one after it (rotate_wait_ms). The same on_fav and held as start_job_.
     bool on_fav = this->take_over_() && this->live_fav_ >= 0;
-    ms = ::espn::rotate_wait_ms(ms, millis() - this->live_started_ms_, (uint32_t) this->rotate_s() * 1000u, on_fav &&
-                                this->prefs4_.collide == 0, on_fav, this->best_game());
+    bool held = on_fav && this->prefs4_.collide == 0;
+    ms = ::espn::rotate_wait_ms(ms, millis() - this->live_started_ms_, this->rotate_switch_ms_(held, on_fav), held,
+                                on_fav, this->best_game());
   }
   return ms;
+}
+
+uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
+  uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
+  if (held || (this->best_game() && !on_fav))
+    return sw;
+  return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rotate_list_ms_, this->rotate_s(),
+                                     this->rotate_list_gen_ == this->generation_, this->rotate_scan_ms_);
 }
 
 uint32_t GamedayComponent::linger_ms_() const {
@@ -4905,16 +4914,19 @@ void GamedayComponent::start_job_() {
           this->break_looked_ = false;  // play is on again: the next break gets its look
         // Nobody sees a move to another game while it is away, so the board
         // keeps the one it follows until it is back (back_on_board_).
+        // A switch that will read every league starts early by the time the
+        // last one took (rotate_lead_ms), so its board lands on time.
+        uint32_t switch_ms = this->rotate_switch_ms_(held, on_fav);
+        bool early = switch_ms < (uint32_t) this->rotate_s() * 1000u;
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
-                      ::espn::rotate_due(now - this->live_started_ms_,
-                                         (uint32_t) this->rotate_s() * 1000u, held, on_fav,
+                      ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
         // than the switch (best_game.h rotate_from_list). Pick the best game
-        // still reads them all, at its break.
-        bool listed = rotate && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
+        // still reads them all, at its break. An early start reads them all.
+        bool listed = rotate && !early && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
                       (on_fav || !this->best_game()) &&
                       ::espn::rotate_list_fresh(now, this->rotate_list_ms_, this->rotate_s(),
                                                 this->rotate_list_gen_ == this->generation_);
@@ -4927,6 +4939,8 @@ void GamedayComponent::start_job_() {
         }
         j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
         j.rotate = rotate;
+        // A switch that reads every league: timed for the next one's lead.
+        this->rotate_scan_start_ms_ = rotate && !j.scan_cached ? (now == 0 ? 1 : now) : 0;
         if (j.scan_cached) {
           ESP_LOGD(TAG, "Switch every %d s: another of the %u games from the scan %u s ago", this->rotate_s(),
                    (unsigned) this->rotate_list_.size(), (unsigned) ((now - this->rotate_list_ms_) / 1000));
@@ -5465,6 +5479,12 @@ void GamedayComponent::apply_job_() {
         this->rotate_list_ = j.live;
         this->rotate_list_ms_ = now == 0 ? 1 : now;
         this->rotate_list_gen_ = j.generation;
+        if (j.rotate && this->rotate_scan_start_ms_ != 0) {
+          uint32_t took = now - this->rotate_scan_start_ms_;
+          this->rotate_scan_ms_ = took < 10000u ? took : 10000u;
+          ESP_LOGD(TAG, "Switch every %d s: reading the leagues took %u ms; the next such switch starts that early",
+                   this->rotate_s(), (unsigned) took);
+        }
       } else {
         this->rotate_list_.clear();
         this->rotate_list_ms_ = 0;
