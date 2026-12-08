@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy - Game Day Scoreboard</title>
-  <meta name="description" content="No account, no cloud service and no tracking. What the Game Day Scoreboard panel and app talk to, and what they never collect.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="description" content="No account and no tracking. What the Game Day Scoreboard panel and app talk to, and what happens to an idea you send us.">
   <link rel="canonical" href="https://install.gameday-scoreboard.com/privacy/">
   <meta property="og:site_name" content="Game Day Scoreboard">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Privacy - Game Day Scoreboard">
-  <meta property="og:description" content="No account, no cloud service and no tracking. What the Game Day Scoreboard panel and app talk to, and what they never collect.">
+  <meta property="og:description" content="No account and no tracking. What the Game Day Scoreboard panel and app talk to, and what happens to an idea you send us.">
   <meta property="og:url" content="https://install.gameday-scoreboard.com/privacy/">
   <meta property="og:image" content="https://install.gameday-scoreboard.com/media/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -36,22 +38,39 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="sub">Effective 2026-10-18.</p>
+  <p class="sub">Effective 2026-12-03.</p>
 
   <div class="card">
     <h2>The short version</h2>
-    <p>There's no account, no cloud service, and nothing tracking you. The app and the panel talk to each other over your home network, and the panel talks to ESPN for scores and to GitHub for firmware updates. That's the whole picture.</p>
+    <p>There's no account and nothing tracking you. The app and the panel talk to each other over your home network. The panel talks to ESPN for scores, to GitHub for firmware updates, and to a weather service for game-day forecasts, plus, if you turn them on, the weather and a flight tracker for your town. The only time something you wrote reaches us is when you send us an idea, and then it's only what you typed and chose to include.</p>
   </div>
 
   <div class="card">
     <h2>What the panel does</h2>
-    <p>The panel asks ESPN's public site for your team's schedule and scores, and downloads team logos from ESPN's image servers. It checks this site for firmware updates every six hours. None of that carries any information about you, only the team you picked and a request for the current schedule.</p>
+    <p>The panel asks ESPN's public site for your team's schedule, scores and headlines, and downloads team logos from ESPN's image servers. It checks this site for firmware updates every six hours. None of that carries any information about you, only the team you picked and a request for the current schedule.</p>
+    <p>When ESPN has no forecast for an outdoor game coming up, the panel asks Open-Meteo for the weather at kickoff, sending the stadium's city and the hour of the game, nothing about you. If you set a town for the weather, the panel sends that town (or ZIP code) and your time zone to Open-Meteo, which answers with its forecast. If you turn on flights, the panel asks adsb.lol for the planes around your town, sending the town's location rounded to about a kilometer, and asks adsbdb for a plane's route by its flight number. Your street address never goes out. A message list from a web address and game events go only to the addresses you type in.</p>
     <p>The panel's own web page, opened in your browser, asks ESPN for today's games and team logos and GitHub for release notes, so those sites see your browser's address the way any website does. Nothing about you goes with it.</p>
+    <p>The panel's web page also asks our ideas server whether the Help shape Game Day box is open, and sends your idea there only when you press Send.</p>
   </div>
 
   <div class="card">
     <h2>What the app does</h2>
-    <p>The app finds and talks to panels on your home Wi-Fi network only, using Bonjour to discover them and HTTP to read scores and send settings. First-time Wi-Fi setup happens over Bluetooth, directly between your phone and the panel. Your Wi-Fi password goes from the phone straight to the panel and is stored only on the panel. The app also fetches team logos from ESPN's image servers so you can see them while picking a team. The app has no server of its own, no account or sign-in, and does not collect analytics or usage data.</p>
+    <p>The app finds and talks to panels on your home Wi-Fi network only, using Bonjour to discover them and HTTP to read scores and send settings. First-time Wi-Fi setup happens over Bluetooth, directly between your phone and the panel. Your Wi-Fi password goes from the phone straight to the panel and is stored only on the panel. The app also fetches team logos from ESPN's image servers so you can see them while picking a team, and today's games from ESPN's public scoreboard for the team picker's On now list. The app has no account or sign-in and does not collect analytics or usage data.</p>
+    <p>It talks to two servers of ours: the ideas server, to show the Help shape Game Day box and to send your idea when you press Send, and the Beta Lab, to download a preview when you tap Try it on my panel. The app plays that preview on your panel over your home network.</p>
+  </div>
+
+  <div class="card" id="ideas">
+    <h2>Ideas you send us</h2>
+    <p>The Help shape Game Day box, in the app and on the panel's web page, sends your idea to our ideas server, which runs on Cloudflare. It sends what you typed and the feature you picked, if you picked one. It sends your email only if you type one: we use it to ask about your idea, to tell you what happens to it, and, if you tick that box, to invite you to try ideas before they ship. It isn't used for marketing and doesn't join the launch list. While the panel details box is ticked, it also sends the app version, the firmware version and the board. Never your Wi-Fi name, an address or a location.</p>
+    <p>Emails about your idea come from ideas@gameday-scoreboard.com and are sent through Resend. Every one has a link to stop them.</p>
+    <p>To keep anyone from flooding the box, the server counts ideas from each internet address per day. It keeps only a scrambled form of the address that can't be turned back into it, and clears the count the next day. Ideas are stored without your address.</p>
+    <p>AI running on Cloudflare groups ideas that ask for the same thing, tags the feature an idea is about, and drafts some of our replies. A person reads every drafted reply before it's sent.</p>
+    <p>We keep your idea while it's on our list. To have your idea or your email deleted, write to <a href="mailto:ideas@gameday-scoreboard.com">ideas@gameday-scoreboard.com</a>.</p>
+  </div>
+
+  <div class="card" id="beta-lab">
+    <h2>The Beta Lab</h2>
+    <p>The Beta Lab at lab.gameday-scoreboard.com, where testers try ideas before they ship, has its own <a href="https://lab.gameday-scoreboard.com/privacy">privacy page</a>.</p>
   </div>
 
   <div class="card" id="launch-list">
@@ -66,8 +85,8 @@
 
   <div class="card">
     <h2>What we don't do</h2>
-    <p>No accounts. No analytics or crash reporting. No advertising. The app and the panel collect nothing, and the launch list is only used for our own emails, so there's nothing to sell or share.</p>
-    <p>Like any website, ESPN and GitHub (which hosts this site and the firmware updates) see the IP address a request comes from. We don't receive or keep any of that.</p>
+    <p>No accounts. No analytics or crash reporting. No advertising. We never sell or share what you send us: your idea, your email and your panel details stay with us and the services named on this page that handle them for us.</p>
+    <p>Like any website, ESPN, GitHub (which hosts this site and the firmware updates), Open-Meteo, adsb.lol and adsbdb see the IP address a request comes from, and so do our ideas server and the Beta Lab. Apart from the scrambled daily count above, we don't keep it.</p>
   </div>
 
   <div class="card">

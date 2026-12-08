@@ -866,4 +866,21 @@ inline uint32_t wx_fav_read_in_ms(bool missing, uint32_t fetched_ms, uint32_t no
 // A weather read starts only when the next ESPN read is this far off or more.
 inline bool wx_gap_ok(uint32_t espn_quiet_ms) { return espn_quiet_ms >= kWxEspnGapMs; }
 
+// Whether a weather read starts now. A forecast waits for the gap
+// (gap_ok: a picked page, or no board read waiting after a settings change
+// and the next ESPN read kWxEspnGapMs off). A new town's reads go without
+// the gap (now: its lookup, then its first forecast): a live game reads ESPN
+// every 10 s and never leaves one, and setup's Where's home needs the place
+// and its weather while the game plays. They still run between ESPN reads,
+// never beside one, so at most the next poll waits for each, and they let
+// the board's read after a settings change go first (side_wait).
+inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool now) { return gap_ok || (now && !side_wait); }
+
+// Whether a game the panel follows being live holds the forecast read back
+// until it ends. It does, except with the Weather page on screen (its bottom
+// row has the score) and for a place's first forecast (first: none read since
+// the town was found, or since boot), which goes between two polls the way
+// the town's lookup does.
+inline bool wx_live_holds(bool live, bool page_up, bool first) { return live && !page_up && !first; }
+
 }  // namespace espn

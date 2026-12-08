@@ -66,7 +66,7 @@ The game clock always has its own row on the board, so it never goes in the tick
 
 The ticker also says when something needs your attention:
 
-- **Pick a team in the Game Day app or at** and the panel's IP address: the panel has never had a team, mode or favorite picked. It goes away once you pick one, from the app, the device page or Home Assistant. The IP address is there for phones that can't open `.local` names. See [Pick your team](/get-started/pick-your-team/).
+- **Pick a team in the Game Day app, or hold the button for a code to scan**: the panel has never had a team, mode or favorite picked. It goes away once you pick one, from the app, the device page or Home Assistant. Holding the button shows a QR code that opens the device page. See [Pick your team](/get-started/pick-your-team/).
 - **no update for** and a number of minutes, or **no update yet**: the panel has missed three reads from ESPN in a row. The score may be old. It clears by itself when a read comes through.
 - **Favorites: add teams in the app or on the page**: the panel is in Favorite teams with no favorites.
 - **No live games, showing** and a team, like "No live NFL games, showing DAL": Live games found nothing on, so it shows your first favorite until a game starts. See [Show: Favorite teams, Live games](/using/modes/#when-nothing-is-live).
@@ -81,4 +81,16 @@ The two lines read "Running warm" and "Power dipped". The panel no longer dims i
 
 ## Ticker speed
 
-**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 10 (fastest). A new panel starts at 5. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+
+| Ticker speed | About how many letters a second |
+| --- | --- |
+| 1 | 1 |
+| 5 | 2 |
+| 10 | 4 |
+| 15 | 9 |
+| 20 | 22 |
+
+A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+
+Ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.

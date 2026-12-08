@@ -1,0 +1,976 @@
+// Host tests for the F1 page's core (components/gameday/racing.h): the ESPN
+// parsers on documents recorded at the 2026 Qatar Grand Prix, the race
+// model over the whole race replayed from those recordings, and the
+// Director, the read picks and the settings words. Build with `make` in tests/.
+//
+// Expected values come from the recordings read with Python's json module
+// (fixtures/f1/README), not from the code under test.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "miniz.h"
+#include "racing.h"
+#include "racing_page.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                                            \
+  do {                                                                         \
+    checks++;                                                                  \
+    if (!(cond)) {                                                             \
+      failures++;                                                              \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                   \
+    }                                                                          \
+  } while (0)
+
+#define CHECK_EQ(a, b)                                                         \
+  do {                                                                         \
+    checks++;                                                                  \
+    auto va = (a);                                                             \
+    auto vb = (b);                                                             \
+    if (!(va == vb)) {                                                         \
+      failures++;                                                              \
+      std::ostringstream os;                                                   \
+      os << va << " != " << vb;                                                \
+      printf("FAIL %s:%d: %s: %s\n", __FILE__, __LINE__, #a, os.str().c_str()); \
+    }                                                                          \
+  } while (0)
+
+#define CHECK_STR(a, b) CHECK_EQ(std::string(a), std::string(b))
+
+static std::string slurp(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+// 2026-11-29 16:30 UTC: lap 20 or so of the Qatar race.
+static const int64_t kRaceNow = 1795969800;
+
+static void test_names() {
+  char c[4];
+  f1_code(c, "K. Antonelli", "Kimi Antonelli");
+  CHECK_STR(c, "ANT");
+  f1_code(c, "N. H\xC3\xBClkenberg", nullptr);
+  CHECK_STR(c, "HUL");
+  f1_code(c, "R. C\xC3\xA2mara", nullptr);
+  CHECK_STR(c, "CAM");
+  f1_code(c, "S. P\xC3\xA9rez", nullptr);
+  CHECK_STR(c, "PER");
+  f1_code(c, nullptr, "Lando Norris");
+  CHECK_STR(c, "NOR");
+  f1_code(c, nullptr, nullptr);
+  CHECK_STR(c, "");
+  f1_code(c, "X. Li", nullptr);  // a short surname keeps what it has
+  CHECK_STR(c, "LI");
+
+  char n[kF1NameMax];
+  f1_gp_name(n, sizeof(n), "Qatar Airways Qatar Grand Prix");
+  CHECK_STR(n, "QATAR GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Etihad Airways Abu Dhabi Grand Prix");
+  CHECK_STR(n, "ABU DHABI GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Heineken Las Vegas Grand Prix");
+  CHECK_STR(n, "LAS VEGAS GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Heineken Chinese Grand Prix");
+  CHECK_STR(n, "CHINESE GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Saudi Arabian Grand Prix");
+  CHECK_STR(n, "SAUDI ARABIAN GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Gulf Air Bahrain Grand Prix");
+  CHECK_STR(n, "BAHRAIN GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "Gran Premio de S\xC3\xA3o Paulo");  // no "Grand Prix": the whole name
+  CHECK_STR(n, "GRAN PREMIO DE SAO PAULO");
+  f1_gp_name(n, sizeof(n), "");
+  CHECK_STR(n, "");
+
+  CHECK(f1_kind("FP1", "Free Practice") == F1Kind::PRACTICE);
+  CHECK(f1_kind("Qual", "Qualifying") == F1Kind::QUALI);
+  CHECK(f1_kind("Race", "Race") == F1Kind::RACE);
+  CHECK(f1_kind("SQ", "Sprint Qualifying") == F1Kind::QUALI);
+  CHECK(f1_kind("Sprint", "Sprint Race") == F1Kind::SPRINT);
+  CHECK(f1_kind("", "") == F1Kind::OTHER);
+  CHECK(f1_flag("GREEN") == F1Flag::GREEN);
+  CHECK(f1_flag("CHECKER") == F1Flag::CHECKER);
+  CHECK(f1_flag("") == F1Flag::NONE);
+  CHECK(f1_flag("WHATEVER") == F1Flag::NONE);
+}
+
+struct StrSource : WxSource {
+  explicit StrSource(const std::string &s) : s(s) {}
+  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
+  size_t readBytes(char *dst, size_t n) override {
+    size_t k = std::min(n, s.size() - i);
+    memcpy(dst, s.data() + i, k);
+    i += k;
+    return k;
+  }
+  const std::string &s;
+  size_t i{0};
+};
+
+static void test_parsers() {
+  // The weekend, read during the race
+  F1Weekend w;
+  std::string doc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(doc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  CHECK(w.valid);
+  CHECK_EQ(w.event, 600057450u);
+  CHECK_EQ(w.circuit, 4211u);
+  CHECK_STR(w.name, "QATAR GRAND PRIX");
+  CHECK_EQ((int) w.ns, 5);
+  CHECK_EQ(w.s[0].comp, 401839138u);
+  CHECK_STR(w.s[0].abbr, "FP1");
+  CHECK(w.s[0].kind == F1Kind::PRACTICE && w.s[0].state == F1State::POST);
+  CHECK(w.s[3].kind == F1Kind::QUALI);
+  CHECK_EQ(w.s[4].comp, 401839142u);
+  CHECK(w.s[4].kind == F1Kind::RACE && w.s[4].state == F1State::IN);
+  CHECK_EQ(w.s[4].start, (int64_t) 1795968000);  // 2026-11-29T16:00Z
+  CHECK_EQ((int) w.nn, 23);  // the race's 22, and a reserve driver from FP1
+  auto code_of = [&](uint32_t id) -> std::string {
+    for (uint8_t i = 0; i < w.nn; i++)
+      if (w.names[i].id == id)
+        return w.names[i].code;
+    return "?";
+  };
+  CHECK_STR(code_of(5503).c_str(), "RUS");
+  CHECK_STR(code_of(5829).c_str(), "ANT");
+  CHECK_STR(code_of(4396).c_str(), "HUL");
+  CHECK_STR(code_of(5912).c_str(), "CAM");
+  CHECK_STR(code_of(4472).c_str(), "PER");
+  CHECK_STR(code_of(5855).c_str(), "LIN");
+  // The calendar's next Grand Prix after this weekend: Abu Dhabi, its
+  // weekend ending 2026-12-06T16:00Z
+  CHECK_STR(w.next_name, "ABU DHABI GRAND PRIX");
+  CHECK_EQ(w.next_race, (int64_t) 1796572800);
+  CHECK_EQ(f1_active(w, kRaceNow), 4);
+  CHECK_EQ(f1_next_session(w, kRaceNow), -1);
+  CHECK_EQ(f1_weekend_every(w, kRaceNow), kF1WeekendNearMs);
+
+  // Not a scoreboard: false, the output untouched
+  F1Weekend w2;
+  std::string junk = "{\"hello\":1}";
+  StrSource s2(junk);
+  CHECK(!parse_f1_weekend_from(s2, kRaceNow, w2));
+  CHECK(!w2.valid);
+  std::string cut = doc.substr(0, doc.size() / 2);
+  StrSource s3(cut);
+  CHECK(!parse_f1_weekend_from(s3, kRaceNow, w2));
+
+  // The order mid-race: Russell (63, Mercedes) leads from pole
+  F1Order o;
+  std::string od = slurp("fixtures/f1/order_qatar_mid.json");
+  StrSource so(od);
+  CHECK(parse_f1_order_from(so, o));
+  CHECK_EQ((int) o.n, 22);
+  CHECK_EQ(o.e[0].id, 5503u);
+  CHECK_EQ((int) o.e[0].order, 1);
+  CHECK_EQ((int) o.e[0].grid, 1);
+  CHECK_STR(o.e[0].num, "63");
+  CHECK_EQ(o.e[0].rgb, 0x00D2BEu);
+  CHECK_EQ(o.e[2].id, 5752u);
+  CHECK_EQ((int) o.e[2].grid, 4);
+  CHECK_EQ(o.e[2].rgb, 0xFF8700u);
+
+  // Before the start ESPN has no order at all: the grid instead
+  F1Order pre;
+  std::string pd = slurp("fixtures/f1/order_qatar_pre.json");
+  StrSource sp(pd);
+  CHECK(parse_f1_order_from(sp, pre));
+  CHECK_EQ((int) pre.n, 22);
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  f1_apply_order(r, pre, &w, 1000);
+  CHECK_EQ(r.car[0].id, 5503u);  // pole
+  CHECK_EQ(r.car[1].id, 5829u);
+  CHECK_EQ(r.car[2].id, 5579u);  // Norris, P3 on the grid
+  CHECK_STR(r.car[2].code, "NOR");
+  CHECK_EQ((int) r.car[0].order, 0);
+
+  // Status
+  F1Status st;
+  std::string sd = slurp("fixtures/f1/status_qatar_in.json");
+  StrSource ss(sd);
+  CHECK(parse_f1_status_from(ss, st));
+  CHECK_EQ((int) st.lap, 29);
+  CHECK(st.flag == F1Flag::GREEN);
+  CHECK(st.state == F1State::IN);
+  std::string fd = slurp("fixtures/f1/status_qatar_final.json");
+  StrSource sf(fd);
+  CHECK(parse_f1_status_from(sf, st));
+  CHECK_EQ((int) st.lap, 57);
+  CHECK(st.flag == F1Flag::CHECKER);
+  CHECK(st.state == F1State::POST);
+
+  // Statistics: a gap, the leader (no gap), a lapped car (no gap, a lap less)
+  F1Stat x;
+  std::string g = slurp("fixtures/f1/stat_qatar_gap.json");
+  StrSource sg(g);
+  CHECK(parse_f1_stat_from(sg, x));
+  CHECK_EQ(x.gap_ms, 4062);
+  CHECK_EQ((int) x.place, 3);
+  CHECK_EQ((int) x.laps, 5);
+  std::string l = slurp("fixtures/f1/stat_qatar_leader.json");
+  StrSource sl(l);
+  CHECK(parse_f1_stat_from(sl, x));
+  CHECK_EQ(x.gap_ms, -1);
+  CHECK_EQ((int) x.place, 1);
+  CHECK_EQ((int) x.laps, 57);
+  CHECK_EQ((int) x.pits, 2);
+  std::string lp = slurp("fixtures/f1/stat_qatar_lapped.json");
+  StrSource slp(lp);
+  CHECK(parse_f1_stat_from(slp, x));
+  CHECK_EQ(x.gap_ms, -1);
+  CHECK_EQ((int) x.place, 12);
+  CHECK_EQ((int) x.laps, 56);
+  std::string empty = "{}";
+  StrSource se(empty);
+  CHECK(!parse_f1_stat_from(se, x));
+}
+
+// ---- Frames ------------------------------------------------------------------
+
+static uint16_t g_px[128 * 64];
+static int frames_drawn = 0;
+
+// Every text on the panel, none clipped at an edge, none over another.
+static void check_frame(const F1Frame &f, const char *what) {
+  frames_drawn++;
+  for (uint8_t i = 0; i < f.nt; i++) {
+    const F1Text &t = f.t[i];
+    const int w = f1_text_w(t.s, t.font), h = f1_cell_h(t.font);
+    const bool inside = t.x >= 0 && t.y >= 0 && t.x + w <= f.w && t.y + h <= f.h;
+    if (!inside)
+      printf("  %s %dx%d: \"%s\" at %d,%d (w %d) is off the panel\n", what, f.w, f.h, t.s, t.x, t.y, w);
+    CHECK(inside);
+    for (uint8_t j = 0; j < i; j++) {
+      const F1Text &u = f.t[j];
+      const int uw = f1_text_w(u.s, u.font), uh = f1_cell_h(u.font);
+      const bool apart = t.x + w <= u.x || u.x + uw <= t.x || t.y + h <= u.y || u.y + uh <= t.y;
+      if (!apart)
+        printf("  %s %dx%d: \"%s\" overlaps \"%s\"\n", what, f.w, f.h, t.s, u.s);
+      CHECK(apart);
+    }
+  }
+}
+
+// Every scene and moment at both widths, at this point in the race.
+static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms) {
+  static F1PageState ps[2];
+  for (int wide = 0; wide < 2; wide++) {
+    F1Frame f;
+    f.w = wide ? 128 : 64;
+    f.h = 64;
+    f.px = g_px;
+    F1Director d;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_generic_outline();
+    in.follow = follow;
+    in.now_ms = now_ms;
+    in.live = true;
+    in.session = "RACE";
+    static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "order"};
+    for (uint8_t s = 0; s <= (uint8_t) F1Scene::COUNT; s++) {
+      d.scene = (F1Scene) s;
+      f1_draw(f, in, ps[wide]);
+      check_frame(f, kNames[s]);
+    }
+    static const F1MomentKind kKinds[] = {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH};
+    for (F1MomentKind k : kKinds)
+      for (uint32_t age : {0u, 2500u, 4000u, 6000u, 12000u}) {
+        d.playing.kind = k;
+        d.playing.pos = 3;
+        d.playing.a = r.n > 3 ? r.car[2].id : 0;
+        d.playing.b = r.n > 3 ? r.car[3].id : 0;
+        for (int i = 0; i < 3 && i < r.n; i++)
+          d.playing.podium[i] = r.car[i].id;
+        d.play_ms = now_ms - age;
+        CHECK(f1_draw(f, in, ps[wide]) == F1Screen::MOMENT);
+        check_frame(f, "moment");
+      }
+    d.playing = F1Moment{};
+    // Between sessions, and a message
+    F1PageIn idle;
+    idle.next_title = "SAUDI ARABIAN GRAND PRIX";
+    idle.next_what = "SPRINT QUALI";
+    idle.next_when = "FRI 12:30 PM";
+    idle.next_in_s = 3 * 86400 + 5 * 3600;
+    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::NEXT);
+    check_frame(f, "next");
+    idle.msg_title = "No race data right now";
+    idle.msg_sub = "Trying again";
+    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::MESSAGE);
+    check_frame(f, "message");
+  }
+}
+
+// ---- The whole race, replayed ----------------------------------------------
+
+struct TapeRow {
+  double t;
+  std::string kind, id, doc;
+};
+
+static std::vector<TapeRow> load_tape() {
+  std::string z = slurp("fixtures/f1/qatar_race_tape.jsonl.z");
+  size_t n = 0;
+  void *p = tinfl_decompress_mem_to_heap(z.data(), z.size(), &n, TINFL_FLAG_PARSE_ZLIB_HEADER);
+  std::vector<TapeRow> rows;
+  if (p == nullptr)
+    return rows;
+  std::string all((const char *) p, n);
+  free(p);
+  size_t at = 0;
+  while (at < all.size()) {
+    size_t end = all.find('\n', at);
+    if (end == std::string::npos)
+      end = all.size();
+    JsonDocument d;
+    if (!deserializeJson(d, all.substr(at, end - at))) {
+      TapeRow r;
+      r.t = d["t"] | 0.0;
+      r.kind = d["k"] | "";
+      r.id = d["id"] | "";
+      serializeJson(d["d"], r.doc);
+      rows.push_back(r);
+    }
+    at = end + 1;
+  }
+  return rows;
+}
+
+static void test_replay() {
+  std::vector<TapeRow> tape = load_tape();
+  CHECK(tape.size() > 3000);
+  if (tape.empty())
+    return;
+  F1Weekend w;
+  std::string doc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(doc);
+  parse_f1_weekend_from(src, kRaceNow, w);
+
+  // The latest document of each kind at the replay's time, as a panel's
+  // round would read it.
+  std::string order_doc, status_doc;
+  std::vector<std::pair<uint32_t, std::string>> stats;
+  auto stat_of = [&](uint32_t id) -> const std::string * {
+    for (auto &s : stats)
+      if (s.first == id)
+        return &s.second;
+    return nullptr;
+  };
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  size_t k = 0;
+  int lights = 0, finish = 0, overtakes = 0, gap_bad = 0, rounds = 0;
+  uint32_t last_ok_ms = 0;
+  uint32_t podium[3]{};
+  int follow_idx = -1;
+  const uint8_t scenes = kF1AllScenes;
+  uint32_t first_lap_len = 0;
+  for (double t = 0; t <= tape.back().t + 20; t += kF1RoundMs / 1000.0) {
+    while (k < tape.size() && tape[k].t <= t) {
+      const TapeRow &row = tape[k++];
+      if (row.kind == "order")
+        order_doc = row.doc;
+      else if (row.kind == "status")
+        status_doc = row.doc;
+      else {
+        const uint32_t id = (uint32_t) atol(row.id.c_str());
+        bool had = false;
+        for (auto &s : stats)
+          if (s.first == id) {
+            s.second = row.doc;
+            had = true;
+          }
+        if (!had)
+          stats.push_back({id, row.doc});
+      }
+    }
+    if (order_doc.empty() || status_doc.empty())
+      continue;
+    const uint32_t now_ms = (uint32_t) (t * 1000) + 1;
+    rounds++;
+    F1Status st;
+    StrSource ss(status_doc);
+    CHECK(parse_f1_status_from(ss, st));
+    F1Order o;
+    StrSource so(order_doc);
+    CHECK(parse_f1_order_from(so, o));
+    const uint32_t follow = 5579;  // NOR
+    // The panel's path: rounds 10 s apart never leave a moment out
+    CHECK_EQ((int) f1_apply_round(r, st, o, &w, now_ms, last_ok_ms, follow), 0);
+    last_ok_ms = now_ms;
+    follow_idx = f1_index_of(r, "NOR");
+    uint32_t ids[kF1StatReads];
+    const uint8_t n = f1_pick_reads(r, scenes, follow_idx, now_ms, ids, kF1StatReads);
+    CHECK(n <= kF1StatReads);
+    for (uint8_t i = 0; i < n; i++) {
+      const std::string *sd = stat_of(ids[i]);
+      if (sd == nullptr)
+        continue;
+      F1Stat x;
+      StrSource sx(*sd);
+      if (parse_f1_stat_from(sx, x))
+        f1_apply_stat(r, ids[i], x, now_ms);
+    }
+    // No row shows a gap smaller than a row above it
+    int32_t floor = 0;
+    for (uint8_t i = 1; i < r.n; i++) {
+      const int32_t g = f1_gap(r, i);
+      if (g < 0)
+        continue;
+      if (g < floor)
+        gap_bad++;
+      floor = g;
+    }
+    if (rounds % 6 == 0)
+      draw_all(r, w, follow_idx, now_ms);
+    if (first_lap_len == 0 && r.lap >= 3)
+      first_lap_len = r.lap_len_ms;
+    while (r.nm > 0) {
+      const F1Moment &m = r.moment[0];
+      if (m.kind == F1MomentKind::LIGHTS)
+        lights++;
+      if (m.kind == F1MomentKind::FINISH) {
+        finish++;
+        memcpy(podium, m.podium, sizeof(podium));
+      }
+      if (m.kind == F1MomentKind::OVERTAKE) {
+        overtakes++;
+        CHECK(m.pos <= 5 || m.a == follow || m.b == follow);
+        CHECK(m.a != m.b);
+      }
+      f1_pop_moment(r);
+    }
+  }
+  printf("replay: %d rounds, %d overtakes told, %d frames drawn\n", rounds, overtakes, frames_drawn);
+  CHECK_EQ(lights, 1);
+  CHECK_EQ(finish, 1);
+  // The result: Antonelli, Russell, Piastri (the recorded final order)
+  CHECK_EQ(podium[0], 5829u);
+  CHECK_EQ(podium[1], 5503u);
+  CHECK_EQ(podium[2], 5752u);
+  CHECK(overtakes >= 3);  // three lead changes alone, laps 33 to 39
+  CHECK_EQ(gap_bad, 0);
+  CHECK_EQ((int) r.lap, 57);
+  CHECK(r.state == F1State::POST);
+  // Qatar's laps ran 84 to 95 s; ESPN's lap number moves a round late at most.
+  CHECK(r.lap_len_ms >= 70000 && r.lap_len_ms <= 110000);
+  // The three retirements (recorded laps: Lindblad 12, Stroll 26, Alonso 36)
+  // and nobody else.
+  int outs = 0;
+  for (uint8_t i = 0; i < r.n; i++)
+    if (r.car[i].out) {
+      outs++;
+      CHECK(r.car[i].id == 5855 || r.car[i].id == 4775 || r.car[i].id == 348);
+    }
+  CHECK_EQ(outs, 3);
+  // Every driver has been read
+  for (uint8_t i = 0; i < r.n; i++)
+    CHECK(r.car[i].stat_ms != 0);
+}
+
+// ---- Reads, battle, Director ------------------------------------------------
+
+static F1Race field(uint8_t n) {
+  F1Race r;
+  f1_begin(r, 1, F1Kind::RACE);
+  r.state = F1State::IN;
+  r.lap = 10;
+  r.n = n;
+  for (uint8_t i = 0; i < n; i++) {
+    F1Car &c = r.car[i];
+    c.id = 100 + i;
+    c.order = i + 1;
+    snprintf(c.code, sizeof(c.code), "C%02u", (unsigned) i);
+  }
+  return r;
+}
+
+static void read_all(F1Race &r, uint32_t now_ms, const int32_t *gaps) {
+  for (uint8_t i = 0; i < r.n; i++) {
+    F1Stat s;
+    s.gap_ms = gaps[i];
+    s.place = r.car[i].order;
+    s.laps = 9;
+    f1_apply_stat(r, r.car[i].id, s, now_ms);
+  }
+}
+
+static void test_reads() {
+  F1Race r = field(20);
+  uint32_t ids[kF1Cars];
+  // Nothing read: running order first, the leader (gap always 0) last
+  uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
+  CHECK_EQ((int) n, (int) kF1StatReads);
+  CHECK_EQ(ids[0], 101u);
+  CHECK_EQ(ids[1], 102u);
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
+  CHECK_EQ(ids[19], 100u);
+  // Your driver only: just the driver and the cars either side
+  n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
+  CHECK_EQ((int) n, 3);
+  CHECK(ids[0] >= 107 && ids[0] <= 109 && ids[2] >= 107 && ids[2] <= 109);
+  // Battle cam only: the top 10 at most
+  n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::BATTLE, -1, 1000, ids, 20);
+  CHECK_EQ((int) n, 10);
+  // Not a race: the battle cam reads nobody
+  r.kind = F1Kind::QUALI;
+  n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::BATTLE, -1, 1000, ids, 20);
+  CHECK_EQ((int) n, 0);
+  r.kind = F1Kind::RACE;
+  // Everyone read once; the oldest reads come back first, the followed
+  // driver's three sooner than the rest
+  int32_t gaps[20];
+  for (int i = 0; i < 20; i++)
+    gaps[i] = i == 0 ? -1 : i * 1500;
+  read_all(r, 10000, gaps);
+  for (uint8_t i = 0; i < 7; i++) {
+    F1Stat s;
+    s.gap_ms = gaps[i];
+    s.place = r.car[i].order;
+    s.laps = 9;
+    f1_apply_stat(r, r.car[i].id, s, 40000);
+  }
+  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, kF1StatReads);
+  bool has_follow = false, has_fresh = false;
+  for (uint8_t i = 0; i < n; i++) {
+    has_follow = has_follow || ids[i] == 115;
+    has_fresh = has_fresh || ids[i] < 107;
+  }
+  CHECK(has_follow);
+  CHECK(!has_fresh);
+  // Out cars aren't read
+  r.car[19].out = true;
+  n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
+  for (uint8_t i = 0; i < n; i++)
+    CHECK(ids[i] != 119);
+}
+
+static void test_gap_rules() {
+  F1Race r = field(5);
+  int32_t gaps[5] = {-1, 1000, 3000, 2500, 6000};
+  read_all(r, 1000, gaps);
+  CHECK_EQ(f1_gap(r, 0), 0);
+  CHECK_EQ(f1_gap(r, 1), 1000);
+  CHECK_EQ(f1_gap(r, 2), 3000);
+  CHECK_EQ(f1_gap(r, 3), -1);  // smaller than the car ahead's: blank
+  CHECK_EQ(f1_gap(r, 4), 6000);
+  // The driver's own place disagrees with the order: blank
+  r.car[4].place = 3;
+  CHECK_EQ(f1_gap(r, 4), -1);
+  // Never read: blank
+  F1Race u = field(3);
+  CHECK_EQ(f1_gap(u, 1), -1);
+  CHECK_EQ(f1_gap(u, 9), -1);
+  // Lapped: no gap, laps down from the leader's laps
+  F1Race l = field(3);
+  int32_t lg[3] = {-1, 2000, -1};
+  read_all(l, 1000, lg);
+  F1Stat s;
+  s.laps = 7;
+  s.place = 3;
+  f1_apply_stat(l, 102, s, 2000);
+  CHECK_EQ((int) f1_laps_down(l, 2), 2);
+  CHECK_EQ((int) f1_laps_down(l, 1), 0);
+}
+
+static void test_battle() {
+  F1Race r = field(12);
+  int32_t gaps[12] = {-1, 5000, 5800, 9000, 9300, 20000, 21000, 30000, 31000, 40000, 40100, 50000};
+  read_all(r, 1000, gaps);
+  // 3 and 4 (0.3 s) are closest; 9 and 10 (0.1 s) are outside the top 10
+  CHECK_EQ(f1_pick_battle(r, 1000), 3);
+  // Kept while still a pair, even when another gets closer
+  r.car[2].gap_ms = 5100;
+  CHECK_EQ(f1_pick_battle(r, 5000), 3);
+  // After the hold, the closer pair
+  CHECK_EQ(f1_pick_battle(r, 1000 + kF1BattleHoldMs + 1), 1);
+  // No gaps: none
+  F1Race u = field(5);
+  CHECK_EQ(f1_pick_battle(u, 0), -1);
+}
+
+static void test_director() {
+  F1Race r = field(10);
+  int32_t gaps[10] = {-1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000};
+  read_all(r, 1000, gaps);
+  F1Director d;
+  const uint8_t all = kF1AllScenes;
+  // Two or more: in turn
+  f1_direct(d, r, all, true, 4, 1000);
+  CHECK(d.scene == F1Scene::TRACK);
+  f1_direct(d, r, all, true, 4, 1000 + kF1SceneMs - 1);
+  CHECK(d.scene == F1Scene::TRACK);
+  f1_direct(d, r, all, true, 4, 1000 + kF1SceneMs);
+  CHECK(d.scene == F1Scene::RIBBON);
+  f1_direct(d, r, all, true, 4, 1000 + 2 * kF1SceneMs);
+  CHECK(d.scene == F1Scene::BATTLE);
+  f1_direct(d, r, all, true, 4, 1000 + 3 * kF1SceneMs);
+  CHECK(d.scene == F1Scene::DRIVER);
+  f1_direct(d, r, all, true, 4, 1000 + 4 * kF1SceneMs);
+  CHECK(d.scene == F1Scene::TRACK);
+  // No followed driver: your driver is skipped
+  F1Director d2;
+  const uint8_t two = (1 << (uint8_t) F1Scene::BATTLE) | (1 << (uint8_t) F1Scene::DRIVER);
+  f1_direct(d2, r, two, true, -1, 0);
+  CHECK(d2.scene == F1Scene::BATTLE);
+  f1_direct(d2, r, two, true, -1, kF1SceneMs * 3);
+  CHECK(d2.scene == F1Scene::BATTLE);
+  // One scene: stays, however long
+  F1Director d3;
+  const uint8_t one = 1 << (uint8_t) F1Scene::RIBBON;
+  f1_direct(d3, r, one, true, 4, 0);
+  CHECK(d3.scene == F1Scene::RIBBON);
+  f1_direct(d3, r, one, true, 4, 10 * kF1SceneMs);
+  CHECK(d3.scene == F1Scene::RIBBON);
+  // A moment cuts in, plays its length, then the scene comes back
+  F1Moment m;
+  m.kind = F1MomentKind::OVERTAKE;
+  m.at_ms = 10 * kF1SceneMs;
+  f1_push_moment(r, m);
+  f1_direct(d3, r, one, true, 4, 10 * kF1SceneMs + 100);
+  CHECK(d3.playing.kind == F1MomentKind::OVERTAKE);
+  CHECK_EQ((int) r.nm, 0);
+  f1_direct(d3, r, one, true, 4, 10 * kF1SceneMs + 100 + f1_moment_ms(F1MomentKind::OVERTAKE));
+  CHECK(d3.playing.kind == F1MomentKind::NONE);
+  CHECK(d3.scene == F1Scene::RIBBON);
+  // Moments off: they never play, and don't pile up
+  f1_push_moment(r, m);
+  F1Director d4;
+  f1_direct(d4, r, one, false, 4, 10 * kF1SceneMs + 1);
+  CHECK(d4.playing.kind == F1MomentKind::NONE);
+  CHECK_EQ((int) r.nm, 0);
+  // A stale moment is dropped
+  m.at_ms = 0;
+  f1_push_moment(r, m);
+  F1Director d5;
+  f1_direct(d5, r, one, true, 4, 2 * kF1SceneMs);
+  CHECK(d5.playing.kind == F1MomentKind::NONE);
+  // Practice: no track map or battle cam; a pick of only those shows the order
+  F1Race p = field(10);
+  p.kind = F1Kind::PRACTICE;
+  F1Director d6;
+  f1_direct(d6, p, (1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::BATTLE), true, 4, 0);
+  CHECK(d6.scene == F1Scene::COUNT);
+  // The queue keeps the newest kF1Moments
+  F1Race q = field(3);
+  for (uint32_t i = 0; i < 6; i++) {
+    F1Moment x;
+    x.kind = F1MomentKind::OVERTAKE;
+    x.at_ms = i;
+    f1_push_moment(q, x);
+  }
+  CHECK_EQ((int) q.nm, (int) kF1Moments);
+  CHECK_EQ(q.moment[0].at_ms, 2u);
+}
+
+static void test_overtake_rules() {
+  F1Weekend w;
+  F1Race r;
+  f1_begin(r, 7, F1Kind::RACE);
+  F1Order o;
+  o.n = 8;
+  for (uint8_t i = 0; i < 8; i++) {
+    o.e[i].id = 200 + i;
+    o.e[i].order = i + 1;
+  }
+  F1Status st;
+  st.state = F1State::IN;
+  st.lap = 1;
+  f1_apply_status(r, st, 1000);
+  CHECK_EQ((int) r.nm, 1);  // lights out
+  f1_pop_moment(r);
+  f1_apply_order(r, o, &w, 1000);
+  // Lap 1: a swap isn't told
+  std::swap(o.e[0].order, o.e[1].order);
+  f1_apply_order(r, o, &w, 2000);
+  CHECK_EQ((int) r.nm, 0);
+  st.lap = 5;
+  f1_apply_status(r, st, 3000);
+  // P2 passes P1
+  std::swap(o.e[0].order, o.e[1].order);
+  f1_apply_order(r, o, &w, 4000);
+  CHECK_EQ((int) r.nm, 1);
+  CHECK_EQ((int) r.moment[0].pos, 1);
+  CHECK_EQ(r.moment[0].a, 200u);
+  CHECK_EQ(r.moment[0].b, 201u);
+  // And back within a minute: not told again
+  std::swap(o.e[0].order, o.e[1].order);
+  f1_apply_order(r, o, &w, 30000);
+  CHECK_EQ((int) r.nm, 1);
+  // P7 and P8 swap: outside the top 5, not told unless one is followed
+  std::swap(o.e[6].order, o.e[7].order);
+  f1_apply_order(r, o, &w, 100000);
+  CHECK_EQ((int) r.nm, 1);
+  std::swap(o.e[6].order, o.e[7].order);
+  f1_apply_order(r, o, &w, 200000, 206);
+  CHECK_EQ((int) r.nm, 2);
+  // Not a race: never
+  F1Race q;
+  f1_begin(q, 8, F1Kind::QUALI);
+  st.lap = 5;
+  f1_apply_status(q, st, 0);
+  f1_apply_order(q, o, &w, 0);
+  std::swap(o.e[0].order, o.e[1].order);
+  f1_apply_order(q, o, &w, 1000);
+  CHECK_EQ((int) q.nm, 0);
+  // A new competition starts over
+  f1_begin(r, 9, F1Kind::RACE);
+  CHECK_EQ((int) r.n, 0);
+  CHECK_EQ((int) r.nm, 0);
+
+  // A round after a gap tells nothing that already happened. Picked at lap
+  // 34 (or a restart then): no lights out.
+  for (uint8_t i = 0; i < 8; i++)
+    o.e[i].order = i + 1;
+  F1Race late;
+  f1_begin(late, 10, F1Kind::RACE);
+  st.state = F1State::IN;
+  st.lap = 34;
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 500000, 0), 1);
+  CHECK_EQ((int) late.nm, 0);
+  CHECK_EQ((int) late.lap, 34);
+  CHECK_EQ((int) late.n, 8);
+  // The next round, 10 s on, tells a pass
+  std::swap(o.e[0].order, o.e[1].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 510000, 500000), 0);
+  CHECK_EQ((int) late.nm, 1);
+  f1_pop_moment(late);
+  // Back after half an hour on another page: the passes meanwhile aren't told
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000, 510000), 1);
+  CHECK_EQ((int) late.nm, 0);
+  // Just inside kF1StaleMs is still the same watch
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000 + kF1StaleMs, 2310000), 0);
+  CHECK_EQ((int) late.nm, 1);
+  // On before the start, the page sees the lights go out
+  F1Race early;
+  f1_begin(early, 11, F1Kind::RACE);
+  st.state = F1State::PRE;
+  st.lap = 0;
+  CHECK_EQ((int) f1_apply_round(early, st, o, &w, 1000, 0), 0);
+  st.state = F1State::IN;
+  st.lap = 1;
+  CHECK_EQ((int) f1_apply_round(early, st, o, &w, 11000, 1000), 0);
+  CHECK_EQ((int) early.nm, 1);
+  CHECK(early.moment[0].kind == F1MomentKind::LIGHTS);
+}
+
+// After the flag, as the panel's main loop runs it: the weekend read once a
+// minute, a round whenever f1_round_every says one is due, the page drawn
+// every second. From the recording: the chequered flag at 6495 s, ESPN's
+// status "post" from 7520 s, lights out at 1276 s, close to the weekend's
+// listed race start (16:00 UTC). The docs page says the result stays up for
+// an hour after the flag: the page draws it, not "Waiting for timing",
+// every second it follows the race.
+static void test_after_flag() {
+  std::vector<TapeRow> tape = load_tape();
+  CHECK(tape.size() > 3000);
+  if (tape.empty())
+    return;
+  F1Weekend w;
+  std::string wdoc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(wdoc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  int race = -1;
+  for (uint8_t i = 0; i < w.ns; i++)
+    if (w.s[i].comp == 401839142)
+      race = i;
+  CHECK(race >= 0);
+  if (race < 0)
+    return;
+  const double kLights = 1276.3, kFlag = 6495.1, kPost = 7519.9;
+  const int64_t start = w.s[race].start;
+  CHECK_EQ(start, (int64_t) 1795968000);  // 2026-11-29 16:00 UTC
+
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  std::string order_doc, status_doc;
+  size_t k = 0;
+  uint32_t round_ms = 0, round_ok_ms = 0, week_ms = 0;
+  int drawn = 0, waiting = 0, rounds_over = 0, first_waiting = -1;
+  double followed_until = 0;
+  // Up to 4 hours after lights out, past the end of the follow window
+  for (double t = kFlag - 300; t < kLights + 4 * 3600; t += 1) {
+    while (k < tape.size() && tape[k].t <= t) {
+      const TapeRow &row = tape[k++];
+      if (row.kind == "order")
+        order_doc = row.doc;
+      else if (row.kind == "status")
+        status_doc = row.doc;
+    }
+    const uint32_t now_ms = (uint32_t) (t * 1000);
+    const int64_t tnow = start + (int64_t) (t - kLights);
+    // The weekend read, once a minute: the race's state as ESPN says it then
+    if (week_ms == 0 || now_ms - week_ms >= kF1WeekendNearMs) {
+      w.s[race].state = t < kPost ? F1State::IN : F1State::POST;
+      week_ms = now_ms;
+    }
+    const int s = f1_active(w, tnow);
+    if (s != race)
+      break;
+    followed_until = t;
+    const bool over = f1_over(w, s, r, round_ok_ms);
+    if (round_ms == 0 || now_ms - round_ms >= f1_round_every(over)) {
+      round_ms = now_ms;
+      F1Status st;
+      StrSource ss(status_doc);
+      CHECK(parse_f1_status_from(ss, st));
+      F1Order o;
+      StrSource so(order_doc);
+      CHECK(parse_f1_order_from(so, o));
+      f1_apply_round(r, st, o, &w, now_ms, round_ok_ms);
+      round_ok_ms = now_ms;
+      if (over)
+        rounds_over++;
+    }
+    if (t < kFlag)
+      continue;
+    if (f1_fresh(f1_over(w, s, r, round_ok_ms), round_ok_ms, now_ms)) {
+      drawn++;
+    } else {
+      waiting++;
+      if (first_waiting < 0)
+        first_waiting = (int) (t - kFlag);
+    }
+  }
+  if (waiting > 0)
+    printf("  after the flag: waiting for timing %d of %d s, first at flag + %d s\n", waiting, drawn + waiting,
+           first_waiting);
+  CHECK_EQ(waiting, 0);
+  // The race is followed at least an hour past the flag
+  CHECK(followed_until - kFlag >= 3600);
+  CHECK(drawn >= 3600);
+  CHECK(r.state == F1State::POST);
+  // Once over, the result is read every 5 minutes, not every 10 s: the
+  // follow window's time after "post" over 5 minutes, give or take one
+  const int want = (int) ((followed_until - kPost) / 300);
+  CHECK(rounds_over >= want - 1 && rounds_over <= want + 1);
+
+  // A session still running is drawn only while its reads keep coming
+  F1Race live;
+  f1_begin(live, 401839142, F1Kind::RACE);
+  live.state = F1State::IN;
+  w.s[race].state = F1State::IN;
+  CHECK(!f1_over(w, race, live, 1000));
+  CHECK(f1_fresh(false, 1000, 1000 + kF1StaleMs - 1));
+  CHECK(!f1_fresh(false, 1000, 1000 + kF1StaleMs));
+  CHECK(!f1_fresh(false, 1000, 1000 + 150 * 1000));
+  // Over only when the weekend and the session's status both say so, for
+  // the session the race is, and a round has read it
+  live.state = F1State::POST;
+  CHECK(!f1_over(w, race, live, 1000));  // the weekend still says "in"
+  w.s[race].state = F1State::POST;
+  CHECK(f1_over(w, race, live, 1000));
+  CHECK(!f1_over(w, race, live, 0));
+  CHECK(!f1_over(w, -1, live, 1000));
+  CHECK(!f1_over(w, race == 0 ? 1 : 0, live, 1000));
+  // Never read: never drawn, over or not
+  CHECK(!f1_fresh(true, 0, 1000));
+  CHECK(!f1_fresh(false, 0, 1000));
+  // A finished session's result stays up between its 5-minute reads, and
+  // past them when one fails
+  CHECK(f1_fresh(true, 1000, 1000 + kF1OverMs - 1));
+  CHECK(f1_fresh(true, 1000, 1000 + 3 * kF1OverMs));
+}
+
+static void test_schedule() {
+  F1Weekend w;
+  w.valid = true;
+  w.ns = 3;
+  const int64_t t0 = 1800000000;
+  w.s[0] = {1, t0, F1Kind::PRACTICE, F1State::POST, "FP3"};
+  w.s[1] = {2, t0 + 3600 * 4, F1Kind::QUALI, F1State::PRE, "Qual"};
+  w.s[2] = {3, t0 + 86400, F1Kind::RACE, F1State::PRE, "Race"};
+  // An hour after FP3 began: its result still
+  CHECK_EQ(f1_active(w, t0 + 3600), 0);
+  CHECK_EQ(f1_next_session(w, t0 + 3600), 1);
+  // FP3 long over, quali hours away: nothing
+  CHECK_EQ(f1_active(w, t0 + 3600 * 3 + 60), -1);
+  CHECK_EQ(f1_weekend_every(w, t0 + 3600 * 3 + 60), kF1WeekendMs);
+  // Inside the lead: quali
+  CHECK_EQ(f1_active(w, t0 + 3600 * 4 - 60), 1);
+  CHECK_EQ(f1_weekend_every(w, t0 + 3600 * 4 - 600), kF1WeekendNearMs);
+  // A session ESPN never moved past "pre" isn't followed forever
+  CHECK_EQ(f1_active(w, t0 + 3600 * 9), -1);
+  F1Weekend none;
+  CHECK_EQ(f1_active(none, t0), -1);
+  CHECK_EQ(f1_weekend_every(none, t0), kF1WeekendNearMs);
+  CHECK_STR(f1_session_word(w.s[1]), "QUALIFYING");
+  CHECK_STR(f1_session_word(w.s[0]), "FP3");
+  CHECK_STR(f1_session_word(w.s[2]), "RACE");
+}
+
+static void test_settings() {
+  CHECK_EQ((int) f1_scenes_from("track"), 1);
+  CHECK_EQ((int) f1_scenes_from("driver,track"), 9);
+  CHECK_EQ((int) f1_scenes_from("track,ribbon,battle,driver"), 15);
+  CHECK_EQ((int) f1_scenes_from(""), 0);
+  CHECK_EQ((int) f1_scenes_from("track,track"), 0);
+  CHECK_EQ((int) f1_scenes_from("track,"), 0);
+  CHECK_EQ((int) f1_scenes_from("map"), 0);
+  CHECK_EQ((int) f1_scenes_from(nullptr), 0);
+  char t[48];
+  f1_scenes_text(9, t, sizeof(t));
+  CHECK_STR(t, "track,driver");
+  f1_scenes_text(15, t, sizeof(t));
+  CHECK_STR(t, "track,ribbon,battle,driver");
+  f1_scenes_text(0, t, sizeof(t));
+  CHECK_STR(t, "");
+  CHECK(f1_code_ok("NOR"));
+  CHECK(f1_code_ok(""));
+  CHECK(f1_code_ok("LI"));
+  CHECK(!f1_code_ok("nor"));
+  CHECK(!f1_code_ok("NORR"));
+  CHECK(!f1_code_ok("N"));
+  CHECK(!f1_code_ok("N0R"));
+  CHECK(!f1_code_ok(nullptr));
+}
+
+// The flag's wave stands in for sin: within 0.06 of the host's sin over
+// several turns, both signs, and the same pixel offset nearly everywhere.
+static void test_wave() {
+  int same = 0, n = 0;
+  for (int i = -2000; i <= 4000; i++) {
+    const float a = i / 100.0f;
+    CHECK(std::fabs(espn::f1_wave(a) - std::sin((double) a)) < 0.06);
+    same += std::lround(3 * espn::f1_wave(a)) == std::lround(3 * std::sin((double) a));
+    n++;
+  }
+  CHECK(same * 100 >= n * 90);
+  CHECK(espn::f1_wave(0) == 0.0f);
+  CHECK(std::fabs(espn::f1_wave(3.14159265f / 2) - 1.0f) < 1e-5f);
+  CHECK(std::fabs(espn::f1_wave(-3.14159265f / 2) + 1.0f) < 1e-5f);
+}
+
+int main() {
+  test_names();
+  test_parsers();
+  test_replay();
+  test_reads();
+  test_gap_rules();
+  test_battle();
+  test_director();
+  test_overtake_rules();
+  test_schedule();
+  test_after_flag();
+  test_settings();
+  test_wave();
+  printf("test_racing: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

@@ -16,8 +16,11 @@
 // between-games cards by id, {"next": true, "clock": false} (cards.h); remote1 to
 // remote4 what the WizMote's buttons do (set_request.h RemoteTarget); fxlists the
 // effect playlists, [{"n": "Party", "shuffle": true, "fx": [{"e": "Matrix", "p": "Party",
-// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). Brightness and
-// scroll are the Home Assistant numbers of the same names.
+// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). brightness and
+// speed are the Home Assistant numbers Brightness and Scroll Speed (speed 1 to
+// 20, scroll_speed.h). Firmware before the 1 to 20 scale wrote "scroll", 1 to
+// 10; a restore leaves that out, since a step on the old scale isn't one on
+// this.
 //
 // An import is checked whole before anything changes: a value of the wrong
 // type, or text the panel can't read (a team, a time, an address), refuses
@@ -43,6 +46,7 @@
 #include "espn_parse.h"
 #include "fx_playlists.h"
 #include "playlists.h"
+#include "scroll_speed.h"
 #include "set_request.h"
 
 namespace espn {
@@ -51,12 +55,11 @@ namespace espn {
 // older firmware lists what it doesn't know and restores the rest.
 constexpr int kSettingsSchema = 1;
 // The largest import the panel reads. A typical document is about 1 KB; one
-// with every favorite in all 16 playlists is about 6 KB, and four full
-// effect playlists add about 3 KB (test_settings.cpp checks the fullest
-// export fits). The buffer is PSRAM, held only during an import.
-constexpr size_t kSettingsMaxBytes = 12288;
-constexpr int kScrollMin = 1;
-constexpr int kScrollMax = 10;
+// with every favorite in all 16 playlists is about 6 KB, four full effect
+// playlists add about 3 KB, and 16 followed golfers with names at their cap
+// add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
+// buffer is PSRAM, held only during an import.
+constexpr size_t kSettingsMaxBytes = 16384;
 
 enum class SettingType : uint8_t { NONE, BOOL, INT, TEXT, LIST, PLAYLISTS, CARDS, FX_PLAYLISTS };
 
@@ -66,13 +69,14 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays"};
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments"};
   static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "flrad", "flface"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
-                                      "sport", "town", "after", "remote1", "remote2", "remote3", "remote4", "flrx"};
+                                      "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -104,11 +108,24 @@ inline std::string team_ref_text(JsonObjectConst t) {
   return std::string(l) + ":" + std::to_string(id);
 }
 
+// A favorite as the backup's favs list writes it: the ref, and an athlete's
+// kept name after it, "pga:9478:Scottie Scheffler" (fav_names.h). Strings
+// as the whole export builds (team_ref_text), only when a backup is taken or
+// checked.
+inline std::string fav_ref_text(JsonObjectConst t) {
+  std::string ref = team_ref_text(t);
+  const LeagueInfo *info = league_by_key(t["l"] | "");
+  std::string name = athlete_name_clean(t["name"] | "");
+  if (ref.empty() || info == nullptr || !athlete_league((uint8_t) info->league) || name.empty())
+    return ref;
+  return ref + ":" + name;
+}
+
 // The settings document from the state document (GET /gameday/state), which
 // the panel keeps built on its main loop, so the web server never reads a
 // setting while the loop changes it. live_mask is Live games' own list (0 for
 // automatic): the state's live list is what the panel scans now, every league
-// while no favorite is picked. brightness and scroll are -1 in a build without
+// while no favorite is picked. brightness and scroll (Scroll Speed) are -1 in a build without
 // those numbers. Keys the state leaves out (autoupd and beta in some builds)
 // are left out here too.
 inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out) {
@@ -123,10 +140,10 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "lockon",     "release",
                                       "collide",  "today",    "jump",     "banner",      "favtake",    "live",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "field",    "winbar",      "spark",      "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists"};
@@ -139,7 +156,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
         continue;
       std::vector<std::string> favs;
       for (JsonVariantConst f : s["favs"].as<JsonArrayConst>())
-        favs.push_back(f.is<JsonObjectConst>() && !(f["btn"] | false) ? team_ref_text(f) : std::string());
+        favs.push_back(f.is<JsonObjectConst>() && !(f["btn"] | false) ? fav_ref_text(f) : std::string());
       while (!favs.empty() && favs.back().empty())
         favs.pop_back();
       JsonArray list = out["favs"].to<JsonArray>();
@@ -228,7 +245,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "live") == 0) {
       JsonArray live = out["live"].to<JsonArray>();
       for (const auto &l : kLeagues)
-        if (live_mask & (1u << (uint8_t) l.league))
+        if (live_mask_games(live_mask) & (1u << (uint8_t) l.league))
           live.add(l.key);
     } else if (strcmp(k, "tz") == 0) {
       if (s["tz_name"].is<const char *>())
@@ -251,7 +268,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   if (brightness >= 0)
     out["brightness"] = brightness;
   if (scroll >= 0)
-    out["scroll"] = scroll;
+    out["speed"] = scroll;
 }
 
 // Pick the best game was on by default through this release, so a backup
@@ -409,7 +426,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
-            (k == "after" && after_parse(text) < 0)) {
+            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;
         }
@@ -418,6 +435,17 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           if (op.text != target.nick)
             out.kept.push_back(k);
           continue;
+        }
+        if (k == "leaderboards") {
+          // A sport or league from newer firmware is left out and listed;
+          // the sports this one has still restore.
+          parse_set(k, text, op, target.fav_max);
+          for (const auto &s : op.refused)
+            out.skipped.push_back(k + "=" + s);
+          op.refused.clear();
+          if (op.named == 0)
+            continue;
+          break;
         }
         if (strncmp(k.c_str(), "remote", 6) == 0 && !parse_set(k, text, op, target.fav_max)) {
           // A team or sport this firmware doesn't know: left out and listed.
@@ -439,7 +467,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           std::string keys;
           for (JsonVariantConst e : list) {
             const char *lk = e.as<const char *>();
-            if (league_by_key(lk) == nullptr) {
+            const LeagueInfo *info = league_by_key(lk);
+            if (info == nullptr || leaderboard_sport(info->sport)) {
               out.skipped.push_back("live=" + std::string(lk));
               continue;
             }
@@ -475,6 +504,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
               if (f == t)
                 t = TeamRef{};
           op.teams.push_back(t);
+          op.names.push_back(t.id != 0 && athlete_league(t.league) ? fav_ref_name(text) : std::string());
         }
         break;
       }
@@ -675,7 +705,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     }
   }
 
-  for (const char *n : {"brightness", "scroll"}) {
+  // The old scale's "scroll" isn't read: the unknown keys below list it.
+  for (const char *n : {"brightness", "speed"}) {
     JsonVariantConst v = doc[n];
     if (v.isNull())
       continue;
@@ -694,7 +725,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
   for (JsonPairConst p : doc) {
     const char *k = p.key().c_str();
     bool known = strcmp(k, "schema") == 0 || strcmp(k, "version") == 0 || strcmp(k, "name") == 0 ||
-                 strcmp(k, "brightness") == 0 || strcmp(k, "scroll") == 0;
+                 strcmp(k, "brightness") == 0 || strcmp(k, "speed") == 0;
     for (const char *s : kSetKeys)
       known = known || (strcmp(k, s) == 0 && !set_key_once(s) && !set_key_secret(s));
     if (!known)

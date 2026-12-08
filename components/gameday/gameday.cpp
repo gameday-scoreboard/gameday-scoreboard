@@ -468,6 +468,7 @@ void GamedayComponent::setup() {
       this->prefs7_.flags |= FAV7_TODAY;
     this->pref7_.save(&this->prefs7_);  // same reason as Prefs4 above
   }
+  this->prefs7_.live_mask = ::espn::live_mask_games(this->prefs7_.live_mask);
   this->pref8_ = global_preferences->make_preference<Prefs8>(fnv1_hash("gameday_prefs8_v1"));
   if (!this->pref8_.load(&this->prefs8_)) {
     // Firmware before this had one switch for every sport: start baseball
@@ -493,6 +494,14 @@ void GamedayComponent::setup() {
     this->prefs9_ = Prefs9{};  // no playlists: Favorite teams plays every favorite
   if (this->prefs9_.sport > ::espn::kSportCount || this->prefs9_.active != 0)
     this->prefs9_.sport = 0;
+  this->pref_tourney_ = global_preferences->make_preference<PrefsTourney>(fnv1_hash("gameday_tourney_v1"));
+  if (!this->pref_tourney_.load(&this->prefs_tourney_))
+    this->prefs_tourney_ = PrefsTourney{};
+  for (uint8_t t = 0; t < ::espn::kTourneyCount; t++)
+    this->tourney_end_[t] = this->prefs_tourney_.ended[t];
+  if (::espn::tourney_info(this->prefs_tourney_.tourney) == nullptr || this->prefs9_.active != 0 ||
+      this->prefs9_.sport != 0)
+    this->prefs_tourney_.tourney = 0;  // tourney_tick_ stops one whose time is over once the clock is set
   this->pref10_ = global_preferences->make_preference<Prefs10>(fnv1_hash("gameday_prefs10_v1"));
   if (!this->pref10_.load(&this->prefs10_)) {
     this->prefs10_ = Prefs10{};  // no options, no schedule under way
@@ -504,6 +513,8 @@ void GamedayComponent::setup() {
     this->prefs10_.sched_applied = this->prefs10_.sched_before = 0;
     this->prefs10_.sched_sport = this->prefs10_.sched_mode = 0;
   }
+  this->load_leaderboards_();
+  this->load_fav_names_();
   this->pref11_ = global_preferences->make_preference<Prefs11>(fnv1_hash("gameday_prefs11_v1"));
   if (!this->pref11_.load(&this->prefs11_))
     this->prefs11_ = Prefs11{};  // each button on its own favorite
@@ -525,6 +536,11 @@ void GamedayComponent::setup() {
   this->load_hook_();
   this->load_wx_();
   this->load_fl_();
+  this->load_f1_();
+  this->load_golf_page_();
+  this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
+  if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
+    this->prefs_boot_ = PrefsBoot{};
   this->pref6_ = global_preferences->make_preference<Prefs6>(fnv1_hash("gameday_prefs6_v1"));
   if (!this->pref6_.load(&this->prefs6_) || this->prefs6_.auto_update > 1)
     this->prefs6_ = Prefs6{};
@@ -536,6 +552,7 @@ void GamedayComponent::setup() {
   this->apply_channel_();
 #endif
   this->settle_update_mark_();
+  this->move_scroll_scale_();
   this->team_cache_pref_ =
       global_preferences->make_preference<::espn::TeamCache>(fnv1_hash("gameday_team_cache_v1"));
   this->live_cache_pref_ =
@@ -663,6 +680,11 @@ void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<Lea
   const ::espn::Team *fallback_before = this->fallback_team_();
   this->fx_between_end_("the favorites changed");
   this->rebuild_favorites_(true);
+  // Every tour on reads again, so a golfer followed or dropped is on the next
+  // turn, not at the next read (up to 6 hours away after a final).
+  if (this->golf_ != nullptr)
+    for (uint32_t &ms : this->golf_->read_ms)
+      ms = 0;
   if (this->prefs2_.mode == (uint8_t) Mode::FAVORITES && (was_fav_mode || this->favorites_mode_())) {
     // The list changed under the mode: drop the board and let the next
     // cycle refresh what is missing and re-pick.
@@ -872,9 +894,10 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // it is every favorite. keep (list= in the same request, as a rename sends
   // it) names it instead.
   // A sport row playing goes on playing, unless list= names what plays.
-  uint8_t sport_before = this->prefs9_.sport;
+  uint8_t sport_before = this->prefs9_.sport, tourney_before = this->prefs_tourney_.tourney;
   p.sport = keep >= 0 && keep <= p.count ? 0 : sport_before;
   this->prefs9_ = p;
+  this->save_tourney_(keep >= 0 && keep <= p.count ? 0 : tourney_before);  // as a sport row does
   uint8_t active = 0;
   if (keep >= 0 && keep <= p.count) {
     active = (uint8_t) keep;
@@ -922,7 +945,9 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
     return;
   }
   // A rename alone plays the same teams, so the board stays as it is.
-  if (this->favorites_mode_() && ((active != 0) != was_active || mask != active_mask || p.sport != sport_before))
+  if (this->favorites_mode_() &&
+      ((active != 0) != was_active || mask != active_mask || p.sport != sport_before ||
+       this->prefs_tourney_.tourney != tourney_before))
     this->set_active_list_(active, false);  // other teams play now: pick again
   else
     this->rebuild_state_(&this->last_fields_);
@@ -931,25 +956,50 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
 // From the page, Home Assistant or the remote (announce: the name goes up on
 // the board, so a press in the dark says what it picked). Favorite teams
 // starts playing it, from its first card.
-void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce) {
+void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney) {
   this->clear_held_(false);  // the pick below plays the list from its first card
   const uint16_t sport_was = this->sport_list_();
+  const uint8_t tourney_was = this->prefs_tourney_.tourney;
   if (n > this->prefs9_.count)
     n = 0;
   if (n != 0)
     row = 0;
-  if (n != this->prefs9_.active || row != this->prefs9_.sport) {
+  const ::espn::TourneyInfo *ti = ::espn::tourney_info(tourney);
+  if (n != 0 || row != 0)
+    ti = nullptr;
+  tourney = ti != nullptr ? tourney : 0;
+  if (n != this->prefs9_.active || row != this->prefs9_.sport || tourney != this->prefs_tourney_.tourney) {
     this->prefs9_.active = n;
     this->prefs9_.sport = row;
     this->pref9_.save(&this->prefs9_);
+    this->save_tourney_(tourney);
     this->sync_prefs_();
     ESP_LOGI(TAG, "Playlist: %s",
-             row != 0 ? ::espn::kSportRowNames[row - 1] : n == 0 ? "every favorite" : this->list_name_(n).c_str());
+             ti != nullptr ? ti->name
+             : row != 0    ? ::espn::kSportRowNames[row - 1]
+             : n == 0      ? "every favorite"
+                           : this->list_name_(n).c_str());
   }
   this->publish_playlist_select_();
   if (announce)  // in the playlist's color and icon, if it has them
-    this->say(row != 0 ? ::espn::kSportRowNames[row - 1] : n == 0 ? "All favorites" : this->list_name_(n), 3,
-              this->list_mark_(n));
+    this->say(ti != nullptr ? std::string(ti->name)
+              : row != 0    ? ::espn::kSportRowNames[row - 1]
+              : n == 0      ? "All favorites"
+                            : this->list_name_(n),
+              3, this->list_mark_(n));
+  if (tourney != tourney_was) {
+    // Finals read with or without a tournament's filter are the wrong ones
+    // now: the rotation reads its days again.
+    this->recap_days_.clear();
+    this->recap_cards_.clear();
+    for (size_t s = 0; s < ::espn::kGameLeagueCount; s++) {
+      this->recap_back_[s] = ::espn::RecapWalk{};
+      this->recap_fwd_[s] = ::espn::RecapWalk{};
+      this->recap_fwd_next_[s] = 0;
+      this->recap_fwd_match_[s].clear();
+    }
+    this->recap_fwd_round_[0] = '\0';
+  }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
     this->set_mode_((uint8_t) Mode::FAVORITES);
     return;
@@ -957,7 +1007,9 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce) {
   if (sport_was != 0 || this->sport_list_() != 0) {
     // To or from a sport playlist: the board scans its sports, or picks
     // from the favorites again, from nothing, as a mode change does.
-    if (this->sport_list_() != 0)
+    if (ti != nullptr && this->sport_list_() != 0)
+      ESP_LOGI(TAG, "%s: %s, and every favorite while it plays", ti->name, ti->what);
+    else if (this->sport_list_() != 0)
       ESP_LOGI(TAG, "Playlist %s: live games over%s, and its teams take over",
                this->list_name_(n).c_str(), ::espn::list_leagues_text(this->sport_list_()).c_str());
     this->board_ready_ = false;
@@ -983,6 +1035,7 @@ void GamedayComponent::stop_sport_row_() {
   this->prefs9_.active = 0;
   this->prefs9_.sport = 0;
   this->pref9_.save(&this->prefs9_);
+  this->save_tourney_(0);
   this->sync_prefs_();
   ESP_LOGI(TAG, "Playlist: every favorite");
   this->publish_playlist_select_();
@@ -997,6 +1050,61 @@ void GamedayComponent::set_sport_row_(uint8_t row, bool announce) {
   this->play_list_(0, row, announce);
 }
 
+void GamedayComponent::save_tourney_(uint8_t t) {
+  if (t == this->prefs_tourney_.tourney)
+    return;
+  this->prefs_tourney_.tourney = t;
+  this->pref_tourney_.save(&this->prefs_tourney_);
+}
+
+void GamedayComponent::set_tourney_row_(uint8_t t, bool announce) {
+  const ::espn::TourneyInfo *ti = ::espn::tourney_info(t);
+  if (ti == nullptr || !((this->tourney_rows_() >> (t - 1)) & 1u)) {
+    ESP_LOGW(TAG, "No %s row now: it is only offered while the tournament is on",
+             ti != nullptr ? ti->name : "such tournament");
+    this->publish_playlist_select_();
+    return;
+  }
+  this->play_list_(0, 0, announce, t);
+}
+
+uint8_t GamedayComponent::tourney_rows_() const {
+  if (this->time_ == nullptr || !this->clock_set_())
+    return 0;
+  ESPTime now = this->time_->now();
+  if (!now.is_valid())
+    return 0;
+  return ::espn::tourney_rows(now.month, now.day_of_month, (int64_t) now.timestamp, this->tourney_end_);
+}
+
+void GamedayComponent::tourney_tick_() {
+  if (this->time_ == nullptr || !this->clock_set_())
+    return;
+  const uint8_t rows = this->tourney_rows_();
+  const uint8_t t = this->prefs_tourney_.tourney;
+  const bool over = t != 0 && !((rows >> (t - 1)) & 1u);
+  if (over) {
+    // Its time is over: Favorite teams plays every favorite again, from a
+    // fresh board, as a playlist's schedule ending does. A panel in another
+    // mode, or on a held remote button, keeps it: only the saved row goes
+    // (play_list_ would switch to Favorite teams and drop the hold).
+    ESP_LOGI(TAG, "%s is over: back to every favorite", ::espn::kTourneys[t - 1].name);
+    if (this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->prefs11_.held == 0) {
+      this->play_list_(0, 0, false);
+      this->say(std::string(::espn::kTourneys[t - 1].name) + " is over", 3);
+    } else {
+      this->stop_sport_row_();
+    }
+  }
+  // The rows on offer changed, or the saved row went: the select and the
+  // state say so (stop_sport_row_ alone leaves the state as it was).
+  if (rows == this->tourney_rows_was_ && !over)
+    return;
+  this->tourney_rows_was_ = rows;
+  this->publish_playlist_select_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
 void GamedayComponent::select_playlist(const std::string &option) {
   if (option == "All favorites") {
     this->set_active_list_(0, false);
@@ -1008,12 +1116,21 @@ void GamedayComponent::select_playlist(const std::string &option) {
       this->set_sport_row_(row, false);
       return;
     }
+  const uint8_t trows = this->tourney_rows_();
+  for (uint8_t t = 1; t <= ::espn::kTourneyCount; t++)
+    if (((trows >> (t - 1)) & 1u) && option == ::espn::kTourneys[t - 1].name) {
+      this->set_tourney_row_(t, false);
+      return;
+    }
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     if (this->list_name_(n) == option) {
       this->set_active_list_(n, false);
       return;
     }
-  ESP_LOGW(TAG, "Unknown playlist '%s'", option.c_str());
+  // The name in an info line only: it's the owner's text, and warnings go
+  // into the problem report.
+  ESP_LOGW(TAG, "Unknown playlist picked");
+  ESP_LOGI(TAG, "Unknown playlist '%s'", option.c_str());
   this->publish_playlist_select_();
 }
 
@@ -1033,6 +1150,14 @@ void GamedayComponent::publish_playlist_select_() {
       if (row == playing)
         current = this->playlist_options_.size();
       this->playlist_options_.push_back(::espn::kSportRowNames[row - 1]);
+    }
+  // The tournament rows on offer now (tourney.h), after the sport rows.
+  const uint8_t trows = this->tourney_rows_();
+  for (uint8_t t = 1; t <= ::espn::kTourneyCount; t++)
+    if ((trows >> (t - 1)) & 1u) {
+      if (t == this->prefs_tourney_.tourney)
+        current = this->playlist_options_.size();
+      this->playlist_options_.push_back(::espn::kTourneys[t - 1].name);
     }
   size_t first_list = this->playlist_options_.size();
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
@@ -1474,8 +1599,11 @@ void GamedayComponent::select_fx_playlist(const std::string &option) {
     }
   if (option == ::espn::kFxListStop)
     this->stop_fx_list_("None picked");
-  else
-    ESP_LOGW(TAG, "Unknown effect playlist '%s'", option.c_str());
+  else {
+    // As for playlists: the owner's name in an info line only.
+    ESP_LOGW(TAG, "Unknown effect playlist picked");
+    ESP_LOGI(TAG, "Unknown effect playlist '%s'", option.c_str());
+  }
   this->fx_changed_();
 }
 
@@ -1830,6 +1958,7 @@ void GamedayComponent::set_mode_(uint8_t m) {
       this->emit_({});  // redraw the ticker without the setup prompt
     return;
   }
+  this->keep_fallback_card_();  // before the mode changes, while the card is Live games'
   this->prefs2_.mode = m;
   this->pref2_.save(&this->prefs2_);
   ESP_LOGI(TAG, "Mode: %u", (unsigned) m);
@@ -1899,7 +2028,8 @@ void GamedayComponent::set_favorites_take_over(bool on) {
 std::vector<::espn::FavRef> GamedayComponent::fav_refs_() const {
   std::vector<::espn::FavRef> out;
   // A sport playlist: only its own teams take over.
-  const bool sport = this->sport_list_() != 0;
+  // A tournament row: every favorite does.
+  const bool sport = this->sport_list_() != 0 && this->prefs_tourney_.tourney == 0;
   const uint16_t mask = sport ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   for (const auto &e : this->fav_) {  // a button-only team takes nothing over: no id to match
     bool takes = !e.solo && (!sport || (e.slot >= 1 && e.slot <= 16 && ((mask >> (e.slot - 1)) & 1u)));
@@ -1946,13 +2076,18 @@ std::vector<League> GamedayComponent::live_leagues_() const {
 std::vector<::espn::TeamRef> GamedayComponent::sport_list_teams_() const {
   if (this->sport_list_() == 0)
     return {};
-  return ::espn::sport_list_teams(this->prefs9_.mask[this->prefs9_.active - 1], this->fav_refs_all_(),
-                                  this->prefs11_.solo);
+  // A tournament row: every favorite, so each still takes the panel near its kickoff.
+  return ::espn::sport_list_teams(this->prefs_tourney_.tourney != 0 ? 0xFFFF : this->prefs9_.mask[this->prefs9_.active - 1],
+                                  this->fav_refs_all_(), this->prefs11_.solo);
 }
 
 const ::espn::Team *GamedayComponent::live_team_() const {
   if (this->sport_list_() == 0)
     return this->fallback_team_();
+  // A tournament row: the tournament's cards between games, never a
+  // favorite's (its own game still takes the panel near its kickoff).
+  if (this->prefs_tourney_.tourney != 0)
+    return nullptr;
   std::vector<::espn::TeamRef> teams = this->sport_list_teams_();
   for (const auto &e : this->fav_)  // in the favorites' order, as favorite #1 is
     for (const auto &t : teams)
@@ -1969,6 +2104,19 @@ std::vector<League> GamedayComponent::own_live_leagues_() const {
     if (this->fav_counts_(i))
       fav_leagues.push_back(this->fav_league_(i));
   return ::espn::live_leagues(this->prefs7_.live_mask, fav_leagues);
+}
+
+bool GamedayComponent::every_league_() const {
+  if (this->no_team_default())
+    return true;
+  if (this->effective_mode_() != (uint8_t) Mode::LIVE || this->held_league_() >= 0 || this->sport_list_() != 0)
+    return false;
+  // A mask, not a list: this runs every 250 ms (top25_slots_).
+  uint16_t fav_mask = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_counts_(i) && this->fav_league_(i) < 16)
+      fav_mask |= (uint16_t) (1u << this->fav_league_(i));
+  return ::espn::live_every_league(this->prefs7_.live_mask, fav_mask);
 }
 
 void GamedayComponent::set_collision_alternate(bool alternate) {
@@ -2462,11 +2610,16 @@ void GamedayComponent::loop() {
     this->fire_action_("guard");  // the dim start is over: pages/guard.yaml applies the owner's brightness
   if (this->logos_.loop())
     this->fire_action_("logo_ready");  // gameday-common.yaml redraws the logos
+  this->walk_loop_();  // the setup screen's brightness moves and give-up (walk.h)
   this->fx_tick_();  // the effect playlist's next effect, when one is due
   this->showing_tick_();  // a picked page stops the reads below (showing.h)
   this->standby_tick_();  // a dark screen stops them too, but for what could light it
+  this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
+#ifdef USE_LVGL
+  PageChanger::get().tick(millis());  // a page change held too long goes ahead
+#endif
   if (millis() - this->auto_update_ms_ >= AUTO_UPDATE_TICK) {
     this->auto_update_ms_ = millis();
     this->auto_update_tick_();
@@ -2474,6 +2627,7 @@ void GamedayComponent::loop() {
     this->wake_tick_();
     this->update_nudge_tick_();
     this->schedule_tick_();
+    this->tourney_tick_();  // Playing's tournament rows follow the date
     if (!this->power_settled_ && millis() >= ::espn::kPowerSettledMs) {
       // A settled run: the plug from this start's brownout comes down
       this->power_settled_ = true;
@@ -2500,11 +2654,15 @@ void GamedayComponent::loop() {
   this->msg_tick_();
   this->gdcard_tick_();
   this->top25_tick_();
+  this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
   this->picture_tick_();
+  this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
+  this->f1_tick_();
+  this->golf_page_tick_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -2542,6 +2700,9 @@ void GamedayComponent::loop() {
         deadline = WORKER_DEADLINE / 2 * (2 + LOOKAHEAD_DAYS);
       else if ((this->job_.need_schedule || this->job_.comp > 0) && team != nullptr)
         deadline = WORKER_DEADLINE / 2 * 3;
+      // An F1 round reads the order, the status and each picked driver.
+      if (this->job_.need_f1 == 2)
+        deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
       if (this->busy_since_ms_ != 0 && (millis() - this->busy_since_ms_) >= deadline) {
         ESP_LOGW(TAG, "Fetch task did not finish in %us, giving up on it", (unsigned) (deadline / 1000));
         this->busy_ = false;
@@ -2552,6 +2713,8 @@ void GamedayComponent::loop() {
           this->msg_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_top25)
           this->top25_fail_ms_[this->job_.top25_slot] = this->gave_up_ms_;
+        if (this->job_.need_golf)
+          this->golf_card_().fail_ms[this->job_.golf_slot] = this->gave_up_ms_;
         if (this->job_.need_news)
           this->news_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_season)
@@ -2566,6 +2729,11 @@ void GamedayComponent::loop() {
         } else if (this->job_.need_fl == 3) {
           this->fl_route_fail_ms_ = this->gave_up_ms_;
           this->fl_route_backoff_ms_ = this->fl_route_fail_.fail(false, 0, random_uint32());
+        }
+        if (this->job_.need_f1 != 0) {
+          F1Data::Fail &f = this->job_.need_f1 == 1 ? this->f1_data_.week_fail : this->f1_data_.fail;
+          f.ms = this->gave_up_ms_;
+          f.backoff_ms = f.b.fail(false, 0, random_uint32());
         }
         if (this->job_.need_wx >= 3) {
           this->kick_fail_ms_ = this->gave_up_ms_;
@@ -2632,6 +2800,15 @@ void GamedayComponent::loop() {
     this->start_top25_job_();
     return;
   }
+  // The golf card's leaderboard, the same way. For the golf page, as the F1
+  // page's reads: it is only ever a page somebody picked.
+  const bool golf_page_reads =
+      this->golf_page_.on && (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_())));
+  if (this->golf_read_due_ && (golf_page_reads || (!paused && !side_wait)) && network::is_connected() &&
+      this->clock_set_() && (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_golf_job_();
+    return;
+  }
   // The news card's headlines, the same way.
   if (this->news_read_due_ && !paused && !side_wait && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
@@ -2657,21 +2834,36 @@ void GamedayComponent::loop() {
       return;
     }
   }
+  // The F1 page's reads, the same way: only while it is up on a lit screen.
+  // It is only ever a page somebody picked, so no game reads wait on it.
+  if (this->f1_data_.on && network::is_connected() &&
+      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    const uint8_t f1 = this->f1_due_();
+    if (f1 != 0) {
+      this->start_f1_job_(f1);
+      return;
+    }
+  }
   // The weather's lookup and forecast reads, the same way: between ESPN
   // reads, never alongside one, and not while a game the panel follows is
   // live. They also wait while the next ESPN read is near, so even a read
   // that runs to its timeout is done before ESPN's turn (wx_gap_).
   // A town typed on the device page is looked up on a picked page too, and
-  // the Weather page has its forecast read whatever has it up.
-  if ((!paused || this->wx_lookup_due_ || this->wxp_on_) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+  // the Weather page has its forecast read whatever has it up. A new town's
+  // lookup and first forecast don't wait for the gap (wx_read_may_start):
+  // during a live game none comes, and setup needs the place and its weather.
+  const bool wx_new = this->wx_new_town_due_();
+  if ((!paused || wx_new || this->wxp_on_) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
-    if (this->wx_due_()) {
+    const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
+    const bool wx = this->wx_due_();
+    if (wx && ::espn::wx_read_may_start(gap, side_wait, wx_new)) {
       this->start_wx_job_();
       return;
     }
     // The next game's kickoff forecast, when ESPN's event has none.
-    uint8_t kick = paused ? 0 : this->kick_due_();
+    uint8_t kick = paused || !gap ? 0 : this->kick_due_();
     if (kick != 0) {
       this->start_kick_job_(kick);
       return;
@@ -2861,6 +3053,22 @@ void GamedayComponent::set_flag_(uint8_t f, bool on) {
     this->rebuild_state_(&this->last_fields_);
 }
 
+void GamedayComponent::set_show_boot_address(bool on) {
+  if (this->show_boot_address() == on)
+    return;
+  this->prefs_boot_.addr = on ? 1 : 0;
+  this->pref_boot_.save(&this->prefs_boot_);
+  // The old bit too, for older firmware after a rollback. Not through
+  // set_flag_, which sends no state when that bit was already right.
+  this->prefs_.flags = on ? (this->prefs_.flags & ~FLAG_NOBOOTADDR) : (this->prefs_.flags | FLAG_NOBOOTADDR);
+  this->save_prefs_();
+  this->sync_prefs_();
+  if (this->game_.valid)
+    this->emit_({});
+  else
+    this->rebuild_state_(&this->last_fields_);
+}
+
 void GamedayComponent::set_best_game(bool on) {
   uint8_t next = ::espn::best_game_set(this->prefs8_.live, on);
   if (next == this->prefs8_.live)
@@ -2875,7 +3083,15 @@ void GamedayComponent::set_best_game(bool on) {
 // The pictures' bits are "off" bits: a saved zero means on, so every panel
 // from before them comes up with all three.
 void GamedayComponent::set_viz8_(uint8_t f, bool set) {
-  uint8_t next = set ? (this->prefs8_.viz | f) : (this->prefs8_.viz & ~f);
+  this->store_viz8_(set ? (this->prefs8_.viz | f) : (this->prefs8_.viz & ~f));
+}
+
+void GamedayComponent::set_records_live(::espn::RecordsLive r) {
+  this->store_viz8_((this->prefs8_.viz & ~VIZ8_RECORDS) | (((uint8_t) r << VIZ8_RECORDS_SHIFT) & VIZ8_RECORDS));
+}
+
+// Saves the live-screen byte and redraws the board with it.
+void GamedayComponent::store_viz8_(uint8_t next) {
   if (next == this->prefs8_.viz)
     return;
   this->prefs8_.viz = next;
@@ -2971,6 +3187,8 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
       return !this->msg_src_().empty() || !this->msg_text_.empty();
     case ::espn::Card::TOP25:
       return this->top25_slots_() != 0;
+    case ::espn::Card::GOLF:
+      return this->golf_slots_() != 0;
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
@@ -3807,6 +4025,7 @@ void GamedayComponent::reset_game_() {
   this->live_none_ = false;
   this->live_rescan_ms_ = NO_LIVE_RESCAN;
   this->live_fallback_ = false;
+  this->live_kept_ = false;
   this->live_fav_ = -1;
   this->take_scan_at_ = 0;
   // The finals and the walks stay: they are per league, not per mode.
@@ -3839,8 +4058,14 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   this->scan_live_sides_.clear();  // until the next scan
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);
-  this->emit_({});  // clear the board while the next fetch runs
+  // Live games puts favorite #1's card up if the panel holds a fresh one;
+  // otherwise the board clears while the next fetch runs. One draw either way.
+  const bool kept = this->live_mode_() && this->show_kept_card_();
+  if (!kept)
+    this->emit_({});
   this->fire_action_("board_pending");  // the boot screen holds (gameday-common.yaml)
+  if (kept)
+    this->mark_board_ready_();  // after board_pending, which would start a new hold
   this->end_backoff_wait_();
   this->schedule_next_(0);
   if (!owner_pick)
@@ -3848,6 +4073,58 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   // Somebody changed what the panel follows, so they are looking at it.
   this->fire_action_("user_pick");
   this->fx_between_end_("a new pick");
+}
+
+bool GamedayComponent::show_kept_card_() {
+  const ::espn::Team *t = this->live_team_();
+  if (t == nullptr || !this->clock_set_())
+    return false;
+  const uint32_t now = millis();
+  for (const auto &e : this->fav_) {
+    if (e.team != t)
+      continue;
+    // The card is the team endpoint's game, not a stale final's leftover.
+    bool read = e.fetched_ms != 0 && !e.stale && e.sched.valid && e.game.valid && e.game.event_id == e.sched.event_id;
+    if (!::espn::kept_card_now(read, e.game.state == GameState::PRE, e.game.time_tbd, e.game.kickoff_epoch,
+                               (int64_t) this->time_->timestamp_now(), now - e.fetched_ms, SCHEDULE_INTERVAL))
+      return false;
+    ESP_LOGI(TAG, "Live games: %s's card from its last read while the scan runs", t->abbr);
+    // As the scan's own "No live games right now" fallback, with the scan
+    // still to come: live_started_ms_ 0 makes it due at once (start_job_).
+    this->live_none_ = true;
+    this->live_fallback_ = true;
+    this->live_kept_ = true;  // until a scan answers, the ticker doesn't say nothing is live
+    this->live_started_ms_ = 0;
+    this->live_away_id_ = 0;  // the card is oriented around favorite #1
+    this->schedule_ = e.sched;
+    // Its next team read comes on the card's own six hours, as in Favorite teams.
+    this->schedule_fetched_ms_ = e.fetched_ms;
+    this->game_ = e.game;
+    ::espn::reset_in_place(this->prev_);
+    this->post_since_ms_ = 0;
+    this->emit_({});
+    return true;
+  }
+  return false;
+}
+
+void GamedayComponent::keep_fallback_card_() {
+  // Only a game still to come, as show_kept_card_ keeps: a live or final
+  // card's score is old as soon as Live games stops polling it.
+  if (!this->live_mode_() || !this->live_fallback_ || !this->game_.valid || !this->schedule_.valid ||
+      this->schedule_fetched_ms_ == 0 || this->game_.state != GameState::PRE)
+    return;
+  const ::espn::Team *t = this->live_team_();
+  for (auto &e : this->fav_) {
+    // Never over a card Favorite teams read itself.
+    if (e.team != t || e.game.valid)
+      continue;
+    e.sched = this->schedule_;
+    e.game = this->game_;
+    e.fetched_ms = this->schedule_fetched_ms_;
+    e.stale = false;
+    ESP_LOGD(TAG, "Favorites: %s keeps the card Live games showed", t->abbr);
+  }
 }
 
 // ---- Showing (showing.h) --------------------------------------------------------
@@ -4043,7 +4320,8 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
-  if (j.need_msg || j.need_top25 || j.need_news || j.need_wx != 0 || j.need_fl != 0 || j.need_clock)
+  if (j.need_msg || j.need_top25 || j.need_news || j.need_wx != 0 || j.need_fl != 0 || j.need_f1 != 0 ||
+      j.need_clock)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -4361,8 +4639,14 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
 bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, int64_t &next_kickoff,
                                          ::espn::FinalList *finals, ::espn::PendingList *pending,
                                          int64_t epoch, bool top25, const std::vector<uint32_t> *watch,
-                                         int64_t *watch_kickoff) {
-  std::string url = ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25);
+                                         int64_t *watch_kickoff, uint32_t fcs_group) {
+  // A tournament row: only its games, and what each is called. Bowl season
+  // reads the FCS (group 81) too, after the FBS games every scan reads.
+  // Another league, read for a favorite's game, scans as for any playlist.
+  const ::espn::TourneyInfo *ti = ::espn::tourney_info(this->job_.tourney);
+  const uint8_t tourney = ti != nullptr && ti->league == league ? this->job_.tourney : 0;
+  std::string url =
+      ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());
   EspnFetch fetch;
   auto container = this->open_(url, &fetch);
@@ -4373,7 +4657,8 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   size_t finals_before = finals != nullptr ? finals->size() : 0;
   size_t pending_before = pending != nullptr ? pending->size() : 0;
   int64_t next = 0, watched = 0;
-  bool ok = ::espn::parse_live_games(reader, out, &next, finals, pending, watch, &watched);
+  bool ok = ::espn::parse_live_games(reader, out, &next, finals, pending, watch, &watched, tourney,
+                                     &this->job_.tourney_title);
   for (size_t i = before; i < out.size(); i++)
     out[i].league = (uint8_t) league;
   if (finals != nullptr)
@@ -4390,6 +4675,11 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
     next_kickoff = next;
   if (watch_kickoff != nullptr && watched != 0 && (*watch_kickoff == 0 || watched < *watch_kickoff))
     *watch_kickoff = watched;
+  // Bowl season's FCS games, after the FBS ones: a failed FCS read leaves
+  // the bowls this pass found, and the next pass tries it again.
+  if (ok && tourney == 1 && league == League::NCAA && fcs_group == 0 &&
+      !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81))
+    ESP_LOGW(TAG, "Bowl season: no FCS games this pass (the read failed)");
   return ok;
 }
 
@@ -4485,7 +4775,8 @@ void GamedayComponent::start_job_() {
   j.mode = this->effective_mode_();
   j.our_id = this->orient_id_();
   j.scan_leagues = ::espn::scan_order(this->scan_leagues_(), this->scan_live_leagues_);
-  j.top25 = this->no_team_default();
+  j.top25 = this->every_league_();
+  j.tourney = this->sport_list_() != 0 ? this->prefs_tourney_.tourney : 0;
   if (this->scan_rest_.stage != 0 && (this->scan_rest_.generation != this->generation_ || !this->live_mode_()))
     ::espn::reset_in_place(this->scan_rest_);  // the board follows something else now
   // This game's leaders at halftime and the final (game_leaders.h): one
@@ -4827,6 +5118,10 @@ void GamedayComponent::run_job_() {
     this->run_top25_job_();
     return;
   }
+  if (j.need_golf) {
+    this->run_golf_job_();
+    return;
+  }
   if (j.need_news) {
     this->run_news_job_();
     return;
@@ -4841,6 +5136,10 @@ void GamedayComponent::run_job_() {
   }
   if (j.need_fl != 0) {
     this->run_fl_job_();
+    return;
+  }
+  if (j.need_f1 != 0) {
+    this->run_f1_job_();
     return;
   }
   if (j.need_clock) {
@@ -4997,6 +5296,18 @@ void GamedayComponent::run_job_() {
 void GamedayComponent::apply_job_() {
   Job &j = this->job_;
   const ::espn::JobKind kind = this->job_kind_();
+  // A tournament's title game read final: its row goes kTourneyLinger after
+  // the kickoff (tourney_tick_), whatever the board follows now.
+  if (::espn::tourney_info(j.tourney) != nullptr && j.tourney_title != 0) {
+    int64_t &end = this->tourney_end_[j.tourney - 1];
+    if (end < j.tourney_title + ::espn::kTourneyLinger) {
+      end = j.tourney_title + ::espn::kTourneyLinger;
+      this->prefs_tourney_.ended[j.tourney - 1] = (uint32_t) end;  // kept through a restart
+      this->pref_tourney_.save(&this->prefs_tourney_);
+      ESP_LOGI(TAG, "%s: title game final, the row ends in %d h", ::espn::kTourneys[j.tourney - 1].name,
+               (int) ((end - (int64_t) this->time_->timestamp_now()) / 3600));
+    }
+  }
   // The once-a-minute read while away (job_away_) keeps the board current,
   // but doesn't make a game the owner left count as on for night mode or
   // the automatic update (followed_game_live_).
@@ -5008,6 +5319,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_top25) {
     this->apply_top25_job_();  // a poll is the same whatever the board follows
+    return;
+  }
+  if (j.need_golf) {
+    this->apply_golf_job_();  // a leaderboard is the same whatever the board follows
     return;
   }
   if (j.need_news) {
@@ -5024,6 +5339,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_fl != 0) {
     this->apply_fl_job_();  // the sky is the same whatever the board follows
+    return;
+  }
+  if (j.need_f1 != 0) {
+    this->apply_f1_job_();  // the race is the same whatever the board follows
     return;
   }
   if (j.need_clock) {
@@ -5082,6 +5401,7 @@ void GamedayComponent::apply_job_() {
       this->schedule_next_(this->back_off_());
       return;
     }
+    this->live_kept_ = false;  // a scan answered: the ticker can say what it found
     // A scan that stopped at its first game: the finals, the next kickoff
     // and the favorites' kickoffs wait for the leagues still to be read.
     const bool part = !j.scan_rest.empty();
@@ -5503,8 +5823,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   f.opponent_timeouts = g.opp_timeouts;
   f.team_record = g.team_record;
   f.opponent_record = g.opp_record;
-  f.team_rank = g.team_rank >= 1 && g.team_rank <= 25 ? g.team_rank : 0;
-  f.opponent_rank = g.opp_rank >= 1 && g.opp_rank <= 25 ? g.opp_rank : 0;
+  f.records = ::espn::records_on_board(g, this->records_live());
   f.last_play = g.last_play;
   if (g.valid && g.state == GameState::IN) {
     f.clock_text = ::espn::clock_text(g);
@@ -5532,8 +5851,8 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     // Shots on goal and the latest goal on the situation row
     f.situation = ::espn::hockey_situation(g, this->goal_holds_.find(g.event_id));
     // "30-12-10" is a character too wide for the label under a logo.
-    f.team_record = ::espn::hockey_board_record(g.team_record);
-    f.opponent_record = ::espn::hockey_board_record(g.opp_record);
+    f.team_record = ::espn::hockey_board_record(g.team_record, g.nhl.college);
+    f.opponent_record = ::espn::hockey_board_record(g.opp_record, g.nhl.college);
   }
   // The field strip on a wide board's situation row (game_viz.h), and the
   // text lines the row takes turns showing (row_text.h). The strip is off at
@@ -5721,10 +6040,13 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       f.ha_clock.clear();
       f.message = this->recap_message_;
     } else if (this->live_fallback_ && saved != nullptr) {
-      showing = "No live " + league_word + "games, showing " + saved->abbr + " | ";
-      f.row.notice = true;
-      f.status_text = showing + f.status_text;
-      f.ha_status_text = showing + f.ha_status_text;
+      // Not before a scan has answered (show_kept_card_): a game may be on.
+      if (!this->live_kept_) {
+        showing = "No live " + league_word + "games, showing " + saved->abbr + " | ";
+        f.row.notice = true;
+        f.status_text = showing + f.status_text;
+        f.ha_status_text = showing + f.ha_status_text;
+      }
     } else if (!g.valid || g.state == GameState::NOT_FOUND) {
       f.status_text = this->live_none_ ? "No live " + league_word + "games right now"
                                        : "Looking for a live " + league_word + "game";
@@ -5773,34 +6095,18 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     f.status_text = ready + f.status_text;
   }
   // Until a team, mode or favorite has been picked once, the ticker asks for
-  // one. The app comes first; the address is for setting up without an
-  // iPhone, over the hotspot and the device page.
+  // one. The app comes first; without it, a hold of the button shows a QR
+  // code for the device page, the one place the panel shows its address.
   if (!this->flag_(FLAG_SETUP) && network::is_connected() && !this->demo_playing_()) {
-    std::string ip;
-    for (auto &a : network::get_ip_addresses()) {
-      if (a.is_set() && a.is_ip4()) {
-        char buf[48];
-        a.str_to(buf);
-        ip = buf;
-        break;
-      }
-    }
-    if (!ip.empty()) {
-      f.row.notice = true;
-      std::string pick = "Pick a team in the Game Day app or at " + ip + " | ";
-      f.status_text = pick + f.status_text;
-      f.ha_status_text = pick + f.ha_status_text;
-    }
+    static const char PICK[] = "Pick a team in the Game Day app, or hold the button for a code to scan | ";
+    f.row.notice = true;
+    f.status_text = PICK + f.status_text;
+    f.ha_status_text = PICK + f.ha_status_text;
   }
 
   if (!f.splash_text.empty()) {
     ESP_LOGI(TAG, "Splash: %s", f.splash_text.c_str());
-    // The message card makes way at once, and stays away for a while after.
-    this->splash_ms_ = millis() == 0 ? 1 : millis();
-    // A long celebration (the win) holds the cards off for its whole run.
-    this->splash_hold_ms_ = f.celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? f.celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
-    if (this->msg_shown_)
-      this->msg_show_("");
+    this->splash_up_(f.celeb_ms);
   }
   if (this->clock_set_())
     this->drawn_day_ = ::espn::local_day(this->time_->now().to_c_tm());
@@ -5809,6 +6115,57 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   if (this->hold_for_logos_(f))
     return;
   this->draw_(f);
+}
+
+void GamedayComponent::splash_up_(uint32_t celeb_ms) {
+  // The message card makes way at once, and stays away for a while after.
+  this->splash_ms_ = millis() == 0 ? 1 : millis();
+  // A long celebration (the win) holds the cards off for its whole run.
+  this->splash_hold_ms_ = celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
+  if (this->msg_shown_)
+    this->msg_show_("");
+}
+
+::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
+  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
+                                 this->showing_ == ::espn::Showing::BOARD);
+}
+
+// celebnow: the board as it is, with the team's score show over it. The
+// board itself isn't new, so last_fields_ keeps no splash to draw again, and
+// the show ends on its own (tt_hide_splash) with the board under it. The
+// color is the team's as the panel last read it for a favorite (its game or
+// its schedule); any other team gets the panel's gold.
+void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
+  const ::espn::CelebNowBlock block = this->celeb_now_block_now_();
+  if (block != ::espn::CelebNowBlock::NONE) {
+    ESP_LOGW(TAG, "No celebration now: %s", ::espn::celeb_now_words(block));
+    return;
+  }
+  const bool has_team = league != 0 || id != 0;
+  const ::espn::CelebPlan plan =
+      ::espn::celeb_now_plan(this->celebrations(), has_team, ::espn::league_sport((::espn::League) league),
+                             has_team ? this->fav_color_(league, id) : 0);
+  ESP_LOGI(TAG, "Celebration now: %s", plan.text.c_str());
+  UpdateFields f = this->last_fields_;
+  f.splash_text = plan.text;
+  f.splash_color = plan.color;
+  f.celeb_kind = (uint8_t) plan.kind;
+  f.celeb_alt = plan.alt;
+  f.celeb_line2.clear();
+  f.celeb_ms = plan.duration_ms;
+  this->splash_up_(plan.duration_ms);
+  this->draw_(f);
+}
+
+uint32_t GamedayComponent::fav_color_(uint8_t league, uint32_t id) const {
+  for (const auto &e : this->fav_) {
+    if (e.team == nullptr || (uint8_t) e.team->league != league || e.team->espn_id != id)
+      continue;
+    const std::string &c = e.game.valid && !e.game.team_color.empty() ? e.game.team_color : e.sched.team_color;
+    return c.empty() ? 0 : ::espn::parse_color(c);
+  }
+  return 0;
 }
 
 // A board with different logos from the one up now waits for them, so it goes
@@ -5842,6 +6199,25 @@ void GamedayComponent::draw_(const UpdateFields &f) {
   this->shown_opp_logo_ = f.opponent_logo;
   for (auto &cb : this->callbacks_)
     cb(f);
+#ifdef USE_LVGL
+  // Back on the Scoreboard, the page change waits for the board drawn from
+  // a read made since (board_waits_read): this is it.
+  PageChanger &pc = PageChanger::get();
+  if (pc.holding() && this->game_read_ms_ != 0 && (int32_t) (this->game_read_ms_ - pc.held_since()) >= 0)
+    pc.release();
+#endif
+}
+
+// Showing the Scoreboard now would put up the board as it was when it went
+// away, with a read of it to come (back_on_board_ keeps the same board): the
+// page change holds the page it leaves until that read is drawn. An effect
+// yielding the screen (an install, Power off, No internet, a mark) is a cut:
+// what comes up has to show now, and a read may never land.
+bool GamedayComponent::board_waits_read() const {
+  if (this->fx_yielding_ || this->showing_ != ::espn::Showing::PICKED || this->away_ms_ == 0 ||
+      !this->board_ready_ || this->demo_playing_())
+    return false;
+  return ::espn::board_resumes(millis() - this->away_ms_, this->board_live_());
 }
 
 // The clock card (offseason.h): favorite #1 between seasons as a Live
@@ -6123,9 +6499,12 @@ bool GamedayComponent::wx_due_() const {
     return true;
   // The Weather page on screen reads it with the card off, and during a
   // live game (its bottom row has the score; the read is one small one each
-  // half hour, and waits for a gap between ESPN's).
-  if (!(this->weather_on() || this->wxp_on_) || !this->wx_place_known_() || !this->clock_set_() ||
-      this->demo_playing_() || (this->followed_game_live_() && !this->wxp_on_))
+  // half hour, and waits for a gap between ESPN's). A new town's first
+  // forecast goes during a live game too (weather.h wx_live_holds).
+  if (!(this->weather_on() || this->wxp_on_ || this->walk_home_up_()) || !this->wx_place_known_() ||
+      !this->clock_set_() ||
+      this->demo_playing_() ||
+      ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
     return false;
   return this->wx_reread_ || this->wx_read_ms_ == 0 || now - this->wx_read_ms_ >= ::espn::kWxReadMs;
 }
@@ -6299,6 +6678,8 @@ void GamedayComponent::apply_wx_job_() {
              this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows", (double) this->wx_.lat,
              (double) this->wx_.lon);
     this->save_wx_();  // rebuilds the state; the forecast read is due now
+    if (this->walk_home_up_())
+      this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
     return;
   }
   this->wx_status_ = 200;
@@ -6311,6 +6692,8 @@ void GamedayComponent::apply_wx_job_() {
   this->rebuild_state_(&this->last_fields_);
   if (this->countdown_shown_ == ::espn::CountdownCard::WEATHER)
     this->emit_({});  // the card is up: redraw it with the new numbers
+  if (this->walk_home_up_())
+    this->fire_action_("walk");  // Where's home: its weather
 }
 
 void GamedayComponent::wx_fields_(UpdateFields &f) {
@@ -6478,8 +6861,11 @@ void GamedayComponent::apply_kick_job_() {
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
                (double) v.lat, (double) v.lon);
-    else
-      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo knows no %s, so no forecast of the panel's own", v.place.c_str());
+    else {
+      // The town in an info line only: warnings go into the problem report.
+      ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo doesn't know the panel's town, so no forecast of its own");
+      ESP_LOGI(TAG, "Kickoff forecast: the town was %s", v.place.c_str());
+    }
     return;  // the hour is read next (kick_due_)
   }
   // Into the game's own slot, else the oldest one; kept even if the board has
@@ -6913,6 +7299,316 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
   ::espn::fl_compose(in, sky, card, route, v);
 }
 
+// ---- The F1 page (racing.h, racing_page.h) ----------------------------------
+
+void GamedayComponent::load_f1_() {
+  this->f1_pref_ = global_preferences->make_preference<PrefsF1>(fnv1_hash("gameday_f1_v1"));
+  if (!this->f1_pref_.load(&this->f1_data_.prefs)) {
+    this->f1_data_.prefs = PrefsF1{};
+    this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
+    this->f1_data_.prefs.moments = 1;
+  }
+  // A later firmware's blob, or damage, goes back to the defaults field by field.
+  this->f1_data_.prefs.scenes &= ::espn::kF1AllScenes;
+  if (this->f1_data_.prefs.scenes == 0)
+    this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
+  if (this->f1_data_.prefs.moments > 1)
+    this->f1_data_.prefs.moments = 1;
+  this->f1_data_.prefs.driver[3] = '\0';
+  if (!::espn::f1_code_ok(this->f1_data_.prefs.driver))
+    memset(this->f1_data_.prefs.driver, 0, sizeof(this->f1_data_.prefs.driver));
+}
+
+void GamedayComponent::set_f1_(const PrefsF1 &p) {
+  if (memcmp(&p, &this->f1_data_.prefs, sizeof(p)) == 0)
+    return;
+  const bool scenes = p.scenes != this->f1_data_.prefs.scenes;
+  this->f1_data_.prefs = p;
+  char text[40];
+  ::espn::f1_scenes_text(p.scenes, text, sizeof(text));
+  ESP_LOGI(TAG, "F1: scenes %s, moments %s, following %s", text, p.moments ? "on" : "off",
+           p.driver[0] != '\0' ? p.driver : "nobody");
+  if (scenes) {
+    // The new pick's scene now, not after the old one's turn.
+    this->f1_data_.dir.scene = ::espn::F1Scene::COUNT;
+    this->f1_data_.dir.since_ms = 0;
+  }
+  this->f1_pref_.save(&this->f1_data_.prefs);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+int GamedayComponent::f1_session_() const {
+  if (!this->clock_set_())
+    return -1;
+  return ::espn::f1_active(this->f1_data_.week, (int64_t) this->time_->timestamp_now());
+}
+
+int GamedayComponent::f1_follow_() const { return ::espn::f1_index_of(this->f1_data_.race, this->f1_data_.prefs.driver); }
+
+// Whether the F1 page is up on a lit screen (only then does it read), and
+// Director's pick of the scene while it is.
+void GamedayComponent::f1_tick_() {
+  const uint32_t now = millis();
+  if (now - this->f1_data_.tick_ms < 250)
+    return;
+  this->f1_data_.tick_ms = now;
+  bool on = false;
+  const FxState *f = this->fx_state_;
+  if (f != nullptr && f->page != nullptr) {
+    auto at = f->page->active_index();
+    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
+    on = page != nullptr && strcmp(page, "F1") == 0;
+  }
+  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  if (on != this->f1_data_.on) {
+    this->f1_data_.on = on;
+    if (on) {
+      // Up again: the weekend first, then a round, at once.
+      this->f1_data_.week_ms = 0;
+      this->f1_data_.round_ms = 0;
+    }
+    ESP_LOGI(TAG, on ? "F1: up" : "F1: down");
+    this->rebuild_state_(&this->last_fields_);
+  }
+  if (on) {
+    const ::espn::F1Scene was = this->f1_data_.dir.scene;
+    const uint32_t played = this->f1_data_.dir.play_ms;
+    ::espn::f1_direct(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.scenes, this->f1_data_.prefs.moments != 0,
+                      this->f1_follow_(), now == 0 ? 1 : now);
+    const ::espn::F1Moment &m = this->f1_data_.dir.playing;
+    if (m.kind != ::espn::F1MomentKind::NONE && this->f1_data_.dir.play_ms != played) {
+      const bool finish = m.kind == ::espn::F1MomentKind::FINISH;
+      const ::espn::F1Car *a = ::espn::f1_find(this->f1_data_.race, finish ? m.podium[0] : m.a);
+      const ::espn::F1Car *b = ::espn::f1_find(this->f1_data_.race, m.b);
+      if (m.kind == ::espn::F1MomentKind::LIGHTS)
+        ESP_LOGI(TAG, "F1: lights out");
+      else if (!finish)
+        ESP_LOGI(TAG, "F1: %s passes %s for P%u", a != nullptr ? a->code : "?", b != nullptr ? b->code : "?",
+                 (unsigned) m.pos);
+      else
+        ESP_LOGI(TAG, "F1: chequered flag, %s wins", a != nullptr ? a->code : "?");
+    }
+    if (this->f1_data_.dir.scene != was)
+      this->rebuild_state_(&this->last_fields_);  // the state's f1.scene
+  }
+}
+
+// Main loop: the read due now, if any. The weekend every few minutes (every
+// minute near or during a session); during a session, from just before its
+// start to a while after its end, a round every kF1RoundMs. Not while a
+// failure's wait runs.
+uint8_t GamedayComponent::f1_due_() {
+  if (this->busy_ || !this->clock_set_() || this->demo_playing_())
+    return 0;
+  const uint32_t now = millis();
+  const int64_t tnow = (int64_t) this->time_->timestamp_now();
+  const F1Data &d = this->f1_data_;
+  if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= ::espn::f1_weekend_every(d.week, tnow)))
+    return 1;
+  if (d.fail.waiting(now))
+    return 0;
+  const int s = ::espn::f1_active(d.week, tnow);
+  if (s < 0)
+    return 0;
+  // A session that is over needs its result once, then a look now and then.
+  const uint32_t every = ::espn::f1_round_every(::espn::f1_over(d.week, s, d.race, d.round_ok_ms));
+  if (d.round_ms == 0 || now - d.round_ms >= every)
+    return 2;
+  return 0;
+}
+
+void GamedayComponent::start_f1_job_(uint8_t kind) {
+  ::espn::reset_in_place(this->job_);
+  Job &j = this->job_;
+  j.generation = this->generation_;
+  j.need_f1 = kind;
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  j.f1_now = (int64_t) this->time_->timestamp_now();
+  if (kind == 1) {
+    this->f1_data_.week_ms = now;
+  } else {
+    F1Data &d = this->f1_data_;
+    const int s = ::espn::f1_active(d.week, j.f1_now);
+    if (s >= 0) {
+      j.f1_event = d.week.event;
+      j.f1_comp = d.week.s[s].comp;
+      ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
+      j.f1_nids = ::espn::f1_pick_reads(d.race, this->f1_data_.prefs.scenes, this->f1_follow_(), now, j.f1_ids,
+                                        ::espn::kF1StatReads);
+    }
+    this->f1_data_.round_ms = now;
+  }
+  this->start_worker_();
+}
+
+namespace {
+// An F1 read's reply, for the parsers' WxSource.
+struct F1Source : ::espn::WxSource {
+  explicit F1Source(ContainerReader &r) : r(r) {}
+  int read() override { return this->r.read(); }
+  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
+  ContainerReader &r;
+};
+}  // namespace
+
+// Worker task. A round reads the order and the status, then each driver's
+// statistics; a round whose order failed reads no statistics.
+void GamedayComponent::run_f1_job_() {
+  Job &j = this->job_;
+  // One read: true when it answered and parsed.
+  auto one = [this, &j](const char *url, auto parse) -> bool {
+    EspnFetch fetch;
+    auto container = this->open_(url, &fetch);
+    if (container == nullptr) {
+      j.f1_http = this->espn_status_;
+      return false;
+    }
+    ContainerReader reader(container, this->f1_bytes_, &this->job_moot_, &fetch);
+    F1Source source(reader);
+    const bool ok = parse(source);
+    container->end();
+    if (!ok)
+      ESP_LOGW(TAG, "F1: %s didn't parse after %u bytes", url, (unsigned) reader.total());
+    return ok;
+  };
+  if (j.need_f1 == 1) {
+    j.f1_week_ok =
+        one(::espn::f1_weekend_url(), [&j](::espn::WxSource &s) { return ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week); });
+    return;
+  }
+  if (j.f1_comp == 0)
+    return;
+  char url[160];
+  ::espn::f1_url(url, sizeof(url), 0, j.f1_event, j.f1_comp);
+  j.f1_order_ok = one(url, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
+  if (this->job_moot_)
+    return;
+  ::espn::f1_url(url, sizeof(url), 1, j.f1_event, j.f1_comp);
+  j.f1_status_ok = one(url, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
+  for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !this->job_moot_; i++) {
+    ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i]);
+    if (one(url, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
+      j.f1_stat_ok |= (uint8_t) (1u << i);
+  }
+}
+
+void GamedayComponent::apply_f1_job_() {
+  Job &j = this->job_;
+  F1Data &d = this->f1_data_;
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  const bool ok = j.need_f1 == 1 ? j.f1_week_ok : (j.f1_comp == 0 || (j.f1_order_ok && j.f1_status_ok));
+  // The weekend read and the rounds each keep their own failures and wait
+  const bool week = j.need_f1 == 1;
+  F1Data::Fail &f = week ? d.week_fail : d.fail;
+  if (!ok) {
+    f.ms = now;
+    f.backoff_ms = f.b.fail(::espn::is_throttle_status(j.f1_http), j.retry_after_ms, random_uint32());
+    // Inside a session the next round comes sooner than the backoff's first
+    // minutes: a race moves on in that time.
+    if (!week && f.b.streak <= 3 && !f.b.throttled)
+      f.backoff_ms = std::min<uint32_t>(f.backoff_ms, ::espn::kF1RoundMs * 2);
+    ESP_LOGW(TAG, "F1: %s read failed, %u in a row (HTTP %d), next in %us", week ? "weekend" : "session",
+             (unsigned) f.b.streak, j.f1_http, (unsigned) (f.backoff_ms / 1000));
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
+  f.ms = 0;
+  f.b.clear();
+  if (week) {
+    const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
+    d.week = j.f1_week;
+    this->f1_data_.week_ok_ms = now;
+    if (changed)
+      ESP_LOGI(TAG, "F1: %s, %u sessions, %u drivers", d.week.name[0] != '\0' ? d.week.name : "no weekend listed",
+               (unsigned) d.week.ns, (unsigned) d.week.nn);
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
+  if (j.f1_comp == 0 || d.race.comp != j.f1_comp)
+    return;  // the session moved on meanwhile; the next round is for the new one
+  const int follow = this->f1_follow_();
+  const uint32_t follow_id = follow >= 0 ? d.race.car[follow].id : 0;
+  const uint8_t lap = d.race.lap, cars = d.race.n;
+  const ::espn::F1State state = d.race.state;
+  const bool first = this->f1_data_.round_ok_ms == 0;
+  ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, this->f1_data_.round_ok_ms, follow_id);
+  uint8_t stats = 0;
+  for (uint8_t i = 0; i < j.f1_nids; i++)
+    if (j.f1_stat_ok & (1u << i)) {
+      ::espn::f1_apply_stat(d.race, j.f1_ids[i], j.f1_stat[i], now);
+      stats++;
+    }
+  this->f1_data_.round_ok_ms = now;
+  ESP_LOGD(TAG, "F1: lap %u, %u cars, %u/%u stats", (unsigned) d.race.lap, (unsigned) d.race.n,
+           (unsigned) stats, (unsigned) j.f1_nids);
+  // The state's f1 block, when it says something new (its age is in ages).
+  // The session going "post" can come with no new lap: f1.over changes.
+  if (first || lap != d.race.lap || cars != d.race.n || state != d.race.state)
+    this->rebuild_state_(&this->last_fields_);
+}
+
+::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
+  F1Data &d = this->f1_data_;
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  ::espn::F1PageIn in;
+  in.race = &d.race;
+  in.weekend = &d.week;
+  in.dir = &d.dir;
+  in.outline = ::espn::f1_generic_outline();
+  in.follow = this->f1_follow_();
+  in.now_ms = now;
+  char when[24] = "";
+  const int s = this->f1_session_();
+  const bool fresh = ::espn::f1_fresh(::espn::f1_over(d.week, s, d.race, d.round_ok_ms), d.round_ok_ms, now);
+  const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  if (tnow == 0 || !d.week.valid) {
+    in.msg_title = "F1";
+    in.msg_sub = this->f1_data_.week_fail.ms != 0 ? "No race data right now, trying again" : "Loading the race weekend";
+  } else if (s >= 0 && d.race.comp == d.week.s[s].comp && d.race.n > 0 && fresh) {
+    in.live = true;
+    in.session = ::espn::f1_session_word(d.week.s[s]);
+  } else if (s >= 0 && d.week.s[s].start <= tnow) {
+    // A session is on, but its reads are late or failing
+    in.msg_title = ::espn::f1_session_word(d.week.s[s]);
+    in.msg_sub = this->f1_data_.fail.ms != 0 ? "No timing right now, trying again" : "Waiting for timing";
+  } else {
+    const int k = s >= 0 ? s : ::espn::f1_next_session(d.week, tnow);
+    struct tm lt {};
+    char raw[24] = "";
+    if (k >= 0) {
+      // A session still to come this weekend: its day and time
+      const time_t at = (time_t) d.week.s[k].start;
+      localtime_r(&at, &lt);
+      strftime(raw, sizeof(raw), d.week.s[k].start - tnow < 6 * 86400 ? "%a %l:%M %p" : "%a %b %e", &lt);
+      in.next_title = d.week.name;
+      in.next_what = ::espn::f1_session_word(d.week.s[k]);
+      in.next_in_s = d.week.s[k].start - tnow;
+    } else if (d.week.next_race != 0) {
+      // The next Grand Prix: the calendar gives its race day, not its time
+      const time_t at = (time_t) d.week.next_race;
+      localtime_r(&at, &lt);
+      strftime(raw, sizeof(raw), "%a %b %e", &lt);
+      in.next_title = d.week.next_name;
+      in.next_what = "RACE WEEKEND";
+    } else {
+      in.msg_title = "F1";
+      in.msg_sub = "No race on the calendar";
+    }
+    // strftime's %l and %e pad with a space: upper case, single spaces
+    size_t o = 0;
+    for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(when); i++) {
+      const char c = (char) toupper((unsigned char) raw[i]);
+      if (c == ' ' && (o == 0 || when[o - 1] == ' '))
+        continue;
+      when[o++] = c;
+    }
+    when[o] = '\0';
+    in.next_when = when;
+  }
+  return ::espn::f1_draw(f, in, d.ps);
+}
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
@@ -6926,9 +7622,10 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
 bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
   const uint16_t leagues = this->recap_leagues_();
   for (uint8_t i = 0; i < ::espn::kLeagueCount; i++) {
-    if (!(leagues & ::espn::recap_bit(i)))
+    const size_t g = ::espn::game_league_slot(i);
+    if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    if (this->recap_back_[::espn::game_league_slot(i)].back_due(::espn::espn_day(tnow, i), ::espn::recap_count(this->recap_days_, i),
+    if (this->recap_back_[g].back_due(::espn::espn_day(tnow, i), ::espn::recap_count(this->recap_days_, i),
                                       j.recap_day)) {
       j.need_recap = true;
       j.recap_forward = false;
@@ -6939,10 +7636,10 @@ bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
   if (this->recap_scan_next_ != 0)
     return false;  // a game later today: that is the next kickoff
   for (uint8_t i = 0; i < ::espn::kLeagueCount; i++) {
-    if (!(leagues & ::espn::recap_bit(i)))
+    const size_t g = ::espn::game_league_slot(i);
+    if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    const size_t slot = ::espn::game_league_slot(i);
-    if (this->recap_fwd_[slot].fwd_due(::espn::espn_day(tnow, i), this->recap_fwd_next_[slot], tnow, j.recap_day)) {
+    if (this->recap_fwd_[g].fwd_due(::espn::espn_day(tnow, i), this->recap_fwd_next_[g], tnow, j.recap_day)) {
       j.need_recap = true;
       j.recap_forward = true;
       j.recap_league = i;
@@ -6954,10 +7651,10 @@ bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
 
 void GamedayComponent::apply_recap_job_() {
   Job &j = this->job_;
-  uint8_t i = j.recap_league;
-  const size_t slot = ::espn::game_league_slot(i);
-  if (slot >= ::espn::kGameLeagueCount)
+  const size_t g = ::espn::game_league_slot(j.recap_league);
+  if (g >= ::espn::kGameLeagueCount)
     return;
+  uint8_t i = j.recap_league;
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   int32_t today = ::espn::espn_day(tnow, i);
   if (!j.recap_ok) {
@@ -6970,20 +7667,23 @@ void GamedayComponent::apply_recap_job_() {
   if (j.recap_forward) {
     bool found = j.next_kickoff > tnow;
     if (found) {
-      this->recap_fwd_next_[slot] = j.next_kickoff;
+      this->recap_fwd_next_[g] = j.next_kickoff;
       // The game the Next card names. The scan keeps a college day's ranked
       // games first, so the first kickoff may not be among them.
-      this->recap_fwd_match_[slot].clear();
+      this->recap_fwd_match_[g].clear();
+      this->recap_fwd_round_[0] = '\0';
       for (const auto &p : j.pending)
         if (p.kickoff_epoch == j.next_kickoff) {
-          this->recap_fwd_match_[slot] = ::espn::recap_matchup(p);
+          this->recap_fwd_match_[g] = ::espn::recap_matchup(p);
+          memcpy(this->recap_fwd_round_, p.round, sizeof(this->recap_fwd_round_));
           break;  // the first one kept at that time: best ranked, then ESPN's order
         }
     }
-    if (!this->recap_fwd_[slot].fwd_read(today, found)) {
+    if (!this->recap_fwd_[g].fwd_read(today, found)) {
       ESP_LOGI(TAG, "No %s kickoff in the next week", ::espn::recap_league_word(i));
-      this->recap_fwd_next_[slot] = 0;
-      this->recap_fwd_match_[slot].clear();
+      this->recap_fwd_next_[g] = 0;
+      this->recap_fwd_match_[g].clear();
+      this->recap_fwd_round_[0] = '\0';
     }
   } else {
     ::espn::RecapDay d;
@@ -6991,8 +7691,8 @@ void GamedayComponent::apply_recap_job_() {
     d.day = j.recap_day;
     d.finals.assign(std::make_move_iterator(j.finals.begin()), std::make_move_iterator(j.finals.end()));
     ::espn::recap_merge(this->recap_days_, std::move(d));
-    this->recap_back_[slot].back_read(today, ::espn::recap_count(this->recap_days_, i));
-    if (this->recap_back_[slot].step == ::espn::RecapWalk::kDone)
+    this->recap_back_[g].back_read(today, ::espn::recap_count(this->recap_days_, i));
+    if (this->recap_back_[g].step == ::espn::RecapWalk::kDone)
       ESP_LOGI(TAG, "Recent %s finals: %u", ::espn::recap_league_word(i),
                (unsigned) ::espn::recap_count(this->recap_days_, i));
   }
@@ -7008,28 +7708,34 @@ void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
   this->recap_rebuild_();
 }
 
-int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup) const {
+int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char **round) const {
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   int64_t best = this->recap_scan_next_ > tnow ? this->recap_scan_next_ : 0;
   std::string match;
+  const char *rnd = "";
   const uint16_t leagues = this->recap_leagues_();
   for (uint8_t i = 0; i < ::espn::kLeagueCount; i++) {
-    if (!(leagues & ::espn::recap_bit(i)))
+    const size_t g = ::espn::game_league_slot(i);
+    if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    const size_t slot = ::espn::game_league_slot(i);
-    int64_t k = this->recap_fwd_next_[slot];
+    int64_t k = this->recap_fwd_next_[g];
     if (k > tnow && (best == 0 || k < best)) {
       best = k;
-      match = this->recap_fwd_match_[slot];
+      match = this->recap_fwd_match_[g];
+      rnd = this->recap_fwd_round_;
     }
   }
   if (best != 0 && best == this->recap_scan_next_)
     for (const auto &d : this->recap_days_)
       for (const auto &p : d.later)
-        if (p.kickoff_epoch == best && (leagues & ::espn::recap_bit(d.league)))
+        if (p.kickoff_epoch == best && (leagues & ::espn::recap_bit(d.league))) {
           match = ::espn::recap_matchup(p);
+          rnd = p.round;
+        }
   if (matchup != nullptr)
     *matchup = match;
+  if (round != nullptr)
+    *round = rnd;
   return best;
 }
 
@@ -7100,7 +7806,16 @@ void GamedayComponent::recap_show_() {
       this->game_ = ::espn::final_snapshot(this->recap_days_[c.day].finals[c.final]);
       this->recap_message_.clear();
       std::string detail = this->game_.short_detail.empty() ? std::string("Final") : this->game_.short_detail;
-      this->recap_ticker_ = ::espn::recap_header(this->recap_days_[c.day], tnow) + " | " + detail;
+      // A tournament row's round between: "... scores | Rose Bowl | Final".
+      const char *round = this->recap_days_[c.day].finals[c.final].round;
+      this->recap_ticker_ = ::espn::recap_header(this->recap_days_[c.day], tnow);
+      this->recap_ticker_.append(" | ");
+      if (round[0] != '\0')
+        this->recap_ticker_.append(round).append(" | ");
+      this->recap_ticker_.append(detail);
+      // No records on this ticker, so a Top 25 side is named: "... | Final | #19 ILL".
+      if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
+        this->recap_ticker_.append(" | ").append(ranked);
       break;
     }
     case ::espn::RecapKind::LATER_HEADER:
@@ -7115,12 +7830,15 @@ void GamedayComponent::recap_show_() {
       struct tm k = ESPTime::from_epoch_local((time_t) p.kickoff_epoch).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
       this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::kickoff_label(k, n));
+      if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
+        this->recap_ticker_.append(" | ").append(ranked);
       break;
     }
     case ::espn::RecapKind::NEXT: {
       ::espn::reset_in_place(this->game_);
       std::string match;
-      int64_t kick = this->recap_next_kickoff_(&match);
+      const char *round = "";
+      int64_t kick = this->recap_next_kickoff_(&match, &round);
       if (kick == 0) {
         // It kicked off since the cards were made; the scan due now finds it.
         this->recap_message_ = "No live " + word + "games";
@@ -7131,7 +7849,12 @@ void GamedayComponent::recap_show_() {
       struct tm n = this->time_->now().to_c_tm();
       std::string label = ::espn::recap_next_text(match, ::espn::kickoff_label(k, n));
       this->recap_message_ = label;
-      this->recap_ticker_ = none + " | " + label;
+      // A tournament row's round between, as on its finals: "... | Rose Bowl | Next: ...".
+      this->recap_ticker_ = none;
+      this->recap_ticker_.append(" | ");
+      if (round[0] != '\0')
+        this->recap_ticker_.append(round).append(" | ");
+      this->recap_ticker_.append(label);
       break;
     }
   }
@@ -7203,7 +7926,22 @@ void GamedayComponent::save_live_cache_() {
 
 // ---- device page routes -----------------------------------------------------
 
-static void put_team(JsonObject o, uint8_t league, uint32_t id) {
+// name: an athlete's kept name (fav_names.h), "" for a team or none kept.
+static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name = "") {
+  // A golfer has no team entry: the ref, and the name the panel keeps, with
+  // the surname as the short form when it is short enough.
+  if (::espn::athlete_league(league)) {
+    o["l"] = ::espn::league_key((League) league);
+    o["id"] = id;
+    if (name[0] != '\0') {
+      char abbr[::espn::kAthleteAbbrMax + 1];
+      ::espn::athlete_abbr(name, abbr);
+      o["name"] = (char *) name;  // char *: the document copies it
+      if (abbr[0] != '\0')
+        o["abbr"] = (char *) abbr;
+    }
+    return;
+  }
   for (size_t i = 0; i < ::espn::kTeamCount; i++) {
     const auto &t = ::espn::kTeams[i];
     if ((uint8_t) t.league == league && t.espn_id == id) {
@@ -7224,6 +7962,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["name"] = this->hostname();
   doc["nick"] = this->nick_;  // "" until the owner names the panel
   doc["version"] = App.get_comment();
+  doc["board"] = this->board_;  // waveshare or moonhub75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
   doc["mode"] = this->prefs2_.mode;
@@ -7241,7 +7980,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   for (uint8_t i = 0; i < fav_n; i++) {
     JsonObject o = favs.add<JsonObject>();
     if (this->fav_id_(i) != 0)
-      put_team(o, this->fav_league_(i), this->fav_id_(i));
+      put_team(o, this->fav_league_(i), this->fav_id_(i), this->fav_name_(this->fav_league_(i), this->fav_id_(i)));
     if (this->fav_id_(i) != 0 && this->fav_solo_(i))
       o["btn"] = true;  // a button-only team (playlists.h): on a remote button, no favorite elsewhere
   }
@@ -7331,6 +8070,17 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       sports.add(::espn::kSportKeys[row - 1]);
   uint8_t sport_row = this->sport_playing_();
   doc["sport"] = sport_row != 0 ? ::espn::kSportKeys[sport_row - 1] : "";
+  // The tournament rows Playing offers now (tourney.h), key and name, and
+  // the one playing ("" for none; list is then 0 and sport "").
+  JsonArray tourneys = doc["tourneys"].to<JsonArray>();
+  const uint8_t trows = this->tourney_rows_();
+  for (uint8_t t = 1; t <= ::espn::kTourneyCount; t++)
+    if ((trows >> (t - 1)) & 1u) {
+      JsonObject o = tourneys.add<JsonObject>();
+      o["k"] = ::espn::kTourneys[t - 1].key;
+      o["n"] = ::espn::kTourneys[t - 1].name;
+    }
+  doc["tourney"] = ::espn::tourney_key(this->prefs_tourney_.tourney);
   doc["today"] = this->today_only();
   doc["jump"] = this->jump_to_action();
   doc["banner"] = this->score_banner();
@@ -7358,7 +8108,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // The score margin chart is gone; apps from before still read the key.
   doc["spark"] = false;
   doc["opp"] = this->opponent_splashes();
+  doc["records"] = ::espn::records_live_word(this->records_live());
   doc["celebrate"] = (int) this->celebrations();
+  // The setup screen is up: a phone's setup walkthrough is open (walk.h).
+  doc["walk"] = this->walk_open();
   doc["bigplays"] = this->big_plays();
   doc["best"] = this->best_game();
   doc["bootaddr"] = this->show_boot_address();
@@ -7469,6 +8222,21 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // is read for it with the card off too.
   doc["wxpage"] = this->wxp_on_;
   doc["wxunit"] = this->wx_.unit;
+  // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
+  // page and the apps draw as chips. lbleagues has its own key so the backup
+  // never copies the list (settings_doc.h settings_from_state).
+  char lb_text[::espn::kLeaderboardsText];
+  ::espn::leaderboards_text(this->leaderboards_, lb_text);
+  doc["leaderboards"] = (char *) lb_text;
+  JsonArray lb = doc["lbleagues"].to<JsonArray>();
+  for (const auto &info : ::espn::kLeagues) {
+    if (!::espn::leaderboard_sport(info.sport))
+      continue;
+    JsonObject o = lb.add<JsonObject>();
+    o["key"] = info.key;
+    o["name"] = ::espn::leaderboard_name(info.league);
+    o["sport"] = ::espn::kSportKeys[(int) info.sport];
+  }
   const bool wx_f = this->wx_fahrenheit_();
   if (this->wx_.town[0] != '\0') {
     JsonObject wx = doc["wx"].to<JsonObject>();
@@ -7481,7 +8249,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       uint32_t since = millis() - this->wx_fail_ms_;
       wx["wait_s"] = since < this->wx_backoff_ms_ ? (this->wx_backoff_ms_ - since) / 1000 : 0;
     }
-    if (this->weather_on() && this->followed_game_live_() && !this->wxp_on_)
+    if (this->weather_on() &&
+        ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
       wx["held"] = true;
     if (this->wx_forecast_.valid) {
       const ::espn::WxForecast &f = this->wx_forecast_;
@@ -7556,6 +8325,53 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     fl["err"] = ::espn::fl_err_word(this->fl_err_);
     fl["place"] = (const char *) this->wx_.place;
     fl["radius"] = (const char *) radius;
+  }
+  // The F1 page (racing.h): its settings, and f1, what the page is doing.
+  // on: it is up on a lit screen, so it reads. gp: the race weekend ESPN
+  // lists, "" before the first read. session: the session followed now
+  // ("RACE", "QUALIFYING", "FP1"), "" between sessions. lap: the session's
+  // lap, 0 for none. cars: the cars in its running order. read_s: seconds
+  // since the last round that read, -1 for none. over: the session is over
+  // and its result read (racing.h f1_over); the page shows it however old
+  // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
+  // or "" for the running order or a moment. drivers: this weekend's
+  // drivers' codes, for picking the one to follow.
+  {
+    char scenes[40];
+    ::espn::f1_scenes_text(this->f1_data_.prefs.scenes, scenes, sizeof(scenes));
+    doc["f1scenes"] = (const char *) scenes;
+    doc["f1moments"] = this->f1_data_.prefs.moments != 0;
+    doc["f1driver"] = (const char *) this->f1_data_.prefs.driver;
+    const F1Data &d = this->f1_data_;
+    const int s = this->f1_session_();
+    JsonObject f1 = doc["f1"].to<JsonObject>();
+    f1["on"] = this->f1_data_.on;
+    f1["gp"] = d.week.valid ? (const char *) d.week.name : "";
+    const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
+    f1["session"] = s >= 0 ? ::espn::f1_session_word(d.week.s[s]) : "";
+    f1["lap"] = followed ? d.race.lap : 0;
+    f1["cars"] = followed ? d.race.n : 0;
+    f1["read_s"] = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((millis() - this->f1_data_.round_ok_ms) / 1000) : -1;
+    f1["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
+    f1["fails"] = std::max(this->f1_data_.fail.b.streak, this->f1_data_.week_fail.b.streak);
+    f1["scene"] = d.dir.scene != ::espn::F1Scene::COUNT ? ::espn::f1_scene_key(d.dir.scene) : "";
+    JsonArray drivers = f1["drivers"].to<JsonArray>();
+    for (uint8_t i = 0; i < d.week.nn; i++)
+      drivers.add((const char *) d.week.names[i].code);
+  }
+  // The golf page (golf_page.h): the scenes picked, "board,golfer", and
+  // golfpage, what the page is doing. on: it is up on a lit screen, so its
+  // tours are read. scene: the scene on screen, "board", "golfer", "course" or "holecam", ""
+  // for a message (no scores yet, the event not started).
+  {
+    char scenes[48];
+    ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
+    doc["golfscenes"] = (const char *) scenes;
+    doc["golfmoments"] = this->golf_page_.prefs.moments_off == 0;
+    JsonObject gp = doc["golfpage"].to<JsonObject>();
+    gp["on"] = this->golf_page_.on;
+    const ::espn::GolfScene sc = this->golf_page_.ps.scene;
+    gp["scene"] = this->golf_page_.on && sc != ::espn::GolfScene::COUNT ? ::espn::golf_scene_key(sc) : "";
   }
   // The game events (ha_events.h): the webhook's address, "" for none, the
   // reminder's lead in minutes, and with an address, how the posts went:
@@ -7812,8 +8628,9 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t now = millis();
   const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
   const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
-  char buf[80];
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_());
+  const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
+  char buf[100];
+  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1);
   return buf;
 }
 
@@ -8271,7 +9088,7 @@ void GamedayComponent::msg_tick_() {
   const bool on = this->card_on(::espn::Card::MESSAGE) && this->card_ok_(::espn::Card::MESSAGE);
   // Nor over the news, Top 25, picture or season card: the message waits for them to come down.
   const bool between = this->card_between_(now) && !this->news_shown_ &&
-                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->top25_shown_ &&
+                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
   const uint32_t page_ms = std::max(::espn::kMsgPageMs, this->msg_roll_ms_);
   ::espn::MsgTurn turn =
@@ -8319,7 +9136,7 @@ void GamedayComponent::gdcard_tick_() {
   this->gdcard_tick_ms_ = now;
   const bool between = this->board_between_(now) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
-                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->top25_shown_ &&
+                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
   ::espn::MsgTurn turn = ::espn::msg_turn(this->card_on(::espn::Card::GAMEDAY), between, this->gdcard_shown_,
                                           now - this->gdcard_since_ms_, ::espn::kGamedayCardEveryMin,
@@ -8430,9 +9247,10 @@ void GamedayComponent::apply_msg_job_() {
 
 // A college team among the favorites, or Live games reading a college
 // league. A panel with nothing picked yet follows every league, which isn't
-// following college, so it gets no card.
+// following college, so it gets no card; so does Live games with no league
+// picked and no favorites, which reads the same leagues (every_league_).
 uint8_t GamedayComponent::top25_slots_() const {
-  if (this->no_team_default())
+  if (this->every_league_())
     return 0;
   uint8_t slots = 0;
   auto add = [&slots](League l) {
@@ -8481,7 +9299,8 @@ void GamedayComponent::top25_tick_() {
   // Between games only, as the message card (msg_tick_), and not over it,
   // the news card, the picture card or the season card.
   const bool between = slots != 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
-                       !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_;
+                       !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
+                       !this->golf_shown_();
   if (!between) {
     this->top25_hide_();
     return;
@@ -8576,6 +9395,357 @@ void GamedayComponent::apply_top25_job_() {
            (unsigned) this->top25_[s].rows.size(), (unsigned) j.top25_bytes);
 }
 
+// ---- The golf card (golf.h) --------------------------------------------------
+
+void GamedayComponent::load_leaderboards_() {
+  this->lb_pref_ = global_preferences->make_preference<uint32_t>(fnv1_hash("gameday_leaderboards_v1"));
+  if (this->lb_pref_.load(&this->leaderboards_)) {
+    this->leaderboards_ &= ::espn::leaderboard_mask_all();
+    return;
+  }
+  // First boot with the blob: a test build's Golf card tours move over once.
+  this->leaderboards_ = 0;
+  for (int s = 0; s < ::espn::kGolfSlots; s++)
+    if (this->prefs10_.old_golf_tours & (1u << s))
+      this->leaderboards_ |= ::espn::league_bit32(::espn::golf_slot_league(s));
+  if (this->prefs10_.old_golf_tours != 0) {
+    char text[::espn::kLeaderboardsText];
+    ::espn::leaderboards_text(this->leaderboards_, text);
+    ESP_LOGI(TAG, "Leaderboards: %s, from the Golf card's tours", text);
+    this->prefs10_.old_golf_tours = 0;
+    this->pref10_.save(&this->prefs10_);
+  }
+  this->lb_pref_.save(&this->leaderboards_);
+}
+
+void GamedayComponent::set_leaderboards_(uint32_t mask) {
+  mask &= ::espn::leaderboard_mask_all();
+  if (mask == this->leaderboards_)
+    return;
+  this->leaderboards_ = mask;
+  this->lb_pref_.save(&this->leaderboards_);
+  this->sync_prefs_();
+  if (this->golf_ != nullptr)
+    this->golf_->since_ms = 0;  // a new tour's first turn comes a minute from now
+  char text[::espn::kLeaderboardsText];
+  ::espn::leaderboards_text(mask, text);
+  ESP_LOGI(TAG, "Leaderboards: %s", text);
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// ---- Followed athletes' names (fav_names.h) -----------------------------------
+
+void GamedayComponent::load_fav_names_() {
+  this->fav_names_pref_ = global_preferences->make_preference<::espn::FavNames>(fnv1_hash("gameday_favnames_v1"));
+  auto *n = new (::espn::psram_alloc(sizeof(::espn::FavNames))) ::espn::FavNames();
+  if (this->fav_names_pref_.load(n)) {
+    ::espn::fav_names_end(*n);
+    this->fav_names_ = n;
+    return;
+  }
+  ::espn::psram_free(n);  // none kept yet: made with the first name
+}
+
+bool GamedayComponent::put_fav_name_(uint8_t league, uint32_t id, const std::string &name) {
+  if (!::espn::athlete_league(league) || name.empty())
+    return false;
+  if (this->fav_names_ == nullptr)
+    this->fav_names_ = new (::espn::psram_alloc(sizeof(::espn::FavNames))) ::espn::FavNames();
+  std::array<std::pair<uint8_t, uint32_t>, FAV_MAX> favs{};  // an unused one has id 0, which no athlete has
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    favs[i] = {this->fav_league_(i), this->fav_id_(i)};
+  return ::espn::fav_name_put(*this->fav_names_, league, id, name, favs);
+}
+
+void GamedayComponent::put_fav_names_(const std::vector<::espn::TeamRef> &teams, const std::vector<std::string> &names) {
+  bool changed = false;
+  for (size_t i = 0; i < teams.size() && i < names.size(); i++)
+    changed = this->put_fav_name_(teams[i].league, teams[i].id, names[i]) || changed;
+  if (!changed)
+    return;
+  this->fav_names_pref_.save(this->fav_names_);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// The tours the card shows: the ones picked in the leaderboards setting, and
+// each tour a followed golfer plays on (a golfer has no team entry, so the
+// favorites entries never carry one).
+uint8_t GamedayComponent::golf_slots_() const {
+  uint8_t slots = 0;
+  for (uint8_t s = 0; s < ::espn::kGolfSlots; s++)
+    if (this->leaderboards_ & ::espn::league_bit32(::espn::golf_slot_league(s)))
+      slots |= (uint8_t) (1u << s);
+  for (uint8_t i = 0; i < FAV_MAX; i++) {
+    if (this->fav_id_(i) == 0)
+      continue;
+    int s = ::espn::golf_slot((League) this->fav_league_(i));
+    if (s >= 0)
+      slots |= (uint8_t) (1u << s);
+  }
+  return slots;
+}
+
+GamedayComponent::GolfCard &GamedayComponent::golf_card_() {
+  if (this->golf_ == nullptr)
+    this->golf_ = new (::espn::psram_alloc(sizeof(GolfCard))) GolfCard();
+  return *this->golf_;
+}
+
+void GamedayComponent::golf_free_() {
+  if (this->golf_ == nullptr)
+    return;
+  this->golf_hide_();
+  this->golf_->~GolfCard();
+  ::espn::psram_free(this->golf_);
+  this->golf_ = nullptr;
+  this->golf_read_due_ = false;
+}
+
+void GamedayComponent::golf_hide_() {
+  if (this->golf_ == nullptr || !this->golf_->shown)
+    return;
+  GolfCard &c = *this->golf_;
+  c.shown = false;
+  c.head[0] = '\0';
+  c.since_ms = millis();
+  this->fire_action_("golf");  // gd_golf_card in firmware/pages/gameday-live.yaml
+}
+
+void GamedayComponent::golf_show_() {
+  GolfCard &c = this->golf_card_();
+  const ::espn::GolfBoard &b = c.board[c.slot];
+  c.shown = true;
+  ::espn::golf_header(b, c.head);
+  ::espn::golf_page(b, c.page, this->golf_wide_, c.text);
+  c.since_ms = millis();
+  this->fire_action_("golf");
+}
+
+void GamedayComponent::golf_tick_() {
+  const uint32_t now = millis();
+  if (now - this->golf_tick_ms_ < 250)
+    return;
+  this->golf_tick_ms_ = now;
+  // The golf page up reads its tours whatever the card does.
+  const uint8_t page_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
+  const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
+  uint8_t slots = card_slots | page_slots;
+  if (slots == 0) {
+    // No tour on: the boards go, unless a read for one is under way, or
+    // Golf is the picked page and only dark or left for a while: it shows
+    // the board it had when it comes back, a final included.
+    if (this->golf_pinned() || (this->busy_ && this->job_.need_golf))
+      this->golf_hide_();
+    else
+      this->golf_free_();
+    return;
+  }
+  GolfCard &c = this->golf_card_();
+  // The card: between games only, as the Top 25 card, and not over it or
+  // the other between-games cards. The page needs a clock for its reads.
+  const bool between = page_slots == 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
+                       !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
+                       !this->top25_shown_;
+  if (!between)
+    this->golf_hide_();
+  if (!between && (page_slots == 0 || !this->clock_set_() || this->time_ == nullptr))
+    return;
+  if (!between)
+    slots = page_slots;
+  // A tour the panel follows whose board is due: never read, read long
+  // enough ago for where its event stands, or a failed read's retry.
+  const int64_t epoch = (int64_t) this->time_->now().timestamp;
+  if (!this->golf_read_due_ && !(this->busy_ && this->job_.need_golf)) {
+    for (uint8_t s = 0; s < ::espn::kGolfSlots; s++) {
+      if (!(slots & (1u << s)))
+        continue;
+      const bool may_read = c.fail_ms[s] == 0 || now - c.fail_ms[s] >= ::espn::kGolfRetryMs;
+      if (may_read && (c.read_ms[s] == 0 || now - c.read_ms[s] >= ::espn::golf_read_ms(c.board[s]))) {
+        this->golf_read_due_ = true;
+        c.read_slot = s;
+        break;
+      }
+    }
+  }
+  if (!between)
+    return;  // only the page's reads
+  if (c.shown) {
+    if (now - c.since_ms < ::espn::kGolfPageMs)
+      return;
+    if (c.page + 1 < c.pages && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
+      c.page++;
+      this->golf_show_();
+    } else {
+      this->golf_hide_();
+    }
+    return;
+  }
+  // The first turn comes a minute after the card could first take one.
+  if (c.since_ms == 0)
+    c.since_ms = (now - ::espn::kGolfEveryMs + 60u * 1000u) | 1u;
+  if (now - c.since_ms < ::espn::kGolfEveryMs)
+    return;
+  uint8_t ready = 0;
+  for (uint8_t s = 0; s < ::espn::kGolfSlots; s++)
+    if ((slots & (1u << s)) && ::espn::golf_fresh(c.board[s], epoch))
+      ready |= (uint8_t) (1u << s);
+  const int next = ::espn::golf_next(ready, c.slot);
+  if (next < 0)
+    return;
+  c.slot = next;
+  c.page = 0;
+  c.pages = ::espn::golf_pages(c.board[next]);
+  this->golf_show_();
+  ESP_LOGI(TAG, "Golf: a turn, %s, %u pages", c.head, (unsigned) c.pages);
+}
+
+void GamedayComponent::start_golf_job_() {
+  this->golf_read_due_ = false;
+  const uint8_t slot = this->golf_card_().read_slot;
+  ::espn::reset_in_place(this->job_);
+  this->job_.generation = this->generation_;
+  this->job_.need_golf = true;
+  this->job_.golf_slot = slot;
+  this->job_.golf_fav_n = (uint8_t) this->golf_fav_ids_(::espn::golf_slot_league(slot), this->job_.golf_favs.data());
+  const ::espn::GolfBoard &kept = this->golf_card_().board[slot];
+  this->job_.golf_course_event = kept.course_event;
+  this->job_.golf_course_id = kept.course_id;
+  this->job_.golf_courses = kept.courses;
+  // The moments compare every golfer read to read, so the read keeps the
+  // whole field while the Golf page is up with Moments on.
+  this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
+  this->start_worker_();
+}
+
+// The tour's followed golfers, by ESPN athlete id, into ids[FAV_MAX].
+size_t GamedayComponent::golf_fav_ids_(League league, uint32_t *ids) const {
+  size_t n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == league)
+      ids[n++] = this->fav_id_(i);
+  return n;
+}
+
+void GamedayComponent::run_golf_job_() {
+  Job &j = this->job_;
+  // Asked for gzip like every other ESPN read: the PGA Tour's document is
+  // about 600 KB as text and a tenth of that compressed.
+  EspnFetch fetch;
+  auto container = this->open_(::espn::golf_url(::espn::golf_slot_league(j.golf_slot)), &fetch);
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  // Through espn_parse.cpp (ByteSource), as the season read: the golf parse
+  // instantiated here put this file's literal pool out of reach of its code
+  // ("l32r: literal target out of range" linking the Waveshare build,
+  // ESPHome 2026.11.2 / xtensa-esp-elf 14.2.0, 2026-12-06).
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
+                                      j.golf_board, j.golf_keep_field);
+  container->end();
+  j.golf_bytes = (uint32_t) reader.total();
+  if (!j.golf_ok) {
+    ESP_LOGW(TAG, "Golf: parse failed after %u bytes", (unsigned) reader.total());
+    return;
+  }
+  ::espn::GolfBoard &b = j.golf_board;
+  if (b.event_id != 0 && b.event_id == j.golf_course_event) {
+    b.course_event = j.golf_course_event;
+    b.course_id = j.golf_course_id;
+    b.courses = j.golf_courses;
+  } else if (b.event_id != 0) {
+    this->read_golf_courses_();
+  }
+}
+
+// The event's leaderboard, for the course the scoreboard document doesn't
+// name. Once an event: a read that fails leaves course_event at 0, so the
+// next board read tries again. The filter keeps only the courses, so the
+// golfers in it (about 400 KB as text for a DP World Tour field, 36 KB
+// gzipped) are read past, not kept.
+void GamedayComponent::read_golf_courses_() {
+  Job &j = this->job_;
+  ::espn::GolfBoard &b = j.golf_board;
+  EspnFetch fetch;
+  auto container = this->open_(::espn::golf_leaderboard_url(b.league, b.event_id), &fetch);
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  uint32_t id = 0;
+  uint8_t courses = 0;
+  const bool ok = ::espn::parse_golf_courses_from(src, id, courses);
+  container->end();
+  if (!ok) {
+    ESP_LOGW(TAG, "Golf: course read for event %u failed after %u bytes", (unsigned) b.event_id,
+             (unsigned) reader.total());
+    return;
+  }
+  b.course_event = b.event_id;
+  b.course_id = id;
+  b.courses = courses;
+  ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, %u bytes", (unsigned) b.event_id, (unsigned) id,
+           (unsigned) courses, (unsigned) reader.total());
+}
+
+void GamedayComponent::apply_golf_job_() {
+  Job &j = this->job_;
+  const uint8_t s = j.golf_slot;
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  // Every tour went off while the read ran: the card stays unmade.
+  if (this->golf_ == nullptr && this->golf_slots_() == 0)
+    return;
+  GolfCard &c = this->golf_card_();
+  if (!j.golf_ok) {
+    c.fail_ms[s] = now;
+    return;
+  }
+  c.fail_ms[s] = 0;
+  // A golfer followed or dropped while the read ran: favorites_changed_
+  // cleared read_ms for that, so leave it clear and the tour reads again
+  // with the new list on its next turn.
+  uint32_t favs[FAV_MAX];
+  size_t fav_n = this->golf_fav_ids_(::espn::golf_slot_league(s), favs);
+  c.read_ms[s] = ::espn::golf_same_favs(j.golf_favs.data(), j.golf_fav_n, favs, fav_n) ? now : 0;
+  // A turn on the old board ends here; the next turn shows the new one.
+  if (c.shown && c.slot == (int) s)
+    this->golf_hide_();
+  // PSRAM figures too: the boards and every read's document live there.
+  char head[::espn::kGolfHead];
+  ::espn::golf_header(j.golf_board, head);
+  ESP_LOGI(TAG, "Golf: %s %s, %u of %u golfers (%u bytes), PSRAM free %u KB, largest block %u KB", head,
+           j.golf_board.event, (unsigned) j.golf_board.rows.size(), (unsigned) j.golf_board.field,
+           (unsigned) j.golf_bytes, (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+           (unsigned) (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+  this->golf_find_moments_(s, j.golf_board);
+  ::espn::golf_take(c.board[s], std::move(j.golf_board),
+                    this->time_ != nullptr ? (int64_t) this->time_->now().timestamp : 0);
+  // A followed golfer added without a name (an app that sends none) takes
+  // ESPN's from the board. A kept name is never replaced, so flash is
+  // written once per golfer.
+  const ::espn::GolfBoard &b = c.board[s];
+  bool named = false;
+  for (const auto &r : b.rows)
+    if (r.favorite && r.name[0] != 0 && this->fav_name_((uint8_t) b.league, r.id)[0] == '\0')
+      named = this->put_fav_name_((uint8_t) b.league, r.id, r.name) || named;
+  if (named) {
+    this->fav_names_pref_.save(this->fav_names_);
+    this->sync_prefs_();
+    this->rebuild_state_(&this->last_fields_);
+  }
+}
+
 // ---- The news card (news.h) -------------------------------------------------
 
 std::vector<::espn::NewsSource> GamedayComponent::news_sources_() const {
@@ -8628,7 +9798,7 @@ void GamedayComponent::news_tick_() {
   // Nor over the message card (and 10 s after it), the Top 25 card, the
   // picture card (and 10 s after it) or the season card.
   const bool between = this->card_between_(now) && !this->msg_shown_ &&
-                       now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->top25_shown_ &&
+                       now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
   const uint32_t page_ms = std::max(::espn::kMsgPageMs, this->news_roll_ms_);
   ::espn::MsgTurn turn = ::espn::msg_turn(this->news_on(), between, this->news_shown_, now - this->news_since_ms_,
@@ -8776,7 +9946,7 @@ void GamedayComponent::season_tick_() {
   // Top 25 card.
   const bool between = this->clock_set_() && this->card_between_(now) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
-                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->top25_shown_ &&
+                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs;
   const uint32_t page_ms = std::max(::espn::kMsgPageMs, this->season_roll_ms_);
   ::espn::MsgTurn turn = ::espn::msg_turn(sched_on || recap_on, between, this->season_shown_,
@@ -8826,7 +9996,7 @@ void GamedayComponent::season_tick_() {
     const std::string abbr = panel_text(t.team->abbr);
     if (c == ::espn::SeasonCard::RECAP) {
       this->season_show_(::espn::recap_header(abbr, e->read.year),
-                         panel_text(::espn::recap_body(e->read, info->sport, t.record)));
+                         panel_text(::espn::recap_body(e->read, info->sport, t.record, info->league == League::MCHK)));
       return;
     }
     const bool wide = this->top25_cols_ == 2;  // the page's layout (tt_apply_layout)
@@ -8916,7 +10086,7 @@ void GamedayComponent::apply_season_job_() {
     e->reads++;
   e->read = std::move(j.season_read);
   ESP_LOGI(TAG, "Season: team %u, %u: %s, %u games ahead, playoffs: %s (%u bytes in %u ms, read %u)", (unsigned) e->id,
-           (unsigned) e->read.year, ::espn::season_record(e->read, ::espn::league_sport(e->league), "").c_str(),
+           (unsigned) e->read.year, ::espn::season_record(e->read, ::espn::league_sport(e->league), "", e->league == League::MCHK).c_str(),
            (unsigned) e->read.next.size(), e->read.post ? ::espn::season_post_line(e->read).c_str() : "none",
            (unsigned) j.season_bytes, (unsigned) j.season_ms, (unsigned) e->reads);
 }
@@ -8964,7 +10134,7 @@ void GamedayComponent::picture_tick_() {
   // card or the season card.
   const bool between = this->card_between_(now) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
-                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->top25_shown_ &&
+                       now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
   const int next = ::espn::pic_next_slot(slots, this->pic_last_);
   const bool on = next >= 0 && this->card_on(::espn::Card::PICTURE);
@@ -9034,6 +10204,135 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   request->send(200, "application/json", ("{\"ok\":true,\"slot\":" + std::to_string(slot + 1) + "}").c_str());
 }
 
+// ---- The preview mode (preview.h, pages/preview.yaml) ------------------------
+
+// Web server task. POST a GDPV body: check it whole against the panel's size
+// and hand it to the main loop. /stop ends the one playing.
+void GamedayComponent::handle_preview_(AsyncWebServerRequest *request, bool stop) {
+  if (request->method() != HTTP_POST) {
+    request->send(400, "application/json", "{\"error\":\"POST only\"}");
+    return;
+  }
+  if (stop) {
+    {
+      // One handed over and not yet taken by the loop doesn't start after this.
+      std::lock_guard<std::mutex> lock(this->preview_mutex_);
+      this->preview_next_.reset();
+    }
+    this->defer([this]() { this->preview_stop_("stopped"); });
+    request->send(200, "application/json", "{\"ok\":true}");
+    return;
+  }
+  const size_t length = request->contentLength();
+  // The panel's own size: 64 tall, 64 wide a panel (panel_layout).
+  const uint8_t cols = this->panels_ != nullptr && this->panels_->cols() > 0 ? this->panels_->cols() : 1;
+  const uint16_t w = (uint16_t) (64 * cols), h = 64;
+  // One buffer for the reply, the reason written in place after its head:
+  // this runs on the web server task, whose stack is the tightest (web_stack.h).
+  static constexpr char kHead[] = "{\"error\":\"";
+  char reply[128];
+  memcpy(reply, kHead, sizeof(kHead) - 1);
+  char *err = reply + sizeof(kHead) - 1;
+  const size_t err_size = sizeof(reply) - (sizeof(kHead) - 1) - 3;  // room for the closing quote and brace
+  err[0] = '\0';
+  ::espn::GdpvInfo info;
+  bool ok;
+  if (length > ::espn::kPreviewMaxBytes) {
+    ok = ::espn::gdpv_check(nullptr, length, w, h, info, err, err_size);
+  } else if (this->preview_in_.no_room()) {
+    // No PSRAM block that big right now (preview.h preview_alloc).
+    snprintf(err, err_size, "The panel is short of memory right now. Try again in a minute.");
+    ok = false;
+  } else if (const char *missing = ::espn::preview_body_missing(this->preview_in_, length)) {
+    snprintf(err, err_size, "%s", missing);
+    ok = false;
+  } else {
+    ok = ::espn::gdpv_check(this->preview_in_.data(), this->preview_in_.size(), w, h, info, err, err_size);
+  }
+  if (ok && this->preview_dark_.load()) {
+    snprintf(err, err_size, "The panel's screen is dark right now, so there's nothing to see.");
+    ok = false;
+  }
+  if (!ok) {
+    this->preview_in_.reset();
+    ESP_LOGW(TAG, "Preview refused: %s", err);
+    // 400, not 413: ESPHome's web server sends any code it has no name for
+    // as 500. The reasons are ours, with no quotes to escape.
+    strcat(err, "\"}");
+    request->send(400, "application/json", reply);
+    return;
+  }
+  const int secs = ::espn::preview_seconds(request->hasParam("seconds") ? request->arg("seconds").c_str() : nullptr);
+  {
+    std::lock_guard<std::mutex> lock(this->preview_mutex_);
+    // One the loop hasn't taken yet comes back here and is freed below.
+    this->preview_next_.swap(this->preview_in_);
+    this->preview_next_info_ = info;
+    this->preview_next_secs_ = secs;
+  }
+  this->preview_in_.reset();
+  this->defer([this]() { this->preview_take_(); });
+  snprintf(reply, sizeof(reply), "{\"ok\":true,\"seconds\":%d}", secs);
+  request->send(200, "application/json", reply);
+}
+
+// Main loop. Plays the preview handed over, in place of any playing.
+void GamedayComponent::preview_take_() {
+  ::espn::PreviewBody old;  // the one playing, freed once the screen points at the new one
+  int secs;
+  {
+    std::lock_guard<std::mutex> lock(this->preview_mutex_);
+    if (this->preview_next_.data() == nullptr)
+      return;
+    old.swap(this->preview_now_);
+    this->preview_now_.swap(this->preview_next_);
+    this->preview_info_ = this->preview_next_info_;
+    secs = this->preview_next_secs_;
+  }
+  const uint32_t now = millis();
+  this->preview_start_ms_ = now;
+  this->preview_frame_ = 0;
+  const uint32_t end = now + (uint32_t) secs * 1000u;
+  this->preview_end_ms_.store(end == 0 ? 1 : end);
+  ESP_LOGI(TAG, "Preview: %ux%u, %u frames at %u ms, for %d s", this->preview_info_.w, this->preview_info_.h,
+           this->preview_info_.frames, this->preview_info_.frame_ms, secs);
+  this->fire_action_("preview");  // gd_preview_show in pages/preview.yaml
+}
+
+// Main loop. Takes the preview down and frees it.
+void GamedayComponent::preview_stop_(const char *why) {
+  if (this->preview_now_.data() == nullptr)
+    return;
+  ::espn::PreviewBody old;
+  old.swap(this->preview_now_);
+  this->preview_end_ms_.store(0);
+  ESP_LOGI(TAG, "Preview over (%s)", why);
+  this->fire_action_("preview");  // hides it before old frees the frames
+}
+
+void GamedayComponent::preview_tick_() {
+  const uint32_t now = millis();
+  if (now - this->preview_dark_ms_ >= 250) {
+    this->preview_dark_ms_ = now;
+    this->preview_dark_.store(this->screen_dark());
+  }
+  if (this->preview_now_.data() == nullptr)
+    return;
+  if (this->preview_dark_.load()) {
+    this->preview_stop_("the screen went dark");
+    return;
+  }
+  if ((int32_t) (now - this->preview_end_ms_.load()) >= 0) {
+    this->preview_stop_("its time is up");
+    return;
+  }
+  const uint16_t frame = ::espn::preview_frame_at(this->preview_info_, now - this->preview_start_ms_);
+  if (frame != this->preview_frame_) {
+    this->preview_frame_ = frame;
+    this->fire_action_("preview_frame");
+  }
+}
+
 // The path without its query, read in place. url_to() copies it into a
 // 513-byte buffer on the web server task's small stack, and our routes have
 // nothing in them to URL-decode.
@@ -9044,11 +10343,25 @@ static StringRef request_path(AsyncWebServerRequest *request) {
 }
 
 bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
+#ifdef USE_CAPTIVE_PORTAL
+  if (is_hotspot_save_(request))
+    return true;
+#endif
   return request_path(request).starts_with("/gameday/");
 }
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
+#ifdef USE_CAPTIVE_PORTAL
+  if (is_hotspot_save_(request)) {
+    this->handle_hotspot_save_(request);  // hotspot_save.cpp
+    return;
+  }
+#endif
+  // A preview upload that broke off never gets here (the web server drops
+  // the request), so the next request on this task frees what it left.
+  if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
+    this->preview_in_.reset();
   if (url == StringRef("/gameday/state") && request->method() == HTTP_GET) {
     PsString body = this->current_state_json_();
     // The cached document is rebuilt on changes; the health and Wi-Fi
@@ -9062,6 +10375,14 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       body.append(wifi.data(), wifi.size());
       body += ",\"ages\":";
       body += this->ages_json_();
+      // Only while a preview plays; its seconds left move every second.
+      const uint32_t preview_end = this->preview_end_ms_.load();
+      if (preview_end != 0) {
+        char preview[40];
+        ::espn::preview_json(preview, sizeof(preview), ::espn::preview_left_s(preview_end, millis()));
+        body += ",\"preview\":";
+        body += preview;
+      }
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -9146,6 +10467,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     this->handle_picture_(request);
     return;
   }
+  if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {
+    this->handle_preview_(request, url == StringRef("/gameday/preview/stop"));
+    return;
+  }
 #ifdef GAMEDAY_DEMO
   if (url == StringRef("/gameday/demo")) {
     this->handle_demo_(request);
@@ -9172,6 +10497,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     }
     std::string body = crash->json();
     request->send(200, "application/json", body.c_str());
+    return;
+  }
+  if (url == StringRef("/gameday/report") && crash != nullptr && request->method() == HTTP_GET) {
+    this->handle_report_(request);
     return;
   }
 #endif
@@ -9283,6 +10612,16 @@ void GamedayComponent::handle_set_(AsyncWebServerRequest *request) {
     request->send(400, "application/json", "{\"error\":\"nothing to set\"}");
     return;
   }
+  // celebnow the panel won't play now refuses the whole request, with why,
+  // as loop() last found it (celeb_now.h).
+  const auto block = (::espn::CelebNowBlock) this->celeb_now_block_.load();
+  if (block != ::espn::CelebNowBlock::NONE && request->hasParam("celebnow")) {
+    char body[112];
+    snprintf(body, sizeof(body), "{\"error\":\"%s\",\"why\":\"%s\"}", ::espn::celeb_now_words(block),
+             ::espn::celeb_now_why(block));
+    request->send(409, "application/json", body);
+    return;
+  }
   this->defer([this, kv]() { this->apply_set_(kv); });
   request->send(200, "application/json", "{\"ok\":true}");
 }
@@ -9292,8 +10631,9 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
   for (const auto &p : kv) {
     ::espn::SetOp op;
     if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
-      ESP_LOGW(TAG, "Ignoring %s=%s", p.first.c_str(),
-               ::espn::set_key_secret(p.first.c_str()) ? "(hidden)" : p.second.c_str());
+      // The key and the length only: the value can be the owner's town,
+      // message text or nickname, and warnings go into the problem report.
+      ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());
       continue;
     }
     ops.push_back(std::move(op));
@@ -9306,13 +10646,373 @@ void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::
     lists = lists || op.kind == ::espn::SetKind::LISTS;
     pick = pick || op.kind == ::espn::SetKind::MODE || op.kind == ::espn::SetKind::FAVS ||
            op.kind == ::espn::SetKind::FAV_SLOT || op.kind == ::espn::SetKind::LIST ||
-           op.kind == ::espn::SetKind::SPORT;
+           op.kind == ::espn::SetKind::SPORT || op.kind == ::espn::SetKind::TOURNEY;
   }
   if (pick && !lists)
     this->night_skip("a team pick");
+  // The setup screen answers a change made while it is up (walk.h), so it
+  // needs the favorites from before.
+  bool walk = this->walk_open();
+  for (const auto &op : ops)
+    walk = walk || op.kind == ::espn::SetKind::WALK;
+  FavRefs before{};
+  if (walk)
+    before = this->fav_refs_fixed_();
   // A playlist or sport row picked here goes up on the board by name, in the
   // playlist's color and icon, as a remote button's does.
   this->apply_ops_(ops, !lists);
+  if (walk)
+    this->walk_set_(ops, before);
+}
+
+// A kTeams entry, nullptr for a golfer or a team the table doesn't have.
+static const ::espn::Team *walk_team(uint8_t league, uint32_t id) {
+  for (const auto &t : ::espn::kTeams)
+    if ((uint8_t) t.league == league && t.espn_id == id)
+      return &t;
+  return nullptr;
+}
+
+GamedayComponent::FavRefs GamedayComponent::fav_refs_fixed_() const {
+  FavRefs out{};
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    out[i] = {this->fav_league_(i), this->fav_id_(i)};
+  return out;
+}
+
+void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before) {
+  const uint32_t now = millis();
+  const bool was_open = this->walk_open();
+  int want = -1;  // walk= in this request (0, 1 or 2), -1 for none
+  bool favs = false, aside = false, celeb = false, dark = false, name = false, home = false;
+  for (const auto &op : ops) {
+    switch (op.kind) {
+      case ::espn::SetKind::WALK:
+        want = op.value;
+        break;
+      // Where is this scoreboard?: the panel says its new name.
+      case ::espn::SetKind::NICK:
+        name = true;
+        break;
+      // Where's home: the town, then the home teams Add all offers there. A
+      // new town's count is the walkthrough's to say again.
+      case ::espn::SetKind::TOWN:
+        home = true;
+        this->walk_.home_n = -1;
+        this->walk_.offer_n = 0;
+        break;
+      case ::espn::SetKind::HOMETEAMS:
+        home = true;
+        break;
+      // Use my location's home teams, offered on Where's home; none takes
+      // the offer off.
+      case ::espn::SetKind::OFFER:
+        home = true;
+        break;
+      // Big moments: each tap plays a sample of what a score looks like.
+      case ::espn::SetKind::CELEBRATE:
+        celeb = true;
+        break;
+      case ::espn::SetKind::FAVS:
+      case ::espn::SetKind::FAV_SLOT:
+      case ::espn::SetKind::KEEPFAV:
+        favs = true;
+        break;
+      // What the panel runs (the walkthrough's What's this panel for and
+      // Between games): the real screen shows it, so the setup screen steps
+      // aside until the next choice it answers.
+      case ::espn::SetKind::WAKE:
+      case ::espn::SetKind::AFTER:
+        dark = true;  // a pick about going dark, answered below if it does
+        aside = true;
+        break;
+      case ::espn::SetKind::MODE:
+      case ::espn::SetKind::FAVTAKE:
+      case ::espn::SetKind::CARDS:
+        aside = true;
+        break;
+      default:
+        break;
+    }
+  }
+  if (want == 1) {
+    if (!was_open || this->walk_.walk.ending) {
+      this->walk_row_build_(nullptr);
+      this->walk_.level = this->display_level();
+      this->walk_.home_n = -1;
+      this->walk_.offer_n = 0;
+      this->walk_.slide_ms = 0;
+      ESP_LOGI(TAG, "Setup screen up");
+    }
+    ::espn::walk_open(this->walk_.walk, now);
+  }
+  // After the town's reset above, so a count posted with its town stands.
+  for (const auto &op : ops) {
+    if (op.kind == ::espn::SetKind::HOMETEAMS)
+      this->walk_.home_n = (int8_t) op.value;
+    if (op.kind == ::espn::SetKind::OFFER)
+      this->walk_offer_set_(op.teams);
+  }
+  // The offer up and some of it added: they slide into the row.
+  const bool offered = this->walk_home_up_() && this->walk_.offer_n > 0;
+  if (this->walk_open() && want != 2) {
+    if (favs) {
+      this->walk_row_build_(&before);
+      if (offered && this->walk_.added_n > 0) {
+        this->walk_.slide_ms = now != 0 ? now : 1;
+        ESP_LOGI(TAG, "Setup screen: %u offered home teams added", (unsigned) this->walk_.added_n);
+      }
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::TEAMS, now);
+    } else if (name && !this->nick_.empty()) {
+      // Until the next choice it answers, as every step's answer stays.
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::NAME, now);
+    } else if (home && this->wx_.town[0] != '\0') {
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::HOME, now);
+    } else if (dark && this->wake_.on && this->wake_.after == (uint8_t) ::espn::After::OFF) {
+      // Nothing, dark until a game (or Game days only): the panel stays lit
+      // until You're all set, so the setup screen says what it will do.
+      this->walk_next_();
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::DARK, now);
+    } else if (aside) {
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::ASIDE, now);
+    } else if (celeb) {
+      ::espn::walk_show(this->walk_.walk, ::espn::WalkView::SAMPLE, now, this->walk_sample_());
+    } else {
+      ::espn::walk_post(this->walk_.walk, now);
+    }
+  }
+  if (want == 2) {
+    // You're all set: ALL SET with every team, then the next game (or,
+    // going dark, that again), then the setup screen goes by itself.
+    this->walk_row_build_(nullptr);
+    this->walk_next_();
+    const bool fade = this->walk_dark_end_();
+    const ::espn::WalkView then =
+        fade ? ::espn::WalkView::DARK : this->walk_.next >= 0 ? ::espn::WalkView::NEXT : ::espn::WalkView::ALLSET;
+    ::espn::walk_end(this->walk_.walk, now, then);
+    // Confetti in the first two teams' colors, unless Celebrations is a
+    // quick flash or nothing.
+    ::espn::CelebPlan &p = this->walk_.plan;
+    p = ::espn::CelebPlan{};
+    if (this->celebrations() == ::espn::CelebLevel::FULL) {
+      const auto &t = this->walk_.teams;
+      const uint32_t c0 = this->walk_.n > 0 ? this->fav_color_(t[0].league, t[0].id) : 0;
+      const uint32_t c1 = this->walk_.n > 1 ? this->fav_color_(t[1].league, t[1].id) : 0;
+      p.kind = ::espn::CelebKind::WIN;
+      p.color = ::espn::celeb_bright(c0 != 0 ? c0 : ::espn::kCelebNowPanelRgb);
+      p.alt = c1 != 0 ? ::espn::celeb_bright(c1) : ::espn::celeb_alt_for(p.color);
+      p.duration_ms = ::espn::kWalkAllSetMs;
+    }
+    ESP_LOGI(TAG, "Setup screen: You're all set, %u teams, then %s", (unsigned) this->walk_.n,
+             fade ? "dark until the next game" : this->walk_.next >= 0 ? "the next game" : "the panel's own screen");
+  }
+  if (want == 0 && this->walk_open()) {
+    ::espn::walk_close(this->walk_.walk);
+    ESP_LOGI(TAG, "Setup screen down");
+  }
+  if (this->walk_open() != was_open)
+    this->rebuild_state_(&this->last_fields_);
+  if (this->walk_open() || was_open)
+    this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
+}
+
+void GamedayComponent::walk_row_build_(const FavRefs *before) {
+  WalkScreen &r = this->walk_;
+  r.n = 0;
+  r.changed = nullptr;
+  r.added = false;
+  r.newest = -1;
+  r.added_n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++) {
+    const uint32_t id = this->fav_id_(i);
+    const uint8_t league = this->fav_league_(i);
+    const ::espn::Team *t = id == 0 || this->fav_solo_(i) ? nullptr : walk_team(league, id);
+    if (t == nullptr)
+      continue;
+    // Made once a team: the URL in PSRAM, so redraws allocate nothing.
+    if (!(r.teams[r.n] == ::espn::TeamRef{league, id}) || r.urls[r.n].empty()) {
+      const std::string url = ::espn::team_logo_url(t->league, t->espn_id, t->abbr);
+      r.urls[r.n].assign(url.data(), url.size());
+      r.teams[r.n] = {league, id};
+    }
+    if (before != nullptr && std::find(before->begin(), before->end(), r.teams[r.n]) == before->end()) {
+      r.added_n++;
+      if (r.changed == nullptr) {
+        r.changed = t->name;
+        r.added = true;
+        r.newest = r.n;
+      }
+    }
+    r.n++;
+  }
+  if (before == nullptr || r.changed != nullptr)
+    return;
+  // Nothing new: a team taken off, if one was.
+  const FavRefs now = this->fav_refs_fixed_();
+  for (const auto &b : *before) {
+    if (b.id == 0 || std::find(now.begin(), now.end(), b) != now.end())
+      continue;
+    const ::espn::Team *t = walk_team(b.league, b.id);
+    if (t != nullptr) {
+      r.changed = t->name;
+      break;
+    }
+  }
+}
+
+void GamedayComponent::walk_offer_set_(const std::vector<::espn::TeamRef> &teams) {
+  WalkScreen &r = this->walk_;
+  r.offer_n = 0;
+  r.slide_ms = 0;
+  for (const auto &ref : teams) {
+    const ::espn::Team *t = walk_team(ref.league, ref.id);
+    if (t == nullptr || r.offer_n >= FAV_MAX)
+      continue;
+    // Made once a team, as the row's are: in PSRAM, so redraws allocate nothing.
+    if (!(r.offer[r.offer_n] == ref) || r.offer_urls[r.offer_n].empty()) {
+      const std::string url = ::espn::team_logo_url(t->league, t->espn_id, t->abbr);
+      r.offer_urls[r.offer_n].assign(url.data(), url.size());
+      r.offer[r.offer_n] = ref;
+    }
+    r.offer_n++;
+  }
+  ESP_LOGI(TAG, "Setup screen: %u home teams offered", (unsigned) r.offer_n);
+}
+
+void GamedayComponent::walk_loop_() {
+  if (!this->walk_open())
+    return;
+  const uint32_t now = millis();
+  bool redraw = false;
+  // A brightness move while it is up, from the walkthrough's slider: the
+  // brightness screen, following the light.
+  const uint8_t level = this->display_level();
+  if (this->display_on() && level != this->walk_.level) {
+    ::espn::walk_show(this->walk_.walk, ::espn::WalkView::BRIGHT, now);
+    redraw = true;
+  }
+  this->walk_.level = level;
+  const bool ending = this->walk_.walk.ending;
+  const bool dark = ending && this->walk_.walk.then == ::espn::WalkView::DARK;
+  if (::espn::walk_tick(this->walk_.walk, now)) {
+    redraw = true;
+    if (!this->walk_open()) {
+      if (ending)
+        ESP_LOGI(TAG, "Setup screen down: You're all set is over");
+      else
+        ESP_LOGI(TAG, "Setup screen down: no setup choice for %u s", (unsigned) (::espn::kWalkGiveUpMs / 1000));
+      this->rebuild_state_(&this->last_fields_);
+      // Nothing, dark until a game: the panel fades out, and Game-day wake
+      // turns it back on before the next game, as After the game's Off does.
+      if (dark && this->walk_dark_end_()) {
+        ESP_LOGI(TAG, "Game-day wake: dark until the next game, turning the panel off");
+        this->wake_state_.asleep = true;
+        this->save_wake_state_();
+        auto call = this->display_->turn_off();
+        call.set_transition_length(2000);
+        call.perform();
+      }
+    }
+  }
+  // The logos it shows stay the cache's most recent, so none is dropped for
+  // another (logo_cache.h pin keeps only the board's two).
+  const ::espn::WalkView v = this->walk_.walk.view;
+  const bool logos = v == ::espn::WalkView::TEAMS || v == ::espn::WalkView::ALLSET ||
+                     v == ::espn::WalkView::NEXT || v == ::espn::WalkView::DARK;
+  const bool offer = v == ::espn::WalkView::HOME && this->walk_.offer_n > 0;
+  if ((logos || offer) && now - this->walk_.touch_ms >= 1000) {
+    this->walk_.touch_ms = now;
+    for (uint8_t i = 0; i < this->walk_.n; i++)
+      this->logos_.get(this->walk_.urls[i]);
+    for (uint8_t i = 0; offer && i < this->walk_.offer_n; i++)
+      this->logos_.get(this->walk_.offer_urls[i]);
+  }
+  // Offered teams sliding into the row: a frame each loop, and once more in
+  // place. Then the offer is spent.
+  if (this->walk_.slide_ms != 0) {
+    redraw = true;
+    if (v != ::espn::WalkView::TEAMS || now - this->walk_.slide_ms >= ::espn::kWalkSlideMs) {
+      this->walk_.slide_ms = 0;
+      this->walk_.offer_n = 0;
+    }
+  }
+  if (redraw)
+    this->fire_action_("walk");  // walk_draw (gameday-common.yaml)
+}
+
+void GamedayComponent::walk_next_() {
+  WalkScreen &r = this->walk_;
+  r.next = -1;
+  r.kick = 0;
+  r.tbd = false;
+  r.home = -1;
+  r.opp[0] = 0;
+  if (!this->clock_set_())
+    return;
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  // The favorites' games ahead, as Game-day wake reads them: a game read
+  // still before its start, else the schedule's next one.
+  for (const auto &e : this->fav_) {
+    if (e.solo || e.team == nullptr)
+      continue;
+    int64_t kick = 0;
+    bool tbd = false;
+    int8_t home = e.sched.home;
+    const std::string *opp = &e.sched.opp_abbr;
+    if (e.game.valid && e.game.event_id == e.sched.event_id) {
+      if (e.game.state != GameState::PRE)
+        continue;
+      kick = e.game.kickoff_epoch;
+      tbd = e.game.time_tbd;
+      home = e.game.team_home ? 1 : 0;
+      opp = &e.game.opp_abbr;
+    } else if (e.sched.valid && !e.sched.event_id.empty() && e.sched.kickoff_epoch > now) {
+      kick = e.sched.kickoff_epoch;
+      tbd = e.sched.time_tbd;
+    } else {
+      continue;
+    }
+    if (r.next >= 0 && kick >= r.kick)
+      continue;
+    const ::espn::TeamRef ref{(uint8_t) e.team->league, e.team->espn_id};
+    for (uint8_t i = 0; i < r.n; i++)
+      if (r.teams[i] == ref) {
+        r.next = i;
+        r.kick = kick;
+        r.tbd = tbd;
+        r.home = home;
+        snprintf(r.opp, sizeof(r.opp), "%s", opp->c_str());
+        break;
+      }
+  }
+}
+
+bool GamedayComponent::walk_dark_end_() {
+  if (!this->wake_.on || this->wake_.after != (uint8_t) ::espn::After::OFF || !this->display_on())
+    return false;
+  // Between games: a game of the owner's live, near or just over keeps the
+  // panel on.
+  return ::espn::wake_between(this->wake_, this->wake_state_, this->wake_inputs_());
+}
+
+uint32_t GamedayComponent::walk_sample_() {
+  WalkScreen &r = this->walk_;
+  const ::espn::CelebLevel level = this->celebrations();
+  if (level == ::espn::CelebLevel::OFF) {
+    r.plan = ::espn::CelebPlan{};
+    ESP_LOGI(TAG, "Setup screen: no celebrations");
+    return ::espn::kWalkNoCelebMs;
+  }
+  // The first team's score as a real one plays it (celebrate_now_), the
+  // panel's own with no team, cut to the sample's length.
+  const bool team = r.n > 0;
+  const uint8_t league = team ? r.teams[0].league : 0;
+  r.plan = ::espn::celeb_now_plan(level, team, ::espn::league_sport((::espn::League) league),
+                                  team ? this->fav_color_(league, r.teams[0].id) : 0);
+  if (r.plan.duration_ms > ::espn::kWalkSampleMs)
+    r.plan.duration_ms = ::espn::kWalkSampleMs;
+  ESP_LOGI(TAG, "Setup screen: a sample of %s for %u ms", r.plan.text.c_str(), (unsigned) r.plan.duration_ms);
+  return r.plan.duration_ms;
 }
 
 void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
@@ -9329,11 +11029,17 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   // The weather's switch goes after its town, since a new town turns the
   // card on: "town=X&wxon=0" sets the town and leaves the card off.
   int wx_on = -1;
+  // celebnow plays once the rest of the request is in.
+  bool celeb_now = false;
+  ::espn::TeamRef celeb_team;
   // So are the night schedule's.
   this->load_night_();
   ::espn::NightPrefs night = this->night_;
   ::espn::WakePrefs wake = this->wake_;
   PrefsFl fl = this->fl_;
+  PrefsF1 f1 = this->f1_data_.prefs;
+  uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
+  int golf_moments = -1;   // the golf page's moments on (1) or off (0), -1 for no change
   // list= with lists= names the playlist playing after the change (a rename
   // loses it by name); it doesn't switch to Favorite teams, as list= alone does.
   // sport= picking a sport row takes over list= in the same request (the
@@ -9344,7 +11050,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
     if (op.kind == ::espn::SetKind::MODE)
       post_mode = op.value;
     with_lists = with_lists || op.kind == ::espn::SetKind::LISTS;
-    sport_pick = sport_pick || (op.kind == ::espn::SetKind::SPORT && op.value != 0);
+    // A tournament row picked takes the place of a list the same way.
+    sport_pick = sport_pick || ((op.kind == ::espn::SetKind::SPORT || op.kind == ::espn::SetKind::TOURNEY) &&
+                                op.value != 0);
     if (op.kind == ::espn::SetKind::LIST)
       keep_list = op.value;
   }
@@ -9388,6 +11096,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         for (const auto &t : op.teams)
           list.emplace_back(t.league, t.id);
         this->set_favorites_(list);
+        this->put_fav_names_(op.teams, op.names);
         break;
       }
       case ::espn::SetKind::FAV_SLOT:
@@ -9399,6 +11108,14 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::KEEPFAV:
         this->keep_favorite_(op.team.league, op.team.id);
         break;
+      case ::espn::SetKind::CELEB_NOW:
+        celeb_now = true;
+        celeb_team = op.team;
+        break;
+      case ::espn::SetKind::WALK:
+      case ::espn::SetKind::HOMETEAMS:
+      case ::espn::SetKind::OFFER:
+        break;  // apply_set_'s, around the rest of the request (walk_set_)
       case ::espn::SetKind::REMOTE: {
         ::espn::RemoteTarget t;
         if (::espn::remote_parse(op.text, t))
@@ -9412,16 +11129,32 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           ESP_LOGW(TAG, "No playlist %d", op.value);
         else
           this->set_active_list_((uint8_t) op.value, announce && (op.value != this->prefs9_.active ||
-                                                                  this->prefs9_.sport != 0 || !this->favorites_mode_()));
+                                                                  this->prefs9_.sport != 0 || this->prefs_tourney_.tourney != 0 ||
+                                                                  !this->favorites_mode_()));
         break;
       case ::espn::SetKind::SPORT:
         if (op.value != 0)
           this->set_sport_row_((uint8_t) op.value,
                                announce && (op.value != this->prefs9_.sport || !this->favorites_mode_()));
         else if (keep_list < 0 && this->prefs9_.sport != 0 &&
-                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES))
+                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES)) {
           this->stop_sport_row_();
+          dirty = true;  // nothing else rebuilds the state when the mode is the one it was
+        }
         else if (keep_list < 0 && this->prefs9_.sport != 0)
+          this->set_active_list_(0, announce);
+        break;
+      case ::espn::SetKind::TOURNEY:
+        // As sport: none stops the row playing, keeping a mode the same post set.
+        if (op.value != 0)
+          this->set_tourney_row_((uint8_t) op.value,
+                                 announce && (op.value != this->prefs_tourney_.tourney || !this->favorites_mode_()));
+        else if (keep_list < 0 && this->prefs_tourney_.tourney != 0 &&
+                 ::espn::sport_stop_keeps_mode(post_mode, (uint8_t) Mode::FAVORITES)) {
+          this->stop_sport_row_();
+          dirty = true;
+        }
+        else if (keep_list < 0 && this->prefs_tourney_.tourney != 0)
           this->set_active_list_(0, announce);
         break;
       case ::espn::SetKind::TZ:
@@ -9463,6 +11196,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::BIGPLAYS:
         this->set_big_plays(op.on);
+        break;
+      case ::espn::SetKind::RECORDS:
+        this->set_records_live((::espn::RecordsLive) op.value);
         break;
       case ::espn::SetKind::FX_LISTS:
         this->set_fx_lists_(op.text);
@@ -9547,6 +11283,15 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::WXUNIT:
         this->set_wx_unit((uint8_t) op.value);
         break;
+      case ::espn::SetKind::LEADERBOARDS: {
+        for (const auto &bad : op.refused)
+          ESP_LOGW(TAG, "Leaderboards: no %s here, leaving it", bad.c_str());
+        ::espn::LeaderboardsText t;
+        t.on = (uint32_t) op.value;
+        t.named = op.named;
+        this->set_leaderboards_(::espn::leaderboards_apply(this->leaderboards_, t));
+        break;
+      }
       case ::espn::SetKind::NIGHT:
         night.on = op.on ? 1 : 0;
         break;
@@ -9588,6 +11333,22 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         memset(fl.key, 0, sizeof(fl.key));
         memcpy(fl.key, op.text.data(), std::min(op.text.size(), sizeof(fl.key) - 1));
         break;
+      case ::espn::SetKind::F1_SCENES:
+        f1.scenes = (uint8_t) (op.mask & ::espn::kF1AllScenes);
+        break;
+      case ::espn::SetKind::F1_MOMENTS:
+        f1.moments = op.on ? 1 : 0;
+        break;
+      case ::espn::SetKind::F1_DRIVER:
+        memset(f1.driver, 0, sizeof(f1.driver));
+        memcpy(f1.driver, op.text.data(), std::min(op.text.size(), sizeof(f1.driver) - 1));
+        break;
+      case ::espn::SetKind::GOLF_SCENES:
+        golf_scenes = (uint8_t) op.mask;
+        break;
+      case ::espn::SetKind::GOLF_MOMENTS:
+        golf_moments = op.on ? 1 : 0;
+        break;
     }
   }
   if (::espn::night_keep_hours(night, this->night_))
@@ -9596,6 +11357,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   this->set_night_(night);
   this->set_wake_(wake);
   this->set_fl_(fl);
+  this->set_f1_(f1);
+  if (golf_scenes != 0)
+    this->set_golf_scenes_(golf_scenes);
+  if (golf_moments >= 0)
+    this->set_golf_moments_(golf_moments == 1);
   if (hook_url_set || pregame >= 0)
     this->set_hook_(hook_url_set ? &hook_url : nullptr, pregame);
   if (wx_on >= 0)
@@ -9605,6 +11371,8 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   if (dirty)
     this->rebuild_state_(&this->last_fields_);
   this->end_sync_batch_();
+  if (celeb_now)
+    this->celebrate_now_(celeb_team.league, celeb_team.id);
 }
 
 // The import's body, or a picture's, arrives here in pieces before
@@ -9613,6 +11381,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
 // a time.
 void GamedayComponent::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index,
                                   size_t total) {
+  if (request_path(request) == StringRef("/gameday/preview")) {
+    this->preview_in_.add(data, len, index, total);
+    return;
+  }
   if (request_path(request) == StringRef("/gameday/picture")) {
     if (index == 0) {
       PsString().swap(this->picture_body_);
@@ -9716,8 +11488,16 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
 
 void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   ESP_LOGI(TAG, "Settings import: %u settings, %u left out", (unsigned) in.ops.size(), (unsigned) in.skipped.size());
-  for (const auto &s : in.skipped)
-    ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+  // The key and the length only: an entry's value can be a list name or a
+  // refused link, and warnings go into the problem report. The import's
+  // reply already listed them in full for the owner.
+  for (const auto &s : in.skipped) {
+    const size_t eq = s.find('=');
+    if (eq == std::string::npos)
+      ESP_LOGW(TAG, "Left out of the import: %s", s.c_str());
+    else
+      ESP_LOGW(TAG, "Left out of the import: %.*s, %u bytes", (int) eq, s.c_str(), (unsigned) (s.size() - eq - 1));
+  }
   for (const auto &k : in.kept)
     ESP_LOGI(TAG, "Kept this panel's own %s", k.c_str());
   // One flash write for the whole restore, the Display light's brightness and

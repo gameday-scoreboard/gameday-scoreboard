@@ -17,11 +17,7 @@ esphome:
         - lambda: |-
             id(shared_scroll_speed).add_on_state_callback([](float sp) {
               const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-              size_t len = cur ? strlen(cur) : 0;
-              uint32_t per = (uint32_t) (280 - sp * 26);
-              uint32_t anim_ms = (uint32_t) (len * per);
-              if (anim_ms < 3000) anim_ms = 3000;
-              lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
+              lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(cur, sp), LV_PART_MAIN);
               lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_CLIP);
               lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_SCROLL_CIRCULAR);
             });
@@ -38,7 +34,7 @@ script:
       - delay: !lambda 'return (uint32_t) (ms > 0 ? ms : 4000);'
       - lambda: |-
           lv_obj_set_hidden(id(tt_splash), true);
-          gameday::celebration_player().stop();
+          gameday::celebration_player().stop_on(id(tt_fx_canvas));
 
   # Favorites: another favorite scored while this game is on ("KC TD,
   # 21-17"). A band over the situation row and the ticker (the ticker alone
@@ -246,6 +242,9 @@ script:
           const int W = lv_disp_get_hor_res(lv_disp_get_default());
           const bool wide = W >= 128;
           id(gameday_ctl).set_top25_cols(wide ? 2 : 1);  // gd_top25_card's columns
+          // The golf card: surname rows on a single panel, wide rows (with
+          // today's score and thru) from 128 up.
+          id(gameday_ctl).set_golf_wide(wide);
           lv_obj_set_size(id(tt_game_container), W, 64);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
           lv_obj_set_size(id(tt_splash), W, 64);
@@ -292,7 +291,8 @@ script:
             lv_obj_set_width(id(tt_away_score_lbl), colw);
             lv_obj_set_pos(id(tt_home_score_lbl), W / 2, 18);
             lv_obj_set_width(id(tt_home_score_lbl), colw);
-            // Records sit under each logo so they stay visible during the game
+            // Records sit under each logo; gd_update hides them while the
+            // clock runs, when it has this row (records.h records_on_board).
             lv_obj_set_style_text_font(id(tt_away_rec_lbl), id(spleen_8), 0);
             lv_obj_set_style_text_font(id(tt_home_rec_lbl), id(spleen_8), 0);
             lv_obj_set_pos(id(tt_away_rec_lbl), 0, 38);
@@ -420,8 +420,7 @@ script:
       opponent_timeouts: int
       team_record: string
       opponent_record: string
-      team_rank: int
-      opponent_rank: int
+      records: bool
       splash_text: string
       splash_color: int
       celeb_kind: int
@@ -485,45 +484,15 @@ script:
           id: tt_home_rec_lbl
           text: !lambda 'return opponent_record;'
       - lambda: |-
-          // A ranked college side's AP rank: small digits on a black patch over
-          // the logo's outer top corner (the top left of ours, the top right of
-          // the other side's), the same on either panel size, before and during
-          // the game. Unranked sides draw nothing.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
-          const bool wide = W >= 128;
-          lv_obj_t *boxes[2] = {id(gd_team_rank_box), id(gd_opp_rank_box)};
-          lv_obj_t *lbls[2] = {id(gd_team_rank_lbl), id(gd_opp_rank_lbl)};
-          const int ranks[2] = {team_rank, opponent_rank};
-          const lv_font_t *f8 = id(spleen_8)->get_lv_font();
-          for (int i = 0; i < 2; i++) {
-            if (ranks[i] < 1 || ranks[i] > 25) {
-              lv_obj_set_hidden(boxes[i], true);
-              continue;
-            }
-            const std::string rk = std::to_string(ranks[i]);
-            lv_point_t size;
-            lv_text_get_size(&size, rk.c_str(), f8, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            const int tw = size.x - 1;  // Spleen 5x8 leaves its last column blank
-            const int lx = i == 0 ? (wide ? 2 : 0) : (wide ? W - 34 : W - 32);  // the logo's place
-            const int ly = wide ? 4 : 0;
-            lv_obj_set_pos(boxes[i], i == 0 ? lx : lx + 32 - tw - 2, ly);
-            lv_obj_set_size(boxes[i], tw + 2, 9);
-            lv_label_set_text(lbls[i], rk.c_str());
-            lv_obj_set_hidden(boxes[i], false);
-          }
-      - lambda: |-
           // Update the ticker only when its text changed: rewriting the label
           // restarts the scroll animation, and pushes arrive every few seconds.
-          // Scale the animation time with the text length so the scroll speed
-          // stays constant (LVGL animates over a fixed TIME, not a fixed speed).
+          // The animation time follows the text's length, so every line moves
+          // at the Scroll Speed's pace (scroll_speed.h).
           const char *cur = lv_label_get_text(id(tt_game_status_lbl));
           if (cur == nullptr || status_text != cur) {
+            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
+            lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(status_text.c_str(), sp), LV_PART_MAIN);
             lv_label_set_text(id(tt_game_status_lbl), status_text.c_str());
-            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : 5.0f;
-            uint32_t per = (uint32_t) (280 - sp * 26);
-            uint32_t anim_ms = (uint32_t) (status_text.length() * per);
-            if (anim_ms < 3000) anim_ms = 3000;
-            lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
           }
       - lambda: |-
           // Timeout pips: lit bar = timeout remaining, dim bar = used
@@ -649,9 +618,10 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
-          // Records are pre/post-game info; hide them while the game is live
-          // (the layout also hides them entirely on narrow displays).
-          if (W < 128) {
+          // The component says when the records show (records.h): before and
+          // after the game, and at its breaks unless the owner's Team records
+          // during games says always or never. A single panel never has room.
+          if (W < 128 || !records) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {
@@ -1114,10 +1084,8 @@ script:
                 if (::espn::celeb_animated(kind)) {
                   // White words over the sweep, the red lamp and the win's
                   // confetti; the team's color on black for the rest.
-                  const bool white = kind == ::espn::CelebKind::WAVE || kind == ::espn::CelebKind::GOAL_LAMP ||
-                                     kind == ::espn::CelebKind::WIN;
                   lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(0x000000), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(white ? 0xFFFFFF : (uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                   ::espn::CelebPlan plan;
                   plan.kind = kind;
                   plan.color = (uint32_t) splash_color;
@@ -1128,14 +1096,11 @@ script:
                   lv_obj_set_hidden(id(tt_fx_canvas), false);
                   gameday::celebration_player().start(id(tt_fx_canvas), plan);
                 } else {
-                  gameday::celebration_player().stop();
+                  gameday::celebration_player().stop_on(id(tt_fx_canvas));
                   lv_obj_set_hidden(id(tt_fx_canvas), true);
                   // White on the team color, unless the color is too light for it.
-                  uint32_t c = (uint32_t) splash_color;
-                  uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-                  bool light = r * 299 + g * 587 + b * 114 > 160000;
-                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(c), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(light ? 0x000000 : 0xFFFFFF), 0);
+                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex((uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                 }
                 // Over everything, including the no-game screen should the
                 // board change under a long celebration.
@@ -1243,6 +1208,25 @@ script:
           }
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
+
+  # The golf card (components/gameday/golf.h): a page of the leaderboard,
+  # or nothing. The component turns the pages and sends "golf" for each.
+  - id: gd_golf_card
+    then:
+      - lambda: |-
+          const char *head = id(gameday_ctl).golf_head();
+          if (head[0] == 0) {
+            lv_obj_set_hidden(id(tt_golf), true);
+            return;
+          }
+          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          lv_obj_set_size(id(tt_golf), W, 64);
+          lv_obj_set_width(id(tt_golf_head_lbl), W);
+          lv_label_set_text(id(tt_golf_head_lbl), head);
+          lv_obj_set_width(id(tt_golf_lbl), W + 2);
+          lv_label_set_text(id(tt_golf_lbl), id(gameday_ctl).golf_text());
+          lv_obj_move_foreground(id(tt_golf));
+          lv_obj_set_hidden(id(tt_golf), false);
 
   # The news card (components/gameday/news.h): its top line ("DAL NEWS")
   # and one headline under it, or nothing. Sent as "news", like "msg".
@@ -1851,51 +1835,6 @@ lvgl:
                   text_align: CENTER
                   text: ""
                   styles: ["tt_st_status_text"]
-
-              # A ranked college side's AP rank: digits on a black patch over
-              # the logo's outer top corner. gd_update places and shows them.
-              - obj:
-                  id: gd_team_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 0
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_team_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
-              - obj:
-                  id: gd_opp_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 53
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_opp_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
 
               # Possession: a gold underline under the side that has the ball
               - obj:
@@ -2517,6 +2456,44 @@ lvgl:
                   width: 62
                   long_mode: CLIP
                   hidden: true
+                  text: ""
+                  text_color: 0xFFFFFF
+                  text_font: spleen_8
+                  text_line_space: 3
+
+        # The golf leaderboard, over the board between games (gd_golf_card):
+        # the tour and round, then five rows in one column the width of the
+        # display.
+        - obj:
+            id: tt_golf
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 64
+            height: 64
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label:
+                  id: tt_golf_head_lbl
+                  x: 0
+                  y: 0
+                  width: 64
+                  text_align: CENTER
+                  long_mode: CLIP
+                  text: ""
+                  text_color: 0xFFB000
+                  text_font: spleen_8
+              - label:
+                  id: tt_golf_lbl
+                  x: 0
+                  y: 10
+                  width: 66
+                  long_mode: CLIP
                   text: ""
                   text_color: 0xFFFFFF
                   text_font: spleen_8

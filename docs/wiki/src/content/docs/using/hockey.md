@@ -1,11 +1,11 @@
 ---
-title: "Hockey: NHL"
-description: "What the panel shows for an NHL game: the period and clock, overtime and shootouts, goal splashes and the playoff series."
+title: "Hockey: NHL and men's college"
+description: "What the panel shows for an NHL or men's college hockey game: the period and clock, overtime, shootouts and ties, goal splashes and the playoff series."
 sidebar:
   order: 8
 ---
 
-NHL games get their own board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+NHL games get their own board, and men's college hockey games use it too. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/). What changes for a college game is under [Men's college hockey](#mens-college-hockey).
 
 ## Before the game
 
@@ -24,6 +24,8 @@ NHL teams have no Up next list on the device page: their season schedules are to
 - **A shootout**, in the regular season, reads "SO".
 - **Intermissions** show ESPN's words, like "End of 1st", and the ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
 - **The ticker** with the last play. Turn it off with **Last play** under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
+
+On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a 128-wide board the row under the clock spells out **shots on goal**, like "Shots on goal 12-16", your team's shots first, the way the scores sit. After the first goal it adds **the latest goal**: when it went in and who scored it, like "Shots 12-16  12:04 Kane". A goal from an earlier period shows its period instead of the clock, like "Shots 21-19  1st Kane", since the clock row above already says which period it is now. A long name shows on its own, like "Shots 6-16  MacKinnon", and one too long to fit leaves the row to the shots. The goal stays on the row until the next one; a goal taken back on review comes off. Now and then ESPN never shows a goal on its own, often one that went to video review; the row then shows just the shots until the next goal. Shots come from ESPN's saves and goals, so shootout attempts don't count. Between periods and after the final the row is left to the line score and leaders cards. A panel that starts mid-game shows the shots right away and the goal from the next one on.
 
@@ -64,3 +66,15 @@ A **Game leaders** card joins the turns: each team's logo and abbreviation with 
 With **Last play** on, the final's ticker also runs the goals the panel saw, like "P2 12:04 Crosby goal, PIT 2-1", and ESPN's headline for the game when it has one.
 
 A postponed, canceled or suspended game shows ESPN's word for it and gets no victory splash.
+
+## Men's college hockey
+
+Every Division I team is in the **NCAAH** tab of the team picker. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
+
+- **Records** are wins, losses and ties, like **7-4-2**, the way ESPN writes them, and always show as they are, never as points.
+- **Overtime** in the regular season is 5 minutes and reads "OT". A game still tied after it stays a tie: the final reads "Final/OT" with the score level, and there is no victory splash. Conferences settle some ties with a shootout for their standings, but ESPN doesn't show those, so the board doesn't either.
+- **Tournament overtime**, in a conference tournament or the NCAA tournament, goes on until someone scores, so later periods read "2OT", "3OT" and so on, and so does the line score's OT column.
+- **The row under the clock** and the ticker's last play stay empty: ESPN's college hockey data has no shots or plays. For the same reason there is no hat trick show and no **Game leaders** card.
+- **Splashes** are white, since ESPN gives college teams no colors here.
+- **Up next**: college teams have the Up next list on the device page and the schedule card, since their season schedules are small enough for the panel to read.
+- A long abbreviation from ESPN, like **STONEHILL**, shows as the short one from the team picker, **STO**, so it fits under the logo.

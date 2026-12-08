@@ -16,7 +16,7 @@ Include what you can of this:
 - **What happened.** What the panel or the app was doing, and what it said on the screen.
 - **The firmware version.** It's on the device page's Device tab, under **Diagnostics**, next to **Firmware**.
 - **The controller.** The Game Day Scoreboard controller, or the board you built it on.
-- **The panel layout.** Which picture is picked under **Matrix** on the device page's Device tab: **One 128x64 panel** or **One 64x64 panel**.
+- **The panel size.** What **Panel size** on the device page's Device tab shows: **128x64** or **64x64**.
 
 A photo of the panel showing the problem helps too.
 
@@ -27,6 +27,8 @@ Email support is for Game Day Scoreboards we sold. For a panel you built on a Mo
 Include the same details as above: what happened, the firmware version, the board and the panel layout.
 
 If the panel restarted by itself, it keeps a crash report until it's cleared, even across an unplug. Open `http://<your panel's address>/gameday/crash` in a browser, like `http://gameday-2f6a70.local/gameday/crash`, and paste what it shows into your email or issue. A `count` of 0 means it hasn't restarted unexpectedly.
+
+For anything else, `http://<your panel's address>/gameday/report` gathers what we'd ask for in one page: the firmware version, the board, the panel layout, how long it has been running, its memory, the Wi-Fi signal and recent drops, the mode and favorites, the crash report, and the panel's recent warnings and errors. Only warnings and errors from the scoreboard's own parts and its Wi-Fi, update and web connections are kept, never the everyday lines that mention your weather town or your banner text, and your Wi-Fi network names, IP and MAC addresses and any links other than ESPN's are taken out of them. The page never includes your location, the panel's nickname, your message card or your webhook. Read it over, then save it and attach it to your email or issue. The panel only shows this page when you open it; it never sends it anywhere.
 
 Built from source? `python3 scripts/crash_report.py <panel address>` in the firmware repo prints the same report and turns its addresses into file and line numbers, using the matching release's firmware or `--elf` for your own build.
 

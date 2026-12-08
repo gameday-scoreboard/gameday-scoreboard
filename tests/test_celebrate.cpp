@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "celeb_art_index.h"
+#include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_fx.h"
 
@@ -733,8 +734,10 @@ static void test_particles() {
 }
 
 // Every animated kind, on both board widths: something lit on every frame
-// of its run, nothing lit after the fade, and a frame's step plus render
-// well under a 33 ms budget even on a slow host.
+// of its run, and nothing lit after the fade. A frame's step plus render time
+// is printed and never checked: on a busy machine a frame that takes 20 us
+// can wait 20 ms for a core, and the host's speed says little about the
+// ESP32's.
 static void test_every_kind_runs() {
   static uint16_t buf[128 * 64];
   const CelebKind kinds[] = {CelebKind::TOUCHDOWN, CelebKind::WAVE,  CelebKind::HOME_RUN, CelebKind::GOAL_NET,
@@ -764,7 +767,6 @@ static void test_every_kind_runs() {
       if (dark != 0)
         printf("kind %d at %d wide: %d dark frames\n", (int) k, w, dark);
       CHECK_EQ(dark, 0);
-      CHECK(worst_us < 20000);
       printf("  kind %d %3dx64: %d frames, avg %.0f us, worst %d us\n", (int) k, w, frames, total_us / frames,
              worst_us);
       // Two frames past the end the show says it is over.
@@ -775,7 +777,53 @@ static void test_every_kind_runs() {
   }
 }
 
+// celebnow (celeb_now.h): when the panel says no, and the show it plays.
+static void test_celeb_now() {
+  using B = CelebNowBlock;
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, true) == B::NONE);
+  CHECK(celeb_now_block(CelebLevel::SUBTLE, false, false, true) == B::NONE);
+  // Off says so before anything else; then a dark screen, a live game, a page.
+  CHECK(celeb_now_block(CelebLevel::OFF, true, true, false) == B::OFF);
+  CHECK(celeb_now_block(CelebLevel::FULL, true, true, false) == B::DARK);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, true, false) == B::LIVE);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, false) == B::PAGE);
+  for (B b : {B::OFF, B::DARK, B::LIVE, B::PAGE})
+    CHECK(*celeb_now_why(b) != '\0' && *celeb_now_words(b) != '\0');
+  CHECK(*celeb_now_why(B::NONE) == '\0');
+
+  // A team plays its sport's score show in its own color, lifted as a real score's is.
+  const uint32_t dal = 0x002A5C;
+  CelebPlan p = celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::TOUCHDOWN && p.text == "TOUCHDOWN!" && p.duration_ms == kCelebTouchdownMs);
+  CHECK(p.color == celeb_bright(dal) && p.alt == celeb_alt_for(p.color) && p.line2.empty());
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASEBALL, dal).kind == CelebKind::HOME_RUN);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASKETBALL, dal).kind == CelebKind::THREE);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::HOCKEY, dal).kind == CelebKind::GOAL_LAMP);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::SOCCER, dal).kind == CelebKind::GOAL_NET);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::VOLLEYBALL, dal).kind == CelebKind::WAVE);
+  // Subtle: the same words as a flash.
+  p = celeb_now_plan(CelebLevel::SUBTLE, true, Sport::HOCKEY, dal);
+  CHECK(p.kind == CelebKind::FLASH && p.text == "GOAL!" && p.duration_ms == kCelebFlashMs);
+  // No team, or a team with no color read yet: the panel's gold.
+  p = celeb_now_plan(CelebLevel::FULL, false, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::WIN && p.text == "GAME DAY!" && p.color == celeb_bright(kCelebNowPanelRgb) &&
+        p.duration_ms == kCelebNowPanelMs);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, 0).color == celeb_bright(kCelebNowPanelRgb));
+  CHECK(celeb_now_plan(CelebLevel::OFF, true, Sport::FOOTBALL, dal).kind == CelebKind::NONE);
+
+  // The words over a show: the team's color over the dark shows, white over
+  // the wave, the lamp and confetti; on a flash white, or black on a color
+  // too light for white (yellow 0xFFFF00 weighs 225,930 against 160,000).
+  CHECK(celeb_words_rgb(CelebKind::TOUCHDOWN, 0x0050C0) == 0x0050C0);
+  CHECK(celeb_words_rgb(CelebKind::WAVE, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::GOAL_LAMP, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::WIN, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0x002A5C) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
+}
+
 int main() {
+  test_celeb_now();
   test_levels();
   test_colors();
   test_football();

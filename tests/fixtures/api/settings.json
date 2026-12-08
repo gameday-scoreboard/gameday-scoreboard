@@ -29,6 +29,7 @@
   "field": true,
   "winbar": true,
   "spark": true,
+  "records": "breaks",
   "opp": true,
   "celebrate": 2,
   "bigplays": true,
@@ -56,10 +57,12 @@
     "seasonrecap": true,
     "news": false,
     "weather": true,
-    "gamedaycard": false
+    "gamedaycard": false,
+    "golf": true
   },
   "countdown": true,
   "top25": true,
+  "leaderboards": "golf:pga",
   "news": false,
   "cdname": "Christmas",
   "cddate": "2026-12-25",
@@ -69,6 +72,11 @@
   "flrad": 1,
   "flface": 0,
   "flrx": "",
+  "f1scenes": "track,ribbon,battle,driver",
+  "f1moments": true,
+  "f1driver": "NOR",
+  "golfscenes": "board,golfer,course,holecam",
+  "golfmoments": true,
   "gameleaders": true,
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
@@ -145,5 +153,5 @@
   ],
   "panels": 2,
   "brightness": 128,
-  "scroll": 5
+  "speed": 10
 }

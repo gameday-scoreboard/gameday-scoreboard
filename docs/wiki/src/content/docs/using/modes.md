@@ -11,7 +11,7 @@ Favorite teams replaces My team. To follow one team, make it your only favorite.
 
 ## Favorite teams
 
-The panel cycles through up to 16 favorite teams, and a favorite's game takes the panel shortly before kickoff. With one favorite, the panel follows that one team. See [Favorite teams](/using/favorites/) for how it works, its settings and playlists.
+The panel cycles through up to 16 favorite teams, and a favorite's game takes the panel shortly before kickoff. With one favorite, the panel follows that one team. See [Favorite teams](/using/favorites/) for how it works, its settings and playlists. **Playing** on the Home tab also has a row for each sport you follow, and rows for bowl season, the NFL playoffs and the NCAA volleyball tournament while each is on; see [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
 
 ### How a team's game is shown
 
@@ -31,11 +31,9 @@ Between seasons the board shows a clock instead of an empty scoreboard. See [Fav
 
 ### A panel with no favorites
 
-A new panel has no favorites. Until you add one, it shows live games as Live games would, and when nothing is on, the latest final scores and the games still to come (see [When nothing is live](#when-nothing-is-live)). The ticker asks you to pick a team until you choose a mode or a favorite, and the QR code for the Game Day app comes back over the board for 13 seconds every 3 minutes until you add a team. In Favorite teams with no favorites, the ticker starts with "Favorites: add teams in the app or on the page". See [Pick your team](/get-started/pick-your-team/).
+A new panel has no favorites. Until you add one, it shows live games as Live games would, and when nothing is on, the latest final scores and the games still to come (see [When nothing is live](#when-nothing-is-live)). The ticker asks you to pick a team until you choose a mode or a favorite. The panel asks once, right after it joins Wi-Fi, and never covers the board to ask again. In Favorite teams with no favorites, the ticker starts with "Favorites: add teams in the app or on the page". See [Pick your team](/get-started/pick-your-team/).
 
-A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NBA, WNBA, men's and women's college basketball, NHL and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's college basketball comes from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's college basketball in Live games, the panel follows every Division I game. When nothing is live, the Later today games and the final scores cover every league too.
-
-The app's QR code still comes back every 3 minutes, now with **Pick your team in the app** beside it on a 128x64 panel. On a single 64x64 panel those words and the QR code take turns.
+A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's college basketball comes from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's college basketball in Live games, the panel follows every Division I game. When nothing is live, the Later today games and the final scores cover every league too.
 
 ## Live games
 
@@ -72,16 +70,16 @@ With **Stick with the higher team**, the panel also checks every **Switch every*
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites (NFL when you have none), and the page says so. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
 ### When nothing is live
 
 What the panel shows depends on whether you have favorites:
 
-- **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts.
+- **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
 - **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM". A game drops off the Later today list once it starts.
 
-A ranked college team has its AP rank on the corner of its logo on the Later today and final score cards too, the same as on the [game board](/using/football/#before-the-game).
+A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as on the [game board](/using/football/#before-the-game).
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
@@ -93,4 +91,4 @@ A change to the leagues, or to the favorites they follow, takes effect right awa
 
 ## Remote buttons and modes
 
-Buttons 1 to 4 on a WizMote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WizMote remote](/using/remote/).
+Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).

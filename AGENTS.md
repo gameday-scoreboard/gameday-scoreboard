@@ -3,23 +3,22 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
+the NHL, men's college hockey, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
 settings page. CONTRIBUTING.md has the same ground for people; this file
 is the short version.
 
 ## Layout
 
 - `firmware/gameday-waveshare.yaml` (the Waveshare ESP32-S3-RGB-Matrix,
-  the board ready-made scoreboards ship on), `firmware/gameday.yaml`
-  (MoonHub75 pinout, for DIY boards) and `firmware/gameday-scoreboard75.yaml`
-  (the early scoreboard75 test boards) are the three release builds. Each
+  the board ready-made scoreboards ship on) and `firmware/gameday.yaml`
+  (MoonHub75 pinout, for DIY boards) are the two release builds. Each
   only names itself and picks a pin map from `firmware/controllers/`;
   everything else is in `firmware/gameday-common.yaml`.
   `firmware/gameday-2panel.yaml` is gameday.yaml booting two panels wide.
   The installer offers the Waveshare and both MoonHub75 builds, Waveshare
   first; the Waveshare build ran on a board for the first time on 2026-11-25.
-  `firmware/gameday-waveshare-demo.yaml`, `firmware/gameday-demo.yaml` and
-  `firmware/gameday-scoreboard75-demo.yaml` add the scripted demo
+  `firmware/gameday-waveshare-demo.yaml` and `firmware/gameday-demo.yaml`
+  add the scripted demo
   (`firmware/pages/demo.yaml`) for test builds; they are never released.
 - `components/gameday`: ESPN fetching, parsing and game logic (C++).
 - `components/panel_layout`: the one-panel or two-panel layout, applied at
@@ -41,16 +40,17 @@ is the short version.
   `docs/wiki/src/content/docs/`; `docs/wiki/README.md` has the
   conventions.
 - `scripts`: generators (`build_web.py`, `build_teams.py`,
-  `build_team_colors.py`, `build_timezones.py`), release notes and
+  `build_team_colors.py`, `build_timezones.py`, `build_home_teams.py`),
+  release notes and
   factory tools.
 - `tests`: host tests for the parser and game logic, and Playwright tests
   for the device page in `tests/web`.
 
 ## Build and test
 
-- ESPHome 2026.11.1, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
-  firmware/gameday.yaml` (and the scoreboard75 file) to check a change;
+  firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
 - Host tests: `make -C tests` (needs g++). CI also builds
   `make -C tests replay` and runs the `--selftest` of
@@ -58,6 +58,12 @@ is the short version.
   `crash_report.py` and `tests/web/mock_device.py`. The last checks the device page's mock
   against `tests/fixtures/set_cases.json`, the same table the host tests
   run through `components/gameday/set_request.h`.
+- The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
+  fails when the firmware's `/gameday/*` API differs from it (`test_api`),
+  and when `firmware/web/app.js` uses an ESPHome entity or select option
+  that `entities.json` lacks, or the file lists one the page or firmware
+  dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
+  panel). A change there is an API change for the apps.
 - A struct saved with `make_preference<T>` keeps its size: on ESP32 a blob
   of another length fails to load, so every setting in it resets at the
   update. Use its spare bytes, or save the new fields under a new
@@ -84,18 +90,19 @@ is the short version.
   approval past the per-release allowance or when one PR adds more than
   32 KB. Static internal RAM and heap have tight caps: going over fails,
   and raising a cap in budget.json (with the reason in `about`) needs the
-  owner's approval. JSON documents fail only when one grows more than
-  `max_growth.json` against dev's last build. The job summary has the
+  owner's approval. JSON documents fail over `json_ceiling`, or over the
+  read's own `json` cap where budget.json gives one, and when one grows
+  more than `max_growth.json` against dev's last build. The job summary has the
   tables, room left in the OTA slot and the section diff; the
   `budget-report` artifact has the same figures as JSON. To see what
   moved the bytes, read "Where the bytes went" at the end of that summary:
-  on a pull request into dev it lists, for moonhub75, each component whose
+  on a pull request into dev it lists, for waveshare, each component whose
   flash or RAM changed against the same dev run, and the 20 symbols that
   changed most. It is ESPHome's `analyze-memory` analysis, run by
-  `scripts/memory_report.py` on the finished build (the `memory-moonhub75`
+  `scripts/memory_report.py` on the finished build (the `memory-waveshare`
   artifact has every symbol), and it never fails the job. Locally:
   after a compile, run `python scripts/memory_report.py extract
-  firmware/.esphome/build/gameday-moonhub75 a.json` with the ESPHome
+  firmware/.esphome/build/gameday-waveshare a.json` with the ESPHome
   venv's python, the same on the other build, then
   `python3 scripts/memory_report.py diff a.json b.json`.
   `python3 scripts/size_budget.py seed <sizes folder>` prints caps with
@@ -111,6 +118,14 @@ is the short version.
 - `components/gameday/teams.h`, `team_colors.h` and `timezones_parsed.h`
   are generated by `build_teams.py`, `build_team_colors.py` and
   `build_timezones.py`. Rerun the script rather than editing them by hand.
+- `firmware/web/home_teams.json`, the metro areas and each state's
+  colleges that setup offers as home teams, is generated by
+  `build_home_teams.py` from the hand-written `scripts/home_metros.txt`.
+  After `build_teams.py` changes a pro league, put any new team in a metro
+  there; after it adds a college, run `build_home_teams.py --fetch` to read
+  the school's state from ESPN. Then `build_web.py`. CI's `--check` fails
+  until both are done. The phone apps copy the file and
+  `tests/fixtures/home_cases.json`, the lookup cases every copy runs.
 
 ## Memory in C++
 
@@ -197,7 +212,15 @@ over is its own PR, never a side effect of another change.
 - An accepted request isn't proof the panel did it. Read the state back or
   look at the screen. If a write may not have landed, check before sending
   it again.
-- A PR says what wasn't tested: a board, a layout, a league, hardware.
+- A test passes or fails the same on a busy machine as on an idle one: no
+  check on how long something took, and no fixed sleep. Count the work
+  done, or use a clock the test sets. A test that failed and then passed
+  on a rerun is a bug in the test: fix it or open an issue, and say which
+  in the PR. A rerun until it passes isn't a pass.
+- A PR says what wasn't tested, on a `Not tested:` line in its
+  description: a board, a layout, a league, hardware. CI's "Says what
+  wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
+  changes `firmware/`, `components/` or `tests/` without one.
 
 ## Shared data and workarounds
 
@@ -215,6 +238,21 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- One PR, one change, small enough to read in a sitting: aim for under
+  400 changed lines, not counting generated files and recorded fixtures.
+  A bigger feature goes in as a series of PRs that each build and pass
+  alone. A PR over that size says in its description why it couldn't be
+  split.
+- Code lands with the first thing that uses it. A parser, a helper, a
+  setting or an API field goes in the PR with the page or feature that
+  calls it. In a series it may go first only while the PR that calls it
+  is open, and its description links that PR. Code nothing calls can't be
+  run on a panel, and nobody can tell yet whether it has the right shape.
+- A PR description keeps the template's headings. Its first paragraph
+  says what an owner or builder will see change, in plain words, and
+  makes sense read alone; file and function names come after it. It
+  describes the diff as it is now, not what was tried and dropped along
+  the way.
 - A PR description says what changed, how it was tested, and who the change
   builds on: credit the data sources and projects it uses, with links. No links to
   private repos or trackers, no ticket numbers from them, and no AI

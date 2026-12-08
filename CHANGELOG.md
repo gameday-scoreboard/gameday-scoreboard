@@ -35,6 +35,42 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## v2026.12.0
+
+F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf gets leaderboards between games and its own page.
+
+### ⚠️ Heads up
+
+- 🐢 **Ticker speed** runs from 1 to 20 in even steps, so the slow end is slower and the fast end can still be read. Every panel goes to 10 at this update, the old slowest
+
+### ✨ New
+
+- 🏎️ **F1** under **Showing**: a track map with every car, the gap ribbon, the battle cam and your driver, with lights out, overtakes and the podium, picked on the **F1** card under Customize
+- 🏒 Men's college hockey on the hockey board: follow any Division I team from the new **NCAAH** tab, with ties, college records and tournament overtimes shown the college way
+- 🏈 **Bowl season**, **NFL playoffs** and **NCAA volleyball** rows in **Playing**, offered only while each tournament is on
+- 🧭 Setup on the device page: **Quick start** or **Make it yours**, starting with **Where is this scoreboard?** to name the panel, with your home teams in one tap, opening by itself on a new panel (also on the page you pressed **Factory reset** on, once the panel is back on your Wi-Fi) and from **Run setup** on the Device tab after that; the panel says the name you give it, shows your town with its weather and how many home teams it has (with the app's **Use my location**, their logos, sliding into your row when you add them), shows each team you add, the brightness as you slide it and a sample of each celebration you tap while setup is open, **Dark until your next game** for **Nothing, dark until a game**, and ends on **ALL SET** with every team's logo and your next game
+- 💡 **Help shape Game Day** at the bottom of the device page: suggest an idea or a change, or try what's coming next in the Beta Lab
+- ⛳ Golf leaderboards between games: pick the PGA Tour, LPGA or DP World Tour on the **Golf leaderboard** card, or search golfers by name and they're pinned on wherever they stand
+- ⛳ **Golf** under **Showing**: the top six racing to the flag, the day's movers, your golfer, a course map with every golfer on their hole and a hole cam replaying their last hole, picked on the **Golf page** card under Customize, with short films when a hole in one, an eagle or a new leader lands
+- 🔆 A new panel starts at full brightness; a panel that already has a brightness keeps it
+- 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours, and never brings setup back over the board. Set up from the app, it shows no QR code and no address. Set up on the hotspot page, the phone's setup page ends with an **Open my scoreboard** button and the panel shows a QR code that opens its own device page, so nothing has to be typed
+- 🔳 Holding the button shows a QR code for the device page beside the address and IP, and a panel with no team asks you to pick one in the app or hold the button, in place of its IP. The address no longer shows at start-up unless you turn on **Show how to connect when the panel starts**, which every panel has off after this update
+- 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
+- 📐 **Panel size** on the Device tab is one row, **128x64** or **64x64**, in place of the **Matrix** pictures; open it only if you built your own with one 64x64 panel
+- 🎛️ **Remote** on the Device tab is one **Add a remote** row until a WiZmote is paired, with a **Get one** link; tap it and press the remote to pair, and the panel listens for 30 seconds only after you tap
+- 📋 Team records under the logos step aside while the game clock runs and come back at breaks, so a long hockey record no longer runs into the clock; **Team records during games** on the Display tab can keep them up or off all game
+- 🩺 A problem report page at `/gameday/report` gathers the version, memory, Wi-Fi signal, last crash and recent warnings for support, with your town, network names, addresses and links left out
+
+### 🐛 Fixes
+
+- 🖥️ On the Clock, Effects, Flights or Weather, the device page's board says which page the panel is showing instead of **No live games right now**
+- 📺 **Live games** with no leagues picked and no favorites follows every league, as a new panel does, instead of the NFL alone
+- 🌤️ A town typed under **Weather** is found and its weather read within a few seconds while a game is live, instead of waiting for the game to end
+- 🔁 Back on the **Scoreboard** from another page, the board comes up with the score current instead of showing the old score for up to a second first
+- ⚡ Switching to **Live games** puts your first favorite's card up at once while the panel checks what's on, instead of **Looking for a live game** for up to 4 seconds, and switching back to **Favorite teams** is quicker too
+- 📜 **FCC information** on the panel shows the FCC ID of the Wi-Fi module the scoreboard really has, 2AC7Z-ESPS3WROOM2
+- 🔢 A ranked college team's AP rank is in the ticker, like **#19 ILL 7-0**, instead of on a patch that covered part of its logo
+
 ## v2026.11.7
 
 Effects play in your team's colors, and with After the game on Show effects, holiday effects come on for July 4, Halloween and Christmas.

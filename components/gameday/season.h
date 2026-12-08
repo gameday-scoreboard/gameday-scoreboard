@@ -121,15 +121,19 @@ inline std::string season_round(const std::string &headline, const std::string &
 
 // "11-6", "10-6-1" with a tie, a soccer record "20-5-9" (wins, draws,
 // losses, the way soccer writes it), a hockey one "43-33-6" (wins, losses,
-// overtime and shootout losses, always all three). record is the team
+// overtime and shootout losses, always all three), a college hockey one
+// "7-4-2" (wins, losses, ties, always all three, as ESPN writes it; an
+// overtime loss is a loss). record is the team
 // read's own, for a schedule that holds only the playoffs (an MLB team's
 // in the fall, or any team's while the playoffs are on): used when the
 // read counted no regular-season finals.
-inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record) {
+inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
   if (r.finals() == 0)
     return record;
   char buf[24];
-  if (sport == Sport::SOCCER)
+  if (sport == Sport::HOCKEY && college)
+    snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) r.losses, (unsigned) r.ties);
+  else if (sport == Sport::SOCCER)
     snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) r.ties, (unsigned) r.losses);
   else if (sport == Sport::HOCKEY)
     snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) (r.losses - r.late_losses),
@@ -161,8 +165,8 @@ inline bool season_recap_ready(const SeasonRead &r, const std::string &record) {
 inline std::string recap_header(const std::string &abbr, uint16_t year) {
   return abbr + " " + std::to_string((unsigned) year);
 }
-inline std::string recap_body(const SeasonRead &r, Sport sport, const std::string &record) {
-  std::string out = season_record(r, sport, record);
+inline std::string recap_body(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
+  std::string out = season_record(r, sport, record, college);
   std::string post = season_post_line(r);
   if (!post.empty())
     out += (out.empty() ? "" : "\n") + post;
