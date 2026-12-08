@@ -2847,14 +2847,15 @@ void GamedayComponent::loop() {
   // live. They also wait while the next ESPN read is near, so even a read
   // that runs to its timeout is done before ESPN's turn (wx_gap_).
   // A town typed on the device page is looked up on a picked page too, and
-  // the Weather page has its forecast read whatever has it up. The town's
-  // lookup alone doesn't wait for the gap (wx_read_may_start): during a live
-  // game none comes, and setup needs the place.
-  if ((!paused || this->wx_lookup_due_ || this->wxp_on_) && network::is_connected() &&
+  // the Weather page has its forecast read whatever has it up. A new town's
+  // lookup and first forecast don't wait for the gap (wx_read_may_start):
+  // during a live game none comes, and setup needs the place and its weather.
+  const bool wx_new = this->wx_new_town_due_();
+  if ((!paused || wx_new || this->wxp_on_) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const bool wx = this->wx_due_();
-    if (wx && ::espn::wx_read_may_start(gap, side_wait, this->wx_lookup_due_)) {
+    if (wx && ::espn::wx_read_may_start(gap, side_wait, wx_new)) {
       this->start_wx_job_();
       return;
     }
@@ -6490,9 +6491,11 @@ bool GamedayComponent::wx_due_() const {
     return true;
   // The Weather page on screen reads it with the card off, and during a
   // live game (its bottom row has the score; the read is one small one each
-  // half hour, and waits for a gap between ESPN's).
+  // half hour, and waits for a gap between ESPN's). A new town's first
+  // forecast goes during a live game too (weather.h wx_live_holds).
   if (!(this->weather_on() || this->wxp_on_) || !this->wx_place_known_() || !this->clock_set_() ||
-      this->demo_playing_() || (this->followed_game_live_() && !this->wxp_on_))
+      this->demo_playing_() ||
+      ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
     return false;
   return this->wx_reread_ || this->wx_read_ms_ == 0 || now - this->wx_read_ms_ >= ::espn::kWxReadMs;
 }
@@ -8233,7 +8236,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       uint32_t since = millis() - this->wx_fail_ms_;
       wx["wait_s"] = since < this->wx_backoff_ms_ ? (this->wx_backoff_ms_ - since) / 1000 : 0;
     }
-    if (this->weather_on() && this->followed_game_live_() && !this->wxp_on_)
+    if (this->weather_on() &&
+        ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
       wx["held"] = true;
     if (this->wx_forecast_.valid) {
       const ::espn::WxForecast &f = this->wx_forecast_;
