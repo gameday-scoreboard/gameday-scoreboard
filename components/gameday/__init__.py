@@ -123,8 +123,8 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         cv.Optional(CONF_DISPLAY_ID): cv.use_id(light.LightState),
         cv.Optional(CONF_SCROLL_SPEED_ID): cv.use_id(number.Number),
         cv.Optional(CONF_DEMO, default=False): cv.boolean,
-        # The controller the build is for, the state's "board" (waveshare,
-        # moonhub75, scoreboard75).
+        # The controller the build is for, the state's "board" (waveshare or
+        # moonhub75).
         cv.Optional(CONF_BOARD, default=""): cv.string,
         cv.Optional(CONF_BETA_CHANNEL): cv.Schema(
             {

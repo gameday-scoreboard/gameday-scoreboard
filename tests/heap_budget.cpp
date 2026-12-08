@@ -237,6 +237,13 @@ int main() {
       const uint32_t favs[] = {5077389, 4426182};
       return parse_golf(json, League::PGA, favs, 2, b);
     });
+    // The same read with Moments on keeps the whole field (in PSRAM) for
+    // golf_moments.h.
+    measure("poll_golf_field", [&] {
+      GolfBoard b;
+      const uint32_t favs[] = {5077389, 4426182};
+      return parse_golf(json, League::PGA, favs, 2, b, true);
+    });
   }
   // The weather card's reads from Open-Meteo (weather.h): the town's lookup,
   // once per town, and the forecast every half hour (with the Weather

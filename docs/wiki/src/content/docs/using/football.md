@@ -13,7 +13,7 @@ The next-game card shows both team logos, your team on the left, with each team'
 
 A team ESPN has no logo for, like a small-division school on a college schedule, shows its abbreviation in the logo's place, in its team color. A team color too dark to read on the panel, like navy or maroon, uses the team's second color, or white when that is dark too or ESPN has no color for the team.
 
-A college team in the AP Top 25 has its rank on the outer top corner of its logo, small white digits on a black patch, like **6** for the sixth-ranked team. It stays there during the game and at the final, and it's on the Later today and final score cards [Live games](/using/modes/#when-nothing-is-live) shows when nothing is live. An unranked team's logo is untouched. The rank comes from ESPN with the game, so it changes when the poll does. It is always drawn; the **College Top 25** switch on the device page is for the [Top 25 card](/using/top-25/) between games, not for this.
+A college team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#6 IU**. Nothing is drawn over a logo. Before the game the ticker names the ranked teams, like "#8 ORE, #19 ILL", with their records on a single 64x64 panel, where there is no room for records under the logos. At halftime and at the final the rank is in front of each record, like "Final | #8 ORE 21-10 | #19 ILL 7-0". While the clock runs the ticker is on the last play, so the rank isn't shown until halftime. It's also on the tickers of the Later today and final score cards [Live games](/using/modes/#when-nothing-is-live) shows when nothing is live. The rank comes from ESPN with the game, so it changes when the poll does. It is always shown; the **College Top 25** switch on the device page is for the [Top 25 card](/using/top-25/) between games, not for this.
 
 The ticker along the bottom carries:
 
@@ -40,7 +40,6 @@ At kickoff the board switches to the live scoreboard:
 - **The game clock and quarter** under them, like "12:34 2nd", or "OT" in overtime.
 - **Down and distance** under the clock, like "3rd & 4". It turns red in the red zone.
 - **Possession**: a gold line under the abbreviation of the team with the ball. The abbreviations stay in team colors.
-- **A college team's AP rank** on the outer top corner of its logo.
 - **Timeout pips** under each logo: three bars per team, lit gold for each timeout left and dim for each one used.
 - **The ticker** with the last play, and on a single 64x64 panel the down, distance and where the ball is before it, like "3rd & 4 at FIU 31". Turn either off under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
 
@@ -54,7 +53,7 @@ Both are on to start. **Field strip** and **Win chance** under **Live pictures**
 
 After a touchdown or field goal, the ticker adds how the drive went next to the scoring play, like "Drive: 4 plays, 58 yards, 1:36". It follows **Last play**. When ESPN has a win chance for the game, the ticker ends with the side it favors, like "KC 72% to win", until the final. It follows **Odds, TV and win chance**. On a 128-wide board the ticker leaves the win chance out while **Win chance** is on, so it isn't said twice; with it off, or on a single 64x64 panel, the ticker keeps it. The ticker on a 128-wide board also leaves out the down and distance, since the strip shows it (or the row under the clock with **Field strip** off), and goes straight to the last play.
 
-On a single 64x64 panel, the logos sit side by side with the scores under them. During play the clock takes the abbreviations' place and the gold possession line goes under the score. There is no room for records, timeout pips or the down and distance row, so down and distance is only in the ticker. A ranked college team's rank still sits on its logo's corner.
+On a single 64x64 panel, the logos sit side by side with the scores under them. During play the clock takes the abbreviations' place and the gold possession line goes under the score. There is no room for records, timeout pips or the down and distance row, so down and distance is only in the ticker. A ranked college team's rank is in the ticker, as on a wider board.
 
 ## Scoring splashes
 

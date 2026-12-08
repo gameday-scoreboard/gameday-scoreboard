@@ -141,6 +141,10 @@ On iPhone, once the panel runs firmware with setup on its device page, **Walk th
 :::
 
 :::note[Coming in the next app update]
+On iPhone, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 :::
 
@@ -241,7 +245,7 @@ On Android, **Customize** has an **F1** card after **Flights**, like the device 
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard** or **On screen: your golfer**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for **Leaderboard** and one for **Your golfer**. One stays on screen and both take turns; the last one on stays on.
+On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam** (PGA Tour only), where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 :::note[Coming in the next app update]
@@ -324,7 +328,7 @@ With no panel saved yet, the panel list has **Try a demo panel**. It opens a dem
 
 ## If the app doesn't list your panel
 
-Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. Both show on the panel when it starts. To see them again, hold the button on the controller for about 1.5 seconds.
+Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. To see both, hold the button on the controller for about 1.5 seconds.
 
 :::note[Coming in the next app update]
 In the Android and iPhone apps, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** while it does, for up to about 10 seconds. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
@@ -338,11 +342,13 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 
 ## The QR code on the panel
 
-The QR code the panel shows during setup, when it has lost Wi-Fi, and once after you set it up on the hotspot page, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+The QR code the panel shows during setup, when it has lost Wi-Fi, and on a Wi-Fi that wants a sign-in, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+
+Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the button on the controller for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 
 ## Without the app
 
 You don't need the app to use the panel.
 
 - **To put it on Wi-Fi**, join the panel's own hotspot from any phone or laptop. It's named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`, and a setup page opens when you join it. See [Set up your panel](/get-started/setup/#without-the-app-use-the-panels-hotspot).
-- **To pick your team and change settings**, open the panel's device page in any browser on the same Wi-Fi, at the `gameday-xxxxxx.local` name or IP address the panel shows. Everything the app sets is there. See [The device page](/using/device-page/).
+- **To pick your team and change settings**, open the panel's device page: hold the button on the controller for about 1.5 seconds and scan the QR code, or type the `gameday-xxxxxx.local` name or IP address shown under it in any browser on the same Wi-Fi. Everything the app sets is there. See [The device page](/using/device-page/).

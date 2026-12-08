@@ -7,6 +7,19 @@ sidebar:
 
 The panel says what's going on in words on the screen, or in the ticker along the bottom. Find the words you see below. Your panel's own six characters, like `2f6a70`, and its own IP address stand in for the examples here.
 
+## What's on your panel?
+
+Pick the picture that matches the screen.
+
+<div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:1rem 0 1.5rem">
+<a href="#while-it-starts-and-sets-up" style="text-decoration:none;color:inherit"><img src="/panel-help/setup.png" alt="The panel showing SETUP and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Ready to set up</strong><br><small>SETUP and a QR code: new or reset, not on Wi-Fi yet</small></a>
+<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Wi-Fi lost and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
+<a href="/help/troubleshooting/#the-screen-is-dark" style="text-decoration:none;color:inherit"><img src="/panel-help/dark.png" alt="A dark panel" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>A dark screen</strong><br><small>Turned off, no power, or its night schedule</small></a>
+<a href="#red-green-blue-and-white-screens" style="text-decoration:none;color:inherit"><img src="/panel-help/color-test.png" alt="The panel lit red, green, blue and white" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>The color test</strong><br><small>Red, green, blue, white, at each power-up until the button is pressed</small></a>
+</div>
+
+Something else? Find the words you see in the tables below.
+
 ## While it starts and sets up
 
 These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the QR code sits on the left half with the words beside it. On a single 64x64 panel the words and the QR code take turns.
@@ -19,8 +32,9 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **JOINING** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
 | **ON WI-FI** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
-| **Make it yours in the app**, with a QR code after setup on the hotspot page | The panel is on Wi-Fi and has no team yet. It asks this once. | Pick a team in the app, scan the QR code to open it, or skip it: the panel shows live games without a team. |
-| **Open gameday-2f6a70.local** | The panel's device page address. | Open it in a browser on the same Wi-Fi. |
+| **Make it yours in the app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
+| **Scan to make it yours**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
+| **Open gameday-2f6a70.local** | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
 | **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
 | The panel says | What it means | What to do |
@@ -37,7 +51,7 @@ After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Befor
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Wi-Fi lost / open app**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Wi-Fi lost / open app**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -50,13 +64,13 @@ These show on the board or in the ticker.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Pick a team in the Game Day app or at** and an IP address | Nobody has picked a team or a mode yet. | Pick one in the app, or open that address in a browser. See [Pick your team](/get-started/pick-your-team/). |
+| **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
 | **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
 | **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
 | **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
 | **No upcoming game** | ESPN lists no next game for your team. | Nothing. Between seasons the panel shows a clock instead, below. |
-| **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. | Wait. |
+| **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. With favorites, your first favorite's card usually shows instead while it checks. | Wait. |
 | **No live games right now** | In Live games, nothing is being played in the leagues you picked. | Nothing. The panel shows today's later games and recent final scores, and picks up the next game when it starts. |
 | **No live NFL games, showing CHI** | In Live games with nothing on, the panel shows your own team until a game starts. | Nothing. |
 | **Favorites: add teams in the app or on the page** | The panel is in Favorite teams with no favorites. | Add a favorite, or switch to Live games. See [Favorite teams](/using/favorites/). |
@@ -81,7 +95,8 @@ The button on the controller shows the panel's address and resets it. See [Butto
 
 | The panel says | What it means |
 | --- | --- |
-| **On your phone, open** the address **or** the IP address **then pick your team** | You held the button for about 1.5 seconds. The address shows for 20 seconds. On a 64x64 panel it shows the address over two lines, then the IP address and **pick a team**. |
+| A QR code with **Scan, or type in a browser:**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
+| **On your phone, open** the address **or** the IP address | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
 
 Nothing resets until you let go, and the screen says what letting go will do.
 

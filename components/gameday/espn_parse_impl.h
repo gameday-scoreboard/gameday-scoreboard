@@ -217,6 +217,7 @@ inline void fill_team_filter(JsonDocument &f) {
   comp["status"]["type"]["state"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
+  c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
 }
 
@@ -583,6 +584,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     std::string us = detail::str_or_empty(team["id"]);
     for (JsonObjectConst c : ne["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       std::string id = detail::str_or_empty(c["id"]);
+      if (!id.empty() && id == us) {
+        const std::string where = detail::str_or_empty(c["homeAway"]);
+        s.home = where == "home" ? 1 : where == "away" ? 0 : -1;
+      }
       if (id.empty() || id == us)
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());
@@ -919,6 +924,9 @@ struct GolfEvent {
   // Every golfer's total after each round, for the places after each round:
   // one GolfField (1.4 KB), in PSRAM, made by begin_event().
   PsVector<::espn::golf::GolfField> field;
+  // The rounds each golfer of b.all has lines for, for gone_ once the
+  // field is read.
+  PsVector<GolfRounds> all_played;
 
   void clear_field() {
     this->listed = false;
@@ -929,6 +937,10 @@ struct GolfEvent {
     this->rows.clear();
     if (!this->field.empty())
       this->field[0].clear();
+    this->b.all.clear();
+    this->b.all_names.clear();
+    this->b.all_gone.clear();
+    this->all_played.clear();
   }
 };
 
@@ -960,7 +972,17 @@ class GolfRead {
     this->cur_ = GolfEvent();
     this->cur_.rows.reserve(kGolfRowsMax);
     this->cur_.field.resize(1);
+    if (this->keep_field_) {
+      this->cur_.b.all.reserve(kGolfAllMax);
+      this->cur_.b.all_names.reserve(kGolfAllMax);
+      this->cur_.all_played.reserve(kGolfAllMax);
+    }
   }
+
+  // Keep every golfer for the moments (GolfBoard::all), not only the rows.
+  void keep_field(bool on) { this->keep_field_ = on; }
+  // The whole field the moments look at: The Open's 156 with room over.
+  static constexpr size_t kGolfAllMax = 160;
 
   // The filter for one of the event's own keys. Null for a key the board
   // doesn't use.
@@ -1048,7 +1070,9 @@ class GolfRead {
     // The top is full at kGolfTopRows rows even when a document repeats an
     // order or has none, so a read keeps kGolfRowsMax rows at most.
     const bool top = r.pos <= kGolfTopRows && ev.top < kGolfTopRows;
-    if (!top && (!is_fav || ev.favs >= kGolfFavRows))
+    const bool row = top || (is_fav && ev.favs < kGolfFavRows);
+    const bool keep = this->keep_field_ && ev.b.all.size() < kGolfAllMax;
+    if (!row && !keep)
       return;
     r.favorite = is_fav;
     // The surname, for a narrow panel, is the short name without its initial
@@ -1059,6 +1083,15 @@ class GolfRead {
     snprintf(r.name, sizeof(r.name), "%s", brief.c_str());
     snprintf(r.last, sizeof(r.last), "%s",
              sp != std::string::npos ? brief.c_str() + sp + 1 : full.c_str() + (cut == std::string::npos ? 0 : cut + 1));
+    if (keep) {
+      ev.b.all.push_back(r.scores);
+      GolfBoard::Name n{};
+      snprintf(n.last, sizeof(n.last), "%s", r.last);
+      ev.b.all_names.push_back(n);
+      ev.all_played.push_back(p.played);
+    }
+    if (!row)
+      return;
     // A pair in a team event goes by the pair's name, "Smalley/Springer",
     // and on a single panel by the first name and the second's initial,
     // "Smalley/S". A side of a team match (the Presidents Cup) is no pair.
@@ -1144,7 +1177,7 @@ class GolfRead {
         memcpy(r.today, line->today, sizeof(r.today));
         r.thru = line->thru;
       }
-      r.gone = this->gone_(ev, p);
+      r.gone = this->gone_(ev, p.played);
       // A playoff leaves its golfers on one score: the winner is listed
       // first, and the rest share second.
       if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
@@ -1153,6 +1186,14 @@ class GolfRead {
         r.tied = !won && ev.lead_n > 2;
       }
       b.rows.push_back(r);
+    }
+    // The same for the whole field, so a moment's place leaves out who the
+    // board does: in round 3 a missed cut still has a 36-hole total.
+    b.all_gone.clear();
+    if (!ev.rows.empty() && ev.all_played.size() == b.all.size()) {
+      b.all_gone.reserve(b.all.size());
+      for (const GolfRounds &g : ev.all_played)
+        b.all_gone.push_back(this->gone_(ev, g) != GolfGone::NO ? 1 : 0);
     }
     out = std::move(b);
     return true;
@@ -1211,9 +1252,9 @@ class GolfRead {
   // dozens of others, an empty one (the DP World Tour). One who withdrew has
   // a round with no score that the leader played. A round few golfers have
   // a line for is a playoff, whatever its number.
-  static GolfGone gone_(const GolfEvent &ev, const GolfPending &p) {
+  static GolfGone gone_(const GolfEvent &ev, const GolfRounds &mine) {
     const GolfBoard &b = ev.b;
-    const GolfRounds &lead = ev.rows[0].played, &mine = p.played;
+    const GolfRounds &lead = ev.rows[0].played;
     for (int k = 1; k <= kGolfLines && k <= (int) b.round; k++) {
       const uint16_t bit = (uint16_t) (1u << k);
       if (ev.played[k] < kGolfRoundMin || !(lead.has & bit) || (mine.scored & bit))
@@ -1232,6 +1273,7 @@ class GolfRead {
   size_t fav_count_;
   GolfEvent cur_, pick_;
   bool have_pick_{false};
+  bool keep_field_{false};  // keep_field(): every golfer into GolfBoard::all
   bool seen_{false};  // the document has a list of events
 };
 
@@ -1288,10 +1330,14 @@ template<typename TInput> void golf_competitions(JsonWalk<TInput> &w, GolfRead &
 // of it statistics and hole-by-hole linescores for the whole field, so it
 // is walked as it streams in and each golfer is deserialized on their own.
 // A read holds one golfer's document at a time, a few KB.
+// With keep_field, every golfer of the event also goes into out.all, with
+// a surname each in out.all_names, for the golf moments.
 template<typename TInput>
-bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out) {
+bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                bool keep_field = false) {
   detail::JsonWalk<TInput> w(input);
   detail::GolfRead g(fav_ids, fav_count);
+  g.keep_field(keep_field);
   char key[16];
   // ArduinoJson's NestingLimit as the whole-document read had it.
   uint8_t root = 20;
