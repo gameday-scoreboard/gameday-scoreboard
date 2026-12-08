@@ -33,6 +33,7 @@ constexpr uint32_t kWalkSampleMs = 4000;    // a Celebrations tap's sample, at m
 constexpr uint32_t kWalkNoCelebMs = 2000;   // Nothing: "No celebrations"
 constexpr uint32_t kWalkAllSetMs = 4000;    // You're all set: ALL SET and the logos
 constexpr uint32_t kWalkThenMs = 3000;      // then the next game, or dark until one
+constexpr uint32_t kWalkSlideMs = 500;      // offered home teams sliding into the row once added
 
 // What the setup screen shows. ASIDE: nothing, the real screen under it.
 // What's this panel for goes straight to the real screen, so a pick of what
@@ -328,6 +329,69 @@ inline void walk_home_count(int n, char *out, int out_size) {
     snprintf(out, out_size, "%d home team%s", n, n == 1 ? "" : "s");
 }
 
+// Text cut to the letters that fit width px at the 8 px font (5 px a
+// letter), UTF-8 letters counted once.
+inline void walk_cut8_(const char *text, int width, char *out, int out_size) {
+  const int most = (width + 1) / 5;
+  int i = 0, letters = 0;
+  while (text[i] != 0 && i < out_size - 1) {
+    if (((unsigned char) text[i] & 0xC0) != 0x80 && ++letters > most)
+      break;
+    out[i] = text[i];
+    i++;
+  }
+  out[i] = 0;
+}
+
+// Where's home with an offer: the home teams a phone's Use my location
+// found, dim, before the owner adds any. The town on one line, the logos
+// under it, the weather, and the phone's question on the last line.
+struct WalkOffer {
+  WalkFit town;
+  int town_y{0};
+  int logo_y{0}, logo_h{0};  // the logos' area, the full width
+  int wx_y{0};
+  int ask_y{0};
+};
+
+// town: as it should show (the caller drops the state on 64x64). wx: the
+// weather line; on 64x64 the temperature alone when the line doesn't fit.
+inline WalkOffer walk_offer(const char *town, const char *wx, int W, char *town_out, int town_size, char *wx_out,
+                            int wx_size) {
+  static constexpr int kSizes[] = {12, 8};
+  static constexpr int k8[] = {8};
+  WalkOffer r;
+  r.town = walk_fit(town, W - 2, kSizes, 2, 1, false, town_out, town_size);
+  if (r.town.px == 0) {
+    walk_cut8_(town, W - 2, town_out, town_size);
+    r.town = WalkFit{8, 1};
+  }
+  r.town_y = r.town.px >= 12 ? 11 : 13;
+  if (walk_fit(wx, W - 1, k8, 1, 1, false, wx_out, wx_size).px == 0) {
+    int i = 0;
+    while (wx[i] != 0 && wx[i] != ' ' && i < wx_size - 1) {
+      wx_out[i] = wx[i];
+      i++;
+    }
+    wx_out[i] = 0;
+  }
+  r.logo_y = 23;
+  r.logo_h = W >= 128 ? 22 : 24;
+  r.wx_y = W >= 128 ? 46 : 47;
+  r.ask_y = W >= 128 ? 55 : 56;
+  return r;
+}
+
+// "Add all 5 on your phone", "Add all 5?" on 64x64.
+inline void walk_offer_ask(int n, int W, char *out, int out_size) {
+  snprintf(out, out_size, W >= 128 ? "Add all %d on your phone" : "Add all %d?", n);
+}
+
+// "5 teams added", "+5 teams" on 64x64: several teams added at once.
+inline void walk_added_n(int n, int W, char *out, int out_size) {
+  snprintf(out, out_size, W >= 128 ? "%d teams added" : "+%d teams", n);
+}
+
 // The row of logos: how big, how many rows, and which teams fit. The teams
 // share the area under the heading at the biggest size one, two or three
 // rows allow, up to the 32 px the logos are drawn at. Under kWalkLogoMin the
@@ -360,6 +424,32 @@ inline WalkGrid walk_grid_fit_(int n, int w, int h) {
     }
   }
   return best;
+}
+
+// Where the k-th of shown logos of grid g goes, each row centered across W
+// (the last one too when it is shorter) in an area from top, h px high.
+struct WalkAt {
+  int x{0}, y{0};
+};
+inline WalkAt walk_grid_at(const WalkGrid &g, int k, int shown, int W, int top, int h) {
+  const int grid_h = g.rows * g.size + (g.rows - 1) * kWalkLogoGap;
+  const int row = k / g.per_row, col = k % g.per_row;
+  const int in_row = shown - row * g.per_row < g.per_row ? shown - row * g.per_row : g.per_row;
+  const int row_w = in_row * g.size + (in_row - 1) * kWalkLogoGap;
+  return WalkAt{(W - row_w) / 2 + col * (g.size + kWalkLogoGap), top + (h - grid_h) / 2 + row * (g.size + kWalkLogoGap)};
+}
+
+// The offer's logos: every offered team, however small that makes them, so
+// none is offered unseen.
+inline WalkGrid walk_offer_grid(int n, int W, const WalkOffer &o) { return walk_grid_fit_(n, W - 2, o.logo_h); }
+
+// from to to, t of kWalkSlideMs in, easing out so it settles into place.
+inline int walk_slide(int from, int to, uint32_t t) {
+  if (t >= kWalkSlideMs)
+    return to;
+  const int64_t k = (int64_t) t * 1024 / kWalkSlideMs;                 // 0..1024
+  const int64_t e = 1024 - (1024 - k) * (1024 - k) / 1024;             // ease out
+  return from + (int) ((int64_t) (to - from) * e / 1024);
 }
 
 // n teams in an area w by h px.

@@ -899,6 +899,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     const char *changed{nullptr};
     bool added{false};
     int newest{-1};
+    uint8_t added_n{0};  // how many it added: several at once say the number
     uint8_t level{0};       // the light as it last saw it, to tell a brightness move
     uint32_t touch_ms{0};   // the row's logos last kept fresh in the cache
     // The Celebrations sample, or You're all set's confetti: the show as a
@@ -917,6 +918,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Where's home: the home teams setup's Add all offers (hometeams=), -1
     // until the walkthrough says.
     int8_t home_n{-1};
+    // Where's home's offer: the home teams a phone's Use my location found
+    // (offer=), shown dim until the owner adds them, each logo URL made once.
+    // slide_ms: when they were added, so the row slides them in from the
+    // offer for kWalkSlideMs; 0 when not sliding. The main loop only.
+    std::array<::espn::TeamRef, FAV_MAX> offer{};
+    std::array<PsString, FAV_MAX> offer_urls;
+    uint8_t offer_n{0};
+    uint32_t slide_ms{0};
     // The LVGL objects, made at the first draw on the top layer. The canvas
     // and its buffer (W x 64 RGB565 in PSRAM) are under everything else.
     lv_obj_t *box{nullptr}, *head{nullptr}, *rule{nullptr}, *body{nullptr};
@@ -934,6 +943,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_set_(const std::vector<::espn::SetOp> &ops, const FavRefs &before);
   // The row from the favorites; with before, the team the change added or took off.
   void walk_row_build_(const FavRefs *before);
+  // Where's home's offer from offer=: the teams the panel knows, in order.
+  void walk_offer_set_(const std::vector<::espn::TeamRef> &teams);
   void walk_loop_();
   // The soonest game ahead of a team in the row into walk_ (next, kick, opp).
   void walk_next_();
@@ -944,7 +955,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t walk_sample_();
   // Where's home is on the setup screen: the forecast is read for it with the
   // Weather card off, and a read or lookup that lands redraws it.
-  void walk_home_draw_(bool wide, int32_t W, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid);
+  void walk_home_draw_(bool wide, int32_t W, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
+                       image::Image *blank);
   bool walk_home_up_() const {
     return ::espn::walk_shown(this->walk_.walk) && this->walk_.walk.view == ::espn::WalkView::HOME;
   }
