@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+Switch every goes below a minute, down to 5 seconds.
+
+### ✨ New
+
+- ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
+
 ## v2026.12.0
 
 F1 comes to the panel with a live track map, the gaps and your driver all weekend, men's college hockey joins the hockey board, Playing gets tournament rows while each one is on, and golf gets leaderboards between games and its own page.
@@ -56,7 +64,6 @@ F1 comes to the panel with a live track map, the gaps and your driver all weeken
 - 📶 The panel says **ON WI-FI** the moment setup gets it online, then asks once to make it yours, and never brings setup back over the board. Set up from the app, it shows no QR code and no address. Set up on the hotspot page, the phone's setup page ends with an **Open my scoreboard** button and the panel shows a QR code that opens its own device page, so nothing has to be typed
 - 🔳 Holding the button shows a QR code for the device page beside the address and IP, and a panel with no team asks you to pick one in the app or hold the button, in place of its IP. The address no longer shows at start-up unless you turn on **Show how to connect when the panel starts**, which every panel has off after this update
 - 🎆 **Try it** under **Celebrations** plays your first favorite's score celebration on the panel right away, so you can see what Full or Subtle looks like
-- ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
 - 📐 **Panel size** on the Device tab is one row, **128x64** or **64x64**, in place of the **Matrix** pictures; open it only if you built your own with one 64x64 panel
 - 🎛️ **Remote** on the Device tab is one **Add a remote** row until a WiZmote is paired, with a **Get one** link; tap it and press the remote to pair, and the panel listens for 30 seconds only after you tap
 - 📋 Team records under the logos step aside while the game clock runs and come back at breaks, so a long hockey record no longer runs into the clock; **Team records during games** on the Display tab can keep them up or off all game
