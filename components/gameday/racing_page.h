@@ -40,6 +40,7 @@ inline int f1_cell_h(F1Font f) { return f == F1Font::F8 ? 8 : f == F1Font::F12 ?
 struct F1Text {
   int16_t x{0}, y{0};  // the label's top left
   F1Font font{F1Font::F8};
+  uint8_t space{0};  // pixels between letters (f1_letter_space)
   uint32_t rgb{0xFFFFFF};
   char s[26]{};
 };
@@ -136,7 +137,24 @@ inline void f1_disc(F1Frame &f, int cx, int cy, int r, uint32_t rgb, bool ring =
 
 enum class F1Align : uint8_t { LEFT, CENTER, RIGHT };
 
-inline int f1_text_w(const char *s, F1Font font) { return (int) strlen(s) * f1_cell_w(font); }
+// Spleen 5x8's "+" fills its whole cell, so it runs into the digit after it
+// and "+4.588" reads as one glyph. A 5x8 line with a signed number gets a
+// pixel between its letters ("-" too, so a gap ahead and a gap behind line
+// up); every other line keeps the font's own spacing.
+inline uint8_t f1_letter_space(const char *s, F1Font font) {
+  if (font != F1Font::F8)
+    return 0;
+  for (const char *p = s; p[0] != '\0'; p++)
+    if ((p[0] == '+' || p[0] == '-') && p[1] >= '0' && p[1] <= '9')
+      return 1;
+  return 0;
+}
+
+// As LVGL measures a label: the cells, and the spacing between letters.
+inline int f1_text_w(const char *s, F1Font font) {
+  const int n = (int) strlen(s);
+  return n * f1_cell_w(font) + (n > 1 ? (n - 1) * f1_letter_space(s, font) : 0);
+}
 
 // A line of text at x (its left, centre or right edge) and y (its top).
 inline void f1_text(F1Frame &f, int x, int y, const char *s, uint32_t rgb, F1Font font = F1Font::F8,
@@ -149,6 +167,7 @@ inline void f1_text(F1Frame &f, int x, int y, const char *s, uint32_t rgb, F1Fon
   t.x = (int16_t) (a == F1Align::LEFT ? x : a == F1Align::CENTER ? x - w / 2 : x - w);
   t.y = (int16_t) y;
   t.font = font;
+  t.space = f1_letter_space(t.s, font);
   t.rgb = rgb;
 }
 
