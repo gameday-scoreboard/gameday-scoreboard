@@ -233,7 +233,7 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": True,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -1371,9 +1371,14 @@ def apply_set(kv):
             # The request was refused already when it wouldn't play.
             pass
         elif k == "walk":
-            # walk_set_(): the setup screen while a walkthrough is open.
-            if v in ("0", "1"):
-                STATE["walk"] = v == "1"
+            # walk_set_(): the setup screen while a walkthrough is open, and
+            # through You're all set (2) until it ends by itself.
+            if v in ("0", "1", "2"):
+                STATE["walk"] = v != "0"
+        elif k in ("hometeams", "offer"):
+            # walk_set_(): the count, or Use my location's offered teams, on the
+            # setup screen's Where's home; nothing in the state.
+            pass
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours
@@ -1557,7 +1562,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1768,7 +1773,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"}) | {"schema", "version", "name", "brightness", "speed"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.

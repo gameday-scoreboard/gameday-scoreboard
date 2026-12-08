@@ -1312,8 +1312,9 @@ inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, 
 // ---- The hole cam ----------------------------------------------------------
 
 // The hole a golfer finished last in the round they're playing: the one
-// before the hole they're on, in play order, or the 18th once all 18 have a
-// score. 0 before their first hole.
+// before the hole they're on, in play order. Once all 18 have a score it is
+// the one before the tee they started on (the 9th from the 10th tee), or
+// the 18th when the start tee isn't known. 0 before their first hole.
 inline int golf_last_hole(const ::espn::golf::GolfCompetitor &g) {
   const int r = g.current_round;
   if (r < 1 || r > ::espn::golf::kRounds)
@@ -1325,8 +1326,12 @@ inline int golf_last_hole(const ::espn::golf::GolfCompetitor &g) {
   if (played == 0)
     return 0;
   const int on = golf_on_hole(g);
-  if (on == 0)
-    return played >= ::espn::golf::kHoles ? ::espn::golf::kHoles : 0;
+  if (on == 0) {
+    if (played < ::espn::golf::kHoles)
+      return 0;
+    const int tee = g.start_hole;
+    return tee > 1 && tee <= ::espn::golf::kHoles ? tee - 1 : ::espn::golf::kHoles;
+  }
   const int last = on == 1 ? ::espn::golf::kHoles : on - 1;
   return s[last - 1] != 0 ? last : 0;
 }

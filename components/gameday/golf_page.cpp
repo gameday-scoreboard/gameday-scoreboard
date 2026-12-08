@@ -95,6 +95,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   if (slot >= ::espn::kGolfSlots || b.all.empty()) {
     b.all.clear();
     b.all_names.clear();
+    b.all_gone.clear();
     return;
   }
   ::espn::golf::GolfMomentState *&st = this->golf_page_.moment_state[slot];
@@ -105,6 +106,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
                (unsigned) sizeof(::espn::golf::GolfMomentState));
       b.all.clear();
       b.all_names.clear();
+      b.all_gone.clear();
       return;
     }
     st = new (mem) ::espn::golf::GolfMomentState();
@@ -125,6 +127,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.count = (uint16_t) b.all.size();
   r.round = b.round;
   r.round_complete = b.round_done;
+  r.gone = b.all_gone.size() == b.all.size() ? b.all_gone.data() : nullptr;
   r.playoff = b.playoff;
   r.winner_id = ::espn::golf_playoff_winner(b, st->playoff_done);
   r.followed = followed;
@@ -147,6 +150,8 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   b.all.shrink_to_fit();
   b.all_names.clear();
   b.all_names.shrink_to_fit();
+  b.all_gone.clear();
+  b.all_gone.shrink_to_fit();
 }
 
 // The tours the page reads: the ones the golf card shows (the leaderboards

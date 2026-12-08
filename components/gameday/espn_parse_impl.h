@@ -217,6 +217,7 @@ inline void fill_team_filter(JsonDocument &f) {
   comp["status"]["type"]["state"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
+  c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
 }
 
@@ -583,6 +584,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     std::string us = detail::str_or_empty(team["id"]);
     for (JsonObjectConst c : ne["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       std::string id = detail::str_or_empty(c["id"]);
+      if (!id.empty() && id == us) {
+        const std::string where = detail::str_or_empty(c["homeAway"]);
+        s.home = where == "home" ? 1 : where == "away" ? 0 : -1;
+      }
       if (id.empty() || id == us)
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());
@@ -919,6 +924,9 @@ struct GolfEvent {
   // Every golfer's total after each round, for the places after each round:
   // one GolfField (1.4 KB), in PSRAM, made by begin_event().
   PsVector<::espn::golf::GolfField> field;
+  // The rounds each golfer of b.all has lines for, for gone_ once the
+  // field is read.
+  PsVector<GolfRounds> all_played;
 
   void clear_field() {
     this->listed = false;
@@ -931,6 +939,8 @@ struct GolfEvent {
       this->field[0].clear();
     this->b.all.clear();
     this->b.all_names.clear();
+    this->b.all_gone.clear();
+    this->all_played.clear();
   }
 };
 
@@ -965,6 +975,7 @@ class GolfRead {
     if (this->keep_field_) {
       this->cur_.b.all.reserve(kGolfAllMax);
       this->cur_.b.all_names.reserve(kGolfAllMax);
+      this->cur_.all_played.reserve(kGolfAllMax);
     }
   }
 
@@ -1077,6 +1088,7 @@ class GolfRead {
       GolfBoard::Name n{};
       snprintf(n.last, sizeof(n.last), "%s", r.last);
       ev.b.all_names.push_back(n);
+      ev.all_played.push_back(p.played);
     }
     if (!row)
       return;
@@ -1165,7 +1177,7 @@ class GolfRead {
         memcpy(r.today, line->today, sizeof(r.today));
         r.thru = line->thru;
       }
-      r.gone = this->gone_(ev, p);
+      r.gone = this->gone_(ev, p.played);
       // A playoff leaves its golfers on one score: the winner is listed
       // first, and the rest share second.
       if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
@@ -1174,6 +1186,14 @@ class GolfRead {
         r.tied = !won && ev.lead_n > 2;
       }
       b.rows.push_back(r);
+    }
+    // The same for the whole field, so a moment's place leaves out who the
+    // board does: in round 3 a missed cut still has a 36-hole total.
+    b.all_gone.clear();
+    if (!ev.rows.empty() && ev.all_played.size() == b.all.size()) {
+      b.all_gone.reserve(b.all.size());
+      for (const GolfRounds &g : ev.all_played)
+        b.all_gone.push_back(this->gone_(ev, g) != GolfGone::NO ? 1 : 0);
     }
     out = std::move(b);
     return true;
@@ -1232,9 +1252,9 @@ class GolfRead {
   // dozens of others, an empty one (the DP World Tour). One who withdrew has
   // a round with no score that the leader played. A round few golfers have
   // a line for is a playoff, whatever its number.
-  static GolfGone gone_(const GolfEvent &ev, const GolfPending &p) {
+  static GolfGone gone_(const GolfEvent &ev, const GolfRounds &mine) {
     const GolfBoard &b = ev.b;
-    const GolfRounds &lead = ev.rows[0].played, &mine = p.played;
+    const GolfRounds &lead = ev.rows[0].played;
     for (int k = 1; k <= kGolfLines && k <= (int) b.round; k++) {
       const uint16_t bit = (uint16_t) (1u << k);
       if (ev.played[k] < kGolfRoundMin || !(lead.has & bit) || (mine.scored & bit))
