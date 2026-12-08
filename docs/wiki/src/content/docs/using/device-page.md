@@ -118,7 +118,7 @@ The chooser is for favorites only.
 
 | Setting | What it does |
 | --- | --- |
-| **Ticker speed** | How fast the ticker scrolls, 1 to 10. See [The ticker](/using/ticker/). |
+| **Ticker speed** | How fast the ticker scrolls, 1 to 20. A new panel starts at 10. See [The ticker](/using/ticker/#ticker-speed). |
 | **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns it dark. A live game of your team or a favorite keeps it at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
 | **Game-day wake** | Off to start. Turns a panel you switched off back on before a game of your team or a favorite, **Turns on** 5 minutes to 2 hours before (15 to start). See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). |
 | **After the game** | What the panel does once the final has been up a while: **Stay on the scoreboard** (to start), **Turn off**, **Show the clock**, **Show the Smart board**, **Show effects**, **Show flights** or **Show the weather** until your next game is close. |
@@ -214,7 +214,7 @@ Your own words, pictures and dates on the panel.
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Facing**, an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. See [F1](/using/f1/).
-- **Golf page**: a switch for each scene on the Golf page, **Leaderboard** and **Your golfer**. See [Golf](/using/golf/#the-golf-page).
+- **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 
 The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, the same switch as that card's row in [Between games](#between-games).
 
@@ -244,7 +244,7 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).
 - **Wi-Fi networks**: the networks the panel remembers, in the order it tries them, with **Forget** for each. Forgetting the network the panel is on moves it to the next saved one right away. **Add network** lists the networks the panel can see, and saves the one you tap or type, with its password, without taking the panel off its Wi-Fi, and offers to switch to it when it's in range. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 - **Remote**: with no remote paired, one row, **Add a remote**, and a **Get one** link to the [WiZmote remote](/using/remote/) page. Tap **Add a remote** and press any button on the remote within 30 seconds to pair it. Once a remote is paired, **Remote** shows its status, **Pair a different remote**, **Unpair remote** and what buttons 1 to 4 show.
-- **Matrix**: click the picture that matches your panel: **One 64x64 panel**, or **One 128x64 panel** (or two 64x64 side by side). The panel restarts with the new layout. See [Panel sizes and layouts](/using/panel-sizes/).
+- **Panel size**: one row showing **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel: open it and click the picture that matches your panel, **128x64** or **64x64**. Two 64x64 side by side count as 128x64. The panel restarts with the new layout. See [Panel sizes and layouts](/using/panel-sizes/).
 - **Diagnostics**: see [below](#diagnostics).
 
 ### Diagnostics

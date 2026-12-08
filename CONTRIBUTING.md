@@ -132,8 +132,8 @@ A fix we want that is only in an ESPHome beta, in order:
 ### Build and test
 
 ```
+esphome compile firmware/gameday-waveshare.yaml
 esphome compile firmware/gameday.yaml
-esphome compile firmware/gameday-scoreboard75.yaml
 make -C tests
 ```
 

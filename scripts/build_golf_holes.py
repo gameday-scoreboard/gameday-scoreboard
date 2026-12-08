@@ -29,7 +29,8 @@ course an event is played on. 0 means not known.
 
 A point is two bytes, x and y in 0..255 for 0..1 of the course box. An
 outline is simplified with Douglas-Peucker to at most OUTLINE_POINTS points,
-a stream to at most STREAM_POINTS. Each shape is stored once per course and
+or up to OUTLINE_MAX for one that six can't follow (a lake wrapped round a
+fairway would otherwise cover it), a stream to at most STREAM_POINTS. Each shape is stored once per course and
 holes refer to it by index, so a creek beside three holes costs its points
 once.
 
@@ -49,6 +50,12 @@ DATA = ROOT / "scripts" / "data" / "golf"
 OUT = ROOT / "components" / "gameday" / "golf_holes.h"
 
 OUTLINE_POINTS = 6
+# A big or winding outline (a lake wrapped round a fairway) gets more points
+# when OUTLINE_POINTS would stray more than OUTLINE_TOL (course space) from
+# OpenStreetMap's, or cross itself: up to OUTLINE_MAX, the most the drawing
+# code holds (kMaxOutline in golf_shots.h, kMaxPts in golf_coursemap_draw.h).
+OUTLINE_MAX = 16
+OUTLINE_TOL = 0.006
 STREAM_POINTS = 10
 LINE_POINTS = 8
 BUNKERS_PER_HOLE = 4
@@ -115,6 +122,45 @@ def simplify(points, limit, closed):
         eps *= 1.3
 
 
+def ring_dist(p, ring):
+    """Distance from p to a closed outline's edges."""
+    return min(seg_dist(p, ring[i - 1], ring[i]) for i in range(len(ring)))
+
+
+def crosses_itself(ring):
+    """True when two edges of a closed outline cross, once packed to bytes."""
+    pts = [(q(x), q(y)) for x, y in ring]
+    n = len(pts)
+
+    def side(a, b, c):
+        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return (v > 0) - (v < 0)
+
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            c, d = pts[j], pts[(j + 1) % n]
+            if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+                return True
+    return False
+
+
+def simplify_outline(points):
+    """OUTLINE_POINTS, or more up to OUTLINE_MAX until the outline keeps
+    within OUTLINE_TOL of OpenStreetMap's and doesn't cross itself."""
+    raw = [tuple(p) for p in points]
+    limit = OUTLINE_POINTS
+    out = simplify(raw, limit, True)
+    while limit < OUTLINE_MAX and (
+        crosses_itself(out) or max(ring_dist(p, out) for p in raw) > OUTLINE_TOL
+    ):
+        limit += 1
+        out = simplify(raw, limit, True)
+    return out
+
+
 def centroid(ring):
     return (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
 
@@ -131,7 +177,8 @@ def pack_course(course):
         key = (kind, i)
         if key not in index:
             index[key] = len(table)
-            table.append((kind, simplify(shapes[kind][i], limit, closed)))
+            pts = simplify_outline(shapes[kind][i]) if closed else simplify(shapes[kind][i], limit, closed)
+            table.append((kind, pts))
         return index[key]
 
     def nearest_hole(c):

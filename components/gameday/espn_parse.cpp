@@ -3,6 +3,7 @@
 #include "espn_parse.h"
 #include "flights.h"
 #include "game_leaders.h"
+#include "golf_course.h"
 #include "racing.h"
 #include "weather.h"
 
@@ -35,6 +36,11 @@ static std::string site_base(League league) {
 }
 
 std::string golf_url(League league) { return site_base(league) + "/scoreboard"; }
+
+std::string golf_leaderboard_url(League league, uint32_t event_id) {
+  return std::string(site_root.load(std::memory_order_relaxed)) + "golf/leaderboard?league=" + league_path(league) +
+         "&event=" + std::to_string(event_id);
+}
 
 const char *league_path(League league) {
   const LeagueInfo *l = league_info(league);
@@ -286,8 +292,19 @@ int parse_news_str(const std::string &json, std::string &list) { return parse_ne
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out) {
   return parse_season(in, our_team_id, out);
 }
-bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out) {
-  return parse_golf(in, league, fav_ids, fav_count, out);
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field) {
+  return parse_golf(in, league, fav_ids, fav_count, out, keep_field);
+}
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses) {
+  golf::GolfTournament t;
+  host_id = 0;
+  courses = 0;
+  if (!golf::parse_golf_tournament_from(t, in))
+    return false;
+  host_id = golf::host_course_id(t);
+  courses = t.n_courses;
+  return true;
 }
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {
@@ -392,21 +409,47 @@ void add_part(std::string &out, const std::string &part) {
   out += part;
 }
 
+// "#19 ILL" for a side in the AP Top 25, the plain abbreviation otherwise.
+static std::string ranked_abbr(const std::string &abbr, uint8_t rank) {
+  if (rank < 1 || rank > 25)
+    return abbr;
+  char num[8];
+  snprintf(num, sizeof(num), "#%u ", (unsigned) rank);
+  return num + abbr;
+}
+
+// One side's ticker part: "#19 ILL 7-0", "ILL 7-0", or "#19 ILL" for a
+// ranked side with no record yet. "" when it has neither.
+static std::string side_part(const std::string &abbr, uint8_t rank, const std::string &record) {
+  const bool ranked = rank >= 1 && rank <= 25;
+  if (record.empty())
+    return ranked ? ranked_abbr(abbr, rank) : std::string();
+  return ranked_abbr(abbr, rank) + " " + record;
+}
+
 std::string records_line(const GameSnapshot &s) {
   std::string out;
-  if (!s.team_record.empty())
-    add_part(out, s.team_abbr + " " + s.team_record);
-  if (!s.opp_record.empty())
-    add_part(out, s.opp_abbr + " " + s.opp_record);
+  add_part(out, side_part(s.team_abbr, s.team_rank, s.team_record));
+  add_part(out, side_part(s.opp_abbr, s.opp_rank, s.opp_record));
   return out;
 }
 
-std::string pregame_records(const GameSnapshot &s) {
+std::string ranked_teams(const GameSnapshot &s) {
   std::string out;
-  if (!s.team_record.empty())
-    out = s.team_abbr + " " + s.team_record;
-  if (!s.opp_record.empty())
-    out += (out.empty() ? "" : ", ") + s.opp_abbr + " " + s.opp_record;
+  if (s.team_rank >= 1 && s.team_rank <= 25)
+    out = ranked_abbr(s.team_abbr, s.team_rank);
+  if (s.opp_rank >= 1 && s.opp_rank <= 25)
+    out += (out.empty() ? "" : ", ") + ranked_abbr(s.opp_abbr, s.opp_rank);
+  return out;
+}
+
+std::string pregame_records(const GameSnapshot &s, bool records) {
+  if (!records)
+    return ranked_teams(s);
+  std::string out = side_part(s.team_abbr, s.team_rank, s.team_record);
+  const std::string opp = side_part(s.opp_abbr, s.opp_rank, s.opp_record);
+  if (!opp.empty())
+    out += (out.empty() ? "" : ", ") + opp;
   return out;
 }
 
@@ -537,8 +580,7 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
     case GameState::PRE:
       add_part(out, pregame_name(s));
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       add_odds(out, s, o);
       detail::add_leaders(out, s, o);
       add_part(out, venue_line(s, o));
@@ -689,37 +731,41 @@ std::string short_game_name(const std::string &headline) {
   return s;
 }
 
-static std::string clock_12h(const struct tm &t) {
-  int h = t.tm_hour % 12;
-  if (h == 0)
-    h = 12;
-  char buf[16];
-  snprintf(buf, sizeof(buf), "%d:%02d %s", h, t.tm_min, t.tm_hour < 12 ? "AM" : "PM");
-  return buf;
-}
-
-std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-  static const char *kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
+  if (n == 0)
+    return;
+  out[0] = '\0';
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   // An ESPTime the panel couldn't convert comes out with month and weekday
   // -1: no kickoff time to show.
   if (kick_local.tm_mon < 0 || kick_local.tm_mon > 11 || kick_local.tm_wday < 0 || kick_local.tm_wday > 6)
-    return "";
+    return;
   int64_t diff = local_day(kick_local) - local_day(now_local);
-  std::string when;
+  char when[16];
   if (diff == 0)
-    when = "Today";
+    snprintf(when, sizeof(when), "Today");
   else if (diff == 1)
-    when = "Tomorrow";
+    snprintf(when, sizeof(when), "Tomorrow");
   else if (diff > 1 && diff < 7)
-    when = kDays[kick_local.tm_wday];
-  else {
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%s %d", kMonths[kick_local.tm_mon], kick_local.tm_mday);
-    when = buf;
+    snprintf(when, sizeof(when), "%s", kDays[kick_local.tm_wday]);
+  else
+    snprintf(when, sizeof(when), "%s %d", kMonths[kick_local.tm_mon], kick_local.tm_mday);
+  if (time_tbd) {
+    snprintf(out, n, "%s TBD", when);
+    return;
   }
-  return when + " " + (time_tbd ? std::string("TBD") : clock_12h(kick_local));
+  int h = kick_local.tm_hour % 12;
+  if (h == 0)
+    h = 12;
+  snprintf(out, n, "%s %d:%02d %s", when, h, kick_local.tm_min, kick_local.tm_hour < 12 ? "AM" : "PM");
+}
+
+std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd) {
+  char buf[32];
+  kickoff_label(buf, sizeof(buf), kick_local, now_local, time_tbd);
+  return buf;
 }
 
 static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {

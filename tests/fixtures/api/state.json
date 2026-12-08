@@ -132,6 +132,7 @@
   "spark": true,
   "opp": true,
   "celebrate": 2,
+  "walk": false,
   "bigplays": true,
   "best": false,
   "bootaddr": true,
@@ -216,7 +217,8 @@
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
   "f1driver": "NOR",
-  "golfscenes": "board,golfer",
+  "golfscenes": "board,golfer,course,holecam",
+  "golfmoments": true,
   "golfpage": {
     "on": false,
     "scene": ""

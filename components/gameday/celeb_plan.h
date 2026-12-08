@@ -60,6 +60,18 @@ enum class CelebKind : uint8_t {
 };
 
 inline bool celeb_animated(CelebKind k) { return k >= CelebKind::TOUCHDOWN; }
+
+// The words' color, as the board draws them (pages/gameday-live.yaml) and
+// the setup screen's sample does (walk_screen.cpp): white over the sweep,
+// the red lamp and the win's confetti, the team's color on black for the
+// other shows; on a solid flash white on the team's color, black when the
+// color is too light for white.
+inline uint32_t celeb_words_rgb(CelebKind k, uint32_t color) {
+  if (celeb_animated(k))
+    return k == CelebKind::WAVE || k == CelebKind::GOAL_LAMP || k == CelebKind::WIN ? 0xFFFFFF : color;
+  const uint32_t r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+  return r * 299 + g * 587 + b * 114 > 160000 ? 0x000000 : 0xFFFFFF;
+}
 // The pixel-art kinds draw their own title, so the page's words sit off the
 // board for them.
 inline bool celeb_is_art(CelebKind k) { return k >= CelebKind::DUNK; }

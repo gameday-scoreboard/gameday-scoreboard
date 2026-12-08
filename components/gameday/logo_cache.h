@@ -51,7 +51,7 @@ class LogoCache {
   // The rest is main loop only.
 
   // The decoded logo, or nullptr while it is still missing; a miss starts a download.
-  image::Image *get(const std::string &url);
+  image::Image *get(std::string_view url);
   // True while the logo is still on its way. A miss starts it, as get() does;
   // a failed logo is not on its way.
   bool waiting(const std::string &url);

@@ -34,8 +34,7 @@ std::string baseball_status_text(const GameSnapshot &s, const TickerOptions &o, 
       add_part(out, s.game_name);  // a playoff round, like "NLCS - Game 2"
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
       add_part(out, b.series);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       if (!b.team_probable.empty() && !b.opp_probable.empty())
         add_part(out, s.team_abbr + " " + b.team_probable + " vs " + s.opp_abbr + " " + b.opp_probable);
       add_odds(out, s, o);

@@ -4,6 +4,7 @@
 // from those documents; tee times in UTC seconds were worked out with
 // `date -u -d 2026-11-22T13:26:00Z +%s`. Build with `make` in tests/.
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -645,6 +646,103 @@ static void test_tee_time_text() {
   CHECK_EQ(tee_time_utc(nullptr), 0);
 }
 
+
+// ---- the panel's course read (espn_parse.cpp) --------------------------------
+
+// A stream that hands out at most `chunk` bytes a call, as the panel's
+// reader does at a buffer's edge.
+struct ChunkSource : espn::ByteSource {
+  const std::string &s;
+  size_t at{0};
+  size_t chunk;
+  ChunkSource(const std::string &str, size_t n) : s(str), chunk(n) {}
+  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+  size_t readBytes(char *dst, size_t n) override {
+    size_t k = std::min(std::min(n, chunk), s.size() - at);
+    memcpy(dst, s.data() + at, k);
+    at += k;
+    return k;
+  }
+};
+
+static bool course_read(const std::string &doc, uint32_t &id, uint8_t &n, size_t chunk = 7) {
+  ChunkSource src(doc, chunk);
+  return espn::parse_golf_courses_from(src, id, n);
+}
+
+static void test_course_read() {
+  // Each recorded week's host course, typed from the documents: Seaside at
+  // the RSM (with Plantation, two courses), Augusta National, Kingston
+  // Heath, Albany.
+  uint32_t id = 99;
+  uint8_t n = 99;
+  CHECK(course_read(rsm(), id, n));
+  CHECK_EQ(id, 10586);
+  CHECK_EQ(n, 2);
+  CHECK(course_read(rsm(), id, n, 1));  // a byte at a time reads the same
+  CHECK_EQ(id, 10586);
+  CHECK_EQ(n, 2);
+  CHECK(course_read(masters(), id, n));
+  CHECK_EQ(id, 21);
+  CHECK_EQ(n, 1);
+  CHECK(course_read(aus(), id, n));
+  CHECK_EQ(id, 11193);
+  CHECK_EQ(n, 1);
+  CHECK(course_read(hero(), id, n));
+  CHECK_EQ(id, 10697);
+  CHECK_EQ(n, 1);
+
+  // The host listed second wins over the first.
+  const std::string second =
+      "{\"events\":[{\"courses\":[{\"id\":\"10694\",\"host\":false},{\"id\":\"10586\",\"host\":true}]}]}";
+  CHECK(course_read(second, id, n));
+  CHECK_EQ(id, 10586);
+  CHECK_EQ(n, 2);
+  // With no host flag, the first course listed.
+  const std::string unflagged = "{\"events\":[{\"courses\":[{\"id\":\"37\"},{\"id\":\"38\"}]}]}";
+  CHECK(course_read(unflagged, id, n));
+  CHECK_EQ(id, 37);
+  CHECK_EQ(n, 2);
+  // An event with no courses reads, with no course.
+  const std::string none = "{\"events\":[{\"name\":\"Team Cup\"}]}";
+  id = 99;
+  n = 99;
+  CHECK(course_read(none, id, n));
+  CHECK_EQ(id, 0);
+  CHECK_EQ(n, 0);
+  // Ids that aren't a 32-bit number give no course, the course still counts.
+  for (const char *bad : {"abc", "12a", "", "4294967296", "-1"}) {
+    const std::string doc = std::string("{\"events\":[{\"courses\":[{\"id\":\"") + bad + "\",\"host\":true}]}]}";
+    id = 99;
+    CHECK(course_read(doc, id, n));
+    CHECK_EQ(id, 0);
+    CHECK_EQ(n, 1);
+  }
+  const std::string top = "{\"events\":[{\"courses\":[{\"id\":\"4294967295\",\"host\":true}]}]}";
+  CHECK(course_read(top, id, n));
+  CHECK_EQ(id, 4294967295u);
+
+  // A document cut off part way, one with no event, and nothing at all.
+  id = 99;
+  n = 99;
+  CHECK(!course_read(rsm().substr(0, rsm().size() / 2), id, n));
+  CHECK_EQ(id, 0);
+  CHECK_EQ(n, 0);
+  CHECK(!course_read("{\"events\":[]}", id, n));
+  CHECK(!course_read("{}", id, n));
+  CHECK(!course_read("", id, n));
+  CHECK(!course_read("<html>Service Unavailable</html>", id, n));
+
+  // The URL each tour's read goes to, the form ESPN answered with the Hero
+  // World Challenge's courses on 2026-12-07.
+  CHECK(espn::golf_leaderboard_url(espn::League::PGA, 401850982) ==
+        "https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=pga&event=401850982");
+  CHECK(espn::golf_leaderboard_url(espn::League::LPGA, 401835175) ==
+        "https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=lpga&event=401835175");
+  CHECK(espn::golf_leaderboard_url(espn::League::EUR, 401822708) ==
+        "https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=eur&event=401822708");
+}
+
 int main() {
   if (rsm().empty() || masters().empty() || aus().empty()) {
     printf("FAIL: fixtures/golf_lb_*.json not found (run from tests/)\n");
@@ -657,6 +755,7 @@ int main() {
   test_bad_yards_flagged();
   test_yards_rule();
   test_course_edge_cases();
+  test_course_read();
   test_tenth_tee_start();
   test_first_tee_start();
   test_playoff();

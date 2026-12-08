@@ -329,6 +329,7 @@ button { font: inherit; color: inherit; }
 .netpick.on::after { content: "\2713"; flex: none; color: var(--accent); }
 /* panel picker */
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card .panels + p.hint { margin: 10px 0 0; }
 .panelpick {
   background: var(--well); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px 8px;
   display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; color: var(--ink2); font-size: 12px;
@@ -339,7 +340,6 @@ button { font: inherit; color: inherit; }
 .panelpick svg { width: 100%; max-width: 150px; height: auto; }
 .panelpick svg rect { fill: var(--pick); stroke: var(--pick-line); stroke-width: 2; }
 .panelpick.on svg rect { fill: var(--pick-on); stroke: var(--gold); }
-.panelpick small { color: var(--muted); font-size: 11px; margin-top: -4px; }
 
 .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 22px; }
 /* Help shape Game Day: the link at the bottom and its box */
