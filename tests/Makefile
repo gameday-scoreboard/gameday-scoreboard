@@ -285,7 +285,9 @@ build/heap_budget: heap_budget.cpp $(filter-out test_parse.cpp golden_football.c
 # every parser, the text code and the finals rotation; fuzz_set runs mutated
 # set requests through the device page's parser, fuzz_settings settings
 # backups through the import's checks, fuzz_report log lines through the
-# problem report's log ring, scrubbers and JSON escaper. All build with the address
+# problem report's log ring, scrubbers and JSON escaper, fuzz_feeds mutated
+# F1, weather and flights documents through their readers and the pages they
+# feed. All build with the address
 # and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
@@ -327,6 +329,8 @@ FUZZ_MAX_PICTURE = 65536
 # The report's log is 16 KB on the panel; the fuzz target's ring is 512 bytes,
 # so 4 KB of lines wraps it several times.
 FUZZ_MAX_REPORT = 4096
+# The feeds' seeds: an F1 weekend cut to six drivers a session, eight planes.
+FUZZ_MAX_FEEDS = 8192
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -344,20 +348,24 @@ build/fuzz_picture: fuzz_picture.cpp $(FUZZ_DEPS) $(wildcard ../components/gamed
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_picture.cpp -o $@
 
+build/fuzz_feeds: fuzz_feeds.cpp $(FUZZ_DEPS) $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_feeds.cpp $(PARSER_ONLY) -o $@
+
 build/fuzz_report: fuzz_report.cpp $(FUZZ_DEPS) ../components/crash_report/log_ring.h ../components/gameday/report.h
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/crash_report $(FUZZ_ENGINE) fuzz_report.cpp -o $@
 
-build/fuzz_seeds: fuzz_seeds.cpp $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
+build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS) $(wildcard ../components/gameday/*.h) miniz.h
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json)
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*)
 	rm -rf build/seeds
-	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set
+	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@touch $@
 
-fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/seeds/.done
+fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_feeds build/seeds/.done
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
 	@mkdir -p build/corpus/espn build/corpus/set
 	./build/fuzz_espn $(FUZZ_RUN) -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
@@ -369,6 +377,8 @@ fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture buil
 	./build/fuzz_picture $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PICTURE) build/corpus/picture fixtures/pictures
 	@mkdir -p build/corpus/report
 	./build/fuzz_report $(FUZZ_RUN) -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
+	@mkdir -p build/corpus/feeds
+	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
