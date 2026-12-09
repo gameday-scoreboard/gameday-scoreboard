@@ -1233,6 +1233,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t flags;                 // FAV7_*
     uint16_t live_mask;            // Live mode: 1 << League per league, 0 = the leagues you follow
   } __attribute__((packed));
+  // Widening live_mask for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs7 live_mask holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs7) == 63,
                 "Prefs7 is saved: a new size needs a new preference key or a migration, not a new number");
   static constexpr uint8_t FAV7_TODAY = 1;  // idle playlist shows only today's games
@@ -1654,6 +1656,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint16_t leagues[::espn::kListMax];
     uint32_t names;
   };  // no padding to pack, and a pointer to the masks stays aligned
+  // Widening the masks for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs13 holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs13) == 36,
                 "Prefs13 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref13_;

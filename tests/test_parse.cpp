@@ -36,6 +36,7 @@
 #include "weather.h"
 #include "offseason.h"
 #include "panel_text.h"
+#include "playlists.h"
 #include "recap.h"
 #include "records.h"
 #include "regulatory.h"
@@ -2195,6 +2196,40 @@ static void test_no_live_rescan() {
   CHECK_EQ(no_live_rescan_ms(now, now - 600, lo, hi), lo);  // due but not under way yet
   CHECK_EQ(no_live_rescan_ms(now, 0, lo, hi), hi);          // nothing left today
   CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
+}
+
+// The 16-bit league masks hold League value v as bit 1 << v. A league whose
+// bit is 0, or shared with another league, drops out of the live scan, the
+// finals rotation or a playlist's sports with no error.
+static void test_league_bits() {
+  uint32_t scan_seen = 0, recap_seen = 0, list_seen = 0;
+  size_t game_leagues = 0;
+  for (const auto &l : kLeagues) {
+    const uint8_t v = (uint8_t) l.league;
+    const uint32_t want = 1u << v;
+    const uint32_t scan = scan_league_bit(v), recap = recap_bit(v);
+    CHECK(scan != 0 && recap != 0);
+    CHECK_EQ(scan, want);
+    CHECK_EQ(recap, want);
+    CHECK((scan_seen & scan) == 0 && (recap_seen & recap) == 0);
+    scan_seen |= scan;
+    recap_seen |= recap;
+    // A playlist's sports skip leaderboard leagues, which have no games to scan
+    uint16_t list = 0;
+    CHECK(list_league_token(std::string("@lg:") + l.key, list));
+    if (leaderboard_sport(l.sport)) {
+      CHECK_EQ((uint32_t) list, 0u);
+      continue;
+    }
+    game_leagues++;
+    CHECK(list != 0);
+    CHECK_EQ((uint32_t) list, want);
+    CHECK((list_seen & list) == 0);
+    list_seen |= list;
+  }
+  CHECK_EQ((size_t) __builtin_popcount(scan_seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcount(recap_seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcount(list_seen), game_leagues);
 }
 
 // The scan clock in the Live modes: when the wait for a live game is over,
@@ -12024,6 +12059,7 @@ int main() {
   test_score_log();
   test_best_game();
   test_live_scan();
+  test_league_bits();
   test_best_game_switch();
   failures += run_set_tests(checks);
   failures += run_fx_tests(checks);
