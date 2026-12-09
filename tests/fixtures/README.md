@@ -363,3 +363,14 @@ recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
 seconds after an update, before the log object carried `level`. The device
 page tests (tests/web/report.spec.js) read it through mock_device.py and
 check the form shows it and sends it as it is.
+
+`networks/` holds the starting inputs for `fuzz_networks.cpp`, the saved
+Wi-Fi list's fuzz target, written by hand on 2026-12-08. The first byte
+picks the start: even starts from an empty list, odd reads the next 496
+bytes as the list in flash. Steps follow, each an op byte, a name and a
+password (`fuzz_networks.cpp`, `step()`, has the encoding). `steps.in` fills
+the list past five with joins and adds, switches, boots with a new password
+in ESPHome's slot, forgets the network it is on and reboots through a
+damaged byte. `flash.in` starts from a two-network list in flash. An input
+the fuzzer stops on goes here too, as a regression case, named after what
+it found.
