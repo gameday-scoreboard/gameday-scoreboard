@@ -298,18 +298,40 @@ static void test_failures() {
   StrSource s3(other);
   CHECK(!parse_ufc_card_from(s3, bad));
 
-  // More bouts than the card holds: the first kUfcBouts
+  // More bouts than the card holds: the last kUfcBouts, since the main event
+  // is fought last. Here every bout is final but the main event, which is on.
   std::string big = "{\"events\":[{\"id\":\"1\",\"name\":\"X\",\"competitions\":[";
   for (int i = 0; i < 20; i++)
-    big += std::string(i ? "," : "") + "{\"id\":\"" + std::to_string(100 + i) +
-           "\",\"status\":{\"type\":{\"name\":\"STATUS_SCHEDULED\",\"state\":\"pre\"}}}";
+    big += std::string(i ? "," : "") + "{\"id\":\"" + std::to_string(100 + i) + "\",\"status\":" +
+           (i == 19 ? "{\"type\":{\"name\":\"STATUS_IN_PROGRESS\",\"state\":\"in\"},\"period\":2,\"clock\":150}"
+                    : "{\"type\":{\"name\":\"STATUS_FINAL\",\"state\":\"post\"}}") +
+           "}";
   big += "]}]}";
   UfcCard many;
   StrSource s4(big);
   CHECK(parse_ufc_card_from(s4, many));
   CHECK_EQ((int) many.n, (int) kUfcBouts);
-  CHECK_EQ(many.bout[kUfcBouts - 1].id, (uint32_t) (100 + kUfcBouts - 1));
+  CHECK_EQ((int) many.dropped, 4);
+  CHECK_EQ(many.bout[0].id, (uint32_t) 104);
+  CHECK_EQ(many.bout[kUfcBouts - 1].id, (uint32_t) 119);
   CHECK_EQ((int) many.bout[0].rounds, 3);  // no format: three rounds
+  CHECK_EQ(ufc_pick(many, 0), (int) kUfcBouts - 1);
+  CHECK_EQ(ufc_every(many, 0), kUfcLiveMs);
+  // A card that fits drops nothing
+  std::string few = "{\"events\":[{\"id\":\"1\",\"competitions\":[{\"id\":\"5\"},{\"id\":\"6\"}]}]}";
+  UfcCard fits;
+  StrSource s4b(few);
+  CHECK(parse_ufc_card_from(s4b, fits));
+  CHECK_EQ((int) fits.n, 2);
+  CHECK_EQ((int) fits.dropped, 0);
+
+  // Out of date: only while reads fail, and only a minute past the next read
+  CHECK(!ufc_stale(false, 1000, 1000 + 10 * kUfcIdleMs, kUfcLiveMs));  // reads working: never
+  CHECK(!ufc_stale(true, 1000, 1000 + kUfcLiveMs + kUfcStaleMs, kUfcLiveMs));
+  CHECK(ufc_stale(true, 1000, 1000 + kUfcLiveMs + kUfcStaleMs + 1, kUfcLiveMs));
+  CHECK(!ufc_stale(true, 1000, 1000 + kUfcIdleMs, kUfcIdleMs));  // one failure on a card days out
+  CHECK(ufc_stale(true, 0, 5, kUfcLiveMs));                       // nothing ever read
+  CHECK(ufc_stale(true, 0xFFFFF000u, 0xFFFFF000u + kUfcLiveMs + kUfcStaleMs + 1, kUfcLiveMs));  // millis() wraps
 
   // A bout with no ESPN clock number reads its displayClock
   std::string dc = "{\"events\":[{\"id\":\"1\",\"competitions\":[{\"id\":\"7\",\"status\":{\"displayClock\":\"2:17\","

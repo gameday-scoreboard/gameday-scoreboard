@@ -113,6 +113,7 @@ struct UfcCard {
   char name[kUfcEventMax]{};  // "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV"
   UfcBout bout[kUfcBouts]{};  // in the order they are fought
   uint8_t n{0};
+  uint8_t dropped{0};  // bouts past kUfcBouts left off the front, the main event kept
 };
 
 // The bout on the board, from its core competition document
@@ -310,11 +311,10 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   if (!e.isNull()) {
     card.event = detail::ufc_id(e["id"]);
     detail::ufc_upper(card.name, sizeof(card.name), e["name"] | "");
+    // The main event is fought last, so a card longer than kUfcBouts keeps
+    // its last bouts and drops the earliest
     for (JsonObjectConst b : e["competitions"].as<JsonArrayConst>()) {
-      if (card.n >= kUfcBouts)
-        break;
-      UfcBout &x = card.bout[card.n];
-      x = UfcBout{};
+      UfcBout x;
       x.id = detail::ufc_id(b["id"]);
       if (x.id == 0)
         continue;
@@ -346,7 +346,13 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
         ufc_record(to.record, sizeof(to.record), f["records"][0]["summary"] | "");
         to.winner = f["winner"] | false;
       }
-      card.n++;
+      if (card.n == kUfcBouts) {
+        for (uint8_t i = 1; i < kUfcBouts; i++)
+          card.bout[i - 1] = card.bout[i];
+        card.n--;
+        card.dropped++;
+      }
+      card.bout[card.n++] = x;
     }
   }
   out = card;
@@ -462,6 +468,13 @@ inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t read_ms, uint32_t now_
     gone = kUfcStaleMs;
   const uint32_t s = gone / 1000;
   return (uint16_t) (s >= b.clock_s ? 0 : b.clock_s - s);
+}
+
+// The card on the board is out of date: no read has worked for a minute past
+// when the next was due (every, from ufc_every), and the last one failed.
+// The page then says it's trying again instead of drawing old bouts as live.
+inline bool ufc_stale(bool failing, uint32_t ok_ms, uint32_t now_ms, uint32_t every) {
+  return failing && (ok_ms == 0 || now_ms - ok_ms > every + kUfcStaleMs);
 }
 
 }  // namespace espn

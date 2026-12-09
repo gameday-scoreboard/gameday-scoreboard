@@ -21,7 +21,7 @@ The panel follows the card ESPN lists, from the first bout of the early prelims 
 - **A bout just ended**: its result stays up for about 3 minutes, with the round and time it ended in and the loser's name dimmed, unless the next bout starts sooner.
 - **The fighters are walking out**: that bout, with **WALKOUTS** or **INTROS**.
 - **Between bouts**: the next bout on the card, with **UP NEXT**.
-- **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**.
+- **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
 - **After the card**: the main event's result, until ESPN lists the next card a day or so later.
 
 A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
@@ -45,7 +45,8 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. The result doesn't say how it ended (decision, knockout or submission).
 - There are no fighter pictures yet.
+- On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 
-If the panel can't get the card it says **Loading the fight card**, or **No fight data right now, trying again**, and keeps trying. With no card listed it says **No fight card listed right now**.
+If the panel can't get the card it says **Loading the fight card**, or **No fight data right now, trying again**, and keeps trying. It also says that in place of a bout when its reads have stopped working for about a minute past the next one due, so an old round and clock never stay up looking live. With no card listed it says **No fight card listed right now**.
 
 The panel reads only while UFC is on screen and the panel is lit.

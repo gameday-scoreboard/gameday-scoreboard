@@ -72,9 +72,14 @@ void GamedayComponent::ufc_tick_() {
   if (on == d.on)
     return;
   d.on = on;
-  // Up again: read at once
-  if (on)
+  // Up again: read at once, and a card older than its next read isn't drawn
+  // as current while that read runs (picked again days later)
+  if (on) {
     d.read_ms = 0;
+    const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+    if (d.card.valid && ::espn::ufc_stale(true, d.ok_ms, now, ::espn::ufc_every(d.card, tnow)))
+      d.card.valid = false;
+  }
   ESP_LOGI(TAG, on ? "UFC page: up" : "UFC page: down");
   this->rebuild_state_(&this->last_fields_);
 }
@@ -143,8 +148,12 @@ void GamedayComponent::apply_ufc_job_() {
   }
   if (j.ufc_info_ok)
     d.info = j.ufc_info;
-  if (new_card)
+  if (new_card) {
     ESP_LOGI(TAG, "UFC: %s, %u bouts", d.card.name[0] != '\0' ? d.card.name : "no card listed", (unsigned) d.card.n);
+    if (d.card.dropped != 0)
+      ESP_LOGW(TAG, "UFC: the card has %u more bouts than the panel keeps; the first %u are left off",
+               (unsigned) d.card.dropped, (unsigned) d.card.dropped);
+  }
   const int pick = ::espn::ufc_pick(d.card, this->ufc_held_());
   const uint32_t id = pick >= 0 ? d.card.bout[pick].id : 0;
   if (id != d.shown) {
@@ -178,8 +187,10 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   ::espn::UfcPageIn in;
   in.msg_title = "UFC";
   char when[24] = "";
-  if (!d.card.valid) {
-    in.msg_sub = d.fail.ms != 0 ? "No fight data right now, trying again" : "Loading the fight card";
+  const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  const bool failing = d.fail.ms != 0;
+  if (!d.card.valid || ::espn::ufc_stale(failing, d.ok_ms, millis(), ::espn::ufc_every(d.card, tnow))) {
+    in.msg_sub = failing ? "No fight data right now, trying again" : "Loading the fight card";
     ::espn::ufc_draw(c, in);
     return;
   }
@@ -194,7 +205,6 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.bout = pick;
   in.info = d.info.bout == b.id ? &d.info : nullptr;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
-  const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   if (tnow != 0 && b.start > tnow && !::espn::ufc_underway(d.card)) {
     // Before the card: when its part starts, this week by the hour
     struct tm lt {};
