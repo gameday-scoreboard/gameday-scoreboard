@@ -10,10 +10,11 @@
 // - During a session, one round of reads every kF1RoundMs: the competition
 //   document on ESPN's core API (the running order, each car's number, team
 //   colour and grid slot), the competition's status (lap, flag, state), and
-//   the statistics of a few drivers (gap to the leader, laps, pit stops).
-//   Each read is a new TLS connection, so a round reads at most
-//   kF1StatReads drivers, the ones the scenes on screen need most, oldest
-//   first (f1_pick_reads).
+//   the statistics of up to kF1StatReads drivers (gap to the leader, laps,
+//   pit stops), the ones the scenes on screen need most, oldest first
+//   (f1_pick_reads). A round's reads share one TLS connection, closed when
+//   the round ends: 22 reads take about 2 s on one connection and 17 s with
+//   a new one each.
 //
 // ESPN runs about a minute behind the race. It has no interval to the car
 // ahead, tyres, pit lane, safety car or car positions on track: the gap
@@ -52,11 +53,15 @@ constexpr uint8_t kF1Cars = 24;      // 22 on the 2026 grid, room for 24
 constexpr uint8_t kF1Sessions = 6;   // FP1 to the race, or a sprint weekend's six
 constexpr size_t kF1NameMax = 28;    // "SAUDI ARABIAN GRAND PRIX" and its end
 // One round of reads during a session starts this long after the last
-// began. Each round is 2 + kF1StatReads TLS reads.
+// began. Each round is 2 + kF1StatReads reads on one connection.
 constexpr uint32_t kF1RoundMs = 10 * 1000;
-// Driver statistics read per round. Set from the read bench's numbers on
-// MoonHub75 and Waveshare; every other driver's gap is refreshed in turn.
-constexpr uint8_t kF1StatReads = 7;
+// Driver statistics read per round: the whole 2026 grid, so every gap is
+// at most one round old. Set from the read bench's numbers on MoonHub75 and
+// Waveshare (22 reads on one connection: 1.9 s a round).
+constexpr uint8_t kF1StatReads = 22;
+// A bit per statistics read in a round, which read (f1_stat_mark).
+using F1StatMask = uint32_t;
+static_assert(kF1StatReads <= 32, "F1StatMask holds a bit per statistics read");
 // The weekend read: every 10 min, every minute near a session's start or
 // while one runs (to see the next one), at once when the page comes up.
 constexpr uint32_t kF1WeekendMs = 10 * 60 * 1000;
@@ -1050,6 +1055,33 @@ inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_o
 
 // How long after one round starts the next is due.
 inline uint32_t f1_round_every(bool over) { return over ? kF1OverMs : kF1RoundMs; }
+
+// The round's statistics reads that worked, a bit each.
+inline void f1_stat_mark(F1StatMask &m, uint8_t i) {
+  if (i < kF1StatReads)
+    m |= (F1StatMask) 1u << i;
+}
+inline bool f1_stat_read(F1StatMask m, uint8_t i) { return i < kF1StatReads && (m & ((F1StatMask) 1u << i)) != 0; }
+inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
+  uint8_t k = 0;
+  for (uint8_t i = 0; i < n; i++)
+    k += f1_stat_read(m, i) ? 1 : 0;
+  return k;
+}
+
+// Whether a round's reads stop before the rest of its statistics: ESPN
+// refused one (403 or 429), so the rest would only be refused too, or one
+// got no answer at all, so the rest would each wait out the timeout.
+inline bool f1_round_stops(bool refused, int status) { return refused || status <= 0; }
+
+// Whether a round failed, so the next waits out a backoff (a refusal's
+// longer one) instead of coming kF1RoundMs later. Its order or status
+// didn't read; ESPN refused any read in it; or it asked for drivers'
+// statistics and fewer than half came back, which would leave the gaps
+// frozen while the running order kept moving.
+inline bool f1_round_failed(bool order_ok, bool status_ok, bool refused, uint8_t asked, uint8_t got) {
+  return !order_ok || !status_ok || refused || (asked > 0 && (uint16_t) got * 2 < asked);
+}
 
 // Whether the page draws the race as read, rather than waiting for timing:
 // a round read within kF1StaleMs, or a session that is over (f1_over),

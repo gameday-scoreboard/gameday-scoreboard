@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "miniz.h"
+#include "poll_timing.h"
 #include "racing.h"
 #include "racing_page.h"
 
@@ -561,9 +562,10 @@ static void read_all(F1Race &r, uint32_t now_ms, const int32_t *gaps) {
 static void test_reads() {
   F1Race r = field(20);
   uint32_t ids[kF1Cars];
-  // Nothing read: running order first, the leader (gap always 0) last
+  // Nothing read: running order first, the leader (gap always 0) last. A
+  // round reads the whole 20-car field.
   uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
-  CHECK_EQ((int) n, (int) kF1StatReads);
+  CHECK_EQ((int) n, 20);
   CHECK_EQ(ids[0], 101u);
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
@@ -593,7 +595,7 @@ static void test_reads() {
     s.laps = 9;
     f1_apply_stat(r, r.car[i].id, s, 40000);
   }
-  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, kF1StatReads);
+  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, 7);
   bool has_follow = false, has_fresh = false;
   for (uint8_t i = 0; i < n; i++) {
     has_follow = has_follow || ids[i] == 115;
@@ -606,6 +608,89 @@ static void test_reads() {
   n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
   for (uint8_t i = 0; i < n; i++)
     CHECK(ids[i] != 119);
+}
+
+// A round's 22 statistics reads each keep their own bit, so every one that
+// read is applied (an 8-bit mask dropped the 9th onward).
+static void test_stat_mask() {
+  CHECK(kF1StatReads >= 22);
+  F1StatMask m = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i++) {
+    CHECK(!f1_stat_read(m, i));
+    f1_stat_mark(m, i);
+    CHECK(f1_stat_read(m, i));
+    CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) i + 1);
+  }
+  CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) kF1StatReads);
+  // Out of range marks nothing
+  F1StatMask z = 0;
+  f1_stat_mark(z, kF1StatReads);
+  CHECK_EQ(z, 0u);
+  CHECK(!f1_stat_read(m, kF1StatReads));
+  // Only the reads that worked count: every other one of 22
+  F1StatMask half = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i += 2)
+    f1_stat_mark(half, i);
+  CHECK_EQ((int) f1_stat_count(half, kF1StatReads), (int) (kF1StatReads + 1) / 2);
+  CHECK(f1_stat_read(half, 20));
+  CHECK(!f1_stat_read(half, 21));
+
+  // A whole round on the 22-car Qatar field: every driver's statistics read
+  // reaches the race, the 9th to the 22nd too.
+  F1Race r = field(22);
+  uint32_t ids[kF1StatReads];
+  const uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
+  CHECK_EQ((int) n, 22);
+  F1StatMask ok = 0;
+  F1Stat st[kF1StatReads];
+  for (uint8_t i = 0; i < n; i++) {
+    st[i].gap_ms = 1000 * (int32_t) i + 500;
+    st[i].laps = 9;
+    f1_stat_mark(ok, i);
+  }
+  for (uint8_t i = 0; i < n; i++)
+    if (f1_stat_read(ok, i))
+      f1_apply_stat(r, ids[i], st[i], 2000);
+  uint8_t fresh = 0;
+  for (uint8_t i = 0; i < r.n; i++)
+    fresh += r.car[i].stat_ms == 2000 ? 1 : 0;
+  CHECK_EQ((int) fresh, 22);
+}
+
+// When a round slows the next one down (the panel's backoff), and when it
+// stops reading.
+static void test_round_rules() {
+  // All read: no backoff
+  CHECK(!f1_round_failed(true, true, false, 22, 22));
+  // A few drivers missed: not a failure
+  CHECK(!f1_round_failed(true, true, false, 22, 11));
+  // ESPN refused driver reads: the order and status alone don't keep the
+  // rounds coming every 10 s
+  CHECK(f1_round_failed(true, true, false, 22, 0));
+  CHECK(f1_round_failed(true, true, false, 22, 10));
+  CHECK(f1_round_failed(true, true, false, 1, 0));
+  // Any refusal in the round backs off, even with every read in
+  CHECK(f1_round_failed(true, true, true, 22, 22));
+  // The order or status failing, as before
+  CHECK(f1_round_failed(false, true, false, 0, 0));
+  CHECK(f1_round_failed(true, false, false, 22, 22));
+  // A round with no drivers to read (none picked)
+  CHECK(!f1_round_failed(true, true, false, 0, 0));
+
+  // Stops after a refusal or no answer; goes on after a 404 or a 500
+  CHECK(f1_round_stops(true, 429));
+  CHECK(f1_round_stops(true, 403));
+  CHECK(f1_round_stops(false, 0));
+  CHECK(f1_round_stops(false, -1));
+  CHECK(!f1_round_stops(false, 404));
+  CHECK(!f1_round_stops(false, 500));
+  CHECK(!f1_round_stops(false, 200));
+
+  // The backoff a refused round starts is the refusal's: 5 minutes at least
+  Backoff b;
+  const uint32_t wait = b.fail(true, 0, 12345);
+  CHECK(wait >= kThrottleBaseMs / 2);
+  CHECK(b.throttled);
 }
 
 static void test_gap_rules() {
@@ -1102,6 +1187,8 @@ int main() {
   test_parsers();
   test_replay();
   test_reads();
+  test_stat_mask();
+  test_round_rules();
   test_gap_rules();
   test_battle();
   test_track_outlines();
