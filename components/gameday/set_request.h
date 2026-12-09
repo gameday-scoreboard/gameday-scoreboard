@@ -52,7 +52,8 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                     "golfmoments", "hometeams", "offer", "big", "scores", "ufccards", "ufcfighters"};
+                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
+                                     "ufccards", "ufcfighters"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -529,6 +530,7 @@ enum class SetKind : uint8_t {
   OPP,       // on
   PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
   BIG,       // value, what a bigger screen shows (panel_shape.h kBigGame, kBigScores)
+  SERPENTINE,  // on, two rows with one upside down (PanelLayout::set_serpentine)
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
@@ -1076,6 +1078,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::FAVTAKE);
   if (k == "leaders")
     return on(SetKind::LEADERS);
+  if (k == "serpentine")
+    return on(SetKind::SERPENTINE);
   if (k == "scores")
     return on(SetKind::SCORES);
   return false;

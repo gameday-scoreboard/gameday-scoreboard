@@ -7,6 +7,7 @@
   "panels": 2,
   "rows": 1,
   "big": "game",
+  "serpentine": false,
   "mode": 4,
   "rotate": 1,
   "lockon": 15,

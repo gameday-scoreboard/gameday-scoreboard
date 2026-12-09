@@ -576,6 +576,36 @@ void test_other_panel() {
   SCHECK(in.error.empty() && skipped(in, "big=wall") && find(in, SetKind::BIG) == nullptr && !in.restart,
          "big with a word this firmware has no layout for: %s", in.error.c_str());
   refused(R"({"schema":1,"big":1})", "big as a number");
+
+  // Serpentine is how this panel's rows are cabled, so it comes back like the
+  // shape: from this panel's own file only, and a change restarts a screen of
+  // two rows. Another panel's (or a file with no name) is kept out and listed
+  // when it differs.
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::SERPENTINE) != nullptr &&
+             find(in, SetKind::SERPENTINE)->on && in.kept.empty(),
+         "own serpentine on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine on one row: %s, restart %d", in.error.c_str(), in.restart);
+  SettingsTarget square_serp = square;
+  square_serp.serpentine = true;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square_serp);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine where it is on already: restart %d", in.restart);
+  in = import(R"({"schema":1,"name":"gameday-ffffff","serpentine":true,"down":false})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) == nullptr && in.kept.size() == 1 &&
+             in.kept[0] == "serpentine" && find(in, SetKind::DOWN) != nullptr,
+         "another panel's serpentine: %zu kept, restart %d", in.kept.size(), in.restart);
+  in = import(R"({"schema":1,"serpentine":false})", square);
+  SCHECK(in.error.empty() && in.kept.empty() && find(in, SetKind::SERPENTINE) == nullptr,
+         "a file with no name and the same serpentine: %zu kept", in.kept.size());
+  refused(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":1})", "serpentine as a number");
+  SettingsTarget no_layout = full_target();
+  no_layout.panels = no_layout.max_panels = 0;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", no_layout);
+  SCHECK(in.error.empty() && skipped(in, "serpentine") && find(in, SetKind::SERPENTINE) == nullptr,
+         "serpentine on a build with no panel layout: %s", in.error.c_str());
   // A build that drives one row leaves a square's backup out.
   SettingsTarget row = full_target();
   row.max_rows = 1;

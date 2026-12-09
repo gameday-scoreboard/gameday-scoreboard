@@ -155,6 +155,7 @@
     }
   ],
   "big": "game",
+  "serpentine": false,
   "panels": 2,
   "brightness": 128,
   "speed": 10

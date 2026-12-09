@@ -70,7 +70,8 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores"};
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
+                                      "serpentine"};
   static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "flrad", "flface"};
@@ -147,7 +148,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists",  "big"};
+                                      "fxlists",  "big",      "serpentine"};
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -300,6 +301,7 @@ struct SettingsTarget {
   int rows{1};        // rows of modules now
   int max_rows{1};    // the most it drives
   int big{0};         // what a bigger screen shows now (panel_shape.h kBigGame)
+  bool serpentine{false};  // two rows wired with one upside down
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -375,12 +377,25 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
       case SettingType::BOOL: {
         if (!v.is<bool>())
           return detail::settings_fail(out, k + " should be true or false.");
-        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta)) {
+        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta) ||
+            (k == "serpentine" && target.max_panels == 0)) {
           out.skipped.push_back(k);
           continue;
         }
         if (k == "best" && v.as<bool>() && !backup_after_best_default_on(doc["version"]))
           continue;  // the old default, not a choice: the panel keeps its own
+        // How this panel's rows are cabled, like its shape: another panel's
+        // backup leaves it, and a change restarts a screen with two rows.
+        if (k == "serpentine") {
+          const bool other = v.as<bool>() != target.serpentine;
+          if (!same_panel) {
+            if (other)
+              out.kept.push_back(k);
+            continue;
+          }
+          if (other && target.rows > 1)
+            out.restart = true;
+        }
         parse_set(k, v.as<bool>() ? "1" : "0", op, target.fav_max);
         break;
       }
