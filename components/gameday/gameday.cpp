@@ -1162,12 +1162,8 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
     // now: the rotation reads its days again.
     this->recap_days_.clear();
     this->recap_cards_.clear();
-    for (size_t s = 0; s < ::espn::kGameLeagueCount; s++) {
-      this->recap_back_[s] = ::espn::RecapWalk{};
-      this->recap_fwd_[s] = ::espn::RecapWalk{};
-      this->recap_fwd_next_[s] = 0;
-      this->recap_fwd_match_[s].clear();
-    }
+    for (auto &r : this->recap_walks_)
+      r = RecapLeague{};
     this->recap_fwd_round_[0] = '\0';
   }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
@@ -7816,7 +7812,7 @@ bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
     const size_t g = ::espn::game_league_slot(i);
     if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    if (this->recap_back_[g].back_due(::espn::espn_day(tnow, i), ::espn::recap_count(this->recap_days_, i),
+    if (this->recap_walks_[g].back.back_due(::espn::espn_day(tnow, i), ::espn::recap_count(this->recap_days_, i),
                                       j.recap_day)) {
       j.need_recap = true;
       j.recap_forward = false;
@@ -7830,7 +7826,8 @@ bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
     const size_t g = ::espn::game_league_slot(i);
     if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    if (this->recap_fwd_[g].fwd_due(::espn::espn_day(tnow, i), this->recap_fwd_next_[g], tnow, j.recap_day)) {
+    RecapLeague &r = this->recap_walks_[g];
+    if (r.fwd.fwd_due(::espn::espn_day(tnow, i), r.fwd_next, tnow, j.recap_day)) {
       j.need_recap = true;
       j.recap_forward = true;
       j.recap_league = i;
@@ -7858,22 +7855,22 @@ void GamedayComponent::apply_recap_job_() {
   if (j.recap_forward) {
     bool found = j.next_kickoff > tnow;
     if (found) {
-      this->recap_fwd_next_[g] = j.next_kickoff;
+      this->recap_walks_[g].fwd_next = j.next_kickoff;
       // The game the Next card names. The scan keeps a college day's ranked
       // games first, so the first kickoff may not be among them.
-      this->recap_fwd_match_[g].clear();
+      this->recap_walks_[g].fwd_match.clear();
       this->recap_fwd_round_[0] = '\0';
       for (const auto &p : j.pending)
         if (p.kickoff_epoch == j.next_kickoff) {
-          this->recap_fwd_match_[g] = ::espn::recap_matchup(p);
+          this->recap_walks_[g].fwd_match = ::espn::recap_matchup(p);
           memcpy(this->recap_fwd_round_, p.round, sizeof(this->recap_fwd_round_));
           break;  // the first one kept at that time: best ranked, then ESPN's order
         }
     }
-    if (!this->recap_fwd_[g].fwd_read(today, found)) {
+    if (!this->recap_walks_[g].fwd.fwd_read(today, found)) {
       ESP_LOGI(TAG, "No %s kickoff in the next week", ::espn::recap_league_word(i));
-      this->recap_fwd_next_[g] = 0;
-      this->recap_fwd_match_[g].clear();
+      this->recap_walks_[g].fwd_next = 0;
+      this->recap_walks_[g].fwd_match.clear();
       this->recap_fwd_round_[0] = '\0';
     }
   } else {
@@ -7882,8 +7879,8 @@ void GamedayComponent::apply_recap_job_() {
     d.day = j.recap_day;
     d.finals.assign(std::make_move_iterator(j.finals.begin()), std::make_move_iterator(j.finals.end()));
     ::espn::recap_merge(this->recap_days_, std::move(d));
-    this->recap_back_[g].back_read(today, ::espn::recap_count(this->recap_days_, i));
-    if (this->recap_back_[g].step == ::espn::RecapWalk::kDone)
+    this->recap_walks_[g].back.back_read(today, ::espn::recap_count(this->recap_days_, i));
+    if (this->recap_walks_[g].back.step == ::espn::RecapWalk::kDone)
       ESP_LOGI(TAG, "Recent %s finals: %u", ::espn::recap_league_word(i),
                (unsigned) ::espn::recap_count(this->recap_days_, i));
   }
@@ -7909,10 +7906,10 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
     const size_t g = ::espn::game_league_slot(i);
     if (!(leagues & ::espn::recap_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    int64_t k = this->recap_fwd_next_[g];
+    int64_t k = this->recap_walks_[g].fwd_next;
     if (k > tnow && (best == 0 || k < best)) {
       best = k;
-      match = this->recap_fwd_match_[g];
+      match = this->recap_walks_[g].fwd_match;
       rnd = this->recap_fwd_round_;
     }
   }
@@ -8156,6 +8153,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["board"] = this->board_;  // waveshare or moonhub75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
+  doc["rows"] = this->panels_ != nullptr ? this->panels_->rows() : 0;  // rows of modules: 2 on a 128x128
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;
@@ -11442,7 +11440,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::PANELS:
         if (this->panels_ != nullptr)
-          this->panels_->set_cols((uint8_t) op.value);
+          this->panels_->set_shape((uint8_t) op.value, (uint8_t) op.mask);
         break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
@@ -11655,6 +11653,8 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
       if (this->panels_ != nullptr) {
         target.panels = this->panels_->cols();
         target.max_panels = this->panels_->max_cols();
+        target.rows = this->panels_->rows();
+        target.max_rows = this->panels_->max_rows();
       }
 #if defined(USE_UPDATE)
       target.autoupd = true;

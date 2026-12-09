@@ -3030,6 +3030,77 @@ static void test_soccer_text_helpers() {
 // A club's next game across its league and cups (team endpoints recorded
 // 2026-10-08: Arsenal's league game is on 10/10, its Champions League game
 // on 10/13, and it is not in the Europa League).
+// NWSL on the MLS board (fixtures/README.md): the 2026 final, Kansas City
+// 2-1 at Washington with two stoppage-time goals; Kansas City's team read
+// after the season and its 2026 schedule. Expected values are read off the
+// documents by hand: 16 wins, 5 draws and 9 losses in the regular season,
+// then three playoff wins.
+static void test_nwsl() {
+  const uint32_t kCurrent = 20907, kSpirit = 15365, kRacing = 20905;
+  CHECK_EQ(team_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907"));
+  CHECK_EQ(schedule_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907/schedule?fixture=true"));
+  CHECK_EQ(team_logo_url(League::NWSL, kCurrent, "KC"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500-dark/20907.png&w=64&h=64"));
+  CHECK(league_by_key("nwsl") != nullptr && league_by_key("nwsl")->league == League::NWSL);
+  CHECK(league_sport(League::NWSL) == Sport::SOCCER);
+  CHECK_EQ(league_live_name(League::NWSL), std::string("NWSL"));
+  CHECK_EQ(std::string(recap_league_word((uint8_t) League::NWSL)), std::string("NWSL"));
+  CHECK_EQ(league_cup_count(League::NWSL), (size_t) 0);
+  // Saved league masks are 16 bits: League 15 is the last value that fits.
+  CHECK(recap_bit((uint8_t) League::NWSL) == (uint16_t) 0x8000);
+  int nwsl = 0;
+  bool racing = false;
+  for (size_t i = 0; i < kTeamCount; i++) {
+    const Team &t = kTeams[i];
+    nwsl += t.league == League::NWSL;
+    if (t.league == League::NWSL && t.espn_id == kRacing) {
+      racing = std::string(t.abbr) == "LOU";
+      CHECK_EQ(team_option(t), std::string("NWSL: Racing Louisville FC"));
+    }
+  }
+  CHECK_EQ(nwsl, 16);
+  CHECK(racing);
+
+  // The final, from both sides.
+  TickerOptions o;
+  GameSnapshot k = soccer_event("fixtures/event_nwsl_final.json", kCurrent);
+  CHECK(k.state == GameState::POST);
+  CHECK(k.team_winner);
+  CHECK(!k.team_home);
+  CHECK_EQ(k.team_score, 2);
+  CHECK_EQ(k.opp_score, 1);
+  CHECK_EQ(k.opp_abbr, std::string("WAS"));
+  CHECK_EQ(clock_text(k), std::string("FT"));
+  CHECK_EQ(k.soc.goals.size(), (size_t) 3);
+  CHECK_EQ(status_text(k, o, ""), std::string("Full time | NWSL, Championship | Goals KC 54' DiBernardo, 90'+7' Debinha; "
+                                              "WAS 90'+8' Rodman"));
+  GameSnapshot w = soccer_event("fixtures/event_nwsl_final.json", kSpirit);
+  CHECK(!w.team_winner && w.team_home);
+  CHECK_EQ(w.team_score, 1);
+  // Two 45-minute halves, like any soccer league.
+  CHECK(espn::detail::regulation(League::NWSL).periods == 2 && espn::detail::regulation(League::NWSL).period_s == 2700);
+
+  // After the season: the team read names no next game, and its record is
+  // the regular season's, W-D-L.
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_nwsl_kc.json"), s));
+  CHECK(s.event_id.empty());
+  CHECK_EQ(s.team_color, std::string("cf3339"));
+  CHECK_EQ(s.team_record, std::string("16-5-9"));
+
+  // The season recap: the playoff rounds are named "Playoffs - Championship".
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("fixtures/schedule_nwsl_kc_2026.json"), kCurrent, r));
+  CHECK_EQ(r.year, 2026);
+  CHECK_EQ(season_record(r, Sport::SOCCER, ""), std::string("16-5-9"));
+  CHECK(r.post && r.post_won);
+  CHECK_EQ(std::string(r.round), std::string("Championship"));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("16-5-9\nwon Championship"));
+  CHECK_EQ(season_round("", "Playoffs - Quarterfinals"), std::string("Quarterfinals"));
+}
+
 static void test_soccer_cups() {
   CHECK_EQ(team_url(League::EPL, kArsenal, "uefa.champions"),
            std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/teams/359"));
@@ -11125,6 +11196,7 @@ static void test_logo_url_matches_game() {
       {League::MCBB, Sport::BASKETBALL, "fixtures/event_mcbb_final.json", kUConn},
       {League::EPL, Sport::SOCCER, "fixtures/event_epl_final.json", kArsenal},
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
+      {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -11867,6 +11939,7 @@ int main() {
   test_favorites_filters();
   test_soccer_urls();
   test_soccer_team();
+  test_nwsl();
   test_soccer_pre();
   test_soccer_live();
   test_soccer_finals();
