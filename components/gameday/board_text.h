@@ -22,12 +22,15 @@ static constexpr uint32_t kBoardRollHoldMs = 2000;
 
 inline void board_roll_y_(void *label, int32_t v) { lv_obj_set_y((lv_obj_t *) label, v); }
 
-// fonts: biggest first. H is the box's height, the panel's by default (the
-// news card's headline sits under its top line). Returns how long one pass
-// of a rolling text takes in ms, 0 when it stands still.
+// fonts: biggest first. H is the box's height, the card's by default (the
+// news card's headline sits under its top line). W is its width, the card's
+// by default; the banner, which is over the whole screen, gives the screen's.
+// Returns how long one pass of a rolling text takes in ms, 0 when it stands
+// still.
 inline uint32_t board_text(lv_obj_t *box, lv_obj_t *label, const char *text, const lv_font_t *const *fonts,
-                           size_t n_fonts, int32_t H = 64) {
-  const int32_t W = card_w();
+                           size_t n_fonts, int32_t H = kCardH, int32_t W = 0) {
+  if (W <= 0)
+    W = card_w();
   lv_obj_set_size(box, W, H);
   lv_anim_delete(label, board_roll_y_);
   const lv_font_t *font = fonts[n_fonts - 1];

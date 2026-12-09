@@ -113,13 +113,13 @@ lvgl:
           border_width: 0
           hidden: true
           widgets:
-            # The layer blacks out the whole screen; the text keeps to the
-            # card (reg_draw sizes this), on a screen bigger than one too.
+            # The layer blacks out the whole screen; the text keeps the
+            # card's size (reg_draw sizes this) in the middle of it, on a
+            # screen bigger than one card too.
             - obj:
                 id: reg_card
                 scrollbar_mode: "OFF"
-                x: 0
-                y: 0
+                align: CENTER
                 width: 64
                 height: 64
                 bg_opa: TRANSP
