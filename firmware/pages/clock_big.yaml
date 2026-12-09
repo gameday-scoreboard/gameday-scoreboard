@@ -18,7 +18,7 @@ lvgl:
     - id: !extend page_time_date
       widgets:
         # Outside the page's flex column, so the labels keep the places
-        # gd_clock_big gives them.
+        # the interval below gives them.
         - obj:
             id: ckb_box
             scrollbar_mode: "OFF"
@@ -44,12 +44,6 @@ interval:
   # the first time shows as soon as the clock is set. The labels are written
   # only when the minute changes.
   - interval: 1s
-    then:
-      - script.execute: gd_clock_big
-
-script:
-  - id: gd_clock_big
-    mode: single
     then:
       - lambda: |-
           lv_display_t *disp = lv_display_get_default();
