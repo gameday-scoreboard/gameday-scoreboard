@@ -97,6 +97,12 @@ struct Settings {
   std::vector<List> lists;
   int list{0};
   int sport{0};  // the sport row playing, 1 + Sport; 0 = none
+  // The tournament row playing (tourney.h), 1 up, 0 = none, and the rows
+  // offered now as bits: the firmware works those out from the date.
+  int tourney{0};
+  uint8_t tourney_rows{0};
+  // Button-only teams (playlists.h, Prefs11 solo): a bit per place in favs.
+  uint16_t solo{0};
   RemoteTarget remote[4];  // the WizMote's buttons (Prefs11)
   uint16_t live_mask{0};
   std::string msg, msgurl, nick, hook;
@@ -210,6 +216,21 @@ void load(Settings &s, JsonObjectConst o) {
     s.list = o["list"].as<int>();
   if (o["sport"].is<const char *>())
     s.sport = sport_row_from_key(o["sport"].as<const char *>());
+  // As the state has them: tourneys [{"k": "bowls", ...}], tourney "bowls".
+  if (o["tourneys"].is<JsonArrayConst>()) {
+    s.tourney_rows = 0;
+    for (JsonObjectConst t : o["tourneys"].as<JsonArrayConst>())
+      if (uint8_t n = tourney_by_key(t["k"] | ""))
+        s.tourney_rows |= (uint8_t) (1u << (n - 1));
+  }
+  if (o["tourney"].is<const char *>())
+    s.tourney = tourney_by_key(o["tourney"].as<const char *>());
+  // A case's start marks button-only teams by their place in favs: "favbtn": [4].
+  if (o["favbtn"].is<JsonArrayConst>()) {
+    s.solo = 0;
+    for (JsonVariantConst i : o["favbtn"].as<JsonArrayConst>())
+      s.solo |= (uint16_t) (1u << i.as<int>());
+  }
   if (o["remote"].is<JsonArrayConst>()) {
     int b = 0;
     for (JsonObjectConst r : o["remote"].as<JsonArrayConst>())
@@ -438,6 +459,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (keep_list >= 0 && keep_list <= (int) s.lists.size()) {
         s.list = keep_list;
         s.sport = 0;
+        s.tourney = 0;
       }
       break;
     }
@@ -462,6 +484,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (!with_lists && !sport_pick && op.value <= (int) s.lists.size()) {
         s.list = op.value;
         s.sport = 0;
+        s.tourney = 0;
         s.mode = (int) Mode::FAVORITES;
       }
       break;
@@ -471,9 +494,33 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (op.value != 0 ? sport_row_has(rows(s), (uint8_t) op.value) : keep_list < 0 && s.sport != 0) {
         s.list = 0;
         s.sport = op.value;
+        s.tourney = 0;
         s.mode = (int) Mode::FAVORITES;
       }
       break;
+    case SetKind::TOURNEY:
+      // set_tourney_row_ plays a row offered now in Favorite teams, in place
+      // of a playlist or sport row; one not offered now is refused. none
+      // stops the one playing unless list= says what plays.
+      if (op.value != 0 ? ((s.tourney_rows >> (op.value - 1)) & 1u) != 0 : keep_list < 0 && s.tourney != 0) {
+        s.list = 0;
+        s.sport = 0;
+        s.tourney = op.value;
+        s.mode = (int) Mode::FAVORITES;
+      }
+      break;
+    case SetKind::KEEPFAV:
+      // keep_favorite_: a button-only team becomes a full favorite; any other
+      // team changes nothing.
+      for (int i = 0; i < kFavMax; i++)
+        if (((s.solo >> i) & 1u) && s.favs[i] == op.team) {
+          s.solo &= (uint16_t) ~(1u << i);
+          break;
+        }
+      break;
+    case SetKind::HOMETEAMS:
+    case SetKind::OFFER:
+      break;  // walk_set_: the setup screen's Where's home, no setting
     case SetKind::TZ: s.tz = op.value; break;
     case SetKind::TZ_AUTO: s.tz_auto = op.on; break;
     case SetKind::DOWN: s.down = op.on; break;
@@ -676,6 +723,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     if (sport_row_has(rows(s), row))
       sports.add(kSportKeys[row - 1]);
   doc["sport"] = sport_row_has(rows(s), (uint8_t) s.sport) ? kSportKeys[s.sport - 1] : "";
+  doc["tourney"] = tourney_key((uint8_t) s.tourney);
+  // The places in favs whose team is button-only (the state's favs[].btn).
+  JsonArray favbtn = doc["favbtn"].to<JsonArray>();
+  for (int i = 0; i < fav_n; i++)
+    if (s.favs[i].id != 0 && ((s.solo >> i) & 1u))
+      favbtn.add(i);
   doc["today"] = s.today;
   std::vector<uint8_t> fav_leagues;
   bool team = false;  // a golfer is a favorite, not a team
@@ -810,7 +863,8 @@ void test_fixture_cases() {
     int keep_list = -1;
     for (const auto &op : ops) {
       with_lists = with_lists || op.kind == SetKind::LISTS;
-      sport_pick = sport_pick || (op.kind == SetKind::SPORT && op.value != 0);
+      // A tournament row picked takes the place of a list the same way.
+      sport_pick = sport_pick || ((op.kind == SetKind::SPORT || op.kind == SetKind::TOURNEY) && op.value != 0);
       if (op.kind == SetKind::LIST)
         keep_list = op.value;
     }
@@ -826,6 +880,36 @@ void test_fixture_cases() {
     }
   }
   SCHECK(n >= 50, "only %d cases read from fixtures/set_cases.json", n);
+}
+
+// Every key the firmware takes has a "key=" line in fuzz_set.dict, so the
+// fuzzer reaches its parser, and a row in set_cases.json, so the page's mock
+// is checked against it. A key added to kSetKeys without them fails here.
+void test_every_key_covered() {
+  std::string dict = slurp("fuzz_set.dict");
+  SCHECK(!dict.empty(), "fuzz_set.dict is missing or empty");
+  std::vector<std::string> lines;
+  std::stringstream in(dict);
+  for (std::string line; std::getline(in, line);) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    lines.push_back(line);
+  }
+  JsonDocument fx;
+  DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
+  SCHECK(!err, "fixtures/set_cases.json: %s", err.c_str());
+  for (const char *key : kSetKeys) {
+    const std::string want = "\"" + std::string(key) + "=\"";
+    bool in_dict = false;
+    for (const auto &line : lines)
+      in_dict = in_dict || line == want;
+    SCHECK(in_dict, "kSetKeys has %s but fuzz_set.dict has no %s line", key, want.c_str());
+    bool row = false;
+    for (JsonObjectConst c : fx["cases"].as<JsonArrayConst>())
+      for (JsonArrayConst p : c["set"].as<JsonArrayConst>())
+        row = row || strcmp(p[0] | "", key) == 0;
+    SCHECK(row, "kSetKeys has %s but fixtures/set_cases.json has no case that sets it", key);
+  }
 }
 
 void test_cards() {
@@ -2069,6 +2153,7 @@ int run_set_tests(int &total_checks) {
   test_no_team();
   test_live_scan_changed();
   test_fixture_cases();
+  test_every_key_covered();
   total_checks += checks;
   return failures;
 }

@@ -109,6 +109,10 @@ LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_
 SPORT_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
                                                     (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
                                                     re.S).group(1)))
+# tourney.h kTourneys: every tournament row's key, offered now or not.
+TOURNEY_KEYS = tuple(re.findall(r'^\s*\{"(\w+)",', re.search(
+    r"kTourneys\[kTourneyCount\] = \{(.*?)\n\};",
+    (REPO / "components/gameday/tourney.h").read_text(encoding="utf-8"), re.S).group(1), re.M))
 TZ_TEXT = "\n".join(ln for ln in (REPO / "components/gameday/timezones.h").read_text(encoding="utf-8").splitlines()
                     if not ln.lstrip().startswith("//"))
 TZ_ROWS = TZ_RE.findall(TZ_TEXT)
@@ -1085,8 +1089,9 @@ def apply_set(kv):
     # apply_ops_: list= with lists= names the playlist playing after the change.
     with_lists = any(k == "lists" for k, _ in kv)
     keep_list = next((atoi(v) for k, v in kv if k == "list" and v[:1].isdigit() and atoi(v) <= LIMITS["kListMax"]), -1)
-    # A sport row picked takes over list= in the same request.
-    sport_pick = any(k == "sport" and v in SPORT_KEYS for k, v in kv)
+    # A sport row or tournament row picked takes over list= in the same
+    # request, even one refused below.
+    sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
     for k, v in kv:
         before = fav_refs()
         if k == "mode":
@@ -1857,6 +1862,7 @@ def selftest():
     for case in fx["cases"]:
         start = {**fx["base"], **case.get("start", {})}
         names = start.pop("favnames", {})
+        solo = start.pop("favbtn", [])
         refs = start["favs"]
         if "cards" in start:
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
@@ -1865,6 +1871,9 @@ def selftest():
         for ref, name in names.items():
             FAV_NAMES[parse_team_ref(ref)] = name
         STATE["favs"] = [to_team(r) for r in refs]
+        # Button-only teams by their place in favs.
+        for i in solo:
+            STATE["favs"][i]["btn"] = True
         kv = [(k, v) for key in SET_KEYS for k, v in case["set"] if k == key]
         status, why = 200 if kv else 400, ""
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -1886,7 +1895,12 @@ def selftest():
             bad += 1
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
-            have = favnames(got["favs"]) if key == "favnames" else compact(key, got.get(key))
+            if key == "favnames":
+                have = favnames(got["favs"])
+            elif key == "favbtn":
+                have = [i for i, t in enumerate(got["favs"]) if t and t.get("btn")]
+            else:
+                have = compact(key, got.get(key))
             if json.dumps(have) != json.dumps(want):
                 bad += 1
                 print(f"FAIL {case['name']}: {key} is {json.dumps(have)}, expected {json.dumps(want)}")
