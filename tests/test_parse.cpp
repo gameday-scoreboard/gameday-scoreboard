@@ -3030,6 +3030,77 @@ static void test_soccer_text_helpers() {
 // A club's next game across its league and cups (team endpoints recorded
 // 2026-10-08: Arsenal's league game is on 10/10, its Champions League game
 // on 10/13, and it is not in the Europa League).
+// NWSL on the MLS board (fixtures/README.md): the 2026 final, Kansas City
+// 2-1 at Washington with two stoppage-time goals; Kansas City's team read
+// after the season and its 2026 schedule. Expected values are read off the
+// documents by hand: 16 wins, 5 draws and 9 losses in the regular season,
+// then three playoff wins.
+static void test_nwsl() {
+  const uint32_t kCurrent = 20907, kSpirit = 15365, kRacing = 20905;
+  CHECK_EQ(team_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907"));
+  CHECK_EQ(schedule_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907/schedule?fixture=true"));
+  CHECK_EQ(team_logo_url(League::NWSL, kCurrent, "KC"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500-dark/20907.png&w=64&h=64"));
+  CHECK(league_by_key("nwsl") != nullptr && league_by_key("nwsl")->league == League::NWSL);
+  CHECK(league_sport(League::NWSL) == Sport::SOCCER);
+  CHECK_EQ(league_live_name(League::NWSL), std::string("NWSL"));
+  CHECK_EQ(std::string(recap_league_word((uint8_t) League::NWSL)), std::string("NWSL"));
+  CHECK_EQ(league_cup_count(League::NWSL), (size_t) 0);
+  // Saved league masks are 16 bits: League 15 is the last value that fits.
+  CHECK(recap_bit((uint8_t) League::NWSL) == (uint16_t) 0x8000);
+  int nwsl = 0;
+  bool racing = false;
+  for (size_t i = 0; i < kTeamCount; i++) {
+    const Team &t = kTeams[i];
+    nwsl += t.league == League::NWSL;
+    if (t.league == League::NWSL && t.espn_id == kRacing) {
+      racing = std::string(t.abbr) == "LOU";
+      CHECK_EQ(team_option(t), std::string("NWSL: Racing Louisville FC"));
+    }
+  }
+  CHECK_EQ(nwsl, 16);
+  CHECK(racing);
+
+  // The final, from both sides.
+  TickerOptions o;
+  GameSnapshot k = soccer_event("fixtures/event_nwsl_final.json", kCurrent);
+  CHECK(k.state == GameState::POST);
+  CHECK(k.team_winner);
+  CHECK(!k.team_home);
+  CHECK_EQ(k.team_score, 2);
+  CHECK_EQ(k.opp_score, 1);
+  CHECK_EQ(k.opp_abbr, std::string("WAS"));
+  CHECK_EQ(clock_text(k), std::string("FT"));
+  CHECK_EQ(k.soc.goals.size(), (size_t) 3);
+  CHECK_EQ(status_text(k, o, ""), std::string("Full time | NWSL, Championship | Goals KC 54' DiBernardo, 90'+7' Debinha; "
+                                              "WAS 90'+8' Rodman"));
+  GameSnapshot w = soccer_event("fixtures/event_nwsl_final.json", kSpirit);
+  CHECK(!w.team_winner && w.team_home);
+  CHECK_EQ(w.team_score, 1);
+  // Two 45-minute halves, like any soccer league.
+  CHECK(espn::detail::regulation(League::NWSL).periods == 2 && espn::detail::regulation(League::NWSL).period_s == 2700);
+
+  // After the season: the team read names no next game, and its record is
+  // the regular season's, W-D-L.
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_nwsl_kc.json"), s));
+  CHECK(s.event_id.empty());
+  CHECK_EQ(s.team_color, std::string("cf3339"));
+  CHECK_EQ(s.team_record, std::string("16-5-9"));
+
+  // The season recap: the playoff rounds are named "Playoffs - Championship".
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("fixtures/schedule_nwsl_kc_2026.json"), kCurrent, r));
+  CHECK_EQ(r.year, 2026);
+  CHECK_EQ(season_record(r, Sport::SOCCER, ""), std::string("16-5-9"));
+  CHECK(r.post && r.post_won);
+  CHECK_EQ(std::string(r.round), std::string("Championship"));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("16-5-9\nwon Championship"));
+  CHECK_EQ(season_round("", "Playoffs - Quarterfinals"), std::string("Quarterfinals"));
+}
+
 static void test_soccer_cups() {
   CHECK_EQ(team_url(League::EPL, kArsenal, "uefa.champions"),
            std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/teams/359"));
@@ -3940,7 +4011,7 @@ static void test_nhl_pre_post() {
   {
     std::string reg = slurp("fixtures/event_nhl_final_2ot.json");
     const std::pair<std::string, std::string> swaps[] = {
-        {"\"type\":3,\"slug\":\"post-season\"", "\"type\":2,\"slug\":\"regular-season\""},
+        {"\"season\":{\"year\":2026,\"type\":3}", "\"season\":{\"year\":2026,\"type\":2}"},
         {"\"type\":\"playoff\"", "\"type\":\"season\""}};
     for (const auto &sw : swaps) {
       size_t at = reg.find(sw.first);
@@ -4021,7 +4092,7 @@ static void test_nhl_row() {
   // A goal: COL scores at 3:21 of the 1st. ESPN's text names the scorer
   // first; athletesInvolved, when it comes, wins.
   const std::string penalty =
-      R"j({"id":"401892455000004540","type":{"id":"109","text":"Delaying Game - Puck over Glass","abbreviation":"Delaying Game-Puck over glass","penaltyMinutes":"2","penaltyType":"Minor"},"text":"Delaying Game - Puck over glass served by Fedor Svechkov","scoreValue":0,"team":{"id":"17"}})j";
+      R"j({"id":"401892455000004540","type":{"text":"Delaying Game - Puck over Glass"},"text":"Delaying Game - Puck over glass served by Fedor Svechkov","scoreValue":0,"team":{"id":"17"}})j";
   const std::string goal =
       R"j({"id":"401892455000004600","type":{"id":"505","text":"Goal"},"text":"Nathan MacKinnon (4) Wrist Shot, assists: Cale Makar (6)","scoreValue":1,"team":{"id":"17"}})j";
   std::string doc = slurp("fixtures/event_nhl_live.json");
@@ -5684,11 +5755,11 @@ static void test_gzip() {
   CHECK(!gz::is_gzip_encoding("br"));
   CHECK(!gz::is_gzip_encoding("gzipx"));
 
-  // 1.4 MB of JSON, so the 32 KB window wraps dozens of times. Written by
+  // 167 KB of JSON, so the 32 KB window wraps five times. Written by
   // Python's gzip with the file name in the header (FNAME).
   std::string raw = slurp("fixtures/scoreboard_ncaa_live.json");
   std::string packed = slurp("fixtures/scoreboard_ncaa_live.json.gz");
-  CHECK(packed.size() > 10 && packed.size() < raw.size() / 10);
+  CHECK(packed.size() > 10 && packed.size() < raw.size() / 8);
   for (size_t in_chunk : {(size_t) 1, (size_t) 7, (size_t) 1024, (size_t) 1 << 20}) {
     for (size_t out_chunk : {(size_t) 1, (size_t) 333, (size_t) 1024}) {
       if (in_chunk == 1 && out_chunk == 1)
@@ -10534,10 +10605,10 @@ static void test_line_score() {
   {
     // A period value past int's range (found by the fuzzer) is capped, not cast
     std::string json = slurp("fixtures/event_nhl_final.json");
-    const std::string first = "\"linescores\":[{\"value\":2.0,";
+    const std::string first = "\"linescores\":[{\"value\":2.0}";
     size_t at = json.find(first);
     CHECK(at != std::string::npos);
-    json.replace(at, first.size(), "\"linescores\":[{\"value\":1.40187e+10,");
+    json.replace(at, first.size(), "\"linescores\":[{\"value\":1.40187e+10}");
     GameSnapshot big;
     CHECK(parse_event_str(json, Sport::HOCKEY, kCapitals, big, root_id(json)));
     CHECK(big.team_lines[0] == 255 || big.opp_lines[0] == 255);
@@ -11127,6 +11198,7 @@ static void test_logo_url_matches_game() {
       {League::MCBB, Sport::BASKETBALL, "fixtures/event_mcbb_final.json", kUConn},
       {League::EPL, Sport::SOCCER, "fixtures/event_epl_final.json", kArsenal},
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
+      {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -11292,6 +11364,36 @@ static void test_game_leaders() {
     GameLeaders bad;
     CHECK(!parse_summary_str("not json", Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, bad));
     CHECK(!parse_summary_str("{}", Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, bad));
+  }
+
+  // The fixture keeps only what the panel reads, but ESPN's summary carries
+  // hundreds of KB it doesn't: the play-by-play, drives, odds. Put a large
+  // block like that back, at the top and inside the box score, with nested
+  // lists, escaped quotes, braces in strings and a "leaders" key of its own,
+  // and the filter skips it: the same leaders as the plain file
+  {
+    std::string play =
+        "{\"id\":\"4019098770001\",\"type\":{\"id\":\"92\",\"text\":\"Jump Ball\"},"
+        "\"text\":\"Tatum vs. \\\"Porter\\\" {jump} [tip]\",\"period\":{\"number\":1},"
+        "\"participants\":[{\"athlete\":{\"id\":\"4065648\"}},[[1,2],[3]]],"
+        "\"leaders\":[{\"name\":\"points\",\"leaders\":[{\"displayValue\":\"99 pts\"}]}],"
+        "\"coordinate\":{\"x\":-214748340,\"y\":1.5e3},\"scoringPlay\":false,\"note\":null}";
+    std::string plays = "\"plays\":[";
+    for (int i = 0; i < 1000; i++) plays += (i ? "," : "") + play;
+    plays += "],";
+    std::string json = slurp("fixtures/summary_nba_final.json");
+    const std::string box = "{\"boxscore\":{";
+    CHECK(json.compare(0, box.size(), box) == 0);
+    json = "{" + plays + "\"drives\":{\"previous\":[" + play + "]},\"boxscore\":{" + plays + json.substr(box.size());
+    CHECK(json.size() > 600000);
+    GameLeaders big;
+    CHECK(parse_summary_str(json, Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, big));
+    CHECK_EQ((int) big.team.count, 2);
+    CHECK_EQ(big.team.lines[0].name, std::string("Tatum"));
+    CHECK_EQ(big.team.lines[0].stat, std::string("40 pts"));
+    CHECK_EQ(big.team.lines[1].stat, std::string("7 reb"));
+    CHECK_EQ(big.opp.lines[0].name, std::string("Porter Jr."));
+    CHECK_EQ(big.opp.lines[0].stat, std::string("27 pts"));
   }
 
   // The stat text on its own
@@ -11839,6 +11941,7 @@ int main() {
   test_favorites_filters();
   test_soccer_urls();
   test_soccer_team();
+  test_nwsl();
   test_soccer_pre();
   test_soccer_live();
   test_soccer_finals();

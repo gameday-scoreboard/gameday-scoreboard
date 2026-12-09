@@ -1,0 +1,671 @@
+{
+ "ac": [
+  {
+   "alt_baro": true,
+   "alt_geom": true,
+   "baro_rate": true,
+   "dbFlags": true,
+   "emergency": true,
+   "flight": true,
+   "geom_rate": true,
+   "gs": true,
+   "hex": true,
+   "lat": true,
+   "lon": true,
+   "r": true,
+   "seen_pos": true,
+   "squawk": true,
+   "t": true,
+   "track": true
+  }
+ ],
+ "aircraft": [
+  {
+   "alt_baro": true,
+   "alt_geom": true,
+   "baro_rate": true,
+   "dbFlags": true,
+   "emergency": true,
+   "flight": true,
+   "geom_rate": true,
+   "gs": true,
+   "hex": true,
+   "lat": true,
+   "lon": true,
+   "r": true,
+   "seen_pos": true,
+   "squawk": true,
+   "t": true,
+   "track": true
+  }
+ ],
+ "articles": [
+  {
+   "headline": true
+  }
+ ],
+ "athlete": {
+  "displayName": true,
+  "flag": {
+   "href": true
+  }
+ },
+ "boxscore": {
+  "players": [
+   {
+    "statistics": [
+     {
+      "athletes": [
+       {
+        "athlete": {
+         "shortName": true
+        },
+        "stats": true
+       }
+      ],
+      "labels": true,
+      "type": true
+     }
+    ],
+    "team": {
+     "id": true
+    }
+   }
+  ]
+ },
+ "competitions": [
+  {
+   "altGameNote": true,
+   "broadcasts": [
+    {
+     "names": true
+    }
+   ],
+   "competitors": [
+    {
+     "curatedRank": {
+      "current": true
+     },
+     "errors": true,
+     "form": true,
+     "hits": true,
+     "homeAway": true,
+     "id": true,
+     "leaders": [
+      {
+       "leaders": [
+        {
+         "athlete": {
+          "id": true,
+          "shortName": true
+         },
+         "displayValue": true
+        }
+       ],
+       "name": true
+      }
+     ],
+     "linescores": [
+      {
+       "value": true
+      }
+     ],
+     "probables": [
+      {
+       "athlete": {
+        "shortName": true
+       }
+      }
+     ],
+     "records": [
+      {
+       "summary": true
+      }
+     ],
+     "score": true,
+     "shootoutScore": true,
+     "statistics": [
+      {
+       "displayValue": true,
+       "name": true
+      }
+     ],
+     "team": {
+      "abbreviation": true,
+      "alternateColor": true,
+      "color": true,
+      "logo": true
+     },
+     "winner": true
+    }
+   ],
+   "details": [
+    {
+     "athletesInvolved": [
+      {
+       "shortName": true
+      }
+     ],
+     "clock": {
+      "displayValue": true
+     },
+     "ownGoal": true,
+     "penaltyKick": true,
+     "redCard": true,
+     "scoringPlay": true,
+     "shootout": true,
+     "team": {
+      "id": true
+     },
+     "type": {
+      "text": true
+     },
+     "yellowCard": true
+    }
+   ],
+   "format": {
+    "regulation": {
+     "periods": true
+    }
+   },
+   "headlines": [
+    {
+     "shortLinkText": true
+    }
+   ],
+   "notes": [
+    {
+     "headline": true
+    }
+   ],
+   "odds": [
+    {
+     "details": true,
+     "drawOdds": {
+      "moneyLine": true
+     },
+     "moneyline": {
+      "away": {
+       "close": {
+        "odds": true
+       },
+       "open": {
+        "odds": true
+       }
+      },
+      "draw": {
+       "close": {
+        "odds": true
+       },
+       "open": {
+        "odds": true
+       }
+      },
+      "home": {
+       "close": {
+        "odds": true
+       },
+       "open": {
+        "odds": true
+       }
+      }
+     },
+     "overUnder": true
+    }
+   ],
+   "series": {
+    "competitors": [
+     {
+      "id": true,
+      "wins": true
+     }
+    ],
+    "summary": true,
+    "type": true
+   },
+   "situation": {
+    "awayTimeouts": true,
+    "balls": true,
+    "batter": {
+     "athlete": {
+      "shortName": true
+     }
+    },
+    "distance": true,
+    "down": true,
+    "downDistanceText": true,
+    "homeTimeouts": true,
+    "isRedZone": true,
+    "lastPlay": {
+     "athletesInvolved": [
+      {
+       "shortName": true
+      }
+     ],
+     "drive": {
+      "description": true
+     },
+     "id": true,
+     "probability": {
+      "awayWinPercentage": true,
+      "homeWinPercentage": true
+     },
+     "scoreValue": true,
+     "statYardage": true,
+     "team": {
+      "id": true
+     },
+     "text": true,
+     "type": {
+      "text": true
+     }
+    },
+    "onFirst": true,
+    "onSecond": true,
+    "onThird": true,
+    "outs": true,
+    "pitcher": {
+     "athlete": {
+      "shortName": true
+     }
+    },
+    "possession": true,
+    "shortDownDistanceText": true,
+    "strikes": true,
+    "yardLine": true
+   },
+   "timeValid": true,
+   "venue": {
+    "address": {
+     "city": true,
+     "country": true,
+     "state": true
+    },
+    "fullName": true,
+    "indoor": true
+   }
+  }
+ ],
+ "competitors": [
+  {
+   "id": true,
+   "order": true,
+   "startOrder": true,
+   "vehicle": {
+    "number": true,
+    "teamColor": true
+   }
+  }
+ ],
+ "current": {
+  "is_day": true,
+  "temperature_2m": true,
+  "weather_code": true
+ },
+ "daily": {
+  "sunrise": true,
+  "sunset": true,
+  "temperature_2m_max": true,
+  "temperature_2m_min": true,
+  "time": true,
+  "weather_code": true
+ },
+ "date": true,
+ "events": [
+  {
+   "circuit": {
+    "id": true
+   },
+   "competitions": [
+    {
+     "broadcasts": [
+      {
+       "media": {
+        "shortName": true
+       },
+       "names": true
+      }
+     ],
+     "competitors": [
+      {
+       "athlete": {
+        "displayName": true,
+        "flag": {
+         "href": true
+        },
+        "shortName": true
+       },
+       "curatedRank": {
+        "current": true
+       },
+       "homeAway": true,
+       "id": true,
+       "linescores": [
+        {
+         "displayValue": true,
+         "linescores": [
+          {
+           "period": true,
+           "scoreType": {
+            "displayValue": true
+           },
+           "value": true
+          }
+         ],
+         "period": true
+        }
+       ],
+       "order": true,
+       "records": [
+        {
+         "summary": true
+        }
+       ],
+       "score": true,
+       "status": {
+        "displayValue": true,
+        "hole": true,
+        "period": true,
+        "playoff": true,
+        "position": {
+         "displayName": true,
+         "isTie": true
+        },
+        "startHole": true,
+        "teeTime": true,
+        "thru": true,
+        "type": {
+         "name": true,
+         "state": true
+        }
+       },
+       "team": {
+        "abbreviation": true,
+        "color": true,
+        "conferenceId": true,
+        "displayName": true,
+        "id": true,
+        "logo": true,
+        "shortDisplayName": true
+       },
+       "winner": true
+      }
+     ],
+     "date": true,
+     "id": true,
+     "neutralSite": true,
+     "notes": [
+      {
+       "headline": true
+      }
+     ],
+     "odds": [
+      {
+       "details": true,
+       "overUnder": true
+      }
+     ],
+     "situation": {
+      "awayTimeouts": true,
+      "distance": true,
+      "down": true,
+      "downDistanceText": true,
+      "homeTimeouts": true,
+      "isRedZone": true,
+      "lastPlay": {
+       "drive": {
+        "description": true
+       },
+       "id": true,
+       "probability": {
+        "awayWinPercentage": true,
+        "homeWinPercentage": true
+       },
+       "scoreValue": true,
+       "text": true
+      },
+      "possession": true,
+      "shortDownDistanceText": true,
+      "yardLine": true
+     },
+     "status": {
+      "period": true,
+      "type": {
+       "completed": true,
+       "detail": true,
+       "name": true,
+       "shortDetail": true,
+       "state": true
+      }
+     },
+     "timeValid": true,
+     "type": {
+      "abbreviation": true,
+      "text": true
+     },
+     "venue": {
+      "fullName": true
+     }
+    }
+   ],
+   "courses": [
+    {
+     "holes": [
+      {
+       "number": true,
+       "shotsToPar": true,
+       "totalYards": true
+      }
+     ],
+     "host": true,
+     "id": true,
+     "name": true,
+     "shotsToPar": true,
+     "totalYards": true
+    }
+   ],
+   "date": true,
+   "endDate": true,
+   "id": true,
+   "name": true,
+   "season": {
+    "type": true
+   },
+   "seasonType": {
+    "name": true,
+    "type": true
+   },
+   "status": {
+    "clock": true,
+    "displayClock": true,
+    "period": true,
+    "type": {
+     "completed": true,
+     "detail": true,
+     "shortDetail": true,
+     "state": true
+    }
+   },
+   "tournament": {
+    "cutCount": true,
+    "cutRound": true,
+    "cutScore": true
+   }
+  }
+ ],
+ "flag": true,
+ "header": {
+  "id": true
+ },
+ "hourly": {
+  "is_day": true,
+  "precipitation_probability": true,
+  "temperature_2m": true,
+  "time": true,
+  "weather_code": true
+ },
+ "id": true,
+ "leaders": [
+  {
+   "leaders": [
+    {
+     "leaders": [
+      {
+       "athlete": {
+        "shortName": true
+       },
+       "displayValue": true
+      }
+     ],
+     "name": true
+    }
+   ],
+   "team": {
+    "id": true
+   }
+  }
+ ],
+ "leagues": [
+  {
+   "calendar": [
+    {
+     "endDate": true,
+     "label": true,
+     "startDate": true
+    }
+   ]
+  }
+ ],
+ "linescores": [
+  {
+   "displayValue": true,
+   "linescores": true,
+   "period": true
+  }
+ ],
+ "occurrence": {
+  "displayValue": true,
+  "last": true
+ },
+ "period": true,
+ "ranks": [
+  {
+   "current": true,
+   "previous": true,
+   "record": {
+    "summary": true
+   },
+   "team": {
+    "$ref": true
+   }
+  }
+ ],
+ "requestedSeason": {
+  "year": true
+ },
+ "response": {
+  "flightroute": {
+   "callsign": true,
+   "destination": {
+    "iata_code": true,
+    "icao_code": true,
+    "latitude": true,
+    "longitude": true
+   },
+   "origin": {
+    "iata_code": true,
+    "icao_code": true,
+    "latitude": true,
+    "longitude": true
+   }
+  }
+ },
+ "results": [
+  {
+   "admin1": true,
+   "country": true,
+   "country_code": true,
+   "latitude": true,
+   "longitude": true,
+   "name": true
+  }
+ ],
+ "score": true,
+ "season": {
+  "type": true,
+  "year": true
+ },
+ "splits": {
+  "categories": [
+   {
+    "stats": [
+     {
+      "name": true,
+      "value": true
+     }
+    ]
+   }
+  ]
+ },
+ "status": {
+  "displayClock": true,
+  "period": true,
+  "type": {
+   "completed": true,
+   "name": true,
+   "shortDetail": true,
+   "state": true
+  }
+ },
+ "team": {
+  "color": true,
+  "groups": {
+   "id": true
+  },
+  "id": true,
+  "nextEvent": [
+   {
+    "competitions": [
+     {
+      "competitors": [
+       {
+        "homeAway": true,
+        "id": true,
+        "team": {
+         "abbreviation": true
+        }
+       }
+      ],
+      "status": {
+       "type": {
+        "state": true
+       }
+      },
+      "timeValid": true
+     }
+    ],
+    "date": true,
+    "id": true
+   }
+  ],
+  "record": {
+   "items": [
+    {
+     "summary": true
+    }
+   ]
+  }
+ },
+ "type": {
+  "state": true
+ },
+ "uid": true,
+ "weather": {
+  "conditionId": true,
+  "displayValue": true,
+  "temperature": true
+ },
+ "week": {
+  "number": true
+ }
+}

@@ -8,11 +8,9 @@
      "status": {
       "period": 5,
       "type": {
-       "id": "3",
        "name": "STATUS_FINAL",
        "state": "post",
        "completed": true,
-       "description": "Final",
        "detail": "Final",
        "shortDetail": "Complete"
       }
@@ -361,11 +359,9 @@
      "status": {
       "period": 2,
       "type": {
-       "id": "2",
        "name": "STATUS_IN_PROGRESS",
        "state": "in",
        "completed": false,
-       "description": "In Progress",
        "detail": "Round 2 - In Progress",
        "shortDetail": "Round 2 - In Progress"
       }
@@ -669,11 +665,9 @@
      "status": {
       "period": 4,
       "type": {
-       "id": "3",
        "name": "STATUS_FINAL",
        "state": "post",
        "completed": true,
-       "description": "Final",
        "detail": "Final",
        "shortDetail": "Complete"
       }
@@ -719,11 +713,9 @@
      "status": {
       "period": 0,
       "type": {
-       "id": "1",
        "name": "STATUS_SCHEDULED",
        "state": "pre",
        "completed": false,
-       "description": "Scheduled",
        "detail": "Thu, December 2nd at 12:00 AM EST",
        "shortDetail": "12/3 - 12:00 AM EST"
       }
@@ -759,11 +751,9 @@
      "status": {
       "period": 4,
       "type": {
-       "id": "3",
        "name": "STATUS_FINAL",
        "state": "post",
        "completed": true,
-       "description": "Final",
        "detail": "Final",
        "shortDetail": "Complete"
       }
