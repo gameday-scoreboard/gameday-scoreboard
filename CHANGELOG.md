@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's gaps in small text are easier to read, the device page can send a problem report to support, and the problem report says which log level the panel was at.
+F1's gaps in small text are easier to read and its track map outlines the leader and your driver, the device page can send a problem report to support, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
@@ -48,6 +48,7 @@ F1's gaps in small text are easier to read, the device page can send a problem r
 ### 🐛 Fixes
 
 - 🏎️ **F1**: a gap in small text, like **+4.588**, has a pixel between its characters, so the **+** no longer runs into the number
+- 🏎️ **F1**: on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 
 ## v2026.12.0
 

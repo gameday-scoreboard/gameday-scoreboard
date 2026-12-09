@@ -347,7 +347,7 @@ int main() {
     // One golfer's hole scores (golf_scores.h), as the golf read takes them
     // from a scoreboard: that golfer alone through the filter. The fixture
     // is the biggest golfer of the 2026 RSM Classic's final (7,705 B as sent;
-    // 147 golfers, 803,831 B in all).
+    // 147 golfers, 803,831 B in all), trimmed to the fields the panel reads.
     std::string json = slurp("fixtures/golf_competitor_rsm_raw.json");
     measure("golf_competitor", [&] {
       JsonDocument filter(espn::detail::json_allocator());
