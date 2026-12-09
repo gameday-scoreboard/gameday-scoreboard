@@ -7788,8 +7788,9 @@ void GamedayComponent::run_f1_job_() {
 
 // Worker task. The UFC page's read: the card, then the document of the bout
 // the board will show when the page doesn't have it yet (its title and its
-// place on the card). That one failing leaves the board without them until
-// the next read tries again.
+// place on the card), then on fight day its fighters' heights, reaches and
+// ages. Any of those failing leaves the page without them until the next
+// read tries again.
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
   auto one = [this](const char *url, int *http, auto parse) -> bool {
@@ -7814,13 +7815,27 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
-  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have)
+  if (pick < 0)
     return;
-  const uint32_t bout = j.ufc_card.bout[pick].id;
-  ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, bout);
-  j.ufc_info_ok = one(url, nullptr, [&j, bout](::espn::WxSource &s) {
-    return ::espn::parse_ufc_bout_from(s, bout, j.ufc_info);
-  });
+  const ::espn::UfcBout &b = j.ufc_card.bout[pick];
+  if (b.id != j.ufc_have) {
+    ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, b.id);
+    j.ufc_info_ok =
+        one(url, nullptr, [&j, &b](::espn::WxSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
+  }
+  // The tale of the tape, on fight day before the card
+  if (!::espn::ufc_before(j.ufc_card, pick, j.ufc_now) || !::espn::ufc_fight_day(b.start, j.ufc_now))
+    return;
+  const uint32_t ids[2] = {b.red.id, b.blue.id};
+  for (int i = 0; i < 2 && !this->job_moot_; i++) {
+    if (ids[i] == 0 || j.ufc_tape[i].id == ids[i])
+      continue;
+    ::espn::ufc_fighter_url(url, sizeof(url), ids[i]);
+    ::espn::UfcTape &to = j.ufc_tape[i];
+    const uint32_t id = ids[i];
+    if (!one(url, nullptr, [&to, id](::espn::WxSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
+      return;
+  }
 }
 
 void GamedayComponent::apply_f1_job_() {

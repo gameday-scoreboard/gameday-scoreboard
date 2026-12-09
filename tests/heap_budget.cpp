@@ -27,6 +27,7 @@
 #include "golf_status.h"
 #include "racing.h"
 #include "ufc.h"
+#include "ufc_week.h"
 #include "weather.h"
 
 using namespace espn;
@@ -334,6 +335,14 @@ int main() {
     measure("ufc_bout", [&] {
       UfcBoutInfo i;
       return parse_ufc_bout(json, 401831049, i) && i.title;
+    });
+  }
+  // A fighter's height, reach and age (ufc_week.h), once each on fight day
+  {
+    std::string json = slurp("fixtures/ufc/fighter_4881999.json");
+    measure("ufc_tape", [&] {
+      UfcTape t;
+      return parse_ufc_tape(json, 4881999, t) && t.reach == 725;
     });
   }
   // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM

@@ -6,6 +6,7 @@
 #include "golf_course.h"
 #include "racing.h"
 #include "ufc.h"
+#include "ufc_week.h"
 #include "weather.h"
 
 #include <atomic>
@@ -48,6 +49,10 @@ void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout) {
   else
     snprintf(out, n, "%smma/leagues/ufc/events/%u/competitions/%u", core_root.load(std::memory_order_relaxed),
              (unsigned) event, (unsigned) bout);
+}
+
+void ufc_fighter_url(char *out, size_t n, uint32_t fighter) {
+  snprintf(out, n, "%smma/athletes/%u", core_root.load(std::memory_order_relaxed), (unsigned) fighter);
 }
 
 std::string golf_leaderboard_url(League league, uint32_t event_id) {
@@ -351,6 +356,9 @@ bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_stat
 bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
 bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
 bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
+bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out) {
+  return parse_ufc_tape(input, fighter, out);
+}
 
 uint32_t parse_color(const std::string &hex) {
   if (hex.size() != 6)

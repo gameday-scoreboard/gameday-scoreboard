@@ -163,15 +163,13 @@ struct UfcPageIn {
   int bout{-1};                         // the bout on the board, -1 for a message
   const UfcBoutInfo *info{nullptr};     // its document, when read
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
-  const char *when{nullptr};            // before the card: "SAT 7:00 PM", when its part starts
   // With no bout: a title and a line under it
   const char *msg_title{nullptr};
   const char *msg_sub{nullptr};
 };
 
-// The line over the clock: R3, WALKOUTS, FINAL R4, UP NEXT, or before the
-// card its start.
-inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard &c, const char *when) {
+// The line over the clock: R3, WALKOUTS, FINAL R4 or UP NEXT
+inline void ufc_state_text(char *out, size_t n, const UfcBout &b) {
   switch (b.state) {
     case UfcState::LIVE:
       snprintf(out, n, "R%u", (unsigned) b.round);
@@ -200,10 +198,7 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard 
     default:
       break;
   }
-  if (ufc_underway(c) || when == nullptr || when[0] == '\0')
-    snprintf(out, n, "UP NEXT");
-  else
-    snprintf(out, n, "%s", when);
+  snprintf(out, n, "UP NEXT");
 }
 
 // The big line: the round clock (`clock_s`, counted down since the read),
@@ -280,7 +275,7 @@ inline void ufc_board_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
   ufc_fit(name, sizeof(name), ufc_name_or_tba(b.blue), 12);
   ufc_text_c(c, 96, 1, name, ufc_corner_rgb(b, b.blue, kUfcBlue), UfcFont::F8);
   // The state and the clock
-  ufc_state_text(text, sizeof(text), b, *in.card, in.when);
+  ufc_state_text(text, sizeof(text), b);
   ufc_text_c(c, 64, 10, text, kUfcWhite, UfcFont::F12);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   ufc_text_c(c, 64, 22, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey, UfcFont::F16);
@@ -314,12 +309,8 @@ inline void ufc_board_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
     ufc_fit(who, sizeof(who), ufc_name_or_tba(f), room > 0 ? (size_t) room : 1);
     ufc_text(c, 0, y, who, ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue), UfcFont::F8);
   }
-  ufc_state_text(text, sizeof(text), b, *in.card, in.when);
-  // A start time ("SAT 10:00 PM") is wider than the panel in the middle font
-  if (ufc_text_w(text, UfcFont::F12) <= 64)
-    ufc_text_c(c, 32, 27, text, kUfcWhite, UfcFont::F12);
-  else
-    ufc_text_c(c, 32, 29, text, kUfcWhite, UfcFont::F8);
+  ufc_state_text(text, sizeof(text), b);
+  ufc_text_c(c, 32, 27, text, kUfcWhite, UfcFont::F12);
   ufc_pips(c, 32, 41, b);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   ufc_text_c(c, 32, 46, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey, UfcFont::F16);

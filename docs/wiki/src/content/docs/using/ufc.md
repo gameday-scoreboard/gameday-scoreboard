@@ -1,6 +1,6 @@
 ---
 title: "UFC"
-description: "UFC fight night live on the panel: the bout on, both fighters' names and records, the round and the round clock, the weight class and title fights, from the early prelims to the main event."
+description: "UFC fight night live on the panel: the bout on, both fighters' names and records, the round and the round clock, the weight class and title fights, with a fight week countdown and the tale of the tape before the card."
 sidebar:
   order: 13.8
 ---
@@ -21,10 +21,20 @@ The panel follows the card ESPN lists, from the first bout of the early prelims 
 - **A bout just ended**: its result stays up for about 3 minutes, with the round and time it ended in and the loser's name dimmed, unless the next bout starts sooner.
 - **The fighters are walking out**: that bout, with **WALKOUTS** or **INTROS**.
 - **Between bouts**: the next bout on the card, with **UP NEXT**.
-- **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
+- **Before the card**: the main event, as a countdown, and on fight day its tale of the tape too (see [Before the card](#before-the-card)).
 - **After the card**: the main event's result, until ESPN lists the next card a day or so later.
 
 A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
+
+## Before the card
+
+In the days before a card, the panel counts down to the main event: the event (**UFC 335**), both fighters, the weight class, and the day and time in your time zone, like **MAIN CARD SAT 8:00 PM**. Six days out or more it shows the date instead, like **SAT DEC 12**. The big line at the bottom is how long is left: **3 DAYS**, **TOMORROW**, then hours and minutes on fight day, like **5H 12M**.
+
+The time is when that part of the card starts, not the bout itself. ESPN doesn't list a time for each bout, and a main event usually walks out a few hours after the main card begins.
+
+On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**.
+
+Both make way for the bout board when the first bout of the night begins.
 
 ## What's on the board
 

@@ -7,9 +7,7 @@
 #include "gameday.h"
 #include "in_place.h"
 
-#include <cctype>
 #include <cstring>
-#include <ctime>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -115,6 +113,9 @@ void GamedayComponent::start_ufc_job_() {
   j.need_ufc = true;
   j.ufc_held = this->ufc_held_();
   j.ufc_have = this->ufc_.info.bout;
+  j.ufc_now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  j.ufc_tape[0] = this->ufc_.tape[0];
+  j.ufc_tape[1] = this->ufc_.tape[1];
   this->ufc_.read_ms = millis() == 0 ? 1 : millis();
   this->start_worker_();
 }
@@ -163,6 +164,14 @@ void GamedayComponent::apply_ufc_job_() {
   const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
   if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
+  for (int i = 0; i < 2; i++) {
+    const ::espn::UfcTape &t = j.ufc_tape[i];
+    if (t.id == d.tape[i].id)
+      continue;
+    d.tape[i] = t;
+    ESP_LOGI(TAG, "UFC: fighter %u's tape: %u in tall, reach %u.%u in, age %u", (unsigned) t.id, (unsigned) t.height,
+             (unsigned) (t.reach / 10), (unsigned) (t.reach % 10), (unsigned) t.age);
+  }
   if (new_card) {
     ESP_LOGI(TAG, "UFC: %s, %u bouts", d.card.name[0] != '\0' ? d.card.name : "no card listed", (unsigned) d.card.n);
     if (d.card.dropped != 0)
@@ -201,7 +210,6 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   const UfcData &d = this->ufc_;
   ::espn::UfcPageIn in;
   in.msg_title = "UFC";
-  char when[24] = "";
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   const bool failing = d.fail.ms != 0;
   if (!d.card.valid || ::espn::ufc_stale(failing, d.ok_ms, millis(), ::espn::ufc_every(d.card, tnow))) {
@@ -216,28 +224,25 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     return;
   }
   const ::espn::UfcBout &b = d.card.bout[pick];
+  const ::espn::UfcBoutInfo *info = d.info.bout == b.id ? &d.info : nullptr;
+  if (::espn::ufc_before(d.card, pick, tnow)) {
+    // Days or hours to go: the countdown, and the tape on fight day
+    ::espn::UfcWeekIn wk;
+    wk.card = &d.card;
+    wk.bout = pick;
+    wk.info = info;
+    wk.now = tnow;
+    if (b.red.id != 0 && b.blue.id != 0 && d.tape[0].id == b.red.id && d.tape[1].id == b.blue.id) {
+      wk.red = &d.tape[0];
+      wk.blue = &d.tape[1];
+    }
+    ::espn::ufc_week_draw(c, wk);
+    return;
+  }
   in.card = &d.card;
   in.bout = pick;
-  in.info = d.info.bout == b.id ? &d.info : nullptr;
+  in.info = info;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
-  if (tnow != 0 && b.start > tnow && !::espn::ufc_underway(d.card)) {
-    // Before the card: when its part starts, this week by the hour
-    struct tm lt {};
-    const time_t at = (time_t) b.start;
-    localtime_r(&at, &lt);
-    char raw[24];
-    strftime(raw, sizeof(raw), b.start - tnow < 6 * 86400 ? "%a %l:%M %p" : "%a %b %e", &lt);
-    // strftime's %l and %e pad with a space: upper case, single spaces
-    size_t o = 0;
-    for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(when); i++) {
-      const char ch = (char) toupper((unsigned char) raw[i]);
-      if (ch == ' ' && (o == 0 || when[o - 1] == ' '))
-        continue;
-      when[o++] = ch;
-    }
-    when[o] = '\0';
-    in.when = when;
-  }
   ::espn::ufc_draw(c, in);
 }
 

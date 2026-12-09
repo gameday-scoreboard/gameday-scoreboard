@@ -51,6 +51,7 @@
 #include "racing_page.h"
 #include "golf_page.h"
 #include "ufc_page.h"
+#include "ufc_week.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -1573,6 +1574,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct UfcData {
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
@@ -2109,6 +2111,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
+    // On fight day before the card, its two fighters' documents as well.
+    // ufc_tape starts as the ones the page has, and only others are read.
+    int64_t ufc_now{0};  // epoch seconds when the job started, 0 with no clock
+    ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
   };

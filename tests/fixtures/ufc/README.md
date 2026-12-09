@@ -49,6 +49,13 @@ as ESPN sent them:
   `bout_prelim_401937586.json`: the 12/5 main event (`matchNumber` 1), the
   co-main (2) and the first prelim (14, "Prelims"), none a title fight.
 
+The `fighter_*.json` files are UFC 335's main event fighters' documents on
+the core API (`sports.core.api.espn.com/v2/sports/mma/athletes/<id>`),
+recorded 2026-12-09, cut to the fields about the fighter's size and age:
+
+- `fighter_2504169.json`: Charles Oliveira, 5' 10", reach 74", age 37.
+- `fighter_4881999.json`: Diego Lopes, 5' 11", reach 72.5", age 31.
+
 Values the tests expect were read from these files with Python's `json`
 module (names, records, rounds, clocks, states, `matchNumber`, `types`),
 not from the code under test.
