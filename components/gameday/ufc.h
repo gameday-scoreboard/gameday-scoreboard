@@ -32,6 +32,7 @@
 #include <string>
 
 #include "espn_parse.h"
+#include "poll_timing.h"
 #include "weather.h"
 
 // Runs a few times a second at most: built for size, as racing.h is.
@@ -483,6 +484,34 @@ inline bool ufc_stale(bool failing, uint32_t ok_ms, uint32_t now_ms, uint32_t ev
 inline bool ufc_take_info(uint32_t read_for, uint32_t have, uint32_t on_board) {
   return read_for == on_board || have != on_board;
 }
+
+// The bout details read's own wait after ESPN refused it (HTTP 403 or 429).
+// The scoreboard reads go on as the card needs (ufc_every) and the board
+// keeps its bout, round and clock; only the details wait out the refusal
+// backoff (poll_timing.h: 2.5 to 5 minutes for the first, doubling up to an
+// hour, longer when ESPN says Retry-After). A details read that got no
+// answer or didn't parse tries again on the next scoreboard read, as before.
+struct UfcInfoWait {
+  uint32_t ms{0};          // millis() of the last refusal, 0 = none since a details read worked
+  uint32_t backoff_ms{0};  // the wait it started
+  Backoff b;
+  bool waiting(uint32_t now) const { return this->ms != 0 && now - this->ms < this->backoff_ms; }
+  // A details read came back: read (answered and parsed), else its HTTP
+  // status (0 for no answer). `rnd` is any random number. True when it was
+  // refused and started a wait.
+  bool result(uint32_t now, bool read, int http, uint32_t retry_after_ms, uint32_t rnd) {
+    if (read) {
+      this->ms = 0;
+      this->b.clear();
+      return false;
+    }
+    if (!is_throttle_status(http))
+      return false;
+    this->ms = now == 0 ? 1 : now;
+    this->backoff_ms = this->b.fail(true, retry_after_ms, rnd);
+    return true;
+  }
+};
 
 }  // namespace espn
 

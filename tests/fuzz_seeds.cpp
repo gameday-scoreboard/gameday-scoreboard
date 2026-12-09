@@ -2,12 +2,13 @@
 // the fields one parser's filter keeps, with at most a few events, so a
 // mutation lands on something a parser reads instead of one of the hundreds
 // of fields it skips. The set requests come from set_cases.json. The feeds
-// (fuzz_feeds) get the F1, weather and flights fixtures with their long
+// (fuzz_feeds) get the F1, weather, flights and UFC fixtures with their long
 // lists cut short, and a few documents from the recorded F1 race.
 //   fuzz_seeds <fixtures folder> <espn seed folder> <set seed folder> <feeds seed folder>
 #include <ArduinoJson.h>
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -66,6 +67,25 @@ static std::string feed_seed(const std::string &json) {
   return out;
 }
 
+// A UFC scoreboard with its card cut to three bouts, so it fits the feeds'
+// 8 KB inputs: the bouts already final come off the front first, so the
+// bout on (live, walking out, between rounds) and those after it stay.
+static std::string ufc_seed(const std::string &json) {
+  JsonDocument doc;
+  if (deserializeJson(doc, json, DeserializationOption::NestingLimit(40)))
+    return "";
+  for (JsonObject ev : doc["events"].as<JsonArray>()) {
+    JsonArray bouts = ev["competitions"];
+    while (!bouts.isNull() && bouts.size() > 3 &&
+           strcmp(bouts[0]["status"]["type"]["name"] | "", "STATUS_FINAL") == 0)
+      bouts.remove(0);
+    cut(bouts, 3);
+  }
+  std::string out;
+  serializeJson(doc, out);
+  return out;
+}
+
 static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
   fs::create_directories(out);
   std::set<std::string> seen;
@@ -84,6 +104,17 @@ static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
       if (feed && e.path().extension() == ".json")
         keep((dir == fixtures ? "" : "f1_") + e.path().stem().string(), slurp(e.path()));
     }
+  // The UFC cards recorded on fight night and before UFC 335, and the bouts'
+  // details documents as ESPN sent them
+  for (const auto &e : fs::directory_iterator(fixtures / "ufc")) {
+    if (e.path().extension() != ".json")
+      continue;
+    const std::string seed = ufc_seed(slurp(e.path()));
+    if (seed.empty() || !seen.insert(seed).second)
+      continue;
+    std::ofstream(out / ("ufc_" + e.path().stem().string() + ".json"), std::ios::binary) << seed;
+    n++;
+  }
   // The recorded race, one document a line: every kind's first, then one
   // every few hundred lines, so the seeds hold the order and the statistics
   // from the start, the middle and the end.
