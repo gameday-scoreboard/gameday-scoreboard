@@ -2207,25 +2207,34 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(row).toHaveCount(0);
   await expect(page.locator("#wxBox")).toBeHidden();
   await expect.poll(async () => (await deviceState(request)).wxon).toBe(false);
+});
 
-  // A read that failed, waiting to try again, and one held for a live game.
-  await reset(request, { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 240 } });
-  await page.goto("/");
-  await tab(page, "display");
-  await row.locator(".xbtn").click();
-  await expect(page.locator("#wxRead")).toHaveText("Couldn't reach Open-Meteo, tries again in 4 minutes.");
-  await reset(request, { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: -1, held: true } });
-  await page.goto("/");
-  await expect(page.locator("#wxRead")).toHaveText("Not read yet: waiting for the game to end.");
+// One page load per test from here: on a busy machine a load can take
+// several seconds, and a test that loads the page again and again runs out
+// of its 30 s.
+for (const [what, wx, words] of [
+  ["a read that failed waits to try again", { read: 0, wait_s: 240 }, "Couldn't reach Open-Meteo, tries again in 4 minutes."],
+  ["a read held for a live game waits for it to end", { read: -1, held: true }, "Not read yet: waiting for the game to end."],
+]) {
+  test("between games: weather says " + what, async ({ page, request }) => {
+    await reset(request, { town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200 }, wx) });
+    await page.goto("/");
+    await tab(page, "display");
+    await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+    await expect(page.locator("#wxRead")).toHaveText(words);
+  });
+}
 
-  // Firmware from before the weather card leaves the block out.
+test("between games: firmware from before the weather card leaves the block out", async ({ page, request }) => {
   await reset(request, { town: null, wxon: null });
   await page.goto("/");
   await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#cdCard")).toBeVisible();
   await expect(page.locator("#wxBox")).toBeHidden();
-  // and firmware from before the degrees setting leaves its row out.
+});
+
+test("between games: firmware from before the degrees setting leaves its row out", async ({ page, request }) => {
   await reset(request, { town: "75019", wxon: true, wxunit: null });
   await page.goto("/");
   await tab(page, "display");
@@ -4653,25 +4662,28 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await page.locator("#flGo").click();
   await expect(page.locator("#flCard")).toBeVisible();
   await expect(status).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
+});
 
-  const cases = [
-    [{ flrx: "192.168.1.50", fl: flDoc({ n: 1, heard: 1, read_s: 5 }) }, "1 plane nearby, from your receiver, read 5 s ago"],
-    [{ fl: flDoc({ n: 0, read_s: 90 }) }, "No planes nearby, from adsb.lol, read 2 min ago"],
-    [{ fl: flDoc({ err: "limit", wait_s: 3 * 3600 }) }, "Paused: adsb.lol's daily limit, back in 3 h"],
-    [{ fl: flDoc({ err: "net" }) }, "Can't reach flight data"],
-    [{ fl: flDoc({ err: "http", wait_s: 240 }) }, "Can't reach flight data, tries again in 4 min"],
-    [{ flrx: "192.168.1.50", fl: flDoc({ err: "net" }) }, "Can't reach your receiver"],
-    // The panel's cached document keeps an old read_s; the live ages win.
-    [{ fl: flDoc({ n: 8, read_s: 0 }), ages: { wx_read_s: -1, fl_read_s: 45, fl_wait_s: 0 } }, "8 planes nearby, from adsb.lol, read 45 s ago"],
-  ];
-  for (const [o, want] of cases) {
+// One page load per case, so a slow load on a busy machine can't use up
+// another case's time.
+for (const [o, want] of [
+  [{ flrx: "192.168.1.50", fl: flDoc({ n: 1, heard: 1, read_s: 5 }) }, "1 plane nearby, from your receiver, read 5 s ago"],
+  [{ fl: flDoc({ n: 0, read_s: 90 }) }, "No planes nearby, from adsb.lol, read 2 min ago"],
+  [{ fl: flDoc({ err: "limit", wait_s: 3 * 3600 }) }, "Paused: adsb.lol's daily limit, back in 3 h"],
+  [{ fl: flDoc({ err: "net" }) }, "Can't reach flight data"],
+  [{ fl: flDoc({ err: "http", wait_s: 240 }) }, "Can't reach flight data, tries again in 4 min"],
+  [{ flrx: "192.168.1.50", fl: flDoc({ err: "net" }) }, "Can't reach your receiver"],
+  // The panel's cached document keeps an old read_s; the live ages win.
+  [{ fl: flDoc({ n: 8, read_s: 0 }), ages: { wx_read_s: -1, fl_read_s: 45, fl_wait_s: 0 } }, "8 planes nearby, from adsb.lol, read 45 s ago"],
+]) {
+  test(`flights: the status line says "${want}"`, async ({ page, request }) => {
     await reset(request, Object.assign({}, flTown, o));
     await request.post("/select/Select%20Page/set?option=Flights");
-    await page.reload();
+    await page.goto("/");
     await tab(page, "customize");
-    await expect(status).toHaveText(want);
-  }
-});
+    await expect(page.locator("#flStatus")).toHaveText(want);
+  });
+}
 
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
@@ -4811,24 +4823,27 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await page.locator("#f1Go").click();
   await expect(page.locator("#f1Card")).toBeVisible();
   await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
-  const cases = [
-    [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
-    // ("Loading the race weekend" never lasts: the mock reads the race at once.)
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
-    // A finished race is read every 5 minutes: its result, not "waiting"
-    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "RACE", lap: 57, read_s: 150, over: true }), "QATAR GRAND PRIX, race over after lap 57, result read 150 s ago"],
-    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "QUALIFYING", read_s: 290, over: true }), "QATAR GRAND PRIX, qualifying over, result read 290 s ago"],
-  ];
-  for (const [f1, words] of cases) {
+});
+
+// One page load per case, as with the flights status line above.
+for (const [f1, words] of [
+  [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
+  // ("Loading the race weekend" never lasts: the mock reads the race at once.)
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
+  // A finished race is read every 5 minutes: its result, not "waiting"
+  [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "RACE", lap: 57, read_s: 150, over: true }), "QATAR GRAND PRIX, race over after lap 57, result read 150 s ago"],
+  [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "QUALIFYING", read_s: 290, over: true }), "QATAR GRAND PRIX, qualifying over, result read 290 s ago"],
+]) {
+  test(`f1: the status line says "${words}"`, async ({ page, request }) => {
     await reset(request, { f1 });
     await request.post("/select/Select%20Page/set?option=F1");
-    await page.reload();
+    await page.goto("/");
     await tab(page, "customize");
-    await expect(status).toHaveText(words);
-  }
-});
+    await expect(page.locator("#f1Status")).toHaveText(words);
+  });
+}
 
 // ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------
 const HUB = "https://ideas.gameday-scoreboard.com/v1/";
