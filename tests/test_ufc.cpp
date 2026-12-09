@@ -658,6 +658,18 @@ static void test_between() {
   CHECK(narrow.count(kUfcRed, 0, 19, 63, 26) > 20);
   CHECK(narrow.count(kUfcBlue, 0, 28, 63, 35) > 20);
   CHECK(narrow.count(kUfcGrey, 0, 56, 63, 63) > 20);
+  // A title fight says so in gold: "UP NEXT: TITLE FIGHT", and its own line at 64x64
+  CHECK_STR(espn::detail::ufc_next_place(in), "MAIN EVENT");
+  CHECK_EQ(narrow.count(kUfcGold, 0, 9, 63, 16), 0);
+  UfcBoutInfo title;
+  title.bout = m.bout[13].id;
+  title.title = true;
+  title.match = 1;
+  in.info = &title;
+  CHECK_STR(espn::detail::ufc_next_place(in), "TITLE FIGHT");
+  draw_both("next-title", in, wide, narrow);
+  CHECK(narrow.count(kUfcGold, 0, 9, 63, 16) > 30);
+  in.info = nullptr;
   in.card = &p;
   in.bout = 1;
   draw_both("next-prefight", in, wide, narrow);
