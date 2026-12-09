@@ -166,7 +166,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_add_flag(w.box, LV_OBJ_FLAG_HIDDEN);
     return;
   }
-  const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+  const int32_t W = card_w();
   const bool wide = W >= 128;
   const bool bright = view == WalkView::BRIGHT;
   // The heading and its rule: the answers to a choice. The sample and You're
