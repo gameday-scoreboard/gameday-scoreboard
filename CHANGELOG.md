@@ -48,7 +48,7 @@ The NWSL joins the panel, F1 reads every car's gap every 10 seconds and its smal
 
 ### 🐛 Fixes
 
-- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
+- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 
 ## v2026.12.0
 

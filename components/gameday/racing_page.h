@@ -8,7 +8,7 @@
 //
 // The scenes: the track map (each car a team-colour dot around the circuit,
 // placed from its gap and the leader's lap time, gliding between reads with
-// a short trail; the leader and the followed driver outlined in white), the
+// a short trail; the leader outlined in gold, the followed driver in white), the
 // gap ribbon (every car on one line, spaced by its gap),
 // the battle cam (the closest pair in the top 10), your driver, and the
 // moments (lights out, an overtake, the chequered flag and podium). Between
@@ -82,7 +82,7 @@ inline uint32_t f1_on_black(uint32_t rgb) {
 
 constexpr uint32_t kF1White = 0xFFFFFF, kF1Grey = 0x8C8C8C, kF1Dim = 0x3C3C3C, kF1TrackRgb = 0x464646;
 constexpr uint32_t kF1Green = 0x00D23C, kF1Red = 0xEB1919, kF1Orange = 0xFF7800, kF1Yellow = 0xFFC800,
-                   kF1Purple = 0x9628E6;
+                   kF1Purple = 0x9628E6, kF1Gold = 0xFFB000;
 
 inline void f1_px(F1Frame &f, int x, int y, uint32_t rgb) {
   if (f.px != nullptr && x >= 0 && y >= 0 && x < f.w && y < f.h)
@@ -502,13 +502,14 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     }
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, c.rgb);
   }
-  // The named cars: the same white outline the gap ribbon gives the
-  // followed driver, so a teammate in the same colour beside it reads apart
+  // The named cars, outlined so a teammate in the same colour beside one
+  // reads apart: the followed driver in the gap ribbon's white, the leader
+  // in gold, so the two outlines don't need the text to tell them apart
   for (int k = 0; k < 2; k++) {
     if (named_i[k] < 0)
       continue;
     const int x = named_x[k], y = named_y[k];
-    f1_box(f, x - 2, y - 2, x + 2, y + 2, kF1White);
+    f1_box(f, x - 2, y - 2, x + 2, y + 2, k == 1 ? kF1Gold : kF1White);
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, r.car[named_i[k]].rgb);
   }
   f1_lap_text(t, sizeof(t), r, in.session);
