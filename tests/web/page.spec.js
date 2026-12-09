@@ -4422,6 +4422,78 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
+// Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
+// it is on, the state the mock needs to show it, and a folded card to open.
+// A switch added to the page without a row here fails the first test below.
+const OLD_CARDS = { cards: null };  // firmware from before the Between games list
+const ALL_SPORTS = { favs: [] };  // no team yet: every sport's switch shows
+const SWITCHES = {
+  today: { tab: "teams" },
+  jump: { tab: "teams" },
+  banner: { tab: "teams" },
+  best: { tab: "teams" },
+  favtake: { tab: "teams" },
+  night: { tab: "display" },
+  nightscreen: { tab: "display", state: { night: true } },
+  wake: { tab: "display" },
+  holidayfx: { tab: "display", state: { after: "effects" } },
+  down: { tab: "display" },
+  count: { tab: "display", state: ALL_SPORTS },
+  match: { tab: "display", state: ALL_SPORTS },
+  play: { tab: "display" },
+  odds: { tab: "display" },
+  leaders: { tab: "display" },
+  field: { tab: "display" },
+  winbar: { tab: "display" },
+  opp: { tab: "display" },
+  bigplays: { tab: "display" },
+  countdown: { tab: "display", state: OLD_CARDS },
+  gameleaders: { tab: "display", state: OLD_CARDS },
+  top25: { tab: "display", state: OLD_CARDS },
+  news: { tab: "display", state: OLD_CARDS },
+  wxon: { tab: "display", state: OLD_CARDS },
+  f1moments: { tab: "customize" },
+  golfmoments: { tab: "customize" },
+  autoupd: { tab: "device" },
+  beta: { tab: "device" },
+  bootaddr: { tab: "device", unfold: "#setupCard" },
+};
+
+test("every on/off switch on the page has a row in the switch table", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  const keys = await page.locator(".sw[data-set]").evaluateAll((ns) => ns.map((n) => n.dataset.set));
+  expect(keys.length).toBeGreaterThan(0);
+  expect([...new Set(keys)].sort(), "a .sw[data-set] switch without a SWITCHES row, or a row for one that's gone")
+    .toEqual(Object.keys(SWITCHES).sort());
+});
+
+for (const [key, row] of Object.entries(SWITCHES)) {
+  test(`switch ${key}: a tap posts the other value, a second tap posts it back`, async ({ page, request }) => {
+    await reset(request, row.state);
+    await page.goto("/");
+    await tab(page, row.tab);
+    if (row.unfold) await unfold(page, row.unfold);
+    const sw = page.locator(`.sw[data-set="${key}"]`);
+    await expect(sw).toBeVisible();
+    const was = (await deviceState(request))[key];
+    expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
+    const [first, second] = was ? ["0", "1"] : ["1", "0"];
+    await expect(sw).toHaveAttribute("aria-checked", String(was));
+    await sw.click();
+    await expectSet(request, { [key]: first });
+    await expect.poll(async () => (await deviceState(request))[key]).toBe(!was);
+    await expect(sw).toHaveAttribute("aria-checked", String(!was));
+    await sw.click();
+    await expectSet(request, { [key]: second });
+    await expect.poll(async () => (await deviceState(request))[key]).toBe(was);
+    await expect(sw).toHaveAttribute("aria-checked", String(was));
+    // Each tap posted its own key alone, once.
+    expect((await sets(request)).filter((q) => key in q)).toEqual([{ [key]: first }, { [key]: second }]);
+  });
+}
+
 // ---- the Flights page (components/gameday/flights.h) ----------------------
 // The weather town the Flights page centers on, as the weather tests set it.
 const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } };
@@ -4636,15 +4708,29 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "false");
   await expect(sw("Your golfer")).toHaveAttribute("aria-checked", "true");
-  // Leaderboard on: posted first, as the panel orders them
-  await sw("Leaderboard").click();
-  await expectSet(request, { golfscenes: "board,golfer" });
-  await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "true");
-  await sw("Your golfer").click();
-  await expectSet(request, { golfscenes: "board" });
-  await sw("Leaderboard").click();
+  await expect(sw("Course map")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Hole cam")).toHaveAttribute("aria-checked", "false");
+  // Each tap posts every scene that is on, in the panel's order
+  // (golf_settings.h golf_scenes_text: board, golfer, course, holecam),
+  // whatever order they were tapped in.
+  const steps = [
+    ["Hole cam", "true", "golfer,holecam"],
+    ["Leaderboard", "true", "board,golfer,holecam"],
+    ["Course map", "true", "board,golfer,course,holecam"],
+    ["Your golfer", "false", "board,course,holecam"],
+    ["Leaderboard", "false", "course,holecam"],
+    ["Hole cam", "false", "course"],
+  ];
+  for (const [name, checked, want] of steps) {
+    await sw(name).click();
+    await expectSet(request, { golfscenes: want });
+    await expect.poll(async () => (await deviceState(request)).golfscenes).toBe(want);
+    await expect(sw(name)).toHaveAttribute("aria-checked", checked);
+  }
+  await sw("Course map").click();
   await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
-  expect((await deviceState(request)).golfscenes).toBe("board");
+  expect((await deviceState(request)).golfscenes).toBe("course");
+  await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
 });
 
 test("golf page: picked under Showing, its settings are a tap away", async ({ page, request }) => {
