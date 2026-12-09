@@ -44,6 +44,10 @@ using ::espn::PsramAllocator;
 class LogoCache {
  public:
   void set_http(http_request::HttpRequestComponent *http) { this->http_ = http; }
+  // The size logos are kept at, 32 px a side unless set before setup().
+  // ESPN sends 64 px, so 64 keeps every pixel and 32 halves them.
+  void set_px(int px) { this->px_ = px; }
+  int px() const { return this->px_; }
   void setup();
   // Any task. Starts downloading a logo the board is about to ask for.
   void prefetch(const std::string &url);
@@ -103,6 +107,7 @@ class LogoCache {
   void retry_(uint32_t now);
 
   http_request::HttpRequestComponent *http_{nullptr};
+  int px_{32};
   // Guards entries_ and every Entry's state and body.
   SemaphoreHandle_t lock_{nullptr};
   std::vector<std::unique_ptr<Entry>> entries_;

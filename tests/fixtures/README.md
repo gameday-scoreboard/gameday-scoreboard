@@ -276,6 +276,18 @@ later-today cards:
 | --- | --- |
 | `day_nba_20261015.json` | `.../basketball/nba/scoreboard?dates=20261015`, two games to come: TOR @ NY (no TV listed) and OKC @ HOU (NBA TV) |
 
+A past day for each league the live games scan and the team-day read had
+no day for, recorded 2026-12-08 with `?dates=` (`test_league_days`). Every
+game in them is a final:
+
+| File | Source |
+| --- | --- |
+| `day_wnba_20260830.json` | `.../basketball/wnba/scoreboard?dates=20260830`, four finals: 401857186 MIN @ ATL 81-89 first, 401857189 CON @ DAL 71-97 last |
+| `day_mls_20261028.json` | `.../soccer/usa.1/scoreboard?dates=20261028`, fourteen finals at "FT", four of them draws (PHI @ NSH 0-0), by kickoff, with games at the same time not in event id order (761917 COL @ SJ before 761916 HOU @ SEA) |
+| `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
+| `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
+| `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
+
 Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
 `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
 Each whole document is about 275 KB, so these keep events[0]'s id, name,
@@ -363,3 +375,14 @@ recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
 seconds after an update, before the log object carried `level`. The device
 page tests (tests/web/report.spec.js) read it through mock_device.py and
 check the form shows it and sends it as it is.
+
+`networks/` holds the starting inputs for `fuzz_networks.cpp`, the saved
+Wi-Fi list's fuzz target, written by hand on 2026-12-08. The first byte
+picks the start: even starts from an empty list, odd reads the next 496
+bytes as the list in flash. Steps follow, each an op byte, a name and a
+password (`fuzz_networks.cpp`, `step()`, has the encoding). `steps.in` fills
+the list past five with joins and adds, switches, boots with a new password
+in ESPHome's slot, forgets the network it is on and reboots through a
+damaged byte. `flash.in` starts from a two-network list in flash. An input
+the fuzzer stops on goes here too, as a regression case, named after what
+it found.

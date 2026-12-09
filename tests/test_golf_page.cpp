@@ -1525,6 +1525,58 @@ static void test_films() {
   }
 }
 
+// 64 wide: the eagle film says whose eagle on its top line, and a playoff
+// golfer's 12 letter name is drawn whole (60 px of the 64).
+static void test_film_names_64() {
+  GolfPageIn in;
+  GolfPageState ps;
+  GolfFilmCue &q = ps.film;
+  q.film = ::golf::Film::kEagle;
+  snprintf(q.name, sizeof(q.name), "Koepka");
+  q.par = 5;
+  q.strokes = 3;
+  q.total = -12;
+  for (float t : {0.2f, 3.0f}) {
+    Pic p(64, 64);
+    GolfCanvas c = p.canvas();
+    ::espn::detail::golf_film(c, in, ps, t);
+    CHECK(p.count_in(kGolfWhite, 0, 0, 40, 7) > 20);  // KOEPKA, in white with nobody followed
+  }
+  {
+    Pic p(64, 64);
+    GolfCanvas c = p.canvas();
+    ::espn::detail::golf_film(c, in, ps, 3.0f);
+    save(p, "film-eagle-64-name");
+    Pic wp(128, 64);
+    GolfCanvas wc = wp.canvas();
+    ::espn::detail::golf_film(wc, in, ps, 0.2f);
+    CHECK_EQ(wp.count_in(kGolfWhite, 0, 0, 60, 7), 0);  // 128 wide: by the score, from the tick
+  }
+
+  q = GolfFilmCue{};
+  q.film = ::golf::Film::kPlayoff;
+  q.ntop = 2;
+  q.top_id[0] = 1;
+  q.top_id[1] = 2;
+  snprintf(q.top[0], sizeof(q.top[0]), "Thorbjornsen");
+  snprintf(q.top[1], sizeof(q.top[1]), "Greyserman");
+  float on = -1;
+  for (float t = 0; t < 7.5f && on < 0; t += 0.05f)
+    if (::golf::playoff_on_tee(2, 64, t) == 0)
+      on = t;
+  CHECK(on >= 0);
+  Pic p(64, 64);
+  GolfCanvas c = p.canvas();
+  ::espn::detail::golf_film(c, in, ps, on);
+  save(p, "film-playoff-64-long-name");
+  const ::golf::FilmText spot = ::golf::playoff_name_spot(0, 2, 64, 64);
+  const uint32_t shirt = kGolferColours[1];
+  // Centred on 32, THORBJORNSEN runs from x 2: its T is in the first four
+  // columns. Cut to 11 letters it would start at x 5.
+  CHECK(p.count_in(shirt, 0, spot.y, 3, spot.y + 7) > 0);
+  CHECK(p.count_in(shirt, 60, spot.y, 63, spot.y + 7) > 0);
+}
+
 // An eagle by a golfer whose total isn't known: after a weather delay they
 // are still finishing round 1 while the read is in round 2. The film draws
 // no score, as the birdie film does, rather than INT16_MIN's "-32766".
@@ -1966,6 +2018,7 @@ int main(int argc, char **argv) {
   test_holecam();
   test_films();
   test_eagle_no_total();
+  test_film_names_64();
   test_missed_cut_place();
   test_cut_line();
   printf("golf page: %d checks, %d failures\n", checks, failures);

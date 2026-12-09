@@ -17,7 +17,6 @@ static const char *const USER_AGENT = "curl/8.0";
 static const size_t MAX_LOGOS = 48;
 // ESPN's PNGs are a few KB; anything far bigger is not a logo.
 static const size_t MAX_BODY = 128 * 1024;
-static const int LOGO_SIZE = 32;
 
 class Locked {
  public:
@@ -267,7 +266,7 @@ bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, 
 // READY, so nothing draws it and nothing drops it.
 bool LogoCache::decode_(std::optional<Logo> &image, const Bytes &body) {
   image.emplace(runtime_image::PNG, image::IMAGE_TYPE_RGB565, image::TRANSPARENCY_ALPHA_CHANNEL, nullptr, false,
-                LOGO_SIZE, LOGO_SIZE);
+                this->px_, this->px_);
   bool ok = image->begin_decode(body.size());
   size_t offset = 0;
   while (ok && offset < body.size()) {
