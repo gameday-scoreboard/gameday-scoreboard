@@ -666,7 +666,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: make -C tests
+      # The test programs build side by side, one per core; the tests run one
+      # at a time once every program is built (the recipe of `all`).
+      # --output-sync keeps each command's output in one piece.
+      - run: make -j"$(nproc)" --output-sync=line -C tests
       - name: Replay tool builds
         run: make -C tests replay
       - name: Memory each ESPN read takes
@@ -715,7 +718,7 @@ jobs:
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
       - name: Fuzz the parsers (30 s a target)
-        run: make -C tests fuzz
+        run: make -j"$(nproc)" --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
       - name: Keep the input a failed fuzz run left
