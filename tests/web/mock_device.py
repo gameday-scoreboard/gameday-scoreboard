@@ -30,6 +30,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
+                         report recorded from a Waveshare panel,
+                         tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
 
@@ -48,7 +51,10 @@ the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
-does, the switch first. "settings" is firmware without the backup: /gameday/settings
+does, the switch first. "report" in the reset body replaces top-level keys of
+the recorded problem report; fail "report" is firmware without it (404),
+"report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
+"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -450,6 +456,8 @@ def entity_post(path, q):
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 LOG = []
+REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
+REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
@@ -2064,6 +2072,21 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
 
+    def _stall(self, body):
+        """Wi-Fi dropping mid-answer: the headers and half the body, then nothing until the page gives up."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2113,6 +2136,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/report":
+            if "report" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "report_full" in FAIL:
+                return self._json(500, {"error": "no room for the report"})
+            if "report_stall" in FAIL:
+                return self._stall(json.dumps(REPORT).encode())
+            return self._json(200, REPORT)
         if u.path == "/events":
             return self._events()
         if u.path == "/_log":
@@ -2163,6 +2194,9 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            REPORT.clear()
+            REPORT.update(copy.deepcopy(REPORT_INITIAL))
+            REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
