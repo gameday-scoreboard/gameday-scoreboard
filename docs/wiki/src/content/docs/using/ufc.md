@@ -38,12 +38,19 @@ On a two-panel (128x64) board:
 
 On one 64x64 panel the same bout is stacked: the weight class on top (**TITLE FIGHT** in gold for a title fight), a line per fighter with name and record, the round and its dots, and the clock at the bottom. A long name is cut to fit.
 
+## Knockdowns and submission attempts
+
+When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock, then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
+
+One that happened before you turned the page on, or while the panel couldn't reach ESPN for more than about a minute, isn't shown late. A knockdown that ends the fight can go straight to the result.
+
 ## What it can't show
 
 The panel reads ESPN's fight data every 20 seconds while a bout is on and counts the clock down in between, so it runs a little behind the broadcast. A few things to know:
 
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. The result doesn't say how it ended (decision, knockout or submission).
+- ESPN doesn't say which fighter was knocked down, or who went for the submission, so the board doesn't either.
 - There are no fighter pictures yet.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 

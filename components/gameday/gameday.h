@@ -50,6 +50,7 @@
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
+#include "ufc_moment.h"
 #include "ufc_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
@@ -1585,6 +1586,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
+    ::espn::UfcMoment moment;  // the last knockdown or submission attempt, and the plays seen
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };

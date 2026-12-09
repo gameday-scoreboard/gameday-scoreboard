@@ -50,6 +50,7 @@ constexpr size_t kUfcRecordMax = 12;     // "20-13-1"
 constexpr size_t kUfcWeightMax = 24;     // "LIGHT HEAVYWEIGHT", "W STRAWWEIGHT"
 constexpr size_t kUfcEventMax = 40;      // "UFC 335: OLIVEIRA VS. LOPES"
 constexpr size_t kUfcSegmentMax = 16;    // "EARLY PRELIMS"
+constexpr uint8_t kUfcPlays = 4;         // knockdowns and submission attempts kept of a bout's last ten plays
 // Scoreboard reads: while a bout is on or its fighters walk out; between
 // bouts on fight night; in the hour before the first bout; once the card is
 // over (ESPN lists it for about a day, then the next card); otherwise.
@@ -64,6 +65,9 @@ constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
 // The round clock stops counting this long after the read it came from, so a
 // read that fails doesn't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
+
+// ESPN's play types, as a scoreboard's details[].type.id
+constexpr uint32_t kUfcSubAttempt = 16, kUfcKnockdown = 17;
 
 // ---- Where the reads go ----------------------------------------------------
 
@@ -104,6 +108,10 @@ struct UfcBout {
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
   char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
+  // The knockdowns and submission attempts among ESPN's last ten plays, newest
+  // first, as play ids (ufc_moment.h). A play names no fighter.
+  uint32_t play[kUfcPlays]{};
+  uint8_t knockdowns{0};  // bit i: play[i] is a knockdown
   UfcFighter red, blue;          // ESPN's order 1 and 2, the red and blue corners
 };
 
@@ -280,6 +288,8 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   st["period"] = true;
   st["type"]["name"] = true;
   st["type"]["state"] = true;
+  c["details"][0]["id"] = true;
+  c["details"][0]["type"]["id"] = true;
   JsonObject a = c["competitors"][0].to<JsonObject>();
   a["id"] = true;
   a["order"] = true;
@@ -333,6 +343,15 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
       }
       x.clock_s = (uint16_t) (secs > 0 && secs < 3600 ? secs + 0.5f : 0);
       detail::ufc_upper(x.weight, sizeof(x.weight), b["type"]["abbreviation"] | "");
+      uint8_t plays = 0;
+      for (JsonObjectConst p : b["details"].as<JsonArrayConst>()) {
+        const uint32_t type = detail::ufc_id(p["type"]["id"]), id = detail::ufc_id(p["id"]);
+        if (id == 0 || (type != kUfcKnockdown && type != kUfcSubAttempt) || plays == kUfcPlays)
+          continue;
+        if (type == kUfcKnockdown)
+          x.knockdowns |= (uint8_t) (1u << plays);
+        x.play[plays++] = id;
+      }
       // The corners by ESPN's order, which isn't always the list's
       uint8_t k = 0;
       for (JsonObjectConst f : b["competitors"].as<JsonArrayConst>()) {

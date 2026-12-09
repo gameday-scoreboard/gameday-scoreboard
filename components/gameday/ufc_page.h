@@ -164,6 +164,7 @@ struct UfcPageIn {
   const UfcBoutInfo *info{nullptr};     // its document, when read
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
   const char *when{nullptr};            // before the card: "SAT 7:00 PM", when its part starts
+  const char *cue{nullptr};             // in place of the weight class for a moment: "SUB ATTEMPT"
   // With no bout: a title and a line under it
   const char *msg_title{nullptr};
   const char *msg_sub{nullptr};
@@ -272,6 +273,18 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
   }
 }
 
+// The weight class centred on cx, gold for a title fight, or the cue in white
+inline void ufc_class_line(UfcCanvas &c, int cx, int y, const UfcPageIn &in, const UfcBout &b, size_t max, uint32_t rgb) {
+  if (in.cue != nullptr) {
+    ufc_text_c(c, cx, y, in.cue, kUfcWhite, UfcFont::F8);
+    return;
+  }
+  char text[48];
+  const bool title = in.info != nullptr && in.info->title;
+  ufc_weight_text(text, sizeof(text), b.weight, title, max);
+  ufc_text_c(c, cx, y, text, title ? kUfcGold : rgb, UfcFont::F8);
+}
+
 inline void ufc_board_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   char name[16], text[48], big[12];
   // The surnames, each centred over its half
@@ -292,16 +305,12 @@ inline void ufc_board_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
   ufc_text_c(c, 106, 24, name, kUfcSoft, UfcFont::F12);
   // Where it sits on the card, and the weight class
   ufc_text_c(c, 64, 47, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
-  const bool title = in.info != nullptr && in.info->title;
-  ufc_weight_text(text, sizeof(text), b.weight, title, 25);
-  ufc_text_c(c, 64, 56, text, title ? kUfcGold : kUfcDim, UfcFont::F8);
+  ufc_class_line(c, 64, 56, in, b, 25, kUfcDim);
 }
 
 inline void ufc_board_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   char name[16], text[48], big[12];
-  const bool title = in.info != nullptr && in.info->title;
-  ufc_weight_text(text, sizeof(text), b.weight, title, 12);
-  ufc_text_c(c, 32, 0, text, title ? kUfcGold : kUfcGrey, UfcFont::F8);
+  ufc_class_line(c, 32, 0, in, b, 12, kUfcGrey);
   // A row per fighter: the name in the corner's colour, the record at the right
   const UfcFighter *corner[2] = {&b.red, &b.blue};
   for (int i = 0; i < 2; i++) {
