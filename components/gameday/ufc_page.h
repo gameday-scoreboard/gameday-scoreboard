@@ -245,31 +245,51 @@ inline uint32_t ufc_corner_rgb(const UfcBout &b, const UfcFighter &f, uint32_t o
 
 inline const char *ufc_name_or_tba(const UfcFighter &f) { return f.name[0] != '\0' ? f.name : "TBA"; }
 
+// The title, and under it the line wrapped on words. Up to three lines sit
+// under the title where it always is; a fourth ("No fight data right now,
+// trying again" at 12 letters a line on one panel) lifts the title and the
+// lines together so the last line still ends inside the panel.
 inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
   const int w = c.w;
-  ufc_text_c(c, w / 2, 14, in.msg_title != nullptr ? in.msg_title : "UFC", kUfcGold, UfcFont::F16);
-  // The line under it, wrapped on words
+  constexpr int kMaxLines = 5;
+  const char *at[kMaxLines];
+  size_t len[kMaxLines];
+  int n = 0;
   const char *s = in.msg_sub != nullptr ? in.msg_sub : "";
   const size_t max = (size_t) (w / 5);
-  int y = 36;
-  while (*s != '\0' && y <= 56) {
+  while (n < kMaxLines) {
     while (*s == ' ')
       s++;
-    size_t len = strlen(s), cut = len;
-    if (len > max) {
+    if (*s == '\0')
+      break;
+    size_t rest = strlen(s), cut = rest;
+    if (rest > max) {
       cut = max;
       while (cut > 0 && s[cut] != ' ')
         cut--;
       if (cut == 0)
         cut = max;
     }
+    at[n] = s;
+    len[n++] = cut;
+    s += cut;
+  }
+  // The title's top: 14, or higher by what the last line would hang over
+  // the bottom row (each line 8 rows, 9 apart, the first 22 under the title)
+  int top = 14;
+  const int over = top + 22 + (n > 0 ? (n - 1) * 9 + 8 : 0) - c.h;
+  if (over > 0)
+    top = over > top ? 0 : top - over;
+  ufc_text_c(c, w / 2, top, in.msg_title != nullptr ? in.msg_title : "UFC", kUfcGold, UfcFont::F16);
+  for (int i = 0; i < n; i++) {
+    const int y = top + 22 + i * 9;
+    if (y + 8 > c.h)
+      break;
     char line[32];
-    const size_t k = cut < sizeof(line) ? cut : sizeof(line) - 1;
-    memcpy(line, s, k);
+    const size_t k = len[i] < sizeof(line) ? len[i] : sizeof(line) - 1;
+    memcpy(line, at[i], k);
     line[k] = '\0';
     ufc_text_c(c, w / 2, y, line, kUfcSoft, UfcFont::F8);
-    s += cut;
-    y += 9;
   }
 }
 
