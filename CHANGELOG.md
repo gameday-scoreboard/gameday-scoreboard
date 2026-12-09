@@ -45,8 +45,7 @@ F1 reads every car's gap every 10 seconds and its small gaps are easier to read,
 
 ### 🐛 Fixes
 
-- 🏎️ **F1**: a gap in small text, like **+4.588**, has a pixel between its characters, so the **+** no longer runs into the number
-- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again
+- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, a gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and when ESPN turns the panel's reads away it waits a few minutes before asking again
 
 ## v2026.12.0
 
