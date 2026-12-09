@@ -339,8 +339,8 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 # problem report's log ring, scrubbers and JSON escaper, fuzz_preview preview
 # uploads in pieces through the body it keeps and its checks, fuzz_networks
 # random add, forget and switch steps and flash reads through the saved
-# Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather and
-# flights documents through their readers and the pages they feed. All build
+# Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather, flights
+# and UFC documents through their readers and the pages they feed. All build
 # with the address
 # and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
@@ -428,7 +428,7 @@ build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ..
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*)
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/ufc/*)
 	rm -rf build/seeds
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@touch $@

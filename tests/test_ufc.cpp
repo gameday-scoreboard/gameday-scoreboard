@@ -699,9 +699,123 @@ static void test_between() {
   CHECK_EQ(wide.lit(90, 46, 92, 53), 0);
 }
 
+// The page's messages (GamedayComponent::ufc_draw) drawn whole at both
+// widths: each frame differs from the same message without its last word,
+// so the last line made it onto the panel. At 64 wide a line holds 12
+// letters, so the stopped-reads message wraps to four: "No fight", "data
+// right", "now, trying", "again" (worked out by hand).
+static void test_messages() {
+  const char *msgs[] = {"No fight data right now, trying again", "Loading the fight card",
+                        "The bouts aren't listed yet", "No fight card listed right now"};
+  for (const char *m : msgs) {
+    const std::string full = m;
+    const std::string cut = full.substr(0, full.rfind(' '));
+    for (int w : {64, 128}) {
+      UfcPageIn a, b;
+      a.msg_title = b.msg_title = "UFC";
+      a.msg_sub = full.c_str();
+      b.msg_sub = cut.c_str();
+      Frame fa(w, 64), fb(w, 64);
+      ufc_draw(fa.c, a);
+      ufc_draw(fb.c, b);
+      if (fa.px == fb.px)
+        printf("FAIL: \"%s\" at %d wide draws the same as without its last word\n", m, w);
+      CHECK(fa.px != fb.px);
+    }
+  }
+  // The four-line message at 64x64: the title lifts by the 7 rows the last
+  // line would hang over (14 + 22 + 3 * 9 + 8 = 71 rows), so the lines sit
+  // at 29, 38, 47 and 56 and "again" ends on the bottom row.
+  UfcPageIn stop;
+  stop.msg_title = "UFC";
+  stop.msg_sub = msgs[0];
+  Frame sn(64, 64), sw(128, 64);
+  draw_both("stopped", stop, sw, sn);
+  CHECK_EQ(sn.count(kUfcGold, 0, 0, 63, 6), 0);
+  CHECK(sn.count(kUfcGold, 0, 7, 63, 22) > 30);
+  CHECK(sn.count(kUfcSoft, 0, 56, 63, 63) > 10);  // "again"
+  CHECK_EQ(sn.count(kUfcSoft, 0, 0, 63, 28), 0);
+  // Two lines at 128 wide ("No fight data right now," and "trying again")
+  // and three at 64 keep the title where it was, at 14
+  CHECK_EQ(sw.count(kUfcGold, 0, 0, 127, 13), 0);
+  CHECK(sw.count(kUfcSoft, 0, 45, 127, 52) > 10);
+  CHECK_EQ(sw.count(kUfcSoft, 0, 54, 127, 63), 0);
+  UfcPageIn three;
+  three.msg_title = "UFC";
+  three.msg_sub = msgs[3];
+  Frame tn(64, 64), tw(128, 64);
+  draw_both("none-listed", three, tw, tn);
+  CHECK_EQ(tn.count(kUfcGold, 0, 0, 63, 13), 0);
+  CHECK(tn.count(kUfcSoft, 0, 54, 63, 61) > 10);  // "right now"
+  // A message too long for any panel stops at the bottom row
+  UfcPageIn huge;
+  huge.msg_sub = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen";
+  Frame hn(64, 64);
+  ufc_draw(hn.c, huge);
+  CHECK(hn.count(kUfcGold) > 30);
+  CHECK(hn.count(kUfcSoft) > 30);
+}
+
+// The bout details read's wait after a refusal (UfcInfoWait). Expected waits
+// worked out by hand from poll_timing.h: a refusal's first wait is the upper
+// half of 5 minutes (rnd 0 gives 150 s), the second the upper half of 10
+// (300 s), and a longer Retry-After stands.
+static void test_info_wait() {
+  const uint32_t t = 1000000;
+  // Before the fix the details were asked for again on the next scoreboard
+  // read, 20 s on while a bout is live (kUfcLiveMs) and 30 s between bouts
+  UfcInfoWait w;
+  CHECK(!w.waiting(t));
+  CHECK(w.result(t, false, 429, 0, 0));
+  CHECK(w.waiting(t + kUfcLiveMs));
+  CHECK(w.waiting(t + kUfcCardMs));
+  CHECK(w.waiting(t + 149999));
+  CHECK(!w.waiting(t + 150000));
+  CHECK_EQ(w.backoff_ms, 150000u);
+  CHECK_EQ((int) w.b.streak, 1);
+  // Refused again once the wait is over: twice as long
+  CHECK(w.result(t + 150000, false, 403, 0, 0));
+  CHECK(w.waiting(t + 150000 + 299999));
+  CHECK(!w.waiting(t + 150000 + 300000));
+  CHECK_EQ((int) w.b.streak, 2);
+  // A details read that worked ends the wait and the run
+  CHECK(!w.result(t + 500000, true, 0, 0, 0));
+  CHECK(!w.waiting(t + 500001));
+  CHECK_EQ((int) w.b.streak, 0);
+  CHECK(!w.b.throttled);
+  // No answer, a server error or a document that didn't parse: no wait, the
+  // next scoreboard read asks again
+  UfcInfoWait n;
+  CHECK(!n.result(t, false, 0, 0, 0));
+  CHECK(!n.result(t, false, 500, 0, 0));
+  CHECK(!n.result(t, false, 404, 0, 0));
+  CHECK(!n.waiting(t + 1));
+  CHECK_EQ(n.ms, 0u);
+  // Retry-After of 15 minutes, longer than the backoff: it stands
+  UfcInfoWait r;
+  CHECK(r.result(t, false, 429, 900000, 0));
+  CHECK_EQ(r.backoff_ms, 900000u);
+  CHECK(r.waiting(t + 899999));
+  // The top of the random spread: the whole 5 minutes
+  UfcInfoWait top;
+  top.result(t, false, 429, 0, 150000);
+  CHECK_EQ(top.backoff_ms, 300000u);
+  // Across millis() wrapping, and a refusal at millis() 0 still counts
+  UfcInfoWait wrap;
+  wrap.result(0xFFFFF000u, false, 429, 0, 0);
+  CHECK(wrap.waiting(0x00001000u));
+  CHECK(!wrap.waiting(0xFFFFF000u + 150000u));
+  UfcInfoWait zero;
+  zero.result(0, false, 429, 0, 0);
+  CHECK_EQ(zero.ms, 1u);
+  CHECK(zero.waiting(100));
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
+  test_messages();
+  test_info_wait();
   test_words();
   test_cards();
   test_failures();
