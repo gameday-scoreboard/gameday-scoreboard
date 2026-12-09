@@ -31,8 +31,10 @@ constexpr int kWxRainHours = 12;
 // From this hour on (local, 24-hour) the bottom row has tomorrow's high and
 // low instead of the sunrise, until midnight.
 constexpr int kWxLateHour = 21;
-// The next hours: this many columns, this many hours apart.
-constexpr size_t kWxCols = 3;
+// The next hours: this many columns, this many hours apart. A 64x64 and a
+// 128x64 panel draw the first kWxColsCard; a bigger screen draws them all.
+constexpr size_t kWxCols = 6;
+constexpr size_t kWxColsCard = 3;
 constexpr int kWxColStep = 2;
 // The bottom row in Spleen 5x8: 25 characters on two panels, 13 on one.
 constexpr size_t kWxRowWide = 25;

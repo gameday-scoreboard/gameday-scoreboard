@@ -84,9 +84,10 @@ script:
               lv_label_set_text(l, t);
           };
           // Nor an icon that stays the same: 0 to 7, 255 for none drawn yet
-          static uint8_t drawn[1 + ::espn::kWxCols] = {255, 255, 255, 255};
-          lv_obj_t *icon_obj[1 + ::espn::kWxCols] = {id(gd_wxp_icon), id(gd_wxp_c1_icon), id(gd_wxp_c2_icon),
-                                                      id(gd_wxp_c3_icon)};
+          static uint8_t drawn[1 + ::espn::kWxCols] = {255, 255, 255, 255, 255, 255, 255};
+          lv_obj_t *icon_obj[1 + ::espn::kWxCols] = {id(gd_wxp_icon),    id(gd_wxp_c1_icon), id(gd_wxp_c2_icon),
+                                                      id(gd_wxp_c3_icon), id(gd_wxp_c4_icon), id(gd_wxp_c5_icon),
+                                                      id(gd_wxp_c6_icon)};
           auto icon = [&](size_t i, uint8_t which) {
             which %= 8;
             if (drawn[i] != which) {
@@ -94,9 +95,22 @@ script:
               lv_image_set_src(icon_obj[i], icons[which]);
             }
           };
-          lv_obj_t *col_time[::espn::kWxCols] = {id(gd_wxp_c1_time), id(gd_wxp_c2_time), id(gd_wxp_c3_time)};
-          lv_obj_t *col_temp[::espn::kWxCols] = {id(gd_wxp_c1_temp), id(gd_wxp_c2_temp), id(gd_wxp_c3_temp)};
-          lv_obj_t *col_pop[::espn::kWxCols] = {id(gd_wxp_c1_pop), id(gd_wxp_c2_pop), id(gd_wxp_c3_pop)};
+          lv_obj_t *col_time[::espn::kWxCols] = {id(gd_wxp_c1_time), id(gd_wxp_c2_time), id(gd_wxp_c3_time),
+                                                  id(gd_wxp_c4_time), id(gd_wxp_c5_time), id(gd_wxp_c6_time)};
+          lv_obj_t *col_temp[::espn::kWxCols] = {id(gd_wxp_c1_temp), id(gd_wxp_c2_temp), id(gd_wxp_c3_temp),
+                                                  id(gd_wxp_c4_temp), id(gd_wxp_c5_temp), id(gd_wxp_c6_temp)};
+          lv_obj_t *col_pop[::espn::kWxCols] = {id(gd_wxp_c1_pop), id(gd_wxp_c2_pop), id(gd_wxp_c3_pop),
+                                                 id(gd_wxp_c4_pop), id(gd_wxp_c5_pop), id(gd_wxp_c6_pop)};
+          // A screen bigger than one card (panel_shape.h) fills itself: the
+          // 256x64 strip has the weather now and six columns, 12 hours, in a
+          // row; the 128x128 square has the weather now in bigger text over
+          // the six columns. Both draw now and next together.
+          lv_display_t *disp = lv_display_get_default();
+          const int32_t SW = lv_display_get_horizontal_resolution(disp);
+          const int32_t SH = lv_display_get_vertical_resolution(disp);
+          const bool square = SH >= 128, strip = !square && SW >= 256;
+          const bool big = square || strip;
+          const size_t cols = big ? ::espn::kWxCols : ::espn::kWxColsCard;
 
           // The layout for the panel's width, once and again when it changes.
           // The widgets below leave their place, width and font to this.
@@ -105,12 +119,47 @@ script:
             laid = W;
             const int32_t x0 = (W - (wide ? 128 : 64)) / 2;  // a longer chain centers the page
             lv_obj_set_size(id(gd_wxp_msg), W, 54);
+            lv_obj_set_pos(id(gd_wxp_msg), (SW - W) / 2, (SH - 64) / 2);
             lv_obj_set_pos(id(gd_wxp_now), x0, 0);
             lv_obj_set_pos(id(gd_wxp_next), x0 + (wide ? 64 : 0), 0);
             lv_obj_set_pos(id(gd_wxp_rule), x0 + 63, 3);
-            lv_obj_set_hidden(id(gd_wxp_rule), !wide);
-            lv_obj_set_pos(id(gd_wxp_bottom), 0, 55);
-            lv_obj_set_width(id(gd_wxp_bottom), W);
+            lv_obj_set_pos(id(gd_wxp_bottom), 0, SH - 9);
+            lv_obj_set_width(id(gd_wxp_bottom), SW);
+            // The columns: 21 px each on a card and the square, 32 on the strip
+            const int32_t cw = strip ? 32 : 21, cx0 = square ? 1 : 0;
+            for (size_t i = 0; i < ::espn::kWxCols; i++) {
+              const bool on = i < cols;
+              const int32_t cx = cx0 + (int32_t) i * cw;
+              lv_obj_t *all[4] = {col_time[i], icon_obj[1 + i], col_temp[i], col_pop[i]};
+              for (lv_obj_t *o : all)
+                lv_obj_set_hidden(o, !on);
+              if (!big && i < ::espn::kWxColsCard)
+                continue;  // a card's three keep the places the widgets give them
+              lv_obj_set_pos(col_time[i], cx, 1);
+              lv_obj_set_pos(icon_obj[1 + i], cx + (cw - 16) / 2, 11);
+              lv_obj_set_pos(col_temp[i], cx, 29);
+              lv_obj_set_pos(col_pop[i], cx, 39);
+              lv_obj_t *text[3] = {col_time[i], col_temp[i], col_pop[i]};
+              for (lv_obj_t *o : text)
+                lv_obj_set_width(o, cw);
+            }
+            if (strip) {
+              lv_obj_set_size(id(gd_wxp_next), 192, 54);
+            } else if (square) {
+              // The weather now across the top in bigger text: the icon and
+              // the temperature (placed below, by its length), the words,
+              // today's high and low. Then the columns, then the bottom row.
+              lv_obj_set_size(id(gd_wxp_now), 128, 66);
+              lv_obj_set_style_text_font(id(gd_wxp_temp), id(spleen_32), 0);
+              lv_obj_set_style_text_font(id(gd_wxp_words), f16, 0);
+              lv_obj_set_style_text_font(id(gd_wxp_hilo), f12, 0);
+              lv_obj_set_width(id(gd_wxp_words), 128);
+              lv_obj_set_width(id(gd_wxp_hilo), 128);
+              lv_obj_set_pos(id(gd_wxp_words), 0, 34);
+              lv_obj_set_pos(id(gd_wxp_hilo), 0, 52);
+              lv_obj_set_size(id(gd_wxp_next), 128, 50);
+              lv_obj_set_pos(id(gd_wxp_next), 0, 68);
+            }
           }
 
           const bool msg = v.screen == ::espn::WxPageScreen::MESSAGE;
@@ -119,7 +168,7 @@ script:
           lv_obj_set_hidden(id(gd_wxp_msg), !msg);
           lv_obj_set_hidden(id(gd_wxp_now), msg || !now);
           lv_obj_set_hidden(id(gd_wxp_next), msg || !next);
-          lv_obj_set_hidden(id(gd_wxp_rule), msg || !wide);
+          lv_obj_set_hidden(id(gd_wxp_rule), msg || !wide || square);
 
           if (msg) {
             // The title in the biggest font it fits in on one line
@@ -138,9 +187,19 @@ script:
             put(id(gd_wxp_temp), v.temp);
             put(id(gd_wxp_words), v.words);
             put(id(gd_wxp_hilo), v.hilo);
+            if (square) {
+              // "71°" is three 16 px characters: the degree sign is two bytes
+              int32_t chars = 0;
+              for (const char *c = v.temp; *c != '\0'; c++)
+                chars += (*c & 0xC0) != 0x80;
+              const int32_t tx = (128 - (16 + 8 + chars * 16)) / 2;
+              lv_obj_set_pos(id(gd_wxp_icon), tx, 10);
+              lv_obj_set_pos(id(gd_wxp_temp), tx + 24, 2);
+              lv_obj_set_width(id(gd_wxp_temp), 128 - (tx + 24));
+            }
           }
           if (!msg && next) {
-            for (size_t i = 0; i < ::espn::kWxCols; i++) {
+            for (size_t i = 0; i < cols; i++) {
               const ::espn::WxCol &c = v.col[i];
               put(col_time[i], c.time);
               lv_obj_set_hidden(icon_obj[1 + i], !c.on);
@@ -276,6 +335,20 @@ lvgl:
               - label: {id: gd_wxp_c1_pop, x: 0, y: 39, width: 21, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
               - label: {id: gd_wxp_c2_pop, x: 21, y: 39, width: 21, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
               - label: {id: gd_wxp_c3_pop, x: 42, y: 39, width: 22, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
+              # Three more columns for a bigger screen, hidden on a card.
+              # gd_wxp_draw gives them their places.
+              - label: {id: gd_wxp_c4_time, x: 0, y: 1, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xA0A0A0}
+              - image: {id: gd_wxp_c4_icon, src: gd_wx16_cloud, x: 0, y: 11, hidden: true}
+              - label: {id: gd_wxp_c4_temp, x: 0, y: 29, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xFFFFFF}
+              - label: {id: gd_wxp_c4_pop, x: 0, y: 39, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
+              - label: {id: gd_wxp_c5_time, x: 0, y: 1, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xA0A0A0}
+              - image: {id: gd_wxp_c5_icon, src: gd_wx16_cloud, x: 0, y: 11, hidden: true}
+              - label: {id: gd_wxp_c5_temp, x: 0, y: 29, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xFFFFFF}
+              - label: {id: gd_wxp_c5_pop, x: 0, y: 39, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
+              - label: {id: gd_wxp_c6_time, x: 0, y: 1, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xA0A0A0}
+              - image: {id: gd_wxp_c6_icon, src: gd_wx16_cloud, x: 0, y: 11, hidden: true}
+              - label: {id: gd_wxp_c6_temp, x: 0, y: 29, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0xFFFFFF}
+              - label: {id: gd_wxp_c6_pop, x: 0, y: 39, width: 21, hidden: true, text_align: CENTER, long_mode: CLIP, text: "", text_font: spleen_8, text_color: 0x50A8FF}
         # The bottom row, on every screen
         - label:
             id: gd_wxp_bottom
