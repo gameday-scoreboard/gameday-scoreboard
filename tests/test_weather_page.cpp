@@ -214,6 +214,18 @@ static void test_page() {
   CHECK_EQ((int) v.col[1].icon, (int) WxIcon::PART);
   CHECK_EQ((int) v.col[2].icon, (int) WxIcon::CLOUD);
   CHECK_STR(v.col[2].pop, "0%");
+  // A bigger screen draws six columns, 12 hours: 11 AM (48.6 F, overcast),
+  // 1 PM (53.9 F, clear) and 3 PM (55.8 F, clear) in the recorded forecast
+  CHECK_STR(v.col[3].time, "11AM");
+  CHECK_STR(v.col[4].time, "1PM");
+  CHECK_STR(v.col[5].time, "3PM");
+  CHECK(v.col[3].on && v.col[4].on && v.col[5].on);
+  CHECK_STR(v.col[3].temp, "49\xC2\xB0");
+  CHECK_EQ((int) v.col[3].icon, (int) WxIcon::CLOUD);
+  CHECK_STR(v.col[4].temp, "54\xC2\xB0");
+  CHECK_EQ((int) v.col[4].icon, (int) WxIcon::SUN);
+  CHECK_STR(v.col[5].temp, "56\xC2\xB0");
+  CHECK_STR(v.col[5].pop, "0%");
   // Dry: the next sunrise
   CHECK_STR(v.bottom, "Sunrise 7:05 AM");
   CHECK_EQ(v.bottom_rgb, kWxRgbSun);
@@ -237,6 +249,11 @@ static void test_page() {
   CHECK_STR(v.col[2].time, "6PM");
   CHECK(v.col[1].on);
   CHECK(!v.col[2].on);
+  // The later columns keep their hours and stay empty
+  CHECK_STR(v.col[3].time, "8PM");
+  CHECK_STR(v.col[5].time, "12AM");
+  CHECK(!v.col[3].on && !v.col[5].on);
+  CHECK_STR(v.col[5].temp, "");
   CHECK_STR(v.bottom, "Sunset 5:22 PM");
 
   // After the sunset, tomorrow's sunrise

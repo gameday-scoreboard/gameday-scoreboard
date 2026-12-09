@@ -4452,6 +4452,7 @@ const SWITCHES = {
   play: { tab: "display" },
   odds: { tab: "display" },
   leaders: { tab: "display" },
+  scores: { tab: "display" },
   field: { tab: "display" },
   winbar: { tab: "display" },
   opp: { tab: "display" },

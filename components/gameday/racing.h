@@ -86,21 +86,16 @@ constexpr uint8_t kF1OutLaps = 3;
 
 // ---- Where the reads go ----------------------------------------------------
 
-// ESPN's site scoreboard for F1 and its core API. A bench build points them
-// at a recorded race by defining these.
-#ifndef GAMEDAY_F1_SITE
-#define GAMEDAY_F1_SITE "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard"
-#endif
-#ifndef GAMEDAY_F1_CORE
-#define GAMEDAY_F1_CORE "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1"
-#endif
-
-inline const char *f1_weekend_url() { return GAMEDAY_F1_SITE; }
+// ESPN's site scoreboard for F1 and its core API, under the same roots as
+// every other read, so a bench build that moves them (set_site_root,
+// set_core_root) points F1 at a recorded race too.
+inline void f1_weekend_url(char *out, size_t n) { snprintf(out, n, "%sracing/f1/scoreboard", current_site_root()); }
 
 // What a round reads: 0 the competition (the running order), 1 its status,
 // 2 one driver's statistics.
 inline void f1_url(char *out, size_t n, int what, uint32_t event, uint32_t comp, uint32_t driver = 0) {
-  int w = snprintf(out, n, "%s/events/%u/competitions/%u", GAMEDAY_F1_CORE, (unsigned) event, (unsigned) comp);
+  int w = snprintf(out, n, "%sracing/leagues/f1/events/%u/competitions/%u", current_core_root(), (unsigned) event,
+                   (unsigned) comp);
   if (w < 0 || (size_t) w >= n)
     return;
   if (what == 1)

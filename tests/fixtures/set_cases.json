@@ -58,6 +58,8 @@
     {"name": "jump to the action on, score banner off", "set": [["jump", "1"], ["banner", "0"]], "expect": {"jump": true, "banner": false}},
     {"name": "pre-game leaders off", "set": [["leaders", "0"]], "expect": {"leaders": false}},
     {"name": "pre-game leaders back on", "start": {"leaders": false}, "set": [["leaders", "1"]], "expect": {"leaders": true}},
+    {"name": "other games' scores on the ticker", "set": [["scores", "1"]], "expect": {"scores": true}},
+    {"name": "other games' scores off again", "start": {"scores": true}, "set": [["scores", "0"]], "expect": {"scores": false}},
     {"name": "field strip off, the others stay", "set": [["field", "0"]], "expect": {"field": false, "winbar": true, "spark": true}},
     {"name": "win bar off, the others stay", "set": [["winbar", "0"]], "expect": {"field": true, "winbar": false, "spark": true}},
     {"name": "momentum spark off, the others stay", "set": [["spark", "0"]], "expect": {"field": true, "winbar": true, "spark": false}},

@@ -1887,11 +1887,37 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
   return ps.scene;
 }
 
+// Your golfer's par for each hole of round `round` (1 to 4): for a played
+// hole, its strokes less ESPN's to-par for it, which is right on whichever
+// course the round was played. A hole still to play, or one ESPN scored only
+// as "OTHER" (4 or more over), takes the field's par for it, but only in a
+// week played on one course: on two, the field's par may be the other
+// course's, so the hole stays 0 and a round with such a hole stays plain.
+inline ::golf::CoursePars golf_card_pars(const GolfBoard &b, const ::espn::golf::GolfCompetitor &g, int round) {
+  ::golf::CoursePars pars{};
+  if (round < 1 || round > ::golf::kRounds)
+    return pars;
+  bool missing = false;
+  for (int h = 0; h < ::golf::kHoles; h++) {
+    pars[h] = ::espn::golf::hole_par(g, round - 1, h);
+    missing = missing || pars[h] == 0;
+  }
+  const bool one_course = b.event_id != 0 && b.course_event == b.event_id && b.courses == 1;
+  if (!missing || !one_course)
+    return pars;
+  uint8_t field[::golf::kHoles];
+  detail::golf_course_pars(b, field);
+  for (int h = 0; h < ::golf::kHoles; h++)
+    if (pars[h] == 0)
+      pars[h] = field[h];
+  return pars;
+}
+
 // What the read has past each row (golf.h GolfRow::scores and after) into
 // `in`: each row's country, rounds and places after each round into
 // `extra` (kGolfRowsMax of them), and your golfer's round hole by hole into
-// `card`. Call with in.board and in.follow set. No course pars yet, so the
-// card's holes are plain cells with their strokes, today from ESPN.
+// `card`. Call with in.board and in.follow set. The card's cells take their
+// colours from golf_card_pars().
 inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &card) {
   in.extra = extra;
   in.nextra = 0;
@@ -1915,7 +1941,7 @@ inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &
   const GolfRow *you = detail::golf_your_golfer(in);
   if (you == nullptr || you->scores.current_round == 0)
     return;
-  card = ::golf::card_round(you->scores, ::golf::CoursePars{});
+  card = ::golf::card_round(you->scores, golf_card_pars(*in.board, you->scores, you->scores.current_round));
   if (card.round == 0 || card.thru == 0)
     return;
   in.card = &card;

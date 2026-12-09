@@ -143,6 +143,17 @@ inline bool walk_tick(Walk &w, uint32_t now) {
 // Whether the setup screen covers the panel now.
 inline bool walk_shown(const Walk &w) { return w.open && w.view != WalkView::ASIDE; }
 
+// Where's home's offer (the home teams a phone's Use my location found,
+// shown dim until they're added) is Where's home's alone. Once the setup
+// screen shows anything else, even for a moment (a brightness move, a
+// sample, the panel's name, a pick), the owner has gone on without adding
+// them, so the offer goes, and a later Where's home (hometeams=) shows the
+// town and the count without the old logos. Adding them is the one way out
+// that keeps it, while they slide into the row (sliding).
+inline bool walk_offer_stays(const Walk &w, bool sliding) {
+  return sliding || (w.open && w.view == WalkView::HOME);
+}
+
 // The light's 1 to 255 as the device page's slider says it: 1 is 0%, 255 is 100%.
 inline int walk_bright_pct(int level) {
   if (level <= 1)

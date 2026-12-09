@@ -50,8 +50,8 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                    "golfmoments", "hometeams", "offer", "big"};
+                                     "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
+                                     "golfmoments", "hometeams", "offer", "big", "scores"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -597,6 +597,7 @@ enum class SetKind : uint8_t {
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
+  SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
 };
 
 struct TeamRef {
@@ -1060,6 +1061,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::FAVTAKE);
   if (k == "leaders")
     return on(SetKind::LEADERS);
+  if (k == "scores")
+    return on(SetKind::SCORES);
   return false;
 }
 

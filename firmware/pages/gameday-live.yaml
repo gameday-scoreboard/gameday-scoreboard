@@ -15,12 +15,7 @@ esphome:
     - priority: -100.0
       then:
         - lambda: |-
-            id(shared_scroll_speed).add_on_state_callback([](float sp) {
-              const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-              lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(cur, sp), LV_PART_MAIN);
-              lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_CLIP);
-              lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_SCROLL_CIRCULAR);
-            });
+            id(shared_scroll_speed).add_on_state_callback([](float sp) { id(gameday_ctl).ticker_speed(sp); });
 
 # The celebrations (components/gameday/celebrate_fx.h) draw on tt_fx_canvas
 # behind the splash words. The canvas is allocated at the widest layout and
@@ -537,16 +532,12 @@ script:
           id: tt_home_rec_lbl
           text: !lambda 'return opponent_record;'
       - lambda: |-
-          // Update the ticker only when its text changed: rewriting the label
-          // restarts the scroll animation, and pushes arrive every few seconds.
-          // The animation time follows the text's length, so every line moves
-          // at the Scroll Speed's pace (scroll_speed.h).
-          const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-          if (cur == nullptr || status_text != cur) {
-            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
-            lv_obj_set_style_anim_time(id(tt_game_status_lbl), ::espn::ticker_anim_ms(status_text.c_str(), sp), LV_PART_MAIN);
-            lv_label_set_text(id(tt_game_status_lbl), status_text.c_str());
-          }
+          // The ticker: this line, and with other games' scores on, the next
+          // other games after it (score_strip.h). The component writes the
+          // label only when its text changed, at the Scroll Speed's pace
+          // (scroll_speed.h).
+          float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
+          id(gameday_ctl).ticker_draw(id(tt_game_status_lbl), status_text, sp);
       - lambda: |-
           // Timeout pips: lit bar = timeout remaining, dim bar = used
           int a = team_timeouts < 0 ? 0 : (team_timeouts > 3 ? 3 : team_timeouts);
