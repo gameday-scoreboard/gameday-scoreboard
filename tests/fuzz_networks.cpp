@@ -129,7 +129,11 @@ bool text(Input &in, const NetworkList &list, bool password, std::string &out) {
     case 3: {
       // One under, at and one past the limit
       const size_t limit = password ? PASSWORD_SIZE - 1 : SSID_SIZE - 1;
-      out.assign(limit - 1 + in.byte() % 3, (char) ('A' + in.byte() % 3));
+      // Read each byte on its own line so an input replays the same under
+      // any compiler's argument order
+      const size_t len = limit - 1 + in.byte() % 3;
+      const char fill = (char) ('A' + in.byte() % 3);
+      out.assign(len, fill);
       return true;
     }
     case 4:
@@ -262,7 +266,9 @@ void step(Input &in, NetworkList &list, Model &m) {
       memcpy(blob, &list, sizeof(blob));
       const size_t flips = in.byte() % 4;
       for (size_t i = 0; i < flips; i++) {
-        const size_t at = ((size_t) in.byte() << 8 | in.byte()) % sizeof(blob);
+        const size_t hi = in.byte();
+        const size_t lo = in.byte();
+        const size_t at = (hi << 8 | lo) % sizeof(blob);
         blob[at] = in.byte();
       }
       memcpy(&list, blob, sizeof(list));
