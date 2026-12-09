@@ -999,7 +999,7 @@ void test_parse_set() {
   SCHECK(!parse_set("big", "games", op, kFavMax), "big refuses a longer word");
   SCHECK(!parse_set("big", "gam", op, kFavMax), "big refuses a cut-off word");
   SCHECK(!parse_set("big", "1", op, kFavMax), "big takes a word, not a number");
-  // One big game needs the rows for it: two rows of two have them, a strip of four doesn't.
+  // One big game needs a screen bigger than the card: two rows of two, or four in a row.
   SCHECK(panel_shape::big_game(2, 2, panel_shape::kBigGame), "two rows of two show one big game");
   SCHECK(panel_shape::big_game(4, 1, panel_shape::kBigGame), "four in a row show one big game");
   SCHECK(!panel_shape::big_game(2, 1, panel_shape::kBigGame), "two in a row have no room for one big game");

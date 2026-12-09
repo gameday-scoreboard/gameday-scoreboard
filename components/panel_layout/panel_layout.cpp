@@ -90,9 +90,14 @@ void PanelLayout::set_big(uint8_t big) {
   const bool drawn = this->bigger();
   ESP_LOGI(TAG, "Bigger screen shows %s -> %s%s", panel_shape::big_word(this->big_), panel_shape::big_word(big),
            drawn ? ", restarting" : "");
+  const uint8_t was = this->big_;
   this->big_ = big;
-  this->big_pref_.save(&this->big_);
-  global_preferences->sync();
+  if (!this->big_pref_.save(&this->big_) || !global_preferences->sync()) {
+    // A restart would only come back on the old layout, so keep it and say so.
+    ESP_LOGW(TAG, "Couldn't save what a bigger screen shows, keeping %s", panel_shape::big_word(was));
+    this->big_ = was;
+    return;
+  }
   if (drawn)
     App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }

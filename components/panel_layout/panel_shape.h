@@ -28,8 +28,8 @@ inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
   return false;
 }
 
-// What a screen bigger than the card shows. One big game needs two rows of
-// modules; a screen without them shows the card and the other scores.
+// What a screen bigger than the card (two rows of two, or four in a row)
+// shows: one big game, or the card with the other scores beside or under it.
 constexpr uint8_t kBigGame = 0;    // one game across the whole screen
 constexpr uint8_t kBigScores = 1;  // the card, with the other scores in the room left
 constexpr uint8_t kBigCount = 2;

@@ -11468,6 +11468,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::BIG:
         if (this->panels_ != nullptr)
           this->panels_->set_big((uint8_t) op.value);
+        dirty = true;  // a screen that doesn't restart for it reports the new word right away
         break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
