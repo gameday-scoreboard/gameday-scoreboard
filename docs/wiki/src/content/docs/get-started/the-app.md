@@ -309,7 +309,7 @@ On iPhone and Android:
 :::
 
 :::note[Coming in the next app update]
-On Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
+On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
