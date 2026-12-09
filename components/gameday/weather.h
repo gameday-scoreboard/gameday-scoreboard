@@ -214,10 +214,17 @@ inline int32_t wx_days_from_civil(int y, unsigned m, unsigned d) {
   return era * 146097 + (int32_t) doe - 719468;
 }
 
+// The years a reply's date may be in. Open-Meteo's are days from the panel's
+// own; outside these, the minutes since 1970 of a date and the days after it
+// (day * 1440) would no longer fit an int32_t, past the year 6053.
+constexpr int kWxYearMin = 1970;
+constexpr int kWxYearMax = 2999;
+
 // "2026-11-05" as days since 1970-01-01; 0 when it isn't a date.
 inline int32_t wx_days_from_date(const char *date) {
   int y = 0, m = 0, d = 0;
-  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31)
+  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || y < kWxYearMin || y > kWxYearMax || m < 1 ||
+      m > 12 || d < 1 || d > 31)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d);
 }
@@ -226,8 +233,8 @@ inline int32_t wx_days_from_date(const char *date) {
 // are the panel's own, its time zone asked for); 0 when it isn't one.
 inline int32_t wx_local_minutes(const char *t) {
   int y = 0, m = 0, d = 0, hh = 0, mm = 0;
-  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || m < 1 || m > 12 || d < 1 ||
-      d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
+  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || y < kWxYearMin ||
+      y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
 }
