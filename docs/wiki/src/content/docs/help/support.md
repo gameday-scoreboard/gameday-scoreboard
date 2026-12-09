@@ -7,6 +7,10 @@ sidebar:
 
 Try [Troubleshooting](/help/troubleshooting/) and [What the panel is telling you](/help/panel-messages/) first. Most problems have a fix there.
 
+## Report a problem from the device page
+
+The quickest way: open the panel's device page, go to the **Device** tab, and tap **Report a problem** under **Help**. Type your email and what happened, and tap **Send**. The report carries the panel's version, board, memory, Wi-Fi signal, last crash and recent warnings for you, and you see all of it under **What gets sent** before it goes. We reply by email within one business day. See [Help on the device page](/using/device-page/#help).
+
 ## Email support
 
 For a Game Day Scoreboard you bought, email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). We reply within one business day.

@@ -1,15 +1,15 @@
 ---
-title: "Soccer: MLS and the Premier League"
-description: "What the panel shows for an MLS or Premier League match: the minute and stoppage time, the latest goal, red cards, cup games and the next three fixtures."
+title: "Soccer: MLS, the Premier League and the NWSL"
+description: "What the panel shows for an MLS, Premier League or NWSL match: the minute and stoppage time, the latest goal, red cards, cup games and the next three fixtures."
 sidebar:
   order: 9
 ---
 
-MLS and Premier League matches share one board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+MLS, Premier League and NWSL matches share one board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 
-The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
+The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. NWSL clubs show their league games. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
 
 ## Before the match
 
