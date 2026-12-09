@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's track map draws each Grand Prix's own circuit and outlines the leader and your driver, its gaps in small text are easier to read, and the problem report says which log level the panel was at.
+F1's track map draws each Grand Prix's own circuit and outlines the leader and your driver, F1 reads every car's gap every 10 seconds and its small gaps are easier to read, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
@@ -46,8 +46,7 @@ F1's track map draws each Grand Prix's own circuit and outlines the leader and y
 
 ### 🐛 Fixes
 
-- 🏎️ **F1**: a gap in small text, like **+4.588**, has a pixel between its characters, so the **+** no longer runs into the number
-- 🏎️ **F1**: on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
+- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 
 ## v2026.12.0
 
