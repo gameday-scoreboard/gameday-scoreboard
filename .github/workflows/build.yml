@@ -666,10 +666,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # The test programs build side by side, one per core; the tests run one
-      # at a time once every program is built (the recipe of `all`).
+      # The test and fuzz programs build side by side, one per core. The tests
+      # then run one at a time on an idle runner (test_celebrate times its
+      # frames), and the fuzz step below only runs the fuzzers.
       # --output-sync keeps each command's output in one piece.
-      - run: make -j"$(nproc)" --output-sync=line -C tests
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs fuzz-build
+          make -C tests
       - name: Replay tool builds
         run: make -C tests replay
       - name: Memory each ESPN read takes
