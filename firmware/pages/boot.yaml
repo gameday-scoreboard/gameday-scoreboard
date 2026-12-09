@@ -959,22 +959,15 @@ script:
   # happened instead of leaving a stale score on the board. Bluetooth is
   # switched back on by the wifi: on_disconnect handler so the app can find
   # the panel again, exactly as it does on a fresh unit.
-  # Sets boot_lost_name: the network the panel was on this boot while it is
-  # still saved, else the one it tries first. A network the owner just
-  # forgot is never named, since the panel won't try it again.
+  # Sets boot_lost_name: the first saved network, which is the one the panel
+  # was last on (each connect puts its network at the front) or, after a
+  # Forget, the one it tries next. A network the owner just forgot is never
+  # named, since the panel won't try it again.
   - id: boot_lost_pick
     then:
       - lambda: |-
           const auto nets = id(gd_networks).list();
-          std::string name;
-          for (const auto &n : nets) {
-            if (!id(boot_joined_ssid).empty() && n.ssid == id(boot_joined_ssid)) {
-              name = n.ssid;
-              break;
-            }
-          }
-          if (name.empty())
-            name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
+          const std::string name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
           id(boot_lost_name) = gameday::panel_text(name);
           id(boot_lost_count) = (int) nets.size();
 
