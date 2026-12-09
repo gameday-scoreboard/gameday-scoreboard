@@ -204,6 +204,10 @@ On iPhone, **Between games** also has a **News headlines** switch after **Colleg
 
 On iPhone, once the panel runs firmware with the list of cards, **Between games** under **Display** shows every card the panel has, in the order they take turns, each with its own switch, like the device page's [Between games](/using/device-page/#between-games) list. The switches above are in that list. A card with nothing to show yet, like **Your own countdown** before you pick its day, is greyed with what it needs under its name. Your own countdown, the message card and your pictures are still made under **Customize**.
 
+:::note[Coming in the next app update]
+On iPhone, the **Golf leaderboard** card in that list has a **Tours** row under it with **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type part of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The tours and the tabs show once the panel runs firmware with the golf leaderboard.
+:::
+
 On iPhone and Android, **Display** has a **Weather** section after **Between games**, like the device page's: type your town or a US ZIP code in **Town or ZIP code** and tap **Look up**. The line under the box says what the panel found, like **Found: Coppell, Texas**, and the last line says when the forecast was last read (see [Set your town](/using/weather/#set-your-town)). The section has its own **Weather card** switch until the panel runs firmware with the list of cards; then the switch is the list's **Weather** row. To forget the town, clear the box and tap **Look up**. The section shows once the panel runs firmware with the weather card.
 
 On Android, the **Weather** section also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on the Board also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
@@ -257,7 +261,7 @@ On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware w
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on).
+On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
@@ -283,6 +287,10 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 :::
 
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
+
+:::note[Coming in the next app update]
+On iPhone, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+:::
 
 ## Your panels
 

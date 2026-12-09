@@ -737,6 +737,60 @@ static void test_battle() {
   CHECK_EQ(f1_pick_battle(u, 0), -1);
 }
 
+// The track map outlines the cars its text names (the leader, the followed
+// driver) in white, whatever is drawn around them: the leader's teammate
+// right behind it in the same colour, a car close ahead of the followed
+// one. Other cars get no outline.
+static void test_track_outlines() {
+  F1Race r = field(8);
+  r.kind = F1Kind::RACE;
+  r.lap_len_ms = 84000;
+  r.lap_ms = 1000;
+  // 0 and 1 are teammates 3 s apart; 4 is followed, with 3 half a second ahead
+  int32_t gaps[8] = {-1, 3000, 12000, 20000, 20500, 30000, 40000, 50000};
+  read_all(r, 1000, gaps);
+  const uint32_t kTeam = 0x27F4D2;
+  const uint32_t rgb[8] = {kTeam, kTeam, 0xE8002D, 0xFF8000, 0x3671C6, 0x229971, 0xB6BABD, 0x64C4FF};
+  for (uint8_t i = 0; i < 8; i++)
+    r.car[i].rgb = rgb[i];
+  F1Weekend w;
+  F1Director d;
+  d.scene = F1Scene::TRACK;
+  for (int wide = 0; wide < 2; wide++) {
+    F1PageState ps;
+    F1Frame f;
+    f.w = wide ? 128 : 64;
+    f.h = 64;
+    f.px = g_px;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_generic_outline();
+    in.follow = 4;
+    in.now_ms = 30000;
+    in.live = true;
+    in.session = "RACE";
+    CHECK(f1_draw(f, in, ps) == F1Screen::SCENE);
+    auto at = [&](int x, int y) { return g_px[y * f.w + x]; };
+    auto outlined = [&](uint8_t i) {
+      int x, y;
+      ps.fit.at(ps.car[i].frac, x, y);
+      int white = 0;
+      for (int k = -2; k <= 2; k++)
+        white += (at(x + k, y - 2) == 0xFFFF) + (at(x + k, y + 2) == 0xFFFF) + (k > -2 && k < 2) *
+                 ((at(x - 2, y + k) == 0xFFFF) + (at(x + 2, y + k) == 0xFFFF));
+      const bool dot = at(x, y) == f1_565(r.car[i].rgb);
+      CHECK(dot);
+      return white;
+    };
+    CHECK_EQ(outlined(0), 16);  // the leader
+    CHECK_EQ(outlined(4), 16);  // the followed driver, over the car ahead
+    CHECK_EQ(outlined(1), 0);   // the leader's teammate
+    CHECK_EQ(outlined(2), 0);
+  }
+}
+
 static void test_director() {
   F1Race r = field(10);
   int32_t gaps[10] = {-1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000};
@@ -1137,6 +1191,7 @@ int main() {
   test_round_rules();
   test_gap_rules();
   test_battle();
+  test_track_outlines();
   test_director();
   test_overtake_rules();
   test_schedule();
