@@ -8153,6 +8153,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["board"] = this->board_;  // waveshare or moonhub75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
+  doc["rows"] = this->panels_ != nullptr ? this->panels_->rows() : 0;  // rows of modules: 2 on a 128x128
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;
@@ -11439,7 +11440,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::PANELS:
         if (this->panels_ != nullptr)
-          this->panels_->set_cols((uint8_t) op.value);
+          this->panels_->set_shape((uint8_t) op.value, (uint8_t) op.mask);
         break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
@@ -11652,6 +11653,8 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
       if (this->panels_ != nullptr) {
         target.panels = this->panels_->cols();
         target.max_panels = this->panels_->max_cols();
+        target.rows = this->panels_->rows();
+        target.max_rows = this->panels_->max_rows();
       }
 #if defined(USE_UPDATE)
       target.autoupd = true;

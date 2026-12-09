@@ -3272,9 +3272,12 @@ const homeColleges = (state) => {
   // Picking a layout restarts the device; the page waits it out.
   const renderPanels = () => {
     if (!S || !S.panels) return;
-    const cur = String(S.panels);
-    const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
-    $("#matrixSum").textContent = on ? on.textContent : "";
+    // The buttons are the one-row sizes. A panel set to another shape (more
+    // modules wide, or two rows) shows its size with neither button on, and
+    // either button puts it back in one row.
+    const rows = S.rows || 1;
+    const cur = rows === 1 ? String(S.panels) : "";
+    $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));

@@ -281,6 +281,7 @@
     "recap": "bool",
     "release": "int",
     "rotate": "int",
+    "rows": "int",
     "setup": "bool",
     "shown": "int",
     "splash": "string",

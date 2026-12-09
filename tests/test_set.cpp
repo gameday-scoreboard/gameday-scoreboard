@@ -17,6 +17,7 @@
 #include "fx_playlists.h"
 #include "gameday_card.h"
 #include "playlists.h"
+#include "../components/panel_layout/panel_shape.h"
 #include "set_request.h"
 #include "walk.h"
 
@@ -64,10 +65,11 @@ std::string keys(const std::vector<League> &leagues) {
 }
 
 // What the firmware keeps for the settings a set request reaches, and what
-// apply_set_'s setters store. PanelLayout's 1 to max_cols check (2 in
-// gameday-common.yaml) is the one refusal outside set_request.h.
+// apply_set_'s setters store. PanelLayout's shape check (panel_shape.h, up to
+// 4 wide and 2 rows in gameday-common.yaml) is the one refusal outside
+// set_request.h.
 struct Settings {
-  int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1};
+  int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
@@ -123,7 +125,8 @@ struct Settings {
 };
 constexpr int kFavMax = 16;
 
-constexpr int kMaxCols = 2;
+constexpr int kMaxCols = 4;
+constexpr int kMaxRows = 2;
 
 TeamRef team_ref(const char *s) {
   TeamRef t;
@@ -232,6 +235,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("release", s.release);
   num("tz", s.tz);
   num("panels", s.panels);
+  num("rows", s.rows);
   num("msgevery", s.msgevery);
   num("pregame", s.pregame);
   num("wxunit", s.wxunit);
@@ -573,8 +577,10 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
     case SetKind::PANELS:
-      if (op.value >= 1 && op.value <= kMaxCols)
+      if (panel_shape::shape_ok(op.value, op.mask, kMaxCols, kMaxRows)) {
         s.panels = op.value;
+        s.rows = op.mask;
+      }
       break;
   }
 }
@@ -713,6 +719,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["cdname"] = s.cdname;
   doc["cddate"] = countdown_date_text(s.cdymd);
   doc["panels"] = s.panels;
+  doc["rows"] = s.rows;
   doc["msg"] = s.msg;
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
@@ -902,7 +909,15 @@ void test_parse_set() {
          "read_mode");
   SCHECK(parse_set("mode", "5", op, kFavMax) && op.value == 5, "mode 5");
   SCHECK(!parse_set("mode", "6", op, kFavMax), "mode 6");
-  SCHECK(parse_set("panels", "7", op, kFavMax) && op.value == 7, "panels passes the count through");
+  SCHECK(parse_set("panels", "7", op, kFavMax) && op.value == 7 && op.mask == 1,
+         "panels passes the count through, one row");
+  SCHECK(parse_set("panels", "2x2", op, kFavMax) && op.value == 2 && op.mask == 2, "panels 2x2 is two wide, two rows");
+  SCHECK(parse_set("panels", "4x1", op, kFavMax) && op.value == 4 && op.mask == 1, "panels 4x1 is four wide, one row");
+  SCHECK(!parse_set("panels", "2x", op, kFavMax), "panels 2x has no rows");
+  SCHECK(!parse_set("panels", "x2", op, kFavMax), "panels x2 has no width");
+  SCHECK(!parse_set("panels", "2x0", op, kFavMax), "panels 2x0 is refused");
+  SCHECK(!parse_set("panels", "2x2x2", op, kFavMax), "panels 2x2x2 is refused");
+  SCHECK(!parse_set("panels", "2x256", op, kFavMax), "panels 2x256 is refused");
   SCHECK(!parse_set("panels", "257", op, kFavMax), "panels 257 is refused, not 1");
   SCHECK(!parse_set("panels", "0", op, kFavMax), "panels 0 is refused");
   SCHECK(!parse_set("panels", "two", op, kFavMax), "panels text is refused");
