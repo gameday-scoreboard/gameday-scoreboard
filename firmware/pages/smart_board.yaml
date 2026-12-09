@@ -119,8 +119,12 @@ script:
           int32_t heights[4];
           for (int f = 0; f < 4; f++)
             heights[f] = lv_font_get_line_height(fonts[f]);
-          const int32_t W = gameday::card_w();
-          const int32_t H = gameday::kCardH;
+          // The whole screen, also one bigger than a card (panel_shape.h): the
+          // rows are the owner's own text, so more room is bigger text on two
+          // rows of modules and fewer scrolling rows on four in a row.
+          lv_display_t *disp = lv_display_get_default();
+          const int32_t W = lv_display_get_horizontal_resolution(disp);
+          const int32_t H = lv_display_get_vertical_resolution(disp);
           const bool stale = ::espn::sb_flags().stale;
 
           ::espn::SbRow rows[::espn::kSbRows];
@@ -139,7 +143,7 @@ script:
           // internal RAM is tight.
           static uint32_t drawn[::espn::kSbRows];
           static uint32_t drawn_layout = 0;
-          const uint32_t layout = (uint32_t) W * 2 + (stale ? 1 : 0) + 1;
+          const uint32_t layout = (uint32_t) H * 1024 + (uint32_t) W * 2 + (stale ? 1 : 0) + 1;
           const bool layout_changed = layout != drawn_layout;
           drawn_layout = layout;
           auto key = [](const std::string &s, int32_t y, int32_t h) {
@@ -189,8 +193,9 @@ script:
             lv_obj_set_width(id(gd_sb_hint_title), W);
             lv_obj_set_width(id(gd_sb_hint_sub), W);
             lv_obj_set_style_text_font(id(gd_sb_hint_title), W >= 128 ? fonts[1] : fonts[2], 0);
-            lv_obj_set_pos(id(gd_sb_hint_title), 0, W >= 128 ? 14 : 10);
-            lv_obj_set_pos(id(gd_sb_hint_sub), 0, W >= 128 ? 36 : 30);
+            const int32_t hy = (H - 64) / 2;  // in the middle of a taller screen
+            lv_obj_set_pos(id(gd_sb_hint_title), 0, hy + (W >= 128 ? 14 : 10));
+            lv_obj_set_pos(id(gd_sb_hint_sub), 0, hy + (W >= 128 ? 36 : 30));
             lv_label_set_text(id(gd_sb_hint_sub),
                               W >= 128 ? "Send rows from\nHome Assistant" : "Send rows\nfrom Home\nAssistant");
             lv_obj_set_hidden(id(gd_sb_hint_title), false);
