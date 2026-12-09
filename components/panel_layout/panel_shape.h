@@ -49,7 +49,11 @@ inline int big_parse(const char *word) {
   return -1;
 }
 
-// One big game: the choice, on a screen with the rows for it.
-inline bool big_game(int rows, uint8_t big) { return rows >= 2 && big == kBigGame; }
+// A screen bigger than one 128x64 card: four modules in a row, or two rows.
+inline bool bigger(int cols, int rows) { return rows >= 2 || cols >= 4; }
+
+// One big game: the choice, on a screen with the room for it. Two rows have
+// the logos over the scores, four modules in a row have a logo at each end.
+inline bool big_game(int cols, int rows, uint8_t big) { return bigger(cols, rows) && big == kBigGame; }
 
 }  // namespace panel_shape

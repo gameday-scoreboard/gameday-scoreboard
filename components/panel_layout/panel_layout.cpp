@@ -86,8 +86,8 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
 void PanelLayout::set_big(uint8_t big) {
   if (big >= panel_shape::kBigCount || big == this->big_)
     return;
-  // One row draws the same either way: saved for the day it gets a second.
-  const bool drawn = this->rows_ >= 2;
+  // One card draws the same either way: saved for the day the screen grows.
+  const bool drawn = this->bigger();
   ESP_LOGI(TAG, "Bigger screen shows %s -> %s%s", panel_shape::big_word(this->big_), panel_shape::big_word(big),
            drawn ? ", restarting" : "");
   this->big_ = big;

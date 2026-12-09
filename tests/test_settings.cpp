@@ -565,7 +565,12 @@ void test_other_panel() {
   SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 0,
          "big game where it is game already: %s, restart %d", in.error.c_str(), in.restart);
   in = import(R"({"schema":1,"big":"scores"})");
-  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr, "big scores on one row: %s, restart %d",
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr, "big scores on one card: %s, restart %d",
+         in.error.c_str(), in.restart);
+  SettingsTarget strip = full_target();
+  strip.panels = 4;
+  in = import(R"({"schema":1,"big":"scores"})", strip);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr, "big scores on four in a row: %s, restart %d",
          in.error.c_str(), in.restart);
   in = import(R"({"schema":1,"big":"wall","down":false})", square);
   SCHECK(in.error.empty() && skipped(in, "big=wall") && find(in, SetKind::BIG) == nullptr && !in.restart,

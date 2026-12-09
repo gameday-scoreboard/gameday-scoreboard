@@ -245,14 +245,19 @@ script:
           // The golf card: surname rows on a single panel, wide rows (with
           // today's score and thru) from 128 up.
           id(gameday_ctl).set_golf_wide(wide);
-          // One big game (panel_shape.h): the board across a screen two rows
-          // of modules tall. Its logos take the top half, and the container's
-          // top padding starts the card's rows at the bottom half, so the
-          // clock, the situation row and the status line keep the rows the
-          // card gives them here and in gd_update.
+          // One big game (panel_shape.h): the board across a screen bigger
+          // than one card, with its logos at 64 px. Two rows of modules (tall)
+          // have the logos in the top half; four modules in a row (strip)
+          // have one at each end. The container's padding starts the card's
+          // rows in the bottom half or the middle, so the clock, the
+          // situation row and the status line keep the places the card gives
+          // them here and in gd_update.
           const bool big = wide && id(gameday_ctl).big_game();
-          lv_obj_set_size(id(tt_game_container), W, big ? 128 : 64);
-          lv_obj_set_style_pad_top(id(tt_game_container), big ? 64 : 0, 0);
+          const bool tall = big && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          const bool strip_big = big && !tall;
+          lv_obj_set_size(id(tt_game_container), strip_big ? W + 128 : W, tall ? 128 : 64);
+          lv_obj_set_style_pad_top(id(tt_game_container), tall ? 64 : 0, 0);
+          lv_obj_set_style_pad_left(id(tt_game_container), strip_big ? 64 : 0, 0);
           // The cache keeps logos at 64 px on that screen (logo_px); the
           // card's 32 px spots draw them at half size.
           for (lv_obj_t *img : {id(gd_team_logo_img), id(gd_opp_logo_img)}) {
@@ -262,9 +267,10 @@ script:
           // With no game to fill the screen, the cards sit in its middle.
           for (lv_obj_t *card : {id(tt_no_game_container), id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf),
                                  id(tt_news), id(tt_season), id(tt_picture)})
-            lv_obj_set_y(card, big ? 32 : 0);
+            lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
           lv_obj_set_size(id(tt_splash), W, 64);
+          lv_obj_set_x(id(tt_splash), strip_big ? 64 : 0);
           lv_obj_set_width(id(tt_splash_lbl), W);
           lv_obj_set_width(id(tt_no_game_msg_lbl), W);
           // Centered both ways, so a message that wraps to three lines on a
@@ -349,13 +355,15 @@ script:
             // The field strip's canvas on the situation row (game_viz.h).
             lv_obj_set_pos(id(tt_viz_canvas), 0, 48);
             if (big) {
-              // The logos at 64 px, side by side in the top half.
-              lv_obj_set_pos(id(gd_team_logo_img), 0, -64);
-              lv_obj_set_pos(id(gd_opp_logo_img), 64, -64);
+              // The logos at 64 px: side by side in the top half, or one
+              // at each end of the strip.
+              const int32_t ax = tall ? 0 : -64, ox = tall ? 64 : 128, ly = tall ? -64 : 0;
+              lv_obj_set_pos(id(gd_team_logo_img), ax, ly);
+              lv_obj_set_pos(id(gd_opp_logo_img), ox, ly);
               for (lv_obj_t *badge : {id(gd_team_badge), id(gd_opp_badge)})
                 lv_obj_set_size(badge, 64, 64);
-              lv_obj_set_pos(id(gd_team_badge), 0, -64);
-              lv_obj_set_pos(id(gd_opp_badge), 64, -64);
+              lv_obj_set_pos(id(gd_team_badge), ax, ly);
+              lv_obj_set_pos(id(gd_opp_badge), ox, ly);
               lv_obj_set_style_text_font(id(gd_team_badge_lbl), id(spleen_16), 0);
               lv_obj_set_style_text_font(id(gd_opp_badge_lbl), id(spleen_16), 0);
               // Each score under its logo in the 32 px digits.

@@ -1796,7 +1796,7 @@ def import_settings(doc):
     known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
-        k == "big" and v != STATE.get("big") and STATE.get("rows", 1) >= 2 for k, v in kv)
+        k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
     apply_set([p for p in kv if SET_KEYS.index(p[0]) < SET_KEYS.index("favs")])
     if favs is not None:

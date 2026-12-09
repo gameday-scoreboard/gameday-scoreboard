@@ -1000,9 +1000,12 @@ void test_parse_set() {
   SCHECK(!parse_set("big", "gam", op, kFavMax), "big refuses a cut-off word");
   SCHECK(!parse_set("big", "1", op, kFavMax), "big takes a word, not a number");
   // One big game needs the rows for it: two rows of two have them, a strip of four doesn't.
-  SCHECK(panel_shape::big_game(2, panel_shape::kBigGame), "two rows show one big game");
-  SCHECK(!panel_shape::big_game(1, panel_shape::kBigGame), "one row has no room for one big game");
-  SCHECK(!panel_shape::big_game(2, panel_shape::kBigScores), "scores keeps the card on two rows");
+  SCHECK(panel_shape::big_game(2, 2, panel_shape::kBigGame), "two rows of two show one big game");
+  SCHECK(panel_shape::big_game(4, 1, panel_shape::kBigGame), "four in a row show one big game");
+  SCHECK(!panel_shape::big_game(2, 1, panel_shape::kBigGame), "two in a row have no room for one big game");
+  SCHECK(!panel_shape::big_game(1, 1, panel_shape::kBigGame), "one module has no room for one big game");
+  SCHECK(!panel_shape::big_game(2, 2, panel_shape::kBigScores), "scores keeps the card on two rows");
+  SCHECK(!panel_shape::big_game(4, 1, panel_shape::kBigScores), "scores keeps the card on four in a row");
 
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,

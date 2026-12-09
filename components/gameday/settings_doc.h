@@ -299,7 +299,7 @@ struct SettingsTarget {
   int max_panels{0};  // the most it drives
   int rows{1};        // rows of modules now
   int max_rows{1};    // the most it drives
-  int big{0};         // what a screen two rows tall shows now (panel_shape.h kBigGame)
+  int big{0};         // what a bigger screen shows now (panel_shape.h kBigGame)
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -449,8 +449,10 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           out.skipped.push_back(k + "=" + text);
           continue;
         }
-        // Only a screen two rows tall draws the choice, so only it restarts.
-        if (k == "big" && target.rows >= 2 && panel_shape::big_parse(text.c_str()) != target.big)
+        // Only a screen bigger than one card draws the choice, so only it
+        // restarts.
+        if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
+            panel_shape::big_parse(text.c_str()) != target.big)
           out.restart = true;
         if (k == "nick" && !same_panel) {
           parse_set(k, text, op, target.fav_max);

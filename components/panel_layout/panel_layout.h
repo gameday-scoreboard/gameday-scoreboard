@@ -32,7 +32,8 @@ class PanelLayout : public Component {
   // What a bigger screen shows (panel_shape.h kBigGame, kBigScores). A change
   // is saved and restarts the device, as a new shape does.
   uint8_t big() const { return this->big_; }
-  bool big_game() const { return panel_shape::big_game(this->rows_, this->big_); }
+  bool bigger() const { return panel_shape::bigger(this->cols_, this->rows_); }
+  bool big_game() const { return panel_shape::big_game(this->cols_, this->rows_, this->big_); }
   void set_big(uint8_t big);
 
   void setup() override;
