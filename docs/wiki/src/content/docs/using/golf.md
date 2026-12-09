@@ -116,7 +116,7 @@ With **Moments** on (the switch on the **Golf page** card, on to start with), a 
 - **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over.
 - **Birdie** by a golfer you follow: the putt rolling in, then **BIRDIE** and their score.
 - **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it.
-- **Cut line**: once ESPN makes the cut after the second round, the last three golfers through and the best two who missed slide up, the line settles under the last golfer on the number (in gold), **MADE IT** stamps on, and the count of golfers playing the weekend.
+- **Cut line**: once ESPN makes the cut after the second round, the last three golfers through and the best two who missed slide up, the line settles under the last golfer on the number (in gold), **MADE IT** stamps on (**IN** on a 64x64 panel), and the count of golfers playing the weekend.
 - **Back nine**: the leaders turning for home on the last day.
 - **Playoff**: the golfers walking onto the tee, and the winner with the trophy once ESPN names one.
 
