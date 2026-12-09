@@ -143,6 +143,10 @@ inline bool known_team(uint8_t league, uint32_t id) {
   return false;
 }
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "the Live games mask holds a bit per League value in 16 bits");
+
 // "mlb,nhl" -> a bit per league. Unknown keys and leaderboard leagues are
 // skipped, so a list of only those, like "" or "pga", is 0: back to auto.
 inline uint16_t live_mask_from_keys(const std::string &keys) {
