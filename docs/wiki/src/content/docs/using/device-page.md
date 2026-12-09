@@ -7,11 +7,11 @@ sidebar:
 
 Every panel serves its own web page. The quickest way in is the QR code: hold the button on the controller for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
 
-The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for two things your browser reads from ESPN itself: the team logos and the **On now** list. The Game Day app shows the same settings, so a change in one shows up in the other.
+The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for what your browser reaches itself: the team logos and the **On now** list from ESPN, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
-The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page also fits a phone's screen now, where iPhone Safari used to draw it as a zoomed-out desktop page.
+The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
@@ -46,11 +46,9 @@ A strip along the bottom edge of the board has:
 
 Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1** or **Golf**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
-**Effects** is new: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
+**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
-A line under the board says when the panel is holding its brightness down: **Too warm, dimming**, or **Check the power supply** with a **Clear** button after two restarts in a row from a power dip. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
-
-That line reads **Running warm** or **Power dipped**, the same words as the panel's corner, with one sentence on what to do and no button. The panel no longer dims itself for either, so there is nothing to clear.
+A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game.
 
@@ -70,7 +68,7 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 ### Favorites
 
-Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WiZmote is paired, the first four teams say **remote button 1** to **remote button 4**. See [Favorite teams](/using/favorites/).
+Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WiZmote is paired, a team that a remote button shows says so, like **remote button 1**: the first four favorites are buttons 1 to 4 unless you set a button to something else under **Remote**. See [Favorite teams](/using/favorites/).
 
 Three switches sit above the list:
 
@@ -82,7 +80,7 @@ Three switches sit above the list:
 
 Groups your favorites into named playlists you can switch between. **New playlist** makes one, and **Playing** on Home picks the one the panel plays. See [Playlists](/using/favorites/#playlists).
 
-**Playing** also has a row for each sport in your favorites, and the **One per sport** button is gone.
+**Playing** also has a row for each sport in your favorites. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
 ### When favorites play
 
@@ -180,26 +178,30 @@ The other side's scores stay quiet in every setting: a dim flash with white word
 
 What the panel shows when no game is on. **Countdown to the next game**, on unless you turn it off, counts down to your next game, like 2d 14h. See [Countdowns](/using/countdowns/).
 
-**Between games** lists the cards that are showing, in the order they take turns, and **Add a card** lists the rest. Tap a card to turn it on or off, or to open its settings. The cards, in this order:
+**Showing now, in this order** lists the cards that are on, in the order they take turns. Tap a card to see what it does, and for **Weather** and **Golf leaderboard** its settings; the **✕** beside it turns it off. **Add a card** lists the cards that are off, under **Game info**, **Sports news** and **More**, each with an **Add** button.
+
+The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards on the Customize tab. While they're on, the list names them under **Also taking turns**, with a link to the Customize tab.
+
+The cards, in the order they take turns:
 
 | Card | What it is |
 | --- | --- |
 | **Next game** | The next game's board. Off, the panel shows the [clock](/using/brightness-and-clock/#the-off-season-clock) between games instead, with the next game under the time. |
 | **Clock** | The clock between seasons, when no game is coming up for weeks. Off, the next game's board stays up instead; in Live games with nothing in the last week and no favorite to show, the board says there are no live games. |
 | **Countdown to the next game** | The countdown to your next game. |
-| **Date countdown** | Your own countdown's turn at the end of every minute. Set it on the Customize tab. |
-| **Message card** | The [message card](/using/messages/)'s turns. Its text or list, and **Show it**, are on the Customize tab. |
-| **Pictures** | Your [pictures](/using/pictures/)' turns. They stay saved while it's off. |
+| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Customize tab. |
+| Message card | The [message card](/using/messages/)'s turns. Set and switched on the Customize tab. |
+| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab; they stay saved while it's off. |
 | **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. |
-| **College Top 25** | The AP poll between games while you follow a college football or basketball team. See [College Top 25](/using/top-25/). |
-| **News headlines** | ESPN headlines for your teams or leagues. See [News headlines](/using/news/). |
+| **College Top 25** | The AP poll between games while you follow a college football or men's college basketball team. See [College Top 25](/using/top-25/). |
 | **Schedule** | A favorite's next three games, for teams in every league but MLB. See [Schedule and season recap](/using/schedule/). |
 | **Season recap** | A favorite's record and playoff result between seasons, for teams in every league but MLB. |
+| **News headlines** | ESPN headlines for your teams or leagues. See [News headlines](/using/news/). |
 | **Weather** | The forecast for your town. See [Weather](/using/weather/). |
 | **Game Day card** | A QR code for gameday-scoreboard.com every 20 minutes, for a panel other people see. See [Game Day card](/using/gameday-card/). |
 | **Golf leaderboard** | PGA Tour, LPGA and DP World Tour leaderboards, for the tours you tap inside the card and the tours of golfers you follow. The panel lists the tours it has, so the chips match its firmware. See [Golf](/using/golf/). |
 
-Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town), so a panel does what it did before the update. A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).
+Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town). A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or men's college basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).
 
 The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast.
 
@@ -216,7 +218,7 @@ Your own words, pictures and dates on the panel.
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. See [F1](/using/f1/).
 - **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 
-The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, the same switch as that card's row in [Between games](#between-games).
+The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
 
 ## Device
 
@@ -253,7 +255,7 @@ Under them, **Help** has **Report a problem**: see [Help](#help).
 
 **Diagnostics** says why the panel last restarted and when (power on, restart, update, crash, froze or a power dip), any crash, freeze or power dip since it was plugged in, free memory, the chip temperature, power dips, the last read from ESPN and the firmware version and build. Under **Signal**, the panel's Wi-Fi signal, it draws the last day of signal, says when the signal is weak, and counts **Wi-Fi drops** with the cause of the last one. **ESPN data** is how much the panel has downloaded from ESPN since it started, for anyone on a capped internet plan.
 
-**Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**.
+**Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. **WARN**, **ERROR** and **NONE** keep less. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**. A [problem report](#help) says which level the log was kept at, so a report with no warnings shows whether the panel was quiet or set to keep errors only.
 
 While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
 
@@ -264,7 +266,7 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 - **Email** is where we reply.
 - **What happened** is what the panel did or showed, and when.
 - **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
-- **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash and the log lines. **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
+- **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash, the log lines and the level the log is kept at (the **Log detail** setting under [Diagnostics](#diagnostics)). **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
 
 After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way.
 
@@ -299,4 +301,4 @@ Under the box, **Or try what's coming next in the Beta Lab** opens the Beta Lab,
 
 ## Under every tab
 
-The bottom of the page shows the firmware version, a link to the source code, where the scores come from, and the author and license: "© 2026 Brandon Harvey · GPLv3". GPLv3 links to the license notice.
+The bottom of the page shows the firmware version, a link to the source code, where the scores come from, and the copyright line and license. **GPLv3** links to the license notice.

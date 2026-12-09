@@ -9,7 +9,7 @@ The Game Day card puts a QR code for [gameday-scoreboard.com](https://gameday-sc
 
 ## Turn it on
 
-The card is off to start. Turn on **Game Day card** under **Between games** on the [device page](/using/device-page/), or in the app. Turn it off the same way.
+The card is off to start. Under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, tap **Add a card**, then **Add** next to **Game Day card**, or turn it on in the app. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 

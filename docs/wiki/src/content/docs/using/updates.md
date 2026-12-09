@@ -65,6 +65,6 @@ The **Firmware** line says when this happened: **The update to** a version **did
 
 ## Beta versions
 
-Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases.
+Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases. **Follow beta** on the device page's Device tab switches a panel to them.
 
 A beta carries the number of the release it's building toward, like 2026.11.1-beta.5 before 2026.11.1. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.

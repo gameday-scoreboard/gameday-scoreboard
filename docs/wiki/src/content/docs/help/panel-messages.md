@@ -32,8 +32,8 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **JOINING** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
 | **ON WI-FI** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
-| **Make it yours in the app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
-| **Scan to make it yours**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
+| **Make it yours in the app** | The panel just joined your Wi-Fi with no team picked yet, set up from the app. It asks this once, for up to 45 seconds. | Pick a team in the app, or skip it: the panel shows live games without a team. |
+| **Scan to make it yours**, with a QR code | The panel just joined the Wi-Fi you gave it on its hotspot page. It shows for up to 45 seconds. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
 | **Open gameday-2f6a70.local** | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
 | **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
@@ -45,7 +45,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | --- | --- | --- |
 | **Can't join**, a network name, **Check name / and password** | The network the app just sent didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
 
-After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Before, it went on to **Waiting for** and later **Wi-Fi lost / open app**.
+After **Can't join**, a new panel goes back to **SETUP / Game Day / app**.
 
 ## When the Wi-Fi is the problem
 
@@ -56,7 +56,7 @@ After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Befor
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Waiting for** and a network name, with **Just had a power cut? / Routers take a few min** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Wi-Fi lost / open app**. |
-| **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
+| **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code, or **Wi-Fi needs a sign-in** on the board | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
 
 ## On the scoreboard
 
@@ -65,8 +65,10 @@ These show on the board or in the ticker.
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
-| **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
+| **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. It shows for at most the first 30 seconds after the panel joins Wi-Fi. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
+| **No internet** | The panel joined Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered. | Check that other devices on the network can get online. See [Troubleshooting](/help/troubleshooting/#the-panel-says-no-internet). |
 | **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
+| **Update ready: open the Game Day app** at the start of the ticker, or **Important update ready** | A new release is waiting and **Install updates automatically** is off. It shows for an hour a day from 5 PM, never during a live game the panel follows or with the screen off for the night. **Important** marks a release that fixes something broken, like scores that stopped. | Install it from the app, or with **Install** on the device page. See [Updates](/using/updates/). |
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
 | **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
 | **No upcoming game** | ESPN lists no next game for your team. | Nothing. Between seasons the panel shows a clock instead, below. |
@@ -81,13 +83,11 @@ These show on the board or in the ticker.
 | **Postponed**, **Canceled** or **Suspended** | The game ended without being played out. | Nothing. |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |
 
-**No internet** on the board: the panel joined Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered. Check that other devices on the network can get online. See [Troubleshooting](/help/troubleshooting/#the-panel-says-no-internet). **Getting ready** now lasts only those first 30 seconds.
-
 Your own [message card](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
 
 A running [effect](/using/effects/) gives the screen back for **Wi-Fi lost**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
-**Can't reach ESPN** also shows in two places that said **No upcoming game** before: in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. A panel that can't reach ESPN for days keeps saying so instead of switching to **No upcoming game** every couple of days.
+**Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
 
 ## When you hold the button
 
@@ -109,21 +109,14 @@ Nothing resets until you let go, and the screen says what letting go will do.
 
 ## Icons in the corner
 
-A small icon pulsing slowly in the top right corner means the panel is holding its brightness down. Every two minutes the bottom line says why, for 15 seconds.
-
-| You see | What it means | What to do |
-| --- | --- | --- |
-| An orange thermometer and **Too warm, dimming** | The panel is running hot and has dimmed itself. | Keep it out of direct sun and give it air behind it. It goes back to your brightness as it cools. |
-| A red plug and **Check power supply** | The panel restarted twice in a row because its power dipped, so it keeps its brightness low. | Use the power supply that came with it, not a phone charger or a USB port. Then press **Clear** on the device page. |
-
-More in [Troubleshooting](/help/troubleshooting/#the-panel-is-dim-or-shows-a-thermometer-or-plug-in-the-corner).
-
-The panel no longer dims itself and there is nothing to clear. The icons only say what happened:
+A small icon pulsing slowly in the top right corner says something happened to the panel's heat or power. The panel stays at your brightness, and there is nothing to clear. Every two minutes the bottom line says why, for 15 seconds.
 
 | You see | What it means | What to do |
 | --- | --- | --- |
 | An orange thermometer and **Running warm** | The controller's chip reads 75 C or more. | Keep the panel out of direct sun and give it air behind it. The icon goes once the chip reads under 70 C. |
-| A red plug and **Power dipped** | The panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. | Use the power supply that came with it, not a phone charger or a USB port. The icon goes after 10 minutes without another dip. |
+| A red plug and **Power dipped** | The panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. | Use the power supply that came with it, not a phone charger or a USB port. The icon goes once the panel has run 10 minutes without another dip. |
+
+More in [Troubleshooting](/help/troubleshooting/#the-panel-shows-a-thermometer-or-a-plug-in-the-corner).
 
 ## Red, green, blue and white screens
 
@@ -136,11 +129,10 @@ The panel shows no message of its own while it updates. It restarts when the upd
 | The device page says | What it means |
 | --- | --- |
 | **Update available** and a version | A newer release is out. Press **Install** to install it. |
+| **Important update** and a version | A newer release that fixes something broken is out. Install it when you can. |
 | **Installing** and a version | The update is running. Keep the panel powered. The page reconnects when the panel is back. |
 | **You're up to date** | The panel has the latest release. |
 | **Could not reach the update server. Try again in a minute.** | After you tap **Check for updates**, the check didn't get an answer. |
 | **Not checked yet** | The panel hasn't checked for updates since it started. It checks a few seconds after its clock is set, or tap **Check for updates**. |
-
-| The device page says | What it means |
-| --- | --- |
+| **You're ahead of the latest release** | The panel runs a newer version than the latest release, like a beta. Nothing to install. |
 | **The update to** a version **didn't take and the panel went back to** another | The new version crashed as it started, so the panel went back to the one it had. It won't install that version on its own again. **Install** tries it once more. |

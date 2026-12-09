@@ -35,6 +35,7 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
 - Every ticker switch and **Opponent scores too**
+- **Team records during games** and **Game leaders**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
@@ -43,7 +44,7 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 - The panel layout, **Brightness** and **Ticker speed**
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
 
-The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town and switch, the tours you picked on the [Golf leaderboard](/using/golf/) card, and every switch in the **Between games** list. Golfers you follow come back by name. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
+The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town and switch, the tours you picked on the [Golf leaderboard](/using/golf/) card, and every switch in the **Between games** list. Golfers you follow come back by name. The [F1](/using/f1/) card's scenes, **Moments** and driver, the [Golf page](/using/golf/#the-golf-page) card's scenes and **Moments**, the [Flights](/using/flights/) card's settings, and the [Game events](/using/game-events/) heads-up and webhook address are in it too. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
 
 Your [effect playlists](/using/effects/#effect-playlists) are in it too, each with its effects, their times and its Shuffle switch. Which one is playing isn't: a restore leaves the panel on the page it's showing. An effect the panel you restore onto doesn't have drops out of its playlist.
 

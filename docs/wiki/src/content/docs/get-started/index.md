@@ -19,7 +19,7 @@ Built your own on a MoonHub75 board or another ESP32-S3 board? Start with the [D
 
 1. **Plug it in.** Connect the power supply. After a few seconds the panel shows **SETUP** and a QR code. See [Set up your panel](/get-started/setup/).
 2. **Put it on your Wi-Fi.** Use the [Game Day app](/get-started/the-app/), which finds the panel over Bluetooth, or join the panel's own **Game Day** hotspot from any phone or laptop. Both are on [Set up your panel](/get-started/setup/).
-3. **Pick your team.** Choose it in the app, or on the panel's own web page, the device page. See [Pick your team](/get-started/pick-your-team/).
+3. **Pick your team.** Choose it in the app, or on the panel's own web page, the device page, where setup opens by itself on a new panel: **Quick start** or **Make it yours**. See [Pick your team](/get-started/pick-your-team/).
 
 That's all the setup there is. Before a game the panel shows the matchup and the start time. When the game starts it switches to the live board, celebrates scores, and stays on the final for a while before it looks up the next game.
 

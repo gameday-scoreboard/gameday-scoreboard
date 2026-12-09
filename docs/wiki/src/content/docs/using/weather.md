@@ -29,7 +29,7 @@ At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
 
-**Weather** is also a page of its own, the last one under **Showing**, after Flights. It uses the town you set above, so set that first; with no town it says **Set your town on the device page**.
+**Weather** is also a page of its own under **Showing**, after Flights. It uses the town you set above, so set that first; with no town it says **Set your town on the device page**.
 
 - **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page.
 - **Between games:** set **After the game** to **Show the weather** (under **Screen** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).

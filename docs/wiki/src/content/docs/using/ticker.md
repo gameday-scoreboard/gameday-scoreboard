@@ -16,6 +16,8 @@ The ticker is the line that scrolls along the bottom of the panel. It carries wh
 | At a break | Halftime in football, the hits and errors between half innings in baseball, the series or the team stats in basketball, the series or records in hockey, and the goals, cards and stats at half time in soccer. |
 | After the final | "Final" with the records, or the sport's result line, like hits and errors in baseball or the goals in soccer. |
 
+A college team ranked in the AP Top 25 has its rank in front of its name in the ticker, before the game, at halftime and after the final, like "#19 ILL", or "#19 ILL 7-0" where the ticker gives the records.
+
 Before a playoff game in baseball, basketball and hockey, the ticker starts with the round, like "NLCS - Game 2", as football's does with a bowl or playoff name.
 
 Before a regular-season football game the ticker starts with the week, like "Week 8". Before any game at an open-air venue it ends with ESPN's forecast for it, like "76F Cloudy at Hard Rock Stadium". Indoor venues and games with no forecast keep just the venue.
@@ -75,9 +77,7 @@ The ticker also says when something needs your attention:
 
 For the messages that take over the whole board, see [Panel messages](/help/panel-messages/).
 
-A panel that is too warm or on a weak power supply says so on its bottom line every two minutes, for 15 seconds: "Too warm, dimming" in orange or "Check power supply" in red. See [Brightness, panel on and off, and the clock](/using/brightness-and-clock/#heat-and-power-protection).
-
-The two lines read "Running warm" and "Power dipped". The panel no longer dims itself for either.
+A panel that runs warm, or restarted because its power dipped, says so on its bottom line every two minutes, for 15 seconds: "Running warm" in orange or "Power dipped" in red. It stays at your brightness for both. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 ## Ticker speed
 

@@ -22,7 +22,7 @@ Once the app has put the panel on your Wi-Fi, it opens the panel so you can add 
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup** under **Setup** on the Device tab opens it again later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
 
 Lost the page? Hold the button on the controller for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 
@@ -69,7 +69,7 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Make it yours in the app** once, and after that it leaves the board alone. Pick a team whenever you like.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Make it yours in the app** once (**Scan to make it yours**, with a QR code for the device page, after setup on the hotspot page), and after that it leaves the board alone. Until you pick a team or a mode, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**. Pick a team whenever you like.
 
 Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 
