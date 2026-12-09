@@ -184,6 +184,18 @@ globals:
   - id: boot_joined_ssid
     type: std::string
     initial_value: ''
+  # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
+  # it, so the label's own text compares equal. boot_lost_pick works it out
+  # once an outage: the saved list comes back as a copy, too much for every
+  # 500 ms poll. boot_lost_count is how many networks were saved when it
+  # did, -1 before the first pick and after each join; a Forget or an add
+  # changes the count and picks again. Main loop only.
+  - id: boot_lost_name
+    type: std::string
+    initial_value: ''
+  - id: boot_lost_count
+    type: int
+    initial_value: '-1'
   # The network the app last handed over by Bluetooth (improv_ble
   # on_provisioning), empty if none, cleared by the join that uses it. A
   # join to it was set up from the app.
@@ -681,9 +693,13 @@ script:
               const std::string joining = w->get_sta().get_ssid().str();
               id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
             } else {
-              // The network it was on this boot, else the one it tries first.
-              const std::string gone = id(boot_joined_ssid).empty() ? network() : id(boot_joined_ssid);
-              id(boot_set_lines).execute("Lost Wi-Fi", gone, "Trying again", "Scan to fix", true);
+              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
+              // Only when the lines change: boot_set_lines takes copies of
+              // its strings, and an outage can last hours.
+              if (strcmp(lv_label_get_text(id(boot_la)), "Lost Wi-Fi") != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lb)), id(boot_lost_name).c_str()) != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lc)), "Trying again") != 0)
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
             }
           } else if (!w->has_sta() || w->is_ap_active()) {
             // Setup: no saved network, or a blank one after "Reset Wi-Fi".
@@ -943,6 +959,25 @@ script:
   # happened instead of leaving a stale score on the board. Bluetooth is
   # switched back on by the wifi: on_disconnect handler so the app can find
   # the panel again, exactly as it does on a fresh unit.
+  # Sets boot_lost_name: the network the panel was on this boot while it is
+  # still saved, else the one it tries first. A network the owner just
+  # forgot is never named, since the panel won't try it again.
+  - id: boot_lost_pick
+    then:
+      - lambda: |-
+          const auto nets = id(gd_networks).list();
+          std::string name;
+          for (const auto &n : nets) {
+            if (!id(boot_joined_ssid).empty() && n.ssid == id(boot_joined_ssid)) {
+              name = n.ssid;
+              break;
+            }
+          }
+          if (name.empty())
+            name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
+          id(boot_lost_name) = gameday::panel_text(name);
+          id(boot_lost_count) = (int) nets.size();
+
   - id: boot_wifi_lost
     then:
       # The lines below can't show over an effect (pages/effects.yaml)
@@ -986,12 +1021,8 @@ script:
                   return;
                 }
                 id(boot_view).execute(wide, wide);
-                std::string gone = id(boot_joined_ssid);
-                if (gone.empty()) {
-                  const auto nets = id(gd_networks).list();
-                  if (!nets.empty()) gone = nets.front().ssid;
-                }
-                id(boot_set_lines).execute("Lost Wi-Fi", gone, "Trying again", "Scan to fix", true);
+                id(boot_lost_pick).execute();
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
 
   # The joined moment: the panel is on Wi-Fi it was just given. Connected
   # over the network's name, white, with the win celebration's confetti in

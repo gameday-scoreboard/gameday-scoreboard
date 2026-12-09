@@ -415,6 +415,8 @@ wifi:
         // counter stays parked at zero.
         id(gd_ever_connected) = true;
         id(gd_offline_seconds) = 0;
+        // The next outage picks the name Lost Wi-Fi shows afresh.
+        id(boot_lost_count) = -1;
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
