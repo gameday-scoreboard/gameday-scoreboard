@@ -7814,6 +7814,18 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
+  // How it ended, with every card while it is on the board: ESPN corrects a
+  // result in the minutes after the bout
+  const int over = ::espn::ufc_result_for(j.ufc_card, pick);
+  if (over >= 0) {
+    const uint32_t id = j.ufc_card.bout[over].id;
+    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+    j.ufc_result_ok = one(url, nullptr, [&j, id](::espn::WxSource &s) {
+      return ::espn::parse_ufc_result_from(s, id, j.ufc_result);
+    });
+    if (this->job_moot_)
+      return;
+  }
   if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have)
     return;
   const uint32_t bout = j.ufc_card.bout[pick].id;

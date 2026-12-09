@@ -1,6 +1,6 @@
 ---
 title: "UFC"
-description: "UFC fight night live on the panel: the bout on, both fighters' names and records, the round and the round clock, the weight class and title fights, from the early prelims to the main event."
+description: "UFC fight night live on the panel: the bout on, both fighters' names and records, the round and the round clock, the weight class and title fights, and a splash for each knockout, submission and decision."
 sidebar:
   order: 13.8
 ---
@@ -18,7 +18,7 @@ Under **Showing**, a status line says what the page is doing, like **UFC FIGHT N
 The panel follows the card ESPN lists, from the first bout of the early prelims to the main event, and picks the bout by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its result stays up for about 3 minutes, with the round and time it ended in and the loser's name dimmed, unless the next bout starts sooner.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout starts sooner.
 - **The fighters are walking out**: that bout, with **WALKOUTS** or **INTROS**.
 - **Between bouts**: the next bout on the card, with **UP NEXT**.
 - **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
@@ -38,12 +38,33 @@ On a two-panel (128x64) board:
 
 On one 64x64 panel the same bout is stacked: the weight class on top (**TITLE FIGHT** in gold for a title fight), a line per fighter with name and record, the round and its dots, and the clock at the bottom. A long name is cut to fit.
 
+## When a bout ends
+
+How the bout ended flashes as one big word for two seconds:
+
+| Word | Color | Result |
+| --- | --- | --- |
+| **KO** | Red | Knockout or technical knockout, a doctor's stoppage included |
+| **SUB** | Yellow | Submission |
+| **DEC** | White | Unanimous decision |
+| **DEC** | Grey | Majority decision |
+| **SPLIT** | Grey | Split decision |
+| **DRAW** | Grey | Draw |
+| **NO CONTEST** | Grey | No contest |
+| **DQ** | Red | Disqualification |
+
+Then the winner's name in gold with how, the round and the time, like **TRIANGLE CHOKE R1 3:23**. A draw or a no contest names both fighters. One 64x64 panel also shows the winner's old and new record when there's room, like **17-2>18-2**. After a decision or a draw, the three judges' scorecards follow, the winner's score first, as soon as ESPN has them.
+
+ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. A corrected round or time just changes on the board.
+
+The splash plays for a bout that ends while UFC is on screen.
+
 ## What it can't show
 
 The panel reads ESPN's fight data every 20 seconds while a bout is on and counts the clock down in between, so it runs a little behind the broadcast. A few things to know:
 
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
-- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. The result doesn't say how it ended (decision, knockout or submission).
+- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. The first time posted can be off until ESPN corrects it.
 - There are no fighter pictures yet.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 
