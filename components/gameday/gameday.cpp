@@ -9821,6 +9821,7 @@ void GamedayComponent::start_golf_job_() {
   this->job_.golf_course_event = kept.course_event;
   this->job_.golf_course_id = kept.course_id;
   this->job_.golf_courses = kept.courses;
+  this->job_.golf_cut = kept.cut;
   // The moments compare every golfer read to read, so the read keeps the
   // whole field while the Golf page is up with Moments on.
   this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
@@ -9868,16 +9869,22 @@ void GamedayComponent::run_golf_job_() {
     b.course_event = j.golf_course_event;
     b.course_id = j.golf_course_id;
     b.courses = j.golf_courses;
+    b.cut = j.golf_cut;
+    if (::espn::golf_cut_read_due(b)) {
+      b.cut.tries++;
+      this->read_golf_courses_();
+    }
   } else if (b.event_id != 0) {
     this->read_golf_courses_();
   }
 }
 
-// The event's leaderboard, for the course the scoreboard document doesn't
-// name. Once an event: a read that fails leaves course_event at 0, so the
-// next board read tries again. The filter keeps only the courses, so the
-// golfers in it (about 400 KB as text for a DP World Tour field, 36 KB
-// gzipped) are read past, not kept.
+// The event's leaderboard, for the course and the cut the scoreboard
+// document doesn't have. Once an event, and again after the cut round
+// (golf_cut_read_due): a first read that fails leaves course_event at 0, so
+// the next board read tries again. The filter keeps only the courses, the
+// cut and the status, so the golfers in it (about 400 KB as text for a DP
+// World Tour field, 36 KB gzipped) are read past, not kept.
 void GamedayComponent::read_golf_courses_() {
   Job &j = this->job_;
   ::espn::GolfBoard &b = j.golf_board;
@@ -9894,18 +9901,28 @@ void GamedayComponent::read_golf_courses_() {
   } src(reader);
   uint32_t id = 0;
   uint8_t courses = 0;
-  const bool ok = ::espn::parse_golf_courses_from(src, id, courses);
+  ::espn::GolfBoardCut cut = b.cut;
+  const bool ok = ::espn::parse_golf_courses_from(src, id, courses, cut);
   container->end();
   if (!ok) {
-    ESP_LOGW(TAG, "Golf: course read for event %u failed after %u bytes", (unsigned) b.event_id,
-             (unsigned) reader.total());
+    ESP_LOGW(TAG, "Golf: course read for event %u (read %u for the cut) failed after %u bytes",
+             (unsigned) b.event_id, (unsigned) b.cut.tries, (unsigned) reader.total());
+    if (::espn::golf_cut_gave_up(b))
+      ESP_LOGW(TAG, "Golf: no cut from ESPN for event %u after %u reads, no cut line film", (unsigned) b.event_id,
+               (unsigned) b.cut.tries);
     return;
   }
-  b.course_event = b.event_id;
-  b.course_id = id;
-  b.courses = courses;
-  ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, %u bytes", (unsigned) b.event_id, (unsigned) id,
-           (unsigned) courses, (unsigned) reader.total());
+  ::espn::golf_course_read_done(b, id, courses, cut);
+  if (b.cut.round == 0)
+    ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, no cut, %u bytes", (unsigned) b.event_id,
+             (unsigned) b.course_id, (unsigned) b.courses, (unsigned) reader.total());
+  else
+    ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, cut %s%d after round %u (read %u for it), %u bytes",
+             (unsigned) b.event_id, (unsigned) b.course_id, (unsigned) b.courses, b.cut.made ? "" : "not made ",
+             (int) b.cut.score, (unsigned) b.cut.round, (unsigned) b.cut.tries, (unsigned) reader.total());
+  if (::espn::golf_cut_gave_up(b))
+    ESP_LOGW(TAG, "Golf: no cut from ESPN for event %u after %u reads, no cut line film", (unsigned) b.event_id,
+             (unsigned) b.cut.tries);
 }
 
 void GamedayComponent::apply_golf_job_() {
