@@ -247,8 +247,8 @@ static void test_filter_into_existing() {
   CHECK(f["linescores"][0]["linescores"][0]["value"] == true);
 
   // Michael Thorbjornsen at the 2026 RSM Classic final, the biggest golfer
-  // in that document (7,705 B), exactly as ESPN sent him: through that
-  // filter he keeps the fields read here and loses his statistics.
+  // in that document (7,705 B as ESPN sent him), trimmed to the fields the
+  // panel reads: through that filter he keeps the fields read here.
   std::string one = read_file("fixtures/golf_competitor_rsm_raw.json");
   CHECK(!one.empty());
   JsonDocument golfer;
@@ -275,6 +275,23 @@ static void test_filter_into_existing() {
   CHECK_EQ(g.strokes[3][16], 2);  // round 4, the 17th
   CHECK_EQ(g.current_round, 4);
   CHECK_EQ(g.thru, 18);
+  CHECK_EQ(g.start_hole, 1);  // round 4 off the 1st tee
+  // With rounds 3 and 4 gone, his round 2 is the one being played, and its
+  // 18 holes listed from the 10th tee give the start tee a full card can't.
+  {
+    JsonDocument cut;
+    cut.set(golfer);
+    JsonArray rounds = cut["linescores"].as<JsonArray>();
+    for (size_t i = rounds.size(); i-- > 0;) {
+      const int p = rounds[i]["period"] | 0;
+      if (p == 3 || p == 4) rounds.remove(i);
+    }
+    GolfCompetitor r2;
+    CHECK(parse_golf_competitor(cut.as<JsonObjectConst>(), r2));
+    CHECK_EQ(r2.current_round, 2);
+    CHECK_EQ(r2.thru, 18);
+    CHECK_EQ(r2.start_hole, 10);
+  }
   // Each hole's par from strokes minus ESPN's to-par for the hole. Round 1
   // was on the Seaside course (par 70), round 2 on Plantation (par 72): the
   // 4th, 6th, 7th, 8th, 15th and 18th differ. Pars worked out from the

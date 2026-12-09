@@ -8,7 +8,8 @@
 //
 // The scenes: the track map (each car a team-colour dot around the circuit,
 // placed from its gap and the leader's lap time, gliding between reads with
-// a short trail), the gap ribbon (every car on one line, spaced by its gap),
+// a short trail; the leader outlined in gold, the followed driver in white), the
+// gap ribbon (every car on one line, spaced by its gap),
 // the battle cam (the closest pair in the top 10), your driver, and the
 // moments (lights out, an overtake, the chequered flag and podium). Between
 // sessions, when the next one is; with no scene to show, the running order.
@@ -40,6 +41,7 @@ inline int f1_cell_h(F1Font f) { return f == F1Font::F8 ? 8 : f == F1Font::F12 ?
 struct F1Text {
   int16_t x{0}, y{0};  // the label's top left
   F1Font font{F1Font::F8};
+  uint8_t space{0};  // pixels between letters (f1_letter_space)
   uint32_t rgb{0xFFFFFF};
   char s[26]{};
 };
@@ -80,7 +82,7 @@ inline uint32_t f1_on_black(uint32_t rgb) {
 
 constexpr uint32_t kF1White = 0xFFFFFF, kF1Grey = 0x8C8C8C, kF1Dim = 0x3C3C3C, kF1TrackRgb = 0x464646;
 constexpr uint32_t kF1Green = 0x00D23C, kF1Red = 0xEB1919, kF1Orange = 0xFF7800, kF1Yellow = 0xFFC800,
-                   kF1Purple = 0x9628E6;
+                   kF1Purple = 0x9628E6, kF1Gold = 0xFFB000;
 
 inline void f1_px(F1Frame &f, int x, int y, uint32_t rgb) {
   if (f.px != nullptr && x >= 0 && y >= 0 && x < f.w && y < f.h)
@@ -136,7 +138,24 @@ inline void f1_disc(F1Frame &f, int cx, int cy, int r, uint32_t rgb, bool ring =
 
 enum class F1Align : uint8_t { LEFT, CENTER, RIGHT };
 
-inline int f1_text_w(const char *s, F1Font font) { return (int) strlen(s) * f1_cell_w(font); }
+// Spleen 5x8's "+" fills its whole cell, so it runs into the digit after it
+// and "+4.588" reads as one glyph. A 5x8 line with a signed number gets a
+// pixel between its letters ("-" too, so a gap ahead and a gap behind line
+// up); every other line keeps the font's own spacing.
+inline uint8_t f1_letter_space(const char *s, F1Font font) {
+  if (font != F1Font::F8)
+    return 0;
+  for (const char *p = s; p[0] != '\0'; p++)
+    if ((p[0] == '+' || p[0] == '-') && p[1] >= '0' && p[1] <= '9')
+      return 1;
+  return 0;
+}
+
+// As LVGL measures a label: the cells, and the spacing between letters.
+inline int f1_text_w(const char *s, F1Font font) {
+  const int n = (int) strlen(s);
+  return n * f1_cell_w(font) + (n > 1 ? (n - 1) * f1_letter_space(s, font) : 0);
+}
 
 // A line of text at x (its left, centre or right edge) and y (its top).
 inline void f1_text(F1Frame &f, int x, int y, const char *s, uint32_t rgb, F1Font font = F1Font::F8,
@@ -149,6 +168,7 @@ inline void f1_text(F1Frame &f, int x, int y, const char *s, uint32_t rgb, F1Fon
   t.x = (int16_t) (a == F1Align::LEFT ? x : a == F1Align::CENTER ? x - w / 2 : x - w);
   t.y = (int16_t) y;
   t.font = font;
+  t.space = f1_letter_space(t.s, font);
   t.rgb = rgb;
 }
 
@@ -436,8 +456,12 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   }
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
-  // Backmarkers first, so the leader is drawn on top
+  // Backmarkers first, so the leader is drawn on top. The cars the text
+  // names (the leader, the followed driver) wait until the rest are down,
+  // so no other dot covers their outline.
   float target[kF1Cars];
+  int8_t named_x[2]{}, named_y[2]{};
+  int named_i[2] = {-1, -1};
   for (uint8_t i = 0; i < r.n; i++)
     target[i] = f1_target(r, i, lead, behind);
   for (int i = (int) r.n - 1; i >= 0; i--) {
@@ -469,13 +493,24 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
       if (g.nt < kF1Trail)
         g.nt++;
     }
-    if (i == in.follow)
-      f1_box(f, x - 2, y - 2, x + 2, y + 2, kF1White);
-    if (i == 0 && f1_racing(r.kind) && r.state == F1State::IN) {
-      const int rr = 2 + (int) ((in.now_ms / 500) % 3);
-      f1_disc(f, x, y, rr, kF1White, true);
+    const int k = i == 0 ? 1 : (i == in.follow ? 0 : -1);
+    if (k >= 0) {
+      named_i[k] = i;
+      named_x[k] = (int8_t) x;
+      named_y[k] = (int8_t) y;
+      continue;
     }
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, c.rgb);
+  }
+  // The named cars, outlined so a teammate in the same colour beside one
+  // reads apart: the followed driver in the gap ribbon's white, the leader
+  // in gold, so the two outlines don't need the text to tell them apart
+  for (int k = 0; k < 2; k++) {
+    if (named_i[k] < 0)
+      continue;
+    const int x = named_x[k], y = named_y[k];
+    f1_box(f, x - 2, y - 2, x + 2, y + 2, k == 1 ? kF1Gold : kF1White);
+    f1_rect(f, x - 1, y - 1, x + 1, y + 1, r.car[named_i[k]].rgb);
   }
   f1_lap_text(t, sizeof(t), r, in.session);
   if (wide) {

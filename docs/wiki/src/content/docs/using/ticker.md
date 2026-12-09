@@ -62,11 +62,29 @@ With every switch off during play, the ticker shows ESPN's short status for the 
 
 The game clock always has its own row on the board, so it never goes in the ticker.
 
+## Other games' scores
+
+**Other games' scores** on the Ticker card adds the rest of the day after the game's own line: the scores of other games today in the leagues your panel follows, three at a time. It starts off.
+
+Each time the line comes around, the next three games take their place, so a busy Sunday goes by a few games at a time:
+
+`Allen pass short right to Kincaid for 12 yards | PHI 7 ARI 14 1st 6:43 · KC 21 DEN 17 Final · CAR @ MIN 4:25 PM`
+
+- The team names are in each team's color. A live game's clock is yellow, a final is gray, and a game later today shows its start time in blue.
+- At the final, the winner's score is bright and the loser's is dim.
+- Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.
+- The game on the board is left out, since its score is already there.
+- The leagues are the board's own and your favorites' leagues, up to four. Golf and F1 have no games to list.
+
+The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
+
+The scores show while the board has a game up, before, during and after it. They wait while a recap or the demo plays. During a basketball game on a 128-wide board, the row under the clock takes the ticker's place as usual (see [The switches](#the-switches)), so the scores show at breaks and before and after the game.
+
 ## Messages in the ticker
 
 The ticker also says when something needs your attention:
 
-- **Pick a team in the Game Day app or at** and the panel's IP address: the panel has never had a team, mode or favorite picked. It goes away once you pick one, from the app, the device page or Home Assistant. The IP address is there for phones that can't open `.local` names. See [Pick your team](/get-started/pick-your-team/).
+- **Pick a team in the Game Day app, or hold the button for a code to scan**: the panel has never had a team, mode or favorite picked. It goes away once you pick one, from the app, the device page or Home Assistant. Holding the button shows a QR code that opens the device page. See [Pick your team](/get-started/pick-your-team/).
 - **no update for** and a number of minutes, or **no update yet**: the panel has missed three reads from ESPN in a row. The score may be old. It clears by itself when a read comes through.
 - **Favorites: add teams in the app or on the page**: the panel is in Favorite teams with no favorites.
 - **No live games, showing** and a team, like "No live NFL games, showing DAL": Live games found nothing on, so it shows your first favorite until a game starts. See [Show: Favorite teams, Live games](/using/modes/#when-nothing-is-live).
@@ -81,4 +99,16 @@ The two lines read "Running warm" and "Power dipped". The panel no longer dims i
 
 ## Ticker speed
 
-**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 10 (fastest). A new panel starts at 5. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+
+| Ticker speed | About how many letters a second |
+| --- | --- |
+| 1 | 1 |
+| 5 | 2 |
+| 10 | 4 |
+| 15 | 9 |
+| 20 | 22 |
+
+A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
+
+Ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.

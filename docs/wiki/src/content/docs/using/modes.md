@@ -33,7 +33,7 @@ Between seasons the board shows a clock instead of an empty scoreboard. See [Fav
 
 A new panel has no favorites. Until you add one, it shows live games as Live games would, and when nothing is on, the latest final scores and the games still to come (see [When nothing is live](#when-nothing-is-live)). The ticker asks you to pick a team until you choose a mode or a favorite. The panel asks once, right after it joins Wi-Fi, and never covers the board to ask again. In Favorite teams with no favorites, the ticker starts with "Favorites: add teams in the app or on the page". See [Pick your team](/get-started/pick-your-team/).
 
-A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's college basketball comes from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's college basketball in Live games, the panel follows every Division I game. When nothing is live, the Later today games and the final scores cover every league too.
+A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NWSL, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's college basketball comes from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's college basketball in Live games, the panel follows every Division I game. When nothing is live, the Later today games and the final scores cover every league too.
 
 ## Live games
 
@@ -79,7 +79,7 @@ What the panel shows depends on whether you have favorites:
 - **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
 - **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM". A game drops off the Later today list once it starts.
 
-A ranked college team has its AP rank on the corner of its logo on the Later today and final score cards too, the same as on the [game board](/using/football/#before-the-game).
+A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as on the [game board](/using/football/#before-the-game).
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 

@@ -62,7 +62,7 @@ script:
     mode: single
     then:
       - lambda: |-
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           lv_obj_t *cv = id(gd_f1_canvas);
           lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
           if (buf == nullptr || buf->data == nullptr)
@@ -70,7 +70,7 @@ script:
           // What each label shows now, so only what changed is set again
           struct Was {
             int16_t x, y;
-            uint8_t font;
+            uint8_t font, space;
             uint32_t rgb;
             bool shown;
           };
@@ -105,8 +105,8 @@ script:
           id(gameday_ctl).f1_draw(f);
           lv_obj_invalidate(cv);
 
-          // The texts: each label keeps its last place, font, colour and
-          // words, and only what changed is set again.
+          // The texts: each label keeps its last place, font, spacing,
+          // colour and words, and only what changed is set again.
           const lv_font_t *fonts[] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                       id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font()};
           for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
@@ -127,6 +127,10 @@ script:
             if (w.font != (uint8_t) t.font + 1) {
               w.font = (uint8_t) t.font + 1;
               lv_obj_set_style_text_font(l, fonts[(uint8_t) t.font & 3], 0);
+            }
+            if (w.space != t.space) {
+              w.space = t.space;
+              lv_obj_set_style_text_letter_space(l, t.space, 0);
             }
             if (w.rgb != t.rgb + 1) {
               w.rgb = t.rgb + 1;

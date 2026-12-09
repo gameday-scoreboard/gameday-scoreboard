@@ -29,7 +29,8 @@ enum class League : uint8_t {
   LPGA = 11,
   EUR = 12,
   WCVB = 13,
-  MCHK = 14
+  MCHK = 14,
+  NWSL = 15
 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
@@ -71,6 +72,8 @@ constexpr LeagueInfo kLeagues[] = {
     // list (~100-280 KB); cup games come from the kCups reads below.
     {League::MLS, "mls", "soccer/usa.1", "MLS", "soccer", Sport::SOCCER, true, true, 30},
     {League::EPL, "epl", "soccer/eng.1", "EPL", "soccer", Sport::SOCCER, true, true, 30},
+    // The NWSL, women's pro soccer in the US, on the same board as MLS.
+    {League::NWSL, "nwsl", "soccer/usa.nwsl", "NWSL", "soccer", Sport::SOCCER, true, true, 30},
     // An 82-game NBA season schedule is ~1 MB (WNBA ~840 KB): no Up next list.
     {League::NBA, "nba", "basketball/nba", "NBA", "nba", Sport::BASKETBALL, false, false, 30},
     {League::WNBA, "wnba", "basketball/wnba", "WNBA", "wnba", Sport::BASKETBALL, false, false, 30},

@@ -69,6 +69,7 @@ const homeColleges = (state) => {
     mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "" },
     mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "" },
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
+    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "" },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
@@ -314,6 +315,7 @@ const homeColleges = (state) => {
             <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
             <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
             <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
+            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           </div>
         </div>
       </div>
@@ -479,6 +481,8 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
         </div>
       </div>
     </div>
@@ -528,7 +532,7 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows this page's address for a few seconds at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -638,6 +642,12 @@ const homeColleges = (state) => {
           <div class="ctl"><label>ESPN data<small>Scores and logos since the panel started</small></label><span class="val" id="espnData"></span></div>
         </div>
       </details>
+      <div class="card" id="helpCard">
+        <h2>Help</h2>
+        <div class="cbody">
+          <div class="ctl"><label>Report a problem<small>Sends what happened and the panel's details to Game Day support. You see all of it before you send.</small></label><button class="btn" id="reportOpen">Report a problem</button></div>
+        </div>
+      </div>
       <div class="card dangercard">
         <div class="cbody">
           <p class="hint">Reboot keeps everything. Reset Wi-Fi forgets the network. Factory reset erases every setting.</p>
@@ -691,6 +701,27 @@ const homeColleges = (state) => {
         <div class="actions"><button type="button" class="btn" id="ideaCancel">Close</button><button type="submit" class="btn primary" id="ideaSend">Send</button></div>
       </form>
       <p class="hint">Or try what's coming next in the <a href="https://lab.gameday-scoreboard.com" target="_blank" rel="noopener">Beta Lab</a>.</p>
+    </div>
+  </div>
+  <div class="modal" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="sheet ideas-sheet">
+      <h2 id="reportTitle">Report a problem</h2>
+      <p class="hint">Goes to Game Day support when you press Send. Nothing is sent before that, and closing this sends nothing. <a href="https://install.gameday-scoreboard.com/privacy/#problem-reports" target="_blank" rel="noopener">What a report holds</a></p>
+      <form id="reportForm" novalidate>
+        <label class="ifield"><span>Email</span><input class="field" type="email" id="reportEmail" autocomplete="email" maxlength="200"><small>Where we reply.</small></label>
+        <label class="ifield"><span>What happened</span><textarea class="field" id="reportText" maxlength="4000" rows="4"></textarea><small>What the panel did or showed, and when.</small></label>
+        <label class="icheck"><input type="checkbox" id="reportLog" checked> Include recent log</label>
+        <p class="hint ideadetails">The panel's recent warnings and errors. We'll help you either way.</p>
+        <details class="rsent" id="reportSent">
+          <summary>What gets sent</summary>
+          <p class="hint" id="reportStatus" role="status"></p>
+          <dl class="rfacts" id="reportFacts"></dl>
+          <button type="button" class="linkbtn" id="reportRawBtn" aria-expanded="false">Show the raw report</button>
+          <pre class="rraw" id="reportRaw" hidden></pre>
+        </details>
+        <p class="ideamsg" id="reportMsg" role="status"></p>
+        <div class="actions"><button type="button" class="btn" id="reportCancel">Close</button><button type="submit" class="btn primary" id="reportSend">Send</button></div>
+      </form>
     </div>
   </div>
   <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wizTitle" hidden>
@@ -815,7 +846,7 @@ const homeColleges = (state) => {
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
     mode: Number, rotate: Number, lockon: Number, release: Number, collide: Number,
-    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", opp: (v) => v === "1",
+    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
@@ -835,7 +866,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, flrx: String,
-    golfscenes: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1800,7 +1831,7 @@ const homeColleges = (state) => {
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
-  const GOLF_SCENES = ["board", "golfer", "course"];
+  const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
   const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
     sw.setAttribute("role", "switch");
@@ -3265,9 +3296,12 @@ const homeColleges = (state) => {
   // Picking a layout restarts the device; the page waits it out.
   const renderPanels = () => {
     if (!S || !S.panels) return;
-    const cur = String(S.panels);
-    const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
-    $("#matrixSum").textContent = on ? on.textContent : "";
+    // The buttons are the one-row sizes. A panel set to another shape (more
+    // modules wide, or two rows) shows its size with neither button on, and
+    // either button puts it back in one row.
+    const rows = S.rows || 1;
+    const cur = rows === 1 ? String(S.panels) : "";
+    $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
@@ -3407,9 +3441,9 @@ const homeColleges = (state) => {
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
-      restart: "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
+      restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
     { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
-      restart: "The panel is restarting into setup with everything erased, so this page won't reconnect." },
+      restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
   const ICONS = {
@@ -4384,7 +4418,10 @@ const homeColleges = (state) => {
     setTimeout(tick, 3000);
   };
   // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot and never on this one. Stop asking it.
+  // setup hotspot. Stop the stream and the state reads, and ask quietly every
+  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
+  // and on a factory-reset panel that first read opens setup. An answer only
+  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -4392,7 +4429,21 @@ const homeColleges = (state) => {
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
-    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "") + "\" Wi-Fi.");
+    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
+      + "\" Wi-Fi. This page opens again by itself once the panel is back on this Wi-Fi.");
+    let sawDown = false;
+    const probe = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (r.ok && sawDown) { await r.json(); location.reload(); return; }
+        if (!r.ok) sawDown = true;
+      } catch (_) { sawDown = true; }
+      clearTimeout(timer);
+      setTimeout(probe, 5000);
+    };
+    setTimeout(probe, 5000);
   };
 
   // ---- check for updates -----------------------------------------------------
@@ -4749,7 +4800,7 @@ const homeColleges = (state) => {
       r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
     if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-    netMsg("Switching to " + ssid + ". The panel shows JOINING while it tries.");
+    netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -4852,7 +4903,7 @@ const homeColleges = (state) => {
   // Where is this scoreboard: one tap names the panel, or type another.
   const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
-  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl"];
+  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
   const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
   let wiz = null;          // the open walkthrough: {path, i, setup, applied, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
@@ -4960,6 +5011,18 @@ const homeColleges = (state) => {
     walkOn = on;
     setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+  };
   const teamWord = () => {
     const keys = realFavKeys();
     if (keys.length !== 1) return keys.length ? "your teams" : "";
@@ -5064,6 +5127,7 @@ const homeColleges = (state) => {
     nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
     wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
+    nwsl: [3, 4, 5, 6, 7, 8, 9, 10, 11],
   };
   const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
   const homeFound = () => {
@@ -5157,6 +5221,7 @@ const homeColleges = (state) => {
         const n = ticked().length;
         add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
         add.disabled = !n;
+        if (n) homeCount(n);
       };
       for (const k of pro) {
         const b = logoBtn(k);
@@ -5214,18 +5279,28 @@ const homeColleges = (state) => {
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
     starterChips(host);
   };
-  // The payoff's celebration (celebnow=, a do-once key): the first favorite's
-  // score show in its colors, or the panel's own with no favorite. Nothing
-  // when Celebrations is off. The panel refuses one while a game is live or
-  // the screen is dark or on another page (409), and firmware from before
-  // the key doesn't know it (400): either way the walkthrough says nothing.
-  const celebrate = () => {
-    if (S.celebrate === 0) return;
-    // In the settings posts' queue, after the choices made before it.
-    const url = "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    setQueue = setQueue.then(() => fetch(url, { method: "POST" }).catch(() => {}));
+  // The payoff (walk=2): the panel's You're all set, ALL SET with every
+  // team's logo, then the next game, then its own screen, the setup screen
+  // going by itself. In the settings posts' queue, after the choices made
+  // before it. Firmware from before it answers 400: the setup screen goes
+  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
+  // key): the first favorite's score show in its colors, or the panel's own
+  // with no favorite, nothing when Celebrations is off. The panel refuses one
+  // while a game is live or the screen is dark or on another page (409), and
+  // firmware from before that key doesn't know it (400): either way the
+  // walkthrough says nothing.
+  const payoff = () => {
+    walkOn = false;
+    const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    setQueue = setQueue.then(async () => {
+      if (await post("/gameday/set?walk=2")) return;
+      await post("/gameday/set?walk=0");
+      if (celeb) await post(celeb);
+    });
   };
   const SCREENS = {
     W: {
@@ -5417,10 +5492,13 @@ const homeColleges = (state) => {
     P: {
       title: "You're all set",
       build: (body) => {
-        // Once a path: Back and Next again don't play it twice.
+        // Once a path: Back and Next again don't play it twice, and only
+        // hand the panel back.
         if (wiz.played !== wiz.path) {
           wiz.played = wiz.path;
-          celebrate();
+          payoff();
+        } else if (walkOn) {
+          walkPost(false);
         }
         const says = el("p", "wizsays");
         says.id = "wizSays";
@@ -5489,7 +5567,9 @@ const homeColleges = (state) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was.
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
@@ -5503,9 +5583,9 @@ const homeColleges = (state) => {
     const body = $("#wizBody");
     body.innerHTML = "";
     // Each screen keeps the panel's setup screen up (it gives up 2 minutes
-    // after the last post); You're all set hands the panel back before its
-    // celebration plays.
-    walkPost(scr !== "P");
+    // after the last post); You're all set plays the panel's payoff, after
+    // which the panel takes its screen back by itself.
+    if (scr !== "P") walkPost(true);
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
@@ -5723,6 +5803,218 @@ const homeColleges = (state) => {
     }
   };
   ideasFetch("status", null, 8000).then((r) => { $("#ideasLink").hidden = !(r && r.open === true); });
+
+  // ---- Report a problem ------------------------------------------------------
+  // The panel's GET /gameday/report (components/gameday/report_page.cpp), read
+  // when the box opens, shown in full, and sent from this browser to the help
+  // desk only when the owner presses Send. The panel never sends it. Unticked,
+  // Include recent log leaves the report's log object out, and the facts and
+  // the raw view follow: what they show is what Send sends.
+  const REPORT_TO = "https://support.gameday-scoreboard.com/report";
+  const REPORT_EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i;
+  const BOARD_NAMES = { moonhub75: "MoonHub75", "moonhub75-2panel": "MoonHub75", waveshare: "Waveshare", scoreboard75: "Game Day Scoreboard controller" };
+  // ESPHome's log levels, as the report's log.level number
+  const LOG_LEVELS = ["none", "errors only", "warnings", "info", "config", "debug", "verbose", "very verbose"];
+  let reportDoc = null;
+  let reportRead = 0;
+  // A send's outcome, kept when the box was closed before it came, for the
+  // next open; and whether a send is still out.
+  let reportLast = "";
+  let reportSending = false;
+  const reportBody = () => {
+    const report = Object.assign({}, reportDoc);
+    if (!$("#reportLog").checked) delete report.log;
+    return { email: $("#reportEmail").value.trim(), what: $("#reportText").value.trim(), report };
+  };
+  // [label, text] rows for what the report holds, in words. Keys this page
+  // doesn't know yet still show, under Other details, so nothing sent is hidden.
+  const reportFacts = (r) => {
+    const h = r.health || {};
+    const w = r.wifi || {};
+    const rows = [];
+    const add = (label, text) => { if (text !== "" && text != null) rows.push([label, String(text)]); };
+    add("Panel", r.panel);
+    add("Board", BOARD_NAMES[r.board] || r.board);
+    add("Panel size", r.panels === 2 ? "128x64" : r.panels === 1 ? "64x64" : r.panels);
+    add("Firmware", (h.version || "") + (h.channel ? " " + h.channel : "") + (h.built ? ", built " + dayTime(h.built) : ""));
+    add("Panel clock", r.now ? dayTime(r.now) : "Not set yet");
+    if (h.up != null) add("Last restart", restartName(h.start) + ", " + span(h.up) + " ago");
+    if (h.boots != null) add("Starts since power on", h.boots);
+    add("Trouble since power on", h.fault ? restartName(h.fault) + (h.fault_ago != null ? ", " + span(h.fault_ago) + " ago" : "") : h.up != null ? "None" : "");
+    if (h.heap_kb != null) add("Free memory", Math.round(h.heap_kb) + " KiB, largest piece " + Math.round(h.block_kb) + " KiB" + (r.min_kb != null ? ", lowest " + Math.round(r.min_kb) + " KiB" : ""));
+    if (h.psram_kb != null) add("Free PSRAM", Math.round(h.psram_kb) + " KiB");
+    if (h.temp != null) add("Chip temperature", Math.round(h.temp) + " C" + (h.heat ? ", cooling down" : ""));
+    if (h.brownouts != null) add("Power dips", h.brownouts + (h.power === "dipped" ? ", one just now" : ""));
+    const rssi = w.rssi != null ? w.rssi : h.rssi;
+    add("Wi-Fi signal", rssi != null ? rssi + " dBm" + (w.weak ? ", weak" : "") : "");
+    if (w.drops != null) {
+      const causes = Object.entries(w.causes || {}).map(([k, n]) => n + " " + (WIFI_CAUSES[k] || k));
+      add("Wi-Fi drops", w.drops + (causes.length ? " (" + causes.join(", ") + ")" : ""));
+    }
+    if (Array.isArray(w.hist) && w.hist.length) add("Signal history", w.hist.length + " readings");
+    if (h.espn !== undefined) add("Last ESPN read", h.espn == null ? "None yet" : (h.espn === 200 ? "OK" : h.espn === 0 ? "No answer" : "HTTP " + h.espn) + ", " + span(h.espn_ago) + " ago");
+    const m = String(r.mode == null ? "" : r.mode);
+    add("Mode", m === "4" || m === "0" ? "Favorite teams" : isLive(m) ? "Live games" : m);
+    if (Array.isArray(r.favs)) {
+      const names = r.favs.filter(Boolean).map((k) => { const t = teamByKey(k); return t ? t[3] : k; });
+      add("Favorites", names.length ? names.join(", ") : "None");
+    }
+    const c = r.crash || {};
+    add("Saved crash", !c.count ? "None" : c.count + (c.count === 1 ? " crash" : " crashes") + (c.reason ? ", last a " + c.reason : "")
+      + (c.time ? " on " + dayTime(c.time) : "") + (c.version ? " running " + c.version : ""));
+    if (r.log && r.log.ring === false) {
+      add("Recent log", "Not kept on this panel (no room)");
+    } else if (r.log) {
+      const lines = String(r.log.lines || "").split("\n").filter(Boolean).length;
+      add("Recent log", lines + (lines === 1 ? " line" : " lines") + (r.log.level != null ? ", kept at " + (LOG_LEVELS[r.log.level] || r.log.level) : "")
+        + (r.log.dropped ? ", " + r.log.dropped + " missed" : ""));
+    } else {
+      add("Recent log", "Not included");
+    }
+    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1,
+      version: 1, built: 1, channel: 1, temp: 1, heat: 1, brownouts: 1, power: 1, weak: 1, drops: 1, causes: 1, hist: 1, step: 1, day: 1 };
+    const top = { v: 1, panel: 1, board: 1, panels: 1, now: 1, min_kb: 1, mode: 1, favs: 1, health: 1, wifi: 1, crash: 1, log: 1 };
+    const other = [];
+    for (const [k, v] of Object.entries(r)) if (!top[k]) other.push(k + " " + JSON.stringify(v));
+    for (const src of [h, w]) for (const [k, v] of Object.entries(src)) if (!known[k]) other.push(k + " " + JSON.stringify(v));
+    if (other.length) add("Other details", other.join(", "));
+    return rows;
+  };
+  const showReport = () => {
+    const facts = $("#reportFacts");
+    facts.textContent = "";
+    $("#reportRawBtn").hidden = !reportDoc;
+    if (!reportDoc) {
+      $("#reportRaw").hidden = true;
+      return;
+    }
+    const body = reportBody();
+    for (const [k, v] of reportFacts(body.report)) facts.append(el("dt", null, k), el("dd", null, v));
+    const longText = (label, text) => {
+      if (!text) return;
+      const d = el("dd", "rlong");
+      d.appendChild(el("pre", null, text));
+      facts.append(el("dt", null, label), d);
+    };
+    longText("Crash report", body.report.crash && body.report.crash.report);
+    longText("Log lines", body.report.log && body.report.log.lines);
+    $("#reportRaw").textContent = JSON.stringify(body, null, 2);
+  };
+  const readReport = async () => {
+    const n = ++reportRead;
+    reportDoc = null;
+    const status = $("#reportStatus");
+    status.textContent = "Reading the panel's report...";
+    showReport();
+    let text = "Couldn't read the panel's report. Close this and open it again.";
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch("/gameday/report", { cache: "no-store", signal: ctl.signal });
+      const d = await r.json().catch(() => null);
+      clearTimeout(t);
+      if (n !== reportRead) return;
+      if (r.ok && d && d.v === 1) {
+        reportDoc = d;
+        text = "Everything below goes with your email and what you wrote.";
+      } else if (r.status === 404) {
+        text = "This panel's firmware can't gather a report. Install the latest update, or email support@gameday-scoreboard.com.";
+      } else if (d && d.error) {
+        text = "Couldn't read the panel's report (" + d.error + "). Close this and open it again.";
+      }
+    } catch (_) {
+      if (n !== reportRead) return;
+    }
+    status.textContent = text;
+    showReport();
+  };
+  const reportSend = $("#reportSend");
+  const closeReport = () => {
+    reportRead++;
+    $("#reportModal").classList.remove("open");
+  };
+  $("#reportOpen").onclick = () => {
+    $("#reportMsg").textContent = reportSending ? "Your earlier report is still sending..." : reportLast;
+    reportLast = "";
+    reportSend.hidden = false;
+    reportSend.textContent = "Send";
+    $("#reportSent").open = false;
+    $("#reportRaw").hidden = true;
+    $("#reportRawBtn").textContent = "Show the raw report";
+    $("#reportRawBtn").setAttribute("aria-expanded", "false");
+    $("#reportModal").classList.add("open");
+    if ($("#reportEmail").value) $("#reportText").focus(); else $("#reportEmail").focus();
+    readReport();
+  };
+  $("#reportCancel").onclick = closeReport;
+  $("#reportModal").onclick = (ev) => { if (ev.target.id === "reportModal") closeReport(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#reportModal").classList.contains("open")) closeReport(); });
+  $("#reportLog").onchange = showReport;
+  $("#reportEmail").oninput = showReport;
+  $("#reportText").oninput = showReport;
+  $("#reportRawBtn").onclick = () => {
+    const raw = $("#reportRaw");
+    raw.hidden = !raw.hidden;
+    $("#reportRawBtn").textContent = raw.hidden ? "Show the raw report" : "Hide the raw report";
+    $("#reportRawBtn").setAttribute("aria-expanded", String(!raw.hidden));
+  };
+  $("#reportForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = $("#reportMsg");
+    const body = reportBody();
+    if (!REPORT_EMAIL.test(body.email)) { msg.textContent = "Type the email address we should reply to."; return; }
+    if (body.what.length < 5) { msg.textContent = "Tell us what happened."; return; }
+    if (!reportDoc) { msg.textContent = "The panel's report isn't ready yet. Wait for it under What gets sent."; return; }
+    reportSend.disabled = true;
+    reportSending = true;
+    reportLast = "";
+    msg.textContent = "Sending...";
+    const n = reportRead;
+    let r = null;
+    let status = 0;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const res = await fetch(REPORT_TO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, cache: "no-store" });
+      status = res.status;
+      r = await res.json().catch(() => null);
+    } catch (_) {
+    } finally {
+      clearTimeout(t);
+    }
+    reportSend.disabled = false;
+    reportSending = false;
+    const sent = !!(r && r.ok);
+    const text = sent
+      ? "Sent." + (r.ticket ? " Your ticket number is " + r.ticket + "." : "") + " We'll reply to " + body.email + " within one business day."
+      : r && typeof r.error === "string" && r.error
+      ? r.error + (Array.isArray(r.details) && r.details.length ? " " + r.details.join(" ") : "")
+      // A timeout can come after support took the report, so retrying could file it twice.
+      : ctl.signal.aborted ? "Support didn't answer in time. Your report may have arrived: check your email before you try again."
+      : status ? "Support couldn't take the report (HTTP " + status + "). Try again in a minute."
+      : "Couldn't reach Game Day support. Check that this phone or computer is online, then try again.";
+    if (n !== reportRead) {
+      // Closed while this was on its way. Words typed since are a new report
+      // and stay. Words left as they went are cleared once it's in, so Send
+      // can't file it twice. The outcome shows now if the box is open again,
+      // else on the next open.
+      if (sent && $("#reportText").value.trim() === body.what) {
+        $("#reportText").value = "";
+        showReport();
+      }
+      if ($("#reportModal").classList.contains("open")) msg.textContent = text;
+      else reportLast = text;
+      return;
+    }
+    msg.textContent = text;
+    if (sent) {
+      reportSend.hidden = true;
+      $("#reportText").value = "";
+      showReport();
+      return;
+    }
+    reportSend.textContent = "Try again";
+  };
 
   const connect = () => {
     if (es) es.close();

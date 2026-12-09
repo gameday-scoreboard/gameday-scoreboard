@@ -92,6 +92,10 @@ On iPhone and Android, the chooser has an **NCAAH** tab for men's college hockey
 On iPhone and Android, a college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
 :::
 
+:::note[Coming in the next app update]
+On iPhone and Android, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
+:::
+
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
 :::note[Coming in the next app update]
@@ -124,7 +128,7 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 ### Settings
 
 - **Display**: ticker speed, **Showing** (the scoreboard or the clock), the ticker and celebrations. It also has **Between games**, with the countdown to the next game and your own countdown, and on iPhone the night schedule. See [Brightness and the clock](/using/brightness-and-clock/), [The ticker](/using/ticker/) and [Countdowns](/using/countdowns/).
-- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Advanced** has the panel layout, the remote and the panel's memory. On Android the panel layout is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
+- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Advanced** has the panel size, the remote and the panel's memory. On Android the panel size is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
 - **Panels**: every panel saved in the app, and new ones nearby.
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
@@ -141,6 +145,10 @@ On iPhone, once the panel runs firmware with setup on its device page, **Walk th
 :::
 
 :::note[Coming in the next app update]
+On iPhone, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 :::
 
@@ -148,7 +156,7 @@ In both apps, Settings has three pages for the panel, like the device page's tab
 
 - **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. On Android, the **Celebrations** card also has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.
-- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel layout) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
+- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel size) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 :::note[Coming in the next app update]
 On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel size** become sections of **Device** itself, and **Free PSRAM** stays under **Diagnostics**. In both apps, **Remote** and the panel size come after Wi-Fi networks and before **Diagnostics**, as on the device page.
@@ -193,7 +201,7 @@ On iPhone, **Display** gets a **Live pictures** section after the ticker too, wi
 :::
 
 :::note[Coming in the next app update]
-On Android, **Display** gets a **Team records** card after **Live pictures**, like the device page's. **Team records during games** picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back at the end of a quarter or period, halftime and intermissions, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page/#team-records)). A single 64x64 panel doesn't show records. The card shows once the panel runs firmware with the setting.
+On iPhone and Android, **Display** gets **Team records** after **Live pictures**, like the device page's (a section on iPhone, a card on Android). **Team records during games** picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back when it stops between periods, like the end of a quarter or period, halftime or an intermission, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page/#team-records)). A single 64x64 panel doesn't show records. **Team records** shows once the panel runs firmware with the setting.
 :::
 
 On iPhone and Android, **Between games** under **Display** has a **Game leaders** switch after **Countdown to the next game**. At halftime and the final, each team's top players from the box score take a turn with the board (see [Between games](/using/device-page/#between-games)). The switch shows once the panel runs firmware with the card.
@@ -203,6 +211,14 @@ On iPhone, **Between games** under **Display** has a **College Top 25** switch a
 On iPhone, **Between games** also has a **News headlines** switch after **College Top 25**. Every 3 minutes between games, one of ESPN's latest headlines for your teams, or for your leagues on **Live games**, takes a turn with the board (see [News headlines](/using/news/)). It's off until you turn it on, and the switch shows once the panel runs firmware with the card.
 
 On iPhone, once the panel runs firmware with the list of cards, **Between games** under **Display** shows every card the panel has, in the order they take turns, each with its own switch, like the device page's [Between games](/using/device-page/#between-games) list. The switches above are in that list. A card with nothing to show yet, like **Your own countdown** before you pick its day, is greyed with what it needs under its name. Your own countdown, the message card and your pictures are still made under **Customize**.
+
+:::note[Coming in the next app update]
+On iPhone, the **Golf leaderboard** card in that list has a **Tours** row under it with **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type part of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The tours and the tabs show once the panel runs firmware with the golf leaderboard.
+:::
+
+:::note[Coming in the next app update]
+On Android, the **Golf leaderboard** card in the **Between games** list under **Display** has a chip for each tour under its row while it's on, **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type at least three letters of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The chips and the tabs show once the panel runs firmware with the golf leaderboard.
+:::
 
 On iPhone and Android, **Display** has a **Weather** section after **Between games**, like the device page's: type your town or a US ZIP code in **Town or ZIP code** and tap **Look up**. The line under the box says what the panel found, like **Found: Coppell, Texas**, and the last line says when the forecast was last read (see [Set your town](/using/weather/#set-your-town)). The section has its own **Weather card** switch until the panel runs firmware with the list of cards; then the switch is the list's **Weather** row. To forget the town, clear the box and tap **Look up**. The section shows once the panel runs firmware with the weather card.
 
@@ -245,7 +261,7 @@ On Android, **Customize** has an **F1** card after **Flights**, like the device 
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer** or **On screen: the course map**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for each scene, **Leaderboard**, **Your golfer** and **Course map**, where one stays on screen and two or more take turns (the last one on stays on).
+On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam** (PGA Tour only), where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 :::note[Coming in the next app update]
@@ -257,7 +273,7 @@ On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware w
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard** or **On screen: your golfer**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for **Leaderboard** and one for **Your golfer**. One stays on screen and both take turns; the last one on stays on.
+On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
@@ -284,6 +300,10 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
+:::note[Coming in the next app update]
+On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+:::
+
 ## Your panels
 
 The panel list is **Settings > Panels**, and it's what the Board shows until you have a panel. It shows each panel's nickname, with a dot for online and **Offline** next to a panel the app can't reach.
@@ -294,6 +314,10 @@ On iPhone and Android:
 - When the app can't reach any of your panels at once, the rows say **Reconnecting** and the app tries again every few seconds. A phone that was asleep can take a moment to find your panels on the network, even though they're fine. If none answers for three minutes, the rows say **Offline** and the list suggests turning Wi-Fi off and on (in Control Center on iPhone, in Quick Settings on Android).
 - The dots start fresh each time you open the app, so you never see one left over from earlier.
 - A panel you give a new name in its own config stays in your list under the new name, with its nickname.
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
@@ -328,7 +352,7 @@ With no panel saved yet, the panel list has **Try a demo panel**. It opens a dem
 
 ## If the app doesn't list your panel
 
-Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. Both show on the panel when it starts. To see them again, hold the button on the controller for about 1.5 seconds.
+Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. To see both, hold the button on the controller for about 1.5 seconds.
 
 :::note[Coming in the next app update]
 In the Android and iPhone apps, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** while it does, for up to about 10 seconds. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
@@ -342,11 +366,13 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 
 ## The QR code on the panel
 
-The QR code the panel shows during setup, when it has lost Wi-Fi, and once after you set it up on the hotspot page, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+The QR code the panel shows during setup, when it has lost Wi-Fi, and on a Wi-Fi that wants a sign-in, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+
+Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the button on the controller for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 
 ## Without the app
 
 You don't need the app to use the panel.
 
 - **To put it on Wi-Fi**, join the panel's own hotspot from any phone or laptop. It's named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`, and a setup page opens when you join it. See [Set up your panel](/get-started/setup/#without-the-app-use-the-panels-hotspot).
-- **To pick your team and change settings**, open the panel's device page in any browser on the same Wi-Fi, at the `gameday-xxxxxx.local` name or IP address the panel shows. Everything the app sets is there. See [The device page](/using/device-page/).
+- **To pick your team and change settings**, open the panel's device page: hold the button on the controller for about 1.5 seconds and scan the QR code, or type the `gameday-xxxxxx.local` name or IP address shown under it in any browser on the same Wi-Fi. Everything the app sets is there. See [The device page](/using/device-page/).

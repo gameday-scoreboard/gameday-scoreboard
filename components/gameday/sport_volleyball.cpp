@@ -89,8 +89,7 @@ std::string volleyball_status_text(const GameSnapshot &s, const TickerOptions &o
     case GameState::PRE:
       add_part(out, s.game_name);  // a tournament round
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       add_odds(out, s, o);
       add_part(out, detail::venue_line(s, o));
       return out;

@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Every panel serves its own web page. Open it in a browser on any phone or computer on the same Wi-Fi, at the `gameday-xxxxxx.local` name the panel shows when it starts (your panel's six characters, like `gameday-2f6a70.local`), or at its IP address if your phone won't open `.local` names. Hold the button on the controller for about 1.5 seconds and the panel shows both again. See [Wi-Fi](/using/wifi/) for more on the address.
+Every panel serves its own web page. The quickest way in is the QR code: hold the button on the controller for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
 
 The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for two things your browser reads from ESPN itself: the team logos and the **On now** list. The Game Day app shows the same settings, so a change in one shows up in the other.
 
@@ -102,7 +102,7 @@ Groups your favorites into named playlists you can switch between. **New playlis
 
 ### Choosing teams
 
-**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
 
 The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 
@@ -118,7 +118,7 @@ The chooser is for favorites only.
 
 | Setting | What it does |
 | --- | --- |
-| **Ticker speed** | How fast the ticker scrolls, 1 to 10. See [The ticker](/using/ticker/). |
+| **Ticker speed** | How fast the ticker scrolls, 1 to 20. A new panel starts at 10. See [The ticker](/using/ticker/#ticker-speed). |
 | **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns it dark. A live game of your team or a favorite keeps it at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
 | **Game-day wake** | Off to start. Turns a panel you switched off back on before a game of your team or a favorite, **Turns on** 5 minutes to 2 hours before (15 to start). See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). |
 | **After the game** | What the panel does once the final has been up a while: **Stay on the scoreboard** (to start), **Turn off**, **Show the clock**, **Show the Smart board**, **Show effects**, **Show flights** or **Show the weather** until your next game is close. |
@@ -126,7 +126,7 @@ The chooser is for favorites only.
 
 ### Ticker
 
-What scrolls along the bottom of the panel during a game. All of them start on. See [The ticker](/using/ticker/).
+What scrolls along the bottom of the panel during a game. All of them start on except **Other games' scores**. See [The ticker](/using/ticker/).
 
 | Setting | What it does |
 | --- | --- |
@@ -136,6 +136,7 @@ What scrolls along the bottom of the panel during a game. All of them start on. 
 | **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. |
 | **Odds, TV and win chance** | The line, over/under and TV channel before the start, when ESPN has them, in football who is favored to win during the game, and in volleyball the TV channel during the match. |
 | **Pre-game season leaders** | Before the game, each team's season leader: the passing leader with yards and touchdowns in football, home runs in baseball, points per game in basketball and points in hockey. |
+| **Other games' scores** | Off to start. After the game's own line, the scores of other games today in the leagues the panel follows, three at a time, in each team's colors. See [Other games' scores](/using/ticker/#other-games-scores). |
 
 Only the switches for sports your panel follows are shown. Hockey and basketball have no game situation line, so they have no switch of their own.
 
@@ -214,7 +215,7 @@ Your own words, pictures and dates on the panel.
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Facing**, an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. See [F1](/using/f1/).
-- **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer** and **Course map**. See [Golf](/using/golf/#the-golf-page).
+- **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 
 The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, the same switch as that card's row in [Between games](#between-games).
 
@@ -239,13 +240,15 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 - **Setup**: things you set once.
   - **Run setup** opens the setup walkthrough: Quick start or Make it yours, a screen at a time. It opens by itself the first time the page loads on a panel nobody has set up yet. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
   - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone. Tap **choose manually** to pick one from the list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A new panel starts on US Central.
-  - **Show how to connect when the panel starts**: after it joins Wi-Fi, the panel shows its address for about 8 seconds. Turn it off to go straight to the scoreboard.
+  - **Show how to connect when the panel starts**: off unless you turn it on. When it's on, the panel shows its address for about 8 seconds after it joins Wi-Fi, then the scoreboard. Off, it goes straight to the scoreboard. Holding the button on the controller shows the address any time, with a QR code for this page.
   - **Backup**: **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks and the WiZmote pairing aren't in the file. See [Back up and restore settings](/using/backup/).
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).
 - **Wi-Fi networks**: the networks the panel remembers, in the order it tries them, with **Forget** for each. Forgetting the network the panel is on moves it to the next saved one right away. **Add network** lists the networks the panel can see, and saves the one you tap or type, with its password, without taking the panel off its Wi-Fi, and offers to switch to it when it's in range. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 - **Remote**: with no remote paired, one row, **Add a remote**, and a **Get one** link to the [WiZmote remote](/using/remote/) page. Tap **Add a remote** and press any button on the remote within 30 seconds to pair it. Once a remote is paired, **Remote** shows its status, **Pair a different remote**, **Unpair remote** and what buttons 1 to 4 show.
 - **Panel size**: one row showing **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel: open it and click the picture that matches your panel, **128x64** or **64x64**. Two 64x64 side by side count as 128x64. The panel restarts with the new layout. See [Panel sizes and layouts](/using/panel-sizes/).
 - **Diagnostics**: see [below](#diagnostics).
+
+Under them, **Help** has **Report a problem**: see [Help](#help).
 
 ### Diagnostics
 
@@ -254,6 +257,19 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 **Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**.
 
 While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
+
+### Help
+
+**Report a problem** sends a problem report to Game Day support, with the panel's details, so you don't have to look anything up. Nothing goes until you press **Send**, and closing the box sends nothing.
+
+- **Email** is where we reply.
+- **What happened** is what the panel did or showed, and when.
+- **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
+- **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash and the log lines. **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
+
+After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way: open it again to see how the send ended. Until support answers, it says **Your earlier report is still sending...**. Once a report is in, the words you sent are cleared, so pressing **Send** again can't send the same report twice.
+
+Your browser reads the report from the panel and sends it to support.gameday-scoreboard.com itself; the panel never sends it anywhere. [Privacy: Problem reports](https://install.gameday-scoreboard.com/privacy/#problem-reports) says what a report holds, what it never holds, and how long it's kept. A panel on firmware too old for reports says so in the box; update it, or email support.
 
 ### Reboot and resets
 

@@ -360,6 +360,19 @@ button { font: inherit; color: inherit; }
 .ideas-sheet .icheck input { accent-color: var(--accent); width: 18px; height: 18px; }
 .ideas-sheet .ideadetails { margin: 4px 0 0 26px; }
 .ideas-sheet .ideamsg { min-height: 1.2em; margin: 12px 0; font-size: 14px; }
+/* Report a problem: what gets sent, in words, and the raw report */
+.rsent { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.rsent summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.rsent .hint { margin: 8px 0; }
+.rfacts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; font-size: 13px; }
+.rfacts dt { color: var(--muted); }
+.rfacts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.rfacts dd.rlong { grid-column: 1 / -1; }
+.rfacts pre, .rraw {
+  margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+}
+.rraw { margin-top: 8px; }
 .foot span { margin: 0 6px; }
 
 /* up next */

@@ -35,7 +35,7 @@ The panel listens only after you tap **Add a remote**, and only for those 30 sec
 The panel pairs with one remote at a time. **Pair a different remote** in the **Remote** section listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
 
 :::note[Coming in the next app update]
-In the Game Day app, **Remote** gets the same **Add a remote** row and **Get one** link. Until then, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+In the Game Day app, **Remote** pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4. Until your app has it, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
 :::
 
 ## The buttons
@@ -67,7 +67,7 @@ To change what a button does, reorder your favorites on the device page or in th
 
 **Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist no longer moves the buttons.
 
-The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS and Premier League) and volleyball (women's college). Under each sport, in this order:
+The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
 - **All NFL live games** (one for each league in the sport): Live games in that league only. See [One league's live games](#one-leagues-live-games).
 - **My football teams**: your favorites in that sport, the same as that sport's row under Playing. It's listed when you have two or more favorites in the sport and favorites in another sport too.

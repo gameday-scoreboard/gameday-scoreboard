@@ -214,10 +214,17 @@ inline int32_t wx_days_from_civil(int y, unsigned m, unsigned d) {
   return era * 146097 + (int32_t) doe - 719468;
 }
 
+// The years a reply's date may be in. Open-Meteo's are days from the panel's
+// own; outside these, the minutes since 1970 of a date and the days after it
+// (day * 1440) would no longer fit an int32_t, past the year 6053.
+constexpr int kWxYearMin = 1970;
+constexpr int kWxYearMax = 2999;
+
 // "2026-11-05" as days since 1970-01-01; 0 when it isn't a date.
 inline int32_t wx_days_from_date(const char *date) {
   int y = 0, m = 0, d = 0;
-  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31)
+  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || y < kWxYearMin || y > kWxYearMax || m < 1 ||
+      m > 12 || d < 1 || d > 31)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d);
 }
@@ -226,8 +233,8 @@ inline int32_t wx_days_from_date(const char *date) {
 // are the panel's own, its time zone asked for); 0 when it isn't one.
 inline int32_t wx_local_minutes(const char *t) {
   int y = 0, m = 0, d = 0, hh = 0, mm = 0;
-  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || m < 1 || m > 12 || d < 1 ||
-      d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
+  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || y < kWxYearMin ||
+      y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
 }
@@ -868,13 +875,19 @@ inline bool wx_gap_ok(uint32_t espn_quiet_ms) { return espn_quiet_ms >= kWxEspnG
 
 // Whether a weather read starts now. A forecast waits for the gap
 // (gap_ok: a picked page, or no board read waiting after a settings change
-// and the next ESPN read kWxEspnGapMs off). A town's lookup goes without the
-// gap: a live game reads ESPN every 10 s and never leaves one, and setup's
-// Where's home needs the place while the game plays. It still runs between
-// ESPN reads, never beside one, so at most the next poll waits for it, and
-// it lets the board's read after a settings change go first (side_wait).
-inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool lookup_due) {
-  return gap_ok || (lookup_due && !side_wait);
-}
+// and the next ESPN read kWxEspnGapMs off). A new town's reads go without
+// the gap (now: its lookup, then its first forecast): a live game reads ESPN
+// every 10 s and never leaves one, and setup's Where's home needs the place
+// and its weather while the game plays. They still run between ESPN reads,
+// never beside one, so at most the next poll waits for each, and they let
+// the board's read after a settings change go first (side_wait).
+inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool now) { return gap_ok || (now && !side_wait); }
+
+// Whether a game the panel follows being live holds the forecast read back
+// until it ends. It does, except with the Weather page on screen (its bottom
+// row has the score) and for a place's first forecast (first: none read since
+// the town was found, or since boot), which goes between two polls the way
+// the town's lookup does.
+inline bool wx_live_holds(bool live, bool page_up, bool first) { return live && !page_up && !first; }
 
 }  // namespace espn

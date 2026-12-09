@@ -1,1 +1,1 @@
-{"$ref":"http://sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057450/competitions/401839142/status?lang=en&region=us","clock":0.0,"displayClock":"0:00","period":57,"type":{"id":"3","name":"STATUS_FINAL","state":"post","completed":true,"description":"Final","detail":"Final","shortDetail":"Final"},"flag":"CHECKER"}
+{"period":57,"type":{"state":"post"},"flag":"CHECKER"}

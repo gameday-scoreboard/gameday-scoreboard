@@ -23,7 +23,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | --- | --- |
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
-| **Scroll Speed** | The ticker speed, 1 to 10. |
+| **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
 | **Select Page** | The Scoreboard or the Clock page, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
@@ -39,7 +39,7 @@ The **Team** entity is gone, along with My team.
 
 A few diagnostic sensors, the Wi-Fi signal and the free memory readings, are there but turned off until you turn them on in Home Assistant.
 
-Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel layout have no entities. Set them on the device page or in the app.
+Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Set them on the device page or in the app.
 
 A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
 

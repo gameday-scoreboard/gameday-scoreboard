@@ -237,6 +237,13 @@ int main() {
       const uint32_t favs[] = {5077389, 4426182};
       return parse_golf(json, League::PGA, favs, 2, b);
     });
+    // The same read with Moments on keeps the whole field (in PSRAM) for
+    // golf_moments.h.
+    measure("poll_golf_field", [&] {
+      GolfBoard b;
+      const uint32_t favs[] = {5077389, 4426182};
+      return parse_golf(json, League::PGA, favs, 2, b, true);
+    });
   }
   // The weather card's reads from Open-Meteo (weather.h): the town's lookup,
   // once per town, and the forecast every half hour (with the Weather
@@ -340,7 +347,7 @@ int main() {
     // One golfer's hole scores (golf_scores.h), as the golf read takes them
     // from a scoreboard: that golfer alone through the filter. The fixture
     // is the biggest golfer of the 2026 RSM Classic's final (7,705 B as sent;
-    // 147 golfers, 803,831 B in all).
+    // 147 golfers, 803,831 B in all), trimmed to the fields the panel reads.
     std::string json = slurp("fixtures/golf_competitor_rsm_raw.json");
     measure("golf_competitor", [&] {
       JsonDocument filter(espn::detail::json_allocator());

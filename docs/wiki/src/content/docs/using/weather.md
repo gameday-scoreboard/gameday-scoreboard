@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/)'s Display tab,
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
 
 Setting a town turns the **Weather** switch in the **Between games** list on. Turn the switch off to keep the town and hide the card; clear the box and press **Look up** to forget the town.
 
@@ -47,6 +47,8 @@ A line along the bottom is always there, so nothing else moves:
 - Otherwise, from 9 PM to midnight, tomorrow's high and low, like **Tomorrow 81 / 63**.
 - Otherwise, the next sunrise or sunset, like **Sunset 5:22 PM**.
 
+When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying.
+
 At night a clear sky shows a moon, and the page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
 While you picked **Weather** under **Showing**, the panel still checks your games now and then for that bottom line: as often as a panel that's off does for **Game-day wake**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
@@ -69,7 +71,7 @@ This works without a town set and whether the weather card is on or off. The pan
 
 ## How often it reads
 
-The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. It doesn't read while a game it follows is live, so the forecast never takes time from the scores; it reads again once the game ends. The Weather page is the exception: while it's on screen, the forecast keeps its 30 minutes, live game or not.
+The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
 
 If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
 

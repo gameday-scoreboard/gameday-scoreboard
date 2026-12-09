@@ -195,7 +195,12 @@ inline GolfRoundState round_state_of(JsonObjectConst status) {
   if (state == nullptr) return GolfRoundState::UNKNOWN;
   if (strcmp(state, "pre") == 0) return GolfRoundState::SCHEDULED;
   if (strcmp(state, "in") == 0) return GolfRoundState::IN_PROGRESS;
-  if (strcmp(state, "post") == 0) return GolfRoundState::PLAY_COMPLETE;
+  // ESPN sends a suspended round (darkness, weather) as "post" with
+  // completed false (the recorded 2026-11-21 RSM scoreboard): play resumes,
+  // so the round isn't over and a cut sent then is still projected.
+  if (name != nullptr && strcmp(name, "STATUS_SUSPENDED") == 0) return GolfRoundState::IN_PROGRESS;
+  if (strcmp(state, "post") == 0)
+    return status["type"]["completed"] == false ? GolfRoundState::IN_PROGRESS : GolfRoundState::PLAY_COMPLETE;
   return GolfRoundState::UNKNOWN;
 }
 
@@ -255,6 +260,7 @@ inline void fill_golf_tournament_filter(JsonDocument &filter) {
   fst["period"] = true;
   fst["type"]["name"] = true;
   fst["type"]["state"] = true;
+  fst["type"]["completed"] = true;
 }
 
 // The whole leaderboard document from `in`: a buffer and its length, or a

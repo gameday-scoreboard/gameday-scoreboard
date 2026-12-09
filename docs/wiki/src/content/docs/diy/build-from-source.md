@@ -14,9 +14,8 @@ Build from the YAML when your board has its own pins, when you want to change so
 | `firmware/gameday-waveshare.yaml` | The release build for the Waveshare ESP32-S3-RGB-Matrix, the board in a Game Day Scoreboard. It names the build and picks the pin map. |
 | `firmware/gameday.yaml` | The release build for the MoonHub75 pinout. |
 | `firmware/gameday-2panel.yaml` | `gameday.yaml` starting two panels wide. The installer offers it for a 128x64 display. |
-| `firmware/gameday-scoreboard75.yaml` | The build for the early scoreboard75 test controllers. Not for DIY boards. |
-| `firmware/controllers/` | One pin map per board: `waveshare.yaml`, `moonhub75.yaml` and `scoreboard75.yaml`. |
-| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel layout, the pages and settings. Don't build it directly. |
+| `firmware/controllers/` | One pin map per board: `waveshare.yaml` and `moonhub75.yaml`. |
+| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
 | `firmware/web/` | The device page. |
 | `components/` | The firmware's own ESPHome components. |
@@ -25,7 +24,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 The components in `components/` are:
 
 - `gameday`: ESPN fetching, parsing and game logic, in C++.
-- `panel_layout`: the one-panel or two-panel layout, applied at boot from a saved choice, so one binary serves both layouts.
+- `panel_layout`: the panel size, one panel or two, applied at boot from a saved choice, so one binary serves both sizes.
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 

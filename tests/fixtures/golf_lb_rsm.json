@@ -4,25 +4,14 @@
    "id": "401850981",
    "name": "The RSM Classic",
    "tournament": {
-    "id": "3358",
-    "displayName": "The RSM Classic",
-    "major": false,
-    "scoringSystem": {
-     "id": "1",
-     "name": "Medal"
-    },
-    "numberOfRounds": 4,
     "cutRound": 2,
     "cutScore": -2,
     "cutCount": 66
    },
    "status": {
     "type": {
-     "id": "3",
-     "name": "STATUS_FINAL",
      "state": "post",
-     "completed": true,
-     "description": "Final"
+     "completed": true
     }
    },
    "competitions": [
@@ -31,10 +20,8 @@
      "status": {
       "period": 5,
       "type": {
-       "id": "3",
        "name": "STATUS_FINAL",
        "state": "post",
-       "description": "Final",
        "detail": "Final",
        "shortDetail": "Complete"
       }
@@ -42,7 +29,6 @@
      "competitors": [
       {
        "id": "4585549",
-       "sortOrder": 1,
        "status": {
         "displayValue": "F",
         "period": 5,
@@ -50,19 +36,11 @@
         "startHole": 0,
         "thru": 0,
         "playoff": true,
-        "behindCurrentRound": false,
-        "detail": "-5(F)",
         "type": {
-         "id": "2",
          "name": "STATUS_FINISH",
-         "state": "post",
-         "completed": true,
-         "description": "Finish",
-         "detail": "Finish",
-         "shortDetail": "F"
+         "state": "post"
         },
         "position": {
-         "id": "1",
          "displayName": "1",
          "isTie": false
         }
@@ -73,78 +51,38 @@
        },
        "linescores": [
         {
-         "value": 68.0,
          "displayValue": "-4",
-         "period": 1,
-         "inScore": 36,
-         "outScore": 32,
-         "currentPosition": 17,
-         "teeTime": "2026-11-19T14:14Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "value": 65.0,
          "displayValue": "-5",
-         "period": 2,
-         "inScore": 34,
-         "outScore": 31,
-         "startPosition": 17,
-         "currentPosition": 1,
-         "teeTime": "2026-11-20T15:20Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         },
         {
-         "value": 68.0,
          "displayValue": "-2",
-         "period": 3,
-         "inScore": 33,
-         "outScore": 35,
-         "startPosition": 1,
-         "currentPosition": 4,
-         "teeTime": "2026-11-21T16:15Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 3
         },
         {
-         "value": 65.0,
          "displayValue": "-5",
-         "period": 4,
-         "inScore": 31,
-         "outScore": 34,
-         "startPosition": 4,
-         "currentPosition": 1,
-         "teeTime": "2026-11-22T13:59Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 4
         },
         {
-         "value": 0.0,
          "displayValue": "-",
-         "period": 5,
-         "currentPosition": 1,
-         "teeTime": "2026-11-23T19:09Z",
-         "hasStream": false,
-         "isPlayoff": true
+         "period": 5
         },
         {
-         "period": 402,
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 402
         }
        ],
        "athlete": {
         "displayName": "Marco Penge",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/eng.png",
-         "alt": "England"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/eng.png"
         }
        }
       },
       {
        "id": "10054",
-       "sortOrder": 21,
        "status": {
         "displayValue": "F",
         "period": 4,
@@ -152,21 +90,12 @@
         "hole": 9,
         "startHole": 10,
         "thru": 18,
-        "displayThru": "18*",
         "playoff": false,
-        "behindCurrentRound": true,
-        "detail": "-5(F)",
         "type": {
-         "id": "2",
          "name": "STATUS_FINISH",
-         "state": "post",
-         "completed": true,
-         "description": "Finish",
-         "detail": "Finish",
-         "shortDetail": "F"
+         "state": "post"
         },
         "position": {
-         "id": "21",
          "displayName": "T21",
          "isTie": true
         }
@@ -177,64 +106,31 @@
        },
        "linescores": [
         {
-         "value": 70.0,
          "displayValue": "E",
-         "period": 1,
-         "inScore": 36,
-         "outScore": 34,
-         "currentPosition": 90,
-         "teeTime": "2026-11-19T14:14Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "value": 70.0,
          "displayValue": "-2",
-         "period": 2,
-         "inScore": 35,
-         "outScore": 35,
-         "startPosition": 90,
-         "currentPosition": 50,
-         "teeTime": "2026-11-20T15:20Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         },
         {
-         "value": 68.0,
          "displayValue": "-2",
-         "period": 3,
-         "inScore": 35,
-         "outScore": 33,
-         "startPosition": 50,
-         "currentPosition": 47,
-         "teeTime": "2026-11-21T16:15Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 3
         },
         {
-         "value": 65.0,
          "displayValue": "-5",
-         "period": 4,
-         "inScore": 34,
-         "outScore": 31,
-         "startPosition": 47,
-         "currentPosition": 21,
-         "teeTime": "2026-11-22T13:26Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 4
         }
        ],
        "athlete": {
         "displayName": "Denny McCarthy",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       },
       {
        "id": "10048",
-       "sortOrder": 41,
        "status": {
         "displayValue": "F",
         "period": 4,
@@ -242,21 +138,12 @@
         "hole": 18,
         "startHole": 1,
         "thru": 18,
-        "displayThru": "18*",
         "playoff": false,
-        "behindCurrentRound": true,
-        "detail": "E(F)",
         "type": {
-         "id": "2",
          "name": "STATUS_FINISH",
-         "state": "post",
-         "completed": true,
-         "description": "Finish",
-         "detail": "Finish",
-         "shortDetail": "F"
+         "state": "post"
         },
         "position": {
-         "id": "40",
          "displayName": "T40",
          "isTie": true
         }
@@ -267,82 +154,41 @@
        },
        "linescores": [
         {
-         "value": 71.0,
          "displayValue": "+1",
-         "period": 1,
-         "inScore": 35,
-         "outScore": 36,
-         "currentPosition": 111,
-         "teeTime": "2026-11-19T15:31Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "value": 67.0,
          "displayValue": "-5",
-         "period": 2,
-         "inScore": 34,
-         "outScore": 33,
-         "startPosition": 111,
-         "currentPosition": 32,
-         "teeTime": "2026-11-20T14:14Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         },
         {
-         "value": 68.0,
          "displayValue": "-2",
-         "period": 3,
-         "inScore": 36,
-         "outScore": 32,
-         "startPosition": 32,
-         "currentPosition": 22,
-         "teeTime": "2026-11-21T14:25Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 3
         },
         {
-         "value": 70.0,
          "displayValue": "E",
-         "period": 4,
-         "inScore": 36,
-         "outScore": 34,
-         "startPosition": 22,
-         "currentPosition": 40,
-         "teeTime": "2026-11-22T12:53Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 4
         }
        ],
        "athlete": {
         "displayName": "Nick Hardy",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       },
       {
        "id": "10030",
-       "sortOrder": 82,
        "status": {
         "displayValue": "CUT",
         "period": 2,
         "hole": 9,
         "startHole": 10,
-        "behindCurrentRound": true,
-        "detail": "E(CUT)",
         "type": {
-         "id": "3",
          "name": "STATUS_CUT",
-         "state": "post",
-         "completed": false,
-         "description": "Missed Cut",
-         "detail": "Missed Cut",
-         "shortDetail": "CUT"
+         "state": "post"
         },
         "position": {
-         "id": "76",
          "displayName": "-",
          "isTie": false
         }
@@ -353,56 +199,31 @@
        },
        "linescores": [
         {
-         "value": 70.0,
          "displayValue": "E",
-         "period": 1,
-         "inScore": 34,
-         "outScore": 36,
-         "currentPosition": 90,
-         "teeTime": "2026-11-19T15:20Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "value": 72.0,
          "displayValue": "E",
-         "period": 2,
-         "inScore": 36,
-         "outScore": 36,
-         "startPosition": 90,
-         "currentPosition": 76,
-         "teeTime": "2026-11-20T14:14Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "Zach Bauchou",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       },
       {
        "id": "11098",
-       "sortOrder": 146,
        "status": {
         "displayValue": "WD",
         "period": 1,
-        "behindCurrentRound": true,
-        "detail": "+5(WD)",
         "type": {
-         "id": "3",
          "name": "STATUS_CUT",
-         "state": "post",
-         "completed": false,
-         "description": "Withdrawn",
-         "detail": "Withdrawn",
-         "shortDetail": "WD"
+         "state": "post"
         },
         "position": {
-         "id": "150",
          "displayName": "-",
          "isTie": false
         }
@@ -413,26 +234,18 @@
        },
        "linescores": [
         {
-         "value": 75.0,
          "displayValue": "+5",
-         "period": 1,
-         "teeTime": "2026-11-19T13:41Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "value": 0.0,
          "displayValue": "-",
-         "period": 2,
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "Cameron Champ",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       }
@@ -445,8 +258,6 @@
      "name": "Sea Island Golf Club (Seaside Course)",
      "totalYards": 7157,
      "shotsToPar": 70,
-     "parIn": 35,
-     "parOut": 35,
      "host": true,
      "holes": [
       {
@@ -539,21 +350,13 @@
        "shotsToPar": 4,
        "totalYards": 470
       }
-     ],
-     "address": {
-      "city": "Saint Simons Island",
-      "state": "GA",
-      "country": "USA",
-      "zipCode": "31522"
-     }
+     ]
     },
     {
      "id": "10694",
      "name": "Sea Island Golf Club (Plantation Course)",
      "totalYards": 7060,
      "shotsToPar": 72,
-     "parIn": 36,
-     "parOut": 36,
      "host": false,
      "holes": [
       {
@@ -646,13 +449,7 @@
        "shotsToPar": 5,
        "totalYards": 560
       }
-     ],
-     "address": {
-      "city": "Saint Simons Island",
-      "state": "GA",
-      "country": "USA",
-      "zipCode": "31522"
-     }
+     ]
     }
    ]
   }

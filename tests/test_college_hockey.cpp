@@ -114,7 +114,7 @@ static void test_league() {
   }
   CHECK(n >= 60 && alaska && union_ && stonehill);
 
-  CHECK_EQ((int) kLeagueCount, 15);
+  CHECK_EQ((int) kLeagueCount, 16);  // the NWSL is 15
   CHECK_EQ((int) game_league_slot((uint8_t) League::MCHK), 11);
   CHECK(recap_bit((uint8_t) League::MCHK) == (1u << 14));
 
@@ -297,7 +297,7 @@ static void test_live_game() {
   GameSnapshot fin = event("event_mchk_live_final.json", kMichSt);
   CHECK(fin.state == GameState::POST && fin.completed && fin.team_winner);
   CHECK_EQ((int) fin.period, 4);
-  CHECK_EQ(status_text(fin, TickerOptions(), ""), std::string("Final/OT | MSU 8-4-1 | OSU 5-10-0"));
+  CHECK_EQ(status_text(fin, TickerOptions(), ""), std::string("Final/OT | #9 MSU 8-4-1 | OSU 5-10-0"));
   CHECK_EQ(hockey_splash(goal, fin, true, false).text, std::string("MSU WINS!"));
   CHECK_EQ(score_period(fin), std::string("OT"));
 }

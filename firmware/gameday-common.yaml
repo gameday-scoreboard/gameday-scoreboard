@@ -5,7 +5,7 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.11.7"
+  version: "2026.12.0"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
   # Where the panel looks for new releases. A bench build can point it at a
@@ -19,9 +19,10 @@ substitutions:
   display_panel_height: "64"
   display_layout: HORIZONTAL
   display_layout_rows: "1"
-  # The widest chain this firmware supports. The count actually driven comes
-  # from the saved "Panels" choice, applied by panel_layout at boot.
-  display_layout_cols: "2"
+  # The longest chain this firmware supports, in 64x64 modules. The shape
+  # actually driven (one, two or four in a row, or two rows of two) comes
+  # from the saved "Panel size" choice, applied by panel_layout at boot.
+  display_layout_cols: "4"
   # Panels driven before anyone picks: 1 for a DIY 64x64, 2 on boards that ship
   # with a 128x64. Also what Factory Reset returns to.
   default_panel_cols: "1"
@@ -54,7 +55,7 @@ substitutions:
 # switch, a favorite change, a live poll). Those used to clear a GameSnapshot
 # (1,264 B) or a Job (about 1.6 KB) with `x = T{}`, which builds the new one
 # on the stack first; they clear in place now (in_place.h). The most measured
-# (scoreboard75 and MoonHub75, Oct 2026, page open) was 10.7 KB on a favorite
+# (an early test board and MoonHub75, Oct 2026, page open) was 10.7 KB on a favorite
 # change before that and about 6.1 KB after, so 16 KB leaves room for
 # ESPHome's next change to the event push. /gameday/heap reports what's left.
 #
@@ -311,12 +312,13 @@ font:
     size: 32
     glyphs: *panel_glyphs
 
-# Panel count from the saved preference, applied before the display starts.
+# Screen shape from the saved preference, applied before the display starts.
 panel_layout:
   id: gd_panels
   display_id: matrix
   default_cols: ${default_panel_cols}
-  max_cols: 2
+  max_cols: 4
+  max_rows: 2
 
 # Built with DEBUG, run at INFO: the DEBUG lines (each ESPN read, each HTTP
 # header, each logo, each flash write) went to every log viewer all day for
@@ -415,6 +417,8 @@ wifi:
         // counter stays parked at zero.
         id(gd_ever_connected) = true;
         id(gd_offline_seconds) = 0;
+        // The next outage picks the name Lost Wi-Fi shows afresh.
+        id(boot_lost_count) = -1;
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
@@ -820,8 +824,9 @@ gameday:
         if (logo)
           id(gd_show_logos).execute();
         if (logo || x == "walk")
-          id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_16)->get_lv_font(),
-                                    id(spleen_32)->get_lv_font(), id(gd_logo_blank), id(qc_active));
+          id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                    id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
+                                    id(gd_logo_blank), id(qc_active));
     # Game-day wake: a game is near (the component only asks while Power is
     # off), and After the game's Off once the final has lingered.
     - if:
@@ -1054,8 +1059,6 @@ gameday:
         team_record: !lambda 'return gameday::panel_text(x.team_record);'
         opponent_record: !lambda 'return gameday::panel_text(x.opponent_record);'
         records: !lambda 'return x.records;'
-        team_rank: !lambda 'return x.team_rank;'
-        opponent_rank: !lambda 'return x.opponent_rank;'
         splash_text: !lambda 'return gameday::panel_text(x.splash_text);'
         splash_color: !lambda 'return (int) x.splash_color;'
         celeb_kind: !lambda 'return (int) x.celeb_kind;'
@@ -1205,12 +1208,15 @@ number:
     name: "Scroll Speed"
     id: shared_scroll_speed
     icon: "mdi:speedometer"
+    # 1 to 20 in even steps (components/gameday/scroll_speed.h). A value
+    # saved on the old 1 to 10 scale is set to 10 once, at the first start
+    # of firmware with this scale (GamedayComponent::setup).
     min_value: 1
-    max_value: 10
+    max_value: 20
     step: 1
     optimistic: true
     restore_value: true
-    initial_value: 5
+    initial_value: 10
     entity_category: config
     set_action:
       - lambda: 'id(gameday_ctl).sync_soon();'

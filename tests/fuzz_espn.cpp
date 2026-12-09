@@ -231,6 +231,10 @@ bool golf_whole_document(const uint8_t *data, size_t size, const uint32_t *fav_i
   JsonDocument filter;
   // The read's own filter: a bad value fails a read only where it is kept.
   espn::detail::fill_golf_filter(filter);
+  // And the fields the streaming read keeps for each golfer's scorecard
+  // (golf_scores.h), so both reads fail on the same bad values: without
+  // them this read skipped a hole's {"period":} that the stream refuses.
+  espn::golf::fill_golf_competitor_filter(filter["events"][0]["competitions"][0]["competitors"][0].as<JsonObject>());
   JsonDocument doc;
   if (deserializeJson(doc, (const char *) data, size, DeserializationOption::Filter(filter),
                       DeserializationOption::NestingLimit(20)))
@@ -543,16 +547,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     // the whole document must name the same course.
     uint32_t id = 0;
     uint8_t courses = 0;
+    GolfBoardCut cut;
     ChunkSource src(data, size, chunk);
-    const bool ok = parse_golf_courses_from(src, id, courses);
+    const bool ok = parse_golf_courses_from(src, id, courses, cut);
     golf::GolfTournament t;
     const bool ok_w = golf::parse_golf_tournament((const char *) data, size, t);
-    if (ok != ok_w || (ok && (id != golf::host_course_id(t) || courses != t.n_courses))) {
+    if (ok != ok_w || (ok && (id != golf::host_course_id(t) || courses != t.n_courses ||
+                              cut.made != t.cut.made() || (cut.made && cut.score != t.cut.score)))) {
       fprintf(stderr, "the course read (%d, %u, %u) and the whole document (%d) differ\n", ok, (unsigned) id,
               (unsigned) courses, ok_w);
       abort();
     }
-    sink = sink + id + courses;
+    sink = sink + id + courses + (uint32_t) cut.score;
   }
 
   GameSnapshot prev;

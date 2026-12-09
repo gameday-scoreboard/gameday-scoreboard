@@ -22,9 +22,9 @@ Your browser saves a small file named after the panel and the day, like `gameday
 
 The page says **Restored** when the panel has the settings. A file from another panel works the same way; the page tells you which panel it came from before you say yes.
 
-If the backup has a different panel layout (one 64x64 panel against a 128x64 one), the panel restarts with the new layout and the page reconnects when it's back.
+If the backup has a different panel size (one 64x64 panel against a 128x64 one), the panel restarts with the new size and the page reconnects when it's back.
 
-A backup from another panel leaves this panel's nickname and panel layout as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings both back, and a different layout still restarts it.
+A backup from another panel leaves this panel's nickname and panel size as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings both back, and a different size still restarts it.
 
 ## What's in the file
 
@@ -40,7 +40,7 @@ A backup from another panel leaves this panel's nickname and panel layout as the
 - The night schedule: its times, the screen and the night brightness
 - Game-day wake, its **Turns on** time, **After the game** and **Holiday effects**
 - The message card's text, list address and timing
-- The panel layout, **Brightness** and **Ticker speed**
+- **Panel size**, **Brightness** and **Ticker speed**
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
 
 The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town and switch, the tours you picked on the [Golf leaderboard](/using/golf/) card, and every switch in the **Between games** list. Golfers you follow come back by name. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
@@ -66,6 +66,8 @@ The panel checks the whole file before it changes anything. If a setting in it h
 ## When something is left out
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
+
+**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Screen** if you like. See [Ticker speed](/using/ticker/#ticker-speed).
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 

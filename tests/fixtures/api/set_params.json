@@ -36,6 +36,7 @@
   "jump",
   "banner",
   "leaders",
+  "scores",
   "night",
   "nightstart",
   "nightend",
@@ -60,6 +61,7 @@
   "f1moments",
   "f1driver",
   "golfscenes",
+  "golfmoments",
   "cards",
   "leaderboards",
   "wake",
@@ -80,5 +82,8 @@
   "fxlists",
   "fxlist",
   "celebnow",
-  "walk"
+  "walk",
+  "hometeams",
+  "offer",
+  "big"
 ]

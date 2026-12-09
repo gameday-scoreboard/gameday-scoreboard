@@ -37,6 +37,7 @@ constexpr int kMaxTop = 4;
 // Moments one read can return. Past that the least important are dropped
 // (GolfMoments::dropped counts them).
 constexpr int kMaxMoments = 12;
+constexpr int kCutRows = 5;  // golfers the cut line film shows, three through and two out
 constexpr int8_t kNoCut = INT8_MIN;
 
 // A course's par and yards per hole, as ESPN's leaderboard sends them. 0 is
@@ -54,6 +55,10 @@ struct GolfRead {
   bool round_complete = false;  // the status says `round` is over
   bool playoff = false;         // the status says a playoff is on or was played
   int8_t cut = kNoCut;          // the cut score to par, once ESPN sends one
+  // One per golfer of `field`, nonzero for a golfer the board has as out of
+  // the tournament (missed the cut or withdrew; espn_parse_impl.h gone_).
+  // They aren't in the standings. Null when not known.
+  const uint8_t *gone = nullptr;
   const char *winner_id = nullptr;  // the winner's athlete id, once ESPN names one
   const MomentCourse *course = nullptr;
   const char *const *followed = nullptr;  // athlete ids the owner follows
@@ -107,6 +112,10 @@ struct GolfMoment {
   int16_t outside = -1;      // a golfer on the best score that missed
   int16_t outside_total = kNoTotal;
   uint8_t at_outside = 0;
+  // The five rows the film shows: the last three through, the one on the
+  // number third, then the best two that missed. Field indices, -1 for none.
+  std::array<int16_t, kCutRows> rows{-1, -1, -1, -1, -1};
+  std::array<int16_t, kCutRows> row_total{kNoTotal, kNoTotal, kNoTotal, kNoTotal, kNoTotal};
 };
 
 struct GolfMoments {
@@ -126,7 +135,7 @@ struct GolferMemo {
 };
 
 // Kept between reads: 3232 bytes on the host, so a panel keeps it in PSRAM.
-// Only the golf fetch reads and writes it.
+// Only the main loop reads and writes it, as each golf read is applied.
 struct GolfMomentState {
   std::array<GolferMemo, kMaxField> golfers{};
   std::array<uint32_t, kMaxTop> top{};  // the top in the read before
@@ -139,7 +148,18 @@ struct GolfMomentState {
   bool winner_done = false;
 };
 
-inline void reset_golf_moments(GolfMomentState &s) { s = GolfMomentState{}; }
+// Field by field, so no 3 KB temporary lands on the caller's stack.
+inline void reset_golf_moments(GolfMomentState &s) {
+  s.golfers.fill(GolferMemo{});
+  s.top.fill(0);
+  s.top_count = 0;
+  s.last_sole_leader = 0;
+  s.primed = false;
+  s.cut_done = false;
+  s.back_nine_done = false;
+  s.playoff_done = false;
+  s.winner_done = false;
+}
 
 namespace detail {
 
@@ -172,7 +192,8 @@ inline bool round_finished(const GolfCompetitor &g, int r) {
 
 // The golfer's total to par, or kNoTotal when they aren't in the standings:
 // no round yet, a round before the current one not finished (withdrawn), or
-// past the cut over it.
+// past the cut over it. A golfer GolfRead::gone marks is left out before
+// this; it's what tells a missed cut in round 3 from a golfer yet to tee off.
 inline int16_t standing_total(const GolfRead &read, const GolfCompetitor &g) {
   int total = 0;
   bool any = false;
@@ -269,6 +290,57 @@ inline void fill_top(const GolfRead &read, const int16_t *totals, int n, int16_t
   m.thru = (read.round != 0 && lead.current_round == read.round) ? lead.thru : 0;
 }
 
+// Picks the cut film's rows: inside, the three through with the worst 36
+// hole totals, the later in ESPN's order first on a tie, so the third row is
+// the last golfer on the number; outside, the two that missed with the best
+// totals, the earlier first. Three passes over the field each side, no list.
+inline void cut_rows(const GolfRead &read, GolfMoment &m) {
+  constexpr int kIn = 3;
+  int16_t in[kIn]{-1, -1, -1};
+  int16_t out[kCutRows - kIn]{-1, -1};
+  int16_t in_t[kIn]{}, out_t[kCutRows - kIn]{};
+  const int n = read.count;
+  auto t36 = [&](int i) { return static_cast<int16_t>(read.field[i].round_to_par[0] + read.field[i].round_to_par[1]); };
+  auto taken = [](const int16_t *list, int k, int i) {
+    for (int j = 0; j < k; j++)
+      if (list[j] == i) return true;
+    return false;
+  };
+  for (int k = 0; k < kIn; k++) {
+    for (int i = 0; i < n; i++) {
+      if (!round_finished(read.field[i], 0) || !round_finished(read.field[i], 1)) continue;
+      const int16_t t = t36(i);
+      if (t > read.cut || taken(in, k, i)) continue;
+      if (in[k] < 0 || t >= in_t[k]) {  // >=: the later of a tie
+        in[k] = static_cast<int16_t>(i);
+        in_t[k] = t;
+      }
+    }
+  }
+  for (int k = 0; k < kCutRows - kIn; k++) {
+    for (int i = 0; i < n; i++) {
+      if (!round_finished(read.field[i], 0) || !round_finished(read.field[i], 1)) continue;
+      const int16_t t = t36(i);
+      if (t <= read.cut || taken(out, k, i)) continue;
+      if (out[k] < 0 || t < out_t[k]) {  // <: the earlier of a tie
+        out[k] = static_cast<int16_t>(i);
+        out_t[k] = t;
+      }
+    }
+  }
+  // in[0] is the one on the number: it goes third, the others above it in
+  // ESPN's order. With fewer than three through, the top rows stay empty.
+  for (int k = 0; k < kIn; k++) {
+    const int row = kIn - 1 - k;
+    m.rows[row] = in[k];
+    m.row_total[row] = in[k] >= 0 ? in_t[k] : kNoTotal;
+  }
+  for (int k = 0; k < kCutRows - kIn; k++) {
+    m.rows[kIn + k] = out[k];
+    m.row_total[kIn + k] = out[k] >= 0 ? out_t[k] : kNoTotal;
+  }
+}
+
 }  // namespace detail
 
 // Compares `read` with the read before (kept in `state`), fills `out` with
@@ -283,7 +355,8 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
   int16_t totals[kMaxField];
   int16_t best = kNoTotal;
   for (int i = 0; i < n; i++) {
-    totals[i] = detail::standing_total(read, read.field[i]);
+    const bool out_of_it = read.gone != nullptr && read.gone[i] != 0;
+    totals[i] = out_of_it ? kNoTotal : detail::standing_total(read, read.field[i]);
     if (totals[i] != kNoTotal && (best == kNoTotal || totals[i] < best)) best = totals[i];
   }
 
@@ -434,6 +507,7 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
       }
     }
     m.made = static_cast<uint8_t>(made > 255 ? 255 : made);
+    detail::cut_rows(read, m);
     if (fire) detail::add(out, m);
   }
 

@@ -30,6 +30,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
+                         report recorded from a Waveshare panel,
+                         tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
 
@@ -48,7 +51,10 @@ the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
-does, the switch first. "settings" is firmware without the backup: /gameday/settings
+does, the switch first. "report" in the reset body replaces top-level keys of
+the recorded problem report; fail "report" is firmware without it (404),
+"report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
+"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -63,7 +69,8 @@ and open http://127.0.0.1:8765/.
 The set keys, their limits and the Live auto pick come from
 components/gameday/set_request.h. `python mock_device.py --selftest` runs
 tests/fixtures/set_cases.json, the table the firmware's host tests also
-check, through apply_set, so the mock can't drift from the panel.
+check, through apply_set, so the mock can't drift from the panel. It also
+fails when tests/fixtures/api/entities.json lists an entity ENTITIES lacks.
 """
 import copy
 import datetime
@@ -103,6 +110,10 @@ LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_
 SPORT_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
                                                     (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
                                                     re.S).group(1)))
+# tourney.h kTourneys: every tournament row's key, offered now or not.
+TOURNEY_KEYS = tuple(re.findall(r'^\s*\{"(\w+)",', re.search(
+    r"kTourneys\[kTourneyCount\] = \{(.*?)\n\};",
+    (REPO / "components/gameday/tourney.h").read_text(encoding="utf-8"), re.S).group(1), re.M))
 TZ_TEXT = "\n".join(ln for ln in (REPO / "components/gameday/timezones.h").read_text(encoding="utf-8").splitlines()
                     if not ln.lstrip().startswith("//"))
 TZ_ROWS = TZ_RE.findall(TZ_TEXT)
@@ -114,7 +125,7 @@ SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
-GOLF_SCENES = ("board", "golfer", "course")
+GOLF_SCENES = ("board", "golfer", "course", "holecam")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -142,6 +153,8 @@ FX_WAIT_DEFAULT = int(re.search(r"kFxWaitDefault = (\d+);", FX_H)[1])
 # After the game's choices (wake.h after_word), in no particular order.
 AFTER = tuple(re.findall(r'return "(\w+)";', re.search(r"after_word\(.*?\n}\n",
                          (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"), re.S).group(0)))
+# What a bigger screen shows (panel_shape.h big_word).
+BIG = ("game", "scores")
 # Team records during games (records.h records_live_word).
 RECORDS = tuple(re.findall(r'return "(\w+)";', re.search(r"records_live_word\(.*?\n}\n",
                            (REPO / "components/gameday/records.h").read_text(encoding="utf-8"), re.S).group(0)))
@@ -151,9 +164,28 @@ FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
 FL_RADIUS_MI = [int(x) for x in re.search(r"kFlRadiusMi\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_KM = [int(x) for x in re.search(r"kFlRadiusKm\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_DEFAULT = int(re.search(r"kFlRadiusDefault = (\d+);", FLIGHTS_H)[1])
-# PanelLayout refuses a count past this (gameday-common.yaml).
+# PanelLayout refuses a shape past these (gameday-common.yaml) or off its list
+# (panel_shape.h): modules wide by rows.
 MAX_COLS = int(re.search(r"^\s*max_cols: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
                          re.M)[1])
+MAX_ROWS = int(re.search(r"^\s*max_rows: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
+                         re.M)[1])
+SHAPES = [tuple(int(n) for n in m) for m in re.findall(
+    r"\{(\d+), (\d+)\}", re.search(r"kShapes\[\] = \{(.*?)\};",
+                                   (REPO / "components/panel_layout/panel_shape.h").read_text(encoding="utf-8"))[1])]
+
+
+def shape_ok(cols, rows):
+    return (cols, rows) in SHAPES and cols <= MAX_COLS and rows <= MAX_ROWS
+
+
+def parse_shape(v):
+    """panels=2 or panels=2x2 as set_request.h reads it: (cols, rows), or None when refused."""
+    cols, x, rows = v.partition("x")
+    if not re.fullmatch(r"\d{1,6}", cols) or (x and not re.fullmatch(r"\d{1,6}", rows)):
+        return None
+    cols, rows = int(cols), int(rows) if x else 1
+    return (cols, rows) if 1 <= cols <= 255 and 1 <= rows <= 255 else None
 FIXTURE = REPO / "tests/fixtures/set_cases.json"
 COUNTDOWN_NAME_MAX = int(re.search(r"kCountdownNameMax = (\d+);",
                                    (REPO / "components/gameday/countdown.h").read_text(encoding="utf-8"))[1])
@@ -219,7 +251,7 @@ def team(lg, tid):
 
 
 INITIAL = {
-    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2,
+    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game",
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
@@ -233,7 +265,7 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": True,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -266,7 +298,8 @@ INITIAL = {
            "drivers": []},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
-    "golfscenes": "board,golfer,course",
+    "golfscenes": "board,golfer,course,holecam",
+    "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
@@ -306,8 +339,8 @@ ENTITIES = [
     # The panel's light has no name of its own, so ESPHome gives it the device's.
     {"id": "light/Game Day Scoreboard 2f6a70", "domain": "light", "name": "Game Day Scoreboard 2f6a70", "state": "ON", "brightness": 128,
      "color_mode": "brightness"},
-    {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "5", "value": "5",
-     "min_value": "1", "max_value": "10", "step": "1"},
+    {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
+     "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
      "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
@@ -342,7 +375,18 @@ ENTITIES = [
     {"id": "button/Reboot", "domain": "button", "name": "Reboot", "state": ""},
     {"id": "button/Reset Wi-Fi", "domain": "button", "name": "Reset Wi-Fi", "state": ""},
     {"id": "button/Factory Reset", "domain": "button", "name": "Factory Reset", "state": ""},
+    # The logger's select (gameday-common.yaml logger: initial_level INFO, level DEBUG).
+    {"id": "select/Log Level", "domain": "select", "name": "Log Level", "state": "INFO", "value": "INFO",
+     "option": ["NONE", "ERROR", "WARN", "INFO", "DEBUG"]},
+    # Diagnostics sensors the page falls back on when the state has no health
+    # or Wi-Fi block; the same readings as INITIAL's health and wifi.
+    {"id": "sensor/RSSI", "domain": "sensor", "name": "RSSI", "state": "-61 dBm", "value": -61, "uom": "dBm"},
+    {"id": "sensor/Free Heap (PSRAM)", "domain": "sensor", "name": "Free Heap (PSRAM)", "state": "4100 KiB",
+     "value": 4100.5, "uom": "KiB"},
 ]
+# The entities the page uses, as the firmware names them (scripts/entity_fixture.py
+# keeps it in step with app.js and the YAML); selftest() checks ENTITIES has each.
+ENTITY_FIXTURE = REPO / "tests/fixtures/api/entities.json"
 FIRMWARE = next(e for e in ENTITIES if e["name"] == "Firmware")
 ENTITIES_INITIAL = copy.deepcopy(ENTITIES)
 # The control actions ESPHome's web server takes for each domain the page posts to.
@@ -430,6 +474,8 @@ def entity_post(path, q):
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 LOG = []
+REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
+REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
@@ -1055,8 +1101,9 @@ def apply_set(kv):
     # apply_ops_: list= with lists= names the playlist playing after the change.
     with_lists = any(k == "lists" for k, _ in kv)
     keep_list = next((atoi(v) for k, v in kv if k == "list" and v[:1].isdigit() and atoi(v) <= LIMITS["kListMax"]), -1)
-    # A sport row picked takes over list= in the same request.
-    sport_pick = any(k == "sport" and v in SPORT_KEYS for k, v in kv)
+    # A sport row or tournament row picked takes over list= in the same
+    # request, even one refused below.
+    sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
     for k, v in kv:
         before = fav_refs()
         if k == "mode":
@@ -1199,11 +1246,12 @@ def apply_set(kv):
                 STATE["tz"], STATE["tz_name"] = i, TZS[i]
         elif k == "tzauto":
             STATE["tz_auto"] = v == "1"
-        elif k in ("down", "count", "match", "play", "odds", "leaders", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta"):
+        elif k in ("down", "count", "match", "play", "odds", "leaders", "scores", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta"):
             STATE[k] = v == "1"
         elif k == "panels":
-            if 1 <= atoi(v) <= MAX_COLS:
-                STATE["panels"] = atoi(v)
+            shape = parse_shape(v)
+            if shape and shape_ok(*shape):
+                STATE["panels"], STATE["rows"] = shape
         elif k in ("countdown", "top25", "news", "gameleaders"):
             STATE[k] = v == "1"
         elif k == "cards":
@@ -1256,6 +1304,8 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in F1_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
+        elif k == "golfmoments":
+            STATE["golfmoments"] = v == "1"
         elif k == "golfscenes":
             # golf_settings.h golf_scenes_from, as f1scenes
             words = v.split(",")
@@ -1334,6 +1384,9 @@ def apply_set(kv):
         elif k == "records":
             if v in RECORDS:
                 STATE["records"] = v
+        elif k == "big":
+            if v in BIG:
+                STATE["big"] = v
         elif k == "holidayfx":
             STATE["holidayfx"] = v == "1"
         elif k == "celebrate":
@@ -1344,9 +1397,14 @@ def apply_set(kv):
             # The request was refused already when it wouldn't play.
             pass
         elif k == "walk":
-            # walk_set_(): the setup screen while a walkthrough is open.
-            if v in ("0", "1"):
-                STATE["walk"] = v == "1"
+            # walk_set_(): the setup screen while a walkthrough is open, and
+            # through You're all set (2) until it ends by itself.
+            if v in ("0", "1", "2"):
+                STATE["walk"] = v != "0"
+        elif k in ("hometeams", "offer"):
+            # walk_set_(): the count, or Use my location's offered teams, on the
+            # setup screen's Where's home; nothing in the state.
+            pass
     # The same start and end keeps the hours it had (night_keep_hours).
     if STATE["nightstart"] == STATE["nightend"]:
         STATE["nightstart"], STATE["nightend"] = hours
@@ -1464,8 +1522,10 @@ def settings_doc():
             out[k] = s[k]
     if s.get("panels"):
         out["panels"] = s["panels"]
+        if s.get("rows", 1) > 1:
+            out["rows"] = s["rows"]
     out["brightness"] = int(entity("Game Day Scoreboard 2f6a70")["brightness"])
-    out["scroll"] = int(entity("Scroll Speed")["value"])
+    out["speed"] = int(entity("Scroll Speed")["value"])
     return out
 
 
@@ -1530,7 +1590,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -1659,7 +1719,7 @@ def import_settings(doc):
         elif kind == "Int":
             if not is_int(v):
                 return fail(k + " should be a whole number.")
-            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "panels": (1, MAX_COLS), "collide": (0, 1),
+            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8),
@@ -1670,9 +1730,18 @@ def import_settings(doc):
             if lo is not None and not lo <= v <= hi:
                 skipped.append(f"{k}={v}")
                 continue
-            if k == "panels" and not same_panel:
-                if v != STATE.get("panels"):
-                    kept.append(k)
+            if k == "panels":
+                # The shape is panels wide by rows; a backup with no rows is one row.
+                rows = doc.get("rows", 1) if is_int(doc.get("rows", 1)) else 1
+                text = f"{v}x{rows}" if rows > 1 else str(v)
+                if not shape_ok(v, rows):
+                    skipped.append(f"{k}={text}")
+                    continue
+                if not same_panel:
+                    if (v, rows) != (STATE.get("panels"), STATE.get("rows", 1)):
+                        kept.append(k)
+                    continue
+                kv.append((k, text))
                 continue
             kv.append((k, str(v)))
         elif kind == "Text":
@@ -1688,7 +1757,7 @@ def import_settings(doc):
                 kv.append((k, v if r == 1 else "none"))
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
-                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (
+                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
             elif k == "leaderboards":
@@ -1733,7 +1802,7 @@ def import_settings(doc):
     if len(hours) == 2 and night_time(hours["nightstart"]) == night_time(hours["nightend"]):
         kv = [p for p in kv if p[0] != "nightend"]
         skipped.append("nightend=" + night_time(hours["nightend"]))
-    for name, ent, lo, hi in (("brightness", "Game Day Scoreboard 2f6a70", 1, 255), ("scroll", "Scroll Speed", 1, 10)):
+    for name, ent, lo, hi in (("brightness", "Game Day Scoreboard 2f6a70", 1, 255), ("speed", "Scroll Speed", 1, 20)):
         if name in doc and doc[name] is not None:
             if not is_int(doc[name]):
                 return fail(name + " should be a whole number.")
@@ -1741,9 +1810,10 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "flkey"}) | {"schema", "version", "name", "brightness", "scroll"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
-    restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
+    restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
+        k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
     apply_set([p for p in kv if SET_KEYS.index(p[0]) < SET_KEYS.index("favs")])
     if favs is not None:
@@ -1804,6 +1874,7 @@ def selftest():
     for case in fx["cases"]:
         start = {**fx["base"], **case.get("start", {})}
         names = start.pop("favnames", {})
+        solo = start.pop("favbtn", [])
         refs = start["favs"]
         if "cards" in start:
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
@@ -1812,6 +1883,9 @@ def selftest():
         for ref, name in names.items():
             FAV_NAMES[parse_team_ref(ref)] = name
         STATE["favs"] = [to_team(r) for r in refs]
+        # Button-only teams by their place in favs.
+        for i in solo:
+            STATE["favs"][i]["btn"] = True
         kv = [(k, v) for key in SET_KEYS for k, v in case["set"] if k == key]
         status, why = 200 if kv else 400, ""
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -1833,7 +1907,12 @@ def selftest():
             bad += 1
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
-            have = favnames(got["favs"]) if key == "favnames" else compact(key, got.get(key))
+            if key == "favnames":
+                have = favnames(got["favs"])
+            elif key == "favbtn":
+                have = [i for i, t in enumerate(got["favs"]) if t and t.get("btn")]
+            else:
+                have = compact(key, got.get(key))
             if json.dumps(have) != json.dumps(want):
                 bad += 1
                 print(f"FAIL {case['name']}: {key} is {json.dumps(have)}, expected {json.dumps(want)}")
@@ -1848,7 +1927,7 @@ def selftest():
     reset_state(fixture_state)
     STATE["live"] = fixture_state["live"]
     LIVE_LIST[0] = []
-    entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["scroll"])
+    entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["speed"])
     have = settings_doc()
     if have != want or list(have) != list(want):
         bad += 1
@@ -1858,7 +1937,7 @@ def selftest():
     if code != 200 or reply["skipped"] or settings_doc() != want:
         bad += 1
         print(f"FAIL the settings fixture didn't come back whole: {code} {json.dumps(reply)}")
-    for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "scroll": "5"}):
+    for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "speed": "5"}):
         before = json.dumps(STATE, sort_keys=True)
         code, _ = import_settings(doc)
         if code != 400 or json.dumps(STATE, sort_keys=True) != before:
@@ -1931,6 +2010,19 @@ def selftest():
         if e["domain"] in ENTITY_ACTIONS and named not in yaml:
             bad += 1
             print(f"FAIL {e['id']} isn't an entity in firmware/gameday-common.yaml, pages/effects.yaml or pages/wizmote.yaml")
+    # Every entity the page uses is in the mock, or the page's row for it is
+    # never drawn under test; a select's options are ones the firmware offers.
+    for key, options in json.loads(ENTITY_FIXTURE.read_text(encoding="utf-8")).items():
+        domain, name = key.split("/", 1)
+        mine = [e for e in ENTITIES if e["domain"] == domain and (name == "*" or e["name"] == name)]
+        if not mine:
+            bad += 1
+            print(f"FAIL tests/fixtures/api/entities.json lists {key}, which ENTITIES lacks")
+        for e in mine:
+            extra = [o for o in e.get("option", []) if o not in options]
+            if options and extra:
+                bad += 1
+                print(f"FAIL {key} offers {extra}, which entities.json doesn't list")
     # Control posts change the entity and are pushed to the event stream.
     PUSHED.clear()
     entity_post("/select/Select%20Page/set", {"option": "Effects"})
@@ -2001,6 +2093,21 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
 
+    def _stall(self, body):
+        """Wi-Fi dropping mid-answer: the headers and half the body, then nothing until the page gives up."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2050,6 +2157,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/report":
+            if "report" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "report_full" in FAIL:
+                return self._json(500, {"error": "no room for the report"})
+            if "report_stall" in FAIL:
+                return self._stall(json.dumps(REPORT).encode())
+            return self._json(200, REPORT)
         if u.path == "/events":
             return self._events()
         if u.path == "/_log":
@@ -2100,6 +2215,9 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            REPORT.clear()
+            REPORT.update(copy.deepcopy(REPORT_INITIAL))
+            REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)

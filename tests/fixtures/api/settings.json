@@ -26,6 +26,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "spark": true,
@@ -75,7 +76,8 @@
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
   "f1driver": "NOR",
-  "golfscenes": "board,golfer,course",
+  "golfscenes": "board,golfer,course,holecam",
+  "golfmoments": true,
   "gameleaders": true,
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
@@ -150,7 +152,8 @@
       ]
     }
   ],
+  "big": "game",
   "panels": 2,
   "brightness": 128,
-  "scroll": 5
+  "speed": 10
 }

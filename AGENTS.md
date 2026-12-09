@@ -3,23 +3,22 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, men's college hockey, MLS and the Premier League. It follows games from ESPN's public API by itself and serves its own
+the NHL, men's college hockey, MLS, the Premier League and the NWSL. It follows games from ESPN's public API by itself and serves its own
 settings page. CONTRIBUTING.md has the same ground for people; this file
 is the short version.
 
 ## Layout
 
 - `firmware/gameday-waveshare.yaml` (the Waveshare ESP32-S3-RGB-Matrix,
-  the board ready-made scoreboards ship on), `firmware/gameday.yaml`
-  (MoonHub75 pinout, for DIY boards) and `firmware/gameday-scoreboard75.yaml`
-  (the early scoreboard75 test boards) are the three release builds. Each
+  the board ready-made scoreboards ship on) and `firmware/gameday.yaml`
+  (MoonHub75 pinout, for DIY boards) are the two release builds. Each
   only names itself and picks a pin map from `firmware/controllers/`;
   everything else is in `firmware/gameday-common.yaml`.
   `firmware/gameday-2panel.yaml` is gameday.yaml booting two panels wide.
   The installer offers the Waveshare and both MoonHub75 builds, Waveshare
   first; the Waveshare build ran on a board for the first time on 2026-11-25.
-  `firmware/gameday-waveshare-demo.yaml`, `firmware/gameday-demo.yaml` and
-  `firmware/gameday-scoreboard75-demo.yaml` add the scripted demo
+  `firmware/gameday-waveshare-demo.yaml` and `firmware/gameday-demo.yaml`
+  add the scripted demo
   (`firmware/pages/demo.yaml`) for test builds; they are never released.
 - `components/gameday`: ESPN fetching, parsing and game logic (C++).
 - `components/panel_layout`: the one-panel or two-panel layout, applied at
@@ -51,7 +50,7 @@ is the short version.
 
 - ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
-  firmware/gameday.yaml` (and the scoreboard75 file) to check a change;
+  firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
 - Host tests: `make -C tests` (needs g++). CI also builds
   `make -C tests replay` and runs the `--selftest` of

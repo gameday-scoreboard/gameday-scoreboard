@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "miniz.h"
+#include "poll_timing.h"
 #include "racing.h"
 #include "racing_page.h"
 
@@ -242,11 +243,57 @@ static void test_parsers() {
 static uint16_t g_px[128 * 64];
 static int frames_drawn = 0;
 
-// Every text on the panel, none clipped at an edge, none over another.
+// The panel's 5x8 font (firmware/fonts/spleen-5x8.bdf): each ASCII glyph's
+// rows, bit 4 its left column.
+static uint8_t g_f8[128][8];
+static bool g_f8_loaded = false;
+
+static void load_f8() {
+  std::istringstream in(slurp("../firmware/fonts/spleen-5x8.bdf"));
+  std::string line;
+  int enc = -1, row = -1;
+  while (std::getline(in, line)) {
+    if (line.rfind("ENCODING ", 0) == 0) {
+      enc = atoi(line.c_str() + 9);
+      row = -1;
+    } else if (line == "BITMAP") {
+      row = 0;
+    } else if (line == "ENDCHAR") {
+      row = -1;
+    } else if (row >= 0 && row < 8 && enc >= 0 && enc < 128) {
+      g_f8[enc][row++] = (uint8_t) (strtoul(line.c_str(), nullptr, 16) >> 3);
+      g_f8_loaded = true;
+    }
+  }
+}
+
+// Two 5x8 glyphs side by side, `space` pixels apart, have ink in
+// neighbouring columns on some row.
+static bool f8_touch(char a, char b, int space) {
+  if (space > 0)
+    return false;
+  for (int y = 0; y < 8; y++)
+    if ((g_f8[(uint8_t) a & 127][y] & 1) && (g_f8[(uint8_t) b & 127][y] & 16))
+      return true;
+  return false;
+}
+
+static int signs_drawn = 0;
+
+// Every text on the panel, none clipped at an edge, none over another, and
+// no 5x8 "+" run into the glyph after it.
 static void check_frame(const F1Frame &f, const char *what) {
   frames_drawn++;
   for (uint8_t i = 0; i < f.nt; i++) {
     const F1Text &t = f.t[i];
+    if (t.font == F1Font::F8)
+      for (const char *p = t.s; p[0] != '\0' && p[1] != '\0'; p++)
+        if (p[0] == '+') {
+          signs_drawn++;
+          if (f8_touch(p[0], p[1], t.space))
+            printf("  %s %dx%d: \"%s\": its + touches the %c\n", what, f.w, f.h, t.s, p[1]);
+          CHECK(!f8_touch(p[0], p[1], t.space));
+        }
     const int w = f1_text_w(t.s, t.font), h = f1_cell_h(t.font);
     const bool inside = t.x >= 0 && t.y >= 0 && t.x + w <= f.w && t.y + h <= f.h;
     if (!inside)
@@ -456,7 +503,9 @@ static void test_replay() {
       f1_pop_moment(r);
     }
   }
-  printf("replay: %d rounds, %d overtakes told, %d frames drawn\n", rounds, overtakes, frames_drawn);
+  printf("replay: %d rounds, %d overtakes told, %d frames drawn, %d 5x8 signs checked\n", rounds, overtakes, frames_drawn,
+         signs_drawn);
+  CHECK(signs_drawn > 0);
   CHECK_EQ(lights, 1);
   CHECK_EQ(finish, 1);
   // The result: Antonelli, Russell, Piastri (the recorded final order)
@@ -513,9 +562,10 @@ static void read_all(F1Race &r, uint32_t now_ms, const int32_t *gaps) {
 static void test_reads() {
   F1Race r = field(20);
   uint32_t ids[kF1Cars];
-  // Nothing read: running order first, the leader (gap always 0) last
+  // Nothing read: running order first, the leader (gap always 0) last. A
+  // round reads the whole 20-car field.
   uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
-  CHECK_EQ((int) n, (int) kF1StatReads);
+  CHECK_EQ((int) n, 20);
   CHECK_EQ(ids[0], 101u);
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
@@ -545,7 +595,7 @@ static void test_reads() {
     s.laps = 9;
     f1_apply_stat(r, r.car[i].id, s, 40000);
   }
-  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, kF1StatReads);
+  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, 7);
   bool has_follow = false, has_fresh = false;
   for (uint8_t i = 0; i < n; i++) {
     has_follow = has_follow || ids[i] == 115;
@@ -558,6 +608,89 @@ static void test_reads() {
   n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
   for (uint8_t i = 0; i < n; i++)
     CHECK(ids[i] != 119);
+}
+
+// A round's 22 statistics reads each keep their own bit, so every one that
+// read is applied (an 8-bit mask dropped the 9th onward).
+static void test_stat_mask() {
+  CHECK(kF1StatReads >= 22);
+  F1StatMask m = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i++) {
+    CHECK(!f1_stat_read(m, i));
+    f1_stat_mark(m, i);
+    CHECK(f1_stat_read(m, i));
+    CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) i + 1);
+  }
+  CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) kF1StatReads);
+  // Out of range marks nothing
+  F1StatMask z = 0;
+  f1_stat_mark(z, kF1StatReads);
+  CHECK_EQ(z, 0u);
+  CHECK(!f1_stat_read(m, kF1StatReads));
+  // Only the reads that worked count: every other one of 22
+  F1StatMask half = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i += 2)
+    f1_stat_mark(half, i);
+  CHECK_EQ((int) f1_stat_count(half, kF1StatReads), (int) (kF1StatReads + 1) / 2);
+  CHECK(f1_stat_read(half, 20));
+  CHECK(!f1_stat_read(half, 21));
+
+  // A whole round on the 22-car Qatar field: every driver's statistics read
+  // reaches the race, the 9th to the 22nd too.
+  F1Race r = field(22);
+  uint32_t ids[kF1StatReads];
+  const uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
+  CHECK_EQ((int) n, 22);
+  F1StatMask ok = 0;
+  F1Stat st[kF1StatReads];
+  for (uint8_t i = 0; i < n; i++) {
+    st[i].gap_ms = 1000 * (int32_t) i + 500;
+    st[i].laps = 9;
+    f1_stat_mark(ok, i);
+  }
+  for (uint8_t i = 0; i < n; i++)
+    if (f1_stat_read(ok, i))
+      f1_apply_stat(r, ids[i], st[i], 2000);
+  uint8_t fresh = 0;
+  for (uint8_t i = 0; i < r.n; i++)
+    fresh += r.car[i].stat_ms == 2000 ? 1 : 0;
+  CHECK_EQ((int) fresh, 22);
+}
+
+// When a round slows the next one down (the panel's backoff), and when it
+// stops reading.
+static void test_round_rules() {
+  // All read: no backoff
+  CHECK(!f1_round_failed(true, true, false, 22, 22));
+  // A few drivers missed: not a failure
+  CHECK(!f1_round_failed(true, true, false, 22, 11));
+  // ESPN refused driver reads: the order and status alone don't keep the
+  // rounds coming every 10 s
+  CHECK(f1_round_failed(true, true, false, 22, 0));
+  CHECK(f1_round_failed(true, true, false, 22, 10));
+  CHECK(f1_round_failed(true, true, false, 1, 0));
+  // Any refusal in the round backs off, even with every read in
+  CHECK(f1_round_failed(true, true, true, 22, 22));
+  // The order or status failing, as before
+  CHECK(f1_round_failed(false, true, false, 0, 0));
+  CHECK(f1_round_failed(true, false, false, 22, 22));
+  // A round with no drivers to read (none picked)
+  CHECK(!f1_round_failed(true, true, false, 0, 0));
+
+  // Stops after a refusal or no answer; goes on after a 404 or a 500
+  CHECK(f1_round_stops(true, 429));
+  CHECK(f1_round_stops(true, 403));
+  CHECK(f1_round_stops(false, 0));
+  CHECK(f1_round_stops(false, -1));
+  CHECK(!f1_round_stops(false, 404));
+  CHECK(!f1_round_stops(false, 500));
+  CHECK(!f1_round_stops(false, 200));
+
+  // The backoff a refused round starts is the refusal's: 5 minutes at least
+  Backoff b;
+  const uint32_t wait = b.fail(true, 0, 12345);
+  CHECK(wait >= kThrottleBaseMs / 2);
+  CHECK(b.throttled);
 }
 
 static void test_gap_rules() {
@@ -602,6 +735,73 @@ static void test_battle() {
   // No gaps: none
   F1Race u = field(5);
   CHECK_EQ(f1_pick_battle(u, 0), -1);
+}
+
+// The track map outlines the cars its text names, the leader in gold and
+// the followed driver in white, whatever is drawn around them: the leader's
+// teammate right behind it in the same colour, a car close ahead of the
+// followed one. Other cars get no outline. Following the leader, its
+// outline stays gold.
+static void test_track_outlines() {
+  F1Race r = field(8);
+  r.kind = F1Kind::RACE;
+  r.lap_len_ms = 84000;
+  r.lap_ms = 1000;
+  // 0 and 1 are teammates 3 s apart; 4 is followed, with 3 half a second ahead
+  int32_t gaps[8] = {-1, 3000, 12000, 20000, 20500, 30000, 40000, 50000};
+  read_all(r, 1000, gaps);
+  const uint32_t kTeam = 0x27F4D2;
+  const uint32_t rgb[8] = {kTeam, kTeam, 0xE8002D, 0xFF8000, 0x3671C6, 0x229971, 0xB6BABD, 0x64C4FF};
+  for (uint8_t i = 0; i < 8; i++)
+    r.car[i].rgb = rgb[i];
+  F1Weekend w;
+  F1Director d;
+  d.scene = F1Scene::TRACK;
+  for (int wide = 0; wide < 2; wide++) {
+    F1PageState ps;
+    F1Frame f;
+    f.w = wide ? 128 : 64;
+    f.h = 64;
+    f.px = g_px;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_generic_outline();
+    in.follow = 4;
+    in.now_ms = 30000;
+    in.live = true;
+    in.session = "RACE";
+    CHECK(f1_draw(f, in, ps) == F1Screen::SCENE);
+    auto at = [&](int x, int y) { return g_px[y * f.w + x]; };
+    const F1PageState *cur = &ps;
+    auto outlined = [&](uint8_t i, uint32_t rgb) {
+      const uint16_t c = f1_565(rgb);
+      int x, y;
+      cur->fit.at(cur->car[i].frac, x, y);
+      int n = 0;
+      for (int k = -2; k <= 2; k++)
+        n += (at(x + k, y - 2) == c) + (at(x + k, y + 2) == c) +
+             (k > -2 && k < 2) * ((at(x - 2, y + k) == c) + (at(x + 2, y + k) == c));
+      const bool dot = at(x, y) == f1_565(r.car[i].rgb);
+      CHECK(dot);
+      return n;
+    };
+    CHECK_EQ(outlined(0, kF1Gold), 16);   // the leader
+    CHECK_EQ(outlined(0, kF1White), 0);
+    CHECK_EQ(outlined(4, kF1White), 16);  // the followed driver, over the car ahead
+    CHECK_EQ(outlined(4, kF1Gold), 0);
+    CHECK_EQ(outlined(1, kF1White), 0);   // the leader's teammate
+    CHECK_EQ(outlined(1, kF1Gold), 0);
+    CHECK_EQ(outlined(2, kF1White), 0);
+    // Following the leader: one outline, gold
+    F1PageState ps2;
+    in.follow = 0;
+    CHECK(f1_draw(f, in, ps2) == F1Screen::SCENE);
+    cur = &ps2;
+    CHECK_EQ(outlined(0, kF1Gold), 16);
+    CHECK_EQ(outlined(0, kF1White), 0);
+  }
 }
 
 static void test_director() {
@@ -958,13 +1158,53 @@ static void test_wave() {
   CHECK(std::fabs(espn::f1_wave(-3.14159265f / 2) + 1.0f) < 1e-5f);
 }
 
+// A 5x8 line with a signed number gets a pixel between letters, and its
+// width counts them as LVGL does: the cells, and one space fewer than letters.
+static void test_letter_space() {
+  CHECK(g_f8_loaded);
+  // The font as the bug found it: "+" fills its cell and runs into 0, 4, 6, 8
+  CHECK(f8_touch('+', '4', 0));
+  CHECK(f8_touch('+', '0', 0));
+  CHECK(!f8_touch('+', '1', 0));
+  CHECK(!f8_touch('-', '4', 0));
+  CHECK(!f8_touch('+', '4', 1));
+  CHECK_EQ((int) f1_letter_space("+4.588", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("VER +4.588", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+1L", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+3 VS GRID", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("NOR -0.84", F1Font::F8), 1);
+  CHECK_EQ((int) f1_letter_space("+4.588", F1Font::F12), 0);
+  CHECK_EQ((int) f1_letter_space("L34", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("FOR P1", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("IN 3H 05M", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("= GRID", F1Font::F8), 0);
+  CHECK_EQ((int) f1_letter_space("", F1Font::F8), 0);
+  CHECK_EQ(f1_text_w("+4.588", F1Font::F8), 6 * 5 + 5);
+  CHECK_EQ(f1_text_w("+", F1Font::F8), 5);
+  CHECK_EQ(f1_text_w("VER", F1Font::F8), 15);
+  CHECK_EQ(f1_text_w("+4.588", F1Font::F12), 36);
+  // A label keeps the spacing it was measured with; right-aligned, it
+  // still ends at the edge.
+  F1Frame f;
+  f1_text(f, 128, 0, "+4.588", kF1Grey, F1Font::F8, F1Align::RIGHT);
+  f1_text(f, 0, 9, "VER", kF1White);
+  CHECK_EQ((int) f.t[0].space, 1);
+  CHECK_EQ((int) f.t[0].x, 128 - 35);
+  CHECK_EQ((int) f.t[1].space, 0);
+}
+
 int main() {
+  load_f8();
+  test_letter_space();
   test_names();
   test_parsers();
   test_replay();
   test_reads();
+  test_stat_mask();
+  test_round_rules();
   test_gap_rules();
   test_battle();
+  test_track_outlines();
   test_director();
   test_overtake_rules();
   test_schedule();
