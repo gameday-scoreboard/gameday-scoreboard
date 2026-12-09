@@ -1721,7 +1721,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
           ::golf::FilmText spot = ::golf::playoff_name_spot(i, n, w, h);
           if (!wide)
             spot.x = (int16_t) (w / 2);
-          char nm[12];
+          char nm[13];  // 12 letters fill 64 wide
           golf_upper(nm, sizeof(nm), q.top[i], wide ? 128 / n / 5 : 12);
           golf_film_text(c, spot, nm, shirts[i], t);
         }
