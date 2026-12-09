@@ -779,6 +779,8 @@ static void test_track_outlines() {
       const uint16_t c = f1_565(rgb);
       int x, y;
       cur->fit.at(cur->car[i].frac, x, y);
+      x += cur->car[i].dx;  // a car beside the one ahead is drawn off the line
+      y += cur->car[i].dy;
       int n = 0;
       for (int k = -2; k <= 2; k++)
         n += (at(x + k, y - 2) == c) + (at(x + k, y + 2) == c) +
@@ -802,6 +804,136 @@ static void test_track_outlines() {
     CHECK_EQ(outlined(0, kF1Gold), 16);
     CHECK_EQ(outlined(0, kF1White), 0);
   }
+}
+
+// A car on top of the car ahead steps 3 px off the racing line, stays off
+// until the two are more than 5 px apart, and stays on the line when the
+// step would land within 2 px of another stretch of the circuit. Spots
+// below are worked out by hand from each outline fitted into the 128x64
+// map's box (1, 1, 62 by 62).
+static void test_track_split() {
+  F1Weekend w;
+  F1Director d;
+  d.scene = F1Scene::TRACK;
+  const uint32_t kTeam = 0x27F4D2, kOther = 0xE8002D;
+  // Settle the glide on fixed gaps, then return the frame's state
+  auto run = [&](F1Race &r, const F1Outline &o, uint32_t now, F1PageState &ps) {
+    F1Frame f;
+    f.w = 128;
+    f.h = 64;
+    f.px = g_px;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = o;
+    in.follow = -1;
+    in.now_ms = now;
+    in.live = true;
+    in.session = "RACE";
+    for (int k = 0; k < 40; k++)
+      f1_draw(f, in, ps);
+  };
+  auto px = [](int x, int y) { return g_px[y * 128 + x]; };
+  // A square, run clockwise on the panel from its top left corner: the top
+  // straight is row 1, x 1 to 62, 244 px a lap. The leader an eighth of a
+  // lap in sits at x 32 (31.5 rounded); its teammate 330 ms behind on an
+  // 80 s lap is 1 px back, at x 30 (30.49).
+  static const uint8_t kSquare[][2] = {{0, 0}, {255, 0}, {255, 255}, {0, 255}};
+  F1Outline sq;
+  sq.pt = kSquare;
+  sq.n = 4;
+  F1Race r = field(3);
+  r.kind = F1Kind::RACE;
+  r.lap_len_ms = 80000;
+  r.lap_ms = 1000;
+  r.car[0].rgb = kTeam;
+  r.car[1].rgb = kTeam;
+  r.car[2].rgb = kOther;
+  const uint32_t now = 11000;  // the leader 10 s into the lap: an eighth
+  int32_t near[3] = {-1, 330, 40000};
+  read_all(r, 1000, near);
+  F1PageState ps;
+  run(r, sq, now, ps);
+  // Outward is off the panel's map (row -2), so it steps inside, to row 4
+  CHECK_EQ((int) ps.car[1].side, -1);
+  CHECK_EQ((int) ps.car[1].dx, 0);
+  CHECK_EQ((int) ps.car[1].dy, 3);
+  CHECK_EQ(px(30, 4), f1_565(kTeam));  // two dots: the teammate's own
+  CHECK_EQ(px(30, 5), f1_565(kTeam));
+  CHECK_EQ(px(32, 1), f1_565(kTeam));  // and the leader's
+  CHECK_EQ((int) ps.car[0].dx + ps.car[0].dy, 0);  // the leader never moves
+  CHECK_EQ((int) ps.car[2].side, 0);
+  // 1000 ms back (x 28, 4 px apart): still beside, the hold
+  int32_t mid[3] = {-1, 1000, 40000};
+  read_all(r, 2000, mid);
+  run(r, sq, now, ps);
+  CHECK_EQ((int) ps.car[1].dy, 3);
+  // 2000 ms back (x 25, 7 px apart): back on the line
+  int32_t far[3] = {-1, 2000, 40000};
+  read_all(r, 3000, far);
+  run(r, sq, now, ps);
+  CHECK_EQ((int) ps.car[1].side, 0);
+  CHECK_EQ((int) ps.car[1].dy, 0);
+  // Closing to 4 px again from there: on the line, it splits only under 3
+  read_all(r, 4000, mid);
+  run(r, sq, now, ps);
+  CHECK_EQ((int) ps.car[1].side, 0);
+  CHECK_EQ((int) ps.car[1].dy, 0);
+  // Three in a row: a third car 990 ms back (x 28) sits on the second (x 30).
+  // Outside is off the map and inside (28, 4) is on the second car's dot,
+  // so it stays on the line: three dots, (32, 1), (30, 4) and (28, 1).
+  F1Race t3 = field(3);
+  t3.kind = F1Kind::RACE;
+  t3.lap_len_ms = 80000;
+  t3.lap_ms = 1000;
+  for (uint8_t i = 0; i < 3; i++)
+    t3.car[i].rgb = kTeam;
+  int32_t row3[3] = {-1, 330, 990};
+  read_all(t3, 1000, row3);
+  F1PageState ps3;
+  run(t3, sq, now, ps3);
+  CHECK_EQ((int) ps3.car[1].dy, 3);
+  CHECK((int) ps3.car[2].side != 0);
+  CHECK_EQ((int) ps3.car[2].dx, 0);
+  CHECK_EQ((int) ps3.car[2].dy, 0);
+  CHECK_EQ(px(28, 1), f1_565(kTeam));
+  CHECK_EQ(px(30, 4), f1_565(kTeam));
+  // Not a race (qualifying): never off the line
+  F1Race q = r;
+  q.kind = F1Kind::QUALI;
+  read_all(q, 5000, near);
+  F1PageState psq;
+  run(q, sq, now, psq);
+  CHECK_EQ((int) psq.car[1].side, 0);
+  CHECK_EQ((int) psq.car[1].dy, 0);
+
+  // The guard: a zigzag whose straights fit 0.239 px a unit, rows 27, 30,
+  // 33 and 36. On the second (row 30, run right to left from x 62), the
+  // leader at x 40 is 85.9 px into a 251.6 px lap; 3 px up is the row 27
+  // straight and 3 px down the row 33 one, so its teammate 1 px back stays
+  // on the line, still marked beside it.
+  static const uint8_t kZig[][2] = {{0, 0}, {255, 0}, {255, 12}, {20, 12}, {20, 24}, {255, 24}, {255, 36}, {0, 36}};
+  F1Outline zig;
+  zig.pt = kZig;
+  zig.n = 8;
+  F1Race z = field(3);
+  z.kind = F1Kind::RACE;
+  z.lap_len_ms = 80000;
+  z.lap_ms = 1000;
+  for (uint8_t i = 0; i < 3; i++)
+    z.car[i].rgb = i < 2 ? kTeam : kOther;
+  int32_t zg[3] = {-1, 330, 40000};
+  read_all(z, 1000, zg);
+  F1PageState psz;
+  run(z, zig, 1000 + 27304, psz);  // 85.9 / 251.6 of the lap
+  int lx, ly;
+  psz.fit.at(psz.car[0].frac, lx, ly);
+  CHECK_EQ(lx, 40);
+  CHECK_EQ(ly, 30);
+  CHECK((int) psz.car[1].side != 0);
+  CHECK_EQ((int) psz.car[1].dx, 0);
+  CHECK_EQ((int) psz.car[1].dy, 0);
 }
 
 static void test_director() {
@@ -1205,6 +1337,7 @@ int main() {
   test_gap_rules();
   test_battle();
   test_track_outlines();
+  test_track_split();
   test_director();
   test_overtake_rules();
   test_schedule();
