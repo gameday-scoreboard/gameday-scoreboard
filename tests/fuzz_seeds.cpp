@@ -51,9 +51,11 @@ static std::string feed_seed(const std::string &json) {
   cut(doc["aircraft"], 8);
   cut(doc["competitors"], 12);
   cut(doc["events"], 2);
-  for (JsonObject ev : doc["events"].as<JsonArray>())
-    for (JsonObject c : ev["competitions"].as<JsonArray>())
+  for (JsonObject ev : doc["events"].as<JsonArray>()) {
+    JsonArray comps = ev["competitions"];
+    for (JsonObject c : comps)
       cut(c["competitors"], 6);
+  }
   for (JsonObject league : doc["leagues"].as<JsonArray>()) {
     JsonArray cal = league["calendar"];
     while (!cal.isNull() && cal.size() > 4)
