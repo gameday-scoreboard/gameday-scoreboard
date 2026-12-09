@@ -25,6 +25,10 @@ static std::atomic<const char *> core_root{"https://sports.core.api.espn.com/v2/
 
 void set_core_root(const char *root) { core_root.store(root, std::memory_order_relaxed); }
 
+const char *current_site_root() { return site_root.load(std::memory_order_relaxed); }
+
+const char *current_core_root() { return core_root.load(std::memory_order_relaxed); }
+
 std::string rankings_url(League league) {
   return std::string(core_root.load(std::memory_order_relaxed)) + top25_path(league);
 }

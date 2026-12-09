@@ -610,6 +610,42 @@ static void test_reads() {
     CHECK(ids[i] != 119);
 }
 
+// Every F1 read is under the site or core root, so a bench build that moves
+// them at runtime moves F1 too, and ESPN's own roots give ESPN's URLs.
+static void test_urls() {
+  char url[160];
+  f1_weekend_url(url, sizeof(url));
+  CHECK_STR(url, "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard");
+  f1_url(url, sizeof(url), 0, 600057396, 401839142);
+  CHECK_STR(url, "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142");
+  f1_url(url, sizeof(url), 1, 600057396, 401839142);
+  CHECK_STR(url,
+            "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142/status");
+  f1_url(url, sizeof(url), 2, 600057396, 401839142, 4665);
+  CHECK_STR(url, "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142/"
+                 "competitors/4665/statistics");
+
+  set_site_root("http://192.168.1.103:8743/apis/site/v2/sports/");
+  set_core_root("http://192.168.1.103:8743/v2/sports/");
+  f1_weekend_url(url, sizeof(url));
+  CHECK_STR(url, "http://192.168.1.103:8743/apis/site/v2/sports/racing/f1/scoreboard");
+  f1_url(url, sizeof(url), 0, 600057396, 401839142);
+  CHECK_STR(url, "http://192.168.1.103:8743/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142");
+  f1_url(url, sizeof(url), 1, 600057396, 401839142);
+  CHECK_STR(url, "http://192.168.1.103:8743/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142/status");
+  f1_url(url, sizeof(url), 2, 600057396, 401839142, 4665);
+  CHECK_STR(url, "http://192.168.1.103:8743/v2/sports/racing/leagues/f1/events/600057396/competitions/401839142/"
+                 "competitors/4665/statistics");
+
+  // The longest read, with ids at their widest, fits the 160 bytes the
+  // fetch task gives it under ESPN's core root.
+  set_site_root("https://site.api.espn.com/apis/site/v2/sports/");
+  set_core_root("https://sports.core.api.espn.com/v2/sports/");
+  f1_url(url, sizeof(url), 2, 4294967295u, 4294967295u, 4294967295u);
+  CHECK(strlen(url) < sizeof(url) - 1);
+  CHECK(strstr(url, "/statistics") != nullptr);
+}
+
 // A round's 22 statistics reads each keep their own bit, so every one that
 // read is applied (an 8-bit mask dropped the 9th onward).
 static void test_stat_mask() {
@@ -1200,6 +1236,7 @@ int main() {
   test_parsers();
   test_replay();
   test_reads();
+  test_urls();
   test_stat_mask();
   test_round_rules();
   test_gap_rules();
