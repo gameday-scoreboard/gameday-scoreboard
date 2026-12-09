@@ -14,6 +14,10 @@
 //   core API, read once per bout shown. The site scoreboard has neither:
 //   only the core document's `types` names a title ("UFC Flyweight Title",
 //   UFC 323's two title fights).
+// - The pictures: each fighter's headshot by athlete id, or the country's
+//   flag, through ESPN's image resizer (ufc_face_url, ufc_flag_url). The
+//   scoreboard doesn't say who has a headshot: ESPN answers 404 for one it
+//   doesn't have.
 //
 // ESPN's live round clock counts down with the fight (about one second a
 // second between reads), so the page counts it down between reads too
@@ -72,6 +76,23 @@ constexpr uint32_t kUfcStaleMs = 60 * 1000;
 // it at a recorded card. In espn_parse.cpp.
 void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
+// A fighter's headshot, 600x436 at ESPN, scaled to fit the board: 51x37 for
+// two panels, 40x29 for one. ESPN's resizer can't cut to the face, so the
+// page draws the middle of its top (ufc_pic). "" for no fighter.
+inline void ufc_face_url(char *out, size_t n, uint32_t athlete, bool wide) {
+  out[0] = '\0';
+  if (athlete != 0)
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/%u.png&w=%d&h=%d",
+             (unsigned) athlete, wide ? 51 : 40, wide ? 37 : 29);
+}
+
+// A country's flag, 12 wide in a 12x12 picture. "" for no country.
+inline void ufc_flag_url(char *out, size_t n, const char *country) {
+  out[0] = '\0';
+  if (country[0] != '\0')
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=12&h=12", country);
+}
+
 // ---- What a card is --------------------------------------------------------
 
 // ESPN's bout states, in the order a bout goes through them
@@ -91,6 +112,7 @@ struct UfcFighter {
   uint32_t id{0};               // ESPN's athlete id, 0 for none named yet
   char name[kUfcNameMax]{};     // the surname, capitals, accents folded: "MACHADO GARRY"
   char record[kUfcRecordMax]{}; // "24-6", draws only when there are any: "15-10-2"
+  char country[4]{};            // ESPN's flag code, "ngr"; empty for none
   bool winner{false};
 };
 
@@ -259,6 +281,22 @@ inline void ufc_record(char *out, size_t n, const char *summary) {
     out[second - out] = '\0';
 }
 
+// The code in a flag's link: ".../countries/500/ngr.png" is "ngr". Anything
+// but two or three lower case letters is dropped, as it goes into a link.
+inline void ufc_country(char (&out)[4], const char *href) {
+  out[0] = '\0';
+  const char *slash = href != nullptr ? strrchr(href, '/') : nullptr;
+  if (slash == nullptr)
+    return;
+  size_t k = 0;
+  while (slash[1 + k] >= 'a' && slash[1 + k] <= 'z')
+    k++;
+  if (k < 2 || k > 3 || strcmp(slash + 1 + k, ".png") != 0)
+    return;
+  memcpy(out, slash + 1, k);
+  out[k] = '\0';
+}
+
 // ---- The reads -------------------------------------------------------------
 
 // ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
@@ -286,6 +324,7 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   a["winner"] = true;
   a["athlete"]["shortName"] = true;
   a["athlete"]["displayName"] = true;
+  a["athlete"]["flag"]["href"] = true;
   a["records"][0]["summary"] = true;
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
@@ -344,6 +383,7 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
         ufc_surname(to.name, sizeof(to.name), f["athlete"]["shortName"] | (const char *) nullptr,
                     f["athlete"]["displayName"] | (const char *) nullptr);
         ufc_record(to.record, sizeof(to.record), f["records"][0]["summary"] | "");
+        ufc_country(to.country, f["athlete"]["flag"]["href"] | (const char *) nullptr);
         to.winner = f["winner"] | false;
       }
       if (card.n == kUfcBouts) {
