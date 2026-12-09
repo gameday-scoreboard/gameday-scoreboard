@@ -318,7 +318,9 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 # problem report's log ring, scrubbers and JSON escaper, fuzz_preview preview
 # uploads in pieces through the body it keeps and its checks, fuzz_networks
 # random add, forget and switch steps and flash reads through the saved
-# Wi-Fi list, against a model of it. All build with the address
+# Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather and
+# flights documents through their readers and the pages they feed. All build
+# with the address
 # and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
@@ -366,6 +368,8 @@ FUZZ_MAX_REPORT = 4096
 FUZZ_MAX_PREVIEW = 4096
 # A flash blob (496 bytes) and a run of up to 256 steps.
 FUZZ_MAX_NETWORKS = 4096
+# The feeds' seeds: an F1 weekend cut to six drivers a session, eight planes.
+FUZZ_MAX_FEEDS = 8192
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -387,6 +391,10 @@ build/fuzz_preview: fuzz_preview.cpp $(FUZZ_DEPS) ../components/gameday/preview.
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_preview.cpp -o $@
 
+build/fuzz_feeds: fuzz_feeds.cpp $(FUZZ_DEPS) $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_feeds.cpp $(PARSER_ONLY) -o $@
+
 build/fuzz_report: fuzz_report.cpp $(FUZZ_DEPS) ../components/crash_report/log_ring.h ../components/gameday/report.h
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/crash_report $(FUZZ_ENGINE) fuzz_report.cpp -o $@
@@ -395,18 +403,18 @@ build/fuzz_networks: fuzz_networks.cpp $(FUZZ_DEPS) $(wildcard ../components/sav
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/saved_networks $(FUZZ_ENGINE) fuzz_networks.cpp -o $@
 
-build/fuzz_seeds: fuzz_seeds.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h)
+build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h) miniz.h
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json)
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*)
 	rm -rf build/seeds
-	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set
+	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@touch $@
 
 # `make fuzz-build` builds the fuzz targets and their seeds without running
 # them, so CI builds them beside the tests.
-fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/seeds/.done
+fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/seeds/.done
 
 fuzz: fuzz-build
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
@@ -424,6 +432,8 @@ fuzz: fuzz-build
 	./build/fuzz_preview $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
 	@mkdir -p build/corpus/networks
 	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
+	@mkdir -p build/corpus/feeds
+	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
