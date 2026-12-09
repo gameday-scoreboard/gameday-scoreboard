@@ -151,9 +151,28 @@ FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
 FL_RADIUS_MI = [int(x) for x in re.search(r"kFlRadiusMi\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_KM = [int(x) for x in re.search(r"kFlRadiusKm\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_DEFAULT = int(re.search(r"kFlRadiusDefault = (\d+);", FLIGHTS_H)[1])
-# PanelLayout refuses a count past this (gameday-common.yaml).
+# PanelLayout refuses a shape past these (gameday-common.yaml) or off its list
+# (panel_shape.h): modules wide by rows.
 MAX_COLS = int(re.search(r"^\s*max_cols: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
                          re.M)[1])
+MAX_ROWS = int(re.search(r"^\s*max_rows: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
+                         re.M)[1])
+SHAPES = [tuple(int(n) for n in m) for m in re.findall(
+    r"\{(\d+), (\d+)\}", re.search(r"kShapes\[\] = \{(.*?)\};",
+                                   (REPO / "components/panel_layout/panel_shape.h").read_text(encoding="utf-8"))[1])]
+
+
+def shape_ok(cols, rows):
+    return (cols, rows) in SHAPES and cols <= MAX_COLS and rows <= MAX_ROWS
+
+
+def parse_shape(v):
+    """panels=2 or panels=2x2 as set_request.h reads it: (cols, rows), or None when refused."""
+    cols, x, rows = v.partition("x")
+    if not re.fullmatch(r"\d{1,6}", cols) or (x and not re.fullmatch(r"\d{1,6}", rows)):
+        return None
+    cols, rows = int(cols), int(rows) if x else 1
+    return (cols, rows) if 1 <= cols <= 255 and 1 <= rows <= 255 else None
 FIXTURE = REPO / "tests/fixtures/set_cases.json"
 COUNTDOWN_NAME_MAX = int(re.search(r"kCountdownNameMax = (\d+);",
                                    (REPO / "components/gameday/countdown.h").read_text(encoding="utf-8"))[1])
@@ -219,7 +238,7 @@ def team(lg, tid):
 
 
 INITIAL = {
-    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2,
+    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1,
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
@@ -1203,8 +1222,9 @@ def apply_set(kv):
         elif k in ("down", "count", "match", "play", "odds", "leaders", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta"):
             STATE[k] = v == "1"
         elif k == "panels":
-            if 1 <= atoi(v) <= MAX_COLS:
-                STATE["panels"] = atoi(v)
+            shape = parse_shape(v)
+            if shape and shape_ok(*shape):
+                STATE["panels"], STATE["rows"] = shape
         elif k in ("countdown", "top25", "news", "gameleaders"):
             STATE[k] = v == "1"
         elif k == "cards":
@@ -1472,6 +1492,8 @@ def settings_doc():
             out[k] = s[k]
     if s.get("panels"):
         out["panels"] = s["panels"]
+        if s.get("rows", 1) > 1:
+            out["rows"] = s["rows"]
     out["brightness"] = int(entity("Game Day Scoreboard 2f6a70")["brightness"])
     out["speed"] = int(entity("Scroll Speed")["value"])
     return out
@@ -1667,7 +1689,7 @@ def import_settings(doc):
         elif kind == "Int":
             if not is_int(v):
                 return fail(k + " should be a whole number.")
-            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "panels": (1, MAX_COLS), "collide": (0, 1),
+            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8),
@@ -1678,9 +1700,18 @@ def import_settings(doc):
             if lo is not None and not lo <= v <= hi:
                 skipped.append(f"{k}={v}")
                 continue
-            if k == "panels" and not same_panel:
-                if v != STATE.get("panels"):
-                    kept.append(k)
+            if k == "panels":
+                # The shape is panels wide by rows; a backup with no rows is one row.
+                rows = doc.get("rows", 1) if is_int(doc.get("rows", 1)) else 1
+                text = f"{v}x{rows}" if rows > 1 else str(v)
+                if not shape_ok(v, rows):
+                    skipped.append(f"{k}={text}")
+                    continue
+                if not same_panel:
+                    if (v, rows) != (STATE.get("panels"), STATE.get("rows", 1)):
+                        kept.append(k)
+                    continue
+                kv.append((k, text))
                 continue
             kv.append((k, str(v)))
         elif kind == "Text":
@@ -1749,9 +1780,9 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
-    restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
+    restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
     apply_set([p for p in kv if SET_KEYS.index(p[0]) < SET_KEYS.index("favs")])
     if favs is not None:

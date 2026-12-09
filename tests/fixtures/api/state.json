@@ -5,6 +5,7 @@
   "board": "waveshare",
   "setup": true,
   "panels": 2,
+  "rows": 1,
   "mode": 4,
   "rotate": 1,
   "lockon": 15,

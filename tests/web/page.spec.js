@@ -3083,6 +3083,21 @@ test("a 128x64 panel shows no 64x64 wording until Panel size is opened", async (
   await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
 });
 
+// The buttons are the one-row sizes. A panel set by request to two rows of
+// two shows its real size with neither button on, and a button puts it back.
+test("a 128x128 panel shows its size and either button puts it back in one row", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2 });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#matrixSum")).toHaveText("128x128");
+  await unfold(page, "#matrixCard");
+  await expect(page.locator("#panels .panelpick.on")).toHaveCount(0);
+  for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
+  await page.getByRole("button", { name: "128x64", exact: true }).click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+});
+
 test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({ page, request }) => {
   await reset(request, { panels: 1 });
   await page.goto("/");

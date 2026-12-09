@@ -32,7 +32,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     return 0;
   SettingsTarget target;
   target.panels = 1;
-  target.max_panels = 2;
+  target.max_panels = 4;
+  target.max_rows = 2;
   target.autoupd = target.beta = target.brightness = target.scroll = true;
   SettingsImport in;
   bool ok = parse_settings(doc.as<JsonVariantConst>(), target, in);
@@ -52,7 +53,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
           require(op.value >= 0 && (size_t) op.value < kTimezoneCount, "the zone is past kTimezones");
           break;
         case SetKind::PANELS:
-          require(op.value >= 1 && op.value <= target.max_panels, "the panel count is out of range");
+          require(panel_shape::shape_ok(op.value, op.mask, target.max_panels, target.max_rows),
+                  "the panel shape is not one the build drives");
           break;
         case SetKind::FAV_SLOT:
           require(op.team.id == 0 || known_team(op.team.league, op.team.id), "the team is unknown");
