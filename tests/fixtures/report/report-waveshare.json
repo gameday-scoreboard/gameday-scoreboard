@@ -1,0 +1,50 @@
+{
+ "v": 1,
+ "panel": "gameday-61dd00",
+ "board": "waveshare",
+ "panels": 2,
+ "now": 1796593330,
+ "min_kb": 114.6,
+ "mode": 4,
+ "favs": [
+  "",
+  "",
+  "",
+  ""
+ ],
+ "health": {
+  "up": 12,
+  "start": "update",
+  "boots": 45,
+  "heap_kb": 129.2,
+  "block_kb": 80.0,
+  "psram_kb": 12849.8,
+  "rssi": -36,
+  "espn": 200,
+  "espn_ago": 7,
+  "version": "2026.11.7",
+  "built": 1796592353,
+  "channel": "stable",
+  "temp": 43.1,
+  "heat": 0,
+  "brownouts": 0,
+  "power": "ok"
+ },
+ "wifi": {
+  "rssi": -38,
+  "step": 300,
+  "hist": [],
+  "weak": false,
+  "drops": 0,
+  "day": 0,
+  "causes": {}
+ },
+ "crash": {
+  "count": 0
+ },
+ "log": {
+  "ring": true,
+  "dropped": 0,
+  "lines": "0 [W][component:290]: wifi set Warning flag: scanning for networks\n0 [W][app:188]: Set flash_chip: mxic_opi under esp32 > framework > advanced to save IRAM\n4 [W][component:325]: wifi cleared Warning flag\n6 [W][gameday::403]: Ignoring mode: 16 bytes that aren't a valid value\n12 [W][gameday::887]: Left out of the import: lists, 26 bytes\n12 [W][gameday::887]: Left out of the import: hook, 55 bytes\n"
+ }
+}

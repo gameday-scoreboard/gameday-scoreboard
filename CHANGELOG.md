@@ -37,11 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The NWSL joins the panel, F1 reads every car's gap every 10 seconds, its small gaps are easier to read and its track map outlines the leader and your driver, and the problem report says which log level the panel was at.
+The NWSL joins the panel, F1 reads every car's gap every 10 seconds and its small gaps and track map are easier to read, and the device page can send a problem report to support that names the panel's log level.
 
 ### ✨ New
 
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
+- 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
