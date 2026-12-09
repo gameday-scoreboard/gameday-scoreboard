@@ -226,6 +226,17 @@ static void test_cut_projected() {
        GolfRoundState::IN_PROGRESS, 2},
       {"{\"period\":2,\"type\":{\"name\":\"STATUS_OTHER\",\"state\":\"post\"}}", true,
        GolfRoundState::PLAY_COMPLETE, 2},
+      // Suspended for darkness as ESPN sent it on 2026-11-21 (state post,
+      // not completed): play resumes, so the cut is still projected.
+      {"{\"period\":2,\"type\":{\"name\":\"STATUS_SUSPENDED\",\"state\":\"post\",\"completed\":false}}",
+       false, GolfRoundState::IN_PROGRESS, 2},
+      {"{\"period\":2,\"type\":{\"name\":\"STATUS_OTHER\",\"state\":\"post\",\"completed\":false}}", false,
+       GolfRoundState::IN_PROGRESS, 2},
+      {"{\"period\":2,\"type\":{\"name\":\"STATUS_OTHER\",\"state\":\"post\",\"completed\":true}}", true,
+       GolfRoundState::PLAY_COMPLETE, 2},
+      // Round 3 under way, the usual state when the cut is read again.
+      {"{\"period\":3,\"type\":{\"name\":\"STATUS_SUSPENDED\",\"state\":\"post\",\"completed\":false}}", true,
+       GolfRoundState::IN_PROGRESS, 3},
       {"{}", false, GolfRoundState::UNKNOWN, 0},
   };
   for (const Case &k : cases) {

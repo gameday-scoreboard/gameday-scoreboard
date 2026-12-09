@@ -9696,17 +9696,24 @@ void GamedayComponent::read_golf_courses_() {
   const bool ok = ::espn::parse_golf_courses_from(src, id, courses, cut);
   container->end();
   if (!ok) {
-    ESP_LOGW(TAG, "Golf: course read for event %u failed after %u bytes", (unsigned) b.event_id,
-             (unsigned) reader.total());
+    ESP_LOGW(TAG, "Golf: course read for event %u (read %u for the cut) failed after %u bytes",
+             (unsigned) b.event_id, (unsigned) b.cut.tries, (unsigned) reader.total());
+    if (::espn::golf_cut_gave_up(b))
+      ESP_LOGW(TAG, "Golf: no cut from ESPN for event %u after %u reads, no cut line film", (unsigned) b.event_id,
+               (unsigned) b.cut.tries);
     return;
   }
-  b.course_event = b.event_id;
-  b.course_id = id;
-  b.courses = courses;
-  b.cut = cut;
-  ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, cut %s%d after round %u, %u bytes",
-           (unsigned) b.event_id, (unsigned) id, (unsigned) courses, cut.made ? "" : "not made ", (int) cut.score,
-           (unsigned) cut.round, (unsigned) reader.total());
+  ::espn::golf_course_read_done(b, id, courses, cut);
+  if (b.cut.round == 0)
+    ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, no cut, %u bytes", (unsigned) b.event_id,
+             (unsigned) b.course_id, (unsigned) b.courses, (unsigned) reader.total());
+  else
+    ESP_LOGI(TAG, "Golf: event %u is on course %u, %u in all, cut %s%d after round %u (read %u for it), %u bytes",
+             (unsigned) b.event_id, (unsigned) b.course_id, (unsigned) b.courses, b.cut.made ? "" : "not made ",
+             (int) b.cut.score, (unsigned) b.cut.round, (unsigned) b.cut.tries, (unsigned) reader.total());
+  if (::espn::golf_cut_gave_up(b))
+    ESP_LOGW(TAG, "Golf: no cut from ESPN for event %u after %u reads, no cut line film", (unsigned) b.event_id,
+             (unsigned) b.cut.tries);
 }
 
 void GamedayComponent::apply_golf_job_() {

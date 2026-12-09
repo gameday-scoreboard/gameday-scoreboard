@@ -195,14 +195,38 @@ inline void golf_take(GolfBoard &kept, GolfBoard &&read, int64_t now) {
 // kGolfCutTries times (an event whose cut never comes, a week cut short by
 // weather). False before the event's first course read has worked, which
 // reads the cut too.
+// Only a cut after the second round counts: the moments compare 36 hole
+// totals with it, so a cut made later (a 54 hole cut) is never read for.
 constexpr uint8_t kGolfCutTries = 4;
+constexpr uint8_t kGolfCutRound = 2;
 inline bool golf_cut_read_due(const GolfBoard &b) {
   if (b.event_id == 0 || b.course_event != b.event_id)
     return false;
   const GolfBoardCut &c = b.cut;
-  if (c.round == 0 || c.made || c.tries >= kGolfCutTries)
+  if (c.round != kGolfCutRound || c.made || c.tries >= kGolfCutTries)
     return false;
   return b.round > c.round || (b.round == c.round && b.round_done) || b.state == GolfState::POST;
+}
+
+// Takes a leaderboard read that worked. A read again for the cut that comes
+// back without a course or a cut round (a block ESPN left out) keeps what
+// the first read found, so the course stays and the cut is still read.
+inline void golf_course_read_done(GolfBoard &b, uint32_t course_id, uint8_t courses, GolfBoardCut cut) {
+  const bool again = b.course_event == b.event_id;
+  if (!again || course_id != 0) {
+    b.course_id = course_id;
+    b.courses = courses;
+  }
+  if (again && cut.round == 0)
+    cut.round = b.cut.round;
+  b.course_event = b.event_id;
+  b.cut = cut;
+}
+
+// Whether the last read for the cut went without ESPN making it: the panel
+// stops reading for it, and the cut line film doesn't play this week.
+inline bool golf_cut_gave_up(const GolfBoard &b) {
+  return b.cut.round == kGolfCutRound && !b.cut.made && b.cut.tries >= kGolfCutTries;
 }
 
 // When a tour's board is read again, from its last read.

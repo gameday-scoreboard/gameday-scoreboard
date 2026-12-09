@@ -1648,14 +1648,6 @@ static void test_eagle_no_total() {
   }
 }
 
-// Round 3 of the RSM (suspended before anyone teed off): 66 made the cut at
-// -2 or better, 79 missed it with 36-hole totals from -1 to +13, and two
-// withdrew after round 1. The read keeps the whole field for the moments and
-// marks those 81 as gone, so a moment's place leaves them out as the board
-// does. Kevin Mitchell (66th, -2) makes 7 on the 1st and 2 on the 2nd (all
-// par 4s here): his eagle film says 66th, alone, from +1 to -1. Counting the
-// missed cuts it said T93 before (27 of them at -1 or E, 13 more on +1) and
-// T66 after (9 on -1).
 // The cut line on a panel: the cut comes from the event's leaderboard, read
 // in round 1 when there is none yet, so it is read again after round 2 and
 // the moments get it from the board. Real documents: the RSM Classic's
@@ -1710,9 +1702,57 @@ static void test_cut_line() {
     b.round = 0;
     b.state = GolfState::POST;
     CHECK(golf_cut_read_due(b));  // a final with no round: past the cut either way
+    b.cut.round = 3;
+    CHECK(!golf_cut_read_due(b));  // a 54 hole cut: the moments only use one after round 2
+    b.cut.round = 2;
     b.event_id = 0;
     b.course_event = 0;
     CHECK(!golf_cut_read_due(b));
+  }
+
+  // A read again for the cut keeps what the first read found when the new
+  // one comes back without a course or a cut round; the first read of an
+  // event takes what it gets. Then the WARN once the tries are spent.
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    golf_course_read_done(b, 10586, 2, GolfBoardCut{2, 0, false, 0});
+    CHECK_EQ(b.course_event, b.event_id);
+    CHECK_EQ(b.course_id, (uint32_t) 10586);
+    CHECK_EQ(b.courses, 2);
+    CHECK_EQ(b.cut.round, 2);
+    CHECK(!golf_cut_gave_up(b));
+    golf_course_read_done(b, 0, 0, GolfBoardCut{0, 0, false, 1});  // no courses, no tournament block
+    CHECK_EQ(b.course_id, (uint32_t) 10586);
+    CHECK_EQ(b.courses, 2);
+    CHECK_EQ(b.cut.round, 2);
+    CHECK_EQ(b.cut.tries, 1);
+    golf_course_read_done(b, 10586, 2, GolfBoardCut{2, -2, true, 2});
+    CHECK(b.cut.made);
+    CHECK_EQ(b.cut.score, -2);
+    CHECK(!golf_cut_gave_up(b));
+    GolfBoard n;  // next week: a first read with no course stays empty
+    n.event_id = 401850982;
+    n.course_id = 10586;
+    golf_course_read_done(n, 0, 0, GolfBoardCut{});
+    CHECK_EQ(n.course_id, (uint32_t) 0);
+    CHECK_EQ(n.cut.round, 0);
+    CHECK(!golf_cut_gave_up(n));  // no cut this week isn't giving up
+    n.cut = GolfBoardCut{2, 0, false, kGolfCutTries};
+    CHECK(golf_cut_gave_up(n));
+    n.cut.tries = kGolfCutTries - 1;
+    CHECK(!golf_cut_gave_up(n));
+  }
+
+  // Only a cut made after round 2 reaches the moments; an even par cut is 0.
+  {
+    GolfBoard b;
+    b.cut = GolfBoardCut{2, 0, true, 1};
+    CHECK_EQ(golf_moments_cut(b), 0);
+    b.cut.made = false;
+    CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
+    b.cut = GolfBoardCut{3, -1, true, 1};
+    CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
   }
 
   const std::string sb = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
@@ -1721,6 +1761,7 @@ static void test_cut_line() {
   GolfBoard b;
   CHECK(parse_golf(sb, League::PGA, nullptr, 0, b, true));
   CHECK_EQ(b.round, 3);
+  CHECK_EQ(b.all.size(), (size_t) 147);
   if (b.all.size() != 147)
     return;
   // The course read from round 1: the cut round is known, the cut isn't
@@ -1797,11 +1838,40 @@ static void test_cut_line() {
       CHECK_EQ(p.count_in(kGolfWhite, 0, top + 27, w - 1, top + 43), 0);
       CHECK(p.count_in(kGolfRed, w - 14, top, w - 1, top + 25) > 10);        // -2s in red
     }
+    // A cut with only one golfer through and none out (the moments leave the
+    // other rows empty): the empty rows draw nothing, no name and no total.
+    GolfFilmCue one = q;
+    for (int i = 0; i < ::espn::golf::kCutRows; i++)
+      if (i != 2) {
+        one.cut_name[i][0] = ' ';
+        one.cut_total[i] = ::espn::golf::kNoTotal;
+      }
+    for (int w : {128, 64}) {
+      Pic p(w, 64);
+      GolfCanvas cv = p.canvas();
+      GolfPageState ps;
+      ps.film = one;
+      GolfPageIn in = page_in(b, nullptr, 5000);
+      ::espn::detail::golf_film(cv, in, ps, settled);
+      const int top = 10;
+      CHECK_EQ(p.count_in(kGolfWhite, 0, top, w - 1, top + 16), 0);
+      CHECK_EQ(p.count_in(kGolfRed, 0, top, w - 1, top + 16), 0);
+      CHECK(p.count_in(kGolfGold, 0, top + 18, w / 2, top + 25) > 10);  // Mitchell stays
+      CHECK_EQ(p.count_in(kGolfDim, 0, top + 27, w - 1, top + 43), 0);
+    }
   }
   ::espn::golf::detect_golf_moments(r, st, m);  // once
   CHECK_EQ(m.count, 0);
 }
 
+// Round 3 of the RSM (suspended before anyone teed off): 66 made the cut at
+// -2 or better, 79 missed it with 36-hole totals from -1 to +13, and two
+// withdrew after round 1. The read keeps the whole field for the moments and
+// marks those 81 as gone, so a moment's place leaves them out as the board
+// does. Kevin Mitchell (66th, -2) makes 7 on the 1st and 2 on the 2nd (all
+// par 4s here): his eagle film says 66th, alone, from +1 to -1. Counting the
+// missed cuts it said T93 before (27 of them at -1 or E, 13 more on +1) and
+// T66 after (9 on -1).
 static void test_missed_cut_place() {
   std::string doc = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
   CHECK(!doc.empty());
