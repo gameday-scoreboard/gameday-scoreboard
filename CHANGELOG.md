@@ -37,16 +37,17 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Switch every goes below a minute, down to 5 seconds, F1's gaps in small text are easier to read, and the problem report says which log level the panel was at.
+Switch every goes below a minute, down to 5 seconds, the NWSL joins the panel, F1 reads every car's gap every 10 seconds, its small gaps are easier to read and its track map outlines the leader and your driver, and the problem report says which log level the panel was at.
 
 ### ✨ New
 
 - ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
+- ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
 
-- 🏎️ **F1**: a gap in small text, like **+4.588**, has a pixel between its characters, so the **+** no longer runs into the number
+- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 
 ## v2026.12.0
 

@@ -522,7 +522,7 @@ enum class SetKind : uint8_t {
   PLAY,      // on
   ODDS,      // on
   OPP,       // on
-  PANELS,    // value; PanelLayout refuses a count it can't drive
+  PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
@@ -681,9 +681,15 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return true;
   }
   if (k == "panels") {
-    // 1 and up; the panel layout refuses a count past its own limit.
+    // "2" is two modules wide in one row; "2x2" is wide by rows. 1 and up;
+    // the panel layout refuses a shape it doesn't drive.
     op.kind = SetKind::PANELS;
-    return parse_whole_int(v, op.value) && op.value >= 1 && op.value <= 255;
+    int rows = 1;
+    const size_t x = v.find('x');
+    if (x != std::string::npos && (!parse_whole_int(v.substr(x + 1), rows) || rows < 1 || rows > 255))
+      return false;
+    op.mask = (uint16_t) rows;
+    return parse_whole_int(v.substr(0, x), op.value) && op.value >= 1 && op.value <= 255;
   }
   if (k == "tz") {
     op.kind = SetKind::TZ;

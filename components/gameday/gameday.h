@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <functional>
@@ -230,6 +231,7 @@ static constexpr uint8_t FAV_MAX = 16;
 
 class GamedayComponent;
 class EspnFetch;
+class EspnConn;
 
 using ::espn::parse_team_ref;
 
@@ -2010,8 +2012,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::F1Status f1_status;
     ::espn::F1Stat f1_stat[::espn::kF1StatReads];
     bool f1_week_ok{false}, f1_order_ok{false}, f1_status_ok{false};
-    uint8_t f1_stat_ok{0};  // a bit per f1_ids that read
-    int f1_http{0};         // the last failed read's HTTP status, 0 for no answer
+    ::espn::F1StatMask f1_stat_ok{0};  // a bit per f1_ids that read (f1_stat_mark)
+    int f1_http{0};                    // the last failed read's HTTP status, 0 for no answer
+    uint32_t f1_ms{0};                 // how long the round's reads took
+    uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
   };
   void start_job_();
   void start_worker_();
@@ -2102,8 +2106,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t our_id_() const;     // worker: the job's team id the snapshot is oriented around
   uint32_t orient_id_() const;  // main loop: works that id out for start_job_
   // Sends the request; on a 200, returns the reply to read. With a fetch whose
-  // PSRAM came through, it asks ESPN for gzip.
-  std::shared_ptr<http_request::HttpContainer> open_(const std::string &url, const EspnFetch *fetch = nullptr);
+  // PSRAM came through, it asks ESPN for gzip. With a conn, the request goes
+  // over that kept connection instead of a new one; a refusal (403 or 429)
+  // is caught the same way either way.
+  std::shared_ptr<http_request::HttpContainer> open_(const std::string &url, const EspnFetch *fetch = nullptr,
+                                                     EspnConn *conn = nullptr);
   void schedule_next_(uint32_t ms) { this->next_fetch_ms_ = millis() + ms; }
   uint32_t interval_for_phase_() const;
   uint32_t linger_ms_() const;  // how long a final stays up before the next game
@@ -2565,11 +2572,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Per league with games, at its game_league_slot (leagues.h): the walks
   // back and forward (recap.h, RecapWalk), the kickoff the forward walk
   // found (0 for none) and its fwd_match: "BOS at NYR", the first game on
-  // that day. A leaderboard league has no finals to walk.
-  ::espn::RecapWalk recap_back_[::espn::kGameLeagueCount];
-  ::espn::RecapWalk recap_fwd_[::espn::kGameLeagueCount];
-  int64_t recap_fwd_next_[::espn::kGameLeagueCount]{};
-  std::string recap_fwd_match_[::espn::kGameLeagueCount];
+  // that day. A leaderboard league has no finals to walk. Main loop only.
+  // In PSRAM: in the component each league with games took 48 bytes of
+  // internal RAM.
+  struct RecapLeague {
+    ::espn::RecapWalk back, fwd;
+    int64_t fwd_next{0};
+    std::string fwd_match;
+  };
+  using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
+  RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
   // That game's round with a tournament row playing ("Rose Bowl"), for the
   // Next card; one, since a row reads one league. "" for none.
   char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};

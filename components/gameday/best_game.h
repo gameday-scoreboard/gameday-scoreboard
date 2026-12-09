@@ -50,6 +50,7 @@ inline Regulation regulation(League league) {
       return {9, 0};
     case League::MLS:
     case League::EPL:
+    case League::NWSL:
       return {2, 2700};
     case League::WCVB:
       return {5, 0};

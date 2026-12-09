@@ -28,44 +28,60 @@ template<typename Tag, typename Tag::type M> struct Rob {
 };
 template struct Rob<ConfigTag, &hub75::HUB75Display::config_>;
 
-static void set_layout_cols(hub75::HUB75Display *display, uint16_t cols) {
-  (display->*get(ConfigTag())).layout_cols = cols;
+// One row is a plain chain. Two rows use the grid layout the build names:
+// which corner the chain starts in and whether the second row hangs upside
+// down (serpentine, the short cable) or the same way up (zigzag).
+static void set_layout(hub75::HUB75Display *display, uint16_t cols, uint16_t rows, Hub75PanelLayout grid) {
+  Hub75Config &config = display->*get(ConfigTag());
+  config.layout_cols = cols;
+  config.layout_rows = rows;
+  config.layout = rows > 1 ? grid : Hub75PanelLayout::HORIZONTAL;
 }
 
 void PanelLayout::setup() {
   this->pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_cols_v1"));
-  uint8_t saved = 0;
-  if (!this->pref_.load(&saved) || saved < 1 || saved > this->max_cols_) {
+  this->rows_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_rows_v1"));
+  uint8_t cols = 0, rows = 1;
+  const bool had_cols = this->pref_.load(&cols);
+  if (!this->rows_pref_.load(&rows))
+    rows = 1;  // saved before there were rows
+  if (!had_cols || !panel_shape::shape_ok(cols, rows, this->max_cols_, this->max_rows_)) {
     // First boot (or after Factory Reset): keep the build's default as the
     // choice, so an update from a build with another default can't change it.
     // The DIY installer flashes a one-panel or a two-panel build and both
     // update from the one-panel stream.
-    saved = this->default_cols_;
-    ESP_LOGI(TAG, "No saved panel count, saving the default %u", saved);
-    this->pref_.save(&saved);
+    cols = this->default_cols_;
+    rows = 1;
+    ESP_LOGI(TAG, "No saved panel shape, saving the default %ux%u", cols, rows);
+    this->pref_.save(&cols);
+    this->rows_pref_.save(&rows);
     global_preferences->sync();
   }
-  this->cols_ = saved;
+  this->cols_ = cols;
+  this->rows_ = rows;
   if (this->display_ != nullptr)
-    set_layout_cols(this->display_, this->cols_);
+    set_layout(this->display_, this->cols_, this->rows_, this->grid_layout_);
 }
 
-void PanelLayout::set_cols(uint8_t cols) {
-  if (cols < 1 || cols > this->max_cols_) {
-    ESP_LOGW(TAG, "Ignoring panel count %u (allowed 1-%u)", cols, this->max_cols_);
+void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
+  if (!panel_shape::shape_ok(cols, rows, this->max_cols_, this->max_rows_)) {
+    ESP_LOGW(TAG, "Ignoring panel shape %ux%u (not one this build drives)", cols, rows);
     return;
   }
-  if (cols == this->cols_)
+  if (cols == this->cols_ && rows == this->rows_)
     return;
-  ESP_LOGI(TAG, "Panel count %u -> %u, restarting", this->cols_, cols);
+  ESP_LOGI(TAG, "Panel shape %ux%u -> %ux%u, restarting", this->cols_, this->rows_, cols, rows);
   this->cols_ = cols;
+  this->rows_ = rows;
   this->pref_.save(&this->cols_);
+  this->rows_pref_.save(&this->rows_);
   global_preferences->sync();
   App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }
 
 void PanelLayout::dump_config() {
-  ESP_LOGCONFIG(TAG, "Panel layout:\n  Panels wide: %u (max %u)", this->cols_, this->max_cols_);
+  ESP_LOGCONFIG(TAG, "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)", this->cols_, this->rows_,
+                this->max_cols_, this->max_rows_);
 }
 
 }  // namespace panel_layout

@@ -282,6 +282,7 @@
     "release": "int",
     "rotate": "int",
     "rotsec": "int",
+    "rows": "int",
     "setup": "bool",
     "shown": "int",
     "splash": "string",

@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "../panel_layout/panel_shape.h"
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
@@ -265,6 +266,11 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   int panels = s["panels"] | 0;
   if (panels > 0)
     out["panels"] = panels;
+  // Rows of modules, written only for a screen with more than one so a
+  // backup of a single row reads the same as before there were rows.
+  int rows = s["rows"] | 0;
+  if (panels > 0 && rows > 1)
+    out["rows"] = rows;
   if (brightness >= 0)
     out["brightness"] = brightness;
   if (scroll >= 0)
@@ -289,8 +295,10 @@ struct SettingsTarget {
   std::string name;  // this panel's hostname, as the export writes it
   std::string nick;  // its nickname now
   size_t fav_max{16};
-  int panels{0};      // panels wide now; 0 when the build has no panel layout
+  int panels{0};      // modules wide now; 0 when the build has no panel layout
   int max_panels{0};  // the most it drives
+  int rows{1};        // rows of modules now
+  int max_rows{1};    // the most it drives
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -385,24 +393,33 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         }
         // Out of range is left out and listed, not clamped as a single set
         // would: newer firmware may take more (another mode, a third panel).
-        bool in_range = k == "panels"    ? n >= 1 && n <= target.max_panels
+        // A screen's shape is "panels" wide by "rows"; a backup with no
+        // "rows" is one row.
+        if (k == "panels" && !doc["rows"].isNull() && !doc["rows"].is<int>())
+          return detail::settings_fail(out, "rows should be a whole number.");
+        const int rows = k == "panels" ? (doc["rows"] | 1) : 1;
+        bool in_range = k == "panels"    ? panel_shape::shape_ok(n, rows, target.max_panels, target.max_rows)
                         : k == "collide" ? n == 0 || n == 1
                                          : true;
-        in_range = in_range && parse_set(k, std::to_string(n), op, target.fav_max);
+        std::string text = std::to_string(n);
+        if (rows > 1)
+          text += "x" + std::to_string(rows);
+        in_range = in_range && parse_set(k, text, op, target.fav_max);
         bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE ||
                        op.kind == SetKind::MSGEVERY || op.kind == SetKind::NIGHT_LEVEL ||
                        op.kind == SetKind::PREGAME || op.kind == SetKind::WAKE_LEAD;
         if (!in_range || (clamped && op.value != n)) {
-          out.skipped.push_back(k + "=" + std::to_string(n));
+          out.skipped.push_back(k + "=" + text);
           continue;
         }
+        const bool other_shape = n != target.panels || rows != target.rows;
         if (k == "panels" && !same_panel) {
-          if (n != target.panels)
+          if (other_shape)
             out.kept.push_back(k);
           continue;
         }
         if (k == "panels")
-          out.restart = n != target.panels;
+          out.restart = other_shape;
         break;
       }
       case SettingType::TEXT: {
@@ -725,7 +742,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
   for (JsonPairConst p : doc) {
     const char *k = p.key().c_str();
     bool known = strcmp(k, "schema") == 0 || strcmp(k, "version") == 0 || strcmp(k, "name") == 0 ||
-                 strcmp(k, "brightness") == 0 || strcmp(k, "speed") == 0;
+                 strcmp(k, "brightness") == 0 || strcmp(k, "speed") == 0 || strcmp(k, "rows") == 0;
     for (const char *s : kSetKeys)
       known = known || (strcmp(k, s) == 0 && !set_key_once(s) && !set_key_secret(s));
     if (!known)
