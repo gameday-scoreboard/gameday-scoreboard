@@ -1411,10 +1411,53 @@ script:
           if (id(gd_clock_date))
             put(id(gd_clock_sub_lbl), ::espn::clock_date_text(t));
 
+  # The other scores list in a bigger screen's second area (other_scores.h):
+  # under the board on two rows of modules, beside it on four in a row. Run
+  # every second; the labels are only set when a row changed.
+  - id: gd_more_draw
+    mode: single
+    then:
+      - lambda: |-
+          int32_t x = 0, y = 0;
+          if (!gameday::second_area(&x, &y))
+            return;
+          static ::espn::OtherView was;  // what the labels show
+          static bool placed = false;
+          ::espn::OtherView v;
+          memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
+          id(gameday_ctl).other_scores_view(v);
+          if (!placed) {
+            placed = true;
+            lv_obj_set_pos(id(tt_more), x, y);
+            lv_obj_set_hidden(id(tt_more), false);
+          }
+          if (memcmp(&v, &was, sizeof(v)) == 0)
+            return;
+          lv_obj_t *const away[::espn::kOtherRows] = {id(tt_more_a1), id(tt_more_a2), id(tt_more_a3),
+                                                      id(tt_more_a4), id(tt_more_a5), id(tt_more_a6)};
+          lv_obj_t *const home[::espn::kOtherRows] = {id(tt_more_h1), id(tt_more_h2), id(tt_more_h3),
+                                                      id(tt_more_h4), id(tt_more_h5), id(tt_more_h6)};
+          lv_obj_t *const status[::espn::kOtherRows] = {id(tt_more_s1), id(tt_more_s2), id(tt_more_s3),
+                                                        id(tt_more_s4), id(tt_more_s5), id(tt_more_s6)};
+          for (size_t i = 0; i < ::espn::kOtherRows; i++) {
+            const ::espn::OtherRow &r = v.rows[i];
+            if (memcmp(&r, &was.rows[i], sizeof(r)) == 0)
+              continue;
+            // A row past the list's end is zeroed: empty text
+            lv_label_set_text(away[i], r.away);
+            lv_label_set_text(home[i], r.home);
+            lv_label_set_text(status[i], r.status);
+            lv_obj_set_style_text_color(away[i], lv_color_hex(r.away_rgb), 0);
+            lv_obj_set_style_text_color(home[i], lv_color_hex(r.home_rgb), 0);
+            lv_obj_set_style_text_color(status[i], lv_color_hex(r.status_rgb), 0);
+          }
+          memcpy((void *) &was, &v, sizeof(v));
+
 interval:
   - interval: 1s
     then:
       - script.execute: gd_clock_tick
+      - script.execute: gd_more_draw
       # The situation row's next line when this one's time is up.
       - lambda: |-
           const ::espn::RowLines &r = id(gameday_ctl).last_update().row;
@@ -2616,6 +2659,42 @@ lvgl:
                   src: gd_logo_blank
                   x: 0
                   y: 0
+
+        # The second area of a bigger screen (card_size.h): the other scores
+        # list, six rows of away side, home side and status. gd_more_draw
+        # places and fills it; a screen of one card never shows it.
+        - obj:
+            id: tt_more
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 128
+            height: 64
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label: {id: tt_more_a1, x: 0, y: 2, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h1, x: 42, y: 2, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s1, x: 78, y: 2, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a2, x: 0, y: 12, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h2, x: 42, y: 12, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s2, x: 78, y: 12, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a3, x: 0, y: 22, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h3, x: 42, y: 22, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s3, x: 78, y: 22, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a4, x: 0, y: 32, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h4, x: 42, y: 32, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s4, x: 78, y: 32, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a5, x: 0, y: 42, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h5, x: 42, y: 42, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s5, x: 78, y: 42, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a6, x: 0, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h6, x: 42, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s6, x: 78, y: 52, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
 
       on_load:
         then:
