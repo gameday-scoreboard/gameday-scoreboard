@@ -78,6 +78,8 @@
   "f1driver": "NOR",
   "golfscenes": "board,golfer,course,holecam",
   "golfmoments": true,
+  "ufccards": "main",
+  "ufcfighters": "4285679:Israel Adesanya",
   "gameleaders": true,
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",

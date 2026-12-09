@@ -163,14 +163,14 @@ struct UfcPageIn {
   int bout{-1};                         // the bout on the board, -1 for a message
   const UfcBoutInfo *info{nullptr};     // its document, when read
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
-  const char *when{nullptr};            // before the card: "SAT 7:00 PM", when its part starts
+  const char *when{nullptr};            // before its part of the card starts: "SAT 7:00 PM"
   // With no bout: a title and a line under it
   const char *msg_title{nullptr};
   const char *msg_sub{nullptr};
 };
 
-// The line over the clock: R3, WALKOUTS, FINAL R4, UP NEXT, or before the
-// card its start.
+// The line over the clock: R3, WALKOUTS, FINAL R4, UP NEXT, or for a bout
+// further off its start (`when`), then the bouts before it: IN 3 BOUTS.
 inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard &c, const char *when) {
   switch (b.state) {
     case UfcState::LIVE:
@@ -200,10 +200,13 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard 
     default:
       break;
   }
-  if (ufc_underway(c) || when == nullptr || when[0] == '\0')
-    snprintf(out, n, "UP NEXT");
-  else
+  const unsigned ahead = ufc_ahead(c, ufc_find(c, b.id));
+  if (when != nullptr && when[0] != '\0' && (ahead != 0 || !ufc_underway(c)))
     snprintf(out, n, "%s", when);
+  else if (ahead != 0)
+    snprintf(out, n, "IN %u BOUT%s", ahead, ahead == 1 ? "" : "S");
+  else
+    snprintf(out, n, "UP NEXT");
 }
 
 // The big line: the round clock (`clock_s`, counted down since the read),

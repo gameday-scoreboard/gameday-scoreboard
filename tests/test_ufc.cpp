@@ -1,8 +1,8 @@
 // Host tests for the UFC page (components/gameday/ufc.h, ufc_page.h): the
 // scoreboard and bout parsers on ESPN documents recorded on fight night
 // (UFC Fight Night: Adesanya vs Kopylov, 12/5/2026) and before UFC 335,
-// which bout the board shows, how often it reads, the round clock, the
-// names and records, and the bout board drawn at both widths.
+// which bout the board shows for each follow choice, how often it reads, the
+// round clock, the names and records, and the bout board drawn at both widths.
 // Build with `make` in tests/.
 //   ./build/test_ufc --frames DIR    also writes the frames as PPM pictures
 //
@@ -79,6 +79,14 @@ static UfcCard card(const char *name) {
   failures += ok ? 0 : 1;
   return c;
 }
+
+static UfcFollow follow(UfcCards cards, const char *fighters = "") {
+  UfcFollow f{};
+  f.cards = (uint8_t) cards;
+  CHECK(ufc_fighters_from(fighters, f));
+  return f;
+}
+static const UfcFollow kWhole = follow(UfcCards::ALL);
 
 // Times worked out from the documents' dates by hand
 static const int64_t kPrelims335 = 1797112800;  // 2026-12-12T22:00Z, UFC 335's first bout
@@ -184,7 +192,7 @@ static void test_cards() {
   CHECK(!co.blue.winner);
   CHECK_STR(c.bout[5].red.name, "REBECKI");
   CHECK_STR(c.bout[3].red.record, "15-10-2");
-  CHECK_EQ(ufc_pick(c, 0), 13);
+  CHECK_EQ(ufc_pick(c, 0, kWhole), 13);
   CHECK_EQ(ufc_main(c), 13);
   CHECK_EQ(ufc_every(c, 1796520480), kUfcLiveMs);
 
@@ -193,7 +201,7 @@ static void test_cards() {
   CHECK_EQ(pre.event, 600061401u);
   CHECK_EQ((int) pre.n, 13);
   CHECK_EQ(ufc_main(pre), 12);
-  CHECK_EQ(ufc_pick(pre, 0), 12);  // the main event, with its start
+  CHECK_EQ(ufc_pick(pre, 0, kWhole), 12);  // the main event, with its start
   CHECK_STR(pre.bout[12].red.name, "OLIVEIRA");
   CHECK_STR(pre.bout[12].blue.name, "LOPES");
   CHECK_STR(pre.bout[1].weight, "W STRAWWEIGHT");
@@ -212,8 +220,8 @@ static void test_cards() {
   CHECK(w.bout[1].state == UfcState::WALKOUT);
   CHECK_STR(w.bout[1].red.name, "TULIO");
   CHECK_STR(w.bout[1].blue.name, "PARK");
-  CHECK_EQ(ufc_pick(w, w.bout[0].id), 0);  // held
-  CHECK_EQ(ufc_pick(w, 0), 1);
+  CHECK_EQ(ufc_pick(w, w.bout[0].id, kWhole), 0);  // held
+  CHECK_EQ(ufc_pick(w, 0, kWhole), 1);
   CHECK_EQ(ufc_every(w, kFightNight), kUfcLiveMs);
 
   // The bout before is final with no finish time yet, the next before its walkout
@@ -221,34 +229,152 @@ static void test_cards() {
   CHECK(p.bout[0].state == UfcState::FINAL);
   CHECK_EQ((int) p.bout[0].clock_s, 0);
   CHECK(p.bout[1].state == UfcState::PRE_FIGHT);
-  CHECK_EQ(ufc_pick(p, 0), 1);
+  CHECK_EQ(ufc_pick(p, 0, kWhole), 1);
 
   // Round 1, 3:32 left; the held bout gives way once the next one is on
   UfcCard l = card("card_live_r1.json");
   CHECK(l.bout[1].state == UfcState::LIVE);
   CHECK_EQ((int) l.bout[1].round, 1);
   CHECK_EQ((int) l.bout[1].clock_s, 212);
-  CHECK_EQ(ufc_pick(l, l.bout[0].id), 1);
+  CHECK_EQ(ufc_pick(l, l.bout[0].id, kWhole), 1);
 
   // The break after round 1, and the end of the fight before the result
   UfcCard br = card("card_break.json");
   CHECK(br.bout[1].state == UfcState::BREAK);
   CHECK_EQ((int) br.bout[1].round, 1);
-  CHECK_EQ(ufc_pick(br, 0), 1);
+  CHECK_EQ(ufc_pick(br, 0, kWhole), 1);
   UfcCard e = card("card_end.json");
   CHECK(e.bout[1].state == UfcState::END);
   CHECK_EQ((int) e.bout[1].round, 3);
-  CHECK_EQ(ufc_pick(e, 0), 1);
+  CHECK_EQ(ufc_pick(e, 0, kWhole), 1);
 
   // Every bout final: the main event's result, read every 10 minutes
   UfcCard d = card("card_done.json");
-  CHECK_EQ(ufc_pick(d, 0), 13);
+  CHECK_EQ(ufc_pick(d, 0, kWhole), 13);
   CHECK_EQ(ufc_every(d, kFightNight + 86400), kUfcDoneMs);
   CHECK(d.bout[13].state == UfcState::FINAL);
   // Held, the bout that ended stays until the caller lets it go
-  CHECK_EQ(ufc_pick(d, d.bout[13].id), 13);
-  CHECK_EQ(ufc_pick(d, d.bout[2].id), 2);
-  CHECK_EQ(ufc_pick(d, 12345), 13);  // a held bout ESPN dropped
+  CHECK_EQ(ufc_pick(d, d.bout[13].id, kWhole), 13);
+  CHECK_EQ(ufc_pick(d, d.bout[2].id, kWhole), 2);
+  CHECK_EQ(ufc_pick(d, 12345, kWhole), 13);  // a held bout ESPN dropped
+}
+
+// What the owner follows. ESPN's own card parts (its fightcenter document)
+// put the 12/5 card's last six bouts, from index 8, on the main card, and
+// its ids are 4275043 and 5138111 for the corners of bout 1 (Park, Tulio),
+// 4285679 for Adesanya and 4300149 for Kopylov in the main event.
+static void test_follow() {
+  const UfcFollow kMain = follow(UfcCards::MAIN), kMainCard = follow(UfcCards::MAIN_CARD),
+                  kOff = follow(UfcCards::OFF);
+  const UfcFollow kPark = follow(UfcCards::OFF, "4275043:Park");
+  const UfcFollow kMainPark = follow(UfcCards::MAIN, "4275043:Park");
+  CHECK(follow(UfcCards::MAIN).cards == UfcFollow{}.cards);  // never saved: main events
+
+  // A prelim (bout 1) in round 1
+  UfcCard l = card("card_live_r1.json");
+  for (int i = 0; i < l.n; i++) {
+    CHECK_EQ(ufc_follows(l, i, kMain), i == 13);
+    CHECK_EQ(ufc_follows(l, i, kMainCard), i >= 8);
+    CHECK_EQ(ufc_follows(l, i, kWhole), true);
+    CHECK_EQ(ufc_follows(l, i, kOff), false);
+    CHECK_EQ(ufc_follows(l, i, kPark), i == 1);
+    CHECK_EQ(ufc_follows(l, i, kMainPark), i == 1 || i == 13);
+  }
+  CHECK(!ufc_follows(l, -1, kWhole) && !ufc_follows(l, l.n, kWhole));
+  CHECK_EQ(ufc_pick(l, 0, kMain), 13);
+  CHECK_EQ(ufc_pick(l, 0, kMainCard), 8);
+  CHECK_EQ(ufc_pick(l, 0, kWhole), 1);
+  CHECK_EQ(ufc_pick(l, 0, kOff), -1);
+  CHECK_EQ(ufc_pick(l, 0, kPark), 1);
+  CHECK_EQ(ufc_pick(l, 0, kMainPark), 1);
+  CHECK_EQ(ufc_pick(l, 0, follow(UfcCards::OFF, "5138111:Tulio")), 1);  // either corner
+  CHECK_EQ(ufc_pick(l, 0, follow(UfcCards::OFF, "1:Nobody")), -1);      // not on this card
+  // The bouts before each: the one on and the rest of the prelims
+  CHECK_EQ((int) ufc_ahead(l, 1), 0);
+  CHECK_EQ((int) ufc_ahead(l, 8), 7);
+  CHECK_EQ((int) ufc_ahead(l, 13), 12);
+
+  // A bout held after its result only for an owner who follows it
+  UfcCard w = card("card_walkout.json");
+  CHECK_EQ(ufc_pick(w, w.bout[0].id, kWhole), 0);
+  CHECK_EQ(ufc_pick(w, w.bout[0].id, kMain), 13);
+  CHECK_EQ(ufc_pick(w, w.bout[0].id, kPark), 1);
+
+  // The main event on: a fighter whose bout is over keeps its result up
+  // with Fight cards off, and gives way to the main event otherwise
+  UfcCard c = card("card_main_r3.json");
+  CHECK_EQ(ufc_pick(c, 0, kMain), 13);
+  CHECK_EQ(ufc_pick(c, 0, kMainCard), 13);
+  CHECK_EQ(ufc_pick(c, 0, kPark), 1);
+  CHECK_EQ(ufc_pick(c, 0, kMainPark), 13);
+  CHECK_EQ((int) ufc_ahead(c, 13), 0);
+  UfcCard d = card("card_done.json");
+  CHECK_EQ(ufc_pick(d, 0, kMainPark), 13);
+  CHECK_EQ(ufc_pick(d, 0, kPark), 1);
+
+  // Before the card: the fighter's bout, else the main event
+  UfcCard pre = card("card_pre.json");
+  const std::string first = std::to_string(pre.bout[0].red.id) + ":Conceicao";
+  CHECK_EQ(ufc_pick(pre, 0, follow(UfcCards::MAIN, first.c_str())), 0);
+  CHECK_EQ(ufc_pick(pre, 0, follow(UfcCards::OFF, first.c_str())), 0);
+  CHECK_EQ(ufc_pick(pre, 0, kMain), 12);
+  CHECK_EQ(ufc_pick(pre, 0, kMainCard), 12);
+  CHECK_EQ(ufc_pick(pre, 0, kOff), -1);
+  CHECK_EQ((int) ufc_ahead(pre, 12), 0);  // not begun
+
+  // A fighter not named yet (id 0) is nobody's
+  UfcCard m = card("card_missing_fighter.json");
+  CHECK(!ufc_mine(m.bout[0], kPark));
+  // A cancelled bout (index 3) is never shown, whoever is in it
+  UfcCard x = card("card_canceled.json");
+  const std::string out = std::to_string(x.bout[3].red.id) + ":Out";
+  CHECK_EQ(ufc_pick(x, 0, follow(UfcCards::OFF, out.c_str())), -1);
+  CHECK_EQ((int) ufc_ahead(x, 8), 6);
+  // The main event off: the bout before it is the main event
+  x.bout[13].state = UfcState::CANCELED;
+  CHECK_EQ(ufc_pick(x, 0, kMain), 12);
+}
+
+static void test_follow_settings() {
+  CHECK_EQ(ufc_cards_from("main"), 0);
+  CHECK_EQ(ufc_cards_from("maincard"), 1);
+  CHECK_EQ(ufc_cards_from("all"), 2);
+  CHECK_EQ(ufc_cards_from("off"), 3);
+  CHECK_EQ(ufc_cards_from(""), -1);
+  CHECK_EQ(ufc_cards_from("title"), -1);
+
+  char t[kUfcFightersText];
+  UfcFollow f = follow(UfcCards::OFF, "4285679:Israel Adesanya,4300149:Roman Kopylov,4285679:Again");
+  ufc_fighters_text(f, t, sizeof(t));
+  CHECK_STR(t, "4285679:Israel Adesanya,4300149:Roman Kopylov");  // the repeat dropped
+  CHECK(f.cards == (uint8_t) UfcCards::OFF);
+  // Refused, with what was followed left alone
+  for (const char *bad : {"Adesanya", "4285679", "4285679:", "0:Nobody", ":Israel", "4285679:A,,", ",4285679:A",
+                          "99999999999:Long", "4294967296:Past 32 bits", "-5:Minus", "1:A;2:B,x"}) {
+    CHECK(!ufc_fighters_from(bad, f));
+    ufc_fighters_text(f, t, sizeof(t));
+    CHECK_STR(t, "4285679:Israel Adesanya,4300149:Roman Kopylov");
+  }
+  // Eight with the longest ids and names fit the text; a ninth is refused
+  std::string full;
+  for (int i = 0; i < 8; i++)
+    full += std::string(i ? "," : "") + std::to_string(4294967288u + (unsigned) i) + ":" + std::string(23, 'W');
+  CHECK(ufc_fighters_from(full, f));
+  ufc_fighters_text(f, t, sizeof(t));
+  CHECK_STR(t, full);
+  CHECK(!ufc_fighters_from(full + ",5:Ninth", f));
+  // A long name is cut on a whole letter (the 23rd and 24th bytes are one)
+  CHECK(ufc_fighters_from("7:" + std::string(22, 'a') + "\u00e9", f));
+  CHECK_STR(f.fighter[0].name, std::string(22, 'a'));
+  CHECK(ufc_fighters_from("", f));
+  ufc_fighters_text(f, t, sizeof(t));
+  CHECK_STR(t, "");
+
+  // Flash that holds something else: the default, and names that end
+  memset(&f, 0xFF, sizeof(f));
+  ufc_follow_check(f);
+  CHECK(f.cards == (uint8_t) UfcCards::MAIN);
+  CHECK_EQ(strlen(f.fighter[7].name), kAthleteNameMax - 1);
 }
 
 static void test_failures() {
@@ -259,7 +385,7 @@ static void test_failures() {
   CHECK(x.bout[1].state == UfcState::LIVE);
   x.bout[1].state = UfcState::FINAL;
   x.bout[2].state = UfcState::FINAL;
-  CHECK_EQ(ufc_pick(x, 0), 4);  // skips bout 3
+  CHECK_EQ(ufc_pick(x, 0, kWhole), 4);  // skips bout 3
   x.bout[13].state = UfcState::CANCELED;
   CHECK_EQ(ufc_main(x), 12);
 
@@ -276,13 +402,13 @@ static void test_failures() {
   CHECK(nb.valid);
   CHECK_EQ(nb.event, 600061401u);
   CHECK_EQ((int) nb.n, 0);
-  CHECK_EQ(ufc_pick(nb, 0), -1);
+  CHECK_EQ(ufc_pick(nb, 0, kWhole), -1);
   CHECK_EQ(ufc_main(nb), -1);
   CHECK_EQ(ufc_every(nb, kPrelims335), kUfcIdleMs);
   UfcCard ne = card("card_no_events.json");
   CHECK(ne.valid);
   CHECK_EQ((int) ne.n, 0);
-  CHECK_EQ(ufc_pick(ne, 0), -1);
+  CHECK_EQ(ufc_pick(ne, 0, kWhole), -1);
 
   // Not a scoreboard: cut off, empty, another document
   UfcCard bad;
@@ -315,7 +441,7 @@ static void test_failures() {
   CHECK_EQ(many.bout[0].id, (uint32_t) 104);
   CHECK_EQ(many.bout[kUfcBouts - 1].id, (uint32_t) 119);
   CHECK_EQ((int) many.bout[0].rounds, 3);  // no format: three rounds
-  CHECK_EQ(ufc_pick(many, 0), (int) kUfcBouts - 1);
+  CHECK_EQ(ufc_pick(many, 0, kWhole), (int) kUfcBouts - 1);
   CHECK_EQ(ufc_every(many, 0), kUfcLiveMs);
   // A card that fits drops nothing
   std::string few = "{\"events\":[{\"id\":\"1\",\"competitions\":[{\"id\":\"5\"},{\"id\":\"6\"}]}]}";
@@ -549,8 +675,24 @@ static void test_frames() {
   UfcCard e = card("card_end.json");
   ufc_state_text(st, sizeof(st), e.bout[1], e, nullptr);
   CHECK_STR(st, "FIGHT OVER");
-  // Up next once the card is underway
-  ufc_state_text(st, sizeof(st), w.bout[2], w, "SAT 9:00 AM");
+  // A followed bout further down the card: its part's start while that is
+  // still to come, then the bouts before it, then up next
+  ufc_state_text(st, sizeof(st), w.bout[13], w, "SAT 12:00 PM");
+  CHECK_STR(st, "SAT 12:00 PM");
+  ufc_state_text(st, sizeof(st), w.bout[13], w, nullptr);
+  CHECK_STR(st, "IN 12 BOUTS");
+  CHECK(ufc_text_w(st, UfcFont::F8) <= 64);
+  ufc_state_text(st, sizeof(st), w.bout[2], w, nullptr);
+  CHECK_STR(st, "IN 1 BOUT");
+  UfcPageIn fin;
+  fin.card = &w;
+  fin.bout = 13;
+  Frame aw(128, 64), an(64, 64);
+  draw_both("ahead", fin, aw, an);
+  CHECK(aw.lit(31, 10, 97, 21) > 30);
+  UfcCard nx = w;
+  nx.bout[1].state = UfcState::FINAL;
+  ufc_state_text(st, sizeof(st), nx.bout[2], nx, "SAT 9:00 AM");
   CHECK_STR(st, "UP NEXT");
   // A final with no finish time: nothing where the clock goes
   UfcCard p = card("card_prefight.json");
@@ -589,6 +731,8 @@ int main(int argc, char **argv) {
     g_frames = argv[2];
   test_words();
   test_cards();
+  test_follow();
+  test_follow_settings();
   test_failures();
   test_bouts();
   test_clock();

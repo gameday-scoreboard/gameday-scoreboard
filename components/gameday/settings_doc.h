@@ -77,7 +77,7 @@ inline SettingType setting_type(const char *k) {
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big"};
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -144,7 +144,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "big"};

@@ -1,11 +1,11 @@
 ---
 title: "UFC"
-description: "UFC fight night live on the panel: the bout on, both fighters' names and records, the round and the round clock, the weight class and title fights, from the early prelims to the main event."
+description: "UFC fight night live on the panel: follow the main event, the main card, the whole card or fighters by name, with both fighters' records, the round and the round clock, the weight class and title fights."
 sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters in their corner's color with their records, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account and no setup.
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters in their corner's color with their records, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account. It shows each card's main event until you [pick more](#what-you-follow).
 
 ## Turning it on
 
@@ -13,18 +13,35 @@ Set **Showing** to **UFC** on the [device page](/using/device-page/)'s Home tab,
 
 Under **Showing**, a status line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**.
 
+## What you follow
+
+The **UFC** card on the device page's Customize tab has two settings. **UFC settings under Customize**, under **Showing**, opens it.
+
+**Fight cards** is how much of every card you see:
+
+- **Main event**: the last fight of the night. This is how a panel starts.
+- **Main card**: the main event and the bouts on its part of the card.
+- **Whole card**: every bout, from the early prelims on.
+- **Off**: only the fighters you follow.
+
+**Fighters** are the ones you follow by name. Type three letters or more in **Search fighters** and tap a fighter to follow them; tap again, or press **✕** by their name, to stop. Their bout shows wherever it is on the card, whatever **Fight cards** is set to. You can follow up to 8. Two fighters can have the same name, so the search shows their pictures where ESPN has them.
+
+A change shows on the panel right away, and both settings stay through restarts and updates.
+
 ## Which bout it shows
 
-The panel follows the card ESPN lists, from the first bout of the early prelims to the main event, and picks the bout by itself:
+Out of the bouts you follow, the panel picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its result stays up for about 3 minutes, with the round and time it ended in and the loser's name dimmed, unless the next bout starts sooner.
+- **A bout just ended**: its result stays up for about 3 minutes, with the round and time it ended in and the loser's name dimmed, unless the next bout you follow starts sooner.
 - **The fighters are walking out**: that bout, with **WALKOUTS** or **INTROS**.
-- **Between bouts**: the next bout on the card, with **UP NEXT**.
-- **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
-- **After the card**: the main event's result, until ESPN lists the next card a day or so later.
+- **Between bouts**: the next one you follow, with **UP NEXT**. If other bouts come first, it shows when its part of the card starts, then how many are left before it, like **IN 3 BOUTS**.
+- **Before the card**: the first bout with a fighter you follow, or else the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
+- **After the card**: the result of the last bout you follow, until ESPN lists the next card a day or so later.
 
 A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
+
+With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
 
 ## What's on the board
 

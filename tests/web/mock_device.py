@@ -233,6 +233,19 @@ def athlete_abbr(name):
     return words[-1] if len(words) >= 2 and len(words[-1].encode("utf-8")) <= 10 else ""
 
 
+def ufc_fighters(v):
+    """ufc_settings.h ufc_fighters_from(): each an id and a name, a repeat
+    dropped, at most 8. None for anything else."""
+    out = {}
+    for part in v.split(",") if v else []:
+        m = re.fullmatch(r"([0-9]{1,10}):(.*)", part)
+        name = message_clean(m[2].replace(";", ""), 23, False) if m else ""
+        if not name or not 0 < int(m[1]) < 2 ** 32:
+            return None
+        out.setdefault(int(m[1]), name)
+    return ",".join(f"{i}:{n}" for i, n in out.items()) if len(out) <= 8 else None
+
+
 def team(lg, tid):
     """put_team(): league, id, abbr and name, or an empty object. An athlete
     has the name the panel keeps, and its surname as abbr when short enough."""
@@ -301,10 +314,11 @@ INITIAL = {
     "golfscenes": "board,golfer,course,holecam",
     "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
-    # The UFC page (ufc.h): what it is doing, rebuilt by state_doc() while it
-    # is up.
+    # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
+    # what it is doing, rebuilt by state_doc() while it is up.
+    "ufccards": "main", "ufcfighters": "",
     "ufc": {"on": False, "card": "", "bouts": 0, "red": "", "blue": "", "state": "", "round": 0, "clock": 0,
-            "title": False, "read_s": -1, "fails": 0},
+            "title": False, "ahead": 0, "read_s": -1, "fails": 0},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
@@ -1321,6 +1335,13 @@ def apply_set(kv):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
         elif k == "golfmoments":
             STATE["golfmoments"] = v == "1"
+        elif k == "ufccards":
+            if v in ("main", "maincard", "all", "off"):
+                STATE["ufccards"] = v
+        elif k == "ufcfighters":
+            fighters = ufc_fighters(v)
+            if fighters is not None:
+                STATE["ufcfighters"] = fighters
         elif k == "golfscenes":
             # golf_settings.h golf_scenes_from, as f1scenes
             words = v.split(",")
