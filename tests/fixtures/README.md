@@ -60,6 +60,9 @@ ESPN's, and aren't checked.
 | `schedule_wnba_dal_offseason.json` | `.../basketball/wnba/teams/3/schedule` after the season: 44 regular-season finals (27-17) and a first-round loss (recorded 2026-10-31) |
 | `schedule_mlb_nyy_offseason.json` | `.../baseball/mlb/teams/10/schedule` after the ALDS: the five playoff games only, so the record is the team read's (recorded 2026-10-31) |
 | `schedule_mls_cin_2025.json` | `.../soccer/usa.1/teams/18267/schedule?season=2025`: results newest first, draws, and the playoffs named by season type (recorded 2026-10-31) |
+| `event_nwsl_final.json` | `.../soccer/usa.nwsl/scoreboard/401934232`, the 2026 NWSL final: KC 2-1 at WAS, two goals in stoppage time, no records (recorded 2026-12-08) |
+| `team_nwsl_kc.json` | `.../soccer/usa.nwsl/teams/20907` after the season: no next game, record 16-5-9 (recorded 2026-12-08) |
+| `schedule_nwsl_kc_2026.json` | `.../soccer/usa.nwsl/teams/20907/schedule?season=2026`: 30 regular-season games (16-5-9) and three playoff wins, the rounds named "Playoffs - Quarterfinals" to "Playoffs - Championship" (recorded 2026-12-08) |
 | `schedule_ncaa_ala_2025_post.json` | `.../college-football/teams/333/schedule?season=2025&seasontype=3`: two playoff games, the second "at the Rose Bowl Presented by Prudential" (recorded 2026-10-31) |
 | `schedule_nba_phi_2026_post.json` | `.../basketball/nba/teams/20/schedule?season=2026&seasontype=3`: two playoff series, "East Semifinals - Game 4" last (recorded 2026-10-31) |
 | `schedule_mlb_col_missed.json` | `.../baseball/mlb/teams/27/schedule` during the playoffs, for a team that missed them: the season's year and an empty `events` list (recorded 2026-10-31) |
@@ -352,3 +355,11 @@ their second round, and a final read back with `?dates=20261101`:
 | `scoreboard_eur_20260906_final.json` | `.../golf/eur/scoreboard?dates=20260906`, Omega European Masters, Final after a playoff (round 5): the 84 who missed the cut have empty lines for rounds 3 and 4 |
 | `scoreboard_lpga_20260531_final.json` | `.../golf/lpga/scoreboard?dates=20260531`, ShopRite LPGA Classic, a 54-hole Final: the 64 who missed the cut have lines for rounds 1 and 2 |
 | `scoreboard_pga_20260924_presidents_cup.json` | `.../golf/pga/scoreboard?dates=20260924`, the Presidents Cup, Final: two sides (`type` "team", USA 17 and INTL 13) and 30 matches, the first kept |
+
+## The problem report
+
+`report/report-waveshare.json` is `GET /gameday/report` (components/gameday/report_page.cpp)
+recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
+seconds after an update, before the log object carried `level`. The device
+page tests (tests/web/report.spec.js) read it through mock_device.py and
+check the form shows it and sends it as it is.

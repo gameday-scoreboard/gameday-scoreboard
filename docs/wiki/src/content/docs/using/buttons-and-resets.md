@@ -14,7 +14,7 @@ A scoreboard with a button on the top of its case works the same way: that butto
 | Press or hold | What happens |
 | --- | --- |
 | Quick press | Turns the panel on or off. |
-| Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan, or type in a browser:**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
+| Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan to open settings or type the address**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
 
 This hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
 
@@ -23,10 +23,10 @@ Holding longer resets the panel, but nothing resets until you let go. Hold it an
 | Hold | The screen says | Let go then and |
 | --- | --- | --- |
 | About 1.5 seconds | The QR code, the address and IP | nothing is reset; they stay up for 20 seconds |
-| 5 to 10 seconds | **Keep holding**, **Wi-Fi reset**, counting down, with a bar filling | nothing is reset |
-| 10 to 20 seconds | **Release to reset Wi-Fi**, and how long to hold to erase all | the panel resets Wi-Fi |
-| 20 to 30 seconds | **Release to erase all**, and how long to hold to cancel | the panel does a factory reset |
-| Past 30 seconds | **Release to cancel** | nothing is reset |
+| 5 to 10 seconds | **Keep holding to reset Wi-Fi**, counting down, with a bar filling | nothing is reset |
+| 10 to 20 seconds | **Let go to reset Wi-Fi**, and how long to hold to erase all | the panel resets Wi-Fi |
+| 20 to 30 seconds | **Let go to erase all**, and how long to hold to cancel | the panel does a factory reset |
+| Past 30 seconds | **Let go to cancel** | nothing is reset |
 
 Holding the button on a panel that is off turns it on, so you can see the countdown.
 
@@ -34,11 +34,11 @@ Holding the button on a panel that is off turns it on, so you can see the countd
 
 Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** at the bottom of the device page's Device tab.
 
-The panel restarts into setup, showing **SETUP** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
+The panel restarts into setup, showing **Scan to set up** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
 
 Your team, favorites and every other setting stay as they were.
 
-Reset Wi-Fi keeps the saved networks. The panel restarts into setup mode for 15 minutes, so you can put it on a new network from the Game Day app or its hotspot. The setup screen also says **Unplug it to rejoin saved Wi-Fi**: unplug the panel and plug it back in, and it goes back to the networks it already knows. It does that by itself after the 15 minutes too, or a little later if you're still setting it up from the app or the hotspot.
+Reset Wi-Fi keeps the saved networks. The panel restarts into setup mode for 15 minutes, so you can put it on a new network from the Game Day app or its hotspot. The setup screen also says **Unplug it to use saved Wi-Fi again**: unplug the panel and plug it back in, and it goes back to the networks it already knows. It does that by itself after the 15 minutes too, or a little later if you're still setting it up from the app or the hotspot.
 
 If the network name or password you type in the app is wrong, the panel stays in setup and the app asks for them again. Close the app instead and, a minute later, the panel goes back to the networks it already knows.
 
@@ -50,7 +50,7 @@ Before a factory reset you mean to set up again from, save a backup: **Export se
 
 Start it from **Factory reset** at the bottom of the device page's Device tab. The page asks you to confirm first.
 
-With no app and no device page, hold the boot button until the screen says **Release to erase all**, at 20 seconds, then let go. If you change your mind, keep holding past 30 seconds until it says **Release to cancel**.
+With no app and no device page, hold the boot button until the screen says **Let go to erase all**, at 20 seconds, then let go. If you change your mind, keep holding past 30 seconds until it says **Let go to cancel**.
 
 ## What each reset keeps
 

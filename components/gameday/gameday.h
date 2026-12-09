@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <functional>
@@ -54,6 +55,7 @@
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
+#include "card_size.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
@@ -1231,6 +1233,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t flags;                 // FAV7_*
     uint16_t live_mask;            // Live mode: 1 << League per league, 0 = the leagues you follow
   } __attribute__((packed));
+  // Widening live_mask for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs7 live_mask holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs7) == 63,
                 "Prefs7 is saved: a new size needs a new preference key or a migration, not a new number");
   static constexpr uint8_t FAV7_TODAY = 1;  // idle playlist shows only today's games
@@ -1652,6 +1656,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint16_t leagues[::espn::kListMax];
     uint32_t names;
   };  // no padding to pack, and a pointer to the masks stays aligned
+  // Widening the masks for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs13 holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs13) == 36,
                 "Prefs13 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref13_;
@@ -2519,11 +2525,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Per league with games, at its game_league_slot (leagues.h): the walks
   // back and forward (recap.h, RecapWalk), the kickoff the forward walk
   // found (0 for none) and its fwd_match: "BOS at NYR", the first game on
-  // that day. A leaderboard league has no finals to walk.
-  ::espn::RecapWalk recap_back_[::espn::kGameLeagueCount];
-  ::espn::RecapWalk recap_fwd_[::espn::kGameLeagueCount];
-  int64_t recap_fwd_next_[::espn::kGameLeagueCount]{};
-  std::string recap_fwd_match_[::espn::kGameLeagueCount];
+  // that day. A leaderboard league has no finals to walk. Main loop only.
+  // In PSRAM: in the component each league with games took 48 bytes of
+  // internal RAM.
+  struct RecapLeague {
+    ::espn::RecapWalk back, fwd;
+    int64_t fwd_next{0};
+    std::string fwd_match;
+  };
+  using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
+  RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
   // That game's round with a tournament row playing ("Rose Bowl"), for the
   // Next card; one, since a row reads one league. "" for none.
   char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};

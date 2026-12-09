@@ -737,10 +737,11 @@ static void test_battle() {
   CHECK_EQ(f1_pick_battle(u, 0), -1);
 }
 
-// The track map outlines the cars its text names (the leader, the followed
-// driver) in white, whatever is drawn around them: the leader's teammate
-// right behind it in the same colour, a car close ahead of the followed
-// one. Other cars get no outline.
+// The track map outlines the cars its text names, the leader in gold and
+// the followed driver in white, whatever is drawn around them: the leader's
+// teammate right behind it in the same colour, a car close ahead of the
+// followed one. Other cars get no outline. Following the leader, its
+// outline stays gold.
 static void test_track_outlines() {
   F1Race r = field(8);
   r.kind = F1Kind::RACE;
@@ -773,21 +774,33 @@ static void test_track_outlines() {
     in.session = "RACE";
     CHECK(f1_draw(f, in, ps) == F1Screen::SCENE);
     auto at = [&](int x, int y) { return g_px[y * f.w + x]; };
-    auto outlined = [&](uint8_t i) {
+    const F1PageState *cur = &ps;
+    auto outlined = [&](uint8_t i, uint32_t rgb) {
+      const uint16_t c = f1_565(rgb);
       int x, y;
-      ps.fit.at(ps.car[i].frac, x, y);
-      int white = 0;
+      cur->fit.at(cur->car[i].frac, x, y);
+      int n = 0;
       for (int k = -2; k <= 2; k++)
-        white += (at(x + k, y - 2) == 0xFFFF) + (at(x + k, y + 2) == 0xFFFF) + (k > -2 && k < 2) *
-                 ((at(x - 2, y + k) == 0xFFFF) + (at(x + 2, y + k) == 0xFFFF));
+        n += (at(x + k, y - 2) == c) + (at(x + k, y + 2) == c) +
+             (k > -2 && k < 2) * ((at(x - 2, y + k) == c) + (at(x + 2, y + k) == c));
       const bool dot = at(x, y) == f1_565(r.car[i].rgb);
       CHECK(dot);
-      return white;
+      return n;
     };
-    CHECK_EQ(outlined(0), 16);  // the leader
-    CHECK_EQ(outlined(4), 16);  // the followed driver, over the car ahead
-    CHECK_EQ(outlined(1), 0);   // the leader's teammate
-    CHECK_EQ(outlined(2), 0);
+    CHECK_EQ(outlined(0, kF1Gold), 16);   // the leader
+    CHECK_EQ(outlined(0, kF1White), 0);
+    CHECK_EQ(outlined(4, kF1White), 16);  // the followed driver, over the car ahead
+    CHECK_EQ(outlined(4, kF1Gold), 0);
+    CHECK_EQ(outlined(1, kF1White), 0);   // the leader's teammate
+    CHECK_EQ(outlined(1, kF1Gold), 0);
+    CHECK_EQ(outlined(2, kF1White), 0);
+    // Following the leader: one outline, gold
+    F1PageState ps2;
+    in.follow = 0;
+    CHECK(f1_draw(f, in, ps2) == F1Screen::SCENE);
+    cur = &ps2;
+    CHECK_EQ(outlined(0, kF1Gold), 16);
+    CHECK_EQ(outlined(0, kF1White), 0);
   }
 }
 
