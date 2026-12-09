@@ -5815,7 +5815,8 @@ static void test_league_days() {
   };
 
   // MLS, 10/28: fourteen finals at full time, four of them draws (0-0 among
-  // them), in ESPN's order rather than by kickoff
+  // them), in ESPN's order: by kickoff, games at the same time not by
+  // event id
   CHECK(finals_of("fixtures/day_mls_20261028.json", f));
   CHECK_EQ(draws(f), (size_t) 4);
   if (f.size() == 14) {
@@ -5833,7 +5834,7 @@ static void test_league_days() {
     CHECK_EQ(f[9].home_abbr, std::string("NSH"));
     CHECK_EQ(f[9].away_score, 0);
     CHECK_EQ(f[9].home_score, 0);
-    CHECK_EQ(f[11].away_abbr, std::string("COL"));  // 2:30Z, listed before SEA's
+    CHECK_EQ(f[11].away_abbr, std::string("COL"));  // 761917, listed before 761916 at the same 2:30Z
     CHECK_EQ(f[12].away_abbr, std::string("HOU"));
     CHECK_EQ(f[13].away_abbr, std::string("SD"));
     CHECK_EQ(f[13].home_abbr, std::string("VAN"));

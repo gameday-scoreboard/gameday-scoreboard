@@ -283,7 +283,7 @@ game in them is a final:
 | File | Source |
 | --- | --- |
 | `day_wnba_20260830.json` | `.../basketball/wnba/scoreboard?dates=20260830`, four finals: 401857186 MIN @ ATL 81-89 first, 401857189 CON @ DAL 71-97 last |
-| `day_mls_20261028.json` | `.../soccer/usa.1/scoreboard?dates=20261028`, fourteen finals at "FT", four of them draws (PHI @ NSH 0-0), in ESPN's order rather than by kickoff |
+| `day_mls_20261028.json` | `.../soccer/usa.1/scoreboard?dates=20261028`, fourteen finals at "FT", four of them draws (PHI @ NSH 0-0), by kickoff, with games at the same time not in event id order (761917 COL @ SJ before 761916 HOU @ SEA) |
 | `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
 | `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
 | `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
