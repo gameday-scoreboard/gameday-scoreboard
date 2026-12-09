@@ -8319,6 +8319,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["rows"] = this->panels_ != nullptr ? this->panels_->rows() : 0;  // rows of modules: 2 on a 128x128
   // What a bigger screen shows: "game", one game across it, or "scores", the card and the other scores.
   doc["big"] = panel_shape::big_word(this->panels_ != nullptr ? this->panels_->big() : panel_shape::kBigGame);
+  doc["serpentine"] = this->panels_ != nullptr && this->panels_->serpentine();  // one of two rows upside down
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;
@@ -11897,6 +11898,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           this->panels_->set_big((uint8_t) op.value);
         dirty = true;  // a screen that doesn't restart for it reports the new word right away
         break;
+      case ::espn::SetKind::SERPENTINE:
+        if (this->panels_ != nullptr)
+          this->panels_->set_serpentine(op.on);
+        dirty = true;  // one row doesn't restart for it, so the state says so now
+        break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
         msg_keys |= 1;
@@ -12109,6 +12115,7 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
         target.panels = this->panels_->cols();
         target.max_panels = this->panels_->max_cols();
         target.big = this->panels_->big();
+        target.serpentine = this->panels_->serpentine();
         target.rows = this->panels_->rows();
         target.max_rows = this->panels_->max_rows();
       }
