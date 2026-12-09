@@ -247,8 +247,8 @@ static void test_filter_into_existing() {
   CHECK(f["linescores"][0]["linescores"][0]["value"] == true);
 
   // Michael Thorbjornsen at the 2026 RSM Classic final, the biggest golfer
-  // in that document (7,705 B), exactly as ESPN sent him: through that
-  // filter he keeps the fields read here and loses his statistics.
+  // in that document (7,705 B as ESPN sent him), trimmed to the fields the
+  // panel reads: through that filter he keeps the fields read here.
   std::string one = read_file("fixtures/golf_competitor_rsm_raw.json");
   CHECK(!one.empty());
   JsonDocument golfer;

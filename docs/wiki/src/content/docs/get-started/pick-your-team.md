@@ -42,6 +42,7 @@ Lost the page? Hold the button on the controller for about 1.5 seconds and the p
 | Men's college hockey (NCAAH) | Every Division I team |
 | MLS | Every team |
 | Premier League (EPL) | Every team |
+| NWSL | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.

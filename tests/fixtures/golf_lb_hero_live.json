@@ -4,25 +4,14 @@
    "id": "401850982",
    "name": "Hero World Challenge",
    "tournament": {
-    "id": "3123",
-    "displayName": "Hero World Challenge",
-    "major": false,
-    "scoringSystem": {
-     "id": "1",
-     "name": "Medal"
-    },
-    "numberOfRounds": 4,
     "cutRound": 0,
     "cutScore": 0,
     "cutCount": 0
    },
    "status": {
     "type": {
-     "id": "2",
-     "name": "STATUS_IN_PROGRESS",
      "state": "in",
-     "completed": false,
-     "description": "In Progress"
+     "completed": false
     }
    },
    "courses": [
@@ -31,8 +20,6 @@
      "name": "Albany GC",
      "totalYards": 7449,
      "shotsToPar": 72,
-     "parIn": 36,
-     "parOut": 36,
      "host": true,
      "holes": [
       {
@@ -125,36 +112,7 @@
        "shotsToPar": 4,
        "totalYards": 471
       }
-     ],
-     "address": {
-      "city": "New Providence",
-      "country": "Bahamas",
-      "zipCode": "63158"
-     },
-     "weather": {
-      "type": "Current Conditions",
-      "displayValue": "1",
-      "conditionId": "Sunny",
-      "zipCode": "63158",
-      "temperature": 64,
-      "precipitation": 88,
-      "gust": 14,
-      "windSpeed": 9,
-      "windDirection": "N",
-      "lastUpdated": "2026-12-03T19:27Z",
-      "link": {
-       "isExternal": true,
-       "shortText": "Weather",
-       "rel": [
-        "63158"
-       ],
-       "language": "en-US",
-       "attributes": {},
-       "href": "http://www.accuweather.com/en/us/saint-louis-mo/63101/current-weather/27822_pc?lang=en-us",
-       "text": "Weather",
-       "isPremium": false
-      }
-     }
+     ]
     }
    ],
    "competitions": [
@@ -163,10 +121,8 @@
      "status": {
       "period": 1,
       "type": {
-       "id": "2",
        "name": "STATUS_IN_PROGRESS",
        "state": "in",
-       "description": "In Progress",
        "detail": "Round 1 - In Progress",
        "shortDetail": "Round 1 - In Progress"
       }
@@ -174,7 +130,6 @@
      "competitors": [
       {
        "id": "10140",
-       "sortOrder": 6,
        "status": {
         "displayValue": "Thru 12",
         "period": 1,
@@ -182,25 +137,15 @@
         "hole": 12,
         "startHole": 1,
         "thru": 12,
-        "displayThru": "12",
         "playoff": false,
-        "behindCurrentRound": false,
-        "detail": "-3(12)",
         "type": {
-         "id": "1",
          "name": "STATUS_IN_PROGRESS",
-         "state": "in",
-         "completed": false,
-         "description": "In Progress",
-         "detail": "In Progress",
-         "shortDetail": "In Progress"
+         "state": "in"
         },
         "position": {
-         "id": "4",
          "displayName": "T4",
          "isTie": true
-        },
-        "todayDetail": "-3(12)"
+        }
        },
        "score": {
         "value": 45.0,
@@ -208,33 +153,22 @@
        },
        "linescores": [
         {
-         "value": 45.0,
          "displayValue": "-3",
-         "period": 1,
-         "inScore": 11,
-         "outScore": 34,
-         "currentPosition": 4,
-         "teeTime": "2026-12-03T17:19Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "period": 2,
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "Xander Schauffele",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       },
       {
        "id": "462",
-       "sortOrder": 20,
        "status": {
         "displayValue": "Thru 13",
         "period": 1,
@@ -242,25 +176,15 @@
         "hole": 13,
         "startHole": 1,
         "thru": 13,
-        "displayThru": "13",
         "playoff": false,
-        "behindCurrentRound": false,
-        "detail": "+4(13)",
         "type": {
-         "id": "1",
          "name": "STATUS_IN_PROGRESS",
-         "state": "in",
-         "completed": false,
-         "description": "In Progress",
-         "detail": "In Progress",
-         "shortDetail": "In Progress"
+         "state": "in"
         },
         "position": {
-         "id": "20",
          "displayName": "20",
          "isTie": false
-        },
-        "todayDetail": "+4(13)"
+        }
        },
        "score": {
         "value": 56.0,
@@ -268,33 +192,22 @@
        },
        "linescores": [
         {
-         "value": 56.0,
          "displayValue": "+4",
-         "period": 1,
-         "inScore": 17,
-         "outScore": 39,
-         "currentPosition": 20,
-         "teeTime": "2026-12-03T16:57Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "period": 2,
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "Tiger Woods",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       },
       {
        "id": "4419142",
-       "sortOrder": 17,
        "status": {
         "displayValue": "F",
         "period": 1,
@@ -302,25 +215,15 @@
         "hole": 18,
         "startHole": 1,
         "thru": 18,
-        "displayThru": "18",
         "playoff": false,
-        "behindCurrentRound": false,
-        "detail": "+2(F)",
         "type": {
-         "id": "2",
          "name": "STATUS_FINISH",
-         "state": "post",
-         "completed": true,
-         "description": "Finish",
-         "detail": "Finish",
-         "shortDetail": "F"
+         "state": "post"
         },
         "position": {
-         "id": "17",
          "displayName": "T17",
          "isTie": true
-        },
-        "todayDetail": "+2(F)"
+        }
        },
        "score": {
         "value": 74.0,
@@ -328,27 +231,17 @@
        },
        "linescores": [
         {
-         "value": 74.0,
          "displayValue": "+2",
-         "period": 1,
-         "inScore": 41,
-         "outScore": 33,
-         "currentPosition": 17,
-         "teeTime": "2026-12-03T15:51Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "period": 2,
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "Akshay Bhatia",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
-         "alt": "USA"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
         }
        }
       }

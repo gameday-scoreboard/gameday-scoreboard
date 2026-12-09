@@ -4,25 +4,14 @@
    "id": "401921632",
    "name": "Capital.com Australian Open",
    "tournament": {
-    "id": "4440",
-    "displayName": "ISPS Handa Australian Open",
-    "major": false,
-    "scoringSystem": {
-     "id": "1",
-     "name": "Medal"
-    },
-    "numberOfRounds": 4,
     "cutRound": 2,
     "cutScore": 0,
     "cutCount": 0
    },
    "status": {
     "type": {
-     "id": "1",
-     "name": "STATUS_SCHEDULED",
      "state": "pre",
-     "completed": false,
-     "description": "Scheduled"
+     "completed": false
     }
    },
    "competitions": [
@@ -31,10 +20,8 @@
      "status": {
       "period": 0,
       "type": {
-       "id": "1",
        "name": "STATUS_SCHEDULED",
        "state": "pre",
-       "description": "Scheduled",
        "detail": "December 3 - 6",
        "shortDetail": "12/3 - 12/6"
       }
@@ -42,7 +29,6 @@
      "competitors": [
       {
        "id": "10067",
-       "sortOrder": 46,
        "status": {
         "displayValue": "2026-12-02T20:55:00Z",
         "period": 1,
@@ -50,19 +36,11 @@
         "startHole": 10,
         "thru": 0,
         "playoff": false,
-        "behindCurrentRound": false,
-        "detail": "3:55 PM ET",
         "type": {
-         "id": "0",
          "name": "STATUS_SCHEDULED",
-         "state": "pre",
-         "completed": false,
-         "description": "Scheduled",
-         "detail": "Scheduled",
-         "shortDetail": "Scheduled"
+         "state": "pre"
         },
         "position": {
-         "id": "0",
          "displayName": "-",
          "isTie": false
         }
@@ -73,23 +51,16 @@
        },
        "linescores": [
         {
-         "period": 1,
-         "teeTime": "2026-12-02T20:55Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 1
         },
         {
-         "period": 2,
-         "teeTime": "2026-12-03T02:10Z",
-         "hasStream": false,
-         "isPlayoff": false
+         "period": 2
         }
        ],
        "athlete": {
         "displayName": "James Marchesani",
         "flag": {
-         "href": "https://a.espncdn.com/i/teamlogos/countries/500/aus.png",
-         "alt": "Australia"
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/aus.png"
         }
        }
       }
@@ -102,8 +73,6 @@
      "name": "Kingston Heath GC",
      "totalYards": 7316,
      "shotsToPar": 71,
-     "parIn": 35,
-     "parOut": 36,
      "host": true,
      "holes": [
       {
@@ -196,12 +165,7 @@
        "shotsToPar": 4,
        "totalYards": 465
       }
-     ],
-     "address": {
-      "city": "Melbourne",
-      "country": "Australia",
-      "zipCode": "03192"
-     }
+     ]
     }
    ]
   }

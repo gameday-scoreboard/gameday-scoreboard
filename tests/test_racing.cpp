@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "miniz.h"
+#include "poll_timing.h"
 #include "racing.h"
 #include "racing_page.h"
 
@@ -561,9 +562,10 @@ static void read_all(F1Race &r, uint32_t now_ms, const int32_t *gaps) {
 static void test_reads() {
   F1Race r = field(20);
   uint32_t ids[kF1Cars];
-  // Nothing read: running order first, the leader (gap always 0) last
+  // Nothing read: running order first, the leader (gap always 0) last. A
+  // round reads the whole 20-car field.
   uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
-  CHECK_EQ((int) n, (int) kF1StatReads);
+  CHECK_EQ((int) n, 20);
   CHECK_EQ(ids[0], 101u);
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
@@ -593,7 +595,7 @@ static void test_reads() {
     s.laps = 9;
     f1_apply_stat(r, r.car[i].id, s, 40000);
   }
-  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, kF1StatReads);
+  n = f1_pick_reads(r, kF1AllScenes, 15, 50000, ids, 7);
   bool has_follow = false, has_fresh = false;
   for (uint8_t i = 0; i < n; i++) {
     has_follow = has_follow || ids[i] == 115;
@@ -606,6 +608,89 @@ static void test_reads() {
   n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
   for (uint8_t i = 0; i < n; i++)
     CHECK(ids[i] != 119);
+}
+
+// A round's 22 statistics reads each keep their own bit, so every one that
+// read is applied (an 8-bit mask dropped the 9th onward).
+static void test_stat_mask() {
+  CHECK(kF1StatReads >= 22);
+  F1StatMask m = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i++) {
+    CHECK(!f1_stat_read(m, i));
+    f1_stat_mark(m, i);
+    CHECK(f1_stat_read(m, i));
+    CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) i + 1);
+  }
+  CHECK_EQ((int) f1_stat_count(m, kF1StatReads), (int) kF1StatReads);
+  // Out of range marks nothing
+  F1StatMask z = 0;
+  f1_stat_mark(z, kF1StatReads);
+  CHECK_EQ(z, 0u);
+  CHECK(!f1_stat_read(m, kF1StatReads));
+  // Only the reads that worked count: every other one of 22
+  F1StatMask half = 0;
+  for (uint8_t i = 0; i < kF1StatReads; i += 2)
+    f1_stat_mark(half, i);
+  CHECK_EQ((int) f1_stat_count(half, kF1StatReads), (int) (kF1StatReads + 1) / 2);
+  CHECK(f1_stat_read(half, 20));
+  CHECK(!f1_stat_read(half, 21));
+
+  // A whole round on the 22-car Qatar field: every driver's statistics read
+  // reaches the race, the 9th to the 22nd too.
+  F1Race r = field(22);
+  uint32_t ids[kF1StatReads];
+  const uint8_t n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, kF1StatReads);
+  CHECK_EQ((int) n, 22);
+  F1StatMask ok = 0;
+  F1Stat st[kF1StatReads];
+  for (uint8_t i = 0; i < n; i++) {
+    st[i].gap_ms = 1000 * (int32_t) i + 500;
+    st[i].laps = 9;
+    f1_stat_mark(ok, i);
+  }
+  for (uint8_t i = 0; i < n; i++)
+    if (f1_stat_read(ok, i))
+      f1_apply_stat(r, ids[i], st[i], 2000);
+  uint8_t fresh = 0;
+  for (uint8_t i = 0; i < r.n; i++)
+    fresh += r.car[i].stat_ms == 2000 ? 1 : 0;
+  CHECK_EQ((int) fresh, 22);
+}
+
+// When a round slows the next one down (the panel's backoff), and when it
+// stops reading.
+static void test_round_rules() {
+  // All read: no backoff
+  CHECK(!f1_round_failed(true, true, false, 22, 22));
+  // A few drivers missed: not a failure
+  CHECK(!f1_round_failed(true, true, false, 22, 11));
+  // ESPN refused driver reads: the order and status alone don't keep the
+  // rounds coming every 10 s
+  CHECK(f1_round_failed(true, true, false, 22, 0));
+  CHECK(f1_round_failed(true, true, false, 22, 10));
+  CHECK(f1_round_failed(true, true, false, 1, 0));
+  // Any refusal in the round backs off, even with every read in
+  CHECK(f1_round_failed(true, true, true, 22, 22));
+  // The order or status failing, as before
+  CHECK(f1_round_failed(false, true, false, 0, 0));
+  CHECK(f1_round_failed(true, false, false, 22, 22));
+  // A round with no drivers to read (none picked)
+  CHECK(!f1_round_failed(true, true, false, 0, 0));
+
+  // Stops after a refusal or no answer; goes on after a 404 or a 500
+  CHECK(f1_round_stops(true, 429));
+  CHECK(f1_round_stops(true, 403));
+  CHECK(f1_round_stops(false, 0));
+  CHECK(f1_round_stops(false, -1));
+  CHECK(!f1_round_stops(false, 404));
+  CHECK(!f1_round_stops(false, 500));
+  CHECK(!f1_round_stops(false, 200));
+
+  // The backoff a refused round starts is the refusal's: 5 minutes at least
+  Backoff b;
+  const uint32_t wait = b.fail(true, 0, 12345);
+  CHECK(wait >= kThrottleBaseMs / 2);
+  CHECK(b.throttled);
 }
 
 static void test_gap_rules() {
@@ -650,6 +735,60 @@ static void test_battle() {
   // No gaps: none
   F1Race u = field(5);
   CHECK_EQ(f1_pick_battle(u, 0), -1);
+}
+
+// The track map outlines the cars its text names (the leader, the followed
+// driver) in white, whatever is drawn around them: the leader's teammate
+// right behind it in the same colour, a car close ahead of the followed
+// one. Other cars get no outline.
+static void test_track_outlines() {
+  F1Race r = field(8);
+  r.kind = F1Kind::RACE;
+  r.lap_len_ms = 84000;
+  r.lap_ms = 1000;
+  // 0 and 1 are teammates 3 s apart; 4 is followed, with 3 half a second ahead
+  int32_t gaps[8] = {-1, 3000, 12000, 20000, 20500, 30000, 40000, 50000};
+  read_all(r, 1000, gaps);
+  const uint32_t kTeam = 0x27F4D2;
+  const uint32_t rgb[8] = {kTeam, kTeam, 0xE8002D, 0xFF8000, 0x3671C6, 0x229971, 0xB6BABD, 0x64C4FF};
+  for (uint8_t i = 0; i < 8; i++)
+    r.car[i].rgb = rgb[i];
+  F1Weekend w;
+  F1Director d;
+  d.scene = F1Scene::TRACK;
+  for (int wide = 0; wide < 2; wide++) {
+    F1PageState ps;
+    F1Frame f;
+    f.w = wide ? 128 : 64;
+    f.h = 64;
+    f.px = g_px;
+    F1PageIn in;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_generic_outline();
+    in.follow = 4;
+    in.now_ms = 30000;
+    in.live = true;
+    in.session = "RACE";
+    CHECK(f1_draw(f, in, ps) == F1Screen::SCENE);
+    auto at = [&](int x, int y) { return g_px[y * f.w + x]; };
+    auto outlined = [&](uint8_t i) {
+      int x, y;
+      ps.fit.at(ps.car[i].frac, x, y);
+      int white = 0;
+      for (int k = -2; k <= 2; k++)
+        white += (at(x + k, y - 2) == 0xFFFF) + (at(x + k, y + 2) == 0xFFFF) + (k > -2 && k < 2) *
+                 ((at(x - 2, y + k) == 0xFFFF) + (at(x + 2, y + k) == 0xFFFF));
+      const bool dot = at(x, y) == f1_565(r.car[i].rgb);
+      CHECK(dot);
+      return white;
+    };
+    CHECK_EQ(outlined(0), 16);  // the leader
+    CHECK_EQ(outlined(4), 16);  // the followed driver, over the car ahead
+    CHECK_EQ(outlined(1), 0);   // the leader's teammate
+    CHECK_EQ(outlined(2), 0);
+  }
 }
 
 static void test_director() {
@@ -1048,8 +1187,11 @@ int main() {
   test_parsers();
   test_replay();
   test_reads();
+  test_stat_mask();
+  test_round_rules();
   test_gap_rules();
   test_battle();
+  test_track_outlines();
   test_director();
   test_overtake_rules();
   test_schedule();

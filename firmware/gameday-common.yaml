@@ -19,9 +19,10 @@ substitutions:
   display_panel_height: "64"
   display_layout: HORIZONTAL
   display_layout_rows: "1"
-  # The widest chain this firmware supports. The count actually driven comes
-  # from the saved "Panels" choice, applied by panel_layout at boot.
-  display_layout_cols: "2"
+  # The longest chain this firmware supports, in 64x64 modules. The shape
+  # actually driven (one, two or four in a row, or two rows of two) comes
+  # from the saved "Panel size" choice, applied by panel_layout at boot.
+  display_layout_cols: "4"
   # Panels driven before anyone picks: 1 for a DIY 64x64, 2 on boards that ship
   # with a 128x64. Also what Factory Reset returns to.
   default_panel_cols: "1"
@@ -311,12 +312,13 @@ font:
     size: 32
     glyphs: *panel_glyphs
 
-# Panel count from the saved preference, applied before the display starts.
+# Screen shape from the saved preference, applied before the display starts.
 panel_layout:
   id: gd_panels
   display_id: matrix
   default_cols: ${default_panel_cols}
-  max_cols: 2
+  max_cols: 4
+  max_rows: 2
 
 # Built with DEBUG, run at INFO: the DEBUG lines (each ESPN read, each HTTP
 # header, each logo, each flash write) went to every log viewer all day for
