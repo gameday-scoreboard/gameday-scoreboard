@@ -8,7 +8,8 @@
 //
 // The scenes: the track map (each car a team-colour dot around the circuit,
 // placed from its gap and the leader's lap time, gliding between reads with
-// a short trail), the gap ribbon (every car on one line, spaced by its gap),
+// a short trail; the leader and the followed driver outlined in white), the
+// gap ribbon (every car on one line, spaced by its gap),
 // the battle cam (the closest pair in the top 10), your driver, and the
 // moments (lights out, an overtake, the chequered flag and podium). Between
 // sessions, when the next one is; with no scene to show, the running order.
@@ -455,8 +456,12 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   }
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
-  // Backmarkers first, so the leader is drawn on top
+  // Backmarkers first, so the leader is drawn on top. The cars the text
+  // names (the leader, the followed driver) wait until the rest are down,
+  // so no other dot covers their outline.
   float target[kF1Cars];
+  int8_t named_x[2]{}, named_y[2]{};
+  int named_i[2] = {-1, -1};
   for (uint8_t i = 0; i < r.n; i++)
     target[i] = f1_target(r, i, lead, behind);
   for (int i = (int) r.n - 1; i >= 0; i--) {
@@ -488,13 +493,23 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
       if (g.nt < kF1Trail)
         g.nt++;
     }
-    if (i == in.follow)
-      f1_box(f, x - 2, y - 2, x + 2, y + 2, kF1White);
-    if (i == 0 && f1_racing(r.kind) && r.state == F1State::IN) {
-      const int rr = 2 + (int) ((in.now_ms / 500) % 3);
-      f1_disc(f, x, y, rr, kF1White, true);
+    const int k = i == 0 ? 1 : (i == in.follow ? 0 : -1);
+    if (k >= 0) {
+      named_i[k] = i;
+      named_x[k] = (int8_t) x;
+      named_y[k] = (int8_t) y;
+      continue;
     }
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, c.rgb);
+  }
+  // The named cars: the same white outline the gap ribbon gives the
+  // followed driver, so a teammate in the same colour beside it reads apart
+  for (int k = 0; k < 2; k++) {
+    if (named_i[k] < 0)
+      continue;
+    const int x = named_x[k], y = named_y[k];
+    f1_box(f, x - 2, y - 2, x + 2, y + 2, kF1White);
+    f1_rect(f, x - 1, y - 1, x + 1, y + 1, r.car[named_i[k]].rgb);
   }
   f1_lap_text(t, sizeof(t), r, in.session);
   if (wide) {

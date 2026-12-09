@@ -386,7 +386,7 @@ def selftest():
     metros, _o, _k = parse_metros(base + every + "\n")
     # Teams come out in leagues.h's order whatever order the line has.
     got = resolve_metros(metros, rows)[0]["teams"]
-    assert got == ["nfl:6", "mlb:1", "mls:1", "epl:1", "nba:6", "wnba:1", "nhl:1"], got
+    assert got == ["nfl:6", "mlb:1", "mls:1", "epl:1", "nwsl:1", "nba:6", "wnba:1", "nhl:1"], got
 
     # One degree of latitude along a meridian is 6371 km * pi / 180.
     assert abs(distance_km(10, 20, 11, 20) - 111.19) < 0.01

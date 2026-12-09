@@ -37,14 +37,16 @@ std::string slurp(const char *path) {
   return ss.str();
 }
 
-// A release build on two panels wide, as gameday-common.yaml builds it.
-// It is the panel the settings fixture was saved from.
+// A release build showing two panels wide in one row; gameday-common.yaml
+// builds it to drive up to four wide and two rows. It is the panel the
+// settings fixture was saved from.
 SettingsTarget full_target() {
   SettingsTarget t;
   t.name = "gameday-a1b2c3";
   t.fav_max = 16;
   t.panels = 2;
-  t.max_panels = 2;
+  t.max_panels = 4;
+  t.max_rows = 2;
   t.autoupd = true;
   t.beta = true;
   t.brightness = true;
@@ -131,6 +133,16 @@ void test_export() {
   SCHECK(got2 ==
              R"({"schema":1,"favs":["nfl:6","","mlb:15"],"live":["mlb","nhl"],"tz":"US Eastern","tzauto":false})",
          "export with an empty slot: %s", got2.c_str());
+
+  // A square says its rows; one row writes none, as before there were rows.
+  for (int rows : {1, 2}) {
+    JsonDocument s3, out3;
+    s3["panels"] = 2;
+    s3["rows"] = rows;
+    settings_from_state(s3.as<JsonObjectConst>(), 0, -1, -1, out3);
+    SCHECK(out3["panels"] == 2 && (rows == 2 ? out3["rows"] == 2 : out3["rows"].isNull()),
+           "export of %d rows: panels %d, rows %d", rows, out3["panels"] | 0, out3["rows"] | 0);
+  }
 }
 
 void test_types() {
@@ -513,6 +525,39 @@ void test_other_panel() {
   refused(R"({"schema":1,"name":"gameday-ffffff","nick":5})", "another panel's nickname as a number");
   in = import(R"({"schema":1,"name":"gameday-ffffff","panels":3})");
   SCHECK(in.error.empty() && skipped(in, "panels=3") && in.kept.empty(), "a third panel wasn't left out");
+
+  // Shapes: "panels" wide by "rows", and no "rows" is one row. This panel
+  // is two wide in one row.
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":2})");
+  const SetOp *shape = find(in, SetKind::PANELS);
+  SCHECK(in.error.empty() && in.skipped.empty() && shape != nullptr && shape->value == 2 && shape->mask == 2 &&
+             in.restart,
+         "this panel's own two rows of two didn't come back");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":4})");
+  shape = find(in, SetKind::PANELS);
+  SCHECK(in.error.empty() && shape != nullptr && shape->value == 4 && shape->mask == 1 && in.restart,
+         "this panel's own four wide didn't come back");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":1})");
+  SCHECK(in.error.empty() && in.skipped.empty() && !in.restart, "the shape it already has restarted the panel");
+  // The same width in two rows is another panel's shape: kept, not applied.
+  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":2,"rows":2})");
+  SCHECK(in.error.empty() && in.kept.size() == 1 && in.kept[0] == "panels" && find(in, SetKind::PANELS) == nullptr,
+         "another panel's two rows: %zu kept", in.kept.size());
+  // Not shapes: two rows of four, two rows of one, three rows.
+  for (const char *bad : {R"({"schema":1,"name":"gameday-a1b2c3","panels":4,"rows":2})",
+                          R"({"schema":1,"name":"gameday-a1b2c3","panels":1,"rows":2})",
+                          R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":3})"}) {
+    in = import(bad);
+    SCHECK(in.error.empty() && in.skipped.size() == 1 && find(in, SetKind::PANELS) == nullptr && !in.restart,
+           "%s: not left out", bad);
+  }
+  refused(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":"2"})", "rows as text");
+  // A build that drives one row leaves a square's backup out.
+  SettingsTarget row = full_target();
+  row.max_rows = 1;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":2})", row);
+  SCHECK(in.error.empty() && skipped(in, "panels=2x2") && find(in, SetKind::PANELS) == nullptr,
+         "two rows onto a one-row build wasn't left out");
 }
 
 // The same start and end would leave the schedule on and never running: the

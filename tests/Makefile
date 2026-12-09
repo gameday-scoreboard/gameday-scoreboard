@@ -11,6 +11,8 @@ ifeq ($(OS),Windows_NT)
 LDFLAGS += -static
 endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
+# So is the check that the saved ESPN documents hold only the fields the
+# parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
 all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_score_strip
@@ -18,6 +20,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_networks
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
+	$(PYTHON) ../scripts/espn_fixture_trim.py check
 	./build/test_settings
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
