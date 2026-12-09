@@ -505,6 +505,10 @@ script:
               return;
             }
             lv_obj_set_style_text_color(lbl, lv_color_hex(rgb), 0);
+            // In the big board's 64 px slot an abbreviation of up to four
+            // letters takes the 32 px font, the size of the score under it.
+            if (lv_obj_get_style_width(box, LV_PART_MAIN) >= 64)
+              lv_obj_set_style_text_font(lbl, abbr.size() <= 4 ? id(spleen_32) : id(spleen_16), 0);
             const char *cur = lv_label_get_text(lbl);
             if (cur == nullptr || abbr != cur)
               lv_label_set_text(lbl, abbr.c_str());
