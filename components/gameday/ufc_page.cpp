@@ -165,14 +165,14 @@ void GamedayComponent::apply_ufc_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-// One frame into the canvas at the display's width: a single panel draws
+// One frame into the canvas at the card's width (card_size.h): a single panel draws
 // the left half.
 void GamedayComponent::ufc_frame_() {
   lv_obj_t *cv = this->ufc_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
   if (buf == nullptr || buf->data == nullptr)
     return;
-  const int32_t w = lv_display_get_horizontal_resolution(lv_display_get_default());
+  const int32_t w = card_w();
   ::espn::UfcCanvas c;
   c.px = (uint16_t *) buf->data;
   c.stride = (int) (buf->header.stride / 2);
