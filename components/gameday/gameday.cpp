@@ -710,6 +710,7 @@ void GamedayComponent::setup() {
   this->load_fl_();
   this->load_f1_();
   this->load_golf_page_();
+  this->load_ufc_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2831,6 +2832,7 @@ void GamedayComponent::loop() {
   this->fl_tick_();
   this->f1_tick_();
   this->golf_page_tick_();
+  this->ufc_tick_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -2910,6 +2912,13 @@ void GamedayComponent::loop() {
           F1Data::Fail &f = this->job_.need_f1 == 1 ? this->f1_data_.week_fail : this->f1_data_.fail;
           f.ms = this->gave_up_ms_;
           f.backoff_ms = f.b.fail(false, 0, random_uint32());
+        }
+        if (this->job_.need_ufc) {
+          // The device page reads fails and read_s from the cached state
+          this->ufc_fail_(this->gave_up_ms_, false, 0);
+          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_.fail.b.streak,
+                   (unsigned) (this->ufc_.fail.backoff_ms / 1000));
+          this->rebuild_state_(&this->last_fields_);
         }
         if (this->job_.need_wx >= 3) {
           this->kick_fail_ms_ = this->gave_up_ms_;
@@ -3030,6 +3039,13 @@ void GamedayComponent::loop() {
       this->start_f1_job_(f1);
       return;
     }
+  }
+  // The UFC page's reads, the same way.
+  if (this->ufc_.on && network::is_connected() &&
+      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->ufc_due_()) {
+    this->start_ufc_job_();
+    return;
   }
   // The weather's lookup and forecast reads, the same way: between ESPN
   // reads, never alongside one, and not while a game the panel follows is
@@ -4507,7 +4523,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
   if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
-      j.need_f1 != 0 || j.need_clock)
+      j.need_f1 != 0 || j.need_ufc || j.need_clock)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -5335,6 +5351,10 @@ void GamedayComponent::run_job_() {
     this->run_f1_job_();
     return;
   }
+  if (j.need_ufc) {
+    this->run_ufc_job_();
+    return;
+  }
   if (j.need_clock) {
     // Any status will do, a 404 or a 503 carries the date just the same.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}};
@@ -5540,6 +5560,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_f1 != 0) {
     this->apply_f1_job_();  // the race is the same whatever the board follows
+    return;
+  }
+  if (j.need_ufc) {
+    this->apply_ufc_job_();  // the card is the same whatever the board follows
     return;
   }
   if (j.need_clock) {
@@ -7762,6 +7786,45 @@ void GamedayComponent::run_f1_job_() {
   j.f1_conns = conn.connects();
 }
 
+// Worker task. The UFC page's read: the card, then the document of the bout
+// the board will show when the page doesn't have it yet (its title and its
+// place on the card). That one failing leaves the board without them until
+// the next read tries again, or after ESPN refused it until its wait is over
+// (ufc_info_hold, UfcInfoWait).
+void GamedayComponent::run_ufc_job_() {
+  Job &j = this->job_;
+  auto one = [this](const char *url, int *http, auto parse) -> bool {
+    EspnFetch fetch;
+    auto container = this->open_(url, &fetch);
+    if (container == nullptr) {
+      if (http != nullptr)
+        *http = this->espn_status_;
+      return false;
+    }
+    ContainerReader reader(container, this->ufc_.bytes, &this->job_moot_, &fetch);
+    F1Source source(reader);
+    const bool ok = parse(source);
+    container->end();
+    if (!ok)
+      ESP_LOGW(TAG, "UFC: %s didn't parse after %u bytes", url, (unsigned) reader.total());
+    return ok;
+  };
+  char url[160];
+  ::espn::ufc_url(url, sizeof(url), 0, 0);
+  j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::WxSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
+  if (!j.ufc_ok || this->job_moot_)
+    return;
+  const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
+  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
+    return;
+  const uint32_t bout = j.ufc_card.bout[pick].id;
+  ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, bout);
+  j.ufc_info_tried = true;
+  j.ufc_info_ok = one(url, &j.ufc_info_http, [&j, bout](::espn::WxSource &s) {
+    return ::espn::parse_ufc_bout_from(s, bout, j.ufc_info);
+  });
+}
+
 void GamedayComponent::apply_f1_job_() {
   Job &j = this->job_;
   F1Data &d = this->f1_data_;
@@ -8246,6 +8309,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["rows"] = this->panels_ != nullptr ? this->panels_->rows() : 0;  // rows of modules: 2 on a 128x128
   // What a bigger screen shows: "game", one game across it, or "scores", the card and the other scores.
   doc["big"] = panel_shape::big_word(this->panels_ != nullptr ? this->panels_->big() : panel_shape::kBigGame);
+  doc["serpentine"] = this->panels_ != nullptr && this->panels_->serpentine();  // one of two rows upside down
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;
@@ -8641,6 +8705,32 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     for (uint8_t i = 0; i < d.week.nn; i++)
       drivers.add((const char *) d.week.names[i].code);
   }
+  // The UFC page (ufc.h): ufc, what the page is doing. on: it is up on a lit
+  // screen, so it reads. card: the event ESPN lists, "" before the first
+  // read or with none. bouts: its bouts. The bout on the board, all "" or 0
+  // for none: red and blue, the fighters' names; state, "scheduled",
+  // "prefight", "walkout", "intro", "live", "break", "end", "final" or
+  // "canceled"; round, the round on or the one it ended in; clock, seconds
+  // left in the round now (when it ended, for a final); title, a title
+  // fight. read_s: seconds since the last read that worked, -1 for none.
+  // fails: failed reads in a row.
+  {
+    const UfcData &d = this->ufc_;
+    JsonObject u = doc["ufc"].to<JsonObject>();
+    u["on"] = d.on;
+    u["card"] = d.card.valid ? (const char *) d.card.name : "";
+    u["bouts"] = d.card.valid ? d.card.n : 0;
+    const int pick = d.card.valid ? ::espn::ufc_pick(d.card, this->ufc_held_()) : -1;
+    const ::espn::UfcBout *b = pick >= 0 ? &d.card.bout[pick] : nullptr;
+    u["red"] = b != nullptr ? (const char *) b->red.name : "";
+    u["blue"] = b != nullptr ? (const char *) b->blue.name : "";
+    u["state"] = b != nullptr ? ::espn::ufc_state_key(b->state) : "";
+    u["round"] = b != nullptr ? b->round : 0;
+    u["clock"] = b != nullptr ? ::espn::ufc_clock_left(*b, d.ok_ms, millis()) : 0;
+    u["title"] = b != nullptr && d.info.bout == b->id && d.info.title;
+    u["read_s"] = d.ok_ms != 0 ? (int32_t) ((millis() - d.ok_ms) / 1000) : -1;
+    u["fails"] = d.fail.b.streak;
+  }
   // The golf page (golf_page.h): the scenes picked, "board,golfer", and
   // golfpage, what the page is doing. on: it is up on a lit screen, so its
   // tours are read. scene: the scene on screen, "board", "golfer", "course" or "holecam", ""
@@ -8911,8 +9001,10 @@ std::string GamedayComponent::ages_json_() const {
   const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
   const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
   const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
-  char buf[100];
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1);
+  const uint32_t ufc_ok = this->ufc_.ok_ms;
+  const int32_t ufc = ufc_ok != 0 ? (int32_t) ((now - ufc_ok) / 1000) : -1;
+  char buf[128];  // ages_json's widest is 121 characters
+  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1, ufc);
   return buf;
 }
 
@@ -11798,6 +11890,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           this->panels_->set_big((uint8_t) op.value);
         dirty = true;  // a screen that doesn't restart for it reports the new word right away
         break;
+      case ::espn::SetKind::SERPENTINE:
+        if (this->panels_ != nullptr)
+          this->panels_->set_serpentine(op.on);
+        dirty = true;  // one row doesn't restart for it, so the state says so now
+        break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
         msg_keys |= 1;
@@ -12010,6 +12107,7 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
         target.panels = this->panels_->cols();
         target.max_panels = this->panels_->max_cols();
         target.big = this->panels_->big();
+        target.serpentine = this->panels_->serpentine();
         target.rows = this->panels_->rows();
         target.max_rows = this->panels_->max_rows();
       }
