@@ -3,6 +3,31 @@
 Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 403 to most other agents).
 
+## Trimmed to what the panel reads
+
+Every ESPN document here (the `day_`, `event_`, `scoreboard_`, `schedule_`,
+`team_`, `summary_`, `rankings_`, `news_`, `golf_` and `espn_` files and
+`f1/`) holds only the fields the panel's parsers read. The scores, clocks,
+names, records and plays they use are as ESPN sent them, numbers and key
+order included; ESPN's articles and recaps, the betting providers' lines the
+panel doesn't show, and the links to pages, photos and videos are gone.
+A parse of a trimmed file gives what a parse of the recording gave.
+
+`espn_fields.json` lists those fields: every ArduinoJson filter the parsers
+build, merged. `scripts/espn_fixture_trim.py` keeps both in step:
+
+- A new recording: `python3 scripts/espn_fixture_trim.py trim
+  tests/fixtures/<file>` before it is committed. `make -C tests` fails on a
+  fixture that holds a field no parser reads, and names the command.
+- A parser that starts reading a new field: `python3
+  scripts/espn_fixture_trim.py learn` rewrites `espn_fields.json` from the
+  parsers. A field already trimmed away is gone from the old files, so a
+  test of it needs a recording that has it.
+
+`golf_rsm_2026.json` (a course's pars, the cut and rounds to par) and
+`plays_*.json` (one list per play) are already shapes of their own, not
+ESPN's, and aren't checked.
+
 | File | Source |
 | --- | --- |
 | `team_nfl_dal.json` | `.../football/nfl/teams/dal` |
@@ -12,7 +37,7 @@ Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 | `schedule_ncaa_bc.json` | `.../football/college-football/teams/103/schedule`, trimmed to the first 5 events (recorded 2026-09-08; the first is already final) |
 | `scoreboard_ncaa_live.json` | `.../football/college-football/scoreboard?groups=80&limit=200` (mix of pre, in, post) |
 | `scoreboard_ncaa_live.json.gz` | `scoreboard_ncaa_live.json` gzipped by Python (file name in the header, mtime 0) |
-| `espn_team_nfl_dal.json.gz` | `.../football/nfl/teams/dal` as ESPN sends it with `Accept-Encoding: gzip`, still compressed (recorded 2026-10-13) |
+| `espn_team_nfl_dal.json.gz` | `.../football/nfl/teams/dal` recorded with `Accept-Encoding: gzip` (2026-10-13), trimmed and gzipped again by Python |
 | `scoreboard_ncaa_conf_titles.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20251206`, conference title games, all final (recorded 2026-10-08) |
 | `scoreboard_ncaa_cfp_quarterfinals.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20260101`, CFP quarterfinals at neutral sites (recorded 2026-10-08) |
 | `scoreboard_ncaa_cfp_final.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20260119`, CFP national championship (recorded 2026-10-08) |
@@ -40,7 +65,7 @@ Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 | `schedule_nwsl_kc_2026.json` | `.../soccer/usa.nwsl/teams/20907/schedule?season=2026`, trimmed to the fields `schedule_mls_cin_2025.json` keeps: 30 regular-season games (16-5-9) and three playoff wins, the rounds named "Playoffs - Quarterfinals" to "Playoffs - Championship" (recorded 2026-12-08) |
 | `schedule_ncaa_ala_2025_post.json` | `.../college-football/teams/333/schedule?season=2025&seasontype=3`: two playoff games, the second "at the Rose Bowl Presented by Prudential" (recorded 2026-10-31) |
 | `schedule_nba_phi_2026_post.json` | `.../basketball/nba/teams/20/schedule?season=2026&seasontype=3`: two playoff series, "East Semifinals - Game 4" last (recorded 2026-10-31) |
-| `schedule_mlb_col_missed.json` | `.../baseball/mlb/teams/27/schedule` during the playoffs, for a team that missed them: the season's year and an empty `events` list, as ESPN sent it (recorded 2026-10-31) |
+| `schedule_mlb_col_missed.json` | `.../baseball/mlb/teams/27/schedule` during the playoffs, for a team that missed them: the season's year and an empty `events` list (recorded 2026-10-31) |
 
 | `schedule_nba_dal_inseason.json` | `.../basketball/nba/teams/6/schedule` in season: seven finals (4-3) and 73 games ahead, NBA Cup notes (recorded 2026-11-03) |
 | `schedule_nhl_ana_inseason.json` | `.../hockey/nhl/teams/25/schedule` in season: 14 finals (6-7-1, one overtime loss) and 70 games ahead (recorded 2026-11-03) |
@@ -48,8 +73,8 @@ Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 | `schedule_mcbb_ala_2026_post.json` | `.../basketball/mens-college-basketball/teams/333/schedule?season=2026&seasontype=3`: three NCAA tournament games, "Midwest Region - Sweet 16" last (recorded 2026-11-03) |
 | `plays_nba_20261107.json` | `.../basketball/nba/summary?event=<id>` for three 11/7 finals (SA @ POR, HOU @ PHX, ORL @ GS), the play-by-play cut to what the panel's live read carries for each play: `[wallclock (Unix s), type.text, text (scoring plays only), scoreValue, team.id, homeScore, awayScore]`, and each team's id, abbreviation and color. 17 dunks and 9 alley-oops; the big plays test replays it at 10 s reads (recorded 2026-11-08) |
 | `golf_competitors.json` | `.../golf/<tour>/scoreboard`, one golfer or two from each of five events, cut to `id`, `athlete.displayName`, `athlete.flag.href`, `score`, and per round `period`, `displayValue` and each hole's `period` and `value`; each event keeps its `id`, `name` and `competitions[0].status`. The 2026 RSM Classic final (Marco Penge, round 1 from the 10th tee), the World Wide Technology Championship in round 2 (Ben James from the 10th tee through 9, Beau Hossler even through 13), the 2026 Masters final (Xander Schauffele from the 1st tee all week; Bryson DeChambeau missed the cut, so round 3 is `"-"` with no holes and there is no round 4), the LPGA CME Group Tour Championship final (Jeeno Thitikul: to-par per round, no holes) and the DP World Australian Open before round 1 (Peter Lonard: no `displayValue`). The last event, id 0, holds two edited copies of Penge, one with `linescores: []` and one with no flag; no recorded golfer had either (the RSM recorded 2026-11-23, the Masters fetched 2026-12-03 from `scoreboard?dates=20260412`, the others by 2026-12-02) |
-| `golf_competitor_rsm_raw.json` | one entry of `competitors` from `.../golf/pga/scoreboard` at the 2026 RSM Classic final, exactly as ESPN sent it: Michael Thorbjornsen, the biggest of the 147 golfers (7,705 B), statistics and all. `test_golf_scores` and the `golf_competitor` heap case read it through the golfer filter (recorded 2026-11-23) |
-| `golf_competitor_rsm_greyserman_raw.json` | one entry of `competitors` from the same RSM final recording, exactly as ESPN sent it: Max Greyserman, whose round 1 on the Plantation course has an eagle 3 on its par 5 18th (`scoreType` "-2"). `test_golf_moments` reads it through the golfer filter to fire an eagle from ESPN's own hole par on a course the read's pars don't fit (recorded 2026-11-23) |
+| `golf_competitor_rsm_raw.json` | one entry of `competitors` from `.../golf/pga/scoreboard` at the 2026 RSM Classic final: Michael Thorbjornsen, the biggest of the 147 golfers (7,705 B as ESPN sent him, statistics and all, before the trim). `test_golf_scores` and the `golf_competitor` heap case read it through the golfer filter (recorded 2026-11-23) |
+| `golf_competitor_rsm_greyserman_raw.json` | one entry of `competitors` from the same RSM final recording: Max Greyserman, whose round 1 on the Plantation course has an eagle 3 on its par 5 18th (`scoreType` "-2"). `test_golf_moments` reads it through the golfer filter to fire an eagle from ESPN's own hole par on a course the read's pars don't fit (recorded 2026-11-23) |
 | `golf_rsm_field.json` | `.../golf/pga/scoreboard` at the 2026 RSM Classic final, the whole field of 147 golfers cut to `id`, `athlete.displayName` and each round's `period` and `displayValue`, for places after each round (recorded 2026-11-23) |
 
 The other six `schedule_*` files recorded on 2026-10-31 (not `schedule_mlb_col_missed.json`), and the four recorded on 2026-11-03, keep only the fields a schedule parse reads
@@ -69,9 +94,8 @@ disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 
 Game summaries (`.../summary?event=<id>`, the document the Game leaders card
 reads at halftime and the final), recorded 2026-10-28. Each is trimmed to its
-`header`, `leaders`, `boxscore` and the small top-level objects; the plays,
-drives, videos and news that make up most of the 400 KB to 1.2 MB document are
-emptied but their keys kept, so the filter still skips them.
+`header`, `leaders` and `boxscore`; the plays, drives, videos and news that
+make up most of the 400 KB to 1.2 MB document are gone.
 
 | File | Source |
 | --- | --- |
@@ -255,7 +279,7 @@ later-today cards:
 Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
 `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
 Each whole document is about 275 KB, so these keep events[0]'s id, name,
-tournament (with the cut), status and courses as ESPN sent them, and
+tournament (with the cut), status and courses, and
 competitions[0]'s id, status and a few golfers. Each golfer keeps id,
 sortOrder, status, score, linescores and athlete.displayName and flag; the
 other golfers, links, league, broadcasts, leaders, statistics and headshots
