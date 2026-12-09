@@ -7590,7 +7590,9 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.radius = radius;
   s.metric = in.metric;
   s.ms = now - this->fl_on_ms_;
-  ::espn::fl_radar(f, s);
+  if (this->clock_set_())
+    s.hour = (int8_t) this->time_->now().hour;
+  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
   return true;
 }
 
