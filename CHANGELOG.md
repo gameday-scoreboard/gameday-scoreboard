@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1 reads every car's gap every 10 seconds, its small gaps are easier to read and its track map outlines the leader and your driver, the device page can send a problem report to support, and the problem report says which log level the panel was at.
+F1 reads every car's gap every 10 seconds, its small gaps are easier to read and its track map outlines the leader and your driver, and the device page can send a problem report to support that names the panel's log level.
 
 ### ✨ New
 
