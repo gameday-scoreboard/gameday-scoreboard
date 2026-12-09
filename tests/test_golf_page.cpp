@@ -1766,6 +1766,37 @@ static void test_cut_line() {
     CHECK_EQ(c.cut, -2);
     CHECK_EQ(c.made, 66);  // ESPN's cutCount
     CHECK_EQ(c.inside_total, -2);
+    // The film's rows, worked out by hand from the round 3 scoreboard's
+    // order: the last three of the 66 on -2, Mitchell last on the number,
+    // then the first two of those that missed on -1.
+    GolfFilmCue q;
+    CHECK(golf_film_cue(c, b, 5000, q));
+    CHECK(q.film == ::golf::Film::kCutLine);
+    const char *names[::espn::golf::kCutRows] = {"Silverman", "Putnam", "Mitchell", "Duncan", "Peterson"};
+    const int totals[::espn::golf::kCutRows] = {-2, -2, -2, -1, -1};
+    for (int i = 0; i < ::espn::golf::kCutRows; i++) {
+      CHECK(strcmp(q.cut_name[i], names[i]) == 0);
+      CHECK_EQ(q.cut_total[i], totals[i]);
+    }
+    // Settled, before the stamp: three white or gold rows above the line,
+    // the one on the number gold, two dim under it. At both sizes.
+    const float settled = ::golf::film_spec(::golf::Film::kCutLine).start[::golf::kCutStamp] - 0.1f;
+    for (int w : {128, 64}) {
+      Pic p(w, 64);
+      GolfCanvas cv = p.canvas();
+      GolfPageState ps;
+      ps.film = q;
+      GolfPageIn in = page_in(b, nullptr, 5000);
+      ::espn::detail::golf_film(cv, in, ps, settled);
+      save(p, w == 128 ? "film-cut-128-settled" : "film-cut-64-settled");
+      const int top = 10;  // row i's top is 10 + 9 i
+      CHECK(p.count_in(kGolfWhite, 0, top, w / 2, top + 16) > 20);       // two names
+      CHECK_EQ(p.count_in(kGolfGold, 0, top, w / 2, top + 16), 0);
+      CHECK(p.count_in(kGolfGold, 0, top + 18, w / 2, top + 25) > 10);   // the number
+      CHECK(p.count_in(kGolfDim, 0, top + 27, w - 1, top + 43) > 20);        // two out
+      CHECK_EQ(p.count_in(kGolfWhite, 0, top + 27, w - 1, top + 43), 0);
+      CHECK(p.count_in(kGolfRed, w - 14, top, w - 1, top + 25) > 10);        // -2s in red
+    }
   }
   ::espn::golf::detect_golf_moments(r, st, m);  // once
   CHECK_EQ(m.count, 0);
