@@ -231,7 +231,7 @@ script:
       side: bool
     then:
       - lambda: |-
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool col = side && W >= 128;
           const bool wide = W >= 128 && !col;
           const int x0 = col ? 64 : 0;
@@ -436,7 +436,7 @@ script:
           const bool waiting = id(boot_had_creds) && never && id(boot_power_cut_grace) &&
                                millis() > GRACE_MS && millis() <= ROUTER_MS;
           const bool lost = id(boot_had_creds) && !waiting && (!never || millis() > GRACE_MS);
-          const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+          const bool wide = gameday::card_w() >= 128;
           // The network it is trying to join. wifi_ssid_to() stays blank until
           // the panel is on one, so name the saved network that worked last,
           // which is the one it tries first.
@@ -963,7 +963,7 @@ script:
             - lambda: |-
                 // Same lines and layout as boot_refresh's lost branch, on
                 // its first frame: text on 64, QR beside the text on 128.
-                const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+                const bool wide = gameday::card_w() >= 128;
                 id(boot_qr_cycle).execute(0, false);
                 if (id(gd_networks).switching()) {
                   // Left on purpose for another network (wifi: on_disconnect).
@@ -987,7 +987,7 @@ script:
       ssid: string
     then:
       - lambda: |-
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           // The words where a win's go (celebrate.h): Spleen 16 on 128,
           // 12 on 64, with the name a line under them in Spleen 8.
           const ::espn::CelebTextPlace place = ::espn::celeb_text_place(::espn::CelebKind::WIN, W, 64);

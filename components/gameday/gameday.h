@@ -55,6 +55,7 @@
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
+#include "card_size.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"

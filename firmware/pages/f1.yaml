@@ -62,7 +62,7 @@ script:
     mode: single
     then:
       - lambda: |-
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           lv_obj_t *cv = id(gd_f1_canvas);
           lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
           if (buf == nullptr || buf->data == nullptr)

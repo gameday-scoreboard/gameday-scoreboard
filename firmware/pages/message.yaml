@@ -38,7 +38,7 @@ script:
             gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3);
           lv_obj_set_height(id(gd_say_box), 64);
           if (with_icon) {
-            const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+            const int32_t W = gameday::card_w();
             const int32_t top = lv_obj_get_style_y(id(gd_say_lbl), LV_PART_MAIN);
             lv_canvas_fill_bg(cv, lv_color_hex(0x000000), LV_OPA_COVER);
             const uint16_t *rows = ::espn::kListIcons[icon - 1].rows;

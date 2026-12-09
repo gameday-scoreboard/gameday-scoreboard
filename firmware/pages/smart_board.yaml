@@ -119,8 +119,8 @@ script:
           int32_t heights[4];
           for (int f = 0; f < 4; f++)
             heights[f] = lv_font_get_line_height(fonts[f]);
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
-          const int32_t H = lv_display_get_vertical_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
+          const int32_t H = gameday::kCardH;
           const bool stale = ::espn::sb_flags().stale;
 
           ::espn::SbRow rows[::espn::kSbRows];
