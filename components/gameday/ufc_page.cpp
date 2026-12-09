@@ -74,13 +74,21 @@ void GamedayComponent::ufc_tick_() {
   d.on = on;
   // Up again: read at once, and a card older than its next read isn't drawn
   // as current while that read runs (picked again days later): the page and
-  // /gameday/state say it is loading
+  // /gameday/state say it is loading, and no bout that ended meanwhile is
+  // held as if it just had. Failures from the last visit don't carry over,
+  // unless ESPN refused reads (403 or 429): that wait stands.
   if (on) {
     d.read_ms = 0;
+    if (!d.fail.b.throttled) {
+      d.fail.ms = 0;
+      d.fail.b.streak = 0;
+    }
     const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
     if (d.card.valid && ::espn::ufc_stale(true, d.ok_ms, now, ::espn::ufc_every(d.card, tnow))) {
       d.card.valid = false;
       d.ok_ms = 0;
+      d.held = 0;
+      d.shown = 0;
     }
   }
   ESP_LOGI(TAG, on ? "UFC page: up" : "UFC page: down");

@@ -5,7 +5,7 @@ sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters in their corner's colour with their records, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account and no setup.
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters in their corner's color with their records, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account and no setup.
 
 ## Turning it on
 

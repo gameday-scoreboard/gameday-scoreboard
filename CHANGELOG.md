@@ -41,7 +41,7 @@ UFC and the NWSL join the panel, F1 reads every car's gap every 10 seconds and i
 
 ### ✨ New
 
-- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's colour with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event
+- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's color with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 - 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button

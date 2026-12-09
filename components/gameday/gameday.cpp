@@ -2904,8 +2904,13 @@ void GamedayComponent::loop() {
           f.ms = this->gave_up_ms_;
           f.backoff_ms = f.b.fail(false, 0, random_uint32());
         }
-        if (this->job_.need_ufc)
+        if (this->job_.need_ufc) {
+          // The device page reads fails and read_s from the cached state
           this->ufc_fail_(this->gave_up_ms_, false, 0);
+          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_.fail.b.streak,
+                   (unsigned) (this->ufc_.fail.backoff_ms / 1000));
+          this->rebuild_state_(&this->last_fields_);
+        }
         if (this->job_.need_wx >= 3) {
           this->kick_fail_ms_ = this->gave_up_ms_;
           this->kick_backoff_ms_ = this->kick_fail_.fail(false, 0, random_uint32());
