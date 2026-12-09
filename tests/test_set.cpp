@@ -1112,10 +1112,13 @@ void test_live_leagues() {
   SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
-  SCHECK(live_every_league(1u << 15, 0), "a mask of unknown leagues reads every league");
+  // Every bit of the 16 names a league since the NWSL took 15; a golf tour's
+  // bit names no game league, the way an unknown one did.
+  const uint16_t golf = (uint16_t) (1u << (uint8_t) League::PGA);
+  SCHECK(live_every_league(golf, 0), "a mask of only golf tours reads every league");
   // live_every_league and live_leagues agree on when the list is every league.
-  for (uint16_t mask : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NBA), (uint16_t) (1u << 15)})
-    for (uint16_t fav : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NHL), (uint16_t) (1u << 15)}) {
+  for (uint16_t mask : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NBA), golf})
+    for (uint16_t fav : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NHL), golf}) {
       std::vector<uint8_t> favs;
       for (uint8_t b = 0; b < 16; b++)
         if (fav & (1u << b))
@@ -1130,7 +1133,7 @@ void test_live_leagues() {
   SCHECK(keys(live_leagues(0, {200, (uint8_t) League::EPL})) == "epl", "auto, an unknown league skipped");
   uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
-  SCHECK(keys(live_leagues(1u << 15, none)) == keys(no_team_leagues()), "a mask of unknown leagues is every league");
+  SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
 
   SCHECK(live_mask_from_keys("") == 0, "empty keys");
   SCHECK(live_mask_from_keys("xfl,MLB") == 0, "unknown and upper-case keys");
@@ -1170,7 +1173,7 @@ void test_scan_leagues() {
 
 // A panel in Favorites with none set runs Live games over every league with games.
 void test_no_team() {
-  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nba,wnba,mcbb,wcbb,nhl,wcvb,mchk", "every game league, kLeagues order");
+  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nwsl,nba,wnba,mcbb,wcbb,nhl,wcvb,mchk", "every game league, kLeagues order");
   SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per game league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
          "the no-team default's scan reads every league");
@@ -1355,7 +1358,7 @@ void test_list_sports() {
     SCHECK(list_league_token(std::string("@lg:") + lg.key, m) && m == (1u << (uint8_t) lg.league), "%s reads", lg.key);
     SCHECK(list_leagues_text(m) == std::string(",@lg:") + lg.key, "%s back", lg.key);
   }
-  SCHECK(list_leagues_known(0x8000 | NFL) == NFL, "a league bit this firmware lacks is dropped");
+  SCHECK(list_leagues_known((uint16_t) (1u << (uint8_t) League::PGA) | NFL) == NFL, "a golf tour's bit is dropped");
   // A full list of teams keeps the sport after it.
   std::string full = "Full=";
   for (int i = 1; i <= (int) kFavMax + 2; i++)
@@ -1363,10 +1366,10 @@ void test_list_sports() {
   SCHECK(parse_lists(full + "@lg:nba", kFavMax)[0].leagues == NBA, "a sport after a full list of teams");
 
   // Which playlist plays as Live games.
-  uint16_t lg[kListMax] = {NFL, 0, (uint16_t) (NHL | 0x8000)};
+  uint16_t lg[kListMax] = {NFL, 0, (uint16_t) (NHL | (1u << (uint8_t) League::PGA))};
   SCHECK(sport_list_playing(true, false, 1, 3, lg) == NFL, "playlist 1 has a sport");
   SCHECK(sport_list_playing(true, false, 2, 3, lg) == 0, "playlist 2 is teams only: Favorite teams as ever");
-  SCHECK(sport_list_playing(true, false, 3, 3, lg) == NHL, "only leagues this firmware has");
+  SCHECK(sport_list_playing(true, false, 3, 3, lg) == NHL, "only leagues with games");
   SCHECK(sport_list_playing(true, false, 0, 3, lg) == 0, "every favorite");
   SCHECK(sport_list_playing(false, false, 1, 3, lg) == 0, "Live games picked: the playlist isn't playing");
   SCHECK(sport_list_playing(true, true, 1, 3, lg) == 0, "a button-only team holds the panel");
