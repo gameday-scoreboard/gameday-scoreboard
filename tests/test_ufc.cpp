@@ -623,7 +623,7 @@ static void test_pictures() {
   ufc_face_url(url, sizeof(url), 0, true);
   CHECK_STR(url, "");
   ufc_flag_url(url, sizeof(url), "ngr");
-  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=12&h=12");
+  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=14&h=14");
   ufc_flag_url(url, sizeof(url), "");
   CHECK_STR(url, "");
 
@@ -709,17 +709,19 @@ static void test_pictures() {
     CHECK_EQ(narrow.count(kA, 0, 0, 21, 21), 22 * 22);
     CHECK_EQ(narrow.count(kB, 42, 0, 63, 21), 22 * 22);
 
-    // Flags and rows: ESPN's 12x12 flag has the flag in rows 3 to 10
-    Pic flag(12, 12);
-    for (int y = 3; y < 11; y++)
-      for (int x = 0; x < 12; x++)
-        flag.set(x, y, kA, 255);
+    // Flags and rows: ESPN's 14x14 flag is solid in columns 2 to 13 of rows 4
+    // to 11, with two pale columns (alpha 133 in a 12x12 one) that stay dark
+    Pic flag(14, 14);
+    for (int y = 4; y < 12; y++)
+      for (int x = 0; x < 14; x++)
+        flag.set(x, y, x < 2 ? kOut : kA, x < 2 ? 133 : 255);
     in.faces = false;
     in.pic[0] = in.pic[1] = flag.pic();
     Frame rw(128, 64), rn(64, 64);
     draw_both((name + "-rows").c_str(), in, rw, rn);
     for (Frame *r : {&rw, &rn}) {
       CHECK_EQ(r->count(kA), 2 * 12 * 8);
+      CHECK_EQ(r->count(kOut), 0);
       CHECK_EQ(r->count(kA, 4, 4, 15, 11), 12 * 8);
       CHECK_EQ(r->count(kA, 4, 19, 15, 26), 12 * 8);
       CHECK_EQ(r->count(kUfcRed), 2 * 13);   // the corner bars

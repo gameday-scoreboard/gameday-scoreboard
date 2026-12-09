@@ -108,8 +108,9 @@ struct UfcPic {
 
 // The side x side square from the top middle of a picture, at (x, y), as it
 // is or mirrored. LEDs have no half-transparent edge, so a pixel is drawn
-// whole or not at all.
-inline void ufc_pic(UfcCanvas &c, int x, int y, const UfcPic &p, int side, bool mirror) {
+// whole when its alpha is over `cut`, or not at all.
+inline void ufc_pic(UfcCanvas &c, int x, int y, const UfcPic &p, int side, bool mirror,
+                    int cut = 110) {
   if (p.px == nullptr)
     return;
   const int x0 = (p.w - side) / 2;
@@ -119,7 +120,7 @@ inline void ufc_pic(UfcCanvas &c, int x, int y, const UfcPic &p, int side, bool 
       if (sx < 0 || sx >= p.w)
         continue;
       const size_t i = (size_t) r * p.w + sx;
-      if (p.px[(size_t) p.w * p.h * 2 + i] <= 110)
+      if (p.px[(size_t) p.w * p.h * 2 + i] <= cut)
         continue;
       const uint32_t v = p.px[i * 2] | ((uint32_t) p.px[i * 2 + 1] << 8);
       c.put(x + k, y + r, (v & 0xF800) << 8 | (v & 0x07E0) << 5 | (v & 0x001F) << 3);
@@ -398,7 +399,7 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
     const UfcFighter &f = *corner[i];
     const int y = 1 + i * 15;
     ufc_fill(c, 0, y, 1, y + 12, i == 0 ? kUfcRed : kUfcBlue);
-    ufc_pic(c, 4, y, in.pic[i], 12, false);
+    ufc_pic(c, 2, y - 1, in.pic[i], 14, false, 200);  // the flag itself lands on x 4 to 15
     ufc_fit(text, sizeof(text), ufc_name_or_tba(f), wide ? 12 : 9);
     ufc_text(c, 18, wide ? y + 1 : y + 3, text, ufc_corner_rgb(b, f, kUfcWhite), wide ? UfcFont::F12 : UfcFont::F8);
     if (wide) {

@@ -86,11 +86,12 @@ inline void ufc_face_url(char *out, size_t n, uint32_t athlete, bool wide) {
              (unsigned) athlete, wide ? 51 : 40, wide ? 37 : 29);
 }
 
-// A country's flag, 12 wide in a 12x12 picture. "" for no country.
+// A country's flag in a 14x14 picture: solid in 12 columns from the third,
+// with a half-transparent edge on the left. "" for no country.
 inline void ufc_flag_url(char *out, size_t n, const char *country) {
   out[0] = '\0';
   if (country[0] != '\0')
-    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=12&h=12", country);
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=14&h=14", country);
 }
 
 // ---- What a card is --------------------------------------------------------
