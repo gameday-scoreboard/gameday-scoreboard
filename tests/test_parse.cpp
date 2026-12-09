@@ -2198,8 +2198,6 @@ static void test_no_live_rescan() {
   CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
 }
 
-// The scan clock in the Live modes: when the wait for a live game is over,
-// and what a failed scan does to it.
 // The 16-bit league masks hold League value v as bit 1 << v. A league whose
 // bit is 0, or shared with another league, drops out of the live scan, the
 // finals rotation or a playlist's sports with no error.
@@ -2234,6 +2232,8 @@ static void test_league_bits() {
   CHECK_EQ((size_t) __builtin_popcount(list_seen), game_leagues);
 }
 
+// The scan clock in the Live modes: when the wait for a live game is over,
+// and what a failed scan does to it.
 static void test_live_scan_clock() {
   const uint32_t min = 60 * 1000, three_h = 3 * 60 * min;
   // The wait.
