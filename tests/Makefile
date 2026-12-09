@@ -292,7 +292,9 @@ build/heap_budget: heap_budget.cpp $(filter-out test_parse.cpp golden_football.c
 # set requests through the device page's parser, fuzz_settings settings
 # backups through the import's checks, fuzz_report log lines through the
 # problem report's log ring, scrubbers and JSON escaper, fuzz_preview preview
-# uploads in pieces through the body it keeps and its checks. All build with the address
+# uploads in pieces through the body it keeps and its checks, fuzz_networks
+# random add, forget and switch steps and flash reads through the saved
+# Wi-Fi list, against a model of it. All build with the address
 # and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
@@ -338,6 +340,8 @@ FUZZ_MAX_REPORT = 4096
 # repeats out to the length its header asks for, up to 256 KB, so it needn't
 # hold the whole body.
 FUZZ_MAX_PREVIEW = 4096
+# A flash blob (496 bytes) and a run of up to 256 steps.
+FUZZ_MAX_NETWORKS = 4096
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -363,6 +367,10 @@ build/fuzz_report: fuzz_report.cpp $(FUZZ_DEPS) ../components/crash_report/log_r
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/crash_report $(FUZZ_ENGINE) fuzz_report.cpp -o $@
 
+build/fuzz_networks: fuzz_networks.cpp $(FUZZ_DEPS) $(wildcard ../components/saved_networks/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/saved_networks $(FUZZ_ENGINE) fuzz_networks.cpp -o $@
+
 build/fuzz_seeds: fuzz_seeds.cpp $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS) -o $@ $(LDFLAGS)
@@ -372,7 +380,7 @@ build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json)
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set
 	@touch $@
 
-fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/seeds/.done
+fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/seeds/.done
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
 	@mkdir -p build/corpus/espn build/corpus/set
 	./build/fuzz_espn $(FUZZ_RUN) -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
@@ -386,6 +394,8 @@ fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture buil
 	./build/fuzz_report $(FUZZ_RUN) -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
 	@mkdir -p build/corpus/preview
 	./build/fuzz_preview $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
+	@mkdir -p build/corpus/networks
+	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
