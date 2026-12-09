@@ -142,7 +142,7 @@
     {"name": "a bigger screen shows the card and the other scores", "set": [["big", "scores"]], "expect": {"big": "scores"}},
     {"name": "a bigger screen back to one big game", "start": {"big": "scores"}, "set": [["big", "game"]], "expect": {"big": "game"}},
     {"name": "a bigger screen takes a word this firmware has", "start": {"big": "scores"}, "set": [["big", "clock"]], "expect": {"big": "scores"}},
-    {"name": "serpentine on, one row upside down", "set": [["serpentine", "1"]], "expect": {"serpentine": true}},
+    {"name": "serpentine on, the bottom row upside down", "set": [["serpentine", "1"]], "expect": {"serpentine": true}},
     {"name": "serpentine off again", "start": {"serpentine": true}, "set": [["serpentine", "0"]], "expect": {"serpentine": false}},
     {"name": "more panels than the build drives is refused", "set": [["panels", "5"]], "expect": {"panels": 1, "rows": 1}},
 

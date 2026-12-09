@@ -27,10 +27,12 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional(CONF_DEFAULT_COLS, default=1): cv.int_range(min=1, max=8),
         cv.Optional(CONF_MAX_COLS, default=2): cv.int_range(min=1, max=8),
         cv.Optional(CONF_MAX_ROWS, default=1): cv.int_range(min=1, max=2),
-        # The corner the chain starts in on two rows, by the hub75 component's
-        # serpentine layout names. The saved serpentine setting picks that
-        # layout or its zigzag twin (every row the same way up) at boot.
-        cv.Optional(CONF_GRID_START, default="TOP_LEFT_DOWN"): cv.enum(
+        # The hub75 component's serpentine layout for two rows. The saved
+        # serpentine setting picks it or its zigzag twin (every row the same
+        # way up) at boot. In esp-hub75 0.3.5, TOP_RIGHT_DOWN keeps the top
+        # row, the panel the data enters first, upright and turns the bottom
+        # row over; TOP_LEFT_DOWN turns the top row over instead.
+        cv.Optional(CONF_GRID_START, default="TOP_RIGHT_DOWN"): cv.enum(
             {k: v for k, v in hub75_display.PANEL_LAYOUTS.items() if k != "HORIZONTAL" and not k.endswith("_ZIGZAG")},
             upper=True,
         ),

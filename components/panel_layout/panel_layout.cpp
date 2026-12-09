@@ -43,9 +43,10 @@ static Hub75PanelLayout zigzag(Hub75PanelLayout serpentine) {
   }
 }
 
-// One row is a plain chain. Two rows start in the corner the build names,
-// with one row upside down (serpentine, the short cable) or the same
-// way up (zigzag, the long cable back to the start side).
+// One row is a plain chain. Two rows take the build's serpentine layout, the
+// bottom row upside down (the short cable), or its zigzag twin, every row the
+// same way up (the long cable back to the start side). The data enters the
+// top row first either way.
 static void set_layout(hub75::HUB75Display *display, uint16_t cols, uint16_t rows, Hub75PanelLayout layout) {
   Hub75Config &config = display->*get(ConfigTag());
   config.layout_cols = cols;

@@ -54,8 +54,8 @@ class PanelLayout : public Component {
   uint8_t rows_{1};
   uint8_t big_{panel_shape::kBigGame};
   bool serpentine_{false};
-  Hub75PanelLayout grid_start_{Hub75PanelLayout::TOP_LEFT_DOWN};  // the corner the chain starts in on two rows
-  Hub75PanelLayout layout_{Hub75PanelLayout::HORIZONTAL};         // what setup() gave the driver
+  Hub75PanelLayout grid_start_{Hub75PanelLayout::TOP_RIGHT_DOWN};  // two rows, serpentine: the bottom row turned over
+  Hub75PanelLayout layout_{Hub75PanelLayout::HORIZONTAL};          // what setup() gave the driver
   ESPPreferenceObject pref_;       // modules wide
   ESPPreferenceObject rows_pref_;  // rows, under its own key: panels from before rows have none and read as 1
   ESPPreferenceObject big_pref_;   // the bigger screen's choice, under its own key for the same reason
