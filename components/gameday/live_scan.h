@@ -18,6 +18,9 @@
 
 namespace espn {
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "scan_league_bit holds a bit per League value in 16 bits");
 inline uint16_t scan_league_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
 
 // The leagues with a game in progress in a scan's list, a bit per league.

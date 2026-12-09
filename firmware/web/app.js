@@ -4800,7 +4800,7 @@ const homeColleges = (state) => {
       r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
     if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-    netMsg("Switching to " + ssid + ". The panel shows JOINING while it tries.");
+    netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -5817,6 +5817,10 @@ const homeColleges = (state) => {
   const LOG_LEVELS = ["none", "errors only", "warnings", "info", "config", "debug", "verbose", "very verbose"];
   let reportDoc = null;
   let reportRead = 0;
+  // A send's outcome, kept when the box was closed before it came, for the
+  // next open; and whether a send is still out.
+  let reportLast = "";
+  let reportSending = false;
   const reportBody = () => {
     const report = Object.assign({}, reportDoc);
     if (!$("#reportLog").checked) delete report.log;
@@ -5930,7 +5934,8 @@ const homeColleges = (state) => {
     $("#reportModal").classList.remove("open");
   };
   $("#reportOpen").onclick = () => {
-    $("#reportMsg").textContent = "";
+    $("#reportMsg").textContent = reportSending ? "Your earlier report is still sending..." : reportLast;
+    reportLast = "";
     reportSend.hidden = false;
     reportSend.textContent = "Send";
     $("#reportSent").open = false;
@@ -5961,37 +5966,54 @@ const homeColleges = (state) => {
     if (body.what.length < 5) { msg.textContent = "Tell us what happened."; return; }
     if (!reportDoc) { msg.textContent = "The panel's report isn't ready yet. Wait for it under What gets sent."; return; }
     reportSend.disabled = true;
+    reportSending = true;
+    reportLast = "";
     msg.textContent = "Sending...";
-    // Closed and opened again while this was on its way: the box belongs to a
-    // new report now, so this answer leaves its words and buttons alone.
     const n = reportRead;
     let r = null;
     let status = 0;
     const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 20000);
     try {
-      const t = setTimeout(() => ctl.abort(), 20000);
       const res = await fetch(REPORT_TO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, cache: "no-store" });
       status = res.status;
       r = await res.json().catch(() => null);
+    } catch (_) {
+    } finally {
       clearTimeout(t);
-    } catch (_) {}
-    reportSend.disabled = false;
-    if (n !== reportRead) return;
-    if (r && r.ok) {
-      reportSend.hidden = true;
-      $("#reportText").value = "";
-      showReport();
-      msg.textContent = "Sent." + (r.ticket ? " Your ticket number is " + r.ticket + "." : "")
-        + " We'll reply to " + body.email + " within one business day.";
-      return;
     }
-    reportSend.textContent = "Try again";
-    msg.textContent = r && typeof r.error === "string" && r.error
+    reportSend.disabled = false;
+    reportSending = false;
+    const sent = !!(r && r.ok);
+    const text = sent
+      ? "Sent." + (r.ticket ? " Your ticket number is " + r.ticket + "." : "") + " We'll reply to " + body.email + " within one business day."
+      : r && typeof r.error === "string" && r.error
       ? r.error + (Array.isArray(r.details) && r.details.length ? " " + r.details.join(" ") : "")
       // A timeout can come after support took the report, so retrying could file it twice.
       : ctl.signal.aborted ? "Support didn't answer in time. Your report may have arrived: check your email before you try again."
       : status ? "Support couldn't take the report (HTTP " + status + "). Try again in a minute."
       : "Couldn't reach Game Day support. Check that this phone or computer is online, then try again.";
+    if (n !== reportRead) {
+      // Closed while this was on its way. Words typed since are a new report
+      // and stay. Words left as they went are cleared once it's in, so Send
+      // can't file it twice. The outcome shows now if the box is open again,
+      // else on the next open.
+      if (sent && $("#reportText").value.trim() === body.what) {
+        $("#reportText").value = "";
+        showReport();
+      }
+      if ($("#reportModal").classList.contains("open")) msg.textContent = text;
+      else reportLast = text;
+      return;
+    }
+    msg.textContent = text;
+    if (sent) {
+      reportSend.hidden = true;
+      $("#reportText").value = "";
+      showReport();
+      return;
+    }
+    reportSend.textContent = "Try again";
   };
 
   const connect = () => {

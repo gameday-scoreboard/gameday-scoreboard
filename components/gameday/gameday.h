@@ -56,6 +56,8 @@
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
+#include "card_size.h"
+#include "other_scores.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
@@ -307,6 +309,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Team logos for the board (gameday-common.yaml, gd_show_logos)
   LogoCache &logos() { return this->logos_; }
+  // One big game: the board across a screen bigger than one card
+  // (panel_shape.h).
+  bool big_game() const { return this->panels_ != nullptr && this->panels_->big_game(); }
+  // The size the cache keeps logos at: 64 px on a screen with the room for
+  // one big game, 32 px on the rest. From the screen's shape and not the
+  // cache, so a page that lays out before this component's setup has it.
+  int logo_px() const { return this->panels_ != nullptr && this->panels_->bigger() ? 64 : 32; }
   // The setup screen (walk.h, walk_screen.cpp): up while a phone's setup
   // walkthrough is open. Main loop only.
   bool walk_open() const { return this->walk_.walk.open; }
@@ -653,6 +662,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Weather page draws now (weather_page.h), wide for two panels.
   // Main loop only.
   void weather_view(::espn::WxPageView &v, bool wide) const;
+  // The other scores list for a bigger screen's second area (other_scores.h):
+  // in Favorite teams, every favorite's game but the board's. Empty in the
+  // other modes. Main loop only.
+  void other_scores_view(::espn::OtherView &v) const;
   // After the game is Effects: the panel put the Effects page up itself,
   // between games, so the page's start doesn't count as somebody picking
   // it (no night skip, no lighting a dark panel). pages/effects.yaml.
@@ -938,7 +951,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // until the walkthrough says.
     int8_t home_n{-1};
     // Where's home's offer: the home teams a phone's Use my location found
-    // (offer=), shown dim until the owner adds them, each logo URL made once.
+    // (offer=), shown dim until the owner adds them, each logo URL made once,
+    // and gone once the screen leaves Where's home (walk_offer_drop_).
     // slide_ms: when they were added, so the row slides them in from the
     // offer for kWalkSlideMs; 0 when not sliding. The main loop only.
     std::array<::espn::TeamRef, FAV_MAX> offer{};
@@ -964,6 +978,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_row_build_(const FavRefs *before);
   // Where's home's offer from offer=: the teams the panel knows, in order.
   void walk_offer_set_(const std::vector<::espn::TeamRef> &teams);
+  // The offer off once the screen has left Where's home without adding it
+  // (walk.h walk_offer_stays), after each setup post and each loop.
+  void walk_offer_drop_();
   void walk_loop_();
   // The soonest game ahead of a team in the row into walk_ (next, kick, opp).
   void walk_next_();
@@ -1242,6 +1259,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t flags;                 // FAV7_*
     uint16_t live_mask;            // Live mode: 1 << League per league, 0 = the leagues you follow
   } __attribute__((packed));
+  // Widening live_mask for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs7 live_mask holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs7) == 63,
                 "Prefs7 is saved: a new size needs a new preference key or a migration, not a new number");
   static constexpr uint8_t FAV7_TODAY = 1;  // idle playlist shows only today's games
@@ -1667,6 +1686,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint16_t leagues[::espn::kListMax];
     uint32_t names;
   };  // no padding to pack, and a pointer to the masks stays aligned
+  // Widening the masks for a 17th league needs a new preference key
+  static_assert(::espn::kLeagueCount <= 16, "Prefs13 holds a bit per League value in 16 bits");
   static_assert(sizeof(Prefs13) == 36,
                 "Prefs13 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref13_;
@@ -1961,11 +1982,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
-    // The kept board's course (GolfBoard::course_event and on), so the
-    // event's leaderboard is read only when the event is new.
+    // The kept board's course and cut (GolfBoard::course_event and on), so
+    // the event's leaderboard is read only when the event is new or the cut
+    // is due (golf_cut_read_due).
     uint32_t golf_course_event{0};
     uint32_t golf_course_id{0};
     uint8_t golf_courses{0};
+    ::espn::GolfBoardCut golf_cut{};
     // The news card's headlines (news.h), from news_src, read on this task
     // like the message list.
     bool need_news{false};

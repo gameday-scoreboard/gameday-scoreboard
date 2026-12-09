@@ -77,7 +77,7 @@ inline SettingType setting_type(const char *k) {
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards"};
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -147,7 +147,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists"};
+                                      "fxlists",  "big"};
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -299,6 +299,7 @@ struct SettingsTarget {
   int max_panels{0};  // the most it drives
   int rows{1};        // rows of modules now
   int max_rows{1};    // the most it drives
+  int big{0};         // what a bigger screen shows now (panel_shape.h kBigGame)
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -309,7 +310,7 @@ struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
   int brightness{-1};      // -1: leave it
   int scroll{-1};
-  bool restart{false};  // the panel count changes, so the panel restarts
+  bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
   std::vector<std::string> skipped;  // "key" or "key=value" this firmware left out
   std::vector<std::string> kept;     // "nick", "panels": another panel's, this one keeps its own
   std::string error;  // why the document was refused; nothing was applied
@@ -443,10 +444,16 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
-            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0)) {
+            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "big" && panel_shape::big_parse(text.c_str()) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;
         }
+        // Only a screen bigger than one card draws the choice, so only it
+        // restarts.
+        if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
+            panel_shape::big_parse(text.c_str()) != target.big)
+          out.restart = true;
         if (k == "nick" && !same_panel) {
           parse_set(k, text, op, target.fav_max);
           if (op.text != target.nick)

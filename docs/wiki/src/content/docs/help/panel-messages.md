@@ -12,8 +12,8 @@ The panel says what's going on in words on the screen, or in the ticker along th
 Pick the picture that matches the screen.
 
 <div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:1rem 0 1.5rem">
-<a href="#while-it-starts-and-sets-up" style="text-decoration:none;color:inherit"><img src="/panel-help/setup.png" alt="The panel showing SETUP and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Ready to set up</strong><br><small>SETUP and a QR code: new or reset, not on Wi-Fi yet</small></a>
-<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Wi-Fi lost and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
+<a href="#while-it-starts-and-sets-up" style="text-decoration:none;color:inherit"><img src="/panel-help/setup.png" alt="The panel showing Scan to set up and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Ready to set up</strong><br><small>Scan to set up and a QR code: new or reset, not on Wi-Fi yet</small></a>
+<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Lost Wi-Fi, the network name and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
 <a href="/help/troubleshooting/#the-screen-is-dark" style="text-decoration:none;color:inherit"><img src="/panel-help/dark.png" alt="A dark panel" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>A dark screen</strong><br><small>Turned off, no power, or its night schedule</small></a>
 <a href="#red-green-blue-and-white-screens" style="text-decoration:none;color:inherit"><img src="/panel-help/color-test.png" alt="The panel lit red, green, blue and white" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>The color test</strong><br><small>Red, green, blue, white, at each power-up until the button is pressed</small></a>
 </div>
@@ -26,36 +26,48 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Starting** | The panel has power and is starting up. | Wait a few seconds. |
-| **SETUP / Game Day / app**, with a QR code | The panel has no Wi-Fi network yet. | Set it up in the Game Day app, or scan the QR code. See [Set up your panel](/get-started/setup/). |
-| **Join WiFi / Game Day / 2f6a70** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
+| **Starting up** | The panel has power and is starting up. | Wait a few seconds. |
+| **Scan to set up or open the Game Day app**, with a QR code | The panel has no Wi-Fi network yet. | Set it up in the Game Day app, or scan the QR code. See [Set up your panel](/get-started/setup/). |
+| **Join Wi-Fi / Game Day / 2f6a70 / to set up** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
-| **JOINING** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
-| **ON WI-FI** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
-| **Make it yours in the app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
-| **Scan to make it yours**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
-| **Open gameday-2f6a70.local** | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
-| **Looking for** a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
+| **Joining** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
+| **Connected** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
+| **Next: Pick a team in the Game Day app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
+| **Scan to pick a team**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
+| **Open in a browser gameday-2f6a70.local** (**Browser:** and the address on a 64x64 panel) | The panel's device page address, for 8 seconds at start-up. It shows only with **Show how to connect when the panel starts** turned on. | Open it in a browser on the same Wi-Fi. |
+| **Loading scores** (**Loading** on a 64x64 panel) and a team, **live games** or **your teams** | The panel is loading its first scoreboard: at start-up, after you change the team, or back on the Scoreboard after an hour or more on another page or turned off, with no game on. It shows for up to 10 seconds. | Wait. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Unplug it to rejoin saved Wi-Fi** | The panel is in setup after a Wi-Fi reset and still knows its old networks. | Set it up on a new network, or unplug it and plug it back in to go back to the old one. It goes back by itself after 15 minutes. |
+| **Unplug it to use saved Wi-Fi again** | The panel is in setup after a Wi-Fi reset and still knows its old networks. | Set it up on a new network, or unplug it and plug it back in to go back to the old one. It goes back by itself after 15 minutes. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Can't join**, a network name, **Check name / and password** | The network the app just sent didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
+| **Can't join**, a network name, **Check the name and password in the app** (**Check name / and password** on a 64x64 panel) | The network the app just sent didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
 
-After **Can't join**, a new panel goes back to **SETUP / Game Day / app**. Before, it went on to **Waiting for** and later **Wi-Fi lost / open app**.
+After **Can't join**, a new panel goes back to **Scan to set up**. Before, it went on to **Waiting for** and later **Lost Wi-Fi**.
+
+## While you run setup
+
+These show while setup is open on the device page or in the app, once the panel is on Wi-Fi. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **SETTING UP** (**SETUP** on a 64x64 panel) and **Your choices show up here** | Setup is open, and the panel shows each choice as you make it. | Make your choices. The panel goes back to its own screen when you close setup, or 2 minutes after the last choice. |
+| **Looking it up** under your town | You answered **Where's home?** and the panel is finding the town and its weather. | Wait a few seconds. |
+| **Town not found** (**Not found** on a 64x64 panel) under your town | The panel couldn't find the town you typed. The page says **No place found**. | Type the town and state, like `Portland, Maine`, or a ZIP code. |
+| **BETWEEN GAMES** (**BETWEEN** on a 64x64 panel) and **Dark until your next game** (**Dark until next game** on a 64x64 panel) | You picked **Nothing, dark until a game** or **Game days only**: the panel stays dark between games. | Nothing. It stays lit until **You're all set**, then comes back on before your next game. |
+| **ALL SET** with your teams' logos, then **YOU'RE ALL SET** (**ALL SET** on a 64x64 panel) and your next game | You tapped **You're all set**. Setup is done. | Nothing. The panel goes to its own screen after about 7 seconds. |
 
 ## When the Wi-Fi is the problem
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Wi-Fi lost / open app**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Waiting for** and a network name, with **Just had a power cut? / Routers take a few min** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Wi-Fi lost / open app**. |
+| **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Lost Wi-Fi**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
 
 ## On the scoreboard
@@ -85,9 +97,33 @@ These show on the board or in the ticker.
 
 Your own [message card](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
 
-A running [effect](/using/effects/) gives the screen back for **Wi-Fi lost**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
+A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
 **Can't reach ESPN** also shows in two places that said **No upcoming game** before: in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. A panel that can't reach ESPN for days keeps saying so instead of switching to **No upcoming game** every couple of days.
+
+## On the Golf, F1, Weather and Flights pages
+
+These show in place of the page, under its name, like **GOLF**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
+
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **Loading the leaderboard** | The Golf page is reading the leaderboard for the first time. | Wait. See [Golf](/using/golf/#before-and-between-tournaments). |
+| **No tournament this week** | None of the page's tours has a tournament this week. | Nothing. |
+| **No scores right now, trying again** | The Golf page can't read the leaderboard. The last one it has is over an hour old during a round, or a tournament has started and the panel hasn't read it for an hour. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#before-and-between-tournaments). |
+| **Waiting for the clock** | After a power cut, the Golf page waits for the time from the internet. | Wait. |
+| **Loading the race weekend** | The F1 page is reading the race weekend for the first time. | Wait. See [F1](/using/f1/#what-it-cant-show). |
+| **No race data right now, trying again** | The F1 page can't read the race weekend. | Check the internet connection. |
+| **No race on the calendar** | F1 is between seasons. | Nothing. |
+| **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
+| **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
+| **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
+| **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
+| **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
+| **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [The Weather page](/using/weather/#what-the-page-shows). |
+| **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
+| **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. |
+| **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
+| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
 
 ## When you hold the button
 
@@ -95,17 +131,17 @@ The button on the controller shows the panel's address and resets it. See [Butto
 
 | The panel says | What it means |
 | --- | --- |
-| A QR code with **Scan, or type in a browser:**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
-| **On your phone, open** the address **or** the IP address | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
+| A QR code with **Scan to open settings or type the address**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
+| **In a browser, open** the address **or** the IP address | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
 
 Nothing resets until you let go, and the screen says what letting go will do.
 
 | The panel says | Let go and |
 | --- | --- |
-| **Keep holding / Wi-Fi reset / in 5s**, counting down | Nothing resets. |
-| **Release to reset Wi-Fi**, then **Hold 10s to erase all**, counting down | The Wi-Fi resets. The panel says **Wi-Fi reset / restarting**. |
-| **Release to erase all**, then **Hold 10s to cancel**, counting down | Factory reset. The panel says **Erasing all / restarting**. |
-| **Release to cancel** | Nothing resets. |
+| **Keep holding to reset Wi-Fi in 5s**, counting down | Nothing resets. |
+| **Let go to reset Wi-Fi**, then **Hold 10s more to erase all**, counting down | The Wi-Fi resets. The panel says **Wi-Fi reset / Restarting**. |
+| **Let go to erase all**, then **Hold 10s more to cancel**, counting down | Factory reset. The panel says **Erasing all / Restarting**. |
+| **Let go to cancel** | Nothing resets. |
 
 ## Icons in the corner
 

@@ -23,7 +23,7 @@ The Game Day Scoreboard ships with one 128x64 panel and starts two panels wide. 
 
 On a Game Day Scoreboard the button is on the controller. On your board it's whatever you wired to GPIO0, usually the BOOT button. It does the same things: a click turns the panel on or off, a 1.5 second hold shows the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
 
-Nothing resets until you let go of the button. Hold it and the screen counts down from 5 seconds. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Release to cancel".
+Nothing resets until you let go of the button. Hold it and the screen counts down from 5 seconds. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Let go to cancel".
 
 ## No factory check
 
@@ -41,7 +41,7 @@ Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green,
 
 ## Support is on GitHub
 
-Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel layout save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords.
+Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel size save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords.
 
 ## Rather buy one?
 

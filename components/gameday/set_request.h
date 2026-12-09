@@ -23,6 +23,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
 #include "racing_settings.h"
 #include "records.h"
@@ -50,7 +51,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                     "golfmoments", "hometeams", "offer", "scores"};
+                                     "golfmoments", "hometeams", "offer", "big", "scores"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -142,6 +143,10 @@ inline bool known_team(uint8_t league, uint32_t id) {
       return true;
   return false;
 }
+
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "the Live games mask holds a bit per League value in 16 bits");
 
 // "mlb,nhl" -> a bit per league. Unknown keys and leaderboard leagues are
 // skipped, so a list of only those, like "" or "pga", is 0: back to auto.
@@ -522,6 +527,7 @@ enum class SetKind : uint8_t {
   ODDS,      // on
   OPP,       // on
   PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
+  BIG,       // value, what a bigger screen shows (panel_shape.h kBigGame, kBigScores)
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
@@ -683,6 +689,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.mask = (uint16_t) rows;
     return parse_whole_int(v.substr(0, x), op.value) && op.value >= 1 && op.value <= 255;
+  }
+  if (k == "big") {
+    // "game" or "scores"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::BIG;
+    op.value = panel_shape::big_parse(v.c_str());
+    return op.value >= 0;
   }
   if (k == "tz") {
     op.kind = SetKind::TZ;

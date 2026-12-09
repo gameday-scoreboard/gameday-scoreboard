@@ -121,6 +121,22 @@ static void test_parse_hours() {
   CHECK(wx_hour_at(gaps, at(12, 0) / 60) == nullptr);  // the reply skipped 12
   CHECK_EQ((int) gaps.hours[2].code, 255);             // 1 PM sits where 12 should
 
+  // fuzz_feeds' find: a first hour in the year 8681, whose minutes since
+  // 1970 overflowed an int32_t. A date no panel is at reads as none, so the
+  // page has no hours, and the days and suns are kept
+  WxForecast far;
+  json = slurp("fixtures/wx_forecast_far_year.json");
+  CHECK(parse_forecast(json, far));
+  CHECK(far.valid);
+  CHECK_EQ(far.hour0, 0);
+  CHECK_EQ((int) far.n_hours, 0);
+  CHECK_EQ(far.day0, f.day0);
+  CHECK_EQ((int) far.sunrise[0], 7 * 60 + 5);
+  CHECK_EQ(wx_days_from_date("9999-12-31"), 0);
+  CHECK_EQ(wx_days_from_date("1969-12-31"), 0);
+  CHECK_EQ(wx_local_minutes("6054-01-01T00:00"), 0);
+  CHECK_EQ(wx_local_minutes("2999-12-31T23:59"), wx_days_from_civil(2999, 12, 31) * 1440 + 23 * 60 + 59);
+
   // After midnight the suns move on a day with the rest
   WxForecast rolled = f;
   CHECK(wx_roll_day(rolled, kDay + 1));
