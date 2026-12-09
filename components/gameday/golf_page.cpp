@@ -127,6 +127,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.count = (uint16_t) b.all.size();
   r.round = b.round;
   r.round_complete = b.round_done;
+  r.cut = ::espn::golf_moments_cut(b);
   r.gone = b.all_gone.size() == b.all.size() ? b.all_gone.data() : nullptr;
   r.playoff = b.playoff;
   r.winner_id = ::espn::golf_playoff_winner(b, st->playoff_done);

@@ -305,7 +305,7 @@ bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, siz
                      bool keep_field) {
   return parse_golf(in, league, fav_ids, fav_count, out, keep_field);
 }
-bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses) {
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses, GolfBoardCut &cut) {
   golf::GolfTournament t;
   host_id = 0;
   courses = 0;
@@ -313,6 +313,9 @@ bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses
     return false;
   host_id = golf::host_course_id(t);
   courses = t.n_courses;
+  cut.round = t.cut.round;
+  cut.made = t.cut.made();
+  cut.score = cut.made ? t.cut.score : 0;
   return true;
 }
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {

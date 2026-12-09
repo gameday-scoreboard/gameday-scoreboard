@@ -15,7 +15,7 @@ Check that your phone is on the same Wi-Fi network as the panel. If the panel is
 In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
 :::
 
-A panel that isn't set up yet shows **SETUP**. The app finds that one over Bluetooth, so keep Bluetooth on and the phone near the panel.
+A panel that isn't set up yet shows **Scan to set up**. The app finds that one over Bluetooth, so keep Bluetooth on and the phone near the panel.
 
 **Why:** the app finds a new panel over Bluetooth and a panel that's already set up over your Wi-Fi. A guest network, or a phone on mobile data, can keep the phone and the panel apart. Some phones won't open `.local` names, and the IP address works there.
 
@@ -25,15 +25,15 @@ A panel that isn't set up yet shows **SETUP**. The app finds that one over Bluet
 - Check the password.
 - Use your main network, not a guest network.
 
-While it joins, the panel shows **JOINING** and the name of the network it was given, so a wrong pick shows up there.
+While it joins, the panel shows **Joining** and the name of the network it was given, so a wrong pick shows up there.
 
-If the panel can't join, it says **Can't join**, the network's name and **Check name and password** for 30 seconds, and the app asks for them again.
+If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
 **Why:** the panel's Wi-Fi only works on 2.4 GHz. A guest network can let the panel join but keep your phone from reaching it afterwards.
 
 If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in to those pages. Set it up on a home network or a phone hotspot instead.
 
-## The panel says Wi-Fi lost
+## The panel says Lost Wi-Fi
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back and the score returns.
 
@@ -41,7 +41,7 @@ If you changed your router or your Wi-Fi password, open the Game Day app and giv
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
 
-Right after a power cut, the panel says **Waiting for** your network and **Just had a power cut? / Routers take a few min** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Wi-Fi lost** if it still can't after 3 minutes.
+Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 
 ## The panel says Can't reach ESPN
 
@@ -99,10 +99,10 @@ Look at **Signal** under **Diagnostics** on the device page's Device tab. It's i
 Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the button on the controller if you can't reach the page:
 
 1. Hold the button. At about 1.5 seconds the panel shows its address.
-2. At 5 seconds it says **Keep holding**, **Wi-Fi reset** and counts down.
-3. At 10 seconds it says **Release to reset Wi-Fi**. Let go now, before 20 seconds, and it says **Wi-Fi reset, restarting**.
+2. At 5 seconds it says **Keep holding to reset Wi-Fi** and counts down.
+3. At 10 seconds it says **Let go to reset Wi-Fi**. Let go now, before 20 seconds, and it says **Wi-Fi reset, Restarting**.
 
-Keep holding past 20 seconds and letting go does a factory reset instead, so let go as soon as it says **Release to reset Wi-Fi**.
+Keep holding past 20 seconds and letting go does a factory reset instead, so let go as soon as it says **Let go to reset Wi-Fi**.
 
 **Why:** a Wi-Fi reset restarts the panel into setup for 15 minutes, keeping its saved networks, so you can put it on a new network from the Game Day app or its hotspot. Your team, favorites and other settings stay as they were. See [Buttons and resets](/using/buttons-and-resets/).
 
@@ -111,10 +111,10 @@ Nothing resets while you hold the button. Letting go does what the screen says:
 | Hold for | The panel says | Let go and |
 | --- | --- | --- |
 | 1.5 seconds | Its address | Nothing resets |
-| 5 seconds | **Keep holding, Wi-Fi reset in** and a countdown | Nothing resets |
-| 10 seconds | **Release to reset Wi-Fi** | Wi-Fi resets |
-| 20 seconds | **Release to erase all** | Factory reset |
-| 30 seconds | **Release to cancel** | Nothing resets |
+| 5 seconds | **Keep holding to reset Wi-Fi in** and a countdown | Nothing resets |
+| 10 seconds | **Let go to reset Wi-Fi** | Wi-Fi resets |
+| 20 seconds | **Let go to erase all** | Factory reset |
+| 30 seconds | **Let go to cancel** | Nothing resets |
 
 After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15 minutes. Unplug it and plug it back in, or wait out the 15 minutes, and it rejoins the Wi-Fi it already knows. Holding the button on a panel that's switched off turns it on, so you can see the countdown.
 
@@ -126,7 +126,7 @@ After a reset from the device page, leave the page open. Once the app puts the p
 
 A [USB install](/get-started/install-firmware/) erases everything too.
 
-No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Release to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Release to cancel**, and let go.
+No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Let go to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Let go to cancel**, and let go.
 
 ## The screen is dark
 

@@ -67,4 +67,4 @@ A panel that hasn't talked to Home Assistant since it started, with rows typed o
 
 ## What still shows over it
 
-The Smart board is a page like the Scoreboard, so the screens that tell you something show over it and then go away again, leaving the Smart board up: Wi-Fi lost and **No internet** (see [Panel messages](/help/panel-messages/)), the heat or power mark, a [banner](/using/messages/) you send, a firmware install, and the [night schedule](/using/brightness-and-clock/#night-schedule)'s dimming and screen-off. **Showing** stays on **Smart board** through all of them.
+The Smart board is a page like the Scoreboard, so the screens that tell you something show over it and then go away again, leaving the Smart board up: **Lost Wi-Fi** and **No internet** (see [Panel messages](/help/panel-messages/)), the heat or power mark, a [banner](/using/messages/) you send, a firmware install, and the [night schedule](/using/brightness-and-clock/#night-schedule)'s dimming and screen-off. **Showing** stays on **Smart board** through all of them.

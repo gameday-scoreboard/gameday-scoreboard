@@ -378,6 +378,16 @@ static void test_rsm_replay(const Rsm &t) {
     const Golfer &outside = t.field[m.outside];
     CHECK_EQ(in.to_par[0] + in.to_par[1], -2);
     CHECK_EQ(outside.to_par[0] + outside.to_par[1], -1);
+    // The film's rows, worked out from the fixture's field order (the
+    // final's): the last three on -2, Silverman last on the number, then
+    // the first two on -1.
+    const char *rows[kCutRows] = {"9040", "2283", "8910", "9569", "9600"};
+    const int totals[kCutRows] = {-2, -2, -2, -1, -1};
+    for (int i = 0; i < kCutRows; i++) {
+      CHECK(m.rows[i] >= 0);
+      if (m.rows[i] >= 0) CHECK(t.field[m.rows[i]].id == rows[i]);
+      CHECK_EQ(m.row_total[i], totals[i]);
+    }
   }
 
   // Round 4 at the top, in this order: Greyserman joins Thorbjornsen and
@@ -630,6 +640,15 @@ static void test_withdrawn(const Rsm &t) {
     CHECK_EQ(out.list[0].inside, 0);
     CHECK_EQ(out.list[0].inside_total, -9);
     CHECK_EQ(out.list[0].outside, -1);
+    // One through and nobody else finished 36 holes: Penge goes third, on
+    // the number, and the other rows are empty.
+    CHECK_EQ(out.list[0].rows[0], -1);
+    CHECK_EQ(out.list[0].rows[1], -1);
+    CHECK_EQ(out.list[0].rows[2], 0);
+    CHECK_EQ(out.list[0].row_total[2], -9);
+    CHECK_EQ(out.list[0].rows[3], -1);
+    CHECK_EQ(out.list[0].rows[4], -1);
+    CHECK_EQ(out.list[0].row_total[4], kNoTotal);
   }
 
   read.round = 3;

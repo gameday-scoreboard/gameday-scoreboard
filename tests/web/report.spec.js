@@ -286,9 +286,62 @@ test("Report a problem leaves a box opened again alone when an earlier send land
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   await page.locator("#reportText").fill("new words");
   await held.fulfill({ json: { ok: true } });
-  // Send comes back once the earlier post is answered, and the new words stay.
+  // Send comes back once the earlier post is answered, the new words stay, and
+  // the box says how the earlier one ended.
   await expect(page.locator("#reportSend")).toBeEnabled();
   await expect(page.locator("#reportSend")).toBeVisible();
   await expect(page.locator("#reportText")).toHaveValue("new words");
+  await expect(page.locator("#reportMsg")).toHaveText("Sent. We'll reply to fan@example.com within one business day.");
+});
+
+// Closed while it says Sending...: how the send ended waits for the next open.
+const closedWhileSending = async (page, posted) => {
+  await open(page);
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+  await page.locator("#reportEmail").fill("fan@example.com");
+  await page.locator("#reportText").fill("The score froze");
+  await page.locator("#reportSend").click();
+  await expect(page.locator("#reportMsg")).toHaveText("Sending...");
+  await expect.poll(() => posted.length).toBe(1);
+  await page.locator("#reportCancel").click();
+  await expect(page.locator("#reportModal")).toBeHidden();
+};
+
+test("Report a problem closed while sending says on the next open that support refused it", async ({ page, request }) => {
+  await reset(request);
+  let held = null;
+  const posted = await helpDesk(page, (route) => { held = route; });
+  await closedWhileSending(page, posted);
+  // Opened while the post is still out: it says so, and Send waits.
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportMsg")).toHaveText("Your earlier report is still sending...");
+  await expect(page.locator("#reportSend")).toBeDisabled();
+  await page.locator("#reportCancel").click();
+  await held.fulfill({ status: 429, json: { error: "We already have 3 reports from this scoreboard today and will reply to those. Reply to our email to add more." } });
+  await expect(page.locator("#reportSend")).toBeEnabled();
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportMsg")).toHaveText("We already have 3 reports from this scoreboard today and will reply to those. Reply to our email to add more.");
+  // Not sent, so the words stay for another try.
+  await expect(page.locator("#reportText")).toHaveValue("The score froze");
+  // Said once: the open after that starts clean.
+  await page.locator("#reportCancel").click();
+  await page.locator("#reportOpen").click();
   await expect(page.locator("#reportMsg")).toHaveText("");
+  expect(posted.length).toBe(1);
+});
+
+test("Report a problem closed while sending says Sent. on the next open, and won't send it twice", async ({ page, request }) => {
+  await reset(request);
+  let held = null;
+  const posted = await helpDesk(page, (route) => { held = route; });
+  await closedWhileSending(page, posted);
+  await held.fulfill({ json: { ok: true, ticket: 88 } });
+  await expect(page.locator("#reportSend")).toBeEnabled();
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportMsg")).toHaveText("Sent. Your ticket number is 88. We'll reply to fan@example.com within one business day.");
+  // The words that went are cleared, so Send can't file the same report again.
+  await expect(page.locator("#reportText")).toHaveValue("");
+  await page.locator("#reportSend").click();
+  await expect(page.locator("#reportMsg")).toHaveText("Tell us what happened.");
+  expect(posted.length).toBe(1);
 });
