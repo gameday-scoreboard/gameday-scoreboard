@@ -57,6 +57,9 @@ static_assert(::espn::kTimezonesParsedCount == ::espn::kTimezoneCount,
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <esp_http_client.h>
+#if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+#include <esp_crt_bundle.h>
+#endif
 #ifdef USE_MDNS
 #include <mdns.h>  // the webhook looks .local names up itself
 #endif
@@ -224,6 +227,173 @@ class EspnFetch {
   gz::Work *work_{nullptr};
   uint32_t start_ms_;
 };
+
+// One connection kept open across several reads of one host: an F1 round
+// reads its order, its status and up to 22 drivers' statistics on it (a new
+// TLS handshake costs about 0.7 s, a read on an open connection about 50 ms).
+// open_() sends a read over it when given one, so its status, a refusal and
+// its Retry-After are handled exactly as for every other ESPN read. Worker
+// task only. Closed when it goes out of scope at the end of the round: ESPN
+// drops an idle connection within 30 s anyway, and an open one holds 5 to
+// 12 KB of internal heap.
+class EspnConn {
+ public:
+  EspnConn() = default;
+  ~EspnConn() {
+    if (this->client_ != nullptr)
+      esp_http_client_cleanup(this->client_);
+  }
+  EspnConn(const EspnConn &) = delete;
+  EspnConn &operator=(const EspnConn &) = delete;
+
+  // Sends a GET. Returns the reply once its headers are in, whatever its
+  // status, or nullptr when no answer came. A request on a connection the
+  // server had already closed gets one more try on a new connection.
+  std::shared_ptr<http_request::HttpContainer> get(const std::string &url,
+                                                   const std::vector<http_request::Header> &headers,
+                                                   const std::vector<std::string> &collect, uint32_t timeout_ms);
+  // Connections opened so far.
+  uint8_t connects() const { return this->connects_; }
+
+ private:
+  class Reply;
+  static esp_err_t event_(esp_http_client_event_t *evt);
+
+  esp_http_client_handle_t client_{nullptr};
+  // While a reply's headers come in: the reply, and the headers to keep.
+  Reply *reply_{nullptr};
+  const std::vector<std::string> *collect_{nullptr};
+  bool live_{false};  // a connection is open from an earlier read
+  uint8_t connects_{0};
+};
+
+// A reply on an EspnConn. end() reads what's left of a short body so the
+// connection can carry the next read, or closes it.
+class EspnConn::Reply : public http_request::HttpContainer {
+ public:
+  Reply(esp_http_client_handle_t client, bool *live) : client_(client), live_(live) {}
+  ~Reply() override { this->end(); }
+
+  int read(uint8_t *buf, size_t max_len) override {
+    if (this->client_ == nullptr || HttpContainer::is_read_complete())
+      return 0;
+    int n = esp_http_client_read(this->client_, (char *) buf, (int) max_len);
+    if (n > 0)
+      this->bytes_read_ += (size_t) n;
+    return n;
+  }
+  bool is_read_complete() const override {
+    if (HttpContainer::is_read_complete())
+      return true;
+    return this->is_chunked_ && this->client_ != nullptr && esp_http_client_is_complete_data_received(this->client_);
+  }
+  void end() override {
+    if (this->client_ == nullptr)
+      return;
+    // A parse stops at the document's end, and the inflater before gzip's
+    // trailer: the few bytes after it come off here. More than that, or a
+    // reply that would close the connection anyway, closes it now.
+    uint8_t buf[128];
+    const uint32_t start = millis();
+    size_t drained = 0;
+    while (!this->is_read_complete() && drained < 4096 && millis() - start < 500) {
+      int n = this->read(buf, sizeof(buf));
+      if (n <= 0)
+        break;
+      drained += (size_t) n;
+    }
+    if (!this->is_read_complete() || !esp_http_client_is_persistent_connection(this->client_)) {
+      esp_http_client_close(this->client_);
+      *this->live_ = false;
+    }
+    this->client_ = nullptr;
+  }
+  void add_header(std::string name, const char *value) { this->response_headers_.push_back({std::move(name), value}); }
+  void set_reply(int status, int64_t length) {
+    this->status_code = status;
+    this->content_length = length > 0 ? (size_t) length : 0;
+    this->set_chunked(esp_http_client_is_chunked_response(this->client_));
+  }
+
+ private:
+  esp_http_client_handle_t client_;
+  bool *live_;
+};
+
+esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
+  auto *self = static_cast<EspnConn *>(evt->user_data);
+  if (self == nullptr)
+    return ESP_OK;
+  if (evt->event_id == HTTP_EVENT_ON_CONNECTED && self->connects_ < 255)
+    self->connects_++;
+  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && self->collect_ != nullptr &&
+           evt->header_key != nullptr && evt->header_value != nullptr) {
+    std::string name = str_lower_case(evt->header_key);
+    for (const auto &c : *self->collect_)
+      if (c == name) {
+        self->reply_->add_header(std::move(name), evt->header_value);
+        break;
+      }
+  }
+  return ESP_OK;
+}
+
+std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &url,
+                                                           const std::vector<http_request::Header> &headers,
+                                                           const std::vector<std::string> &collect,
+                                                           uint32_t timeout_ms) {
+  if (!network::is_connected())
+    return nullptr;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    if (this->client_ == nullptr) {
+      esp_http_client_config_t cfg = {};
+      cfg.url = url.c_str();
+      cfg.method = HTTP_METHOD_GET;
+      cfg.timeout_ms = (int) timeout_ms;
+      cfg.disable_auto_redirect = true;
+#if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
+      if (strncasecmp(url.c_str(), "https:", 6) == 0)
+        cfg.crt_bundle_attach = esp_crt_bundle_attach;
+#endif
+      cfg.buffer_size = 2048;  // http_request's buffer_size_rx (gameday-common.yaml)
+      cfg.user_agent = USER_AGENT;
+      cfg.event_handler = &EspnConn::event_;
+      cfg.user_data = this;
+      this->client_ = esp_http_client_init(&cfg);
+      if (this->client_ == nullptr)
+        return nullptr;
+    } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
+      return nullptr;
+    }
+    // Headers stay set on the client from one read to the next.
+    esp_http_client_delete_header(this->client_, "Accept-Encoding");
+    for (const auto &h : headers)
+      esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
+    esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
+    auto reply = std::make_shared<Reply>(this->client_, &this->live_);
+    this->reply_ = reply.get();
+    this->collect_ = &collect;
+    const bool reused = this->live_;
+    int64_t length = -1;
+    if (esp_http_client_open(this->client_, 0) == ESP_OK)
+      length = esp_http_client_fetch_headers(this->client_);
+    this->reply_ = nullptr;
+    this->collect_ = nullptr;
+    const int status = esp_http_client_get_status_code(this->client_);
+    if (length >= 0 && status > 0) {
+      this->live_ = true;
+      reply->set_reply(status, length);
+      return reply;
+    }
+    // No answer. On a connection already open the server may have closed it
+    // meanwhile: try once more on a new one. On a new one, give up.
+    esp_http_client_close(this->client_);
+    this->live_ = false;
+    if (!reused)
+      return nullptr;
+  }
+  return nullptr;
+}
 
 // Feeds ArduinoJson straight from the HTTP socket so a scoreboard document
 // never has to sit in RAM as a whole, inflating it on the way when the reply
@@ -4351,7 +4521,8 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
   return true;
 }
 
-std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch) {
+std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
+                                                                     EspnConn *conn) {
   std::vector<http_request::Header> headers = {
       {"User-Agent", USER_AGENT},
       {"Accept", "application/json"},
@@ -4359,7 +4530,9 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   if (fetch != nullptr && fetch->work() != nullptr)
     headers.push_back({"Accept-Encoding", "gzip"});
   this->espn_requests_++;
-  auto container = this->http_->get(url, headers, {"retry-after", "content-encoding"});
+  const std::vector<std::string> collect = {"retry-after", "content-encoding"};
+  auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
+                                   : this->http_->get(url, headers, collect);
   this->espn_status_ = container == nullptr ? 0 : container->status_code;
   this->espn_answer_ms_ = millis() == 0 ? 1 : millis();
   if (container == nullptr) {
@@ -7453,15 +7626,20 @@ struct F1Source : ::espn::WxSource {
 }  // namespace
 
 // Worker task. A round reads the order and the status, then each driver's
-// statistics; a round whose order failed reads no statistics.
+// statistics, all on one connection; a round whose order failed reads no
+// statistics, and one that ESPN refused or that got no answer stops there
+// (f1_round_stops).
 void GamedayComponent::run_f1_job_() {
   Job &j = this->job_;
+  EspnConn conn;
+  bool stop = false;
   // One read: true when it answered and parsed.
-  auto one = [this, &j](const char *url, auto parse) -> bool {
+  auto one = [this, &j, &stop](const char *url, EspnConn *on, auto parse) -> bool {
     EspnFetch fetch;
-    auto container = this->open_(url, &fetch);
+    auto container = this->open_(url, &fetch, on);
     if (container == nullptr) {
       j.f1_http = this->espn_status_;
+      stop = ::espn::f1_round_stops(j.throttled, j.f1_http);
       return false;
     }
     ContainerReader reader(container, this->f1_bytes_, &this->job_moot_, &fetch);
@@ -7473,48 +7651,63 @@ void GamedayComponent::run_f1_job_() {
     return ok;
   };
   if (j.need_f1 == 1) {
-    j.f1_week_ok =
-        one(::espn::f1_weekend_url(), [&j](::espn::WxSource &s) { return ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week); });
+    j.f1_week_ok = one(::espn::f1_weekend_url(), nullptr, [&j](::espn::WxSource &s) {
+      return ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week);
+    });
     return;
   }
   if (j.f1_comp == 0)
     return;
+  const uint32_t start = millis();
   char url[160];
   ::espn::f1_url(url, sizeof(url), 0, j.f1_event, j.f1_comp);
-  j.f1_order_ok = one(url, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
-  if (this->job_moot_)
-    return;
-  ::espn::f1_url(url, sizeof(url), 1, j.f1_event, j.f1_comp);
-  j.f1_status_ok = one(url, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
-  for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !this->job_moot_; i++) {
-    ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i]);
-    if (one(url, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
-      j.f1_stat_ok |= (uint8_t) (1u << i);
+  j.f1_order_ok = one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
+  if (!stop && !this->job_moot_) {
+    ::espn::f1_url(url, sizeof(url), 1, j.f1_event, j.f1_comp);
+    j.f1_status_ok =
+        one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
   }
+  for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !stop && !this->job_moot_; i++) {
+    ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i]);
+    if (one(url, &conn, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
+      ::espn::f1_stat_mark(j.f1_stat_ok, i);
+  }
+  j.f1_ms = millis() - start;
+  j.f1_conns = conn.connects();
 }
 
 void GamedayComponent::apply_f1_job_() {
   Job &j = this->job_;
   F1Data &d = this->f1_data_;
   const uint32_t now = millis() == 0 ? 1 : millis();
-  const bool ok = j.need_f1 == 1 ? j.f1_week_ok : (j.f1_comp == 0 || (j.f1_order_ok && j.f1_status_ok));
   // The weekend read and the rounds each keep their own failures and wait
   const bool week = j.need_f1 == 1;
   F1Data::Fail &f = week ? d.week_fail : d.fail;
-  if (!ok) {
+  const uint8_t stats = ::espn::f1_stat_count(j.f1_stat_ok, j.f1_nids);
+  const uint8_t streak = f.b.streak;
+  // What read is used even when the round failed for its statistics alone
+  const bool read = week ? j.f1_week_ok : (j.f1_comp == 0 || (j.f1_order_ok && j.f1_status_ok));
+  const bool failed =
+      week ? !j.f1_week_ok
+           : j.f1_comp != 0 && ::espn::f1_round_failed(j.f1_order_ok, j.f1_status_ok, j.throttled, j.f1_nids, stats);
+  if (failed) {
     f.ms = now;
-    f.backoff_ms = f.b.fail(::espn::is_throttle_status(j.f1_http), j.retry_after_ms, random_uint32());
+    f.backoff_ms = f.b.fail(j.throttled, j.retry_after_ms, random_uint32());
     // Inside a session the next round comes sooner than the backoff's first
-    // minutes: a race moves on in that time.
+    // minutes: a race moves on in that time. Not after a refusal.
     if (!week && f.b.streak <= 3 && !f.b.throttled)
       f.backoff_ms = std::min<uint32_t>(f.backoff_ms, ::espn::kF1RoundMs * 2);
-    ESP_LOGW(TAG, "F1: %s read failed, %u in a row (HTTP %d), next in %us", week ? "weekend" : "session",
-             (unsigned) f.b.streak, j.f1_http, (unsigned) (f.backoff_ms / 1000));
+    ESP_LOGW(TAG, "F1: %s read failed, %u in a row (HTTP %d%s, %u/%u stats), next in %us",
+             week ? "weekend" : "session", (unsigned) f.b.streak, j.f1_http, j.throttled ? ", ESPN is refusing" : "",
+             (unsigned) stats, (unsigned) j.f1_nids, (unsigned) (f.backoff_ms / 1000));
+  } else {
+    f.ms = 0;
+    f.b.clear();
+  }
+  if (!read) {
     this->rebuild_state_(&this->last_fields_);
     return;
   }
-  f.ms = 0;
-  f.b.clear();
   if (week) {
     const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
     d.week = j.f1_week;
@@ -7533,18 +7726,16 @@ void GamedayComponent::apply_f1_job_() {
   const ::espn::F1State state = d.race.state;
   const bool first = this->f1_data_.round_ok_ms == 0;
   ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, this->f1_data_.round_ok_ms, follow_id);
-  uint8_t stats = 0;
   for (uint8_t i = 0; i < j.f1_nids; i++)
-    if (j.f1_stat_ok & (1u << i)) {
+    if (::espn::f1_stat_read(j.f1_stat_ok, i))
       ::espn::f1_apply_stat(d.race, j.f1_ids[i], j.f1_stat[i], now);
-      stats++;
-    }
   this->f1_data_.round_ok_ms = now;
-  ESP_LOGD(TAG, "F1: lap %u, %u cars, %u/%u stats", (unsigned) d.race.lap, (unsigned) d.race.n,
-           (unsigned) stats, (unsigned) j.f1_nids);
+  ESP_LOGD(TAG, "F1: lap %u, %u cars, %u/%u stats, %u connection%s, %u ms", (unsigned) d.race.lap,
+           (unsigned) d.race.n, (unsigned) stats, (unsigned) j.f1_nids, (unsigned) j.f1_conns,
+           j.f1_conns == 1 ? "" : "s", (unsigned) j.f1_ms);
   // The state's f1 block, when it says something new (its age is in ages).
   // The session going "post" can come with no new lap: f1.over changes.
-  if (first || lap != d.race.lap || cars != d.race.n || state != d.race.state)
+  if (first || lap != d.race.lap || cars != d.race.n || state != d.race.state || streak != f.b.streak)
     this->rebuild_state_(&this->last_fields_);
 }
 
