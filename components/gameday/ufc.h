@@ -415,6 +415,33 @@ inline int ufc_find(const UfcCard &c, uint32_t id) {
   return -1;
 }
 
+// The latest result of the night before bout `at`: the last one fought that is
+// final. -1 for none yet.
+inline int ufc_last_final(const UfcCard &c, int at) {
+  for (int i = (at < (int) c.n ? at : (int) c.n) - 1; i >= 0; i--)
+    if (c.bout[i].state == UfcState::FINAL)
+      return i;
+  return -1;
+}
+
+// Bout `at`'s number in the order fought and how many the card has, the
+// cancelled ones left out and the ones dropped off the front counted
+inline void ufc_count(const UfcCard &c, int at, unsigned *nth, unsigned *of) {
+  *nth = *of = c.dropped;
+  for (int i = 0; i < (int) c.n; i++) {
+    if (c.bout[i].state == UfcState::CANCELED)
+      continue;
+    (*of)++;
+    if (i <= at)
+      (*nth)++;
+  }
+}
+
+// The gap before a bout on fight night: the card is underway and `b` isn't
+inline bool ufc_between(const UfcCard &c, const UfcBout &b) {
+  return ufc_walking(b.state) || (b.state == UfcState::SCHEDULED && ufc_underway(c));
+}
+
 // The bout the board shows: the one on, else `held` (a bout that just ended,
 // kept kUfcHoldMs by the caller; 0 for none) while it is still listed, else
 // the one walking out, else during the card the next to fight, else the
