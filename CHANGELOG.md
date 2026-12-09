@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The NWSL joins the panel, F1's track map draws each Grand Prix's own circuit, F1 reads every car's gap every 10 seconds and its small gaps and track map are easier to read, and the device page can send a problem report to support that names the panel's log level.
+The NWSL joins the panel, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report that names the panel's log level.
 
 ### ✨ New
 
