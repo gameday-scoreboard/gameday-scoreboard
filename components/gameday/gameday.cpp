@@ -4798,6 +4798,47 @@ uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
                                      this->rot_.list_gen == this->generation_, this->rot_.scan_ms);
 }
 
+void GamedayComponent::rotate_keep_back_() {
+  RotateState &r = this->rot_;
+  r.back = this->game_.valid;
+  if (!r.back) {
+    ::espn::reset_in_place(r.back_game);
+    return;
+  }
+  std::swap(r.back_game, this->game_);
+  r.back_gen = this->generation_;
+  r.back_schedule = this->schedule_;
+  r.back_away_id = this->live_away_id_;
+  r.back_away_rank = this->live_away_rank_;
+  r.back_home_rank = this->live_home_rank_;
+  r.back_fav = this->live_fav_;
+}
+
+bool GamedayComponent::rotate_put_back_() {
+  RotateState &r = this->rot_;
+  if (!r.back || r.back_gen != this->generation_ || !this->live_mode_()) {
+    this->rotate_drop_back_();
+    return false;
+  }
+  std::swap(this->game_, r.back_game);
+  this->schedule_ = r.back_schedule;
+  this->live_away_id_ = r.back_away_id;
+  this->live_away_rank_ = r.back_away_rank;
+  this->live_home_rank_ = r.back_home_rank;
+  this->live_fav_ = r.back_fav;
+  ESP_LOGI(TAG, "Switch every: the new game's first read failed, back on %s vs %s", this->game_.team_abbr.c_str(),
+           this->game_.opp_abbr.c_str());
+  this->rotate_drop_back_();
+  return true;
+}
+
+void GamedayComponent::rotate_drop_back_() {
+  if (!this->rot_.back)
+    return;
+  this->rot_.back = false;
+  ::espn::reset_in_place(this->rot_.back_game);
+}
+
 uint32_t GamedayComponent::linger_ms_() const {
   const ::espn::Team *t = this->fallback_team_();
   League league = t != nullptr ? t->league : League::NFL;
@@ -5667,6 +5708,10 @@ void GamedayComponent::apply_job_() {
     // Both logos download while the game is read, so its board can go up whole.
     this->logos_.prefetch(::espn::team_logo_url((League) g.league, g.away_id, g.away_abbr.c_str()));
     this->logos_.prefetch(::espn::team_logo_url((League) g.league, g.home_id, g.home_abbr.c_str()));
+    if (j.scan_cached)
+      this->rotate_keep_back_();  // before schedule_ and game_ are replaced below
+    else
+      this->rotate_drop_back_();
     this->live_none_ = false;
     this->live_fallback_ = false;
     this->recap_on_ = false;
@@ -5754,6 +5799,13 @@ void GamedayComponent::apply_job_() {
              j.game.opp_abbr.c_str());
   }
   if (!j.game_ok) {
+    // A switch from the kept list whose new game couldn't be read (Wi-Fi or
+    // ESPN down, not a game ESPN says is gone): the board it left, not an
+    // empty one. Its reads then back off as any failed read's do.
+    if (j.game_gone)
+      this->rotate_drop_back_();
+    else
+      this->rotate_put_back_();
     this->count_miss_();
     bool again = this->gone_event_ == this->schedule_.event_id;
     if (::espn::reread_team_after_poll(this->cache_unconfirmed_, j.game_gone, j.throttled, again)) {
@@ -5782,6 +5834,7 @@ void GamedayComponent::apply_job_() {
   this->stories_.read(j.game, millis());
   this->prev_ = this->game_;
   this->game_ = j.game;
+  this->rotate_drop_back_();
   this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;

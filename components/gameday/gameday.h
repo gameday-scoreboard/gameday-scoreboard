@@ -2306,6 +2306,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // starts that much early (rotate_switch_ms_, best_game.h rotate_lead_ms).
     uint32_t scan_start_ms{0};
     uint32_t scan_ms{0};
+    // A switch from that list reads no league first, so it keeps the board
+    // it left until the new game's first read lands: that read failing (a
+    // dropout) puts it back, as a failed league read keeps it at 1 minute.
+    // Swapped in and out, so the game's strings move rather than copy.
+    bool back{false};
+    uint32_t back_gen{0};
+    Schedule back_schedule;
+    GameSnapshot back_game;
+    uint32_t back_away_id{0};
+    uint8_t back_away_rank{99}, back_home_rank{99};
+    int back_fav{-1};
   };
   RotateState &rot_{psram_object<RotateState>()};
   select::Select *mode_select_{nullptr};
@@ -2390,6 +2401,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ScanRest scan_rest_;
   // Switch every in ms for Live games' plain timer, less the lead above.
   uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
+  void rotate_keep_back_();  // a switch from the kept list: the board it leaves, in rot_.back_*
+  bool rotate_put_back_();   // its new game's first read failed: that board again
+  void rotate_drop_back_();
   void keep_scan_rest_();         // main loop, after a job's answer was applied
   bool start_scan_rest_(Job &j);  // start_job_: the shown game's read, then the rest
   void load_night_();

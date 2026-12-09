@@ -90,7 +90,7 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | --- | --- |
 | **Take over** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. |
 | **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. |
-| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every set number of minutes. |
+| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every **Switch every**, from 5 seconds to 30 minutes. |
 
 ### Live games
 
