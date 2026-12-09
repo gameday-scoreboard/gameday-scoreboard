@@ -3098,6 +3098,61 @@ test("a 128x128 panel shows its size and either button puts it back in one row",
   await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
 });
 
+// Four modules in one row (a DIY build): wider than either button.
+test("a 4x1 panel shows 256x64 with neither button on, and a button puts it back to 128x64", async ({ page, request }) => {
+  await reset(request, { panels: 4, rows: 1 });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#matrixSum")).toHaveText("256x64");
+  await unfold(page, "#matrixCard");
+  await expect(page.locator("#panels .panelpick")).toHaveText(["128x64", "64x64"]);
+  await expect(page.locator("#panels .panelpick.on")).toHaveCount(0);
+  for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
+  await page.getByRole("button", { name: "128x64", exact: true }).click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+});
+
+test("Log detail under Diagnostics shows the panel's log level and posts a new one to Log Level", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#diagCard");
+  const level = page.getByRole("combobox", { name: "Log detail" });
+  await expect(level).toHaveValue("INFO");
+  await expect(level.locator("option")).toHaveText(["NONE", "ERROR", "WARN", "INFO", "DEBUG"]);
+
+  await level.selectOption("DEBUG");
+  await expect.poll(() => entityPosts(request)).toEqual([{ path: "/select/Log%20Level/set", q: { option: "DEBUG" } }]);
+  // The panel sends the new level back, and the page keeps it.
+  await expect(level).toHaveValue("DEBUG");
+
+  // Home Assistant turning it down shows here too.
+  await request.post("/select/Log%20Level/set?option=WARN");
+  await expect(level).toHaveValue("WARN");
+});
+
+test("moving Ticker speed posts the new speed to Scroll Speed", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  const speed = page.getByRole("slider", { name: "Ticker speed" });
+  await expect(speed).toHaveValue("10");
+  await expect(speed).toHaveAttribute("min", "1");
+  await expect(speed).toHaveAttribute("max", "20");
+
+  await speed.fill("15");
+  await speed.dispatchEvent("change");
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/number/Scroll%20Speed/set", q: { value: "15" } });
+  await expect(speed).toHaveValue("15");
+  // The settings backup's speed is that entity, so it follows.
+  expect((await (await request.get("/gameday/settings")).json()).speed).toBe(15);
+
+  // A speed set elsewhere moves the slider.
+  await request.post("/number/Scroll%20Speed/set?value=4");
+  await expect(speed).toHaveValue("4");
+});
+
 test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({ page, request }) => {
   await reset(request, { panels: 1 });
   await page.goto("/");
