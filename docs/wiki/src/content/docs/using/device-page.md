@@ -126,7 +126,7 @@ The chooser is for favorites only.
 
 ### Ticker
 
-What scrolls along the bottom of the panel during a game. All of them start on. See [The ticker](/using/ticker/).
+What scrolls along the bottom of the panel during a game. All of them start on except **Other games' scores**. See [The ticker](/using/ticker/).
 
 | Setting | What it does |
 | --- | --- |
@@ -136,6 +136,7 @@ What scrolls along the bottom of the panel during a game. All of them start on. 
 | **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. |
 | **Odds, TV and win chance** | The line, over/under and TV channel before the start, when ESPN has them, in football who is favored to win during the game, and in volleyball the TV channel during the match. |
 | **Pre-game season leaders** | Before the game, each team's season leader: the passing leader with yards and touchdowns in football, home runs in baseball, points per game in basketball and points in hockey. |
+| **Other games' scores** | Off to start. After the game's own line, the scores of other games today in the leagues the panel follows, three at a time, in each team's colors. See [Other games' scores](/using/ticker/#other-games-scores). |
 
 Only the switches for sports your panel follows are shown. Hockey and basketball have no game situation line, so they have no switch of their own.
 
@@ -266,7 +267,7 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 - **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
 - **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash and the log lines. **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
 
-After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way.
+After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way: open it again to see how the send ended. Until support answers, it says **Your earlier report is still sending...**. Once a report is in, the words you sent are cleared, so pressing **Send** again can't send the same report twice.
 
 Your browser reads the report from the panel and sends it to support.gameday-scoreboard.com itself; the panel never sends it anywhere. [Privacy: Problem reports](https://install.gameday-scoreboard.com/privacy/#problem-reports) says what a report holds, what it never holds, and how long it's kept. A panel on firmware too old for reports says so in the box; update it, or email support.
 

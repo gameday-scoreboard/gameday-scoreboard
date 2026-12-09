@@ -10,10 +10,11 @@
 // and the hole they're on. A golfer whose tour sends no holes (the LPGA,
 // some DP World events) gets the rounds only, with no cells.
 //
-// Hole pars come from the course. A round whose strokes don't add up to the
-// to-par ESPN sends with those pars was played on another course (the RSM
-// Classic and other two-course events), so its cells stay plain and today
-// is ESPN's number.
+// Hole pars come from the page (golf_page.h golf_card_pars(): ESPN's to-par
+// for each hole the golfer played, so a round on the second course of a
+// two-course week gets that course's pars). A round whose strokes don't add
+// up to the round's to-par ESPN sends with those pars, or that has a played
+// hole with no par, keeps plain cells, and today is ESPN's number.
 //
 // Pure functions over fixed arrays: no ESPHome, no heap. Host-tested in
 // tests/test_golf_scorecard.cpp. Pixel positions and timings match the

@@ -93,7 +93,7 @@ On iPhone and Android, a college hockey game that ends tied after overtime shows
 :::
 
 :::note[Coming in the next app update]
-On iPhone, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
+On iPhone and Android, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
 :::
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
@@ -128,7 +128,7 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 ### Settings
 
 - **Display**: ticker speed, **Showing** (the scoreboard or the clock), the ticker and celebrations. It also has **Between games**, with the countdown to the next game and your own countdown, and on iPhone the night schedule. See [Brightness and the clock](/using/brightness-and-clock/), [The ticker](/using/ticker/) and [Countdowns](/using/countdowns/).
-- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Advanced** has the panel layout, the remote and the panel's memory. On Android the panel layout is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
+- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Advanced** has the panel size, the remote and the panel's memory. On Android the panel size is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
 - **Panels**: every panel saved in the app, and new ones nearby.
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
@@ -156,7 +156,7 @@ In both apps, Settings has three pages for the panel, like the device page's tab
 
 - **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. On Android, the **Celebrations** card also has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.
-- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel layout) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
+- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel size) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 :::note[Coming in the next app update]
 On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel size** become sections of **Device** itself, and **Free PSRAM** stays under **Diagnostics**. In both apps, **Remote** and the panel size come after Wi-Fi networks and before **Diagnostics**, as on the device page.
@@ -179,6 +179,10 @@ The iPhone app gets the **Celebrations** choice too, so it's in both apps: **Ful
 :::
 
 Each setting has one short line saying what it does. The longer rules are on these pages.
+
+:::note[Coming in the next app update]
+On iPhone, **Ticker** under **Display** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
+:::
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Celebrations** under **Display** has a **Big plays** switch under **Opponent scores too**. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off, and the switch shows once the panel runs firmware with it.
@@ -210,6 +214,10 @@ On iPhone, once the panel runs firmware with the list of cards, **Between games*
 
 :::note[Coming in the next app update]
 On iPhone, the **Golf leaderboard** card in that list has a **Tours** row under it with **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type part of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The tours and the tabs show once the panel runs firmware with the golf leaderboard.
+:::
+
+:::note[Coming in the next app update]
+On Android, the **Golf leaderboard** card in the **Between games** list under **Display** has a chip for each tour under its row while it's on, **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type at least three letters of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The chips and the tabs show once the panel runs firmware with the golf leaderboard.
 :::
 
 On iPhone and Android, **Display** has a **Weather** section after **Between games**, like the device page's: type your town or a US ZIP code in **Town or ZIP code** and tap **Look up**. The line under the box says what the panel found, like **Found: Coppell, Texas**, and the last line says when the forecast was last read (see [Set your town](/using/weather/#set-your-town)). The section has its own **Weather card** switch until the panel runs firmware with the list of cards; then the switch is the list's **Weather** row. To forget the town, clear the box and tap **Look up**. The section shows once the panel runs firmware with the weather card.
@@ -293,7 +301,7 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 :::note[Coming in the next app update]
-On iPhone, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
 :::
 
 ## Your panels
@@ -309,7 +317,7 @@ On iPhone and Android:
 :::
 
 :::note[Coming in the next app update]
-On Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
+On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.

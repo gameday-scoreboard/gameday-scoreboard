@@ -47,7 +47,7 @@ Lost the page? Hold the button on the controller for about 1.5 seconds and the p
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
-Each sport has its own board. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/) and [Soccer](/using/soccer/).
+Each sport has its own board. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
 ## The On now tab
 
@@ -69,7 +69,7 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Make it yours in the app** once, and after that it leaves the board alone. Pick a team whenever you like.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Next: Pick a team in the Game Day app** once, and after that it leaves the board alone. Pick a team whenever you like.
 
 Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 

@@ -20,31 +20,36 @@
 # is no room for both, so the code takes turns with the lines. See
 # boot_qr_box below for the sizing and boot_qr_cycle for the timing.
 #
-#   joined      ON WI-FI over the network's name and confetti, full width,
-#               no QR, for 4 s (boot_joined_show)
-#   invited     64:  Scan to / make it / yours (5 s), the panel's QR (8 s)
+#   joined      Connected over the network's name and confetti, full
+#               width, no QR, for 4 s (boot_joined_show)
+#   invited     64:  Scan to / pick a team (5 s), the panel's QR (8 s)
 #               128: the panel's QR + the same lines
-#               Set up from the app: Make it yours / in the app, full
-#               width, no QR and no address, since the app is open on the
-#               phone that did it
-#   address     Open / gameday- / 2f6a70.local, no QR, for 8 s, only with
-#               "Show address at boot" on (off unless the owner turns it on)
-#   button      64:  Scan, or / type in a / browser: (5 s), the panel's QR
-#                    (8 s), gameday- / 2f6a70.local / <IP> (5 s)
+#               Set up from the app: Next: / Pick a team / in the Game Day
+#               app (in the app on 64), full width, no QR and no address,
+#               since the app is open on the phone that did it
+#   address     Browser: / gameday- / 2f6a70.local on 64, Open in a
+#               browser / gameday-2f6a70.local on 128, no QR, for 8 s, only
+#               with "Show address at boot" on (off unless the owner turns
+#               it on)
+#   button      64:  Scan to open / settings / or type the / address (5 s),
+#                    the panel's QR (8 s), gameday- / 2f6a70.local / <IP>
+#                    (5 s)
 #               128: the panel's QR + the words (5 s), then the address
 #                    (13 s) on the right
-#   wifi lost   64:  Wi-Fi / lost / open app (5 s), QR (8 s)
-#               128: QR + Wi-Fi / lost / open app
-#   setup       64:  SETUP / Game Day / app (5 s), QR (8 s), then once the
-#                    hotspot is actually up Join WiFi / Game Day /
-#                    2f6a70 (5 s), the hotspot's own name
-#               128: QR + SETUP / Game Day / app (13 s), then the hotspot
+#   wifi lost   64:  Lost Wi-Fi / <network name> / Trying again / Scan to
+#                    fix (5 s), QR (8 s)
+#               128: QR + the same lines
+#   setup       64:  Scan to / set up / or open the / Game Day app (5 s), QR
+#                    (8 s), then once the hotspot is actually up Join Wi-Fi /
+#                    Game Day / 2f6a70 / to set up (5 s), the hotspot's own
+#                    name
+#               128: QR + Scan to / set up / ... (13 s), then the hotspot
 #                    lines (5 s) once it is up
 #   connecting  Connecting to / <network name>, full width, no QR
-#   waiting     64:  Waiting for / <network name> (5 s), Just had a /
-#                    power cut? / Routers take / a few min (5 s)
-#               128: Waiting for / <network name> / Just had a power cut? /
-#                    Routers take a few min, full width, no QR
+#   waiting     64:  Waiting for / <network name> (5 s), Power cut? /
+#                    Routers take / a few / minutes (5 s)
+#               128: Waiting for / <network name> / Power cut? Routers take /
+#                    a few minutes to start, full width, no QR
 #   sign-in     64:  Wi-Fi needs / sign-in / use home or / a hotspot (5 s),
 #                    QR (8 s)
 #               128: QR + the same lines
@@ -105,7 +110,7 @@
 #
 # improv_ble (Bluetooth setup, how the Game Day app provisions a panel)
 # also draws the setup or lost lines when it starts advertising, so they are
-# up before the next poll, and JOINING / <network> once the app hands over
+# up before the next poll, and Joining / <network> once the app hands over
 # credentials, which both off-Wi-Fi states keep up until the panel connects.
 # See the improv_ble block below.
 
@@ -179,6 +184,18 @@ globals:
   - id: boot_joined_ssid
     type: std::string
     initial_value: ''
+  # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
+  # it, so the label's own text compares equal. boot_lost_pick works it out
+  # once an outage: the saved list comes back as a copy, too much for every
+  # 500 ms poll. boot_lost_count is how many networks were saved when it
+  # did, -1 before the first pick and after each join; a Forget or an add
+  # changes the count and picks again. Main loop only.
+  - id: boot_lost_name
+    type: std::string
+    initial_value: ''
+  - id: boot_lost_count
+    type: int
+    initial_value: '-1'
   # The network the app last handed over by Bluetooth (improv_ble
   # on_provisioning), empty if none, cleared by the join that uses it. A
   # join to it was set up from the app.
@@ -231,7 +248,7 @@ script:
       side: bool
     then:
       - lambda: |-
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool col = side && W >= 128;
           const bool wide = W >= 128 && !col;
           const int x0 = col ? 64 : 0;
@@ -398,7 +415,7 @@ script:
             id(boot_check).start_poller();
           // The app is mid-handover, or the panel is switching to a network
           // picked on the device page or in the app: no QR and no turns,
-          // just JOINING.
+          // just Joining.
           const bool provisioning =
               id(gd_networks).switching() ||
               (improv_ble::global_improv_component != nullptr &&
@@ -436,7 +453,7 @@ script:
           const bool waiting = id(boot_had_creds) && never && id(boot_power_cut_grace) &&
                                millis() > GRACE_MS && millis() <= ROUTER_MS;
           const bool lost = id(boot_had_creds) && !waiting && (!never || millis() > GRACE_MS);
-          const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+          const bool wide = gameday::card_w() >= 128;
           // The network it is trying to join. wifi_ssid_to() stays blank until
           // the panel is on one, so name the saved network that worked last,
           // which is the one it tries first.
@@ -542,13 +559,13 @@ script:
               const int frame = id(boot_qr_frame);
               id(boot_view).execute(wide && qr, qr && (wide || frame == 1));
               if (!qr && wide)
-                id(boot_set_lines).execute("On your phone, open", host, "or " + ip, "", false);
+                id(boot_set_lines).execute("In a browser, open", host, "or " + ip, "", false);
               else if (!qr)
                 id(boot_set_lines).execute(h2.empty() ? "Open" : h1, h2.empty() ? h1 : h2, ip, "", false);
               else if (frame == 1 && !wide)
                 id(boot_set_lines).execute("", "", "", "", false);
               else if (frame == 0)
-                id(boot_set_lines).execute("Scan, or", "type in a", "browser:", "", false);
+                id(boot_set_lines).execute("Scan to open", "settings", "or type the", "address", false);
               else
                 id(boot_set_lines).execute(h1, h2.empty() ? ip : h2, h2.empty() ? "" : ip, "", false);
             } else if (id(gameday_ctl).captive()) {
@@ -584,10 +601,8 @@ script:
                   // did it: no QR and no address.
                   id(boot_qr_cycle).execute(0, false);
                   id(boot_view).execute(false, false);
-                  if (wide)
-                    id(boot_set_lines).execute("", "Make it yours", "in the app", "", false);
-                  else
-                    id(boot_set_lines).execute("Make it", "yours in", "the app", "", false);
+                  id(boot_set_lines).execute("Next:", "Pick a team", wide ? "in the Game Day app" : "in the app", "",
+                                             false);
                 } else {
                   // The panel's own page: on 64 the words (5 s), then the
                   // QR (8 s); on 128 the QR stays beside them.
@@ -597,12 +612,12 @@ script:
                   if (show_qr && !wide)
                     id(boot_set_lines).execute("", "", "", "", false);
                   else
-                    id(boot_set_lines).execute("Scan to", "make it", "yours", "", false);
+                    id(boot_set_lines).execute("Scan to", "pick a team", "", "", false);
                 }
               } else if (id(boot_join_addr)) {
                 id(boot_qr_cycle).execute(0, false);
                 id(boot_view).execute(false, false);
-                id(boot_set_lines).execute("Open", wide ? host : h1, wide ? "" : h2, "", false);
+                id(boot_set_lines).execute(wide ? "Open in a browser" : "Browser:", wide ? host : h1, wide ? "" : h2, "", false);
               } else {
                 id(boot_hold_view).execute();
               }
@@ -641,8 +656,9 @@ script:
                                    millis() - id(gd_networks).switch_failed_ms() < 30000;
             const std::string tried = by_switch ? id(gd_networks).switch_failed()
                                                 : improv_ble::global_improv_component->failed_ssid();
-            id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried, "Check name",
-                                       "and password", false);
+            id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried,
+                                       wide ? "Check the name and" : "Check name",
+                                       wide ? "password in the app" : "and password", false);
           } else if (waiting) {
             // Maybe a power cut, router still starting. Ahead of the setup
             // branch for the same reason as lost below: the hotspot comes up
@@ -652,14 +668,14 @@ script:
             id(boot_view).execute(false, false);
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
             } else if (wide)
-              id(boot_set_lines).execute("Waiting for", network(), "Just had a power cut?",
-                                         "Routers take a few min", true);
+              id(boot_set_lines).execute("Waiting for", network(), "Power cut? Routers take",
+                                         "a few minutes to start", true);
             else if ((millis() - GRACE_MS) % 10000 < 5000)
               id(boot_set_lines).execute("Waiting for", network(), "", "", true);
             else
-              id(boot_set_lines).execute("Just had a", "power cut?", "Routers take", "a few min", true);
+              id(boot_set_lines).execute("Power cut?", "Routers take", "a few", "minutes", true);
           } else if (lost) {
             // Tested before the setup branch below on purpose. The fallback AP
             // starts 90 seconds into any outage, so that branch would otherwise
@@ -675,9 +691,16 @@ script:
                                   !provisioning && (wide || id(boot_qr_frame) == 1));
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
-            } else
-              id(boot_set_lines).execute("Wi-Fi", "lost", "open app", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+            } else {
+              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
+              // Only when the lines change: boot_set_lines takes copies of
+              // its strings, and an outage can last hours.
+              if (strcmp(lv_label_get_text(id(boot_la)), "Lost Wi-Fi") != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lb)), id(boot_lost_name).c_str()) != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lc)), "Trying again") != 0)
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
+            }
           } else if (!w->has_sta() || w->is_ap_active()) {
             // Setup: no saved network, or a blank one after "Reset Wi-Fi".
             // Lead with the app, then the hotspot for anyone without an
@@ -698,15 +721,15 @@ script:
                                   !provisioning && (wide || frame == 1));
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
             } else if (frame == 3) {
-              id(boot_set_lines).execute("Unplug it to", "rejoin", "saved Wi-Fi", "", true);
+              id(boot_set_lines).execute("Unplug it to", "use saved", "Wi-Fi again", "", true);
             } else if (frame == 2) {
               // The hotspot is "Game Day <suffix>", named in on_boot.
               const std::string &name = App.get_name();
-              id(boot_set_lines).execute("Join WiFi", "Game Day", name.substr(name.rfind('-') + 1), "", true);
+              id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), "to set up", true);
             } else
-              id(boot_set_lines).execute("SETUP", "Game Day", "app", "", true);
+              id(boot_set_lines).execute("Scan to", "set up", "or open the", "Game Day app", true);
           } else {
             id(boot_qr_cycle).execute(0, false);
             id(boot_view).execute(false, false);
@@ -729,9 +752,10 @@ script:
       - lambda: |-
           id(boot_qr_cycle).execute(0, false);
           id(boot_view).execute(false, false);
-          // "Looking for" and what: the team, "live NFL games", "your teams"
+          // "Loading scores" and what: the team, "live NFL games", "your teams"
           // (components/gameday/showing.h). A long name scrolls.
-          id(boot_set_lines).execute("", "Looking for", id(gameday_ctl).looking_for(), "", true);
+          const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+          id(boot_set_lines).execute("", wide ? "Loading scores" : "Loading", id(gameday_ctl).looking_for(), "", true);
 
   - id: boot_hide
     then:
@@ -847,10 +871,10 @@ script:
   # (on_release below), so the owner reads the screen before anything is
   # gone and can still back out.
   #   1.5 s  stage 1: the address, as before
-  #   5 s    stage 2: Keep holding / Wi-Fi reset / in 5s, the bar filling
-  #   10 s   stage 3: Release to / reset Wi-Fi / Hold 10s to / erase all
-  #   20 s   stage 4: Release to / erase all / Hold 10s to / cancel
-  #   30 s   stage 5: Release to / cancel
+  #   5 s    stage 2: Keep holding to / reset Wi-Fi / in 5s, the bar filling
+  #   10 s   stage 3: Let go to / reset Wi-Fi / Hold 10s more / to erase all
+  #   20 s   stage 4: Let go to / erase all / Hold 10s more / to cancel
+  #   30 s   stage 5: Let go to / cancel
   # Letting go in stage 2 or 5 goes back to the address and resets nothing.
   # Stage 6 is a reset on its way, until the restart.
   - id: boot_hold_tick
@@ -897,8 +921,8 @@ script:
             lv_obj_move_foreground(id(boot_overlay));
           }
           if (stage != id(boot_hold_stage)) {
-            static const char *const LOG[] = {"keep holding for a Wi-Fi reset", "release to reset Wi-Fi",
-                                              "release to factory reset", "release to cancel"};
+            static const char *const LOG[] = {"keep holding for a Wi-Fi reset", "let go to reset Wi-Fi",
+                                              "let go to factory reset", "let go to cancel"};
             ESP_LOGI("boot", "Button held %us: %s", (unsigned) (held / 1000), LOG[stage - 2]);
             id(boot_hold_stage) = stage;
           }
@@ -906,18 +930,23 @@ script:
           const int key = stage * 100 + (int) left;
           if (key != shown) {
             shown = key;
+            const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
             char n[16];
+            if (stage == 3 || stage == 4) {
+              // "Hold 10s more" is 13 characters, one more than a 64 px line
+              // holds, so on 64 its first second drops "more".
+              snprintf(n, sizeof(n), "Hold %us more", left);
+              if (!wide && strlen(n) > 12) snprintf(n, sizeof(n), "Hold %us", left);
+            }
             if (stage == 2) {
               snprintf(n, sizeof(n), "in %us", left);
-              id(boot_set_lines).execute("Keep holding", "Wi-Fi reset", n, "", true);
+              id(boot_set_lines).execute(wide ? "Keep holding to" : "Keep holding", "reset Wi-Fi", n, "", true);
             } else if (stage == 3) {
-              snprintf(n, sizeof(n), "Hold %us to", left);
-              id(boot_set_lines).execute("Release to", "reset Wi-Fi", n, "erase all", false);
+              id(boot_set_lines).execute("Let go to", "reset Wi-Fi", n, "to erase all", false);
             } else if (stage == 4) {
-              snprintf(n, sizeof(n), "Hold %us to", left);
-              id(boot_set_lines).execute("Release to", "erase all", n, "cancel", false);
+              id(boot_set_lines).execute("Let go to", "erase all", n, "to cancel", false);
             } else {
-              id(boot_set_lines).execute("Release to", "cancel", "", "", false);
+              id(boot_set_lines).execute("Let go to", "cancel", "", "", false);
             }
           }
           if (stage == 2) {
@@ -930,6 +959,18 @@ script:
   # happened instead of leaving a stale score on the board. Bluetooth is
   # switched back on by the wifi: on_disconnect handler so the app can find
   # the panel again, exactly as it does on a fresh unit.
+  # Sets boot_lost_name: the first saved network, which is the one the panel
+  # was last on (each connect puts its network at the front) or, after a
+  # Forget, the one it tries next. A network the owner just forgot is never
+  # named, since the panel won't try it again.
+  - id: boot_lost_pick
+    then:
+      - lambda: |-
+          const auto nets = id(gd_networks).list();
+          const std::string name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
+          id(boot_lost_name) = gameday::panel_text(name);
+          id(boot_lost_count) = (int) nets.size();
+
   - id: boot_wifi_lost
     then:
       # The lines below can't show over an effect (pages/effects.yaml)
@@ -963,19 +1004,20 @@ script:
             - lambda: |-
                 // Same lines and layout as boot_refresh's lost branch, on
                 // its first frame: text on 64, QR beside the text on 128.
-                const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+                const bool wide = gameday::card_w() >= 128;
                 id(boot_qr_cycle).execute(0, false);
                 if (id(gd_networks).switching()) {
                   // Left on purpose for another network (wifi: on_disconnect).
                   const std::string joining = id(gd_networks).switching_ssid();
                   id(boot_view).execute(false, false);
-                  id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+                  id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
                   return;
                 }
                 id(boot_view).execute(wide, wide);
-                id(boot_set_lines).execute("Wi-Fi", "lost", "open app", "", true);
+                id(boot_lost_pick).execute();
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
 
-  # The joined moment: the panel is on Wi-Fi it was just given. ON WI-FI
+  # The joined moment: the panel is on Wi-Fi it was just given. Connected
   # over the network's name, white, with the win celebration's confetti in
   # Game Day gold behind it (components/gameday/celebrate_fx.h), full width
   # with no QR, for BOOT_JOINED_MS (components/gameday/startup.h). Then
@@ -987,7 +1029,7 @@ script:
       ssid: string
     then:
       - lambda: |-
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           // The words where a win's go (celebrate.h): Spleen 16 on 128,
           // 12 on 64, with the name a line under them in Spleen 8.
           const ::espn::CelebTextPlace place = ::espn::celeb_text_place(::espn::CelebKind::WIN, W, 64);
@@ -1004,7 +1046,7 @@ script:
           plan.kind = ::espn::CelebKind::WIN;
           plan.color = 0xFFD000;
           plan.alt = ::espn::celeb_alt_for(plan.color);
-          plan.text = "ON WI-FI";
+          plan.text = "Connected";
           plan.duration_ms = ::espn::BOOT_JOINED_MS;
           id(boot_joined_on) = true;
           lv_obj_set_hidden(id(boot_joined), false);
@@ -1096,7 +1138,7 @@ improv_ble:
         hidden: false
     # Draw the current state now rather than on the next poll. Improv also
     # starts 90 s into an outage, and this way that panel keeps saying
-    # Wi-Fi lost instead of flashing SETUP. It fires again on the way back to
+    # Wi-Fi lost instead of flashing the setup screen. It fires again on the way back to
     # AUTHORIZED after a failed handover, which draws Can't join at once.
     - script.execute:
         id: boot_refresh
@@ -1109,7 +1151,7 @@ improv_ble:
         const std::string joining = wifi::global_wifi_component->get_sta().get_ssid().str();
         // A join to it was set up from the app (boot_refresh).
         id(boot_app_ssid) = joining;
-        id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+        id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
   on_provisioned:
     # Credentials worked; nudge boot_check's 500ms poll now instead of
     # waiting up to half a second for it to notice and repaint the
@@ -1138,11 +1180,11 @@ binary_sensor:
             id(boot_hold_stage) = 6;
             if (stage == 3) {
               ESP_LOGI("boot", "Button released: resetting Wi-Fi");
-              id(boot_set_lines).execute("Wi-Fi reset", "restarting", "", "", false);
+              id(boot_set_lines).execute("Wi-Fi reset", "Restarting", "", "", false);
               id(reset_wifi).press();
             } else {
               ESP_LOGI("boot", "Button released: factory reset");
-              id(boot_set_lines).execute("Erasing all", "restarting", "", "", false);
+              id(boot_set_lines).execute("Erasing all", "Restarting", "", "", false);
               id(factory_reset_btn).press();
             }
             return;
@@ -1207,7 +1249,7 @@ lvgl:
                 width: 124
                 text_align: CENTER
                 long_mode: SCROLL_CIRCULAR
-                text: "Starting"
+                text: ""
                 styles: [boot_st_small]
             - label:
                 id: boot_lb
@@ -1216,7 +1258,7 @@ lvgl:
                 width: 124
                 text_align: CENTER
                 long_mode: SCROLL_CIRCULAR
-                text: ""
+                text: "Starting up"
                 styles: [boot_st_big]
             - label:
                 id: boot_lc
@@ -1323,7 +1365,7 @@ lvgl:
                       y: 15
                       width: 128
                       text_align: CENTER
-                      text: "ON WI-FI"
+                      text: "Connected"
                       text_color: 0xFFFFFF
                       text_font: spleen_16
                   - label:

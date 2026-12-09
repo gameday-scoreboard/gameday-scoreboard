@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/)'s Display tab,
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
 
 Setting a town turns the **Weather** switch in the **Between games** list on. Turn the switch off to keep the town and hide the card; clear the box and press **Look up** to forget the town.
 
@@ -46,6 +46,8 @@ A line along the bottom is always there, so nothing else moves:
 - Otherwise, when rain, snow or storms have a 50% chance or more in the next 12 hours, when they start, like **Storms after 4 PM**, or **Rain now**.
 - Otherwise, from 9 PM to midnight, tomorrow's high and low, like **Tomorrow 81 / 63**.
 - Otherwise, the next sunrise or sunset, like **Sunset 5:22 PM**.
+
+When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying.
 
 At night a clear sky shows a moon, and the page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 

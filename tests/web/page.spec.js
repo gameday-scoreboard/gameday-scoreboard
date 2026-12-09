@@ -2207,25 +2207,34 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(row).toHaveCount(0);
   await expect(page.locator("#wxBox")).toBeHidden();
   await expect.poll(async () => (await deviceState(request)).wxon).toBe(false);
+});
 
-  // A read that failed, waiting to try again, and one held for a live game.
-  await reset(request, { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 240 } });
-  await page.goto("/");
-  await tab(page, "display");
-  await row.locator(".xbtn").click();
-  await expect(page.locator("#wxRead")).toHaveText("Couldn't reach Open-Meteo, tries again in 4 minutes.");
-  await reset(request, { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: -1, held: true } });
-  await page.goto("/");
-  await expect(page.locator("#wxRead")).toHaveText("Not read yet: waiting for the game to end.");
+// One page load per test from here: on a busy machine a load can take
+// several seconds, and a test that loads the page again and again runs out
+// of its 30 s.
+for (const [what, wx, words] of [
+  ["a read that failed waits to try again", { read: 0, wait_s: 240 }, "Couldn't reach Open-Meteo, tries again in 4 minutes."],
+  ["a read held for a live game waits for it to end", { read: -1, held: true }, "Not read yet: waiting for the game to end."],
+]) {
+  test("between games: weather says " + what, async ({ page, request }) => {
+    await reset(request, { town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200 }, wx) });
+    await page.goto("/");
+    await tab(page, "display");
+    await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+    await expect(page.locator("#wxRead")).toHaveText(words);
+  });
+}
 
-  // Firmware from before the weather card leaves the block out.
+test("between games: firmware from before the weather card leaves the block out", async ({ page, request }) => {
   await reset(request, { town: null, wxon: null });
   await page.goto("/");
   await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#cdCard")).toBeVisible();
   await expect(page.locator("#wxBox")).toBeHidden();
-  // and firmware from before the degrees setting leaves its row out.
+});
+
+test("between games: firmware from before the degrees setting leaves its row out", async ({ page, request }) => {
   await reset(request, { town: "75019", wxon: true, wxunit: null });
   await page.goto("/");
   await tab(page, "display");
@@ -3096,6 +3105,61 @@ test("a 128x128 panel shows its size and either button puts it back in one row",
   await page.getByRole("button", { name: "128x64", exact: true }).click();
   await expectSet(request, { panels: "2" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+});
+
+// Four modules in one row (a DIY build): wider than either button.
+test("a 4x1 panel shows 256x64 with neither button on, and a button puts it back to 128x64", async ({ page, request }) => {
+  await reset(request, { panels: 4, rows: 1 });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#matrixSum")).toHaveText("256x64");
+  await unfold(page, "#matrixCard");
+  await expect(page.locator("#panels .panelpick")).toHaveText(["128x64", "64x64"]);
+  await expect(page.locator("#panels .panelpick.on")).toHaveCount(0);
+  for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
+  await page.getByRole("button", { name: "128x64", exact: true }).click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+});
+
+test("Log detail under Diagnostics shows the panel's log level and posts a new one to Log Level", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#diagCard");
+  const level = page.getByRole("combobox", { name: "Log detail" });
+  await expect(level).toHaveValue("INFO");
+  await expect(level.locator("option")).toHaveText(["NONE", "ERROR", "WARN", "INFO", "DEBUG"]);
+
+  await level.selectOption("DEBUG");
+  await expect.poll(() => entityPosts(request)).toEqual([{ path: "/select/Log%20Level/set", q: { option: "DEBUG" } }]);
+  // The panel sends the new level back, and the page keeps it.
+  await expect(level).toHaveValue("DEBUG");
+
+  // Home Assistant turning it down shows here too.
+  await request.post("/select/Log%20Level/set?option=WARN");
+  await expect(level).toHaveValue("WARN");
+});
+
+test("moving Ticker speed posts the new speed to Scroll Speed", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  const speed = page.getByRole("slider", { name: "Ticker speed" });
+  await expect(speed).toHaveValue("10");
+  await expect(speed).toHaveAttribute("min", "1");
+  await expect(speed).toHaveAttribute("max", "20");
+
+  await speed.fill("15");
+  await speed.dispatchEvent("change");
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/number/Scroll%20Speed/set", q: { value: "15" } });
+  await expect(speed).toHaveValue("15");
+  // The settings backup's speed is that entity, so it follows.
+  expect((await (await request.get("/gameday/settings")).json()).speed).toBe(15);
+
+  // A speed set elsewhere moves the slider.
+  await request.post("/number/Scroll%20Speed/set?value=4");
+  await expect(speed).toHaveValue("4");
 });
 
 test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({ page, request }) => {
@@ -4367,6 +4431,79 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
+// Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
+// it is on, the state the mock needs to show it, and a folded card to open.
+// A switch added to the page without a row here fails the first test below.
+const OLD_CARDS = { cards: null };  // firmware from before the Between games list
+const ALL_SPORTS = { favs: [] };  // no team yet: every sport's switch shows
+const SWITCHES = {
+  today: { tab: "teams" },
+  jump: { tab: "teams" },
+  banner: { tab: "teams" },
+  best: { tab: "teams" },
+  favtake: { tab: "teams" },
+  night: { tab: "display" },
+  nightscreen: { tab: "display", state: { night: true } },
+  wake: { tab: "display" },
+  holidayfx: { tab: "display", state: { after: "effects" } },
+  down: { tab: "display" },
+  count: { tab: "display", state: ALL_SPORTS },
+  match: { tab: "display", state: ALL_SPORTS },
+  play: { tab: "display" },
+  odds: { tab: "display" },
+  leaders: { tab: "display" },
+  scores: { tab: "display" },
+  field: { tab: "display" },
+  winbar: { tab: "display" },
+  opp: { tab: "display" },
+  bigplays: { tab: "display" },
+  countdown: { tab: "display", state: OLD_CARDS },
+  gameleaders: { tab: "display", state: OLD_CARDS },
+  top25: { tab: "display", state: OLD_CARDS },
+  news: { tab: "display", state: OLD_CARDS },
+  wxon: { tab: "display", state: OLD_CARDS },
+  f1moments: { tab: "customize" },
+  golfmoments: { tab: "customize" },
+  autoupd: { tab: "device" },
+  beta: { tab: "device" },
+  bootaddr: { tab: "device", unfold: "#setupCard" },
+};
+
+test("every on/off switch on the page has a row in the switch table", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  const keys = await page.locator(".sw[data-set]").evaluateAll((ns) => ns.map((n) => n.dataset.set));
+  expect(keys.length).toBeGreaterThan(0);
+  expect([...new Set(keys)].sort(), "a .sw[data-set] switch without a SWITCHES row, or a row for one that's gone")
+    .toEqual(Object.keys(SWITCHES).sort());
+});
+
+for (const [key, row] of Object.entries(SWITCHES)) {
+  test(`switch ${key}: a tap posts the other value, a second tap posts it back`, async ({ page, request }) => {
+    await reset(request, row.state);
+    await page.goto("/");
+    await tab(page, row.tab);
+    if (row.unfold) await unfold(page, row.unfold);
+    const sw = page.locator(`.sw[data-set="${key}"]`);
+    await expect(sw).toBeVisible();
+    const was = (await deviceState(request))[key];
+    expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
+    const [first, second] = was ? ["0", "1"] : ["1", "0"];
+    await expect(sw).toHaveAttribute("aria-checked", String(was));
+    await sw.click();
+    await expectSet(request, { [key]: first });
+    await expect.poll(async () => (await deviceState(request))[key]).toBe(!was);
+    await expect(sw).toHaveAttribute("aria-checked", String(!was));
+    await sw.click();
+    await expectSet(request, { [key]: second });
+    await expect.poll(async () => (await deviceState(request))[key]).toBe(was);
+    await expect(sw).toHaveAttribute("aria-checked", String(was));
+    // Each tap posted its own key alone, once.
+    expect((await sets(request)).filter((q) => key in q)).toEqual([{ [key]: first }, { [key]: second }]);
+  });
+}
+
 // ---- the Flights page (components/gameday/flights.h) ----------------------
 // The weather town the Flights page centers on, as the weather tests set it.
 const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } };
@@ -4526,25 +4663,28 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await page.locator("#flGo").click();
   await expect(page.locator("#flCard")).toBeVisible();
   await expect(status).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
+});
 
-  const cases = [
-    [{ flrx: "192.168.1.50", fl: flDoc({ n: 1, heard: 1, read_s: 5 }) }, "1 plane nearby, from your receiver, read 5 s ago"],
-    [{ fl: flDoc({ n: 0, read_s: 90 }) }, "No planes nearby, from adsb.lol, read 2 min ago"],
-    [{ fl: flDoc({ err: "limit", wait_s: 3 * 3600 }) }, "Paused: adsb.lol's daily limit, back in 3 h"],
-    [{ fl: flDoc({ err: "net" }) }, "Can't reach flight data"],
-    [{ fl: flDoc({ err: "http", wait_s: 240 }) }, "Can't reach flight data, tries again in 4 min"],
-    [{ flrx: "192.168.1.50", fl: flDoc({ err: "net" }) }, "Can't reach your receiver"],
-    // The panel's cached document keeps an old read_s; the live ages win.
-    [{ fl: flDoc({ n: 8, read_s: 0 }), ages: { wx_read_s: -1, fl_read_s: 45, fl_wait_s: 0 } }, "8 planes nearby, from adsb.lol, read 45 s ago"],
-  ];
-  for (const [o, want] of cases) {
+// One page load per case, so a slow load on a busy machine can't use up
+// another case's time.
+for (const [o, want] of [
+  [{ flrx: "192.168.1.50", fl: flDoc({ n: 1, heard: 1, read_s: 5 }) }, "1 plane nearby, from your receiver, read 5 s ago"],
+  [{ fl: flDoc({ n: 0, read_s: 90 }) }, "No planes nearby, from adsb.lol, read 2 min ago"],
+  [{ fl: flDoc({ err: "limit", wait_s: 3 * 3600 }) }, "Paused: adsb.lol's daily limit, back in 3 h"],
+  [{ fl: flDoc({ err: "net" }) }, "Can't reach flight data"],
+  [{ fl: flDoc({ err: "http", wait_s: 240 }) }, "Can't reach flight data, tries again in 4 min"],
+  [{ flrx: "192.168.1.50", fl: flDoc({ err: "net" }) }, "Can't reach your receiver"],
+  // The panel's cached document keeps an old read_s; the live ages win.
+  [{ fl: flDoc({ n: 8, read_s: 0 }), ages: { wx_read_s: -1, fl_read_s: 45, fl_wait_s: 0 } }, "8 planes nearby, from adsb.lol, read 45 s ago"],
+]) {
+  test(`flights: the status line says "${want}"`, async ({ page, request }) => {
     await reset(request, Object.assign({}, flTown, o));
     await request.post("/select/Select%20Page/set?option=Flights");
-    await page.reload();
+    await page.goto("/");
     await tab(page, "customize");
-    await expect(status).toHaveText(want);
-  }
-});
+    await expect(page.locator("#flStatus")).toHaveText(want);
+  });
+}
 
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
@@ -4581,15 +4721,29 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "false");
   await expect(sw("Your golfer")).toHaveAttribute("aria-checked", "true");
-  // Leaderboard on: posted first, as the panel orders them
-  await sw("Leaderboard").click();
-  await expectSet(request, { golfscenes: "board,golfer" });
-  await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "true");
-  await sw("Your golfer").click();
-  await expectSet(request, { golfscenes: "board" });
-  await sw("Leaderboard").click();
+  await expect(sw("Course map")).toHaveAttribute("aria-checked", "false");
+  await expect(sw("Hole cam")).toHaveAttribute("aria-checked", "false");
+  // Each tap posts every scene that is on, in the panel's order
+  // (golf_settings.h golf_scenes_text: board, golfer, course, holecam),
+  // whatever order they were tapped in.
+  const steps = [
+    ["Hole cam", "true", "golfer,holecam"],
+    ["Leaderboard", "true", "board,golfer,holecam"],
+    ["Course map", "true", "board,golfer,course,holecam"],
+    ["Your golfer", "false", "board,course,holecam"],
+    ["Leaderboard", "false", "course,holecam"],
+    ["Hole cam", "false", "course"],
+  ];
+  for (const [name, checked, want] of steps) {
+    await sw(name).click();
+    await expectSet(request, { golfscenes: want });
+    await expect.poll(async () => (await deviceState(request)).golfscenes).toBe(want);
+    await expect(sw(name)).toHaveAttribute("aria-checked", checked);
+  }
+  await sw("Course map").click();
   await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
-  expect((await deviceState(request)).golfscenes).toBe("board");
+  expect((await deviceState(request)).golfscenes).toBe("course");
+  await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
 });
 
 test("golf page: picked under Showing, its settings are a tap away", async ({ page, request }) => {
@@ -4670,24 +4824,27 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await page.locator("#f1Go").click();
   await expect(page.locator("#f1Card")).toBeVisible();
   await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
-  const cases = [
-    [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
-    // ("Loading the race weekend" never lasts: the mock reads the race at once.)
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
-    [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
-    // A finished race is read every 5 minutes: its result, not "waiting"
-    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "RACE", lap: 57, read_s: 150, over: true }), "QATAR GRAND PRIX, race over after lap 57, result read 150 s ago"],
-    [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "QUALIFYING", read_s: 290, over: true }), "QATAR GRAND PRIX, qualifying over, result read 290 s ago"],
-  ];
-  for (const [f1, words] of cases) {
+});
+
+// One page load per case, as with the flights status line above.
+for (const [f1, words] of [
+  [f1Doc({ on: true, fails: 2 }), "No race data right now, trying again"],
+  // ("Loading the race weekend" never lasts: the mock reads the race at once.)
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX" }), "ABU DHABI GRAND PRIX: between sessions"],
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "QUALIFYING", read_s: 300 }), "ABU DHABI GRAND PRIX, qualifying: waiting for timing"],
+  [f1Doc({ on: true, gp: "ABU DHABI GRAND PRIX", session: "FP1", read_s: 8 }), "ABU DHABI GRAND PRIX, fp1, read 8 s ago"],
+  // A finished race is read every 5 minutes: its result, not "waiting"
+  [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "RACE", lap: 57, read_s: 150, over: true }), "QATAR GRAND PRIX, race over after lap 57, result read 150 s ago"],
+  [f1Doc({ on: true, gp: "QATAR GRAND PRIX", session: "QUALIFYING", read_s: 290, over: true }), "QATAR GRAND PRIX, qualifying over, result read 290 s ago"],
+]) {
+  test(`f1: the status line says "${words}"`, async ({ page, request }) => {
     await reset(request, { f1 });
     await request.post("/select/Select%20Page/set?option=F1");
-    await page.reload();
+    await page.goto("/");
     await tab(page, "customize");
-    await expect(status).toHaveText(words);
-  }
-});
+    await expect(page.locator("#f1Status")).toHaveText(words);
+  });
+}
 
 // ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------
 const HUB = "https://ideas.gameday-scoreboard.com/v1/";

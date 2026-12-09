@@ -65,7 +65,7 @@ script:
     mode: single
     then:
       - lambda: |-
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           const bool wide = W >= 128;
           ::espn::FlView v;
           id(gameday_ctl).flights_view(v, wide);

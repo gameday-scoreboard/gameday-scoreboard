@@ -167,7 +167,7 @@ interval:
             if (in_step >= 2000) id(qc_show).execute(step + 1);
           } else if (step == 4) {
             const uint32_t row = in_step / 40;
-            if (row >= 64) id(qc_show).execute(5);
+            if (row >= (uint32_t) lv_display_get_vertical_resolution(lv_display_get_default())) id(qc_show).execute(5);
             else lv_obj_set_y(id(qc_row), (int32_t) row);
           } else {
             static uint32_t read_ms = 0;
