@@ -156,6 +156,10 @@ inline std::string list_mark_text(uint8_t mark) {
   return out;
 }
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "a playlist's sports hold a bit per League value in 16 bits");
+
 // A playlist's sports: whole leagues beside its teams, '@lg:<key>' tokens
 // like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), a bit per League. A
 // playlist with one plays as Live games over those leagues, and its own

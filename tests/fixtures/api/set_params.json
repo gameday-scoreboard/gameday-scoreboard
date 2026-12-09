@@ -37,6 +37,7 @@
   "jump",
   "banner",
   "leaders",
+  "scores",
   "night",
   "nightstart",
   "nightend",
@@ -84,5 +85,6 @@
   "celebnow",
   "walk",
   "hometeams",
-  "offer"
+  "offer",
+  "big"
 ]

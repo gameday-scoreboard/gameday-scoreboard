@@ -27,6 +27,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "spark": true,
@@ -152,6 +153,7 @@
       ]
     }
   ],
+  "big": "game",
   "panels": 2,
   "brightness": 128,
   "speed": 10

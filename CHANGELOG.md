@@ -37,18 +37,25 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Switch every goes down to 5 seconds, the NWSL joins the panel, F1's gaps are fresher and easier to read, and the device page can send a problem report to support that names the panel's log level.
+Switch every goes down to 5 seconds, the NWSL joins the panel, the ticker can run other games' scores, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report.
 
 ### ✨ New
 
 - ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
+- 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
+- 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
 - 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
+- 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
+- ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
+- ⛳ **Golf** page: your golfer's scorecard colors each hole, red for a birdie, blue for a bogey, gold for an eagle and purple for worse, and names the par of the hole they're on
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
 
-- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader and the driver you follow have a white outline, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
+- 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
+- ⛳ **Golf** films on a 64 wide panel: the eagle film names the golfer on its top line, and a 12 letter name like **THORBJORNSEN** fits whole in the playoff film
+- 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
 
 ## v2026.12.0
 

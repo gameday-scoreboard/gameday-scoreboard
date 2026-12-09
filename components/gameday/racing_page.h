@@ -8,7 +8,8 @@
 //
 // The scenes: the track map (each car a team-colour dot around the circuit,
 // placed from its gap and the leader's lap time, gliding between reads with
-// a short trail; the leader and the followed driver outlined in white), the
+// a short trail; the leader outlined in gold, the followed driver in white;
+// a car right on the car ahead stepped just off the line beside it), the
 // gap ribbon (every car on one line, spaced by its gap),
 // the battle cam (the closest pair in the top 10), your driver, and the
 // moments (lights out, an overtake, the chequered flag and podium). Between
@@ -82,7 +83,7 @@ inline uint32_t f1_on_black(uint32_t rgb) {
 
 constexpr uint32_t kF1White = 0xFFFFFF, kF1Grey = 0x8C8C8C, kF1Dim = 0x3C3C3C, kF1TrackRgb = 0x464646;
 constexpr uint32_t kF1Green = 0x00D23C, kF1Red = 0xEB1919, kF1Orange = 0xFF7800, kF1Yellow = 0xFFC800,
-                   kF1Purple = 0x9628E6;
+                   kF1Purple = 0x9628E6, kF1Gold = 0xFFB000;
 
 inline void f1_px(F1Frame &f, int x, int y, uint32_t rgb) {
   if (f.px != nullptr && x >= 0 && y >= 0 && x < f.w && y < f.h)
@@ -106,12 +107,15 @@ inline void f1_box(F1Frame &f, int x0, int y0, int x1, int y1, uint32_t rgb) {
   }
 }
 
-inline void f1_line(F1Frame &f, int x0, int y0, int x1, int y1, uint32_t rgb) {
+// Each pixel of a line, for `fn(x, y)`, until it returns false. Returns
+// false when it stopped early.
+template<typename F> inline bool f1_walk(int x0, int y0, int x1, int y1, F &&fn) {
   const int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = -(y1 > y0 ? y1 - y0 : y0 - y1);
   const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   int err = dx + dy;
   for (int k = 0; k < 400; k++) {
-    f1_px(f, x0, y0, rgb);
+    if (!fn(x0, y0))
+      return false;
     if (x0 == x1 && y0 == y1)
       break;
     const int e2 = 2 * err;
@@ -124,6 +128,14 @@ inline void f1_line(F1Frame &f, int x0, int y0, int x1, int y1, uint32_t rgb) {
       y0 += sy;
     }
   }
+  return true;
+}
+
+inline void f1_line(F1Frame &f, int x0, int y0, int x1, int y1, uint32_t rgb) {
+  f1_walk(x0, y0, x1, y1, [&](int x, int y) {
+    f1_px(f, x, y, rgb);
+    return true;
+  });
 }
 
 // A filled circle, or its ring when `ring`.
@@ -281,8 +293,12 @@ struct F1TrackFit {
   const void *src{nullptr};
   int bx{0}, by{0}, bw{0}, bh{0};
   float x[kF1TrackPts + 1]{}, y[kF1TrackPts + 1]{}, cum[kF1TrackPts + 1]{};
+  int8_t rx[kF1TrackPts + 1]{}, ry[kF1TrackPts + 1]{};  // each point on its pixel
   uint8_t n{0};  // points, the first repeated at the end
   float len{0};
+  // The loop turns from +x toward +y (clockwise on the panel, where y runs
+  // down), so its inside is a quarter turn that way from the way cars run
+  bool ccw{false};
 
   void fit(const F1Outline &o, int x0, int y0, int w, int h) {
     if (src == (const void *) o.pt && bx == x0 && by == y0 && bw == w && bh == h)
@@ -312,16 +328,22 @@ struct F1TrackFit {
       x[i] = ox + (o.pt[k][0] - minx) * s;
       y[i] = oy + (o.pt[k][1] - miny) * s;
       cum[i] = i == 0 ? 0 : cum[i - 1] + std::sqrt((x[i] - x[i - 1]) * (x[i] - x[i - 1]) + (y[i] - y[i - 1]) * (y[i] - y[i - 1]));
+      rx[i] = (int8_t) std::lround(x[i]);
+      ry[i] = (int8_t) std::lround(y[i]);
     }
     n = (uint8_t) (m + 1);
     len = cum[m];
+    float area = 0;
+    for (uint8_t i = 1; i < n; i++)
+      area += x[i - 1] * y[i] - x[i] * y[i - 1];
+    ccw = area > 0;
   }
 
-  // Where a fraction of the lap is on the panel.
-  void at(float frac, int &px, int &py) const {
+  // Where a fraction of the lap is on the panel, unrounded.
+  void atf(float frac, float &px, float &py) const {
     if (n < 2 || len <= 0) {
-      px = bx;
-      py = by;
+      px = (float) bx;
+      py = (float) by;
       return;
     }
     frac -= std::floor(frac);
@@ -331,8 +353,39 @@ struct F1TrackFit {
       i++;
     const float seg = cum[i] - cum[i - 1] > 0 ? cum[i] - cum[i - 1] : 1;
     const float u = (d - cum[i - 1]) / seg;
-    px = (int) std::lround(x[i - 1] + (x[i] - x[i - 1]) * u);
-    py = (int) std::lround(y[i - 1] + (y[i] - y[i - 1]) * u);
+    px = x[i - 1] + (x[i] - x[i - 1]) * u;
+    py = y[i - 1] + (y[i] - y[i - 1]) * u;
+  }
+
+  // Where a fraction of the lap is on the panel.
+  void at(float frac, int &px, int &py) const {
+    float fx, fy;
+    atf(frac, fx, fy);
+    px = (int) std::lround(fx);
+    py = (int) std::lround(fy);
+  }
+
+  // No pixel of the drawn circuit within `r` pixels of (px, py), across or
+  // down, but the stretch `own` pixels either side of `at` (a fraction of
+  // the lap): a 3 by 3 dot there wouldn't touch another stretch.
+  bool clear(int px, int py, int r, float at, float own) const {
+    at = (at - std::floor(at)) * len;
+    for (uint8_t i = 1; i < n; i++) {
+      const int x0 = rx[i - 1], y0 = ry[i - 1], x1 = rx[i], y1 = ry[i];
+      if (px + r < (x0 < x1 ? x0 : x1) || px - r > (x0 > x1 ? x0 : x1) || py + r < (y0 < y1 ? y0 : y1) ||
+          py - r > (y0 > y1 ? y0 : y1))
+        continue;
+      const int ax = x1 > x0 ? x1 - x0 : x0 - x1, ay = y1 > y0 ? y1 - y0 : y0 - y1;
+      const float per = (cum[i] - cum[i - 1]) / (float) (ax > ay ? (ax > 0 ? ax : 1) : ay);  // along the lap a pixel
+      int k = 0;
+      if (!f1_walk(x0, y0, x1, y1, [&](int lx, int ly) {
+            float d = std::fabs(cum[i - 1] + per * (float) k++ - at);
+            d = d < len - d ? d : len - d;
+            return d <= own || !(lx >= px - r && lx <= px + r && ly >= py - r && ly <= py + r);
+          }))
+        return false;
+    }
+    return true;
   }
 };
 
@@ -345,7 +398,24 @@ struct F1Glide {
   float frac{-1};  // where the dot is drawn, -1 before the first frame
   int8_t tx[kF1Trail]{}, ty[kF1Trail]{};
   uint8_t nt{0};
+  // Beside the car ahead: 0 on the racing line, 1 off it to the outside of
+  // the circuit, -1 to the inside. Kept until the two are clear apart.
+  int8_t side{0};
+  int8_t dx{0}, dy{0};  // this frame's step off the line; 0, 0 when no spot was clear
+  uint8_t wait{0};      // frames before it may step off again, after a step
 };
+
+// A car on the racing line under kF1SplitPx from the car ahead (across or
+// down) steps kF1StepPx off the line, so the two are two dots, not one. It
+// goes back once they are more than kF1RejoinPx apart, so a car at the edge
+// doesn't hop each frame. A spot within kF1GuardPx of another stretch of
+// the circuit, off the map, or on a car ahead isn't taken: the car stays on
+// the line, and once back on it waits kF1WaitFrames before stepping off again.
+constexpr int kF1SplitPx = 3, kF1RejoinPx = 5, kF1StepPx = 3, kF1GuardPx = 2;
+// The car's own stretch, either side along the lap, which the guard skips:
+// the step is measured from it.
+constexpr float kF1OwnPx = 4;
+constexpr uint8_t kF1WaitFrames = 10;  // two seconds at the page's five frames a second
 
 struct F1PageState {
   F1Glide car[kF1Cars]{};
@@ -433,6 +503,53 @@ inline float f1_target(const F1Race &r, uint8_t i, float lead, float &behind_s) 
   return lead - behind_s / lap_s;
 }
 
+// How far apart two spots are: the larger of across and down.
+inline int f1_apart(int x0, int y0, int x1, int y1) {
+  const int dx = x0 > x1 ? x0 - x1 : x1 - x0, dy = y0 > y1 ? y0 - y1 : y1 - y0;
+  return dx > dy ? dx : dy;
+}
+
+// Steps a car that is beside the car ahead off the racing line at (x, y):
+// to its own side first, else the other, onto a spot inside the map's box,
+// clear of the circuit and not on the dot of any of the `m` cars ahead,
+// drawn at (ax[k], ay[k]). With neither spot clear, dx and dy stay 0 and
+// the car is drawn on the line.
+inline void f1_beside(const F1TrackFit &fit, F1Glide &g, int x, int y, const int *ax, const int *ay, int m) {
+  g.dx = g.dy = 0;
+  if (fit.len <= 0)
+    return;
+  float x0, y0, x1, y1;
+  fit.atf(g.frac - 2 / fit.len, x0, y0);
+  fit.atf(g.frac + 2 / fit.len, x1, y1);
+  // Toward the inside of the loop: a quarter turn from the way the cars run
+  float nx = y0 - y1, ny = x1 - x0;
+  if (!fit.ccw) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const float big = std::fabs(nx) > std::fabs(ny) ? std::fabs(nx) : std::fabs(ny);
+  if (big < 0.01f)
+    return;
+  nx /= big;  // a pixel across or down at the longer of the two
+  ny /= big;
+  for (int k = 0; k < 2; k++) {
+    const int s = k == 0 ? g.side : -g.side;  // 1 the outside, -1 the inside
+    const int mx = x + (int) std::lround(-s * kF1StepPx * nx), my = y + (int) std::lround(-s * kF1StepPx * ny);
+    // a pixel inside the box, so an outlined car's outline stays on the panel
+    if (mx <= fit.bx || my <= fit.by || mx >= fit.bx + fit.bw - 2 || my >= fit.by + fit.bh - 2)
+      continue;
+    bool on_car = false;
+    for (int j = 0; j < m && !on_car; j++)
+      on_car = f1_apart(mx, my, ax[j], ay[j]) < kF1SplitPx;
+    if (on_car || !fit.clear(mx, my, kF1GuardPx, g.frac, kF1OwnPx))
+      continue;
+    g.side = (int8_t) s;
+    g.dx = (int8_t) (mx - x);
+    g.dy = (int8_t) (my - y);
+    return;
+  }
+}
+
 inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const F1Race &r = *in.race;
   const bool wide = f.w >= 128;
@@ -443,8 +560,7 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     ps.fit.fit(in.outline, 1, 10, 62, 53);
   // The circuit
   for (uint8_t i = 1; i < ps.fit.n; i++)
-    f1_line(f, (int) std::lround(ps.fit.x[i - 1]), (int) std::lround(ps.fit.y[i - 1]), (int) std::lround(ps.fit.x[i]),
-            (int) std::lround(ps.fit.y[i]), kF1TrackRgb);
+    f1_line(f, ps.fit.rx[i - 1], ps.fit.ry[i - 1], ps.fit.rx[i], ps.fit.ry[i], kF1TrackRgb);
   int sx, sy;
   ps.fit.at(0, sx, sy);
   f1_px(f, sx, sy, kF1Grey);
@@ -456,15 +572,9 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   }
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
-  // Backmarkers first, so the leader is drawn on top. The cars the text
-  // names (the leader, the followed driver) wait until the rest are down,
-  // so no other dot covers their outline.
-  float target[kF1Cars];
-  int8_t named_x[2]{}, named_y[2]{};
-  int named_i[2] = {-1, -1};
-  for (uint8_t i = 0; i < r.n; i++)
-    target[i] = f1_target(r, i, lead, behind);
-  for (int i = (int) r.n - 1; i >= 0; i--) {
+  int lx[kF1Cars], ly[kF1Cars];  // each car's spot on the racing line
+  for (uint8_t i = 0; i < r.n; i++) {
+    const float target = f1_target(r, i, lead, behind);
     const F1Car &c = r.car[i];
     F1Glide &g = ps.car[i];
     if (g.id != c.id) {
@@ -474,14 +584,65 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     if (c.out)
       continue;
     // Glide: a new read moves the dot over a few frames, not in one jump
-    float d = target[i] - g.frac;
+    float d = target - g.frac;
     d -= std::floor(d + 0.5f);
     if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target[i] - std::floor(target[i]);
+      g.frac = target - std::floor(target);
     else
       g.frac += d * 0.35f;
-    int x, y;
-    ps.fit.at(g.frac, x, y);
+    ps.fit.at(g.frac, lx[i], ly[i]);
+  }
+  // Side by side: from the front, a car on top of the car ahead steps off
+  // the line (to the other side from the car ahead when that one stepped
+  // off too, so three in a row are three dots), only while racing
+  const bool split = f1_racing(r.kind) && r.state == F1State::IN;
+  int ahead = -1;
+  int dot_x[kF1Cars], dot_y[kF1Cars], nd = 0;  // the dots placed so far, ahead of this car
+  for (uint8_t i = 0; i < r.n; i++) {
+    F1Glide &g = ps.car[i];
+    if (r.car[i].out)
+      continue;
+    const bool was_off = g.dx != 0 || g.dy != 0;
+    const int8_t was_side = g.side;
+    g.dx = g.dy = 0;
+    if (!split || ahead < 0) {
+      g.side = 0;
+      g.wait = 0;
+      dot_x[nd] = lx[i];
+      dot_y[nd++] = ly[i];
+      ahead = i;
+      continue;
+    }
+    const F1Glide &a = ps.car[ahead];
+    const int apart = f1_apart(lx[i], ly[i], lx[ahead], ly[ahead]);
+    if (g.side == 0 && apart < kF1SplitPx)
+      g.side = (int8_t) (a.dx != 0 || a.dy != 0 ? -a.side : 1);
+    else if (g.side != 0 && apart > kF1RejoinPx)
+      g.side = 0;
+    // Off the line it stays put while its spot is clear; back on the line
+    // after a step, it waits a moment before stepping off again
+    if (g.side != 0 && (was_off || g.wait == 0))
+      f1_beside(ps.fit, g, lx[i], ly[i], dot_x, dot_y, nd);
+    const bool off = g.dx != 0 || g.dy != 0;
+    if (off != was_off || (off && g.side != was_side))
+      g.wait = kF1WaitFrames;
+    else if (g.wait > 0)
+      g.wait--;
+    dot_x[nd] = lx[i] + g.dx;
+    dot_y[nd++] = ly[i] + g.dy;
+    ahead = i;
+  }
+  // Backmarkers first, so the leader is drawn on top. The cars the text
+  // names (the leader, the followed driver) wait until the rest are down,
+  // so no other dot covers their outline.
+  int8_t named_x[2]{}, named_y[2]{};
+  int named_i[2] = {-1, -1};
+  for (int i = (int) r.n - 1; i >= 0; i--) {
+    const F1Car &c = r.car[i];
+    F1Glide &g = ps.car[i];
+    if (c.out)
+      continue;
+    const int x = lx[i] + g.dx, y = ly[i] + g.dy;
     // The trail: the last few places, fading
     for (uint8_t k = 0; k < g.nt; k++)
       f1_px(f, g.tx[k], g.ty[k], f1_dim(c.rgb, 110 - 25 * k));
@@ -502,13 +663,14 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     }
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, c.rgb);
   }
-  // The named cars: the same white outline the gap ribbon gives the
-  // followed driver, so a teammate in the same colour beside it reads apart
+  // The named cars, outlined so a teammate in the same colour beside one
+  // reads apart: the followed driver in the gap ribbon's white, the leader
+  // in gold, so the two outlines don't need the text to tell them apart
   for (int k = 0; k < 2; k++) {
     if (named_i[k] < 0)
       continue;
     const int x = named_x[k], y = named_y[k];
-    f1_box(f, x - 2, y - 2, x + 2, y + 2, kF1White);
+    f1_box(f, x - 2, y - 2, x + 2, y + 2, k == 1 ? kF1Gold : kF1White);
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, r.car[named_i[k]].rgb);
   }
   f1_lap_text(t, sizeof(t), r, in.session);

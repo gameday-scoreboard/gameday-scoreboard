@@ -666,7 +666,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: make -C tests
+      # The test and fuzz programs build side by side, one per core. The tests
+      # then run one at a time on an idle runner (test_celebrate times its
+      # frames), and the fuzz step below only runs the fuzzers.
+      # --output-sync keeps each command's output in one piece.
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs fuzz-build
+          make -C tests
       - name: Replay tool builds
         run: make -C tests replay
       - name: Memory each ESPN read takes
@@ -699,8 +705,11 @@ jobs:
           python3 scripts/build_home_teams.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
+          python3 scripts/build_f1_circuits.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
+      - name: F1 circuit outlines header matches its data
+        run: python3 scripts/build_f1_circuits.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
@@ -715,7 +724,7 @@ jobs:
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
       - name: Fuzz the parsers (30 s a target)
-        run: make -C tests fuzz
+        run: make -j"$(nproc)" --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
       - name: Keep the input a failed fuzz run left

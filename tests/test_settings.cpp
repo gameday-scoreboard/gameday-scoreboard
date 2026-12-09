@@ -552,6 +552,30 @@ void test_other_panel() {
            "%s: not left out", bad);
   }
   refused(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":"2"})", "rows as text");
+
+  // What a screen two rows tall shows: "game" or "scores". A change restarts
+  // a screen that has two rows; one row keeps it for later and carries on.
+  // A word from newer firmware is left out and listed.
+  SettingsTarget square = full_target();
+  square.rows = 2;
+  in = import(R"({"schema":1,"big":"scores"})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 1,
+         "big scores on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"game"})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 0,
+         "big game where it is game already: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"scores"})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr, "big scores on one card: %s, restart %d",
+         in.error.c_str(), in.restart);
+  SettingsTarget strip = full_target();
+  strip.panels = 4;
+  in = import(R"({"schema":1,"big":"scores"})", strip);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr, "big scores on four in a row: %s, restart %d",
+         in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"wall","down":false})", square);
+  SCHECK(in.error.empty() && skipped(in, "big=wall") && find(in, SetKind::BIG) == nullptr && !in.restart,
+         "big with a word this firmware has no layout for: %s", in.error.c_str());
+  refused(R"({"schema":1,"big":1})", "big as a number");
   // A build that drives one row leaves a square's backup out.
   SettingsTarget row = full_target();
   row.max_rows = 1;
