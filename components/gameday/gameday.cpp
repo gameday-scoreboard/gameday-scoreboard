@@ -6733,6 +6733,26 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, bool wide) const {
   ::espn::wx_page_compose(in, this->wx_forecast_, v);
 }
 
+void GamedayComponent::other_scores_view(::espn::OtherView &v) const {
+  v.n = 0;
+  if (!this->favorites_mode_() || !this->clock_set_() || this->time_ == nullptr)
+    return;
+  ::espn::OtherGame in[::espn::kOtherGames];
+  size_t n = 0;
+  for (const auto &e : this->fav_) {
+    if (n >= ::espn::kOtherGames)
+      break;
+    if (!e.game.valid || this->fav_off_(e) || !this->fav_in_list_((size_t) e.slot - 1))
+      continue;
+    const int64_t at = e.game.time_tbd ? ::espn::tbd_day_epoch(e.game.kickoff_epoch) : e.game.kickoff_epoch;
+    in[n].game = &e.game;
+    in[n].kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
+    n++;
+  }
+  const struct tm now = this->time_->now().to_c_tm();
+  ::espn::other_scores(v, in, n, this->game_.valid ? this->game_.event_id.c_str() : "", now);
+}
+
 // After midnight the forecast's first day is yesterday's: move it on a day,
 // so the card's high and low are today's, and read it again.
 void GamedayComponent::wx_day_tick_() {
