@@ -41,7 +41,7 @@ Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green,
 
 ## Support is on GitHub
 
-Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel layout save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords.
+Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel size save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords.
 
 ## Rather buy one?
 
