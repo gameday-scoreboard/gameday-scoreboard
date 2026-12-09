@@ -11292,6 +11292,36 @@ static void test_game_leaders() {
     CHECK(!parse_summary_str("{}", Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, bad));
   }
 
+  // The fixture keeps only what the panel reads, but ESPN's summary carries
+  // hundreds of KB it doesn't: the play-by-play, drives, odds. Put a large
+  // block like that back, at the top and inside the box score, with nested
+  // lists, escaped quotes, braces in strings and a "leaders" key of its own,
+  // and the filter skips it: the same leaders as the plain file
+  {
+    std::string play =
+        "{\"id\":\"4019098770001\",\"type\":{\"id\":\"92\",\"text\":\"Jump Ball\"},"
+        "\"text\":\"Tatum vs. \\\"Porter\\\" {jump} [tip]\",\"period\":{\"number\":1},"
+        "\"participants\":[{\"athlete\":{\"id\":\"4065648\"}},[[1,2],[3]]],"
+        "\"leaders\":[{\"name\":\"points\",\"leaders\":[{\"displayValue\":\"99 pts\"}]}],"
+        "\"coordinate\":{\"x\":-214748340,\"y\":1.5e3},\"scoringPlay\":false,\"note\":null}";
+    std::string plays = "\"plays\":[";
+    for (int i = 0; i < 1000; i++) plays += (i ? "," : "") + play;
+    plays += "],";
+    std::string json = slurp("fixtures/summary_nba_final.json");
+    const std::string box = "{\"boxscore\":{";
+    CHECK(json.compare(0, box.size(), box) == 0);
+    json = "{" + plays + "\"drives\":{\"previous\":[" + play + "]},\"boxscore\":{" + plays + json.substr(box.size());
+    CHECK(json.size() > 600000);
+    GameLeaders big;
+    CHECK(parse_summary_str(json, Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, big));
+    CHECK_EQ((int) big.team.count, 2);
+    CHECK_EQ(big.team.lines[0].name, std::string("Tatum"));
+    CHECK_EQ(big.team.lines[0].stat, std::string("40 pts"));
+    CHECK_EQ(big.team.lines[1].stat, std::string("7 reb"));
+    CHECK_EQ(big.opp.lines[0].name, std::string("Porter Jr."));
+    CHECK_EQ(big.opp.lines[0].stat, std::string("27 pts"));
+  }
+
   // The stat text on its own
   CHECK_EQ(espn::detail::football_game_stat("23/35, 211 YDS, 1 TD, 1 INT"), std::string("211 yds 1 TD"));
   CHECK_EQ(espn::detail::football_game_stat("7 CAR, 62 YDS"), std::string("62 yds"));
