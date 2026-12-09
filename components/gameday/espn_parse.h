@@ -548,8 +548,12 @@ std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed,
 // touching the network. Pass a string literal: only the pointer is kept,
 // and the worker task reads it while the main loop may set it.
 void set_site_root(const char *root);
-// The same for the core API, which only the Top 25 card reads (rankings.h).
+// The same for the core API, which the Top 25 card (rankings.h) and the F1
+// page (racing.h) read.
 void set_core_root(const char *root);
+// The roots in use, each ending in a slash.
+const char *current_site_root();
+const char *current_core_root();
 // The league's AP poll, this week's.
 std::string rankings_url(League league);
 // A golf tour's scoreboard: its current tournament's leaderboard (golf.h).

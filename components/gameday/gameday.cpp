@@ -7735,8 +7735,10 @@ void GamedayComponent::run_f1_job_() {
       ESP_LOGW(TAG, "F1: %s didn't parse after %u bytes", url, (unsigned) reader.total());
     return ok;
   };
+  char url[160];
   if (j.need_f1 == 1) {
-    j.f1_week_ok = one(::espn::f1_weekend_url(), nullptr, [&j](::espn::WxSource &s) {
+    ::espn::f1_weekend_url(url, sizeof(url));
+    j.f1_week_ok = one(url, nullptr, [&j](::espn::WxSource &s) {
       return ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week);
     });
     return;
@@ -7744,7 +7746,6 @@ void GamedayComponent::run_f1_job_() {
   if (j.f1_comp == 0)
     return;
   const uint32_t start = millis();
-  char url[160];
   ::espn::f1_url(url, sizeof(url), 0, j.f1_event, j.f1_comp);
   j.f1_order_ok = one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
   if (!stop && !this->job_moot_) {
