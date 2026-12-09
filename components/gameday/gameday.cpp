@@ -594,6 +594,7 @@ void GamedayComponent::setup() {
                                           nullptr) != ESP_OK)
     ESP_LOGW(TAG, "Can't follow Wi-Fi disconnects; drops will show no cause");
 #endif
+  this->logos_.set_px(this->logo_px());
   this->logos_.setup();
   this->pictures_.setup();
   this->pref_ = global_preferences->make_preference<Prefs>(fnv1_hash("gameday_prefs_v1"));
@@ -8174,6 +8175,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["setup"] = this->flag_(FLAG_SETUP);
   doc["panels"] = this->panels_ != nullptr ? this->panels_->cols() : 0;
   doc["rows"] = this->panels_ != nullptr ? this->panels_->rows() : 0;  // rows of modules: 2 on a 128x128
+  // What a bigger screen shows: "game", one game across it, or "scores", the card and the other scores.
+  doc["big"] = panel_shape::big_word(this->panels_ != nullptr ? this->panels_->big() : panel_shape::kBigGame);
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;
@@ -11479,6 +11482,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         if (this->panels_ != nullptr)
           this->panels_->set_shape((uint8_t) op.value, (uint8_t) op.mask);
         break;
+      case ::espn::SetKind::BIG:
+        if (this->panels_ != nullptr)
+          this->panels_->set_big((uint8_t) op.value);
+        dirty = true;  // a screen that doesn't restart for it reports the new word right away
+        break;
       case ::espn::SetKind::MSG:
         msg_text = op.text;
         msg_keys |= 1;
@@ -11690,6 +11698,7 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
       if (this->panels_ != nullptr) {
         target.panels = this->panels_->cols();
         target.max_panels = this->panels_->max_cols();
+        target.big = this->panels_->big();
         target.rows = this->panels_->rows();
         target.max_rows = this->panels_->max_rows();
       }
