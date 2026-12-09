@@ -46,7 +46,7 @@ script:
             - while:
                 condition:
                   lambda: |-
-                    const auto lay = espn::reg_layout(lv_disp_get_hor_res(lv_disp_get_default()));
+                    const auto lay = espn::reg_layout(gameday::card_w());
                     const int pages = (int) espn::reg_pages(lay.cols, lay.rows).size();
                     return id(reg_active) && !id(qc_active) && id(reg_step) < pages * espn::kRegRounds;
                 then:
@@ -73,10 +73,11 @@ script:
   - id: reg_draw
     then:
       - lambda: |-
-          const auto lay = espn::reg_layout(lv_disp_get_hor_res(lv_disp_get_default()));
+          const auto lay = espn::reg_layout(gameday::card_w());
           const auto pages = espn::reg_pages(lay.cols, lay.rows);
           if (pages.empty()) return;
           const size_t page = (size_t) id(reg_step) % pages.size();
+          lv_obj_set_size(id(reg_card), gameday::card_w(), gameday::kCardH);
           lv_obj_t *t = id(reg_text);
           lv_obj_set_style_text_font(t, (lay.big ? id(spleen_12) : id(spleen_8))->get_lv_font(), 0);
           // The name and the FCC ID centered, the statement from the left edge
@@ -112,19 +113,33 @@ lvgl:
           border_width: 0
           hidden: true
           widgets:
-            # As wide as its longest line: the lines come wrapped from
-            # regulatory.h, and a 13-letter line on 64 px is 65 px with the
-            # last letter's blank column.
-            - label:
-                id: reg_text
-                x: 0
-                y: 0
-                width: SIZE_CONTENT
-                text: ""
-                styles: [st_spleen8]
-            - label:
-                id: reg_num
-                align: BOTTOM_RIGHT
-                text: ""
-                styles: [st_spleen8]
-                text_color: 0x808080
+            # The layer blacks out the whole screen; the text keeps the
+            # card's size (reg_draw sizes this) in the middle of it, on a
+            # screen bigger than one card too.
+            - obj:
+                id: reg_card
+                scrollbar_mode: "OFF"
+                align: CENTER
+                width: 64
+                height: 64
+                bg_opa: TRANSP
+                radius: 0
+                pad_all: 0
+                border_width: 0
+                widgets:
+                  # As wide as its longest line: the lines come wrapped from
+                  # regulatory.h, and a 13-letter line on 64 px is 65 px with
+                  # the last letter's blank column.
+                  - label:
+                      id: reg_text
+                      x: 0
+                      y: 0
+                      width: SIZE_CONTENT
+                      text: ""
+                      styles: [st_spleen8]
+                  - label:
+                      id: reg_num
+                      align: BOTTOM_RIGHT
+                      text: ""
+                      styles: [st_spleen8]
+                      text_color: 0x808080

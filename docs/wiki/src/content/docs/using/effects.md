@@ -5,7 +5,7 @@ sidebar:
   order: 13
 ---
 
-**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Showing**, after the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Looking for** your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
+**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Showing**, after the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
 
 Nothing plays an effect unless you pick it. Effects you picked stays up through a restart (see [below](#what-the-panel-does-while-an-effect-runs)), and the panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
 
@@ -93,7 +93,7 @@ The effect has the whole screen, so the things the panel draws on the board wait
 
 When the panel has something to tell you, or you ask it for the screen, it switches **Showing** back to **Scoreboard** itself. The device page and Home Assistant show the change, and the panel's log says why. That happens for:
 
-- **Wi-Fi lost**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).
+- **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).
 - The heat or power mark in the corner: **Running warm** or **Power dipped**.
 - A **banner** you send from the device page, the app or Home Assistant. It shows over the board, not over the effect.
 - Holding the button on the controller for the panel's address, and **Show on panel** under **FCC information**.

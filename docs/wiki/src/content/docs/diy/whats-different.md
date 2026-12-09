@@ -23,7 +23,7 @@ The Game Day Scoreboard ships with one 128x64 panel and starts as 128x64, and so
 
 On a Game Day Scoreboard the button is on the controller. On your board it's whatever you wired to GPIO0, usually the BOOT button. On the Waveshare board a button wired to IO45 works the same (see [Boards](/diy/boards/#waveshare-esp32-s3-rgb-matrix)). It does the same things: a click turns the panel on or off, a 1.5 second hold shows a QR code for the device page with the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
 
-Nothing resets until you let go of the button. Past 5 seconds the screen counts down to the Wi-Fi reset. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Release to cancel".
+Nothing resets until you let go of the button. Past 5 seconds the screen counts down to the Wi-Fi reset. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Let go to cancel".
 
 ## No factory check
 
