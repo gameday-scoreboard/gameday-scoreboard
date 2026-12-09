@@ -45,6 +45,7 @@ The NWSL joins the panel, F1 reads every car's gap every 10 seconds and its smal
 - 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 - 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
 - ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
+- ⛳ **Golf** page: your golfer's scorecard colors each hole, red for a birdie, blue for a bogey, gold for an eagle and purple for worse, and names the par of the hole they're on
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes
