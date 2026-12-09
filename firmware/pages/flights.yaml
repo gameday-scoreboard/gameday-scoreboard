@@ -8,6 +8,8 @@
 # The card shows one plane: the nearest, or the nearest in view of the
 # owner's window when it faces a way, kept until another is clearly nearer.
 # With more than one plane the list of the nearest four takes turns with it.
+# A bigger screen (four modules in a row, or two rows of two) shows both at
+# once: the list right of the card on the strip, under it on the square.
 # Between reads the planes move on by dead reckoning once a second. What each
 # screen says is components/gameday/flights_page.h's.
 #
@@ -67,8 +69,14 @@ script:
       - lambda: |-
           const int32_t W = gameday::card_w();
           const bool wide = W >= 128;
+          // The whole screen: wider or taller than the card on a bigger one
+          lv_display_t *disp = lv_display_get_default();
+          const int32_t SW = lv_display_get_horizontal_resolution(disp);
+          const int32_t SH = lv_display_get_vertical_resolution(disp);
+          const bool square = SH >= 128;
+          const bool big = square || SW >= 256;
           ::espn::FlView v;
-          id(gameday_ctl).flights_view(v, wide);
+          id(gameday_ctl).flights_view(v, wide, big);
           const lv_font_t *f8 = id(spleen_8)->get_lv_font();
           const lv_font_t *f12 = id(spleen_12)->get_lv_font();
           const lv_font_t *f16 = id(spleen_16)->get_lv_font();
@@ -111,9 +119,30 @@ script:
             }
           }
 
+          // A bigger screen's card comes with the list's rows when there is
+          // more than one plane: the list right of the card on the strip,
+          // under it on the square. A card
+          // alone, or a message, sits in the middle of the screen.
+          const bool card_on = v.screen == ::espn::FlScreen::CARD;
+          const bool list_on = v.screen == ::espn::FlScreen::LIST || (card_on && v.rows > 0);
+          if (big) {
+            const int32_t mx = (SW - W) / 2, my = (SH - 64) / 2;
+            lv_obj_set_pos(id(gd_fl_msg), mx, my);
+            lv_obj_set_pos(id(gd_fl_card), list_on ? 0 : mx, list_on ? 0 : my);
+            // A dim line on the list's edge keeps it apart from the card
+            static bool ruled = false;
+            if (!ruled) {
+              ruled = true;
+              lv_obj_t *list = id(gd_fl_list);
+              lv_obj_set_pos(list, square ? 0 : W + 1, square ? 64 : 0);
+              lv_obj_set_style_border_width(list, 1, 0);
+              lv_obj_set_style_border_color(list, lv_color_hex(0x404040), 0);
+              lv_obj_set_style_border_side(list, square ? LV_BORDER_SIDE_TOP : LV_BORDER_SIDE_LEFT, 0);
+            }
+          }
           lv_obj_set_hidden(id(gd_fl_msg), v.screen != ::espn::FlScreen::MESSAGE);
-          lv_obj_set_hidden(id(gd_fl_card), v.screen != ::espn::FlScreen::CARD);
-          lv_obj_set_hidden(id(gd_fl_list), v.screen != ::espn::FlScreen::LIST);
+          lv_obj_set_hidden(id(gd_fl_card), !card_on);
+          lv_obj_set_hidden(id(gd_fl_list), !list_on);
 
           if (v.screen == ::espn::FlScreen::MESSAGE) {
             // The title in the biggest font it fits in on one line
@@ -124,7 +153,8 @@ script:
             place(id(gd_fl_sub), wide ? f12 : f8, 6 + lv_font_get_line_height(tf) + 6);
             put(id(gd_fl_title), v.title);
             put(id(gd_fl_sub), v.sub);
-          } else if (v.screen == ::espn::FlScreen::CARD) {
+          }
+          if (card_on) {
             put(id(gd_fl_call), v.call);
             ink(id(gd_fl_call), v.emergency ? 0xFF2020 : 0xFFFFFF);
             put(id(gd_fl_airline), v.airline);
@@ -156,7 +186,8 @@ script:
                   if (kUp[v.vdir > 0 ? y : 6 - y] & (0x10 >> x))
                     lv_canvas_set_px(cv, x, y, c, LV_OPA_COVER);
             }
-          } else {
+          }
+          if (list_on) {
             for (size_t i = 0; i < ::espn::kFlListRows; i++) {
               const bool on = i < v.rows;
               char t[48] = "";

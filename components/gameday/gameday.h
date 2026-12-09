@@ -639,7 +639,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool flights_between() const { return this->wake_fl_; }
   // What the Flights page draws now (flights_page.h), wide for two panels:
   // the last read's planes moved on to where they are now. Main loop only.
-  void flights_view(::espn::FlView &v, bool wide) const;
+  void flights_view(::espn::FlView &v, bool wide, bool both = false) const;
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);

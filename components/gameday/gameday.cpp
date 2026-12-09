@@ -7515,7 +7515,7 @@ void GamedayComponent::apply_fl_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
+void GamedayComponent::flights_view(::espn::FlView &v, bool wide, bool both) const {
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
@@ -7527,6 +7527,7 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
   in.radius = radius;
   in.metric = this->fl_metric_();
   in.wide = wide;
+  in.both = both;
   in.list_turn = ((now - this->fl_on_ms_) / ::espn::kFlTurnMs) % 2 == 1;
   // The read's planes moved on to now (a copy: the read stays as it came),
   // nearest first, within the distance as it is set now.

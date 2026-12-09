@@ -658,6 +658,31 @@ static void test_page() {
   Sky one = sky_of({a});
   fl_compose(in, one, 0, nullptr, v);
   CHECK(v.screen == FlScreen::CARD);
+  CHECK_EQ((int) v.rows, 0);
+
+  // A bigger screen: the card with the list's rows, on the list's turn and
+  // off it. One plane is still the card alone.
+  in.both = true;
+  for (bool turn : {true, false}) {
+    in.list_turn = turn;
+    fl_compose(in, s, 0, &r, v);
+    CHECK(v.screen == FlScreen::CARD);
+    CHECK_STR(v.call, "AAL2192");
+    CHECK_STR(v.line2, "DFW > ORD");
+    CHECK_STR(v.where, "2.4 mi SW");
+    CHECK_EQ((int) v.rows, 2);
+    CHECK_STR(v.row[0], "AAL2192 12,400 2.4 mi");
+    CHECK_STR(v.row[1], "N123AB  3,500  5.0 mi");
+    CHECK(!v.row_emergency[0]);
+  }
+  fl_compose(in, one, 0, nullptr, v);
+  CHECK(v.screen == FlScreen::CARD);
+  CHECK_EQ((int) v.rows, 0);
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK(v.screen == FlScreen::MESSAGE);
+  CHECK_EQ((int) v.rows, 0);
+  in.both = false;
+  in.list_turn = true;
 
   // About to pass over the house: the card keeps the screen and says when.
   Plane o = at("0a0b0c", 1.0f, 180, 0, 360);
@@ -671,6 +696,16 @@ static void test_page() {
   CHECK(v.emergency);
   CHECK_STR(v.where, "Overhead in 5 s");
   CHECK_EQ((int) v.vdir, 0);
+  // A bigger screen keeps the list beside a plane passing overhead.
+  in.both = true;
+  fl_compose(in, over, 0, nullptr, v);
+  CHECK(v.screen == FlScreen::CARD);
+  CHECK(v.overhead);
+  CHECK_EQ((int) v.rows, 2);
+  CHECK_STR(v.row[0], "SWA100  3,000  0.6 mi");
+  CHECK(v.row_emergency[0]);
+  CHECK(!v.row_emergency[1]);
+  in.both = false;
   in.wide = false;
   fl_compose(in, over, 0, nullptr, v);
   CHECK_STR(v.where, "Overhead 5s");

@@ -84,7 +84,7 @@ struct FlView {
   int8_t vdir{0};    // 1 climbing, -1 descending, 0 level or overhead
   bool overhead{false};
   // LIST: a row per plane; one panel puts the altitude and distance on a
-  // second row under the callsign.
+  // second row under the callsign. A bigger screen's CARD has the rows too.
   uint8_t rows{0};
   char row[kFlListRows][24]{};
   char row2[kFlListRows][16]{};
@@ -100,6 +100,7 @@ struct FlPageIn {
   bool metric{false};
   bool wide{true};       // two panels, 128 wide
   bool list_turn{false};  // the list's turn, when there is more than one plane
+  bool both{false};       // a bigger screen: the card and the list together, no turns
 };
 
 // "12,400" or "3,780", the unit left off; "Ground"; "" when unknown.
@@ -125,6 +126,25 @@ inline const char *fl_dist_short(char *out, size_t n, float km, bool metric) {
   if (n > 0)
     out[at] = '\0';
   return out;
+}
+
+// The list's rows: the nearest planes, nearest first.
+inline void fl_list_rows(const FlPageIn &in, const Sky &sky, FlView &v) {
+  v.rows = (uint8_t) (sky.n < kFlListRows ? sky.n : kFlListRows);
+  for (uint8_t i = 0; i < v.rows; i++) {
+    const Plane &q = sky.p[i];
+    char alt[16], dist[16];
+    fl_alt_short(alt, sizeof(alt), q, in.metric);
+    v.row_emergency[i] = q.emergency;
+    if (in.wide) {
+      dist_text(dist, sizeof(dist), q.dist_km, in.metric);
+      snprintf(v.row[i], sizeof(v.row[i]), "%-8.8s%-7s%6s", plane_label(q), alt, dist);
+    } else {
+      fl_dist_short(dist, sizeof(dist), q.dist_km, in.metric);
+      snprintf(v.row[i], sizeof(v.row[i]), "%.8s", plane_label(q));
+      snprintf(v.row2[i], sizeof(v.row2[i]), "%s %s", alt, dist);
+    }
+  }
 }
 
 inline void fl_message(FlView &v, const char *title, const char *sub) {
@@ -168,27 +188,17 @@ inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route
   const Plane &p = sky.p[card];
   Cpa c = plane_cpa(p);
   v.overhead = cpa_overhead(c);
-  if (in.list_turn && sky.n > 1 && !v.overhead) {
+  if (in.list_turn && sky.n > 1 && !v.overhead && !in.both) {
     v.screen = FlScreen::LIST;
-    v.rows = (uint8_t) (sky.n < kFlListRows ? sky.n : kFlListRows);
-    for (uint8_t i = 0; i < v.rows; i++) {
-      const Plane &q = sky.p[i];
-      char alt[16], dist[16];
-      fl_alt_short(alt, sizeof(alt), q, in.metric);
-      v.row_emergency[i] = q.emergency;
-      if (in.wide) {
-        dist_text(dist, sizeof(dist), q.dist_km, in.metric);
-        snprintf(v.row[i], sizeof(v.row[i]), "%-8.8s%-7s%6s", plane_label(q), alt, dist);
-      } else {
-        fl_dist_short(dist, sizeof(dist), q.dist_km, in.metric);
-        snprintf(v.row[i], sizeof(v.row[i]), "%.8s", plane_label(q));
-        snprintf(v.row2[i], sizeof(v.row2[i]), "%s %s", alt, dist);
-      }
-    }
+    fl_list_rows(in, sky, v);
     return;
   }
 
   v.screen = FlScreen::CARD;
+  // A bigger screen has room for the list beside or under the card, so
+  // neither waits its turn. One plane is the card alone.
+  if (in.both && sky.n > 1)
+    fl_list_rows(in, sky, v);
   snprintf(v.call, sizeof(v.call), "%s", plane_label(p));
   v.emergency = p.emergency;
   const char *airline = p.call[0] ? airline_short(p.call) : nullptr;
