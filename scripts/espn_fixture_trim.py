@@ -229,13 +229,16 @@ inline bool filter_at(const std::string& p) { filter_prefix() = p; return true; 
 inline bool filter_end(bool r) { filter_prefix().clear(); return r; }
 template <typename F> F filter_reset(F f) { filter_prefix().clear(); return f; }
 template <typename V> void filter_log(const V& v) {
-  const char* path = getenv("FILTER_LOG");
+  const char* path = getenv("FILTER_LOG");  // a folder
   if (path == nullptr || filter_prefix() == "-") return;
-  std::string s = filter_prefix() + "\\t";
-  serializeJson(v, s);
+  std::string json;  // serializeJson replaces what a string holds
+  serializeJson(v, json);
+  std::string s = filter_prefix() + "\\t" + json;
   static std::set<std::string> seen;
   if (!seen.insert(s).second) return;
-  FILE* f = fopen(path, "a");
+  // One file a process, so tests running at once can't mix their lines.
+  std::string name = std::string(path) + "/" + std::to_string(getpid()) + ".log";
+  FILE* f = fopen(name.c_str(), "a");
   if (f == nullptr) return;
   fprintf(f, "%s\\n", s.c_str());
   fclose(f);
@@ -306,16 +309,21 @@ def patch_arduinojson(text):
         if text.count(old) != 1:
             raise SystemExit(f"ArduinoJson.h changed: can't find {old.splitlines()[0]!r} once; update patch_arduinojson")
         text = text.replace(old, new)
-    return "#include <cstdio>\n#include <cstdlib>\n#include <set>\n#include <string>\n" + text
+    return "#include <cstdio>\n#include <cstdlib>\n#include <set>\n#include <string>\n#include <unistd.h>\n" + text
 
 
 def merge_log(lines):
     """The union of the logged filters: one a line, "<path>\t<filter>"."""
     fields = None
-    for line in lines:
+    for n, line in enumerate(lines, 1):
         if line.strip():
-            prefix, _, f = line.partition("\t")
-            fields = merge(fields, rooted(prefix, json.loads(f)))
+            prefix, tab, f = line.partition("\t")
+            try:
+                if not tab:
+                    raise ValueError("no tab")
+                fields = merge(fields, rooted(prefix, json.loads(f)))
+            except ValueError as e:
+                raise SystemExit(f"filter log line {n} doesn't read ({e}): {line[:200]!r}")
     return fields
 
 
@@ -328,14 +336,21 @@ def learn():
         header = root / "tests" / "ArduinoJson.h"
         header.write_text(patch_arduinojson(header.read_text()))
         patch_sites(root)
-        log = root / "filters.log"
-        env = dict(os.environ, FILTER_LOG=str(log))
+        logs = root / "filters"
+        logs.mkdir()
+        env = dict(os.environ, FILTER_LOG=str(logs))
         jobs = str(os.cpu_count() or 2)
         for target in ("all", "heap"):
-            r = subprocess.run(["make", "-C", str(root / "tests"), "-j", jobs, target], env=env)
+            # PYTHON=true: the tests' own Python checks, this script's
+            # `check` among them, don't run against the copy.
+            r = subprocess.run(["make", "-C", str(root / "tests"), "-j", jobs, target, "PYTHON=true"], env=env)
             if r.returncode != 0:
                 raise SystemExit(f"make {target} failed ({r.returncode}); the fields file is unchanged")
-        fields = merge_log(log.read_text().splitlines())
+        lines = [line for f in sorted(logs.iterdir()) for line in f.read_text().splitlines()]
+        # Kept for a look when the merge fails: tests/build is the tests' own scratch.
+        (REPO / "tests" / "build").mkdir(exist_ok=True)
+        (REPO / "tests" / "build" / "espn_filters.log").write_text("\n".join(lines) + "\n")
+        fields = merge_log(lines)
     FIELDS.write_text(json.dumps(fields, indent=1, sort_keys=True) + "\n")
     print(f"wrote {FIELDS.relative_to(REPO)}")
 
@@ -414,7 +429,12 @@ def selftest():
               "    return Filter(member.isNull() ? variant_[\"*\"] : member);\n"
               "ARDUINOJSON_END_PUBLIC_NAMESPACE\n\nusing namespace ArduinoJson;\n")
     patched = patch_arduinojson(header)
-    assert patched.count("filter_log(") == 4 and ", 0);" in patched
+    assert patched.count("filter_log(") == 4 and ", 0);" in patched and "getpid()" in patched
+    try:
+        merge_log(['{"a":true}'])
+        raise AssertionError("a line with no path merged")
+    except SystemExit:
+        pass
     print("espn_fixture_trim selftest: ok")
     return 0
 

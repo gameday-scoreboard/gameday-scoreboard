@@ -1,1 +1,1 @@
-{"$ref":"http://sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057450/competitions/401839142/status?lang=en&region=us","clock":0.0,"displayClock":"0:00","period":29,"type":{"id":"2","name":"STATUS_IN_PROGRESS","state":"in","completed":false,"description":"In Progress","detail":"In Progress","shortDetail":"In Progress"},"flag":"GREEN"}
+{"period":29,"type":{"state":"in"},"flag":"GREEN"}
