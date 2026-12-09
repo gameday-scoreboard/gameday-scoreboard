@@ -1976,6 +1976,73 @@ void test_walk() {
   walk_open(w, 0xFFFFF000u);
   SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
 
+  // Where's home's offer, as walk_set_ and walk_loop_ keep it: six home
+  // teams from Use my location, then the owner goes on without adding them.
+  // hometeams= brings Where's home back with the town and the count only.
+  {
+    uint8_t offer = 0;
+    bool sliding = false;
+    auto after = [&]() {  // walk_offer_drop_, after each post and each loop
+      if (!walk_offer_stays(w, sliding))
+        offer = 0;
+    };
+    walk_close(w);
+    walk_open(w, 0);
+    walk_show(w, WalkView::HOME, 1000);  // town= and hometeams=6&offer=...
+    offer = 6;
+    after();
+    SCHECK(offer == 6, "the offer shows on Where's home");
+    walk_post(w, 2000);
+    walk_open(w, 3000);
+    after();
+    SCHECK(offer == 6, "and stays while the walkthrough is still on Where's home");
+    // The panel's name (Back to Where is this scoreboard?), then Where's home again.
+    walk_show(w, WalkView::NAME, 4000);
+    after();
+    walk_show(w, WalkView::HOME, 5000);  // hometeams=6, no offer=
+    after();
+    SCHECK(w.view == WalkView::HOME && offer == 0, "left for the name: Where's home again shows no old offer");
+    // A brightness move over it: back to Where's home 3 s later, without it.
+    offer = 6;
+    walk_show(w, WalkView::BRIGHT, 6000);
+    after();
+    SCHECK(offer == 0, "a brightness move takes the offer off");
+    SCHECK(walk_tick(w, 6000 + kWalkBrightMs) && w.view == WalkView::HOME && offer == 0,
+           "and Where's home comes back without it");
+    // A Celebrations sample, a pick that steps aside, the screen giving up.
+    offer = 6;
+    walk_show(w, WalkView::SAMPLE, 10000, kWalkSampleMs);
+    after();
+    SCHECK(offer == 0, "a sample takes it off");
+    walk_show(w, WalkView::HOME, 11000);
+    offer = 6;
+    walk_show(w, WalkView::ASIDE, 12000);
+    after();
+    SCHECK(offer == 0, "a pick of what the panel runs takes it off");
+    walk_show(w, WalkView::HOME, 13000);
+    offer = 6;
+    SCHECK(walk_tick(w, 13000 + kWalkGiveUpMs) && !w.open, "the screen gives up");
+    after();
+    SCHECK(offer == 0, "and the offer goes with it");
+    // An offer posted while the screen isn't on Where's home (no town yet).
+    walk_open(w, 0);
+    offer = 6;
+    after();
+    SCHECK(offer == 0, "an offer with Where's home not up isn't kept for later");
+    // Add all: the teams slide into the row from the offer, so it stays
+    // until the slide is over (walk_loop_ then spends it).
+    walk_show(w, WalkView::HOME, 1000);
+    offer = 6;
+    walk_show(w, WalkView::TEAMS, 2000);  // favs=... adds the six
+    sliding = true;
+    after();
+    SCHECK(offer == 6, "adding them keeps the offer for the slide");
+    sliding = false;
+    after();
+    SCHECK(offer == 0, "and it's spent once the slide is over");
+    walk_close(w);
+  }
+
   // The slider's words: 1 is 0%, 255 is 100%, as the device page says them.
   SCHECK(walk_bright_pct(1) == 0 && walk_bright_pct(255) == 100 && walk_bright_pct(128) == 50 &&
              walk_bright_pct(103) == 40 && walk_bright_pct(0) == 0 && walk_bright_pct(300) == 100,
