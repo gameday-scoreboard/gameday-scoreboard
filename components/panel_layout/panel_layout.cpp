@@ -93,10 +93,16 @@ void PanelLayout::set_big(uint8_t big) {
   const uint8_t was = this->big_;
   this->big_ = big;
   if (!this->big_pref_.save(&this->big_) || !global_preferences->sync()) {
-    // A restart would only come back on the old layout, so keep it and say so.
-    ESP_LOGW(TAG, "Couldn't save what a bigger screen shows, keeping %s", panel_shape::big_word(was));
-    this->big_ = was;
-    return;
+    // sync() reports a failure when any pending save fails, often another
+    // setting's from the same request, and drops them all either way, so a
+    // load now reads what flash holds. Keep the old choice only when ours
+    // didn't stick: a restart would come back on the old layout.
+    uint8_t stored = was;
+    if (!this->big_pref_.load(&stored) || stored != big) {
+      ESP_LOGW(TAG, "Couldn't save what a bigger screen shows, keeping %s", panel_shape::big_word(was));
+      this->big_ = was;
+      return;
+    }
   }
   if (drawn)
     App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
