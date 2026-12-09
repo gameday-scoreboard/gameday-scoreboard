@@ -7789,7 +7789,8 @@ void GamedayComponent::run_f1_job_() {
 // Worker task. The UFC page's read: the card, then the document of the bout
 // the board will show when the page doesn't have it yet (its title and its
 // place on the card). That one failing leaves the board without them until
-// the next read tries again.
+// the next read tries again, or after ESPN refused it until its wait is over
+// (ufc_info_hold, UfcInfoWait).
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
   auto one = [this](const char *url, int *http, auto parse) -> bool {
@@ -7814,11 +7815,12 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
-  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have)
+  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
     return;
   const uint32_t bout = j.ufc_card.bout[pick].id;
   ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, bout);
-  j.ufc_info_ok = one(url, nullptr, [&j, bout](::espn::WxSource &s) {
+  j.ufc_info_tried = true;
+  j.ufc_info_ok = one(url, &j.ufc_info_http, [&j, bout](::espn::WxSource &s) {
     return ::espn::parse_ufc_bout_from(s, bout, j.ufc_info);
   });
 }
@@ -8999,8 +9001,10 @@ std::string GamedayComponent::ages_json_() const {
   const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
   const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
   const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
-  char buf[100];
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1);
+  const uint32_t ufc_ok = this->ufc_.ok_ms;
+  const int32_t ufc = ufc_ok != 0 ? (int32_t) ((now - ufc_ok) / 1000) : -1;
+  char buf[128];  // ages_json's widest is 121 characters
+  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1, ufc);
   return buf;
 }
 
