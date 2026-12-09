@@ -5857,7 +5857,9 @@ const homeColleges = (state) => {
     const c = r.crash || {};
     add("Saved crash", !c.count ? "None" : c.count + (c.count === 1 ? " crash" : " crashes") + (c.reason ? ", last a " + c.reason : "")
       + (c.time ? " on " + dayTime(c.time) : "") + (c.version ? " running " + c.version : ""));
-    if (r.log) {
+    if (r.log && r.log.ring === false) {
+      add("Recent log", "Not kept on this panel (no room)");
+    } else if (r.log) {
       const lines = String(r.log.lines || "").split("\n").filter(Boolean).length;
       add("Recent log", lines + (lines === 1 ? " line" : " lines") + (r.log.level != null ? ", kept at " + (LOG_LEVELS[r.log.level] || r.log.level) : "")
         + (r.log.dropped ? ", " + r.log.dropped + " missed" : ""));
@@ -5904,8 +5906,8 @@ const homeColleges = (state) => {
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), 15000);
       const r = await fetch("/gameday/report", { cache: "no-store", signal: ctl.signal });
-      clearTimeout(t);
       const d = await r.json().catch(() => null);
+      clearTimeout(t);
       if (n !== reportRead) return;
       if (r.ok && d && d.v === 1) {
         reportDoc = d;
@@ -5959,17 +5961,21 @@ const homeColleges = (state) => {
     if (!reportDoc) { msg.textContent = "The panel's report isn't ready yet. Wait for it under What gets sent."; return; }
     reportSend.disabled = true;
     msg.textContent = "Sending...";
+    // Closed and opened again while this was on its way: the box belongs to a
+    // new report now, so this answer leaves its words and buttons alone.
+    const n = reportRead;
     let r = null;
     let status = 0;
+    const ctl = new AbortController();
     try {
-      const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), 20000);
       const res = await fetch(REPORT_TO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, cache: "no-store" });
-      clearTimeout(t);
       status = res.status;
       r = await res.json().catch(() => null);
+      clearTimeout(t);
     } catch (_) {}
     reportSend.disabled = false;
+    if (n !== reportRead) return;
     if (r && r.ok) {
       reportSend.hidden = true;
       $("#reportText").value = "";
@@ -5981,6 +5987,8 @@ const homeColleges = (state) => {
     reportSend.textContent = "Try again";
     msg.textContent = r && typeof r.error === "string" && r.error
       ? r.error + (Array.isArray(r.details) && r.details.length ? " " + r.details.join(" ") : "")
+      // A timeout can come after support took the report, so retrying could file it twice.
+      : ctl.signal.aborted ? "Support didn't answer in time. Your report may have arrived: check your email before you try again."
       : status ? "Support couldn't take the report (HTTP " + status + "). Try again in a minute."
       : "Couldn't reach Game Day support. Check that this phone or computer is online, then try again.";
   };

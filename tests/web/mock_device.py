@@ -50,10 +50,11 @@ answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
 the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
-out (pages/wizmote.yaml). "report" in the reset body replaces top-level keys of
-the recorded problem report; fail "report" is firmware without it (404), and
-"report_full" a panel with no PSRAM left for it (500, as report_page.cpp). Both send the switch and the status as the panel
-does, the switch first. "settings" is firmware without the backup: /gameday/settings
+out (pages/wizmote.yaml). Both send the switch and the status as the panel
+does, the switch first. "report" in the reset body replaces top-level keys of
+the recorded problem report; fail "report" is firmware without it (404),
+"report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
+"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -2016,6 +2017,21 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
 
+    def _stall(self, body):
+        """Wi-Fi dropping mid-answer: the headers and half the body, then nothing until the page gives up."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2070,6 +2086,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown route"})
             if "report_full" in FAIL:
                 return self._json(500, {"error": "no room for the report"})
+            if "report_stall" in FAIL:
+                return self._stall(json.dumps(REPORT).encode())
             return self._json(200, REPORT)
         if u.path == "/events":
             return self._events()

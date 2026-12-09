@@ -100,7 +100,9 @@ test("Report a problem shows the whole report, and opening and closing it sends 
   await page.locator("#reportOpen").click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#reportModal")).toBeHidden();
-  await page.waitForTimeout(300);
+  // A fresh read on the next open shows the page has moved on past the closes.
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   expect(posted).toEqual([]);
 });
 
@@ -229,4 +231,64 @@ test("Report a problem names favorites, the saved crash, the log level and keys 
   await page.getByRole("button", { name: "Show the raw report" }).click();
   expect((await raw(page)).report).toEqual({ ...RECORDED, favs: ["nfl:6", "", "", "", "nfl:999999"], mode: 5, crash, log,
     health: { ...RECORDED.health, fl_read_s: 30 }, extra: true });
+
+  // A panel with no room for its log says so, rather than "0 lines".
+  await reset(request, { report: { log: { ring: false, dropped: 0, lines: "" } } });
+  await page.locator("#reportCancel").click();
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+  expect(await fact(page, "Recent log")).toBe("Not kept on this panel (no room)");
+});
+
+test("Report a problem gives up on a report that stops partway, and on support not answering", async ({ page, request }) => {
+  await reset(request, { fail: ["report_stall"] });
+  await page.clock.install();
+  let held = null;
+  const posted = await helpDesk(page, (route) => { held = route; });
+  await page.goto("/#device");
+  const headers = page.waitForResponse((r) => r.url().endsWith("/gameday/report"));
+  await page.locator("#reportOpen").click();
+  await headers;
+  // The panel's answer started and then stopped: the 15 s limit still holds.
+  await expect(page.locator("#reportStatus")).toHaveText("Reading the panel's report...");
+  await page.clock.fastForward(16000);
+  await expect(page.locator("#reportStatus")).toHaveText("Couldn't read the panel's report. Close this and open it again.");
+
+  // Support takes the post but never answers: the report may be in, so the
+  // page doesn't say the owner is offline.
+  await reset(request);
+  await page.locator("#reportCancel").click();
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+  await page.locator("#reportEmail").fill("fan@example.com");
+  await page.locator("#reportText").fill("The ticker stopped");
+  await page.locator("#reportSend").click();
+  await expect.poll(() => posted.length).toBe(1);
+  await page.clock.fastForward(21000);
+  await expect(page.locator("#reportMsg")).toHaveText("Support didn't answer in time. Your report may have arrived: check your email before you try again.");
+  await expect(page.locator("#reportSend")).toHaveText("Try again");
+  await held.fulfill({ json: { ok: true } }).catch(() => {});
+});
+
+test("Report a problem leaves a box opened again alone when an earlier send lands", async ({ page, request }) => {
+  await reset(request);
+  let held = null;
+  const posted = await helpDesk(page, (route) => { held = route; });
+  await open(page);
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+  await page.locator("#reportEmail").fill("fan@example.com");
+  await page.locator("#reportText").fill("The score froze");
+  await page.locator("#reportSend").click();
+  await expect(page.locator("#reportMsg")).toHaveText("Sending...");
+  await expect.poll(() => posted.length).toBe(1);
+  await page.locator("#reportCancel").click();
+  await page.locator("#reportOpen").click();
+  await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+  await page.locator("#reportText").fill("new words");
+  await held.fulfill({ json: { ok: true } });
+  // Send comes back once the earlier post is answered, and the new words stay.
+  await expect(page.locator("#reportSend")).toBeEnabled();
+  await expect(page.locator("#reportSend")).toBeVisible();
+  await expect(page.locator("#reportText")).toHaveValue("new words");
+  await expect(page.locator("#reportMsg")).toHaveText("");
 });
