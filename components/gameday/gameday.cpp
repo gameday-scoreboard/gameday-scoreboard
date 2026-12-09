@@ -7339,6 +7339,8 @@ void GamedayComponent::load_fl_() {
     this->fl_.rad = ::espn::kFlRadiusDefault;
   if (this->fl_.face > 8)
     this->fl_.face = 0;
+  if (this->fl_.look >= ::espn::kFlLookPicks)
+    this->fl_.look = 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7373,8 +7375,9 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
-  ESP_LOGI(TAG, "Flights: within %s, facing %s", radius,
-           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f));
+  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
+  ESP_LOGI(TAG, "Flights: within %s, facing %s, look %s", radius,
+           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f), kLooks[this->fl_.look]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -7682,7 +7685,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.ms = now - this->fl_on_ms_;
   if (this->clock_set_())
     s.hour = (int8_t) this->time_->now().hour;
-  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
+  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms), f, s);
   return true;
 }
 
@@ -8763,6 +8766,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // page says it.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
+  doc["fllook"] = this->fl_.look;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -12049,6 +12053,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_FACE:
         fl.face = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_LOOK:
+        fl.look = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));
