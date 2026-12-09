@@ -73,6 +73,7 @@ struct Settings {
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
+  bool scores{false};  // other games' scores on the ticker, off out of the box
   int celebrate{2};  // celebrate.h CelebLevel
   bool walk{false};  // the setup screen is up (walk.h)
   int records{0};    // records.h RecordsLive, At breaks
@@ -303,6 +304,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("banner", s.banner);
   flag("favtake", s.favtake);
   flag("leaders", s.leaders);
+  flag("scores", s.scores);
   flag("field", s.field);
   flag("winbar", s.winbar);
   flag("spark", s.spark);
@@ -535,6 +537,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::BANNER: s.banner = op.on; break;
     case SetKind::FAVTAKE: s.favtake = op.on; break;
     case SetKind::LEADERS: s.leaders = op.on; break;
+    case SetKind::SCORES: s.scores = op.on; break;
     case SetKind::FIELD: s.field = op.on; break;
     case SetKind::WINBAR: s.winbar = op.on; break;
     case SetKind::SPARK: s.spark = op.on; break;
@@ -757,6 +760,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["banner"] = s.banner;
   doc["favtake"] = s.favtake;
   doc["leaders"] = s.leaders;
+  doc["scores"] = s.scores;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
   doc["records"] = records_live_word((RecordsLive) s.records);

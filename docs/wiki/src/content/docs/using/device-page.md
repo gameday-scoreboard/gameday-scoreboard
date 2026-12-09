@@ -126,7 +126,7 @@ The chooser is for favorites only.
 
 ### Ticker
 
-What scrolls along the bottom of the panel during a game. All of them start on. See [The ticker](/using/ticker/).
+What scrolls along the bottom of the panel during a game. All of them start on except **Other games' scores**. See [The ticker](/using/ticker/).
 
 | Setting | What it does |
 | --- | --- |
@@ -136,6 +136,7 @@ What scrolls along the bottom of the panel during a game. All of them start on. 
 | **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. |
 | **Odds, TV and win chance** | The line, over/under and TV channel before the start, when ESPN has them, in football who is favored to win during the game, and in volleyball the TV channel during the match. |
 | **Pre-game season leaders** | Before the game, each team's season leader: the passing leader with yards and touchdowns in football, home runs in baseball, points per game in basketball and points in hockey. |
+| **Other games' scores** | Off to start. After the game's own line, the scores of other games today in the leagues the panel follows, three at a time, in each team's colors. See [Other games' scores](/using/ticker/#other-games-scores). |
 
 Only the switches for sports your panel follows are shown. Hockey and basketball have no game situation line, so they have no switch of their own.
 

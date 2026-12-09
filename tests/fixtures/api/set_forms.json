@@ -49,6 +49,7 @@
   "jump": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "banner": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "leaders": {"form": "1 on, anything else off", "ok": ["1", "0"]},
+  "scores": {"form": "1 shows other games' scores on the ticker after the game's own line, anything else off", "ok": ["1", "0"]},
   "field": {"form": "1 on, anything else off: football's field strip on a wide board", "ok": ["1", "0"]},
   "winbar": {"form": "1 on, anything else off: the win chance line under the clock on a wide board", "ok": ["1", "0"]},
   "records": {"form": "Team records during games on a wide board: breaks (shown at breaks, hidden while the clock runs), always or never; any other word is refused", "ok": ["breaks", "always", "never"], "bad": ["1", "", "Never", "hidden"]},
