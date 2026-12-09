@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+//
+// The UFC page's part of GamedayComponent, in its own file as the golf
+// page's is (golf_page.cpp says why). The read itself, run_ufc_job_, is in
+// gameday.cpp with the other reads, beside the fetch task's reader.
+#include "gameday.h"
+#include "in_place.h"
+
+#include <cctype>
+#include <cstring>
+#include <ctime>
+
+#include "esphome/core/hal.h"
+#include "esphome/core/helpers.h"
+#include "esphome/core/log.h"
+#include "esphome/core/preferences.h"
+
+// Built for size, as ufc_page.h is.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
+namespace esphome {
+namespace gameday {
+
+static const char *const TAG = "gameday.ufc";
+
+void GamedayComponent::load_ufc_() {
+  UfcData &d = this->ufc_;
+  d.pref = global_preferences->make_preference<PrefsUfc>(fnv1_hash("gameday_ufc_v1"));
+  if (!d.pref.load(&d.prefs))
+    d.prefs = PrefsUfc{};
+  d.prefs.pinned = d.prefs.pinned != 0 ? 1 : 0;
+}
+
+void GamedayComponent::set_ufc_pinned(bool pinned) {
+  if (pinned == this->ufc_pinned())
+    return;
+  this->ufc_.prefs.pinned = pinned ? 1 : 0;
+  this->ufc_.pref.save(&this->ufc_.prefs);
+  ESP_LOGI(TAG, pinned ? "UFC picked under Showing" : "UFC no longer picked under Showing");
+  this->sync_soon();
+}
+
+uint32_t GamedayComponent::ufc_held_() const {
+  const UfcData &d = this->ufc_;
+  return d.held != 0 && millis() - d.held_ms < ::espn::kUfcHoldMs ? d.held : 0;
+}
+
+// Whether the page is up on a lit screen (only then does it read), and its
+// frames: four a second, enough for the round clock's seconds.
+void GamedayComponent::ufc_tick_() {
+  UfcData &d = this->ufc_;
+  const uint32_t now = millis();
+  if (d.on && now - d.frame_ms >= 250) {
+    d.frame_ms = now;
+    this->ufc_frame_();
+  }
+  if (now - d.tick_ms < 250)
+    return;
+  d.tick_ms = now;
+  bool on = false;
+  const FxState *f = this->fx_state_;
+  if (f != nullptr && f->page != nullptr) {
+    auto at = f->page->active_index();
+    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
+    on = page != nullptr && strcmp(page, "UFC") == 0;
+  }
+  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  if (on == d.on)
+    return;
+  d.on = on;
+  // Up again: read at once, and a card older than its next read isn't drawn
+  // as current while that read runs (picked again days later): the page and
+  // /gameday/state say it is loading, and no bout that ended meanwhile is
+  // held as if it just had. Failures from the last visit don't carry over,
+  // unless ESPN refused reads (403 or 429): that wait stands.
+  if (on) {
+    d.read_ms = 0;
+    if (!d.fail.b.throttled) {
+      d.fail.ms = 0;
+      d.fail.b.streak = 0;
+    }
+    const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+    if (d.card.valid && ::espn::ufc_stale(true, d.ok_ms, now, ::espn::ufc_every(d.card, tnow))) {
+      d.card.valid = false;
+      d.ok_ms = 0;
+      d.held = 0;
+      d.shown = 0;
+    }
+  }
+  ESP_LOGI(TAG, on ? "UFC page: up" : "UFC page: down");
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// Main loop: a scoreboard read is due, as often as the card needs
+// (ufc_every), and not while a failure's wait runs.
+bool GamedayComponent::ufc_due_() {
+  if (this->busy_ || this->demo_playing_())
+    return false;
+  const UfcData &d = this->ufc_;
+  const uint32_t now = millis();
+  if (d.fail.waiting(now))
+    return false;
+  const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  return d.read_ms == 0 || now - d.read_ms >= ::espn::ufc_every(d.card, tnow);
+}
+
+void GamedayComponent::start_ufc_job_() {
+  ::espn::reset_in_place(this->job_);
+  Job &j = this->job_;
+  j.generation = this->generation_;
+  j.need_ufc = true;
+  j.ufc_held = this->ufc_held_();
+  j.ufc_have = this->ufc_.info.bout;
+  this->ufc_.read_ms = millis() == 0 ? 1 : millis();
+  this->start_worker_();
+}
+
+// A read failed or was given up on: the backoff's wait, then a read at once.
+// While a bout is on, the first few waits stay short: a round moves on.
+void GamedayComponent::ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms) {
+  UfcData &d = this->ufc_;
+  d.fail.ms = now == 0 ? 1 : now;
+  d.fail.backoff_ms = d.fail.b.fail(refused, retry_after_ms, random_uint32());
+  if (d.fail.b.streak <= 3 && !d.fail.b.throttled && ::espn::ufc_every(d.card, 0) == ::espn::kUfcLiveMs)
+    d.fail.backoff_ms = std::min<uint32_t>(d.fail.backoff_ms, ::espn::kUfcLiveMs * 2);
+  d.read_ms = 0;
+}
+
+void GamedayComponent::apply_ufc_job_() {
+  Job &j = this->job_;
+  UfcData &d = this->ufc_;
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  if (!j.ufc_ok) {
+    this->ufc_fail_(now, ::espn::is_throttle_status(j.ufc_http), j.retry_after_ms);
+    ESP_LOGW(TAG, "UFC: read failed, %u in a row (HTTP %d), next in %us", (unsigned) d.fail.b.streak, j.ufc_http,
+             (unsigned) (d.fail.backoff_ms / 1000));
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
+  d.fail.ms = 0;
+  d.fail.b.clear();
+  // The bout on the board ended since the last read: it stays a while
+  const int was = ::espn::ufc_find(d.card, d.shown);
+  const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
+  const bool new_card = j.ufc_card.event != d.card.event || !d.card.valid;
+  d.card = j.ufc_card;
+  d.ok_ms = now;
+  const int at = ::espn::ufc_find(d.card, d.shown);
+  if (at >= 0 && before != ::espn::UfcState::FINAL && d.card.bout[at].state == ::espn::UfcState::FINAL) {
+    d.held = d.shown;
+    d.held_ms = now;
+    const ::espn::UfcBout &b = d.card.bout[at];
+    ESP_LOGI(TAG, "UFC: %s vs %s is over, %s won", b.red.name, b.blue.name,
+             b.red.winner ? b.red.name : b.blue.winner ? b.blue.name : "nobody");
+  }
+  // The read picked its bout before this one held a bout that just ended, so
+  // its details can be the next bout's: they don't replace the held bout's
+  const int board = ::espn::ufc_pick(d.card, this->ufc_held_());
+  const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
+  if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
+    d.info = j.ufc_info;
+  if (new_card) {
+    ESP_LOGI(TAG, "UFC: %s, %u bouts", d.card.name[0] != '\0' ? d.card.name : "no card listed", (unsigned) d.card.n);
+    if (d.card.dropped != 0)
+      ESP_LOGW(TAG, "UFC: the card has %u more bouts than the panel keeps; the first %u are left off",
+               (unsigned) d.card.dropped, (unsigned) d.card.dropped);
+  }
+  const int pick = board;
+  const uint32_t id = on_board;
+  if (id != d.shown) {
+    d.shown = id;
+    if (pick >= 0)
+      ESP_LOGI(TAG, "UFC: on the board, %s vs %s, %s", d.card.bout[pick].red.name, d.card.bout[pick].blue.name,
+               ::espn::ufc_state_key(d.card.bout[pick].state));
+  }
+  this->rebuild_state_(&this->last_fields_);
+}
+
+// One frame into the canvas at the card's width (card_size.h): a single panel draws
+// the left half.
+void GamedayComponent::ufc_frame_() {
+  lv_obj_t *cv = this->ufc_.canvas;
+  lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
+  if (buf == nullptr || buf->data == nullptr)
+    return;
+  const int32_t w = card_w();
+  ::espn::UfcCanvas c;
+  c.px = (uint16_t *) buf->data;
+  c.stride = (int) (buf->header.stride / 2);
+  c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
+  c.h = 64;
+  this->ufc_draw(c);
+  lv_obj_invalidate(cv);
+}
+
+void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
+  const UfcData &d = this->ufc_;
+  ::espn::UfcPageIn in;
+  in.msg_title = "UFC";
+  char when[24] = "";
+  const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  const bool failing = d.fail.ms != 0;
+  if (!d.card.valid || ::espn::ufc_stale(failing, d.ok_ms, millis(), ::espn::ufc_every(d.card, tnow))) {
+    in.msg_sub = failing ? "No fight data right now, trying again" : "Loading the fight card";
+    ::espn::ufc_draw(c, in);
+    return;
+  }
+  const int pick = ::espn::ufc_pick(d.card, this->ufc_held_());
+  if (pick < 0) {
+    in.msg_sub = d.card.event != 0 ? "The bouts aren't listed yet" : "No fight card listed right now";
+    ::espn::ufc_draw(c, in);
+    return;
+  }
+  const ::espn::UfcBout &b = d.card.bout[pick];
+  in.card = &d.card;
+  in.bout = pick;
+  in.info = d.info.bout == b.id ? &d.info : nullptr;
+  in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
+  if (tnow != 0 && b.start > tnow && !::espn::ufc_underway(d.card)) {
+    // Before the card: when its part starts, this week by the hour
+    struct tm lt {};
+    const time_t at = (time_t) b.start;
+    localtime_r(&at, &lt);
+    char raw[24];
+    strftime(raw, sizeof(raw), b.start - tnow < 6 * 86400 ? "%a %l:%M %p" : "%a %b %e", &lt);
+    // strftime's %l and %e pad with a space: upper case, single spaces
+    size_t o = 0;
+    for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(when); i++) {
+      const char ch = (char) toupper((unsigned char) raw[i]);
+      if (ch == ' ' && (o == 0 || when[o - 1] == ' '))
+        continue;
+      when[o++] = ch;
+    }
+    when[o] = '\0';
+    in.when = when;
+  }
+  ::espn::ufc_draw(c, in);
+}
+
+}  // namespace gameday
+}  // namespace esphome
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

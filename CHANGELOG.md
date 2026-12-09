@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The NWSL joins the panel, the ticker can run other games' scores, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report.
+UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report.
 
 ### ✨ New
 
+- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's color with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)

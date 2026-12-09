@@ -191,6 +191,10 @@ const homeColleges = (state) => {
           <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
           <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
         </div>
+        <div id="ufcCtls" hidden>
+          <p class="hint">UFC stays up, through restarts too, until you pick another page. It shows the bout on, else the one up next, else the main event.</p>
+          <p class="hint" id="ufcNow" hidden></p>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -1164,7 +1168,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1833,6 +1837,27 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+  };
+  // ---- the UFC page (components/gameday/ufc.h) ------------------------
+  // What the page is doing, under Showing.
+  const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
+                      break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
+  const ufcStatus = (u) => {
+    if (!u.on) return "Not reading: UFC isn't on screen";
+    if (u.fails > 0)
+      return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
+    if (u.read_s < 0) return "Loading the fight card";
+    if (!u.card) return "No fight card listed right now";
+    if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
+    const bout = (u.red || "TBA") + " vs " + (u.blue || "TBA") + (u.title ? ", title fight" : "");
+    const clock = Math.floor(u.clock / 60) + ":" + String(u.clock % 60).padStart(2, "0");
+    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left" : UFC_STATE[u.state] || u.state;
+    return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
+  };
+  const renderUfc = () => {
+    const u = S.ufc;
+    $("#ufcNow").hidden = !u;  // firmware from before the UFC page
+    if (u) $("#ufcNow").textContent = ufcStatus(u);
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
@@ -2870,6 +2895,7 @@ const homeColleges = (state) => {
     renderWeather();
     renderFlights();
     renderF1();
+    renderUfc();
     renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
@@ -3426,6 +3452,7 @@ const homeColleges = (state) => {
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
       $("#golfpCtls").hidden = v !== "Golf";
+      $("#ufcCtls").hidden = v !== "UFC";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },

@@ -213,12 +213,15 @@ esphome:
               ESP_LOGI("clock", "Back on the Clock, as Showing was before the restart");
               id(page_manager).show_page("page_time_date");
             }
-            // The Golf page (pages/golf.yaml): its canvas to the component,
-            // which keeps the pick in the page's preference. Here and not in
-            // an on_boot of its own: each one takes 36 bytes of internal RAM
-            // (its trigger, automation and action), and the build sits at its
-            // static RAM cap (firmware/budget.json).
+            // The Golf and UFC pages (pages/golf.yaml, pages/ufc.yaml): their
+            // canvases to the component, which keeps each pick in the page's
+            // preference. Here and not in an on_boot of their own: each one
+            // takes 36 bytes of internal RAM (its trigger, automation and
+            // action), and the build sits at its static RAM cap
+            // (firmware/budget.json). One callback for both, and one flag
+            // for the page put back after a restart.
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
+            id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               if (::espn::golf_page_flags().own_change) {
@@ -226,11 +229,16 @@ esphome:
                 return;
               }
               id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
+              id(gameday_ctl).set_ufc_pinned(page != nullptr && strcmp(page, "UFC") == 0);
             });
             if (id(gameday_ctl).golf_pinned()) {
               ESP_LOGI("golf", "Back on Golf after a restart");
               ::espn::golf_page_flags().own_change = true;
               id(page_manager).show_page("gd_golfp_page");
+            } else if (id(gameday_ctl).ufc_pinned()) {
+              ESP_LOGI("ufc", "Back on UFC after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_ufc_page");
             }
 
 external_components:
@@ -272,6 +280,8 @@ packages:
   f1: !include pages/f1.yaml
   # A golf tournament: the race to the flag, the climb, movers, your golfer
   golf_page: !include pages/golf.yaml
+  # A fight card: the bout on, its round and clock, the fighters' records
+  ufc_page: !include pages/ufc.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)
   qc: !include pages/qc.yaml
   # Dims a hot panel and caps one on a weak power brick, and says why

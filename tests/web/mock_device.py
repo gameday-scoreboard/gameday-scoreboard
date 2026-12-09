@@ -301,6 +301,10 @@ INITIAL = {
     "golfscenes": "board,golfer,course,holecam",
     "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
+    # The UFC page (ufc.h): what it is doing, rebuilt by state_doc() while it
+    # is up.
+    "ufc": {"on": False, "card": "", "bouts": 0, "red": "", "blue": "", "state": "", "round": 0, "clock": 0,
+            "title": False, "read_s": -1, "fails": 0},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
@@ -342,7 +346,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
      "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -711,6 +715,17 @@ def state_doc():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         gp["on"] = entity("Select Page")["value"] == "Golf" and light["state"] == "ON"
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
+    ufc = STATE.get("ufc")
+    if ufc is not None:
+        light = next(e for e in ENTITIES if e["domain"] == "light")
+        was = ufc["on"]
+        ufc["on"] = entity("Select Page")["value"] == "UFC" and light["state"] == "ON"
+        # Coming up on a lit screen it reads the 12/5/2026 card from the
+        # recording (tests/fixtures/ufc/card_main_r3.json): the main event in
+        # round 3 with 2:17 left. A test that sets ufc with on keeps its own.
+        if ufc["on"] and not was and not ufc["card"] and ufc["read_s"] < 0 and ufc["fails"] == 0:
+            ufc.update(card="UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts=14, red="ADESANYA", blue="KOPYLOV",
+                       state="live", round=3, clock=137, read_s=6)
     return STATE
 
 
