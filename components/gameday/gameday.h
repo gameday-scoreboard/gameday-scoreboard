@@ -308,6 +308,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Team logos for the board (gameday-common.yaml, gd_show_logos)
   LogoCache &logos() { return this->logos_; }
+  // One big game: the board across a screen bigger than one card
+  // (panel_shape.h).
+  bool big_game() const { return this->panels_ != nullptr && this->panels_->big_game(); }
+  // The size the cache keeps logos at: 64 px on a screen with the room for
+  // one big game, 32 px on the rest. From the screen's shape and not the
+  // cache, so a page that lays out before this component's setup has it.
+  int logo_px() const { return this->panels_ != nullptr && this->panels_->bigger() ? 64 : 32; }
   // The setup screen (walk.h, walk_screen.cpp): up while a phone's setup
   // walkthrough is open. Main loop only.
   bool walk_open() const { return this->walk_.walk.open; }
@@ -1949,11 +1956,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
-    // The kept board's course (GolfBoard::course_event and on), so the
-    // event's leaderboard is read only when the event is new.
+    // The kept board's course and cut (GolfBoard::course_event and on), so
+    // the event's leaderboard is read only when the event is new or the cut
+    // is due (golf_cut_read_due).
     uint32_t golf_course_event{0};
     uint32_t golf_course_id{0};
     uint8_t golf_courses{0};
+    ::espn::GolfBoardCut golf_cut{};
     // The news card's headlines (news.h), from news_src, read on this task
     // like the message list.
     bool need_news{false};
