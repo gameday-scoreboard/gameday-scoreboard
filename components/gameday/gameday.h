@@ -941,7 +941,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // until the walkthrough says.
     int8_t home_n{-1};
     // Where's home's offer: the home teams a phone's Use my location found
-    // (offer=), shown dim until the owner adds them, each logo URL made once.
+    // (offer=), shown dim until the owner adds them, each logo URL made once,
+    // and gone once the screen leaves Where's home (walk_offer_drop_).
     // slide_ms: when they were added, so the row slides them in from the
     // offer for kWalkSlideMs; 0 when not sliding. The main loop only.
     std::array<::espn::TeamRef, FAV_MAX> offer{};
@@ -967,6 +968,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_row_build_(const FavRefs *before);
   // Where's home's offer from offer=: the teams the panel knows, in order.
   void walk_offer_set_(const std::vector<::espn::TeamRef> &teams);
+  // The offer off once the screen has left Where's home without adding it
+  // (walk.h walk_offer_stays), after each setup post and each loop.
+  void walk_offer_drop_();
   void walk_loop_();
   // The soonest game ahead of a team in the row into walk_ (next, kick, opp).
   void walk_next_();

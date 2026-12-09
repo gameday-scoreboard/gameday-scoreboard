@@ -11039,6 +11039,7 @@ void GamedayComponent::walk_set_(const std::vector<::espn::SetOp> &ops, const Fa
     ::espn::walk_close(this->walk_.walk);
     ESP_LOGI(TAG, "Setup screen down");
   }
+  this->walk_offer_drop_();
   if (this->walk_open() != was_open)
     this->rebuild_state_(&this->last_fields_);
   if (this->walk_open() || was_open)
@@ -11108,6 +11109,14 @@ void GamedayComponent::walk_offer_set_(const std::vector<::espn::TeamRef> &teams
   ESP_LOGI(TAG, "Setup screen: %u home teams offered", (unsigned) r.offer_n);
 }
 
+void GamedayComponent::walk_offer_drop_() {
+  WalkScreen &r = this->walk_;
+  if (r.offer_n == 0 || ::espn::walk_offer_stays(r.walk, r.slide_ms != 0))
+    return;
+  r.offer_n = 0;
+  ESP_LOGI(TAG, "Setup screen: the home teams offer is off, Where's home was left without adding them");
+}
+
 void GamedayComponent::walk_loop_() {
   if (!this->walk_open())
     return;
@@ -11143,6 +11152,8 @@ void GamedayComponent::walk_loop_() {
       }
     }
   }
+  // A brightness move over Where's home, or the screen giving up, leaves it.
+  this->walk_offer_drop_();
   // The logos it shows stay the cache's most recent, so none is dropped for
   // another (logo_cache.h pin keeps only the board's two).
   const ::espn::WalkView v = this->walk_.walk.view;
