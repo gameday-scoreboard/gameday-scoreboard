@@ -113,7 +113,7 @@ The real courses and holes are map data © [OpenStreetMap](https://www.openstree
 With **Moments** on (the switch on the **Golf page** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
 
 - **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
-- **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over.
+- **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over, under their name (on a 64 wide panel, the name is on the top line).
 - **Birdie** by a golfer you follow: the putt rolling in, then **BIRDIE** and their score.
 - **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it.
 - **Cut line**: once ESPN makes the cut after the second round, the last three golfers through and the best two who missed slide up, the line settles under the last golfer on the number (in gold), **MADE IT** stamps on (**IN** on a 64x64 panel), and the count of golfers playing the weekend.

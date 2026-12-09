@@ -5714,6 +5714,238 @@ static void test_later_today() {
   CHECK_EQ(nfl_finals, (size_t) 14);
 }
 
+// A day read for each league that had no recorded day: WNBA, MLS, the
+// Premier League, the NWSL and men's college hockey. Each is a past date, so
+// every game is a final: the live games scan finds nothing on now and
+// nothing to come, the finals come in ESPN's order, and the team-day read
+// finds no game on now for a team that played or one that was off. The
+// expected values were read by hand from the documents.
+static void test_league_days() {
+  struct Day {
+    League league;
+    const char *file;
+    const char *noon;  // noon Eastern that day
+    const char *url;   // what the panel reads for it, and what was recorded
+    size_t finals;
+    uint32_t played, off;  // a team on the scoreboard, a team not on it
+  } days[] = {
+      {League::WNBA, "fixtures/day_wnba_20260830.json", "2026-08-30T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=20260830", 4, 8, 9},  // MIN; NY
+      {League::MLS, "fixtures/day_mls_20261028.json", "2026-10-28T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20261028", 14, 18267,
+       18966},  // CIN; LAFC
+      {League::EPL, "fixtures/day_epl_20261031.json", "2026-10-31T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261031", 8, 382, 359},  // MNC; ARS
+      {League::NWSL, "fixtures/day_nwsl_20261108.json", "2026-11-08T17:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20261108", 2, 15363,
+       20907},  // SEA; KC
+      {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
+       213},  // BRWN; PSU
+  };
+  for (const auto &d : days) {
+    CHECK_EQ(scan_url(d.league, parse_iso8601_z(d.noon)), std::string(d.url));
+    std::string doc = slurp(d.file);
+    LiveList live;
+    FinalList finals;
+    PendingList later;
+    int64_t next = -1;
+    CHECK(parse_live_games(doc, live, &next, &finals, &later));
+    CHECK_EQ(live.size(), (size_t) 0);
+    CHECK_EQ(later.size(), (size_t) 0);
+    CHECK_EQ(next, (int64_t) 0);
+    CHECK_EQ(finals.size(), d.finals);
+    for (const auto &f : finals) {
+      CHECK(f.away_id != 0 && f.home_id != 0);
+      CHECK(!f.away_abbr.empty() && !f.home_abbr.empty());
+    }
+    Schedule none;
+    CHECK_EQ(parse_team_game(doc, d.played, std::string(), none), 0);
+    CHECK_EQ(parse_team_game(doc, d.off, std::string(), none), 0);
+    CHECK(!parse_team_game_str(doc, d.played, none));
+    CHECK(none.event_id.empty());
+  }
+
+  // A day's finals alone, into out (cleared first)
+  auto finals_of = [](const char *file, FinalList &out) {
+    std::string doc = slurp(file);
+    LiveList live;
+    out.clear();
+    return parse_live_games(doc, live, nullptr, &out);
+  };
+
+  // WNBA, 8/30: four finals, the away side first like a broadcast
+  FinalList f;
+  CHECK(finals_of("fixtures/day_wnba_20260830.json", f));
+  if (f.size() == 4) {
+    CHECK_EQ(f[0].away_abbr, std::string("MIN"));
+    CHECK_EQ(f[0].home_abbr, std::string("ATL"));
+    CHECK_EQ(f[0].away_id, (uint32_t) 8);
+    CHECK_EQ(f[0].home_id, (uint32_t) 20);
+    CHECK_EQ(f[0].away_score, 81);
+    CHECK_EQ(f[0].home_score, 89);
+    CHECK_EQ(f[0].detail, std::string("Final"));
+    CHECK_EQ(f[0].away_record, std::string("31-9"));
+    CHECK_EQ(f[0].home_record, std::string("26-14"));
+    CHECK_EQ(f[0].away_color, std::string("266092"));
+    CHECK_EQ(f[0].home_color, std::string("e31837"));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-08-30T19:00Z"));
+    CHECK_EQ((int) f[0].rank, 99);
+    CHECK_EQ(f[2].away_abbr, std::string("GS"));
+    CHECK_EQ(f[2].away_id, (uint32_t) 129689);
+    CHECK_EQ(f[2].home_id, (uint32_t) 132052);  // POR
+    CHECK_EQ(f[3].away_abbr, std::string("CON"));
+    CHECK_EQ(f[3].home_score, 97);
+    CHECK_EQ(f[3].kickoff_epoch, parse_iso8601_z("2026-08-31T00:30Z"));
+    Final fin = f[3];
+    fin.league = (uint8_t) League::WNBA;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::BASKETBALL);
+    CHECK_EQ(g.team_abbr, std::string("CON"));
+    CHECK_EQ(g.team_score, 71);
+    CHECK_EQ(g.opp_score, 97);
+  }
+
+  // A league's finals that ended level
+  auto draws = [](const FinalList &l) {
+    size_t n = 0;
+    for (const auto &x : l)
+      n += x.away_score == x.home_score ? 1 : 0;
+    return n;
+  };
+
+  // MLS, 10/28: fourteen finals at full time, four of them draws (0-0 among
+  // them), in ESPN's order: by kickoff, games at the same time not by
+  // event id
+  CHECK(finals_of("fixtures/day_mls_20261028.json", f));
+  CHECK_EQ(draws(f), (size_t) 4);
+  if (f.size() == 14) {
+    CHECK_EQ(f[0].away_abbr, std::string("MTL"));
+    CHECK_EQ(f[0].home_abbr, std::string("CLT"));
+    CHECK_EQ(f[0].home_score, 4);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[1].away_abbr, std::string("CIN"));
+    CHECK_EQ(f[1].home_abbr, std::string("MIA"));
+    CHECK_EQ(f[1].away_score, 2);
+    CHECK_EQ(f[1].home_score, 2);
+    CHECK_EQ(f[1].away_record, std::string("11-10-11"));
+    CHECK_EQ(f[1].home_record, std::string("15-11-6"));
+    CHECK_EQ(f[9].away_abbr, std::string("PHI"));
+    CHECK_EQ(f[9].home_abbr, std::string("NSH"));
+    CHECK_EQ(f[9].away_score, 0);
+    CHECK_EQ(f[9].home_score, 0);
+    CHECK_EQ(f[11].away_abbr, std::string("COL"));  // 761917, listed before 761916 at the same 2:30Z
+    CHECK_EQ(f[12].away_abbr, std::string("HOU"));
+    CHECK_EQ(f[13].away_abbr, std::string("SD"));
+    CHECK_EQ(f[13].home_abbr, std::string("VAN"));
+    CHECK_EQ(f[13].kickoff_epoch, parse_iso8601_z("2026-10-29T02:30Z"));
+  }
+
+  // The Premier League, 10/31: eight finals, two draws, a home side beaten
+  // (BHA won at MNC) and a color in capitals
+  CHECK(finals_of("fixtures/day_epl_20261031.json", f));
+  CHECK_EQ(draws(f), (size_t) 2);
+  if (f.size() == 8) {
+    CHECK_EQ(f[0].away_abbr, std::string("MAN"));
+    CHECK_EQ(f[0].home_abbr, std::string("CHE"));
+    CHECK_EQ(f[0].away_score, 0);
+    CHECK_EQ(f[0].home_score, 2);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-10-31T12:30Z"));
+    CHECK_EQ(f[3].away_abbr, std::string("SUN"));
+    CHECK_EQ(f[3].away_color, std::string("EB172B"));
+    CHECK_EQ(parse_color(f[3].away_color), (uint32_t) 0xEB172B);
+    CHECK_EQ(f[4].away_abbr, std::string("IPS"));
+    CHECK_EQ(f[4].away_score, 2);
+    CHECK_EQ(f[4].home_score, 2);
+    CHECK_EQ(f[5].away_abbr, std::string("BHA"));
+    CHECK_EQ(f[5].away_score, 1);
+    CHECK_EQ(f[5].home_score, 0);
+    CHECK_EQ(f[5].home_record, std::string("7-0-2"));
+    CHECK_EQ(f[7].away_abbr, std::string("FUL"));
+    CHECK_EQ(f[7].home_abbr, std::string("AVL"));
+    CHECK_EQ(f[7].kickoff_epoch, parse_iso8601_z("2026-10-31T20:00Z"));
+    Final fin = f[7];
+    fin.league = (uint8_t) League::EPL;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::SOCCER);
+    CHECK_EQ(g.team_logo, team_logo_url(League::EPL, 370, "FUL"));
+  }
+
+  // The NWSL, 11/8: the two playoff semifinals. ESPN sends no records for
+  // them, and both of the second game's sides are black.
+  CHECK(finals_of("fixtures/day_nwsl_20261108.json", f));
+  if (f.size() == 2) {
+    CHECK_EQ(f[0].away_abbr, std::string("SEA"));
+    CHECK_EQ(f[0].home_abbr, std::string("GFC"));
+    CHECK_EQ(f[0].away_id, (uint32_t) 15363);
+    CHECK_EQ(f[0].home_id, (uint32_t) 15364);
+    CHECK_EQ(f[0].away_score, 0);
+    CHECK_EQ(f[0].home_score, 1);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[0].away_record, std::string(""));
+    CHECK_EQ(f[0].home_record, std::string(""));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-11-08T17:30Z"));
+    CHECK_EQ(f[1].away_abbr, std::string("POR"));
+    CHECK_EQ(f[1].home_abbr, std::string("WAS"));
+    CHECK_EQ(f[1].away_score, 1);
+    CHECK_EQ(f[1].home_score, 4);
+    CHECK_EQ(f[1].away_color, std::string("000000"));
+    CHECK_EQ(f[1].home_color, std::string("000000"));
+    Final fin = f[1];
+    fin.league = (uint8_t) League::NWSL;
+    CHECK(final_snapshot(fin).sport == Sport::SOCCER);
+  }
+
+  // Men's college hockey, 12/5: 27 finals, six in overtime, 14 with a ranked
+  // side. ESPN sends no team colors, except "NULL" for Augustana, which
+  // draws as the default white.
+  CHECK(finals_of("fixtures/day_mchk_20261205.json", f));
+  size_t ot = 0, ranked = 0;
+  for (const auto &x : f) {
+    ot += x.detail == "Final/OT" ? 1 : 0;
+    ranked += x.rank < 99 ? 1 : 0;
+  }
+  CHECK_EQ(ot, (size_t) 6);
+  CHECK_EQ(ranked, (size_t) 14);
+  if (f.size() == 27) {
+    CHECK_EQ(f[0].away_abbr, std::string("BENT"));
+    CHECK_EQ(f[0].home_abbr, std::string("ARMY"));
+    CHECK_EQ(f[0].away_score, 2);
+    CHECK_EQ(f[0].home_score, 3);
+    CHECK_EQ(f[0].detail, std::string("Final/OT"));
+    CHECK_EQ((int) f[0].rank, 15);
+    CHECK_EQ((int) f[0].away_rank, 99);
+    CHECK_EQ((int) f[0].home_rank, 15);
+    CHECK_EQ(f[0].home_record, std::string("11-3-0"));
+    CHECK_EQ(f[0].away_color, std::string(""));
+    CHECK_EQ(f[0].home_color, std::string(""));
+    // #1 WISC won at #2 MICH in overtime
+    CHECK_EQ(f[20].away_abbr, std::string("WISC"));
+    CHECK_EQ(f[20].home_abbr, std::string("MICH"));
+    CHECK_EQ(f[20].away_score, 5);
+    CHECK_EQ(f[20].home_score, 4);
+    CHECK_EQ(f[20].detail, std::string("Final/OT"));
+    CHECK_EQ((int) f[20].rank, 1);
+    CHECK_EQ((int) f[20].away_rank, 1);
+    CHECK_EQ((int) f[20].home_rank, 2);
+    CHECK_EQ(f[22].home_abbr, std::string("AUSD"));
+    CHECK_EQ(f[22].home_color, std::string("NULL"));
+    CHECK_EQ((int) f[22].rank, 6);
+    Final fin = f[22];
+    fin.league = (uint8_t) League::MCHK;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::HOCKEY);
+    CHECK_EQ(parse_color(g.opp_color), (uint32_t) 0xFFFFFF);
+    CHECK_EQ(parse_color(g.team_color), (uint32_t) 0xFFFFFF);
+    CHECK_EQ(f[26].away_abbr, std::string("AKFB"));
+    CHECK_EQ(f[26].home_abbr, std::string("UAA"));
+    CHECK_EQ(f[26].away_score, 5);
+    CHECK_EQ(f[26].home_score, 0);
+    CHECK_EQ(f[26].kickoff_epoch, parse_iso8601_z("2026-12-06T03:00Z"));
+  }
+}
+
 static void test_backoff() {
   // Jitter lands in the upper half of the doubled delay.
   CHECK_EQ(backoff_ms(1, false, 0, 0), 15000u);
@@ -12019,6 +12251,7 @@ int main() {
   test_tourney();
   test_recap_walk();
   test_later_today();
+  test_league_days();
   test_backoff();
   test_gzip();
   test_cup_backoff();

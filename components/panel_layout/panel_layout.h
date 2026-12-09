@@ -29,6 +29,12 @@ class PanelLayout : public Component {
   uint8_t max_rows() const { return this->max_rows_; }
   // Saves the new shape and reboots a second later so the page can answer.
   void set_shape(uint8_t cols, uint8_t rows);
+  // What a bigger screen shows (panel_shape.h kBigGame, kBigScores). A change
+  // is saved and restarts the device, as a new shape does.
+  uint8_t big() const { return this->big_; }
+  bool bigger() const { return panel_shape::bigger(this->cols_, this->rows_); }
+  bool big_game() const { return panel_shape::big_game(this->cols_, this->rows_, this->big_); }
+  void set_big(uint8_t big);
 
   void setup() override;
   void dump_config() override;
@@ -41,9 +47,11 @@ class PanelLayout : public Component {
   uint8_t max_rows_{1};
   uint8_t cols_{1};
   uint8_t rows_{1};
+  uint8_t big_{panel_shape::kBigGame};
   Hub75PanelLayout grid_layout_{Hub75PanelLayout::TOP_LEFT_DOWN};  // the chain's path through two rows
   ESPPreferenceObject pref_;       // modules wide
   ESPPreferenceObject rows_pref_;  // rows, under its own key: panels from before rows have none and read as 1
+  ESPPreferenceObject big_pref_;   // the bigger screen's choice, under its own key for the same reason
 };
 
 }  // namespace panel_layout

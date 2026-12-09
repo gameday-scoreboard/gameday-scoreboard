@@ -76,6 +76,7 @@ struct Settings {
   int celebrate{2};  // celebrate.h CelebLevel
   bool walk{false};  // the setup screen is up (walk.h)
   int records{0};    // records.h RecordsLive, At breaks
+  int big{0};        // panel_shape.h kBigGame
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
   bool field{true}, winbar{true}, spark{true}, bigplays{true};
@@ -352,6 +353,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.wake.after = (uint8_t) after_parse(o["after"].as<const char *>());
   if (o["records"].is<const char *>())
     s.records = records_live_parse(o["records"].as<const char *>());
+  if (o["big"].is<const char *>())
+    s.big = panel_shape::big_parse(o["big"].as<const char *>());
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
@@ -620,6 +623,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
     case SetKind::RECORDS: s.records = op.value; break;
+    case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -773,6 +777,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["cddate"] = countdown_date_text(s.cdymd);
   doc["panels"] = s.panels;
   doc["rows"] = s.rows;
+  doc["big"] = panel_shape::big_word((uint8_t) s.big);
   doc["msg"] = s.msg;
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
@@ -1072,6 +1077,19 @@ void test_parse_set() {
   SCHECK(parse_set("records", "breaks", op, kFavMax) && op.value == (int) RecordsLive::BREAKS, "records breaks");
   SCHECK(!parse_set("records", "1", op, kFavMax), "records takes a word, not a number");
   SCHECK(!parse_set("records", "", op, kFavMax), "records refuses an empty value");
+  SCHECK(parse_set("big", "scores", op, kFavMax) && op.kind == SetKind::BIG && op.value == 1, "big scores");
+  SCHECK(parse_set("big", "game", op, kFavMax) && op.value == 0, "big game");
+  SCHECK(!parse_set("big", "", op, kFavMax), "big refuses an empty value");
+  SCHECK(!parse_set("big", "games", op, kFavMax), "big refuses a longer word");
+  SCHECK(!parse_set("big", "gam", op, kFavMax), "big refuses a cut-off word");
+  SCHECK(!parse_set("big", "1", op, kFavMax), "big takes a word, not a number");
+  // One big game needs a screen bigger than the card: two rows of two, or four in a row.
+  SCHECK(panel_shape::big_game(2, 2, panel_shape::kBigGame), "two rows of two show one big game");
+  SCHECK(panel_shape::big_game(4, 1, panel_shape::kBigGame), "four in a row show one big game");
+  SCHECK(!panel_shape::big_game(2, 1, panel_shape::kBigGame), "two in a row have no room for one big game");
+  SCHECK(!panel_shape::big_game(1, 1, panel_shape::kBigGame), "one module has no room for one big game");
+  SCHECK(!panel_shape::big_game(2, 2, panel_shape::kBigScores), "scores keeps the card on two rows");
+  SCHECK(!panel_shape::big_game(4, 1, panel_shape::kBigScores), "scores keeps the card on four in a row");
 
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
@@ -1106,7 +1124,7 @@ void test_parse_set() {
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
-                 parse_set(key, "breaks", op, kFavMax) ||
+                 parse_set(key, "breaks", op, kFavMax) || parse_set(key, "game", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
