@@ -481,10 +481,11 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
 // every golfer also goes into out.all, for the golf moments.
 bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
                      bool keep_field = false);
-// The event's leaderboard (golf_leaderboard_url), read for its courses only
-// (golf_course.h): the host course's ESPN id, 0 with none, and how many
-// courses there are. False when the document doesn't parse or has no event.
-bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses);
+// The event's leaderboard (golf_leaderboard_url), read for its courses and
+// its cut only (golf_course.h): the host course's ESPN id, 0 with none, how
+// many courses there are and the cut (tries left as it was). False when the
+// document doesn't parse or has no event.
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses, GolfBoardCut &cut);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard

@@ -56,6 +56,7 @@
 #include "ha_events.h"
 #include "board_text.h"
 #include "card_size.h"
+#include "other_scores.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
@@ -644,6 +645,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Weather page draws now (weather_page.h), wide for two panels.
   // Main loop only.
   void weather_view(::espn::WxPageView &v, bool wide) const;
+  // The other scores list for a bigger screen's second area (other_scores.h):
+  // in Favorite teams, every favorite's game but the board's. Empty in the
+  // other modes. Main loop only.
+  void other_scores_view(::espn::OtherView &v) const;
   // After the game is Effects: the panel put the Effects page up itself,
   // between games, so the page's start doesn't count as somebody picking
   // it (no night skip, no lighting a dark panel). pages/effects.yaml.
@@ -1944,11 +1949,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
-    // The kept board's course (GolfBoard::course_event and on), so the
-    // event's leaderboard is read only when the event is new.
+    // The kept board's course and cut (GolfBoard::course_event and on), so
+    // the event's leaderboard is read only when the event is new or the cut
+    // is due (golf_cut_read_due).
     uint32_t golf_course_event{0};
     uint32_t golf_course_id{0};
     uint8_t golf_courses{0};
+    ::espn::GolfBoardCut golf_cut{};
     // The news card's headlines (news.h), from news_src, read on this task
     // like the message list.
     bool need_news{false};

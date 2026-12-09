@@ -1700,6 +1700,222 @@ static void test_eagle_no_total() {
   }
 }
 
+// The cut line on a panel: the cut comes from the event's leaderboard, read
+// in round 1 when there is none yet, so it is read again after round 2 and
+// the moments get it from the board. Real documents: the RSM Classic's
+// scoreboard in round 3 (66 golfers through, 81 out) and its leaderboard,
+// whose cut ESPN sent as -2 with 66 through.
+struct DocSource : espn::ByteSource {
+  const std::string &s;
+  size_t at{0};
+  explicit DocSource(const std::string &str) : s(str) {}
+  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
+  size_t readBytes(char *dst, size_t n) override {
+    size_t k = std::min(n, s.size() - at);
+    memcpy(dst, s.data() + at, k);
+    at += k;
+    return k;
+  }
+};
+
+static void test_cut_line() {
+  // When the leaderboard is read again for the cut
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    b.course_event = b.event_id;
+    b.cut.round = 2;
+    b.round = 1;
+    b.state = GolfState::IN;
+    CHECK(!golf_cut_read_due(b));  // round 1
+    b.round = 2;
+    CHECK(!golf_cut_read_due(b));  // round 2 under way
+    b.round_done = true;
+    CHECK(golf_cut_read_due(b));  // round 2 over
+    b.round = 3;
+    b.round_done = false;
+    CHECK(golf_cut_read_due(b));  // round 3 under way, no cut read yet
+    b.cut.tries = kGolfCutTries - 1;
+    CHECK(golf_cut_read_due(b));
+    b.cut.tries = kGolfCutTries;
+    CHECK(!golf_cut_read_due(b));  // tried enough: an event whose cut never comes
+    b.cut.tries = 0;
+    b.cut.made = true;
+    CHECK(!golf_cut_read_due(b));  // made: read once is enough
+    b.cut.made = false;
+    b.cut.round = 0;
+    CHECK(!golf_cut_read_due(b));  // no cut this week (the Hero World Challenge)
+    b.cut.round = 2;
+    b.course_event = 0;
+    CHECK(!golf_cut_read_due(b));  // the first course read hasn't worked: it reads the cut too
+    b.course_event = 401850980;
+    CHECK(!golf_cut_read_due(b));  // read for last week's event
+    b.course_event = b.event_id;
+    b.round = 0;
+    b.state = GolfState::POST;
+    CHECK(golf_cut_read_due(b));  // a final with no round: past the cut either way
+    b.cut.round = 3;
+    CHECK(!golf_cut_read_due(b));  // a 54 hole cut: the moments only use one after round 2
+    b.cut.round = 2;
+    b.event_id = 0;
+    b.course_event = 0;
+    CHECK(!golf_cut_read_due(b));
+  }
+
+  // A read again for the cut keeps what the first read found when the new
+  // one comes back without a course or a cut round; the first read of an
+  // event takes what it gets. Then the WARN once the tries are spent.
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    golf_course_read_done(b, 10586, 2, GolfBoardCut{2, 0, false, 0});
+    CHECK_EQ(b.course_event, b.event_id);
+    CHECK_EQ(b.course_id, (uint32_t) 10586);
+    CHECK_EQ(b.courses, 2);
+    CHECK_EQ(b.cut.round, 2);
+    CHECK(!golf_cut_gave_up(b));
+    golf_course_read_done(b, 0, 0, GolfBoardCut{0, 0, false, 1});  // no courses, no tournament block
+    CHECK_EQ(b.course_id, (uint32_t) 10586);
+    CHECK_EQ(b.courses, 2);
+    CHECK_EQ(b.cut.round, 2);
+    CHECK_EQ(b.cut.tries, 1);
+    golf_course_read_done(b, 10586, 2, GolfBoardCut{2, -2, true, 2});
+    CHECK(b.cut.made);
+    CHECK_EQ(b.cut.score, -2);
+    CHECK(!golf_cut_gave_up(b));
+    GolfBoard n;  // next week: a first read with no course stays empty
+    n.event_id = 401850982;
+    n.course_id = 10586;
+    golf_course_read_done(n, 0, 0, GolfBoardCut{});
+    CHECK_EQ(n.course_id, (uint32_t) 0);
+    CHECK_EQ(n.cut.round, 0);
+    CHECK(!golf_cut_gave_up(n));  // no cut this week isn't giving up
+    n.cut = GolfBoardCut{2, 0, false, kGolfCutTries};
+    CHECK(golf_cut_gave_up(n));
+    n.cut.tries = kGolfCutTries - 1;
+    CHECK(!golf_cut_gave_up(n));
+  }
+
+  // Only a cut made after round 2 reaches the moments; an even par cut is 0.
+  {
+    GolfBoard b;
+    b.cut = GolfBoardCut{2, 0, true, 1};
+    CHECK_EQ(golf_moments_cut(b), 0);
+    b.cut.made = false;
+    CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
+    b.cut = GolfBoardCut{3, -1, true, 1};
+    CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
+  }
+
+  const std::string sb = slurp("fixtures/scoreboard_pga_20261121_suspended.json");
+  const std::string lb = slurp("fixtures/golf_lb_rsm.json");
+  CHECK(!sb.empty() && !lb.empty());
+  GolfBoard b;
+  CHECK(parse_golf(sb, League::PGA, nullptr, 0, b, true));
+  CHECK_EQ(b.round, 3);
+  CHECK_EQ(b.all.size(), (size_t) 147);
+  if (b.all.size() != 147)
+    return;
+  // The course read from round 1: the cut round is known, the cut isn't
+  b.course_event = b.event_id;
+  b.cut.round = 2;
+  CHECK_EQ(golf_moments_cut(b), ::espn::golf::kNoCut);
+  CHECK(golf_cut_read_due(b));
+
+  std::vector<::espn::golf::GolfCompetitor> field(b.all.begin(), b.all.end());
+  ::espn::golf::GolfRead r;
+  r.field = field.data();
+  r.count = (uint16_t) field.size();
+  r.round = b.round;
+  r.round_complete = b.round_done;
+  r.gone = b.all_gone.data();
+  r.cut = golf_moments_cut(b);
+  static ::espn::golf::GolfMomentState st;
+  ::espn::golf::reset_golf_moments(st);
+  ::espn::golf::GolfMoments m;
+  ::espn::golf::detect_golf_moments(r, st, m);  // learns the field
+  CHECK_EQ(m.count, 0);
+  ::espn::golf::detect_golf_moments(r, st, m);  // no cut yet: nothing to say
+  CHECK_EQ(m.count, 0);
+
+  // The leaderboard read again: ESPN's cut, made
+  uint32_t id = 0;
+  uint8_t courses = 0;
+  b.cut.tries = 1;
+  DocSource src(lb);
+  CHECK(espn::parse_golf_courses_from(src, id, courses, b.cut));
+  CHECK(b.cut.made);
+  CHECK_EQ(b.cut.score, -2);
+  CHECK_EQ(b.cut.round, 2);
+  CHECK_EQ(b.cut.tries, 1);  // the read leaves the count to the caller
+  CHECK(!golf_cut_read_due(b));
+  r.cut = golf_moments_cut(b);
+  CHECK_EQ(r.cut, -2);
+  ::espn::golf::detect_golf_moments(r, st, m);
+  CHECK_EQ(m.count, 1);
+  if (m.count == 1) {
+    const ::espn::golf::GolfMoment &c = m.list[0];
+    CHECK(c.kind == ::espn::golf::GolfMomentKind::kCutLine);
+    CHECK_EQ(c.cut, -2);
+    CHECK_EQ(c.made, 66);  // ESPN's cutCount
+    CHECK_EQ(c.inside_total, -2);
+    // The film's rows, worked out by hand from the round 3 scoreboard's
+    // order: the last three of the 66 on -2, Mitchell last on the number,
+    // then the first two of those that missed on -1.
+    GolfFilmCue q;
+    CHECK(golf_film_cue(c, b, 5000, q));
+    CHECK(q.film == ::golf::Film::kCutLine);
+    const char *names[::espn::golf::kCutRows] = {"Silverman", "Putnam", "Mitchell", "Duncan", "Peterson"};
+    const int totals[::espn::golf::kCutRows] = {-2, -2, -2, -1, -1};
+    for (int i = 0; i < ::espn::golf::kCutRows; i++) {
+      CHECK(strcmp(q.cut_name[i], names[i]) == 0);
+      CHECK_EQ(q.cut_total[i], totals[i]);
+    }
+    // Settled, before the stamp: three white or gold rows above the line,
+    // the one on the number gold, two dim under it. At both sizes.
+    const float settled = ::golf::film_spec(::golf::Film::kCutLine).start[::golf::kCutStamp] - 0.1f;
+    for (int w : {128, 64}) {
+      Pic p(w, 64);
+      GolfCanvas cv = p.canvas();
+      GolfPageState ps;
+      ps.film = q;
+      GolfPageIn in = page_in(b, nullptr, 5000);
+      ::espn::detail::golf_film(cv, in, ps, settled);
+      save(p, w == 128 ? "film-cut-128-settled" : "film-cut-64-settled");
+      const int top = 10;  // row i's top is 10 + 9 i
+      CHECK(p.count_in(kGolfWhite, 0, top, w / 2, top + 16) > 20);       // two names
+      CHECK_EQ(p.count_in(kGolfGold, 0, top, w / 2, top + 16), 0);
+      CHECK(p.count_in(kGolfGold, 0, top + 18, w / 2, top + 25) > 10);   // the number
+      CHECK(p.count_in(kGolfDim, 0, top + 27, w - 1, top + 43) > 20);        // two out
+      CHECK_EQ(p.count_in(kGolfWhite, 0, top + 27, w - 1, top + 43), 0);
+      CHECK(p.count_in(kGolfRed, w - 14, top, w - 1, top + 25) > 10);        // -2s in red
+    }
+    // A cut with only one golfer through and none out (the moments leave the
+    // other rows empty): the empty rows draw nothing, no name and no total.
+    GolfFilmCue one = q;
+    for (int i = 0; i < ::espn::golf::kCutRows; i++)
+      if (i != 2) {
+        one.cut_name[i][0] = ' ';
+        one.cut_total[i] = ::espn::golf::kNoTotal;
+      }
+    for (int w : {128, 64}) {
+      Pic p(w, 64);
+      GolfCanvas cv = p.canvas();
+      GolfPageState ps;
+      ps.film = one;
+      GolfPageIn in = page_in(b, nullptr, 5000);
+      ::espn::detail::golf_film(cv, in, ps, settled);
+      const int top = 10;
+      CHECK_EQ(p.count_in(kGolfWhite, 0, top, w - 1, top + 16), 0);
+      CHECK_EQ(p.count_in(kGolfRed, 0, top, w - 1, top + 16), 0);
+      CHECK(p.count_in(kGolfGold, 0, top + 18, w / 2, top + 25) > 10);  // Mitchell stays
+      CHECK_EQ(p.count_in(kGolfDim, 0, top + 27, w - 1, top + 43), 0);
+    }
+  }
+  ::espn::golf::detect_golf_moments(r, st, m);  // once
+  CHECK_EQ(m.count, 0);
+}
+
 // Round 3 of the RSM (suspended before anyone teed off): 66 made the cut at
 // -2 or better, 79 missed it with 36-hole totals from -1 to +13, and two
 // withdrew after round 1. The read keeps the whole field for the moments and
@@ -1804,6 +2020,7 @@ int main(int argc, char **argv) {
   test_eagle_no_total();
   test_film_names_64();
   test_missed_cut_place();
+  test_cut_line();
   printf("golf page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
