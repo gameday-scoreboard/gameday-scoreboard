@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// The UFC page: a fight card from ESPN's public API, as the bouts the bout
+// board draws (ufc_page.h).
+//
+// Where each fact comes from:
+// - Every bout of the current card (the fighters, their records, the weight
+//   class, the bout's state, round and clock, the winner): ESPN's site
+//   scoreboard for mma/ufc, one read every kUfcLiveMs while a bout is on and
+//   less often between bouts and between cards (ufc_every). It lists the
+//   bouts in the order they are fought, so the main event is the last.
+// - Whether the bout on the board is a title fight, and where it sits on the
+//   card (main card, prelims): the bout's own competition document on ESPN's
+//   core API, read once per bout shown. The site scoreboard has neither:
+//   only the core document's `types` names a title ("UFC Flyweight Title",
+//   UFC 323's two title fights).
+//
+// ESPN's live round clock counts down with the fight (about one second a
+// second between reads), so the page counts it down between reads too
+// (ufc_clock_left). A finished bout's clock is when it ended in its round.
+//
+// Fixed-size throughout, so a read allocates nothing outside its JSON
+// document. Pure, with no ESPHome includes, so the host tests compile it.
+#pragma once
+
+#include <ArduinoJson.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#include "espn_parse.h"
+#include "weather.h"
+
+// Runs a few times a second at most: built for size, as racing.h is.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
+namespace espn {
+
+// ---- Sizes and timing ------------------------------------------------------
+
+constexpr uint8_t kUfcBouts = 16;        // 14 on the 12/5/2026 card, room for 16
+constexpr size_t kUfcNameMax = 20;       // "MACHADO GARRY" and room
+constexpr size_t kUfcRecordMax = 12;     // "20-13-1"
+constexpr size_t kUfcWeightMax = 24;     // "LIGHT HEAVYWEIGHT", "W STRAWWEIGHT"
+constexpr size_t kUfcEventMax = 40;      // "UFC 335: OLIVEIRA VS. LOPES"
+constexpr size_t kUfcSegmentMax = 16;    // "EARLY PRELIMS"
+// Scoreboard reads: while a bout is on or its fighters walk out; between
+// bouts on fight night; in the hour before the first bout; once the card is
+// over (ESPN lists it for about a day, then the next card); otherwise.
+constexpr uint32_t kUfcLiveMs = 20 * 1000;
+constexpr uint32_t kUfcCardMs = 30 * 1000;
+constexpr uint32_t kUfcNearMs = 60 * 1000;
+constexpr uint32_t kUfcDoneMs = 10 * 60 * 1000;
+constexpr uint32_t kUfcIdleMs = 30 * 60 * 1000;
+constexpr int64_t kUfcNearS = 60 * 60;
+// A finished bout stays on the board this long, unless the next one starts
+constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
+// The round clock stops counting this long after the read it came from, so a
+// read that fails doesn't run the clock out
+constexpr uint32_t kUfcStaleMs = 60 * 1000;
+
+// ---- Where the reads go ----------------------------------------------------
+
+// The site scoreboard (bout 0), or one bout's competition document on the
+// core API. The site part follows set_site_root, so a bench build can point
+// it at a recorded card. In espn_parse.cpp.
+void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
+
+// ---- What a card is --------------------------------------------------------
+
+// ESPN's bout states, in the order a bout goes through them
+enum class UfcState : uint8_t {
+  SCHEDULED,  // STATUS_SCHEDULED
+  PRE_FIGHT,  // the bout before it ended
+  WALKOUT,    // STATUS_FIGHTERS_WALKING
+  INTRO,      // STATUS_FIGHTERS_INTRODUCTION
+  LIVE,       // STATUS_IN_PROGRESS, STATUS_IN_PROGRESS_2
+  BREAK,      // STATUS_END_OF_ROUND
+  END,        // STATUS_END_OF_FIGHT, before the result
+  FINAL,      // STATUS_FINAL
+  CANCELED,   // cancelled or postponed (ESPN usually drops the bout instead)
+};
+
+struct UfcFighter {
+  uint32_t id{0};               // ESPN's athlete id, 0 for none named yet
+  char name[kUfcNameMax]{};     // the surname, capitals, accents folded: "MACHADO GARRY"
+  char record[kUfcRecordMax]{}; // "24-6", draws only when there are any: "15-10-2"
+  bool winner{false};
+};
+
+struct UfcBout {
+  uint32_t id{0};    // ESPN's competition id
+  int64_t start{0};  // epoch seconds: its card part's start, not the bout's
+  UfcState state{UfcState::SCHEDULED};
+  uint8_t round{0};   // the round on, or the one it ended in
+  uint8_t rounds{3};  // scheduled: 3, or 5 for main events and title fights
+  // LIVE: seconds left in the round at the read. FINAL: when in its round
+  // it ended (5:00 for one that went the distance)
+  uint16_t clock_s{0};
+  char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
+  UfcFighter red, blue;          // ESPN's order 1 and 2, the red and blue corners
+};
+
+struct UfcCard {
+  bool valid{false};  // a scoreboard document was read
+  uint32_t event{0};
+  char name[kUfcEventMax]{};  // "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV"
+  UfcBout bout[kUfcBouts]{};  // in the order they are fought
+  uint8_t n{0};
+};
+
+// The bout on the board, from its core competition document
+struct UfcBoutInfo {
+  uint32_t bout{0};  // the competition it is about, 0 for none read
+  bool title{false};
+  uint8_t match{0};  // ESPN's matchNumber: 1 is the main event, 2 the co-main
+  char segment[kUfcSegmentMax]{};  // "MAIN CARD", "PRELIMS", "EARLY PRELIMS"
+};
+
+inline UfcState ufc_state(const char *name, const char *state) {
+  auto is = [name](const char *s) { return name != nullptr && strcmp(name, s) == 0; };
+  auto has = [name](const char *s) { return name != nullptr && strstr(name, s) != nullptr; };
+  if (is("STATUS_SCHEDULED"))
+    return UfcState::SCHEDULED;
+  if (is("STATUS_PRE_FIGHT"))
+    return UfcState::PRE_FIGHT;
+  if (is("STATUS_FIGHTERS_WALKING"))
+    return UfcState::WALKOUT;
+  if (is("STATUS_FIGHTERS_INTRODUCTION"))
+    return UfcState::INTRO;
+  if (has("STATUS_IN_PROGRESS"))
+    return UfcState::LIVE;
+  if (is("STATUS_END_OF_ROUND"))
+    return UfcState::BREAK;
+  if (is("STATUS_END_OF_FIGHT"))
+    return UfcState::END;
+  if (has("STATUS_FINAL"))
+    return UfcState::FINAL;
+  if (has("CANCEL") || has("POSTPONE") || has("ABANDON") || has("FORFEIT"))
+    return UfcState::CANCELED;
+  // One ESPN hasn't sent yet: by its state
+  if (state != nullptr && strcmp(state, "in") == 0)
+    return UfcState::LIVE;
+  if (state != nullptr && strcmp(state, "post") == 0)
+    return UfcState::FINAL;
+  return UfcState::SCHEDULED;
+}
+
+// The fight is on (a round, the break after one, or waiting on the result)
+inline bool ufc_on(UfcState s) { return s == UfcState::LIVE || s == UfcState::BREAK || s == UfcState::END; }
+// Its fighters are on their way: the bout before ended, walkouts, introductions
+inline bool ufc_walking(UfcState s) { return s == UfcState::PRE_FIGHT || s == UfcState::WALKOUT || s == UfcState::INTRO; }
+
+// The state's word in /gameday/state's ufc.state
+inline const char *ufc_state_key(UfcState s) {
+  static const char *const kKeys[] = {"scheduled", "prefight", "walkout", "intro", "live",
+                                      "break",     "end",      "final",   "canceled"};
+  const unsigned i = (unsigned) s;
+  return i < sizeof(kKeys) / sizeof(kKeys[0]) ? kKeys[i] : "";
+}
+
+// ---- Names -----------------------------------------------------------------
+
+namespace detail {
+
+// One UTF-8 letter as its plain capital: Latin-1 and Latin Extended-A, so
+// "ç" is C and "ę" is E ("Rębecki", 12/5). Returns the bytes used; *out is 0
+// for anything else.
+inline size_t ufc_fold(const char *p, char *out) {
+  const unsigned char c = (unsigned char) p[0];
+  if (c < 0x80) {
+    *out = (char) ((c >= 'a' && c <= 'z') ? c - 32 : c);
+    return 1;
+  }
+  const unsigned char d = (unsigned char) p[1];
+  if (c >= 0xC3 && c <= 0xC5 && d >= 0x80 && d <= 0xBF) {
+    // U+00C0 to U+00FF, then U+0100 to U+017F: the plain letter each is built on
+    static const char kBase[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTSAAAAAAACEEEEIIIIDNOOOOOxOUUUUYTY"
+                                "AAAAAACCCCCCCCDDDDEEEEEEEEEEGGGGGGGGHHHHIIIIIIIIIIIIJJKKKLLLLLLL"
+                                "LLLNNNNNNNNNOOOOOOOORRRRRRSSSSSSSSTTTTTTUUUUUUUUUUUUWWYYYZZZZZZS";
+    static_assert(sizeof(kBase) == 0x180 - 0xC0 + 1, "one letter per code point from U+00C0 to U+017F");
+    const unsigned cp = ((c & 0x1Fu) << 6) | (d & 0x3Fu);
+    *out = cp >= 0xC0 ? kBase[cp - 0xC0] : 0;
+    if (*out == 'x')
+      *out = 0;  // the multiplication and division signs
+    return 2;
+  }
+  *out = 0;
+  size_t n = 1;
+  while ((((unsigned char) p[n]) & 0xC0) == 0x80)
+    n++;
+  return n;
+}
+
+// Upper case, accents folded, letters, digits, spaces, hyphens, dots, colons and
+// apostrophes kept, single spaces.
+inline void ufc_upper(char *dst, size_t n, const char *src) {
+  size_t o = 0;
+  for (const char *p = src; p != nullptr && *p != '\0' && o + 1 < n;) {
+    char c;
+    p += ufc_fold(p, &c);
+    if (c == ' ' && (o == 0 || dst[o - 1] == ' '))
+      continue;
+    if (c != 0 && (c == ' ' || c == '-' || c == '.' || c == ':' || c == '\'' || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+      dst[o++] = c;
+  }
+  while (o > 0 && dst[o - 1] == ' ')
+    o--;
+  dst[o] = '\0';
+}
+
+inline uint32_t ufc_id(JsonVariantConst v) {
+  if (v.is<const char *>())
+    return (uint32_t) strtoul(v.as<const char *>(), nullptr, 10);
+  return v | 0u;
+}
+
+inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
+
+}  // namespace detail
+
+// The surname, as the board names a fighter: what follows the initial in
+// ESPN's shortName ("I. Machado Garry"), else the last word of displayName.
+inline void ufc_surname(char *out, size_t n, const char *short_name, const char *display_name) {
+  const char *src = nullptr;
+  if (short_name != nullptr) {
+    const char *dot = strstr(short_name, ". ");
+    if (dot != nullptr && dot[2] != '\0')
+      src = dot + 2;
+  }
+  if (src == nullptr && display_name != nullptr && display_name[0] != '\0') {
+    const char *sp = strrchr(display_name, ' ');
+    src = sp != nullptr && sp[1] != '\0' ? sp + 1 : display_name;
+  }
+  if (src == nullptr)
+    src = short_name;
+  detail::ufc_upper(out, n, src != nullptr ? src : "");
+}
+
+// ESPN's "24-6-0" as "24-6"; a record with draws keeps them ("15-10-2").
+// Anything that isn't digits and hyphens is dropped.
+inline void ufc_record(char *out, size_t n, const char *summary) {
+  size_t o = 0;
+  for (const char *p = summary; p != nullptr && *p != '\0' && o + 1 < n; p++)
+    if ((*p >= '0' && *p <= '9') || *p == '-')
+      out[o++] = *p;
+  out[o] = '\0';
+  // Wins, losses and draws: a third part of 0 goes
+  const char *first = strchr(out, '-');
+  const char *second = first != nullptr ? strchr(first + 1, '-') : nullptr;
+  if (second != nullptr && strcmp(second, "-0") == 0)
+    out[second - out] = '\0';
+}
+
+// ---- The reads -------------------------------------------------------------
+
+// ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
+// first event with a bout on when it lists more than one. True for a
+// scoreboard document, even one with no event or no bouts yet.
+template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"][0].to<JsonObject>();
+  ev["id"] = true;
+  ev["name"] = true;
+  JsonObject c = ev["competitions"][0].to<JsonObject>();
+  c["id"] = true;
+  c["date"] = true;
+  c["type"]["abbreviation"] = true;
+  c["format"]["regulation"]["periods"] = true;
+  JsonObject st = c["status"].to<JsonObject>();
+  st["clock"] = true;
+  st["displayClock"] = true;
+  st["period"] = true;
+  st["type"]["name"] = true;
+  st["type"]["state"] = true;
+  JsonObject a = c["competitors"][0].to<JsonObject>();
+  a["id"] = true;
+  a["order"] = true;
+  a["winner"] = true;
+  a["athlete"]["shortName"] = true;
+  a["athlete"]["displayName"] = true;
+  a["records"][0]["summary"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(20));
+  if (err || !doc["events"].is<JsonArrayConst>())
+    return false;
+  JsonArrayConst events = doc["events"].as<JsonArrayConst>();
+  // The event to show: one with a bout on, else the first
+  JsonObjectConst e = events[0];
+  for (JsonObjectConst x : events) {
+    bool on = false;
+    for (JsonObjectConst b : x["competitions"].as<JsonArrayConst>()) {
+      const UfcState s = ufc_state(b["status"]["type"]["name"] | "", b["status"]["type"]["state"] | "");
+      on = on || ufc_on(s) || ufc_walking(s);
+    }
+    if (on) {
+      e = x;
+      break;
+    }
+  }
+  UfcCard card;
+  card.valid = true;
+  if (!e.isNull()) {
+    card.event = detail::ufc_id(e["id"]);
+    detail::ufc_upper(card.name, sizeof(card.name), e["name"] | "");
+    for (JsonObjectConst b : e["competitions"].as<JsonArrayConst>()) {
+      if (card.n >= kUfcBouts)
+        break;
+      UfcBout &x = card.bout[card.n];
+      x = UfcBout{};
+      x.id = detail::ufc_id(b["id"]);
+      if (x.id == 0)
+        continue;
+      x.start = detail::ufc_time(b["date"] | (const char *) nullptr);
+      x.state = ufc_state(b["status"]["type"]["name"] | "", b["status"]["type"]["state"] | "");
+      const int period = b["status"]["period"] | 0;
+      x.round = (uint8_t) (period > 0 && period <= 9 ? period : 0);
+      const int rounds = b["format"]["regulation"]["periods"] | 3;
+      x.rounds = (uint8_t) (rounds >= 1 && rounds <= 5 ? rounds : 3);
+      // The clock in seconds; ESPN's displayClock ("2:17") when it has no number
+      float secs = b["status"]["clock"] | -1.0f;
+      if (secs < 0) {
+        const char *dc = b["status"]["displayClock"] | "";
+        const char *colon = strchr(dc, ':');
+        secs = colon != nullptr ? (float) (atoi(dc) * 60 + atoi(colon + 1)) : 0.0f;
+      }
+      x.clock_s = (uint16_t) (secs > 0 && secs < 3600 ? secs + 0.5f : 0);
+      detail::ufc_upper(x.weight, sizeof(x.weight), b["type"]["abbreviation"] | "");
+      // The corners by ESPN's order, which isn't always the list's
+      uint8_t k = 0;
+      for (JsonObjectConst f : b["competitors"].as<JsonArrayConst>()) {
+        const int order = f["order"] | 0;
+        UfcFighter &to = order == 2 ? x.blue : order == 1 ? x.red : (k == 0 ? x.red : x.blue);
+        k++;
+        to = UfcFighter{};
+        to.id = detail::ufc_id(f["id"]);
+        ufc_surname(to.name, sizeof(to.name), f["athlete"]["shortName"] | (const char *) nullptr,
+                    f["athlete"]["displayName"] | (const char *) nullptr);
+        ufc_record(to.record, sizeof(to.record), f["records"][0]["summary"] | "");
+        to.winner = f["winner"] | false;
+      }
+      card.n++;
+    }
+  }
+  out = card;
+  return true;
+}
+
+// One bout's competition document on ESPN's core API: whether it is a title
+// fight, its place on the card and its card part. False for another bout's
+// document or none.
+template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcBoutInfo &out) {
+  JsonDocument filter(detail::json_allocator());
+  filter["id"] = true;
+  filter["matchNumber"] = true;
+  filter["types"][0]["text"] = true;
+  filter["cardSegment"]["description"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(10));
+  if (err || detail::ufc_id(doc["id"]) != bout || bout == 0)
+    return false;
+  UfcBoutInfo info;
+  info.bout = bout;
+  const int match = doc["matchNumber"] | 0;
+  info.match = (uint8_t) (match > 0 && match < 100 ? match : 0);
+  for (JsonObjectConst t : doc["types"].as<JsonArrayConst>()) {
+    const char *text = t["text"] | "";
+    info.title = info.title || strstr(text, "Title") != nullptr || strstr(text, "TITLE") != nullptr;
+  }
+  detail::ufc_upper(info.segment, sizeof(info.segment), doc["cardSegment"]["description"] | "");
+  out = info;
+  return true;
+}
+
+// The parsers over a read's stream, in espn_parse.cpp
+bool parse_ufc_card_from(WxSource &input, UfcCard &out);
+bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out);
+
+// ---- Which bout, and when to read ------------------------------------------
+
+// The main event: the last bout fought that isn't cancelled. -1 for none.
+inline int ufc_main(const UfcCard &c) {
+  for (int i = (int) c.n - 1; i >= 0; i--)
+    if (c.bout[i].state != UfcState::CANCELED)
+      return i;
+  return -1;
+}
+
+// Fight night has begun: a bout is past its schedule
+inline bool ufc_underway(const UfcCard &c) {
+  for (uint8_t i = 0; i < c.n; i++)
+    if (c.bout[i].state != UfcState::SCHEDULED && c.bout[i].state != UfcState::CANCELED)
+      return true;
+  return false;
+}
+
+inline int ufc_find(const UfcCard &c, uint32_t id) {
+  for (uint8_t i = 0; i < c.n; i++)
+    if (id != 0 && c.bout[i].id == id)
+      return i;
+  return -1;
+}
+
+// The bout the board shows: the one on, else `held` (a bout that just ended,
+// kept kUfcHoldMs by the caller; 0 for none) while it is still listed, else
+// the one walking out, else during the card the next to fight, else the
+// main event (before the card, and once it is over). -1 for a card with no
+// bouts.
+inline int ufc_pick(const UfcCard &c, uint32_t held) {
+  for (uint8_t i = 0; i < c.n; i++)
+    if (ufc_on(c.bout[i].state))
+      return i;
+  const int h = ufc_find(c, held);
+  if (h >= 0 && c.bout[h].state == UfcState::FINAL)
+    return h;
+  for (uint8_t i = 0; i < c.n; i++)
+    if (ufc_walking(c.bout[i].state))
+      return i;
+  if (ufc_underway(c))
+    for (uint8_t i = 0; i < c.n; i++)
+      if (c.bout[i].state == UfcState::SCHEDULED)
+        return i;
+  return ufc_main(c);
+}
+
+// The wait before the next scoreboard read, by what the card is doing
+inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
+  if (!c.valid || c.n == 0)
+    return kUfcIdleMs;
+  bool left = false;
+  int64_t first = 0;
+  for (uint8_t i = 0; i < c.n; i++) {
+    const UfcBout &b = c.bout[i];
+    if (ufc_on(b.state) || ufc_walking(b.state))
+      return kUfcLiveMs;
+    if (b.state == UfcState::SCHEDULED) {
+      left = true;
+      if (b.start != 0 && (first == 0 || b.start < first))
+        first = b.start;
+    }
+  }
+  if (ufc_underway(c))
+    return left ? kUfcCardMs : kUfcDoneMs;
+  return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
+}
+
+// Seconds left in the round now, counted down from the read at read_ms
+// while the round is on
+inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t read_ms, uint32_t now_ms) {
+  if (b.state != UfcState::LIVE || read_ms == 0)
+    return b.clock_s;
+  uint32_t gone = now_ms - read_ms;
+  if (gone > kUfcStaleMs)
+    gone = kUfcStaleMs;
+  const uint32_t s = gone / 1000;
+  return (uint16_t) (s >= b.clock_s ? 0 : b.clock_s - s);
+}
+
+}  // namespace espn
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

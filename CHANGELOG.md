@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's gaps in small text are easier to read and its track map outlines the leader and your driver, and the problem report says which log level the panel was at.
+UFC comes to the panel under Showing: the bout on, both fighters' records, the round and the clock. F1's track map outlines the leader and your driver, and the problem report shows the log level.
 
 ### ✨ New
 
+- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's colour with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes

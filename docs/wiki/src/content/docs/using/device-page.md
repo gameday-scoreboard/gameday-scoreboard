@@ -27,7 +27,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1** or **Showing golf**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf** or **Showing UFC**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -44,7 +44,7 @@ A strip along the bottom edge of the board has:
 - **Brightness**, shown as a percent
 - **Refresh scores**, which reads your teams from ESPN again right away. Use it when the board looks wrong, for example after a game moved.
 
-Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1** or **Golf**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
+Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf** or **UFC**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
 **Effects** is new: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 

@@ -13,7 +13,7 @@ endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page
+all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page
 	./build/test_parse
 	./build/test_networks
 	./build/test_api
@@ -35,6 +35,7 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_clock
 	./build/test_report
 	./build/test_racing
+	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
 	./build/test_preview
@@ -121,6 +122,13 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_ONLY) build/miniz.o -o $@ $(LDFLAGS)
+
+# The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
+# and before a card, and the bout board's frames at both widths.
+# --frames DIR saves each frame as a picture.
+build/test_ufc: test_ufc.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_ufc.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
 # One golfer's rounds, hole scores, country and thru (golf_scores.h), on
 # golfers cut from recorded ESPN golf scoreboards.
