@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-UFC comes to the panel under Showing: the bout on, both fighters' records, the round and the clock. The NWSL joins the panel, F1 reads every car's gap every 10 seconds and its small gaps and track map are easier to read, and the device page can send a problem report to support that names the panel's log level.
+UFC and the NWSL join the panel, F1 reads every car's gap every 10 seconds and its small gaps and track map are easier to read, and the device page can send a problem report to support that names the panel's log level.
 
 ### ✨ New
 
