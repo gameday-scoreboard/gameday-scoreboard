@@ -69,7 +69,8 @@ and open http://127.0.0.1:8765/.
 The set keys, their limits and the Live auto pick come from
 components/gameday/set_request.h. `python mock_device.py --selftest` runs
 tests/fixtures/set_cases.json, the table the firmware's host tests also
-check, through apply_set, so the mock can't drift from the panel.
+check, through apply_set, so the mock can't drift from the panel. It also
+fails when tests/fixtures/api/entities.json lists an entity ENTITIES lacks.
 """
 import copy
 import datetime
@@ -374,7 +375,18 @@ ENTITIES = [
     {"id": "button/Reboot", "domain": "button", "name": "Reboot", "state": ""},
     {"id": "button/Reset Wi-Fi", "domain": "button", "name": "Reset Wi-Fi", "state": ""},
     {"id": "button/Factory Reset", "domain": "button", "name": "Factory Reset", "state": ""},
+    # The logger's select (gameday-common.yaml logger: initial_level INFO, level DEBUG).
+    {"id": "select/Log Level", "domain": "select", "name": "Log Level", "state": "INFO", "value": "INFO",
+     "option": ["NONE", "ERROR", "WARN", "INFO", "DEBUG"]},
+    # Diagnostics sensors the page falls back on when the state has no health
+    # or Wi-Fi block; the same readings as INITIAL's health and wifi.
+    {"id": "sensor/RSSI", "domain": "sensor", "name": "RSSI", "state": "-61 dBm", "value": -61, "uom": "dBm"},
+    {"id": "sensor/Free Heap (PSRAM)", "domain": "sensor", "name": "Free Heap (PSRAM)", "state": "4100 KiB",
+     "value": 4100.5, "uom": "KiB"},
 ]
+# The entities the page uses, as the firmware names them (scripts/entity_fixture.py
+# keeps it in step with app.js and the YAML); selftest() checks ENTITIES has each.
+ENTITY_FIXTURE = REPO / "tests/fixtures/api/entities.json"
 FIRMWARE = next(e for e in ENTITIES if e["name"] == "Firmware")
 ENTITIES_INITIAL = copy.deepcopy(ENTITIES)
 # The control actions ESPHome's web server takes for each domain the page posts to.
@@ -1998,6 +2010,19 @@ def selftest():
         if e["domain"] in ENTITY_ACTIONS and named not in yaml:
             bad += 1
             print(f"FAIL {e['id']} isn't an entity in firmware/gameday-common.yaml, pages/effects.yaml or pages/wizmote.yaml")
+    # Every entity the page uses is in the mock, or the page's row for it is
+    # never drawn under test; a select's options are ones the firmware offers.
+    for key, options in json.loads(ENTITY_FIXTURE.read_text(encoding="utf-8")).items():
+        domain, name = key.split("/", 1)
+        mine = [e for e in ENTITIES if e["domain"] == domain and (name == "*" or e["name"] == name)]
+        if not mine:
+            bad += 1
+            print(f"FAIL tests/fixtures/api/entities.json lists {key}, which ENTITIES lacks")
+        for e in mine:
+            extra = [o for o in e.get("option", []) if o not in options]
+            if options and extra:
+                bad += 1
+                print(f"FAIL {key} offers {extra}, which entities.json doesn't list")
     # Control posts change the entity and are pushed to the event stream.
     PUSHED.clear()
     entity_post("/select/Select%20Page/set", {"option": "Effects"})
