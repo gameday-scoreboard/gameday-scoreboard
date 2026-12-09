@@ -30,6 +30,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
+                         report recorded from a Waveshare panel,
+                         tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
 
@@ -48,7 +51,10 @@ the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
-does, the switch first. "settings" is firmware without the backup: /gameday/settings
+does, the switch first. "report" in the reset body replaces top-level keys of
+the recorded problem report; fail "report" is firmware without it (404),
+"report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
+"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
 answers 404. GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -151,9 +157,28 @@ FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
 FL_RADIUS_MI = [int(x) for x in re.search(r"kFlRadiusMi\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_KM = [int(x) for x in re.search(r"kFlRadiusKm\[kFlRadiusSteps\] = \{(.*?)\};", FLIGHTS_H)[1].split(",")]
 FL_RADIUS_DEFAULT = int(re.search(r"kFlRadiusDefault = (\d+);", FLIGHTS_H)[1])
-# PanelLayout refuses a count past this (gameday-common.yaml).
+# PanelLayout refuses a shape past these (gameday-common.yaml) or off its list
+# (panel_shape.h): modules wide by rows.
 MAX_COLS = int(re.search(r"^\s*max_cols: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
                          re.M)[1])
+MAX_ROWS = int(re.search(r"^\s*max_rows: (\d+)", (REPO / "firmware/gameday-common.yaml").read_text(encoding="utf-8"),
+                         re.M)[1])
+SHAPES = [tuple(int(n) for n in m) for m in re.findall(
+    r"\{(\d+), (\d+)\}", re.search(r"kShapes\[\] = \{(.*?)\};",
+                                   (REPO / "components/panel_layout/panel_shape.h").read_text(encoding="utf-8"))[1])]
+
+
+def shape_ok(cols, rows):
+    return (cols, rows) in SHAPES and cols <= MAX_COLS and rows <= MAX_ROWS
+
+
+def parse_shape(v):
+    """panels=2 or panels=2x2 as set_request.h reads it: (cols, rows), or None when refused."""
+    cols, x, rows = v.partition("x")
+    if not re.fullmatch(r"\d{1,6}", cols) or (x and not re.fullmatch(r"\d{1,6}", rows)):
+        return None
+    cols, rows = int(cols), int(rows) if x else 1
+    return (cols, rows) if 1 <= cols <= 255 and 1 <= rows <= 255 else None
 FIXTURE = REPO / "tests/fixtures/set_cases.json"
 COUNTDOWN_NAME_MAX = int(re.search(r"kCountdownNameMax = (\d+);",
                                    (REPO / "components/gameday/countdown.h").read_text(encoding="utf-8"))[1])
@@ -219,7 +244,7 @@ def team(lg, tid):
 
 
 INITIAL = {
-    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2,
+    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1,
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
@@ -431,6 +456,8 @@ def entity_post(path, q):
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 LOG = []
+REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
+REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
@@ -1203,8 +1230,9 @@ def apply_set(kv):
         elif k in ("down", "count", "match", "play", "odds", "leaders", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta"):
             STATE[k] = v == "1"
         elif k == "panels":
-            if 1 <= atoi(v) <= MAX_COLS:
-                STATE["panels"] = atoi(v)
+            shape = parse_shape(v)
+            if shape and shape_ok(*shape):
+                STATE["panels"], STATE["rows"] = shape
         elif k in ("countdown", "top25", "news", "gameleaders"):
             STATE[k] = v == "1"
         elif k == "cards":
@@ -1472,6 +1500,8 @@ def settings_doc():
             out[k] = s[k]
     if s.get("panels"):
         out["panels"] = s["panels"]
+        if s.get("rows", 1) > 1:
+            out["rows"] = s["rows"]
     out["brightness"] = int(entity("Game Day Scoreboard 2f6a70")["brightness"])
     out["speed"] = int(entity("Scroll Speed")["value"])
     return out
@@ -1667,7 +1697,7 @@ def import_settings(doc):
         elif kind == "Int":
             if not is_int(v):
                 return fail(k + " should be a whole number.")
-            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "panels": (1, MAX_COLS), "collide": (0, 1),
+            lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8),
@@ -1678,9 +1708,18 @@ def import_settings(doc):
             if lo is not None and not lo <= v <= hi:
                 skipped.append(f"{k}={v}")
                 continue
-            if k == "panels" and not same_panel:
-                if v != STATE.get("panels"):
-                    kept.append(k)
+            if k == "panels":
+                # The shape is panels wide by rows; a backup with no rows is one row.
+                rows = doc.get("rows", 1) if is_int(doc.get("rows", 1)) else 1
+                text = f"{v}x{rows}" if rows > 1 else str(v)
+                if not shape_ok(v, rows):
+                    skipped.append(f"{k}={text}")
+                    continue
+                if not same_panel:
+                    if (v, rows) != (STATE.get("panels"), STATE.get("rows", 1)):
+                        kept.append(k)
+                    continue
+                kv.append((k, text))
                 continue
             kv.append((k, str(v)))
         elif kind == "Text":
@@ -1749,9 +1788,9 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
-    restart = any(k == "panels" and int(v) != STATE.get("panels") for k, v in kv)
+    restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv)
     # Applied in kSetKeys order; favs slot by slot, keeping empty slots.
     apply_set([p for p in kv if SET_KEYS.index(p[0]) < SET_KEYS.index("favs")])
     if favs is not None:
@@ -2009,6 +2048,21 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
 
+    def _stall(self, body):
+        """Wi-Fi dropping mid-answer: the headers and half the body, then nothing until the page gives up."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2058,6 +2112,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/report":
+            if "report" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "report_full" in FAIL:
+                return self._json(500, {"error": "no room for the report"})
+            if "report_stall" in FAIL:
+                return self._stall(json.dumps(REPORT).encode())
+            return self._json(200, REPORT)
         if u.path == "/events":
             return self._events()
         if u.path == "/_log":
@@ -2108,6 +2170,9 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            REPORT.clear()
+            REPORT.update(copy.deepcopy(REPORT_INITIAL))
+            REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)

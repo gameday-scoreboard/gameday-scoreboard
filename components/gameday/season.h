@@ -97,6 +97,10 @@ inline std::string season_round(const std::string &headline, const std::string &
     if (p != std::string::npos)
       s.replace(p, std::char_traits<char>::length(from), to);
   };
+  // The NWSL names its rounds "Playoffs - Semifinals": the round alone.
+  static const char kPlayoffs[] = "Playoffs - ";
+  if (s.compare(0, sizeof(kPlayoffs) - 1, kPlayoffs) == 0)
+    s.erase(0, sizeof(kPlayoffs) - 1);
   cut(" - Game");
   cut(" Presented by");
   cut(" at the ");
