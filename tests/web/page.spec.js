@@ -4703,6 +4703,8 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
   await expect(page.locator("#ufcNow")).toHaveText("UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
   const cases = [
     [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
+    // Reads failing after one worked: said, with the last good read's age
+    [ufcDoc({ on: true, fails: 2, read_s: 300, ...KOPYLOV, state: "live", round: 2, clock: 240 }), "No fight data right now, trying again, last read 300 s ago"],
     [ufcDoc({ on: true }), "Loading the fight card"],
     [ufcDoc({ on: true, read_s: 4 }), "No fight card listed right now"],
     [ufcDoc({ on: true, read_s: 4, card: "UFC 335: OLIVEIRA VS. LOPES" }), "UFC 335: OLIVEIRA VS. LOPES: the bouts aren't listed yet"],

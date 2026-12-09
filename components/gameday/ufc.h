@@ -477,6 +477,13 @@ inline bool ufc_stale(bool failing, uint32_t ok_ms, uint32_t now_ms, uint32_t ev
   return failing && (ok_ms == 0 || now_ms - ok_ms > every + kUfcStaleMs);
 }
 
+// A read's bout details (title, place on the card) replace the ones in hand
+// unless those are the board's bout and the read's aren't: a read picks its
+// bout before a bout that just ended is held, so it can bring the next one's.
+inline bool ufc_take_info(uint32_t read_for, uint32_t have, uint32_t on_board) {
+  return read_for == on_board || have != on_board;
+}
+
 }  // namespace espn
 
 #if defined(__GNUC__) && !defined(__clang__)

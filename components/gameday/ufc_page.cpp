@@ -73,12 +73,15 @@ void GamedayComponent::ufc_tick_() {
     return;
   d.on = on;
   // Up again: read at once, and a card older than its next read isn't drawn
-  // as current while that read runs (picked again days later)
+  // as current while that read runs (picked again days later): the page and
+  // /gameday/state say it is loading
   if (on) {
     d.read_ms = 0;
     const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-    if (d.card.valid && ::espn::ufc_stale(true, d.ok_ms, now, ::espn::ufc_every(d.card, tnow)))
+    if (d.card.valid && ::espn::ufc_stale(true, d.ok_ms, now, ::espn::ufc_every(d.card, tnow))) {
       d.card.valid = false;
+      d.ok_ms = 0;
+    }
   }
   ESP_LOGI(TAG, on ? "UFC page: up" : "UFC page: down");
   this->rebuild_state_(&this->last_fields_);
@@ -146,7 +149,11 @@ void GamedayComponent::apply_ufc_job_() {
     ESP_LOGI(TAG, "UFC: %s vs %s is over, %s won", b.red.name, b.blue.name,
              b.red.winner ? b.red.name : b.blue.winner ? b.blue.name : "nobody");
   }
-  if (j.ufc_info_ok)
+  // The read picked its bout before this one held a bout that just ended, so
+  // its details can be the next bout's: they don't replace the held bout's
+  const int board = ::espn::ufc_pick(d.card, this->ufc_held_());
+  const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
+  if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
   if (new_card) {
     ESP_LOGI(TAG, "UFC: %s, %u bouts", d.card.name[0] != '\0' ? d.card.name : "no card listed", (unsigned) d.card.n);
@@ -154,8 +161,8 @@ void GamedayComponent::apply_ufc_job_() {
       ESP_LOGW(TAG, "UFC: the card has %u more bouts than the panel keeps; the first %u are left off",
                (unsigned) d.card.dropped, (unsigned) d.card.dropped);
   }
-  const int pick = ::espn::ufc_pick(d.card, this->ufc_held_());
-  const uint32_t id = pick >= 0 ? d.card.bout[pick].id : 0;
+  const int pick = board;
+  const uint32_t id = on_board;
   if (id != d.shown) {
     d.shown = id;
     if (pick >= 0)

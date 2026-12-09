@@ -333,6 +333,13 @@ static void test_failures() {
   CHECK(ufc_stale(true, 0, 5, kUfcLiveMs));                       // nothing ever read
   CHECK(ufc_stale(true, 0xFFFFF000u, 0xFFFFF000u + kUfcLiveMs + kUfcStaleMs + 1, kUfcLiveMs));  // millis() wraps
 
+  // Bout details: a just-ended bout held on the board keeps its own (title,
+  // CO-MAIN EVENT) when the read brought the next bout's
+  CHECK(!ufc_take_info(200, 100, 100));  // held 100, read 200's: keep 100's
+  CHECK(ufc_take_info(100, 200, 100));   // the board's own: take
+  CHECK(ufc_take_info(200, 100, 200));   // the hold ended, board on 200: take
+  CHECK(ufc_take_info(200, 0, 100));     // none in hand: take
+
   // A bout with no ESPN clock number reads its displayClock
   std::string dc = "{\"events\":[{\"id\":\"1\",\"competitions\":[{\"id\":\"7\",\"status\":{\"displayClock\":\"2:17\","
                    "\"period\":3,\"type\":{\"name\":\"STATUS_IN_PROGRESS\",\"state\":\"in\"}}}]}]}";

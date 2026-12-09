@@ -1843,7 +1843,8 @@ const homeColleges = (state) => {
                       break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
   const ufcStatus = (u) => {
     if (!u.on) return "Not reading: UFC isn't on screen";
-    if (u.fails > 0 && u.read_s < 0) return "No fight data right now, trying again";
+    if (u.fails > 0)
+      return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
     if (u.read_s < 0) return "Loading the fight card";
     if (!u.card) return "No fight card listed right now";
     if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
