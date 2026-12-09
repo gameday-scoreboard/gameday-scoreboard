@@ -1,6 +1,6 @@
 ---
 title: "Flights"
-description: "The planes flying near your home on the panel: callsign, airline, route, aircraft type, altitude, speed, distance and direction, from free community flight data or your own ADS-B receiver."
+description: "The planes flying near your home on the panel on a radar scope around home: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
 sidebar:
   order: 13.6
 ---
@@ -19,27 +19,29 @@ Flights uses the town you set for [Weather](/using/weather/) as home. If no town
 The **Flights** card on the device page's Customize tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
-- **Facing**: the way your window faces. The card then shows the nearest plane in that direction, the one you can see, and falls back to the nearest plane anywhere when nothing is that way. **Any direction** shows the nearest plane.
+- **Facing**: the way your window faces. The panel then shows the nearest plane in that direction, the one you can see, and falls back to the nearest plane anywhere when nothing is that way. **Any direction** shows the nearest plane.
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
 The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**.
 
 ## What the panel shows
 
-The card shows one plane:
+The panel draws a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying.
 
-- its callsign, like **AAL2192**, or its registration when it has no callsign. During an emergency (squawk 7500, 7600 or 7700, or an emergency the plane declares) the callsign is red.
-- the airline, like **American**, on 128-wide panels
+The page is about one plane: the nearest one, or the nearest one the way your window faces. It is gold on the scope with a ring round it, the others are light blue, and a plane with an emergency is red. The page stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance.
+
+Beside the scope, or under it on a single panel, are as many of that plane's details as fit:
+
+- the callsign, like **AAL2192**, or the registration when the plane has no callsign. During an emergency (squawk 7500, 7600 or 7700, or an emergency the plane declares) it is red.
+- the airline, like **American**
 - the route in gold, like **DFW > ORD**, when one is known and it fits where the plane is and the way it's heading. Otherwise the registration or the aircraft type.
-- the aircraft type, like **737-800**, or just its code, like **B738**, on a 64-wide panel
+- the aircraft type, like **737-800**
 - the altitude and ground speed
-- how far away it is and in which direction, like **2.4 mi SW**, with an arrow when it's climbing or descending
+- how far away it is and in which direction, like **2.4 mi SW**
 
-When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the distance line says **Overhead in 40 s** instead, counting down.
+When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel says **Overhead in 40 s** instead of the distance, counting down.
 
-When there's more than one plane nearby, a list of the nearest four (callsign, altitude and distance) takes turns with the card, about 8 seconds each. The card stays on the same plane until another one is clearly nearer, so it doesn't flip between two planes at about the same distance.
-
-The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the distance and direction change every second.
+The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
 
 Instead of a plane, the panel shows a message when it has none to show:
 
@@ -56,7 +58,7 @@ If Flights is useful to you, please support them: [sponsor adsb.lol](https://www
 
 The panel reads only while Flights is on screen and the panel is lit. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
-A route is looked up once for the plane on the card and kept for 3 hours.
+A route is looked up once for the plane the page is about and kept for 3 hours.
 
 ## Faster updates
 

@@ -47,6 +47,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_radar.h"
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
@@ -639,9 +640,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // up until the next game is near (pages/flights.yaml, on the "flights"
   // action, which fires each time this changes).
   bool flights_between() const { return this->wake_fl_; }
-  // What the Flights page draws now (flights_page.h), wide for two panels:
-  // the last read's planes moved on to where they are now. Main loop only.
-  void flights_view(::espn::FlView &v, bool wide) const;
+  // What the Flights page draws now. With a plane to show: the look
+  // (flights_radar.h) into f, from the last read's planes moved on to where
+  // they are now, and true. With none: the message into v (flights_page.h)
+  // and false, f as it was. Main loop only.
+  bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
@@ -1563,8 +1566,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The UFC page (ufc.h, ufc_page.h, pages/ufc.yaml): the card ESPN lists,
   // the bout on the board and what the page keeps between frames. All in
   // PSRAM, the saved pick and the read timers too, so the page adds no
-  // static RAM but this reference. Read and written only on the main loop;
-  // the fetch task fills Job's ufc_ fields, which apply_ufc_job_ copies in.
+  // static RAM but this reference. Read and written only on the main loop
+  // (ok_ms is also read for the ages, below); the fetch task fills Job's
+  // ufc_ fields, which apply_ufc_job_ copies in.
   struct PrefsUfc {
     uint8_t pinned;  // 1: UFC picked under Showing
     uint8_t spare[7];
@@ -1582,12 +1586,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
-    uint32_t ok_ms{0};    // and of the last that worked: the round clock counts from it
+    // and of the last that worked: the round clock counts from it. The web
+    // server task reads it too, for /gameday/state's ages (ages_json_): one
+    // aligned 32-bit word, so it reads whole, at worst one read old.
+    uint32_t ok_ms{0};
     // A bout that just ended, kept on the board for kUfcHoldMs from held_ms
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
+    ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };
   UfcData &ufc_{psram_object<UfcData>()};
@@ -2117,6 +2125,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
+    bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
+    bool ufc_info_tried{false};  // the details or a fighter's document were asked for
+    bool ufc_info_read{false};   // the last of those asked for was read
+    int ufc_info_http{0};        // its HTTP status when it failed, 0 for no answer
   };
   void start_job_();
   void start_worker_();
