@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // The screen shapes the firmware drives, counted in 64x64 modules (a 128x64
@@ -26,5 +27,29 @@ inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
   }
   return false;
 }
+
+// What a screen bigger than the card shows. One big game needs two rows of
+// modules; a screen without them shows the card and the other scores.
+constexpr uint8_t kBigGame = 0;    // one game across the whole screen
+constexpr uint8_t kBigScores = 1;  // the card, with the other scores in the room left
+constexpr uint8_t kBigCount = 2;
+
+inline const char *big_word(uint8_t big) { return big == kBigScores ? "scores" : "game"; }
+
+// -1 for a word this firmware doesn't have.
+inline int big_parse(const char *word) {
+  for (uint8_t b = 0; b < kBigCount; b++) {
+    const char *w = big_word(b);
+    size_t i = 0;
+    while (w[i] != 0 && w[i] == word[i])
+      i++;
+    if (w[i] == 0 && word[i] == 0)
+      return b;
+  }
+  return -1;
+}
+
+// One big game: the choice, on a screen with the rows for it.
+inline bool big_game(int rows, uint8_t big) { return rows >= 2 && big == kBigGame; }
 
 }  // namespace panel_shape

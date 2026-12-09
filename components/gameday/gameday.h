@@ -308,6 +308,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // Team logos for the board (gameday-common.yaml, gd_show_logos)
   LogoCache &logos() { return this->logos_; }
+  // One big game: the board across a screen two rows tall (panel_shape.h).
+  bool big_game() const { return this->panels_ != nullptr && this->panels_->big_game(); }
+  // The size the cache keeps logos at: 64 px on a screen with the rows for
+  // one big game, 32 px on the rest. From the screen's shape and not the
+  // cache, so a page that lays out before this component's setup has it.
+  int logo_px() const { return this->panels_ != nullptr && this->panels_->rows() >= 2 ? 64 : 32; }
   // The setup screen (walk.h, walk_screen.cpp): up while a phone's setup
   // walkthrough is open. Main loop only.
   bool walk_open() const { return this->walk_.walk.open; }

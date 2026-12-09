@@ -245,7 +245,24 @@ script:
           // The golf card: surname rows on a single panel, wide rows (with
           // today's score and thru) from 128 up.
           id(gameday_ctl).set_golf_wide(wide);
-          lv_obj_set_size(id(tt_game_container), W, 64);
+          // One big game (panel_shape.h): the board across a screen two rows
+          // of modules tall. Its logos take the top half, and the container's
+          // top padding starts the card's rows at the bottom half, so the
+          // clock, the situation row and the status line keep the rows the
+          // card gives them here and in gd_update.
+          const bool big = wide && id(gameday_ctl).big_game();
+          lv_obj_set_size(id(tt_game_container), W, big ? 128 : 64);
+          lv_obj_set_style_pad_top(id(tt_game_container), big ? 64 : 0, 0);
+          // The cache keeps logos at 64 px on that screen (logo_px); the
+          // card's 32 px spots draw them at half size.
+          for (lv_obj_t *img : {id(gd_team_logo_img), id(gd_opp_logo_img)}) {
+            lv_image_set_pivot(img, 0, 0);
+            lv_image_set_scale(img, big ? 256 : 32 * 256 / id(gameday_ctl).logo_px());
+          }
+          // With no game to fill the screen, the cards sit in its middle.
+          for (lv_obj_t *card : {id(tt_no_game_container), id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf),
+                                 id(tt_news), id(tt_season), id(tt_picture)})
+            lv_obj_set_y(card, big ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
           lv_obj_set_size(id(tt_splash), W, 64);
           lv_obj_set_width(id(tt_splash_lbl), W);
@@ -331,6 +348,30 @@ script:
             lv_obj_set_pos(id(tt_splash_lbl), 0, 16);
             // The field strip's canvas on the situation row (game_viz.h).
             lv_obj_set_pos(id(tt_viz_canvas), 0, 48);
+            if (big) {
+              // The logos at 64 px, side by side in the top half.
+              lv_obj_set_pos(id(gd_team_logo_img), 0, -64);
+              lv_obj_set_pos(id(gd_opp_logo_img), 64, -64);
+              for (lv_obj_t *badge : {id(gd_team_badge), id(gd_opp_badge)})
+                lv_obj_set_size(badge, 64, 64);
+              lv_obj_set_pos(id(gd_team_badge), 0, -64);
+              lv_obj_set_pos(id(gd_opp_badge), 64, -64);
+              lv_obj_set_style_text_font(id(gd_team_badge_lbl), id(spleen_16), 0);
+              lv_obj_set_style_text_font(id(gd_opp_badge_lbl), id(spleen_16), 0);
+              // Each score under its logo in the 32 px digits.
+              lv_obj_set_style_text_font(id(tt_away_score_lbl), id(spleen_32), 0);
+              lv_obj_set_style_text_font(id(tt_home_score_lbl), id(spleen_32), 0);
+              lv_obj_set_pos(id(tt_away_score_lbl), 0, 0);
+              lv_obj_set_width(id(tt_away_score_lbl), 64);
+              lv_obj_set_pos(id(tt_home_score_lbl), 64, 0);
+              lv_obj_set_width(id(tt_home_score_lbl), 64);
+              // The abbreviations at the clock's sides, where the card has
+              // the records; gd_update keeps the records hidden.
+              lv_obj_set_pos(id(tt_away_team_lbl), 0, 35);
+              lv_obj_set_width(id(tt_away_team_lbl), 32);
+              lv_obj_set_pos(id(tt_home_team_lbl), 96, 35);
+              lv_obj_set_width(id(tt_home_team_lbl), 32);
+            }
           } else {
             // Single panel: logos side by side, everything stacked beneath
             lv_obj_set_pos(id(gd_team_logo_img), 0, 0);
@@ -525,8 +566,10 @@ script:
           lv_obj_set_style_text_color(id(tt_away_score_lbl), lv_color_hex(0xFFFFFF), 0);
           lv_obj_set_style_text_color(id(tt_home_score_lbl), lv_color_hex(0xFFFFFF), 0);
           const bool live = game_state == "IN";
-          // On a single panel the names hide during play, so underline the score.
-          const bool under_scores = gameday::card_w() < 128 && live && !clock_text.empty();
+          // On a single panel the names hide during play, so underline the
+          // score. One big game has the timeouts under its names, so there too.
+          const bool under_scores =
+              id(gameday_ctl).big_game() || (gameday::card_w() < 128 && live && !clock_text.empty());
           auto underline = [](lv_obj_t *lbl, lv_obj_t *bar, bool on) {
             if (!on) {
               lv_obj_set_hidden(bar, true);
@@ -620,8 +663,9 @@ script:
           }
           // The component says when the records show (records.h): before and
           // after the game, and at its breaks unless the owner's Team records
-          // during games says always or never. A single panel never has room.
-          if (W < 128 || !records) {
+          // during games says always or never. A single panel never has
+          // room, and one big game has the names on their row.
+          if (W < 128 || !records || id(gameday_ctl).big_game()) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {
@@ -1024,7 +1068,7 @@ script:
             const int text_w = W - lc.text_x;
             for (lv_obj_t *img : {team_img, opp_img}) {
               lv_image_set_pivot(img, 0, 0);
-              lv_image_set_scale(img, 128);
+              lv_image_set_scale(img, 16 * 256 / id(gameday_ctl).logo_px());
               lv_obj_set_hidden(img, false);
             }
             lv_obj_set_pos(team_img, 2, y0);
@@ -1419,7 +1463,8 @@ script:
     then:
       - lambda: |-
           int32_t x = 0, y = 0;
-          if (!gameday::second_area(&x, &y))
+          // One big game takes the whole screen (panel_shape.h).
+          if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y))
             return;
           static ::espn::OtherView was;  // what the labels show
           static bool placed = false;

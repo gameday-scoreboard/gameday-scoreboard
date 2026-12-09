@@ -23,6 +23,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
 #include "racing_settings.h"
 #include "records.h"
@@ -50,7 +51,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                     "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                    "golfmoments", "hometeams", "offer"};
+                                    "golfmoments", "hometeams", "offer", "big"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -526,6 +527,7 @@ enum class SetKind : uint8_t {
   ODDS,      // on
   OPP,       // on
   PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
+  BIG,       // value, what a bigger screen shows (panel_shape.h kBigGame, kBigScores)
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
@@ -686,6 +688,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.mask = (uint16_t) rows;
     return parse_whole_int(v.substr(0, x), op.value) && op.value >= 1 && op.value <= 255;
+  }
+  if (k == "big") {
+    // "game" or "scores"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::BIG;
+    op.value = panel_shape::big_parse(v.c_str());
+    return op.value >= 0;
   }
   if (k == "tz") {
     op.kind = SetKind::TZ;

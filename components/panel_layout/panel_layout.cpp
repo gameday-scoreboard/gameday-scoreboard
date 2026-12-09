@@ -59,6 +59,10 @@ void PanelLayout::setup() {
   }
   this->cols_ = cols;
   this->rows_ = rows;
+  this->big_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_big_v1"));
+  uint8_t big = panel_shape::kBigGame;
+  if (this->big_pref_.load(&big) && big < panel_shape::kBigCount)
+    this->big_ = big;
   if (this->display_ != nullptr)
     set_layout(this->display_, this->cols_, this->rows_, this->grid_layout_);
 }
@@ -79,9 +83,23 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
   App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }
 
+void PanelLayout::set_big(uint8_t big) {
+  if (big >= panel_shape::kBigCount || big == this->big_)
+    return;
+  // One row draws the same either way: saved for the day it gets a second.
+  const bool drawn = this->rows_ >= 2;
+  ESP_LOGI(TAG, "Bigger screen shows %s -> %s%s", panel_shape::big_word(this->big_), panel_shape::big_word(big),
+           drawn ? ", restarting" : "");
+  this->big_ = big;
+  this->big_pref_.save(&this->big_);
+  global_preferences->sync();
+  if (drawn)
+    App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
+}
+
 void PanelLayout::dump_config() {
-  ESP_LOGCONFIG(TAG, "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)", this->cols_, this->rows_,
-                this->max_cols_, this->max_rows_);
+  ESP_LOGCONFIG(TAG, "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)\n  Bigger screen shows: %s",
+                this->cols_, this->rows_, this->max_cols_, this->max_rows_, panel_shape::big_word(this->big_));
 }
 
 }  // namespace panel_layout
