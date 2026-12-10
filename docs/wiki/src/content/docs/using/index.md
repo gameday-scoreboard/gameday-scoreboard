@@ -19,7 +19,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Weather](/using/weather/): your town's forecast between games, and the forecast for kickoff on the next game's board.
 - [F1](/using/f1/): a Formula 1 weekend live, with a track map, the gaps, the closest battle and your driver.
 - [Golf](/using/golf/): PGA Tour, LPGA and DP World Tour leaderboards between games, and a Golf page with the race to the flag and your golfer.
-- [UFC](/using/ufc/): fight night live, with the bout on, both fighters' records, the round and the clock.
+- [UFC](/using/ufc/): fight night live, with the bout on, both fighters' faces, the round and the clock.
 - [Pictures](/using/pictures/): your own picture or animated GIF between games.
 - [Game Day card](/using/gameday-card/): a QR code for gameday-scoreboard.com between games, for a panel other people see.
 - [Football: NFL and college](/using/football/)

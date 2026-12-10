@@ -35,8 +35,10 @@ class ImageDecoder {
 
 class RuntimeImage : public image::Image {
  public:
-  RuntimeImage(ImageFormat, image::ImageType, image::Transparency, image::Image * = nullptr, bool = false, int = 0,
-               int = 0) {}
+  RuntimeImage(ImageFormat, image::ImageType, image::Transparency, image::Image * = nullptr, bool = false,
+               int fixed_width = 0, int fixed_height = 0)
+      : fixed_width(fixed_width), fixed_height(fixed_height) {}
+  const int fixed_width, fixed_height;  // 0: the PNG's own size (the real one keeps these protected)
   bool begin_decode(size_t = 0, ImageFormat = AUTO) {
     if (!this->decoder_)
       this->decoder_ = std::make_unique<ImageDecoder>();
