@@ -225,6 +225,53 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
   return at_brk && !break_looked;
 }
 
+// Whether the next switch comes on the plain timer. Stick with a favorite up
+// (held) and Pick the best game wait on more than the timer.
+inline bool rotate_on_timer(bool held, bool on_fav, bool best) { return !held && (on_fav || !best); }
+
+// How long the next read may wait so a Switch every that runs on the plain
+// timer (rotate_due) is looked at on time: what's left of switch_ms, or
+// interval_ms when that comes first. A game's read every 10 s (IN_INTERVAL)
+// otherwise rounds the switch up to the next read: 5 s came every 10.6 s and
+// 15 s every 21 s on a MoonHub75 bench, 2026-12-06. Off the plain timer
+// (rotate_on_timer) it is the plain interval.
+inline uint32_t rotate_wait_ms(uint32_t interval_ms, uint32_t elapsed_ms, uint32_t switch_ms, bool held,
+                               bool on_fav, bool best) {
+  if (!rotate_on_timer(held, on_fav, best))
+    return interval_ms;
+  uint32_t left = elapsed_ms >= switch_ms ? 0 : switch_ms - elapsed_ms;
+  return left < interval_ms ? left : interval_ms;
+}
+
+// Live games with Switch every under a minute: whether a switch picks from
+// the games the last full scan found instead of reading every league again.
+// A scan reads each league's scoreboard, about a second apiece, so at 5 s the
+// panel would scan without a break and a switch would come long after its
+// time. The list is used while it is younger than a minute, the shortest
+// switch before seconds came in, so the panel reads the leagues no more often
+// than a 1 minute switch did, and only when the owner hasn't changed what the
+// panel follows since (same_follow). A fresh list with no other game in it
+// means stay: nothing else was on a moment ago.
+constexpr uint32_t kRotateListMaxAgeMs = 60u * 1000;
+inline bool rotate_list_fresh(uint32_t now, uint32_t list_ms, int switch_s, bool same_follow) {
+  return switch_s < 60 && list_ms != 0 && now - list_ms < kRotateListMaxAgeMs && same_follow;
+}
+
+// How much sooner than Switch every a switch under a minute starts when it
+// will read every league: the time the last such scan took, at most half the
+// switch. The timer starts when a scan is applied, so without this a switch
+// that scans lands that much late: 30 s came every 31.6 s and 45 s every
+// 46.7 s on a MoonHub75 bench, 2026-12-07, every second switch about 4 s
+// late. due_at is when the switch is due on the plain timer; a list still
+// fresh then means a switch from the list, which starts on time.
+inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, bool same_follow,
+                               uint32_t scan_ms) {
+  if (switch_s >= 60 || rotate_list_fresh(due_at, list_ms, switch_s, same_follow))
+    return 0;
+  uint32_t half = (uint32_t) switch_s * 500u;
+  return scan_ms < half ? scan_ms : half;
+}
+
 // A Live games scan picked the game already on the board, read from the same
 // side: keep it as it is, its last read included, so a score on the next
 // read is still compared against the one before and gets its splash. That

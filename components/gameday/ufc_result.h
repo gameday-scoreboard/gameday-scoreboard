@@ -107,9 +107,14 @@ inline int ufc_result_for(const UfcCard &c, int pick) {
 }
 
 // A read's result replaces the one in hand, unless it is the same bout with
-// no method in it.
-inline bool ufc_take_result(const UfcResult &have, const UfcResult &read) {
-  return read.bout != have.bout || read.method != UfcMethod::NONE;
+// no method in it, or the one in hand is the board's bout (`on_board`) and
+// the read's isn't. A read picks its bout when it starts, so a follow choice
+// changed and changed back while it runs can bring another bout's result,
+// and the board's KO would read FINAL until the next read.
+inline bool ufc_take_result(const UfcResult &have, const UfcResult &read, uint32_t on_board) {
+  if (read.bout == have.bout)
+    return read.method != UfcMethod::NONE;
+  return read.bout == on_board || have.bout != on_board;
 }
 
 // The bout a read passes to ufc_pick as held: the one on the board at the
@@ -140,8 +145,10 @@ struct UfcSplash {
   char red_before[kUfcRecordMax]{}, blue_before[kUfcRecordMax]{};
 };
 
-inline const UfcFighter *ufc_winner(const UfcBout &b) {
-  return b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
+// The winner, none for a draw or a no contest: the scoreboard's winner can
+// stay set after the result document has been corrected to one
+inline const UfcFighter *ufc_winner(const UfcBout &b, UfcMethod m) {
+  return ufc_no_winner(m) ? nullptr : b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
 }
 
 // All three judges' totals are in for both fighters
@@ -158,7 +165,7 @@ inline bool ufc_judged(const UfcBout &b) {
 inline bool ufc_splash_due(const UfcSplash &s, const UfcBout &b, const UfcResult &r) {
   if (b.state != UfcState::FINAL || r.bout != b.id || ufc_method_word(r.method)[0] == '\0')
     return false;
-  const UfcFighter *w = ufc_winner(b);
+  const UfcFighter *w = ufc_winner(b, r.method);
   if (w == nullptr && !ufc_no_winner(r.method))
     return false;
   return s.bout != b.id || s.method != r.method || s.winner != (w != nullptr ? w->id : 0);

@@ -1,6 +1,7 @@
 {
   "mode": {"form": "4 Favorite teams, 5 Live games (1 to 3 are older live modes; 0, My team before, is taken as 4)", "ok": ["4", "5", "0"], "bad": ["6", "-1"]},
-  "rotate": {"form": "minutes, clamped to 1 to 30", "ok": ["1", "5", "30"]},
+  "rotate": {"form": "minutes, clamped to 1 to 30; sets Switch every in whole minutes", "ok": ["1", "5", "30"]},
+  "rotsec": {"form": "seconds, onto the nearest of Switch every's steps: 5, 10, 15, 30 or 45 s, then whole minutes up to 30 (1800)", "ok": ["5", "45", "60", "1800"], "bad": ["5s", ""]},
   "fav1": {"form": "league:id, or none or empty to clear the remote's slot 1", "ok": ["nfl:6", "none", ""], "bad": ["dallas"]},
   "fav2": {"form": "league:id, or none or empty to clear the remote's slot 2", "ok": ["mlb:15", "none", ""], "bad": ["dallas"]},
   "fav3": {"form": "league:id, or none or empty to clear the remote's slot 3", "ok": ["nba:25", "none", ""], "bad": ["dallas"]},

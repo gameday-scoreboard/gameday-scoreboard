@@ -731,6 +731,49 @@ static void test_best_game() {
   CHECK(rotate_due(m5, sw, true, true, true, false, false));
   CHECK(!rotate_due(m5, 10 * sw, true, true, false, false, false));  // or Switch every when longer
   CHECK(rotate_due(10 * sw, 10 * sw, true, true, false, false, false));
+  // Switch every 5 s: the plain timer at 5 s; a favorite held still waits 5 minutes.
+  CHECK(!rotate_due(4999, 5000, false, false, false, false, false));
+  CHECK(rotate_due(5000, 5000, false, false, false, false, false));
+  CHECK(!rotate_due(5000, 5000, true, true, false, false, false));
+  CHECK(rotate_due(m5, 5000, true, true, false, false, false));
+
+  // Under a minute, a switch picks from the last scan's games while that
+  // scan is under a minute old: the leagues are read once a minute at most.
+  const uint32_t t0 = 100000;
+  CHECK(rotate_list_fresh(t0 + 5000, t0, 5, true));
+  CHECK(rotate_list_fresh(t0 + 59999, t0, 45, true));
+  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));  // a minute old: read the leagues again
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));   // a minute or more: a scan, as before
+  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));     // no scan kept yet
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));   // the owner changed the leagues or the mode
+  CHECK(rotate_list_fresh(5000, 0xFFFFFFFFu - 1000, 5, true));  // millis() wrapped: still 6 s old
+  // Which switches come on the plain timer: a random pick, and Alternate with
+  // a favorite up, Pick the best game on or off.
+  CHECK(rotate_on_timer(false, false, false));
+  CHECK(rotate_on_timer(false, true, false));
+  CHECK(rotate_on_timer(false, true, true));
+  CHECK(!rotate_on_timer(false, false, true));
+  CHECK(!rotate_on_timer(true, true, false));
+  // The next read waits no longer than what's left of Switch every; a game's
+  // read is every 10 s (IN_INTERVAL in gameday.cpp).
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, false), 5000u);
+  CHECK_EQ(rotate_wait_ms(10000, 3000, 5000, false, false, false), 2000u);
+  CHECK_EQ(rotate_wait_ms(10000, 7000, 5000, false, false, false), 0u);      // overdue: read now
+  CHECK_EQ(rotate_wait_ms(10000, 10000, 15000, false, false, false), 5000u);  // 15 s: at 15, not at 20
+  CHECK_EQ(rotate_wait_ms(10000, 0, 60000, false, false, false), 10000u);     // the game's own read comes first
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, true, true), 5000u);         // Alternate over Pick the best game
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, true, true, false), 10000u);        // Stick: at least 5 minutes anyway
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, true), 10000u);       // Pick the best game: at a break
+  // A switch that will read every league starts early by the last such
+  // read's time, at most half the switch; one from a fresh list is on time.
+  CHECK_EQ(rotate_lead_ms(t0 + 30000, t0, 30, true, 4000), 0u);       // list 30 s old then: from the list
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 4000), 4000u);    // a minute old then: read them, 4 s early
+  CHECK_EQ(rotate_lead_ms(t0 + 90000, t0, 45, true, 4300), 4300u);
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 5, true, 4000), 2500u);     // at most half of 5 s
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, 0, 15, true, 3000), 3000u);      // no list kept: reads them
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, t0, 15, false, 3000), 3000u);    // the owner changed what it follows
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 60, true, 4000), 0u);       // a minute or more: as before
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 0), 0u);          // no read timed yet
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
@@ -2191,6 +2234,25 @@ static void test_favorites() {
   // alternate with the shown entry not locked jumps to a locked one at once
   c = pick_favorite(two, T + 1, r, 2, T, -1);
   CHECK_EQ(c.index, 0);
+  // Switch every 5 s: a minute of one-second looks alternates twelve times,
+  // each game up for 5 seconds.
+  r.rotate_s = 5;
+  {
+    int at = 0, turns = 0;
+    int64_t since = T;
+    for (int64_t t = T + 1; t <= T + 60; t++) {
+      c = pick_favorite(two, t, r, at, since, -1);
+      if (c.index == at)
+        continue;
+      CHECK_EQ((int) (t - since), 5);
+      CHECK_EQ(c.index, 1 - at);
+      at = c.index;
+      since = t;
+      turns++;
+    }
+    CHECK_EQ(turns, 12);
+  }
+  r.rotate_s = 5 * 60;
   r.alternate = false;
 
   // pin: a pinned locked entry beats priority; a pinned idle entry only seeds the playlist
@@ -2534,6 +2596,44 @@ static void test_rotate_minutes() {
   CHECK(espn::clamp_rotate_minutes(-5) == 1);
   CHECK(espn::clamp_rotate_minutes(1) == 1);
   CHECK(espn::clamp_rotate_minutes(45) == 30);
+
+  // Under a minute: the five steps the apps' minus walks down to.
+  for (int s : {5, 10, 15, 30, 45})
+    CHECK(espn::rotate_seconds_valid(s));
+  for (int s : {0, 1, 4, 6, 20, 59, 60, 255})
+    CHECK(!espn::rotate_seconds_valid(s));
+  // Saved seconds win over the minutes; 0 (none saved, or an older panel's
+  // blank blob) and anything off the steps leave the minutes in charge.
+  CHECK(espn::rotate_switch_s(1, 5) == 5);
+  CHECK(espn::rotate_switch_s(1, 45) == 45);
+  CHECK(espn::rotate_switch_s(1, 0) == 60);
+  CHECK(espn::rotate_switch_s(7, 0) == 420);
+  CHECK(espn::rotate_switch_s(30, 0) == 1800);
+  CHECK(espn::rotate_switch_s(3, 7) == 180);
+  CHECK(espn::rotate_switch_s(0, 0) == 60);  // a minutes byte out of range reads as the shortest
+  // Saved seconds stand only beside the 1 minute they were saved with.
+  CHECK(espn::rotate_saved_seconds(15, 1) == 15);
+  CHECK(espn::rotate_saved_seconds(15, 5) == 0);  // older firmware set 5 minutes since
+  CHECK(espn::rotate_switch_s(5, espn::rotate_saved_seconds(15, 5)) == 300);
+  CHECK(espn::rotate_saved_seconds(7, 1) == 0);   // not a step
+  CHECK(espn::rotate_saved_seconds(0, 1) == 0);
+  // A request onto the nearest step, worked out by hand.
+  CHECK(espn::snap_rotate_seconds(-5) == 5);
+  CHECK(espn::snap_rotate_seconds(0) == 5);
+  CHECK(espn::snap_rotate_seconds(7) == 5);
+  CHECK(espn::snap_rotate_seconds(8) == 10);
+  CHECK(espn::snap_rotate_seconds(12) == 10);
+  CHECK(espn::snap_rotate_seconds(13) == 15);
+  CHECK(espn::snap_rotate_seconds(22) == 15);
+  CHECK(espn::snap_rotate_seconds(23) == 30);
+  CHECK(espn::snap_rotate_seconds(45) == 45);
+  CHECK(espn::snap_rotate_seconds(52) == 45);
+  CHECK(espn::snap_rotate_seconds(53) == 60);
+  CHECK(espn::snap_rotate_seconds(60) == 60);
+  CHECK(espn::snap_rotate_seconds(89) == 60);
+  CHECK(espn::snap_rotate_seconds(90) == 120);
+  CHECK(espn::snap_rotate_seconds(1800) == 1800);
+  CHECK(espn::snap_rotate_seconds(999999) == 1800);
 }
 
 // The root "id" of a recorded single-event document, so the event id check
@@ -8889,7 +8989,8 @@ static void test_weather() {
   CHECK_EQ(url_encode("S\xC3\xA3o"), std::string("S%C3%A3o"));
   CHECK_EQ(forecast_url(32.95457f, -97.01501f, "America/Chicago"),
            std::string("https://api.open-meteo.com/v1/forecast?latitude=32.9546&longitude=-97.0150"
-                       "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,"
+                       "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,"
+                       "wind_speed_10m&daily=weather_code,temperature_2m_max,"
                        "temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,"
                        "precipitation_probability,is_day&temperature_unit=fahrenheit&timezone=America%2FChicago"
                        "&forecast_days=4&forecast_hours=15"));

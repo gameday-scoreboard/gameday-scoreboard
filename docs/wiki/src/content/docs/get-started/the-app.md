@@ -123,6 +123,10 @@ On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
 - **Live games**: the leagues it follows and **Switch every**, and on iPhone **Pick the best game** and **Favorites take over**. Choosing leagues here doesn't change the panel's mode. See [Modes](/using/modes/).
 
+:::note[Coming in the next app update]
+**Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, as it does on the device page. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
+:::
+
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
 
 ### Settings
@@ -266,6 +270,12 @@ On Android, **Customize** has an **F1** card after **Flights**, like the device 
 
 :::note[Coming in the next app update]
 On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam** (PGA Tour only), where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and under **Showing** a line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. **UFC settings under Customize** opens the settings. The demo panel has a fight card to try.
+
+**Customize** has a **UFC** card after **Golf page**, like the device page's. **Fight cards** is how much of every card shows: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on in **Settings**; tap a fighter to follow them, and tap again to stop. The card and the link show once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow).
 :::
 
 :::note[Coming in the next app update]

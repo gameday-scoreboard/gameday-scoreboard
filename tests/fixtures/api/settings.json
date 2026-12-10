@@ -10,6 +10,7 @@
     "ncaa:2294"
   ],
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,

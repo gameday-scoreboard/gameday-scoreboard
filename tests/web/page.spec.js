@@ -374,15 +374,19 @@ test("mode pills post the mode and swap the settings bar", async ({ page, reques
 
   // Switch every is on the Teams tab.
   await tab(page, "teams");
-  await page.locator("#rotate").fill("45");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "30" }); // the page clamps to 1..30
-  await expect(page.locator("#rotate")).toHaveValue("30");
-  // A decimal goes as a whole number: the panel refuses anything else.
-  await page.locator("#rotate").fill("7.6");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "8" });
-  await expect(page.locator("#rotate")).toHaveValue("8");
+  // Its steps: 5 to 45 seconds, then 1 to 30 minutes, posted in seconds.
+  await expect(page.locator("#rotate option")).toHaveCount(35);
+  await expect(page.locator("#rotate option").first()).toHaveText("5 s");
+  await expect(page.locator("#rotate option").nth(5)).toHaveText("1 min");
+  await expect(page.locator("#rotate option").last()).toHaveText("30 min");
+  await expect(page.locator("#rotate")).toHaveValue("60");
+  await page.locator("#rotate").selectOption("5");
+  await expectSet(request, { rotsec: "5" });
+  await expect(page.locator("#rotate")).toHaveValue("5");
+  expect((await deviceState(request)).rotate).toBe(1); // older apps read a minute
+  await page.locator("#rotate").selectOption("1800");
+  await expectSet(request, { rotsec: "1800" });
+  expect((await deviceState(request)).rotate).toBe(30);
 
   await tab(page, "board");
   await page.locator('#modes button[data-mode="4"]').click();
@@ -428,9 +432,9 @@ test("favorite teams mode shows each favorite and posts its settings", async ({ 
   await page.locator("#collide").selectOption("1");
   await expectSet(request, { collide: "1" });
   await expect(page.locator("#favrotate")).toBeVisible();
-  await page.locator("#favrotate").fill("5");
-  await page.locator("#favrotate").press("Enter");
-  await expectSet(request, { rotate: "5" });
+  await page.locator("#favrotate").selectOption("15");
+  await expectSet(request, { rotsec: "15" });
+  await expect(page.locator("#favrotate")).toHaveValue("15");
 });
 
 test("the team picker searches the team list and adds a favorite", async ({ page, request }) => {
@@ -1970,10 +1974,13 @@ test("Pick the best game switch posts and changes what the Live games bar says",
   await expect(name).toHaveText("Showing a random live game. A new one every minute, or when it ends.");
   await expect(page.locator("#liveLg")).toBeHidden();
   expect((await deviceState(request)).best).toBe(false);
-  // Off, the line names Switch every's minutes.
-  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5 });
+  // Off, the line names Switch every.
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5, rotsec: 300 });
   await page.reload();
   await expect(name).toHaveText("Showing a random live game. A new one every 5 minutes, or when it ends.");
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 1, rotsec: 15 });
+  await page.reload();
+  await expect(name).toHaveText("Showing a random live game. A new one every 15 seconds, or when it ends.");
 });
 
 test("Favorites take over switch posts, shows the two-favorites rule, and the bar names the favorite", async ({ page, request }) => {
@@ -3055,8 +3062,14 @@ test("the picker has a tab per league and adds a team from another sport", async
 test("a golf tab finds golfers by name with ESPN's search and follows one", async ({ page, request }) => {
   await reset(request);
   const asked = [];
+  const sports = [];
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get("query"));
+    const url = new URL(route.request().url());
+    sports.push(url.searchParams.get("sport"));
+    asked.push(url.searchParams.get("query"));
+    // A full page from ESPN, some of them on a tour the panel doesn't follow
+    if (url.searchParams.get("query") === "smith") return route.fulfill({ json: { items: Array.from({ length: 25 }, (_, i) =>
+      ({ id: String(7000 + i), displayName: "Golfer Smith " + i, sport: "golf", league: i < 20 ? "pga" : "ntw" })) } });
     return route.fulfill({ json: { items: [
       { id: "9478", displayName: "Scottie Scheffler", sport: "golf", league: "pga" },
       { id: "3116147", displayName: "Ian Werner Scheffler", sport: "soccer", league: "club.friendly" },
@@ -3080,6 +3093,15 @@ test("a golf tab finds golfers by name with ESPN's search and follows one", asyn
   await expect(page.locator("#tiles .tile")).toContainText("Scottie Scheffler");
   await expect(page.locator("#tiles .tile")).toContainText("PGA Tour");
   expect(asked).toEqual(["schef"]);
+  await expect(page.locator("#tiles .hint")).toHaveCount(0);
+  await page.locator("#q").fill("smith");
+  await expect(page.locator("#tiles .tile")).toHaveCount(20);
+  await expect(page.locator("#tiles .hint")).toHaveText("More golfers match than ESPN sends at once. Type more of the name to find others.");
+  await page.locator("#q").fill("schef");
+  await expect(page.locator("#tiles .tile")).toHaveCount(1);
+  // ESPN is asked for golfers only
+  expect(sports.length).toBe(asked.length);
+  expect(sports.every((s) => s === "golf")).toBe(true);
   await page.locator("#tiles .tile").click();
   // The name goes with the follow, and the panel reports it back.
   await expectSet(request, { favs: "nfl:6,nfl:34,ncaa:145,pga:9478:Scottie Scheffler" });
@@ -4669,12 +4691,12 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
-// A dropdown keeps the focus once a choice is made, and a number box after Enter.
+// A dropdown keeps the focus once a choice is made.
 for (const { id, on, card, state, was, pick, sent } of [
   { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
   { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
   { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
-  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1 }, was: "1", pick: "5", sent: { rotate: "5" } },
+  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
 ]) {
   test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
@@ -4683,11 +4705,7 @@ for (const { id, on, card, state, was, pick, sent } of [
     if (card) await unfold(page, card);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
-    const enter = async () => {
-      if (id !== "#rotate") return choose(box, pick);
-      await box.fill(pick);
-      await box.press("Enter");
-    };
+    const enter = () => choose(box, pick);
     await toastLog(page);
     await enter();
     await expect(page.locator("#toast")).toHaveText(FAILED);
@@ -5252,10 +5270,15 @@ for (const [ufc, ufcRead, want] of [
 test("ufc settings: fight cards, and fighters found by name", async ({ page, request }) => {
   await reset(request);
   const asked = [];
+  const sports = [];
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
-    const q = new URL(route.request().url()).searchParams.get("query");
+    const url = new URL(route.request().url());
+    const q = url.searchParams.get("query");
+    sports.push(url.searchParams.get("sport"));
     asked.push(q);
     if (q === "down") return route.fulfill({ status: 503 });
+    if (q === "silva") return route.fulfill({ json: { items: Array.from({ length: 25 }, (_, i) =>
+      ({ id: String(5000 + i), displayName: "Fighter Silva " + i, sport: "mma" })) } });
     // Two fighters share this name; the footballer is left out.
     return route.fulfill({ json: { items: q === "nobody" ? [] : [
       { id: "3895544", displayName: "Bruno Silva", sport: "mma" },
@@ -5284,6 +5307,17 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
   await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "false");
   await q.fill("nobody");
   await expect(page.locator("#ufcFound")).toHaveText("No fighter matches");
+  // A full page from ESPN: the 25 show, and it says to type more
+  await q.fill("silva");
+  await expect(tiles).toHaveCount(25);
+  await expect(page.locator("#ufcFound .hint")).toHaveText("More fighters match than ESPN sends at once. Type more of the name to find others.");
+  await q.fill("bruno");
+  await expect(tiles).toHaveCount(2);
+  await expect(page.locator("#ufcFound .hint")).toHaveCount(0);
+  // ESPN is asked for fighters only, so a common name isn't crowded out by
+  // 25 players from other sports
+  expect(sports.length).toBe(asked.length);
+  expect(sports.every((s) => s === "mma")).toBe(true);
   await q.fill("down");
   await expect(page.locator("#ufcFound")).toHaveText("Couldn't reach ESPN's search. Try again in a moment.");
 
