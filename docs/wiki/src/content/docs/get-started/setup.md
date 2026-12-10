@@ -91,6 +91,8 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 
 The page says **Saved**, names the network the panel is joining, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
+While it joins, the panel shows **Joining** and the network's name. If it can't join within 30 seconds, it says **Can't join**, the name and **Check the name and password** for another 30 seconds. Join the panel's **Game Day** network again and type them again.
+
 If the button doesn't open the page, your phone isn't back on your Wi-Fi yet. Wait a few seconds and tap it again. Or scan the QR code the panel shows next (below) with your phone's camera.
 
 If the page says **Not saved**, no network was picked, or the name or password was too long. Tap **Back to the list**, pick your network and save again. Nothing on the panel changed.
@@ -202,7 +204,7 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
-A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage. It never does that while you're connected to it from the app.
+A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
 
 ## The panel remembers up to five networks
 

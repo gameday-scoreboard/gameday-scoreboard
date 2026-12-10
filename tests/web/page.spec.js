@@ -4192,6 +4192,71 @@ test("the message card posts its text, address and timing, and Clear turns it of
   await expect(page.locator("#msgUrl")).toHaveValue("");
 });
 
+// Every message the page has shown since this was called.
+const toastLog = (page) => page.evaluate(() => {
+  window.toastLog = [];
+  new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
+    .observe(document.querySelector("#toast"), { childList: true });
+});
+test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {
+  await reset(request, { msg: "Old text" }, ["set"]);
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#msgText")).toHaveValue("Old text");
+  await toastLog(page);
+  await page.locator("#msgText").fill("Wings $5 till 7");
+  await page.locator("#msgUrl").fill("https://example.com/names.txt");
+  await page.locator("#msgEvery").selectOption("0");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  // A later read of the panel leaves them too
+  await push(request);
+  await page.waitForResponse((r) => r.url().includes("/gameday/state"));
+  await expect(page.locator("#msgText")).toHaveValue("Wings $5 till 7");
+  await expect(page.locator("#msgUrl")).toHaveValue("https://example.com/names.txt");
+  await expect(page.locator("#msgEvery")).toHaveValue("0");
+
+  // The panel answers again: Save is all it takes
+  await reset(request, { msg: "Old text" });
+  await page.locator("#msgSave").click();
+  await expectSet(request, { msg: "Wings $5 till 7", msgurl: "https://example.com/names.txt", msgevery: "0" });
+  await expect(page.locator("#toast")).toHaveText("Message card saved");
+
+  // Clear, not taken: the card is still on, so its text comes back
+  await reset(request, { msg: "Wings $5 till 7" }, ["set"]);
+  await page.evaluate(() => { window.toastLog = []; });
+  await page.locator("#msgClear").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(page.locator("#msgText")).toHaveValue("Wings $5 till 7");
+});
+
+test("a webhook or nickname the panel never got isn't called saved, and the typed address stays", async ({ page, request }) => {
+  await reset(request, { nick: "Garage" }, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#evCard");
+  await toastLog(page);
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await push(request);
+  await page.waitForResponse((r) => r.url().includes("/gameday/state"));
+  await expect(page.locator("#evHook")).toHaveValue("http://192.168.1.20:1880/gameday");
+
+  await page.evaluate(() => { window.toastLog = []; });
+  await page.locator("#nick").fill("Living room");
+  await page.locator("#nick").press("Enter");
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+
+  await reset(request, { nick: "Garage" });
+  await page.locator("#evSave").click();
+  await expectSet(request, { hook: "http://192.168.1.20:1880/gameday" });
+  await expect(page.locator("#toast")).toHaveText("Events go to that address too");
+});
+
 test("the game events card saves the heads-up and the webhook, refuses https, and sends a test", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
@@ -4675,7 +4740,7 @@ const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 
 const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, read_s: -1, wait_s: 0, err: "none", place: "", radius: "" }, o);
 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
-  await reset(request, { flrad: null, flface: null, flrx: null, flkey_set: null, fl: null });
+  await reset(request, { flrad: null, flface: null, fllook: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
   await tab(page, "customize");
   await expect(page.locator("#hostname")).not.toBeEmpty();
@@ -4739,6 +4804,12 @@ test("flights: Within and Facing post, in the weather's units, and the card says
   await facing.selectOption({ label: "Southwest" });
   await expectSet(request, { flface: "6" });
   await expect.poll(async () => (await deviceState(request)).flface).toBe(6);
+  const look = card.getByRole("combobox", { name: /^Look/ });
+  await expect(look).toHaveValue("0");
+  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
+  await look.selectOption({ label: "Flight board" });
+  await expectSet(request, { fllook: "3" });
+  await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
 
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));

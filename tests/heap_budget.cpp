@@ -27,6 +27,7 @@
 #include "golf_status.h"
 #include "racing.h"
 #include "ufc.h"
+#include "ufc_result.h"
 #include "weather.h"
 
 using namespace espn;
@@ -334,6 +335,13 @@ int main() {
     measure("ufc_bout", [&] {
       UfcBoutInfo i;
       return parse_ufc_bout(json, 401831049, i) && i.title;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/ufc/status_ko.json");
+    measure("ufc_result", [&] {
+      UfcResult r;
+      return parse_ufc_result(json, 401933596, r) && r.method == UfcMethod::KO;
     });
   }
   // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM

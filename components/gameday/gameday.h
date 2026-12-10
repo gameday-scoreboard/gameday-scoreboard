@@ -87,6 +87,7 @@
 #include "settings_doc.h"
 #include "settings_change.h"
 #include "startup.h"
+#include "typed_join.h"
 #include "wake.h"
 #include "fx_theme.h"
 #include "smart_board.h"
@@ -219,7 +220,7 @@ struct UpdateFields {
 enum class SelectType : uint8_t { TIMEZONE, MODE, PLAYLIST, FX_PLAYLIST };
 
 // PSRAM text (psram.h): the message card's list, the state document.
-using PsString = std::basic_string<char, std::char_traits<char>, PsramAllocator<char>>;
+using ::espn::PsString;
 
 // One object for the component's whole life, put in PSRAM once at startup
 // (internal RAM only if PSRAM is full) and never freed. Built in place, so
@@ -917,6 +918,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t msg_roll_ms_{0};
   uint32_t splash_ms_{0};  // the last splash, so the card never covers one
   uint32_t splash_hold_ms_{::espn::kMsgSplashGapMs};  // how long after it the cards wait
+  ::espn::CelebScoreHold celeb_hold_;  // a score or a final ESPN took back, so its return is not celebrated again
   ::espn::CelebLatch celeb_latch_;  // the read a THREE or a big play was shown for, so a redraw never repeats it
   // A walk-off ESPN posts with the final plays first; the win screen waits
   // here for its show to end (loop()).
@@ -1377,33 +1379,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string wx_country_() const;
   // The kickoff forecast (weather.h): the board's next game's, when ESPN's
   // event has none, from Open-Meteo for the hour of the kickoff at the
-  // venue's city. The last few games' forecasts are kept, each for its
-  // event, kickoff and venue, so Favorite teams' cards don't each read again
-  // as they turn, and a game moved to another hour or place reads again. The
-  // venues looked up lately are kept so the next read needs no lookup. One
-  // backoff for all of them.
-  struct KickSlot {
-    std::string event;  // "" for an empty slot
-    int64_t kickoff{0};
-    std::string place;
-    ::espn::WxHour hour;
-    uint32_t read_ms{0};  // millis() of its last good read
-  };
-  KickSlot kick_slots_[::espn::kWxKickCache];
-  uint8_t kick_slot_next_{0};
-  const KickSlot *kick_slot_(const GameSnapshot &g) const;
+  // venue's city. The forecasts and venues read lately are kept (WxKicks, in
+  // PSRAM, main loop only), so Favorite teams' cards don't each read again as
+  // they turn. One backoff for all of them.
+  static_assert(::espn::kWxKickCache >= FAV_MAX, "a kickoff forecast per favorite");
+  ::espn::WxKicks &kicks_{psram_object<::espn::WxKicks>()};
+  const ::espn::WxKicks::Slot *kick_slot_(const GameSnapshot &g) const {
+    return this->kicks_.slot(g.event_id, g.kickoff_epoch, g.venue_place);
+  }
   uint32_t kick_fail_ms_{0};   // millis() of the last failure, 0 = none since
   uint32_t kick_backoff_ms_{0};
   ::espn::Backoff kick_fail_;
   int kick_status_{-1};        // the last read's HTTP status, 0 no answer, -1 none yet
-  struct KickVenue {
-    std::string place;  // as ESPN wrote it, "Evanston, IL"; "" for an empty slot
-    bool found{false};  // false: Open-Meteo knows no such place
-    float lat{0}, lon{0};
-  };
-  KickVenue kick_venues_[::espn::kWxVenueCache];
-  uint8_t kick_venue_next_{0};
-  const KickVenue *kick_venue_(const std::string &place) const;
   uint8_t kick_due_();  // 3 looks the venue up, 4 reads the hour, 0 nothing due
   void start_kick_job_(uint8_t kind);
   void apply_kick_job_();
@@ -1426,7 +1413,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t face;  // the way the owner's window faces, 0 any, 1 to 8 for N to NW
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
-    uint8_t spare[6];
+    uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
+    uint8_t spare[5];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1583,6 +1571,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct UfcData {
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    ::espn::UfcResult result;  // how a bout ended, the last one read
+    ::espn::UfcSplash splash;  // and the last splash played
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
@@ -2125,13 +2115,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     // The UFC page (ufc.h): the card from the site scoreboard, then the
-    // document of the bout the board will show when ufc_have isn't it.
+    // document of the bout the board will show when ufc_have isn't it, and
+    // how that bout ended once it is final (ufc_result.h).
     bool need_ufc{false};
-    uint32_t ufc_held{0};  // the bout held on the board, for ufc_pick
+    uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
-    bool ufc_ok{false}, ufc_info_ok{false};
+    ::espn::UfcResult ufc_result;
+    bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
     bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
     bool ufc_info_tried{false};  // the details were asked for
@@ -2526,7 +2518,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int64_t owner_next_kick_(int64_t now) const;
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  bool owner_game_live_() const;
+  ::espn::OwnerGames owner_games_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;

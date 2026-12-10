@@ -120,6 +120,7 @@ struct UfcFighter {
   char record[kUfcRecordMax]{}; // "24-6", draws only when there are any: "15-10-2"
   char country[4]{};            // ESPN's flag code, "ngr"; empty for none
   bool winner{false};
+  uint8_t judge[3]{};           // the judges' totals once a decision is in, else 0
 };
 
 struct UfcBout {
@@ -338,6 +339,7 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   a["athlete"]["displayName"] = true;
   a["athlete"]["flag"]["href"] = true;
   a["records"][0]["summary"] = true;
+  a["linescores"][0]["linescores"][0]["value"] = true;
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
@@ -406,6 +408,13 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
         ufc_record(to.record, sizeof(to.record), f["records"][0]["summary"] | "");
         ufc_country(to.country, f["athlete"]["flag"]["href"] | (const char *) nullptr);
         to.winner = f["winner"] | false;
+        // A decision's scores: one entry, the total, with each judge's inside it
+        uint8_t q = 0;
+        for (JsonObjectConst s : f["linescores"][0]["linescores"].as<JsonArrayConst>()) {
+          const float v = s["value"] | 0.0f;
+          if (q < 3)
+            to.judge[q++] = (uint8_t) (v > 0 && v < 100 ? v : 0);
+        }
       }
       if (card.n == kUfcBouts) {
         for (uint8_t i = 1; i < kUfcBouts; i++)

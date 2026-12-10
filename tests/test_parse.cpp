@@ -7318,6 +7318,43 @@ static void test_golf_weeks() {
   CHECK(parse_golf(json, League::PGA, nullptr, 0, none));
   CHECK(none.valid && !golf_fresh(none, tue));
   CHECK_EQ(read_ms(none, tue), kGolfIdleReadMs);
+  // The same empty answer in the middle of a round, ESPN having a bad
+  // moment: the board in play stays, scores as old as the last good read,
+  // and the next read comes at the round's pace, not six hours on.
+  {
+    GolfBoard on;
+    CHECK(read("pga_20261123_playoff.json", on));
+    const int64_t at = parse_iso8601_z("2026-11-23T19:40Z");
+    GolfBoard kept_on;
+    golf_take(kept_on, std::move(on), at);
+    const size_t rows = kept_on.rows.size();
+    GolfBoard blank;
+    std::string empty_week = R"({"leagues":[],"events":[]})";
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, blank));
+    golf_take(kept_on, std::move(blank), at + 300);
+    CHECK(kept_on.state == GolfState::IN);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA PLAYOFF"));
+    CHECK_EQ(kept_on.rows.size(), rows);
+    CHECK_EQ(kept_on.read_epoch, at);  // what was read last
+    CHECK(golf_fresh(kept_on, at + 300));
+    CHECK(!golf_fresh(kept_on, at + kGolfOldSecs + 1));  // its scores still age
+    CHECK(golf_read_ms(kept_on) <= kGolfBreakReadMs);
+    // The next good read takes over.
+    GolfBoard after;
+    CHECK(read("pga_20261123_final.json", after));
+    golf_take(kept_on, std::move(after), at + 600);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA FINAL"));
+    // Days past the event's end, an empty answer is the week being over.
+    GolfBoard old_on;
+    CHECK(read("pga_20261123_playoff.json", old_on));
+    const int64_t late = old_on.end_epoch + kGolfStaleSecs + 1;
+    GolfBoard old_kept;
+    golf_take(old_kept, std::move(old_on), late - 600);
+    GolfBoard old_blank;
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, old_blank));
+    golf_take(old_kept, std::move(old_blank), late);
+    CHECK(old_kept.rows.empty() && old_kept.state != GolfState::IN);
+  }
   json = R"({"code":404,"message":"not found"})";
   CHECK(!parse_golf(json, League::PGA, nullptr, 0, none));
   json = R"({"events":null})";
@@ -7529,6 +7566,24 @@ static void test_golf_stream() {
   CHECK_EQ(lb.rows[0].id, 2u);
   CHECK_EQ(std::string(lb.rows[0].today), std::string("-3"));
   CHECK_EQ((int) lb.rows[0].thru, 4);
+  // Two events in progress in one week, as ESPN listed the Australian Open
+  // and the Nedbank Golf Challenge on 12/4/2026: with no followed golfer the
+  // first is the board, with one in the second that one is, and a followed
+  // golfer in a final doesn't win over an event in progress.
+  const uint32_t late_fav[] = {3};
+  GolfBoard fb;
+  CHECK(parse_golf(json, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
+  CHECK(!fb.rows.empty() && fb.rows[0].favorite);
+  const uint32_t done_fav[] = {1};
+  CHECK(parse_golf(json, League::PGA, done_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  const uint32_t live_fav[] = {2};
+  CHECK(parse_golf(json, League::PGA, live_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  GolfStream fav_in{json};
+  CHECK(parse_golf(fav_in, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
   // A broken event after the one picked still fails the read.
   std::string broken = json;
   broken.replace(broken.find("\"C. Late\""), 9, "\"C. Late");
@@ -8270,6 +8325,57 @@ static void test_wake() {
     at(kick - 15 * 60);
     CHECK(wake_step(p, s, in) == WakeStep::NONE);
     in.clock_valid = true;
+  }
+
+  {
+    // Turn off, and the Clock picked an hour into a game of the owner's that
+    // ends at 2:30: the panel goes off 30 minutes after that final, not 30
+    // minutes after the pick. Minute by minute, as the panel asks.
+    auto off_at = [&](bool live_games) {
+      WakeState s;
+      in.kick = kick + 3 * 86400;
+      for (int m = 0; m < 6 * 60; m++) {
+        OwnerGames o;
+        o.away = m >= 60;
+        o.others = live_games;
+        o.board = m < 150;                // read once a minute, so current
+        o.followed = o.board && !o.away;  // a picked page follows nothing
+        o.scan_board = live_games;        // and scans nothing: the last one had the game on
+        at(kick + m * 60, owner_live_wake(o));
+        if (wake_step(p, s, in) == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(false), 180);
+    CHECK_EQ(off_at(true), 180);
+    in.kick = kick;
+  }
+  {
+    // Live games on somebody else's game with the owner's on too, then the
+    // Clock: nothing reads that game's final, so the pick never counts as it.
+    OwnerGames o;
+    o.others = true;
+    o.scan_other = true;
+    CHECK(owner_live_wake(o));
+    CHECK(owner_live_night(o));
+    o.away = true;
+    CHECK(owner_live_wake(o));
+    CHECK(!owner_live_night(o));  // the night setting comes back
+  }
+  {
+    // The night schedule with the Clock picked in Live games: bright while the
+    // game on the board is on, and back to the night setting at its final.
+    OwnerGames o;
+    o.others = true;
+    o.away = true;
+    o.scan_board = true;
+    o.board = true;
+    CHECK(owner_live_night(o));
+    o.board = false;
+    CHECK(!owner_live_night(o));
+    o.away = false;  // on the Scoreboard the next scan is seconds away
+    CHECK(owner_live_night(o));
   }
 
   // Clock: between games only, never over a live game, a final still up or
