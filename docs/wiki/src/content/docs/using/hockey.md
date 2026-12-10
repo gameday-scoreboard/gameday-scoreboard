@@ -71,6 +71,7 @@ A postponed, canceled or suspended game shows ESPN's word for it and gets no vic
 
 Every Division I team is in the **NCAAH** tab of the team picker. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
 
+- **Rank**: a ranked team has its rank in the ticker in front of its abbreviation, like **#9 MSU**, before the game, between periods and at the final. The rank comes from ESPN with the game.
 - **Records** are wins, losses and ties, like **7-4-2**, the way ESPN writes them, and always show as they are, never as points.
 - **Overtime** in the regular season is 5 minutes and reads "OT". A game still tied after it stays a tie: the final reads "Final/OT" with the score level, and there is no victory splash. Conferences settle some ties with a shootout for their standings, but ESPN doesn't show those, so the board doesn't either.
 - **Tournament overtime**, in a conference tournament or the NCAA tournament, goes on until someone scores, so later periods read "2OT", "3OT" and so on, and so does the line score's OT column.

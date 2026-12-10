@@ -26,8 +26,9 @@ The components in `components/` are:
 - `panel_layout`: the panel size, from one 64x64 panel to four, applied at boot from a saved choice, so one binary serves every size.
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
+- `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
 
-`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and [lvgl-canvas-fx](https://github.com/pavlov-net/lvgl-canvas-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
+`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
 
 ## Install ESPHome
 
@@ -75,6 +76,8 @@ cd gameday-scoreboard
 esphome compile firmware/gameday.yaml
 ```
 
+That's the MoonHub75 build. For the Waveshare ESP32-S3-RGB-Matrix, compile `firmware/gameday-waveshare.yaml` instead.
+
 Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. Both builds drive every panel size; setup on the device page asks which one.
 
 ## Flash over USB
@@ -85,10 +88,10 @@ Plug the board in and run:
 esphome run firmware/gameday.yaml
 ```
 
-ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
+On the Waveshare board, run `firmware/gameday-waveshare.yaml`. ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
 
 :::caution
-A build that keeps the variant `moonhub75` reads the MoonHub75 release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
+A build that keeps the variant `moonhub75` (or `waveshare`) reads that board's release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
 :::
 
 ## Your own keys

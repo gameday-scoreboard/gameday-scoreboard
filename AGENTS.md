@@ -3,9 +3,11 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, men's college hockey, MLS, the Premier League and the NWSL. It follows games from ESPN's public API by itself and serves its own
-settings page. CONTRIBUTING.md has the same ground for people; this file
-is the short version.
+the NHL, men's college hockey, MLS, the Premier League and the NWSL, plus
+golf leaderboards (PGA Tour, LPGA, DP World Tour), Formula 1 weekends and
+UFC fight cards. It follows games from ESPN's public API by itself and
+serves its own settings page. CONTRIBUTING.md has the same ground for
+people; this file is the short version.
 
 ## Layout
 

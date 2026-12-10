@@ -7,7 +7,7 @@ sidebar:
 
 The two cards under the board on the device page's Home tab, **Favorite teams** and **Live games**, choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
 
-Favorite teams replaces My team. To follow one team, make it your only favorite. A panel that was in My team starts in Favorite teams after the update. The team it followed isn't copied over, so add it as a favorite. Live games with nothing on shows your first favorite instead of the My team pick, and the **Team** entity is gone from Home Assistant.
+To follow one team, make it your only favorite. A panel updated from firmware that had a My team mode starts in Favorite teams, without that team: add it as a favorite.
 
 ## Favorite teams
 
@@ -49,9 +49,9 @@ To find a game, the panel reads each league's scoreboard in turn, starting with 
 
 Leave **Pick the best game** off for a random game and a move every **Switch every** minutes.
 
-A late football game, like a 10:30 PM Eastern college kickoff on the West Coast, stays in Live games until it ends, as late games in the other sports already did. Before, a football game still on at midnight Eastern dropped out of Live games.
+A late game, like a 10:30 PM Eastern college football kickoff on the West Coast, stays in Live games until it ends, past midnight too.
 
-A soccer match has no stops in play, so it counts as at a break from the 45th minute to halftime and from the 90th minute on. Before, only halftime counted, and a match could hold the panel for a whole half. The panel also looks once per break: a long break, like a hockey intermission, gets one look instead of one every **Switch every** minutes.
+A soccer match has no stops in play, so it counts as at a break from the 45th minute to halftime and from the 90th minute on. The panel looks once per break: a long break, like a hockey intermission, gets one look instead of one every **Switch every** minutes.
 
 ### Favorites take over
 
@@ -64,7 +64,7 @@ Turn on **Favorites take over** under **Switch every** and a game one of your [f
 
 Turning **Favorites take over** on, or adding a favorite while it's on, brings a favorite's game that's on now to the board within a few seconds.
 
-The bar under the board says **Locked on** and the team's name while a favorite has the panel. It's off until you turn it on.
+While a favorite has the panel, the line under the mode cards says so, like **Dallas Cowboys are on, so the panel stays on the game until it ends**. **Favorites take over** is off until you turn it on.
 
 With **Stick with the higher team**, the panel also checks every **Switch every** minutes (at least every 5) for a higher favorite whose game started without a set time, like the second game of a doubleheader, so it doesn't wait for the lower favorite's game to end. With **Alternate**, the switch between your favorites' games comes only every **Switch every** minutes, not also when another favorite's game is about to start.
 
@@ -79,7 +79,7 @@ What the panel shows depends on whether you have favorites:
 - **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
 - **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM". A game drops off the Later today list once it starts.
 
-A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as on the [game board](/using/football/#before-the-game).
+A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as in a game's own [ticker](/using/ticker/#what-it-shows).
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
@@ -87,7 +87,7 @@ A check that fails, on a slow or dropped connection, is tried again within a few
 
 When there has been no game in the last week and none is coming, the board shows a gray clock and the ticker says "No live games right now".
 
-A change to the leagues, or to the favorites they follow, takes effect right away, instead of leaving the old leagues' final scores up until the next check.
+A change to the leagues, or to the favorites they follow, takes effect right away.
 
 ## Remote buttons and modes
 
