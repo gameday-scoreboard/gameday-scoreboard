@@ -469,9 +469,23 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
     m.kind = GolfMomentKind::kNewLeader;
     if (leader_film) detail::add(out, m);
   } else if (top_changed && top.top_count >= 2 && top.top_count <= kMaxTop) {
-    GolfMoment m = top;
-    m.kind = GolfMomentKind::kNewLeader;
-    if (leader_film) detail::add(out, m);
+    // A tie: the film crowns top[0], so that is a golfer who wasn't on top
+    // in the read before, the first ESPN lists. A tie that only lost a
+    // golfer has none and is no new leader.
+    int k = 0;
+    for (; k < top.top_count; k++) {
+      bool was = false;
+      for (int j = 0; j < state.top_count && j < kMaxTop; j++) was |= state.top[j] == top_ids[k];
+      if (!was) break;
+    }
+    if (k < top.top_count) {
+      GolfMoment m = top;
+      m.kind = GolfMomentKind::kNewLeader;
+      std::swap(m.top[0], m.top[k]);
+      const GolfCompetitor &lead = read.field[m.top[0]];
+      m.thru = (read.round != 0 && lead.current_round == read.round) ? lead.thru : 0;
+      if (leader_film) detail::add(out, m);
+    }
   }
   if (top.top_count == 1) state.last_sole_leader = top_ids[0];
   state.top = top_ids;

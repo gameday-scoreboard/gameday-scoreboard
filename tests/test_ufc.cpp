@@ -20,6 +20,8 @@
 #include "ufc.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
+#include "ufc_result.h"
+#include "ufc_splash.h"
 
 using namespace espn;
 
@@ -588,6 +590,286 @@ static void test_frames() {
       CHECK(ufc_text_w(k.bout[i].red.record, UfcFont::F12) <= 44);
       CHECK(ufc_text_w(k.bout[i].blue.record, UfcFont::F12) <= 44);
     }
+  }
+}
+
+// ---- Results and their splash ----------------------------------------------
+
+static UfcResult result(const char *name, uint32_t bout) {
+  std::string doc = slurp((std::string("fixtures/ufc/status_") + name + ".json").c_str());
+  UfcResult r;
+  StrSource src(doc);
+  CHECK(parse_ufc_result_from(src, bout, r));
+  CHECK_EQ(r.bout, bout);
+  return r;
+}
+
+static void test_results() {
+  // ESPN's status documents, one of each way a bout ended
+  struct Want {
+    const char *file;
+    UfcMethod method;
+    const char *word, *how;
+  };
+  const Want wants[] = {
+      {"ko", UfcMethod::KO, "KO", "PUNCHES"},
+      {"doctor", UfcMethod::KO, "KO", "DOCTOR'S STOPPAGE"},
+      {"sub", UfcMethod::SUB, "SUB", "TRIANGLE CHOKE"},
+      {"unanimous", UfcMethod::UNANIMOUS, "DEC", "UNANIMOUS"},
+      {"split", UfcMethod::SPLIT, "SPLIT", "SPLIT"},
+      {"majority", UfcMethod::MAJORITY, "DEC", "MAJORITY"},
+      {"draw", UfcMethod::DRAW, "DRAW", ""},
+      {"no_contest", UfcMethod::NO_CONTEST, "NO CONTEST", ""},
+      {"dq", UfcMethod::DQ, "DQ", ""},
+  };
+  for (const Want &w : wants) {
+    const UfcResult r = result(w.file, 7);
+    CHECK(r.method == w.method);
+    CHECK_STR(ufc_method_word(r.method), w.word);
+    CHECK_STR(r.how, w.how);
+  }
+  CHECK(ufc_method("") == UfcMethod::NONE);
+  CHECK(ufc_method(nullptr) == UfcMethod::NONE);
+  CHECK(ufc_method("something-new") == UfcMethod::OTHER);
+  CHECK_STR(ufc_method_word(UfcMethod::OTHER), "");
+
+  // A bout still on has no result: read, with no method. Anything else that
+  // isn't a status document is refused and leaves the result alone.
+  UfcResult r = result("ko", 7);
+  std::string live = "{\"clock\":137.0,\"period\":3,\"type\":{\"name\":\"STATUS_IN_PROGRESS\",\"state\":\"in\"}}";
+  UfcResult none;
+  StrSource s1(live);
+  CHECK(parse_ufc_result_from(s1, 7, none));
+  CHECK(none.method == UfcMethod::NONE);
+  CHECK(!ufc_take_result(r, none));  // the same bout: the KO in hand stays
+  none.bout = 8;
+  CHECK(ufc_take_result(r, none));
+  std::string doc = slurp("fixtures/ufc/status_ko.json");
+  for (const std::string &bad : {doc.substr(0, doc.size() / 2), std::string(), std::string("{\"error\":{\"code\":404}}")}) {
+    StrSource s(bad);
+    CHECK(!parse_ufc_result_from(s, 9, r));
+    CHECK_EQ(r.bout, 7u);
+  }
+  StrSource s2(doc);
+  CHECK(!parse_ufc_result_from(s2, 0, r));
+
+  char url[160];
+  ufc_result_url(url, sizeof(url), 600062700, 401933596);
+  CHECK(strstr(url, "/mma/leagues/ufc/events/600062700/competitions/401933596/status") != nullptr);
+
+  // The judges' cards, from the scoreboard: the 12/5 main event at 21:46 UTC
+  UfcCard d = card("card_done.json");
+  const UfcBout &m = d.bout[13];
+  CHECK(ufc_judged(m));
+  const int red[3] = {47, 47, 46}, blue[3] = {48, 48, 49};
+  for (int i = 0; i < 3; i++) {
+    CHECK_EQ((int) m.red.judge[i], red[i]);
+    CHECK_EQ((int) m.blue.judge[i], blue[i]);
+  }
+  CHECK(!ufc_judged(d.bout[12]));  // the co-main's KO
+  UfcCard live_card = card("card_main_r3.json");
+  CHECK(!ufc_judged(live_card.bout[13]));  // still on
+
+  // Which bout's result is read: the board's, once it is final
+  CHECK_EQ(ufc_result_for(d, 13), 13);
+  CHECK_EQ(ufc_result_for(live_card, 13), -1);
+  CHECK_EQ(ufc_result_for(d, -1), -1);
+  CHECK_EQ(ufc_result_for(d, 99), -1);
+  // The read that finds the board's bout over holds it, so it reads that
+  // bout's result and not the next one's details
+  UfcCard before = card("card_end.json");
+  const uint32_t id = before.bout[1].id;
+  CHECK_EQ(ufc_read_held(before, id, 0), id);
+  UfcCard after = before;
+  after.bout[1].state = UfcState::FINAL;
+  after.bout[2].state = UfcState::PRE_FIGHT;
+  CHECK_EQ(ufc_pick(after, ufc_read_held(before, id, 0)), 1);
+  CHECK_EQ(ufc_pick(after, 0), 2);
+  CHECK_EQ(ufc_read_held(after, id, id), id);  // held: until the hold ends
+  CHECK_EQ(ufc_read_held(after, id, 0), 0u);
+  CHECK_EQ(ufc_read_held(after, 12345, 0), 0u);
+
+  char rec[16];
+  ufc_record_won(rec, sizeof(rec), "17-2");
+  CHECK_STR(rec, "18-2");
+  ufc_record_won(rec, sizeof(rec), "15-10-2");
+  CHECK_STR(rec, "16-10-2");
+  ufc_record_won(rec, sizeof(rec), "9-0");
+  CHECK_STR(rec, "10-0");
+  ufc_record_won(rec, sizeof(rec), "");
+  CHECK_STR(rec, "");
+}
+
+// The co-main of 12/5 as ESPN sent it: Submission first, KO/TKO four minutes on
+static void test_splash_due() {
+  UfcCard c = card("card_main_r3.json");
+  UfcBout b = c.bout[12];
+  UfcResult sub = result("sub", b.id), ko = result("ko", b.id);
+  UfcSplash s;
+  auto play = [&s](const UfcBout &b, const UfcResult &r) {
+    s.bout = b.id;
+    s.method = r.method;
+    s.winner = ufc_winner(b) != nullptr ? ufc_winner(b)->id : 0;
+  };
+  CHECK(ufc_splash_due(s, b, sub));
+  play(b, sub);
+  CHECK(!ufc_splash_due(s, b, sub));  // once
+  CHECK(ufc_splash_due(s, b, ko));    // corrected: again
+  play(b, ko);
+  UfcBout t = b;
+  t.clock_s = 72;  // only the time changed
+  CHECK(!ufc_splash_due(s, t, ko));
+  t.red.winner = false;
+  CHECK(!ufc_splash_due(s, t, ko));  // no winner yet
+  t.blue.winner = true;
+  CHECK(ufc_splash_due(s, t, ko));  // the other fighter
+  // Not for a bout that isn't over, another bout's result, or one with no word
+  t = b;
+  t.state = UfcState::END;
+  CHECK(!ufc_splash_due(UfcSplash{}, t, ko));
+  UfcResult other = ko;
+  other.bout = 1;
+  CHECK(!ufc_splash_due(UfcSplash{}, b, other));
+  other = ko;
+  other.method = UfcMethod::NONE;
+  CHECK(!ufc_splash_due(UfcSplash{}, b, other));
+  other.method = UfcMethod::OTHER;
+  CHECK(!ufc_splash_due(UfcSplash{}, b, other));
+  // A draw and a no contest have no winner to wait for
+  UfcCard r = card("card_results.json");
+  CHECK_EQ((int) r.n, 5);
+  CHECK(ufc_splash_due(UfcSplash{}, r.bout[0], result("draw", r.bout[0].id)));
+  CHECK(ufc_splash_due(UfcSplash{}, r.bout[1], result("no_contest", r.bout[1].id)));
+}
+
+static void test_splash_frames() {
+  UfcCard done = card("card_done.json"), past = card("card_results.json");
+  struct Show {
+    const char *name;
+    const UfcBout &b;
+    uint32_t rgb;
+    bool judges;
+    const char *state;  // the bout board's line once the splash is over
+  };
+  const Show shows[] = {
+      {"ko", done.bout[12], kUfcRed, false, "KO R4"},
+      {"sub", done.bout[3], kUfcYellow, false, "SUB R1"},
+      {"unanimous", done.bout[13], kUfcWhite, true, "DEC R5"},
+      {"split", done.bout[10], kUfcGrey, true, "SPLIT R3"},
+      {"draw", past.bout[0], kUfcGrey, true, "DRAW R3"},
+      {"no_contest", past.bout[1], kUfcGrey, false, "NC R1"},
+      {"majority", past.bout[2], kUfcGrey, true, "DEC R3"},
+      {"dq", past.bout[3], kUfcRed, false, "DQ R2"},
+      {"doctor", past.bout[4], kUfcRed, false, "KO R2"},
+  };
+  for (const Show &x : shows) {
+    const UfcResult r = result(x.name, x.b.id);
+    CHECK_EQ(ufc_judged(x.b), x.judges);
+    UfcSplash s;
+    snprintf(s.red_before, sizeof(s.red_before), "17-2");
+    snprintf(s.blue_before, sizeof(s.blue_before), "17-5");
+    s.bout = x.b.id;
+    ufc_splash_cards(s, x.b, 0);
+    const uint32_t end = x.judges ? 14000 : 10000;
+    CHECK_EQ(ufc_splash_ms(s), end);
+    char st[24];
+    ufc_state_text(st, sizeof(st), x.b, done, nullptr, &r);
+    CHECK_STR(st, x.state);
+    CHECK(ufc_text_w(st, UfcFont::F12) <= 64);
+    for (int w : {128, 64}) {
+      Frame on(w, 64), off(w, 64), how(w, 64), cards(w, 64), over(w, 64);
+      CHECK(ufc_splash_draw(on.c, x.b, r, s, 0));
+      CHECK(ufc_splash_draw(off.c, x.b, r, s, 500));
+      CHECK(on.count(x.rgb) > 20);
+      CHECK_EQ(on.count(x.rgb), on.lit(0, 0, w - 1, 63));  // the word and nothing else
+      CHECK_EQ(off.count(x.rgb), 0);                       // it flashes ...
+      CHECK_EQ(off.lit(0, 0, w - 1, 63), on.count(x.rgb)); // ... in place
+      CHECK(ufc_splash_draw(how.c, x.b, r, s, 2000));
+      CHECK(how.count(x.rgb, 0, 0, w - 1, w == 128 ? 31 : 15) > 20);
+      const bool won = x.b.red.winner || x.b.blue.winner;
+      CHECK_EQ(how.count(kUfcGold) > 20, won);  // the winner's name
+      CHECK(how.lit(0, 16, w - 1, 50) > 20);    // both names when nobody won
+      CHECK(ufc_splash_draw(cards.c, x.b, r, s, 8000));
+      CHECK_EQ(cards.px != how.px, x.judges);  // the judges' cards took over
+      CHECK(ufc_splash_draw(cards.c, x.b, r, s, end - 1));
+      CHECK(!ufc_splash_draw(over.c, x.b, r, s, end));
+      CHECK_EQ(over.lit(0, 0, w - 1, 63), 0);
+      const std::string base = std::string("splash-") + x.name;
+      const std::string tail = "-" + std::to_string(w);
+      on.save((base + "-1on" + tail).c_str());
+      off.save((base + "-2off" + tail).c_str());
+      how.save((base + "-3how" + tail).c_str());
+      cards.save((base + "-4cards" + tail).c_str());
+      UfcCard one;
+      one.valid = true;
+      one.n = 1;
+      one.bout[0] = x.b;
+      UfcPageIn in;
+      in.card = &one;
+      in.bout = 0;
+      // The final board says how, with faces and with flags: not what it
+      // says before the result is read (FINAL R4)
+      for (bool faces : {false, true}) {
+        Frame plain(w, 64), board(w, 64);
+        in.faces = faces;
+        in.result = nullptr;
+        ufc_draw(plain.c, in);
+        in.result = &r;
+        ufc_draw(board.c, in);
+        CHECK(board.px != plain.px);
+        if (faces)
+          board.save((base + "-5board" + tail).c_str());
+      }
+    }
+  }
+  // The judges' cards a read or two after the decision: up for their six
+  // seconds when they come, once, with the bout board back in between
+  const UfcBout &dec = done.bout[13];
+  const UfcResult dr = result("unanimous", dec.id);
+  UfcBout bare = dec;
+  bare.blue.judge[2] = 0;  // two of three in
+  UfcSplash late;
+  late.bout = dec.id;
+  ufc_splash_cards(late, bare, 0);
+  Frame lf(128, 64);
+  CHECK(ufc_splash_draw(lf.c, bare, dr, late, 9999));
+  CHECK(!ufc_splash_draw(lf.c, bare, dr, late, 10000));
+  ufc_splash_cards(late, dec, 40000);
+  CHECK(ufc_splash_draw(lf.c, dec, dr, late, 40000));
+  UfcSplash prompt = late;
+  prompt.cards_ms = 8000;
+  Frame pf(128, 64);
+  CHECK(ufc_splash_draw(pf.c, dec, dr, prompt, 8000));
+  CHECK(lf.px == pf.px);
+  ufc_splash_cards(late, dec, 70000);  // the next read doesn't play them again
+  CHECK(ufc_splash_draw(lf.c, dec, dr, late, 45999));
+  CHECK(!ufc_splash_draw(lf.c, dec, dr, late, 46000));
+  late = UfcSplash{};
+  late.bout = 1;  // another bout's splash
+  ufc_splash_cards(late, dec, 0);
+  CHECK_EQ(late.cards_ms, 0u);
+  // Until its result is read, and for one the panel has no word for
+  char st[24];
+  ufc_state_text(st, sizeof(st), done.bout[12], done, nullptr);
+  CHECK_STR(st, "FINAL R4");
+  UfcResult odd;
+  odd.bout = done.bout[12].id;
+  odd.method = UfcMethod::OTHER;
+  ufc_state_text(st, sizeof(st), done.bout[12], done, nullptr, &odd);
+  CHECK_STR(st, "FINAL R4");
+  Frame f(64, 64);
+  CHECK(!ufc_splash_draw(f.c, done.bout[12], odd, UfcSplash{}, 0));
+  // The longest text ESPN could send stays on the panel: a name and a how
+  // with no spaces, in a bout with no time
+  UfcBout b = done.bout[12];
+  memset(b.red.name, 'W', sizeof(b.red.name) - 1);
+  b.clock_s = 0;
+  UfcResult r = result("ko", b.id);
+  memset(r.how, 'W', sizeof(r.how) - 1);
+  for (int w : {128, 64}) {
+    Frame big(w, 64);
+    CHECK(ufc_splash_draw(big.c, b, r, UfcSplash{}, 2000));
+    CHECK(big.count(kUfcGold) > 20);
   }
 }
 
@@ -1169,6 +1451,9 @@ int main(int argc, char **argv) {
   test_bouts();
   test_clock();
   test_frames();
+  test_results();
+  test_splash_due();
+  test_splash_frames();
   test_moments();
   test_pictures();
   test_between();

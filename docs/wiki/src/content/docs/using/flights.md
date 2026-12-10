@@ -1,6 +1,6 @@
 ---
 title: "Flights"
-description: "The planes flying near your home on the panel as a radar scope and as the view out your window: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
+description: "The planes flying near your home on the panel as a radar scope, a view out the window or an airport flight board: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
 sidebar:
   order: 13.6
 ---
@@ -20,24 +20,27 @@ The **Flights** card on the device page's Customize tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Facing**: the way your window faces. The panel then shows the nearest plane in that direction, the one you can see, and falls back to the nearest plane anywhere when nothing is that way. **Any direction** shows the nearest plane.
+- **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window** or **Flight board**. See [What the panel shows](#what-the-panel-shows).
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
 The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**.
 
 ## What the panel shows
 
-The page is about one plane: the nearest one, or the nearest one the way your window faces. It stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance. The panel draws it two ways that take turns, 24 seconds each:
+The page is about one plane: the nearest one, or the nearest one the way your window faces. It stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance. **Look** on the Flights card picks how the panel draws it:
 
 - **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
 - **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
+- **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
+- **Take turns**: the three looks one after another, 24 seconds each. A new panel starts here.
 
-Each shows as many of these as fit the panel:
+Each look shows as many of these as fit the panel:
 
 - the callsign, like **AAL2192**, or the registration when the plane has no callsign. During an emergency (squawk 7500, 7600 or 7700, or an emergency the plane declares) it is red.
 - the airline, like **American**
 - the route in gold, like **DFW > ORD**, when one is known and it fits where the plane is and the way it's heading. Otherwise the registration or the aircraft type.
 - the aircraft type, like **737-800**
-- the altitude and ground speed
+- the altitude and ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - how far away it is and in which direction, like **2.4 mi SW**
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel says **Overhead in 40 s** instead of the distance, counting down.

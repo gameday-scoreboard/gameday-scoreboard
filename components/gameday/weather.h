@@ -13,6 +13,7 @@
 
 #include <ArduinoJson.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -21,6 +22,7 @@
 
 #include "espn_parse.h"
 #include "message.h"
+#include "psram.h"
 
 namespace espn {
 
@@ -69,14 +71,16 @@ struct WxDay {
 // since the component keeps two forecasts (its own and the read's) in
 // internal RAM.
 struct WxHourly {
-  int16_t t10{0};     // tenths of a degree F
+  int16_t t10{0};     // tenths of a degree F, as the hour starts
   uint8_t code{255};  // WMO weather code; 255 for an hour the reply left out
-  int8_t pop{-1};     // the chance of rain, snow or storms, 0 to 100; -1 unknown
+  int8_t pop{-1};     // the chance of rain, snow or storms in the hour from then on, 0 to 100; -1 unknown
   bool night{false};
 };
 // The hours read: the one under way and the 14 after it, so a forecast read
-// up to 2 hours ago still covers the page's next 12 hours.
+// up to 2 hours ago still covers the page's next 12 hours. The last one has
+// no chance: that is in the entry after it (parse_forecast).
 constexpr size_t kWxHours = 15;
+constexpr uint8_t kWxWetCode = 51;  // WMO codes from here up are rain, snow or storms
 constexpr size_t kWxSunDays = 4;
 constexpr int16_t kWxNoSun = -1;
 
@@ -360,8 +364,16 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
       continue;
     h.code = detail::wx_code(hcode[i]);
     h.t10 = (int16_t) t10;
-    const int pop = hpop[i] | -1;
-    h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
+    // Open-Meteo stamps a chance, and a rain, snow or storm code, with the end
+    // of the hour it is for ("preceding hour" in its docs), so this hour's are
+    // in the next entry. A dry sky's code is the one at its own time.
+    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == f.hour0 + (int32_t) i + 1) {
+      const int pop = hpop[i + 1] | -1;
+      h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
+      const uint8_t next = detail::wx_code(hcode[i + 1]);
+      if (next != 255 && h.code != 255 && (next >= kWxWetCode || h.code >= kWxWetCode))
+        h.code = next;
+    }
     h.night = hday[i].is<int>() && hday[i].as<int>() == 0;
   }
   f.valid = true;
@@ -422,11 +434,6 @@ constexpr uint32_t kWxKickStaleMs = 2 * kWxKickReadMs;
 // the HTTP client's 20 s timeout and some room, so a read that hangs to its
 // end still finishes before ESPN's turn.
 constexpr uint32_t kWxEspnGapMs = 25 * 1000;
-// The venues looked up lately, so the next poll's forecast needs no lookup,
-// and the kickoff forecasts read lately, one per game: Favorite teams turns
-// its cards every few seconds.
-constexpr size_t kWxVenueCache = 4;
-constexpr size_t kWxKickCache = 4;
 
 // The forecast for one hour at the venue.
 struct WxHour {
@@ -434,6 +441,77 @@ struct WxHour {
   int t10{0};  // tenths of a degree F
   uint8_t code{0};
   bool night{false};
+};
+
+// The venues looked up lately, so the next poll's forecast needs no lookup,
+// and the kickoff forecasts read lately, each for its event, kickoff and
+// venue, so a game moved to another hour or place reads again. The oldest
+// goes when they are full, so there is one for each favorite: with fewer,
+// cards that take turns push each other out and every turn reads again.
+constexpr size_t kWxKickCache = 16;
+struct WxKicks {
+  struct Slot {
+    PsString event;  // "" for an empty slot
+    int64_t kickoff{0};
+    PsString place;
+    WxHour hour;
+    uint32_t read_ms{0};  // millis() of its last good read
+  };
+  struct Venue {
+    PsString place;     // as ESPN wrote it, "Evanston, IL"; "" for an empty slot
+    bool found{false};  // false: Open-Meteo knows no such place
+    float lat{0}, lon{0};
+  };
+  std::array<Slot, kWxKickCache> slots;
+  std::array<Venue, kWxKickCache> venues;
+  uint8_t slot_next{0}, venue_next{0};
+
+  const Venue *venue(const std::string &place) const {
+    for (const auto &v : venues)
+      if (!v.place.empty() && v.place == place.c_str())
+        return &v;
+    return nullptr;
+  }
+  const Slot *slot(const std::string &event, int64_t kickoff, const std::string &place) const {
+    for (const auto &k : slots)
+      if (!k.event.empty() && k.event == event.c_str() && k.kickoff == kickoff && k.place == place.c_str())
+        return &k;
+    return nullptr;
+  }
+  const Venue &put_venue(const std::string &place, bool found, float lat, float lon) {
+    Venue &v = venues[venue_next];
+    venue_next = (uint8_t) ((venue_next + 1) % venues.size());
+    v.place = place.c_str();
+    v.found = found;
+    v.lat = lat;
+    v.lon = lon;
+    return v;
+  }
+  // Into the game's own slot, else the oldest one.
+  const Slot *put_slot(const std::string &event, int64_t kickoff, const std::string &place, const WxHour &hour,
+                       uint32_t now) {
+    Slot *k = const_cast<Slot *>(slot(event, kickoff, place));
+    if (k == nullptr) {
+      k = &slots[slot_next];
+      slot_next = (uint8_t) ((slot_next + 1) % slots.size());
+    }
+    k->event = event.c_str();
+    k->kickoff = kickoff;
+    k->place = place.c_str();
+    k->hour = hour;
+    k->read_ms = now;
+    return k;
+  }
+  // What the game's forecast needs read now: 3 its venue's place, 4 its hour, 0 nothing.
+  uint8_t due(const std::string &event, int64_t kickoff, const std::string &place, uint32_t now) const {
+    const Venue *v = venue(place);
+    if (v != nullptr && !v->found)
+      return 0;  // Open-Meteo knows no such place
+    const Slot *k = slot(event, kickoff, place);
+    if (k != nullptr && now - k->read_ms < kWxKickReadMs)
+      return 0;
+    return v == nullptr ? 3 : 4;
+  }
 };
 
 // A moment as a calendar date and hour, in UTC (civil_from_days, so no
