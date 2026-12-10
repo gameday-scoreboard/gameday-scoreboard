@@ -340,16 +340,30 @@ static void test_forget_the_last_network() {
   Slot slot{"Home", "pw-home"};
   boot(l, slot);
   // The list empties but the slot keeps Home, so the panel is never left
-  // with nothing to join. After a restart the slot is not read back into
-  // the list (it has not changed); ESPHome joins it on its own and
-  // wifi: on_connect puts it back.
+  // with nothing to join, and the next boot reads it back into the list.
   CHECK(forget_net(l, slot, "Home"));
   CHECK(l.count == 0);
   CHECK(slot.ssid == "Home");
-  CHECK(!boot(l, slot));
-  CHECK(l.count == 0);
-  CHECK(put_front(l, "Home", "pw-home"));
+  CHECK(boot(l, slot));
   CHECK(names(l) == "Home");
+  CHECK(strcmp(l.nets[0].password, "pw-home") == 0);
+  CHECK(!boot(l, slot));
+  CHECK(names(l) == "Home");
+}
+
+// Forget the only network, then add another before a restart: the one in
+// the slot, which still works, comes back ahead of it at the next boot.
+static void test_forget_the_last_then_add() {
+  NetworkList l;
+  clear(l);
+  Slot slot{"Home", "pw-home"};
+  boot(l, slot);
+  CHECK(forget_net(l, slot, "Home"));
+  CHECK(add_second(l, "iPhone", "pw-phone") == Added::NEW);
+  CHECK(names(l) == "iPhone");
+  boot(l, slot);
+  CHECK(find(l, "Home") >= 0);
+  CHECK(names(l) == "Home,iPhone");
 }
 
 // Forget on the device page or in the app: the panel leaves the network it
@@ -531,6 +545,7 @@ int main() {
   test_blank_slot_keeps_the_list();
   test_forget_survives_a_restart();
   test_forget_the_last_network();
+  test_forget_the_last_then_add();
   test_forget_leaves_now();
   test_setup_window();
   printf("%d checks, %d failures\n", checks, failures);

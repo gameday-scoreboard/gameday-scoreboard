@@ -44,6 +44,10 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
   return missing ? (fetched_ms == 0 || age >= retry_ms) : age >= refresh_ms;
 }
 
+// The retry on a dark screen: a football final can stay the team's "next"
+// game for days, and every read of it would be one the owner never sees.
+static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
+
 // The stamp a favorite keeps when the answer to its read is thrown away,
 // because the owner changed the favorites or the mode while it ran. That read
 // never landed, so it doesn't count as a try: without this, adding a team and

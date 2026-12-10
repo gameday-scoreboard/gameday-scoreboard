@@ -2353,6 +2353,29 @@ static void test_schedule_due() {
   CHECK(schedule_due(true, false, before_wrap + 1000u + kSix, before_wrap, kSix));
 }
 
+// Live games with nothing live and a first favorite whose season is over:
+// the team read names no next game, and stays good for six hours.
+static void test_team_step() {
+  Schedule none;
+  CHECK(parse_team_str(R"({"team":{"id":"8","color":"9d2235","nextEvent":[]}})", none));
+  CHECK(none.valid);
+  CHECK_EQ(none.event_id, "");
+  const uint32_t read = 1000;
+  // "Still no live games" comes back here 15 minutes after the team read:
+  // no read of a game without an id.
+  const uint32_t scan = read + 15u * 60u * 1000u;
+  CHECK(team_step(none, schedule_due(none.valid, false, scan, read, kSix)) == TeamStep::WAIT);
+  // Six hours on, or at Refresh Now, the team is read again.
+  CHECK(team_step(none, schedule_due(none.valid, false, read + kSix, read, kSix)) == TeamStep::TEAM);
+  CHECK(team_step(none, schedule_due(none.valid, true, scan, read, kSix)) == TeamStep::TEAM);
+  // Never read: the team first.
+  CHECK(team_step(Schedule{}, schedule_due(false, false, scan, 0, kSix)) == TeamStep::TEAM);
+  // A team with a next game has that game polled.
+  Schedule next = none;
+  next.event_id = "401872999";
+  CHECK(team_step(next, schedule_due(next.valid, false, scan, read, kSix)) == TeamStep::GAME);
+}
+
 // Live games keeps the game it followed across a restart (startup.h,
 // LiveCache): the ids from recorded team documents, ages from the clock.
 static void test_live_cache() {
@@ -6510,6 +6533,25 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, 0);  // /gameday/state leaves update_shown out until it shows
   CHECK(update_nudge_on(in, fresh));
   CHECK_EQ(fresh.since, in.now);
+}
+
+static void test_update_check() {
+  // Running until the updater says something or a minute is up.
+  UpdateCheck c = UpdateCheck::RUNNING;
+  CHECK(update_check_next(c, false, 59999) == UpdateCheck::RUNNING);
+  CHECK(update_check_next(c, true, 0) == UpdateCheck::FAILED);
+  CHECK(update_check_next(c, false, 60000) == UpdateCheck::FAILED);
+  // An error from an install or the panel's own check is no failed tap.
+  CHECK(update_check_next(UpdateCheck::DONE, true, 0) == UpdateCheck::DONE);
+  // An answer ends it, and a later one takes back a failed check.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, true) == UpdateCheck::DONE);
+  CHECK(update_check_published(UpdateCheck::FAILED, false, true) == UpdateCheck::DONE);
+  // Follow beta forgetting a release, and a failed install's "available", aren't answers.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, false) == UpdateCheck::RUNNING);
+  CHECK(update_check_published(UpdateCheck::FAILED, true, true) == UpdateCheck::FAILED);
+  CHECK(update_check_word(UpdateCheck::DONE) == nullptr);
+  CHECK(std::string(update_check_word(UpdateCheck::RUNNING)) == "checking");
+  CHECK(std::string(update_check_word(UpdateCheck::FAILED)) == "failed");
 }
 
 static void test_update_mark() {
@@ -12252,6 +12294,7 @@ int main() {
   test_followed_favorite();
   test_schedule_league();
   test_schedule_due();
+  test_team_step();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
@@ -12329,6 +12372,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_check();
   test_update_mark();
   test_boot_log();
   test_health_json();

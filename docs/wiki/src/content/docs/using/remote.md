@@ -98,7 +98,7 @@ It stays on through a restart, and ends when you pick a mode, a playlist or anot
 
 ### A team on a button only
 
-Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake.
+Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake. Until you press its button the panel doesn't read its games, and the weather, the ticker's other scores and Flights update as they do without it.
 
 Press the button and the panel switches to Favorite teams and shows only that team: its game while it's on, its next or last game otherwise. Your other favorites don't take the panel over meanwhile. It stays on that team through a restart, and ends the same way as a league's live games.
 

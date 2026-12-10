@@ -208,10 +208,44 @@ void SavedNetworks::apply_() {
 #endif
 }
 
+// The network and password the driver last joined, or is joining; false
+// when it has none. Safe from the HTTP task.
+static bool driver_network(wifi_list::Network *out) {
+  *out = {};
+#ifdef USE_ESP32
+  wifi_config_t conf{};
+  if (esp_wifi_get_config(WIFI_IF_STA, &conf) != ESP_OK || conf.sta.ssid[0] == 0)
+    return false;
+  // Neither field has a terminator when it is full.
+  memcpy(out->ssid, conf.sta.ssid, std::min(sizeof(conf.sta.ssid), wifi_list::SSID_SIZE - 1));
+  memcpy(out->password, conf.sta.password, std::min(sizeof(conf.sta.password), wifi_list::PASSWORD_SIZE - 1));
+  return true;
+#else
+  return false;
+#endif
+}
+
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
-  const std::string ssid = ap.get_ssid().str();
+  std::string ssid = ap.get_ssid().str();
+  std::string password = ap.get_password().str();
+  // The network the join used, from the driver. ap is what is selected in
+  // memory now, and that can be another one by the time the join lands: a
+  // setup from the app after "Reset Wi-Fi" gives up at 30 seconds and puts
+  // the blank setup network back, while ESPHome 2026.11.2 goes on waiting up
+  // to 46 seconds for the join it started. On slow Wi-Fi the panel then
+  // joined the network the owner sent and saved nothing.
+  wifi_list::Network joined{};
+  if (driver_network(&joined)) {
+    ssid = joined.ssid;
+    password = joined.password;
+  }
   if (ssid.empty())
     return;
+  // Joining a network finishes setup after "Reset Wi-Fi". This must be
+  // cleared here because nothing restarts the panel afterward, and Switch,
+  // Forget and Add network are held off while it is set. The live list may
+  // still be the blank setup network, so the saved ones go back below.
+  const bool was_setup = this->in_setup_.exchange(false);
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
@@ -235,21 +269,20 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     }
   }
   // The pending new password worked, so put_front() below stores it.
-  if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid &&
-      strcmp(ap.get_password().c_str(), this->pending_.password) == 0) {
+  if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid && password == this->pending_.password) {
     this->pending_ = {};
     this->cancel_timeout("pending");
   }
   bool changed;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    changed = wifi_list::put_front(this->list_, ssid.c_str(), ap.get_password().c_str());
+    changed = wifi_list::put_front(this->list_, ssid.c_str(), password.c_str());
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
     this->save_();
   }
-  if (switched)
+  if (switched || was_setup)
     this->apply_();
 }
 
@@ -262,14 +295,52 @@ static bool app_provisioning() {
 #endif
 }
 
+// save_wifi_sta() narrows the live list to the network saved. During an
+// outage that was the only one tried until a restart, so a typo there kept
+// the panel off the network that works once the router came back: the
+// offline restart only runs on a panel that has connected this boot. The
+// slot keeps the new network, which the next boot tries first again
+// (merge_slot()).
+void SavedNetworks::hotspot_save(const std::string &ssid, const std::string &password) {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr)
+    return;
+  w->save_wifi_sta(ssid.c_str(), password.c_str());
+  this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
+}
+
+// In setup after "Reset Wi-Fi" reapply() does nothing: the setup window
+// decides when the panel goes back to its saved networks.
+void SavedNetworks::hotspot_timeout_() {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr || w->is_connected() || this->switching_)
+    return;
+  if (app_provisioning()) {
+    this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
+    return;
+  }
+  ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
+  this->reapply();
+}
+
 AddResult SavedNetworks::add(const std::string &ssid, const std::string &password) {
+  const auto now = this->connected_ssid_();
   // Its password is the one that works.
-  if (ssid == this->connected_ssid_().data())
+  if (ssid == now.data())
     return AddResult::ON_IT;
+  // After its only network was forgotten the panel stays on it. A network
+  // added now must not become the whole list, in flash and in memory: the
+  // one the panel is on goes back ahead of it.
+  wifi_list::Network on{};
+  const bool have_on =
+      now[0] != '\0' && driver_network(&on) && strncmp(on.ssid, now.data(), wifi_list::SSID_SIZE) == 0;
   wifi_list::Added added;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    const bool was_empty = this->list_.count == 0;
     added = wifi_list::add_second(this->list_, ssid.c_str(), password.c_str());
+    if (added == wifi_list::Added::NEW && was_empty && have_on)
+      wifi_list::put_front(this->list_, on.ssid, on.password);
   }
   if (added == wifi_list::Added::NONE)
     return AddResult::BAD;

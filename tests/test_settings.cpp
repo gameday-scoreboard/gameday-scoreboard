@@ -424,6 +424,30 @@ void test_left_out() {
   lb = find(in, SetKind::LEADERBOARDS);
   SCHECK(lb != nullptr && lb->value == 0 && lb->named == leaderboard_sport_mask(Sport::GOLF), "golf: didn't turn golf off");
 
+  // The F1 and golf pages' scenes: one this firmware lacks is left out and
+  // listed, and the scenes it has and the rest of the backup restore.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"track,newscene,battle","golfscenes":"newscene,golfer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr, "an unknown scene refused the backup: '%s'",
+         in.error.c_str());
+  const SetOp *scenes = find(in, SetKind::F1_SCENES);
+  SCHECK(skipped(in, "f1scenes=newscene") && scenes != nullptr && scenes->mask == 0x05,
+         "f1scenes wasn't kept to the track map and the battle cam");
+  scenes = find(in, SetKind::GOLF_SCENES);
+  SCHECK(skipped(in, "golfscenes=newscene") && scenes != nullptr && scenes->mask == 0x02,
+         "golfscenes wasn't kept to your golfer");
+  SCHECK(in.skipped.size() == 2, "%d left out, expected the two unknown scenes", (int) in.skipped.size());
+  // Only unknown scenes: the panel keeps its own.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"newscene","golfscenes":"one,two"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::F1_SCENES) == nullptr &&
+             find(in, SetKind::GOLF_SCENES) == nullptr && skipped(in, "f1scenes=newscene") &&
+             skipped(in, "golfscenes=one") && skipped(in, "golfscenes=two"),
+         "a backup with only unknown scenes: '%s'", in.error.c_str());
+  // Text that isn't a list of scenes still refuses the document.
+  refused(R"({"schema":1,"f1scenes":""})", "no scenes");
+  refused(R"({"schema":1,"f1scenes":"track,"})", "a scene missing after the comma");
+  refused(R"({"schema":1,"golfscenes":"newscene,,board"})", "a scene missing between commas");
+  refused(R"({"schema":1,"golfscenes":"board,newscene,board"})", "a scene twice");
+
   // A golfer comes back with the name the backup carries after the id.
   in = import(R"({"schema":1,"favs":["nfl:6","pga:9478:Scottie Scheffler","pga:46046"]})");
   const SetOp *favs = find(in, SetKind::FAVS);
