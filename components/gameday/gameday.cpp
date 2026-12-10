@@ -7595,10 +7595,13 @@ void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
 }
 
 uint32_t GamedayComponent::fl_wait_s_() const {
-  if (this->fl_fail_ms_ == 0)
+  // Copied before the clock is read, as in ages_json_, which calls this on
+  // the web server task.
+  const uint32_t fail_ms = this->fl_fail_ms_, backoff_ms = this->fl_backoff_ms_;
+  if (fail_ms == 0)
     return 0;
-  const uint32_t since = millis() - this->fl_fail_ms_;
-  return since < this->fl_backoff_ms_ ? (this->fl_backoff_ms_ - since) / 1000 : 0;
+  const uint32_t since = millis() - fail_ms;
+  return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
 }
 
 int GamedayComponent::fl_card_index_() const {
@@ -9371,14 +9374,17 @@ void GamedayComponent::wifi_tick_() {
 }
 
 std::string GamedayComponent::ages_json_() const {
+  // On the web server task, while the main loop can record a read. Each time
+  // is copied once, and before the clock is read: one recorded after the
+  // clock would be ahead of it, and its age would wrap to 4,294,967 s.
+  const uint32_t wx_ms = this->wx_read_ms_;
+  const uint32_t fl_ms = this->fl_read_ms_;
+  const uint32_t f1_ms = this->f1_data_.round_ok_ms;
+  const uint32_t ufc_ms = this->ufc_.ok_ms;
   const uint32_t now = millis();
-  const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
-  const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
-  const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
-  const uint32_t ufc_ok = this->ufc_.ok_ms;
-  const int32_t ufc = ufc_ok != 0 ? (int32_t) ((now - ufc_ok) / 1000) : -1;
   char buf[128];  // ages_json's widest is 121 characters
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1, ufc);
+  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), ::espn::read_age_s(fl_ms, now),
+                    this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now), ::espn::read_age_s(ufc_ms, now));
   return buf;
 }
 

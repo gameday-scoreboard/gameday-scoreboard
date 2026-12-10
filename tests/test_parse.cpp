@@ -6934,6 +6934,19 @@ static void test_health_json() {
   CHECK_EQ(doc["espn_ago"].as<int>(), 30);
 }
 
+static void test_read_age() {
+  CHECK_EQ(read_age_s(0, 0), -1);
+  CHECK_EQ(read_age_s(0, 90000), -1);
+  CHECK_EQ(read_age_s(5000, 5000), 0);  // recorded this very millisecond
+  CHECK_EQ(read_age_s(5000, 5999), 0);
+  CHECK_EQ(read_age_s(5000, 6000), 1);
+  CHECK_EQ(read_age_s(1, 3600001), 3600);
+  // millis() starts over at 4,294,967,296: 296 ms before it to 9,704 after
+  CHECK_EQ(read_age_s(4294967000u, 9704), 10);
+  // 30 days, past what a signed difference holds
+  CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
+}
+
 static void test_heat_guard() {
   HeatGuard g;
   CHECK(!g.feed(NAN));
@@ -12608,6 +12621,7 @@ int main() {
   test_update_mark();
   test_boot_log();
   test_health_json();
+  test_read_age();
   test_heat_guard();
   test_power_log();
   test_power_dip();
