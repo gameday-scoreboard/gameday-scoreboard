@@ -51,6 +51,7 @@
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
+#include "ufc_moment.h"
 #include "ufc_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
@@ -1592,6 +1593,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
+    ::espn::UfcMoment moment;  // the last knockdown or submission attempt, and the plays seen
     // The look last logged and its bout: 0 pictures on their way, 1 faces, 2 flags
     uint8_t look{0};
     uint32_t look_bout{0};

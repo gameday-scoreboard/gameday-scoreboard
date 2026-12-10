@@ -157,6 +157,14 @@ void GamedayComponent::apply_ufc_job_() {
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
   const bool new_card = j.ufc_card.event != d.card.event || !d.card.valid;
+  // A knockdown or a submission attempt in the bout on, against the card before
+  const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
+  if (::espn::ufc_moment_read(d.moment, j.ufc_card, fresh ? &d.card : nullptr, now)) {
+    const ::espn::UfcBout &b = j.ufc_card.bout[::espn::ufc_find(j.ufc_card, d.moment.bout)];
+    ESP_LOGI(TAG, "UFC: %s, %s vs %s, R%u %u:%02u, play %u", d.moment.knockdown ? "knockdown" : "submission attempt",
+             b.red.name, b.blue.name, (unsigned) b.round, (unsigned) (b.clock_s / 60), (unsigned) (b.clock_s % 60),
+             (unsigned) d.moment.play);
+  }
   d.card = j.ufc_card;
   d.ok_ms = now;
   const int at = ::espn::ufc_find(d.card, d.shown);
@@ -291,6 +299,9 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     in.when = when;
   }
   this->ufc_pictures_(b, c.w >= 128, in);
+  if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))
+    return;
+  in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());
   ::espn::ufc_draw(c, in);
 }
 
