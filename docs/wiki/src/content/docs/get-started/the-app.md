@@ -179,6 +179,10 @@ On Android, **Add network** under Wi-Fi networks in **Device** lists the network
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Check for updates** in **Device** says **Could not reach the update server. Try again in a minute.** when the check fails, as the device page does, where it could say **You're up to date**. The firmware line under it says so too, until a check gets through, and reads **Checking for updates** while a check runs. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
+:::
+
+:::note[Coming in the next app update]
 The iPhone app gets the **Celebrations** choice too, so it's in both apps: **Full**, **Subtle** or **Off**, above **Opponent scores too** in **Celebrations** under **Display**, as on Android. It shows once the panel runs firmware with that setting.
 :::
 
