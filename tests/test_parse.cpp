@@ -775,6 +775,31 @@ static void test_best_game() {
   CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 60, true, 4000), 0u);       // a minute or more: as before
   CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 0), 0u);          // no read timed yet
 
+  // From a switch until the new game's first read lands, Live games still
+  // follows a live game (updates.md: no update or "Update ready" during one).
+  // At 5 s that gap opens every 5 s; a read that never lands lets go at 30 s.
+  CHECK(pick_awaits_read(true, false, t0, t0));               // the switch's own moment
+  CHECK(pick_awaits_read(true, false, t0, t0 + 1200));        // the first read still in flight
+  CHECK(pick_awaits_read(true, false, t0, t0 + 29999));
+  CHECK(!pick_awaits_read(true, false, t0, t0 + 30000));      // no read in 30 s: not known to be on
+  CHECK(!pick_awaits_read(true, true, t0, t0 + 1200));        // read in: the game's own state says
+  CHECK(!pick_awaits_read(false, false, t0, t0 + 1200));      // nothing live, or the owner's team
+  CHECK(!pick_awaits_read(true, false, 0, t0));               // no pick made
+  CHECK(pick_awaits_read(true, false, 0xFFFFFFFFu - 500, 1000));  // millis() wrapped: 1.5 s after
+
+  // Game leaders at halftime: the read and the card's 10 s turn must fit
+  // before a switch on the plain timer, or the read waits for a longer visit.
+  CHECK(!leaders_fit(true, 0, 5000, false));          // 5 s: never
+  CHECK(!leaders_fit(true, 4000, 5000, false));       // the read used to start at the switch, holding it up
+  CHECK(!leaders_fit(true, 0, 10000, false));         // 10 s: never
+  CHECK(!leaders_fit(true, 10000, 15000, false));     // 15 s: the next read after the switch's is at 10 s
+  CHECK(leaders_fit(true, 10000, 30000, false));      // 30 s: 20 s left at that read
+  CHECK(leaders_fit(true, 1000, 60000, false));       // 1 minute just after a switch
+  CHECK(!leaders_fit(true, 50000, 60000, false));     // 10 s before it: on the next visit
+  CHECK(!leaders_fit(true, 70000, 60000, false));     // overdue
+  CHECK(leaders_fit(false, 4000, 5000, false));       // Pick the best game or Stick: at a break, as before
+  CHECK(leaders_fit(true, 4000, 5000, true));         // the only game on: the switch keeps it
+
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
   {
@@ -2234,9 +2259,22 @@ static void test_favorites() {
   // alternate with the shown entry not locked jumps to a locked one at once
   c = pick_favorite(two, T + 1, r, 2, T, -1);
   CHECK_EQ(c.index, 0);
+  // The next flip, for a ticker day read that must stop for it: due when
+  // pick_favorite moves on, none without another locked game or with one
+  // picked with the remote, or on Stick.
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 299), 1000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), 0u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T), 300000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, false, T, T + 300), UINT32_MAX);  // one game locked: it stays
+  CHECK_EQ(alternate_flip_in_ms(r, true, true, T, T + 300), UINT32_MAX);    // the remote's pick holds
+  r.alternate = false;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), UINT32_MAX);   // Stick: no flip
+  r.alternate = true;
   // Switch every 5 s: a minute of one-second looks alternates twelve times,
   // each game up for 5 seconds.
   r.rotate_s = 5;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 1), 4000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 5), 0u);
   {
     int at = 0, turns = 0;
     int64_t since = T;

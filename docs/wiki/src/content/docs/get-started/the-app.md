@@ -124,7 +124,7 @@ On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments
 - **Live games**: the leagues it follows and **Switch every**, and on iPhone **Pick the best game** and **Favorites take over**. Choosing leagues here doesn't change the panel's mode. See [Modes](/using/modes/).
 
 :::note[Coming in the next app update]
-**Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, as it does on the device page. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
+**Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
 :::
 
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
