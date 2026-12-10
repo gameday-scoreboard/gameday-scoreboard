@@ -782,16 +782,20 @@ static void test_looks() {
   CHECK_EQ((int) wx_look_from_stored(1), (int) kWxLookTurns);
   CHECK_EQ((int) wx_look_from_stored(2), 1);
   CHECK_EQ((int) wx_look_from_stored(3), 2);
-  CHECK_EQ((int) wx_look_from_stored(4), (int) kWxLookSky);
+  CHECK_EQ((int) wx_look_from_stored(4), 3);  // the day ahead
+  CHECK_EQ((int) wx_look_from_stored(5), (int) kWxLookSky);
   CHECK_EQ((int) wx_look_from_stored(255), (int) kWxLookSky);
-  // Picked, whatever the turn; in turns, the sky, the big picture, the sky
+  // Picked, whatever the turn; in turns, the sky, the big picture, the day
+  // ahead, the sky
   for (uint8_t turn = 0; turn < 4; turn++) {
     CHECK(wx_look_now(1, turn) == WxLook::SKY);
     CHECK(wx_look_now(2, turn) == WxLook::BIG);
+    CHECK(wx_look_now(3, turn) == WxLook::DAY);
   }
   CHECK(wx_look_now(0, 0) == WxLook::SKY);
   CHECK(wx_look_now(0, 1) == WxLook::BIG);
-  CHECK(wx_look_now(0, 2) == WxLook::SKY);
+  CHECK(wx_look_now(0, 2) == WxLook::DAY);
+  CHECK(wx_look_now(0, 3) == WxLook::SKY);
 
   WxForecast f = coppell();
   f.t10 = 620;
@@ -1092,6 +1096,216 @@ static void test_kick_reads() {
   CHECK_EQ((int) k.due("1", 100, "City", 6000), 3);
 }
 
+// A forecast at 10:20 AM on kDay with the hours from 10 AM in whole degrees
+// F (kMissing for an hour the read left out): the mockup's day by default.
+static constexpr int kMissing = -999;
+static WxForecast day_of(std::vector<int> hours = {62, 65, 68, 71, 73, 74, 74, 72, 67, 62, 58, 55, 53}) {
+  WxForecast f;
+  f.valid = true;
+  f.t10 = hours[0] * 10;
+  f.feel10 = 570;
+  f.code = 2;
+  f.hour0 = at(10, 0) / 60;
+  f.n_hours = (uint8_t) hours.size();
+  for (size_t i = 0; i < hours.size(); i++) {
+    f.hours[i].code = hours[i] == kMissing ? 255 : 2;
+    f.hours[i].t10 = (int16_t) (hours[i] * 10);
+  }
+  return f;
+}
+
+static WxPageView day_view(const WxForecast &f, int w, int h, bool fahr = true) {
+  WxPageIn in = page_in(at(10, 20), w, h);
+  in.look = WxLook::DAY;
+  in.fahrenheit = fahr;
+  WxPageView v;
+  wx_page_compose(in, f, v);
+  return v;
+}
+
+// The day ahead: the hours it takes, its labels, where the line goes and
+// its colors, missing hours, and the texts clear of the line, the picture
+// and each other at every size.
+static void test_day() {
+  // The mockup's colors by degrees F, and halfway between two of them
+  CHECK_EQ(wx_day_heat(-400), 0x5A3CDCu);
+  CHECK_EQ(wx_day_heat(320), 0x286EFFu);
+  CHECK_EQ(wx_day_heat(650), 0xF5CD28u);
+  CHECK_EQ(wx_day_heat(1300), 0xBE0046u);
+  CHECK_EQ(wx_day_heat(600), wxs_mix(0x32CD5A, 0xF5CD28, 0.5f));
+
+  // Now and the 12 hours after it; marks every 4 hours, every 2 on 256 wide
+  const WxForecast f = day_of();
+  WxPageView v = day_view(f, 128, 64);
+  CHECK(v.screen == WxPageScreen::SKY && v.look == WxLook::DAY);
+  CHECK_EQ((int) v.day10[0], 620);
+  CHECK_EQ((int) v.day10[4], 730);
+  CHECK_EQ((int) v.day10[12], 530);
+  CHECK_STR(v.feels, "Feels like 57\xC2\xB0");
+  CHECK_STR(v.line, "");  // no line of facts
+  CHECK_EQ((int) v.cols, 0);
+  CHECK_EQ((int) v.marks, 2);
+  CHECK_STR(v.mark[0].time, "2PM");
+  CHECK_STR(v.mark[0].temp, "73\xC2\xB0");
+  CHECK_STR(v.mark[1].time, "6PM");
+  CHECK_STR(v.mark[1].temp, "67\xC2\xB0");
+  v = day_view(f, 256, 64);
+  CHECK_EQ((int) v.marks, 5);
+  CHECK_STR(v.mark[0].time, "12PM");
+  CHECK_STR(v.mark[0].temp, "68\xC2\xB0");
+  CHECK_STR(v.mark[4].time, "8PM");
+  CHECK_STR(v.mark[4].temp, "58\xC2\xB0");
+  v = day_view(f, 64, 64);
+  CHECK_STR(v.feels, "Feels 57\xC2\xB0");
+  CHECK_EQ((int) v.marks, 2);
+  CHECK_STR(v.mark[0].temp, "");  // no room on 64 wide
+  v = day_view(f, 128, 128);
+  CHECK_STR(v.feels, "Feels 57\xC2\xB0");
+  // In C: 73 F is 23 C, 32 F is 0
+  WxForecast c = day_of({62, 65, 68, 71, 73, 74, 74, 72, 32, 62, 58, 55, 53});
+  v = day_view(c, 128, 64, false);
+  CHECK_STR(v.mark[0].temp, "23\xC2\xB0");
+  CHECK_STR(v.mark[1].temp, "0\xC2\xB0");
+
+  // The line: the warmest hour (74 at 3 and 4 PM) at row 30, the coldest
+  // (53 at 10 PM, the last column) at row 46, in their colors
+  static uint16_t px[256 * 128], pic[256 * 128];
+  F1Frame fr;
+  fr.w = 128;
+  fr.h = 64;
+  fr.px = px;
+  WxsTexts out;
+  v = day_view(f, 128, 64);
+  wx_page_draw(fr, v, 0, out);
+  const int x5 = 5 * 127 / 12;
+  CHECK_EQ(px[30 * 128 + x5], f1_565(wx_day_heat(740)));
+  CHECK_EQ(px[29 * 128 + x5], 0);
+  CHECK_EQ(px[46 * 128 + 127], f1_565(wx_day_heat(530)));
+  CHECK_EQ(px[45 * 128 + 127], 0);
+  // Now's white mark, the fill under the line to row 54 and black under it
+  CHECK_EQ(px[40 * 128 + 1], f1_565(0xFFFFFF));  // 62: 46 - 9/21 of 16 rows is 39.1
+  CHECK(px[54 * 128 + x5] != 0);
+  CHECK_EQ(px[55 * 128 + x5], 0);
+  // The texts: 62, its feels like and words beside it, the hours on row
+  // 56, their temperatures over the line
+  CHECK_STR(out.t[0].s, "62");
+  CHECK(out.t[0].font == WxsFont::F16 && out.t[0].x == 1 && out.t[0].y == 0);
+  CHECK(out.t[1].x == 26 && out.t[1].y == 1 && out.t[2].x == 26 && out.t[2].y == 10);
+  CHECK_STR(out.t[2].s, "Some clouds");
+  CHECK_STR(out.t[3].s, "2PM");
+  CHECK_EQ((int) out.t[3].y, 56);
+  CHECK_EQ(out.t[3].x + wxs_text_w("2PM", WxsFont::F8) / 2, 4 * 127 / 12);
+  CHECK_STR(out.t[4].s, "73\xC2\xB0");
+  CHECK_EQ((int) out.n, 7);
+  // The dot runs along the line: halfway at half its time
+  F1Frame g = fr;
+  g.px = pic;
+  WxsTexts o2;
+  wx_page_draw(g, v, kWxdRunMs / 2, o2);
+  int t10 = 0, y = 0;
+  const WxdLine l = wx_day_line(fr, v.day10);
+  CHECK(wx_day_at(l, 64, t10, y));
+  CHECK_EQ(pic[(y - 1) * 128 + 64], f1_565(0xFFFFFF));
+  CHECK(px[(y - 1) * 128 + 64] != f1_565(0xFFFFFF));
+
+  // A day that hardly changes stays near the middle: 70 and 71 span 10
+  // degrees, so 70 is at 46 - 4.5/10 of 16 rows
+  v = day_view(day_of({70, 70, 70, 71, 71, 71, 70, 70, 70, 70, 70, 70, 70}), 128, 64);
+  wx_page_draw(fr, v, 0, out);
+  CHECK_EQ(px[39 * 128 + 127], f1_565(wx_day_heat(700)));
+
+  // Missing hours: bridged between two, the line ending at the last; a
+  // mark under no line is left out, one over a gap has no temperature
+  const WxForecast gap = day_of({55, kMissing, kMissing, 57, 59, kMissing, 61, 60, kMissing, kMissing, kMissing,
+                                 kMissing, kMissing});
+  v = day_view(gap, 256, 64);
+  CHECK_EQ((int) v.day10[1], (int) kWxNoFact);
+  CHECK_EQ((int) v.marks, 3);  // 12, 2 and 4 PM; 6 PM is past 5 PM's end
+  CHECK_STR(v.mark[0].temp, "");
+  CHECK_STR(v.mark[1].temp, "59\xC2\xB0");
+  fr.w = 256;
+  wx_page_draw(fr, v, 0, out);
+  const WxdLine lg = wx_day_line(fr, v.day10);
+  CHECK(wx_day_at(lg, 7 * 255 / 12, t10, y));
+  CHECK_EQ(t10, 600);
+  CHECK(!wx_day_at(lg, 7 * 255 / 12 + 1, t10, y));
+  CHECK(wx_day_at(lg, 21, t10, y) && t10 > 550 && t10 < 570);  // half an hour in, between 55 and 57
+  for (int x = 7 * 255 / 12 + 1; x < 256; x++)
+    for (int yy = 21; yy < 55; yy++)
+      CHECK_EQ(px[yy * 256 + x] == 0 || x >= wx_day_box(fr).x - kWxbSpill, true);
+  // None after now: the sky look, with its line of facts
+  WxForecast none = gap;
+  none.n_hours = 0;
+  none.hour0 = 0;
+  v = day_view(none, 128, 64);
+  CHECK(v.screen == WxPageScreen::SKY && v.look == WxLook::SKY);
+  CHECK(v.line[0] != '\0');
+  // Hours from 3 hours before now: the 13 read reach 9 hours ahead, and the
+  // line stops there
+  WxForecast old = f;
+  old.hour0 -= 3;
+  v = day_view(old, 128, 64);
+  CHECK(v.look == WxLook::DAY);
+  CHECK_EQ((int) v.day10[9], 530);
+  CHECK_EQ((int) v.day10[10], (int) kWxNoFact);
+
+  // Every size, hot and cold, F and C, every weather: the texts inside the
+  // screen, clear of each other, and on black (no line, fill or picture
+  // under their letters)
+  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  int drawn = 0;
+  for (const auto &wh : sizes)
+    for (int now : {120, -40, 104, 62, 0})
+      for (bool fahr : {true, false})
+        for (uint8_t code : {0, 1, 2, 3, 45, 56, 61, 71, 85, 95})
+          for (bool night : {false, true}) {
+            std::vector<int> hours;
+            for (int i = 0; i < 13; i++)
+              hours.push_back(now + (i % 5 == 3 ? kMissing - now : (i * 7) % 11 - 5));
+            hours[0] = now;
+            WxForecast g2 = day_of(hours);
+            g2.code = code;
+            g2.night = night;
+            g2.feel10 = (int16_t) (now * 10 - 80);
+            WxPageView dv = day_view(g2, wh[0], wh[1], fahr);
+            CHECK(dv.look == WxLook::DAY);
+            F1Frame d;
+            d.w = wh[0];
+            d.h = wh[1];
+            d.px = px;
+            for (uint32_t ms : {0u, 3100u, 6500u}) {
+              WxsTexts o;
+              wx_page_draw(d, dv, ms, o);
+              drawn++;
+              CHECK(o.n >= 3);
+              for (uint8_t i = 0; i < o.n; i++) {
+                const WxsText &a = o.t[i];
+                const int w = wxs_text_w(a.s, a.font);
+                int top, bottom;
+                ink_rows(a, top, bottom);
+                CHECK(a.x >= 0 && a.x + w <= d.w);
+                CHECK(a.y + top >= 0 && a.y + bottom < d.h);
+                bool hit = false;
+                for (int yy = a.y + top; yy <= a.y + bottom; yy++)
+                  for (int x = a.x; x < a.x + w; x++)
+                    if (yy >= 0 && yy < d.h && x >= 0 && x < d.w && px[yy * d.w + x] != 0)
+                      hit = true;
+                CHECK(!hit);
+                if (hit)
+                  printf("  on the drawing: \"%s\" at %dx%d, %d, code %d, ms %u\n", a.s, wh[0], wh[1], now, code, ms);
+                for (uint8_t j = i + 1; j < o.n; j++) {
+                  const WxsText &b = o.t[j];
+                  int bt, bb;
+                  ink_rows(b, bt, bb);
+                  const int bw = wxs_text_w(b.s, b.font);
+                  CHECK(!(a.x < b.x + bw && b.x < a.x + w && a.y + top <= b.y + bb && b.y + bt <= a.y + bottom));
+                }
+              }
+            }
+          }
+  CHECK(drawn > 0);
+}
+
 int main() {
   test_kick_reads();
   test_parse_hours();
@@ -1103,6 +1317,7 @@ int main() {
   test_layout();
   test_looks();
   test_big_layout();
+  test_day();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

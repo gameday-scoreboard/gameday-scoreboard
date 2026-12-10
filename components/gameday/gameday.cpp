@@ -7300,16 +7300,16 @@ void GamedayComponent::weather_page_up() {
   this->wxp_turned_ = true;
   this->wx_page_.turn = (uint8_t) ((this->wx_page_.turn + 1) % ::espn::kWxLooks);
   this->wx_page_pref_.save(&this->wx_page_);
+  static const char *const kNames[::espn::kWxLooks] = {"sky", "big picture", "day ahead"};
   ESP_LOGI(TAG, "Weather page: its turn for the %s look",
-           ::espn::wx_look_now(::espn::kWxLookTurns, this->wx_page_.turn) == ::espn::WxLook::BIG ? "big picture"
-                                                                                             : "sky");
+           kNames[(uint8_t) ::espn::wx_look_now(::espn::kWxLookTurns, this->wx_page_.turn) % ::espn::kWxLooks]);
 }
 
 void GamedayComponent::set_wx_look(uint8_t pick) {
   if (pick >= ::espn::kWxLookPicks || pick + 1 == this->wx_page_.look)
     return;
   this->wx_page_.look = (uint8_t) (pick + 1);
-  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture"};
+  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture", "day ahead"};
   ESP_LOGI(TAG, "Weather page: look %s", kLooks[pick]);
   this->wx_page_pref_.save(&this->wx_page_);
   this->sync_prefs_();

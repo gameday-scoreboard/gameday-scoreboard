@@ -1,11 +1,11 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky or a big picture of the weather, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
 sidebar:
   order: 12.6
 ---
 
-Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, or one big picture of the weather, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
+Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, one big picture of the weather, or the next 12 hours as a line colored by how warm it gets, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
 
 ## Set your town
 
@@ -88,11 +88,14 @@ The change shows on the panel right away and stays through restarts and updates.
 |---|---|
 | **Sky** | The sky outside filling the screen, as above. A new panel starts here. |
 | **Big picture** | One big drawing of the weather on black, with the same words beside it and the same line along the bottom |
-| **Take turns** | A different look each time the page comes up |
+| **Day ahead** | The next 12 hours as a line across the screen, colored by how warm each hour is, with a small picture of the weather in the corner |
+| **Take turns** | A different look each time the page comes up: Sky, Big picture, Day ahead, then Sky again |
 
 The big picture is at the left of the screen (top middle on two rows of two): the sun with its rays slowly turning, the moon with stars twinkling round it on a clear night, the sun or the moon behind a cloud, grey clouds, a cloud over drifting fog, rain or snow falling from a cloud, or a purple storm cloud whose bolt flashes white. Beside it are the temperature, what it feels like, like **Feels 57°**, and the sky in words; on two rows of two they're under it, with **Feels like** over two lines. On a single 64x64 panel a temperature of 100 or more, or -10 or below, is in smaller numbers so it fits beside the picture.
 
-**Bottom line** works the same in both looks, and so do the next hours on bigger screens.
+**Day ahead** draws the next 12 hours as a hill: the line is high where it's warm and low where it's cool, and its color goes from violet in the deep cold through blue at freezing, green in the 50s and gold in the 60s to orange and red in the heat, so a warm afternoon and a cold evening show at a glance. A white mark at the left is now, and a white dot runs along the line to the last hour. Under the line are the hours, every 4 hours (every 2 on four panels in a row), and over it the temperature at each of them, like **73°** (a single 64x64 panel has room for the hours only). Above it are the temperature now, what it feels like and the sky in words, with a small picture of the weather in the top right corner (a single 64x64 panel leaves out the words). A day that hardly changes draws nearly flat. If the forecast is missing some hours, the line runs straight across the gap, and if it's missing the last ones, the line stops where the forecast does. With no hours ahead at all, the page shows the Sky look until the next read brings them.
+
+**Bottom line** works the same on Sky and Big picture, and so do the next hours on bigger screens. Day ahead has its hours under the line instead, so it shows no bottom line: no live score and no rain on the way. Pick **Sky** or **Big picture** to keep those on the page.
 
 With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Showing**, when **After the game** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 
@@ -100,7 +103,7 @@ The change shows on the panel right away and stays through restarts and updates.
 
 ### Bigger screens
 
-Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**.
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**. **Day ahead** has no columns: its line stretches across the whole width instead.
 
 ### Messages
 

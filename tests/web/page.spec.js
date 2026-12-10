@@ -2286,13 +2286,17 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
   await line.selectOption("0");
   await expectSet(request, { wxline: "0" });
-  // Weather look: the sky to start, the big picture, or the two in turns.
+  // Weather look: the sky to start, the big picture, the day ahead, or the
+  // three in turns.
   const look = page.locator("#wxLook");
   await expect(look).toHaveValue("1");
-  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Take turns"]);
+  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
   await look.selectOption("2");
   await expectSet(request, { wxlook: "2" });
   await expect.poll(async () => (await deviceState(request)).wxlook).toBe(2);
+  await look.selectOption("3");
+  await expectSet(request, { wxlook: "3" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(3);
   await look.selectOption("0");
   await expectSet(request, { wxlook: "0" });
   await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);

@@ -732,10 +732,10 @@ inline WxHold wx_hold_from_stored(uint8_t v) { return v < kWxHolds ? (WxHold) v 
 
 // The wxlook setting, the Weather page's look (weather_page.h), numbered as
 // the Flights page's fllook is: 0 the looks take turns, a different one each
-// time the page comes up, then one number per look. The day ahead look will
-// be 3, so no pick here changes number when it comes.
-enum class WxLook : uint8_t { SKY, BIG };
-constexpr uint8_t kWxLooks = 2;                   // the looks, all in the turns
+// time the page comes up, then one number per look: 1 the sky, 2 the big
+// picture, 3 the day ahead.
+enum class WxLook : uint8_t { SKY, BIG, DAY };
+constexpr uint8_t kWxLooks = 3;                   // the looks, all in the turns
 constexpr uint8_t kWxLookPicks = kWxLooks + 1;    // and taking turns
 constexpr uint8_t kWxLookTurns = 0, kWxLookSky = 1;
 constexpr uint8_t kWxLookDefault = kWxLookSky;
