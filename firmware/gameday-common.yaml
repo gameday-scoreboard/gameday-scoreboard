@@ -463,7 +463,12 @@ wifi:
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
         // The network that just worked is the first one tried next boot.
+        // It also ends setup after "Reset Wi-Fi", which lit the panel past
+        // the night schedule (pages/guard.yaml), so the night has it again.
+        const bool was_setup = id(gd_networks).in_setup();
         id(gd_networks).note_connected(wifi::global_wifi_component->get_sta());
+        if (was_setup)
+          id(gd_guard).execute();
         ESP_LOGI("wifi", "Connected. Internal heap free: %u bytes",
                  (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   # Wi-Fi is gone. Turn Bluetooth back on so the Game Day app can find the
@@ -1157,9 +1162,10 @@ output:
   - platform: template
     id: display_out
     type: float
-    # Every step of a fade lands here. QC, the FCC screen and a held button
-    # light the panel past the night schedule, and QC with the light off too
-    # (pages/qc.yaml, pages/regulatory.yaml, pages/boot.yaml).
+    # Every step of a fade lands here. QC, the FCC screen, a held button and
+    # setup after "Reset Wi-Fi" light the panel past the night schedule, and
+    # QC with the light off too (pages/qc.yaml, pages/regulatory.yaml,
+    # pages/boot.yaml, pages/guard.yaml).
     # Lit again after dark, the screen is repainted here, once the driver
     # takes frames again (gd_repaint). A repaint in the light's on_turn_on
     # came before this write and was dropped: the panel woke on the frame it
@@ -1176,7 +1182,7 @@ output:
           }
           long v = lroundf(state * 255.0f);
           const uint8_t want = (uint8_t) (v < 1 ? 1 : v > 255 ? 255 : v);
-          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active) && !id(boot_night_lit));
+          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_networks).in_setup());
           id(matrix).set_brightness(level);
           if (dark && level > 0) {
             dark = false;

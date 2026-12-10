@@ -34,8 +34,9 @@ script:
     mode: restart
     then:
       # QC lights the panel with the Display light off and at night too
-      # (pages/qc.yaml), and the FCC screen (pages/regulatory.yaml) and a held
-      # button (pages/boot.yaml) at night.
+      # (pages/qc.yaml), and the FCC screen (pages/regulatory.yaml), a held
+      # button (pages/boot.yaml) and the setup screen after "Reset Wi-Fi"
+      # (in_setup(), until it joins a network: wifi on_connect) at night.
       # The repaint is for the end of a screen-off night: the driver dropped
       # every frame while it was at 0 (gd_repaint). Off, it goes dark here too,
       # for QC handing a switched-off panel back (qc_stop).
@@ -45,7 +46,7 @@ script:
           then:
             - hub75.set_brightness:
                 id: matrix
-                brightness: !lambda 'return id(gameday_ctl).guard_brightness(id(gameday_ctl).display_level(), !id(qc_active) && !id(reg_active) && !id(boot_night_lit));'
+                brightness: !lambda 'return id(gameday_ctl).guard_brightness(id(gameday_ctl).display_level(), !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_networks).in_setup());'
             - script.execute: gd_repaint
           else:
             - hub75.set_brightness:
@@ -102,13 +103,14 @@ script:
   # A dark screen draws nothing: LVGL pauses while Power is off or the night
   # schedule has the screen off (screen_dark() in components/gameday, which
   # fires "screen" when that changes), and comes back with the whole screen
-  # redrawn. QC, the FCC screen and a held button light a dark panel, so they
-  # keep LVGL running; an effect has paused it already and resumes it itself.
+  # redrawn. QC, the FCC screen, a held button and setup after "Reset Wi-Fi"
+  # light a dark panel, so they keep LVGL running; an effect has paused it
+  # already and resumes it itself.
   - id: gd_dark_check
     then:
       - if:
           condition:
-            lambda: 'return id(gameday_ctl).screen_dark() && !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_fx_on);'
+            lambda: 'return id(gameday_ctl).screen_dark() && !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_networks).in_setup() && !id(gd_fx_on);'
           then:
             - if:
                 condition:
