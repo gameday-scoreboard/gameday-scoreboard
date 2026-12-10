@@ -35,11 +35,11 @@ On a single 64x64 panel the clock takes the abbreviations' place during play, an
 
 ## Goal splashes
 
-A goal fills the screen for 4 seconds with fireworks on black, in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. The winning goal in a shootout splashes like any other.
+A goal fills the screen with a splash in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. The winning goal in a shootout splashes like any other.
 
-When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
+When your team wins, a victory splash says your abbreviation and "WINS".
 
-With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam spins from the middle of the board, the red glow pulses and the frame flashes, with "GOAL!" in white, for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam spins from the middle of the board, the red glow pulses and the frame flashes, with "GOAL!" in white, for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
 ### Big plays
 
