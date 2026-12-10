@@ -13,7 +13,7 @@ Every Division I team is in the **NCAAVB** tab of the team picker. The season ru
 
 The next-match card shows both logos, your team on the left, with the records under them. A team in the Top 25 has its rank in the ticker, in front of its abbreviation, like **#1 NEB**, before the match and at the final. In the NCAA tournament the number is the team's seed. The ticker carries the day and time in the panel's timezone, the TV channel when ESPN has one and **Odds, TV and win chance** is on, and the arena. A tournament match starts with its name.
 
-Volleyball teams have the Up next list on the device page, like football and soccer teams.
+In Favorite teams, your team has a row in the [Up next list](/using/device-page/#up-next) on the device page.
 
 ## During the match
 

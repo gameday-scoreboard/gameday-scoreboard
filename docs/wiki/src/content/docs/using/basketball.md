@@ -17,7 +17,7 @@ Before a playoff game the ticker starts with the round, like "East 1st Round - G
 
 After the odds the ticker shows each team's scoring leader for the season in points per game, like "Allen 21.0 PPG", once ESPN has one (it lists none in the preseason). **Pre-game season leaders** on the device page turns them off.
 
-Basketball teams have no Up next list on the device page: their season schedules are too large for the panel to read.
+In Favorite teams, your team has a row in the [Up next list](/using/device-page/#up-next) on the device page.
 
 ## During the game
 
