@@ -78,6 +78,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - ⛅ With five or more outdoor favorites, the next game's forecast comes up with its card, and is read every three hours instead of on every turn
 - 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
 - 🌧️ **Weather** page: rain, snow and storms start at the hour the forecast has them, where **Rain after 4 PM**, **Rain now** and the chance of rain ran an hour late
+- ✈️ **Flights**: an **ADS-B receiver** address copied from the browser, like **http://192.168.1.50/tar1090/**, works
 - 📶 Setup from the app on slow Wi-Fi: a panel that finishes joining just after **Can't join** keeps that network, where it forgot it at the next restart
 - 📶 **Wi-Fi networks**: forget the only network, then add another, and the one the panel is on stays on the list ahead of it, where the next restart dropped it for good
 - 📶 A wrong password saved on the panel's hotspot page while your router is down is tried for a minute, then the panel goes back to your saved networks and rejoins once the router is back, where it stayed off Wi-Fi for about 15 minutes
