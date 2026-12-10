@@ -7085,6 +7085,8 @@ uint32_t GamedayComponent::espn_quiet_ms_() const {
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   uint32_t quiet = UINT32_MAX;
   for (const auto &e : this->fav_) {
+    if (this->fav_off_(e))
+      continue;  // not read (start_fav_job_), so never waited for
     quiet = std::min(quiet, ::espn::wx_fav_read_in_ms(!e.sched.valid || e.stale, e.fetched_ms, now, RETRY_INTERVAL,
                                                       SCHEDULE_INTERVAL));
     // A cup read waiting, or a favorite under way (or due to be): its polls
@@ -7116,6 +7118,8 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
   uint32_t quiet = UINT32_MAX;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
+    if (this->fav_off_(e))
+      continue;
     quiet = std::min(quiet, ::espn::wx_fav_read_in_ms(!e.sched.valid || e.stale, e.fetched_ms, now, RETRY_INTERVAL,
                                                       SCHEDULE_INTERVAL));
     if (e.comp_next > 0 && e.comp_next < (int) e.comps.size())

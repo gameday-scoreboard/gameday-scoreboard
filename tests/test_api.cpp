@@ -605,11 +605,28 @@ void test_timed_changes_leave_the_panel_off() {
   check("set_mode_", "owner_pick", 1);
 }
 
+// A remote button's team that isn't a favorite is read only while its button
+// is in use, so the waits for a gap between the favorites' reads skip it.
+// Counted, its read is due forever, and the weather, the kickoff forecast, the
+// ticker's other scores and Flights never get their turn.
+void test_button_team_leaves_gaps() {
+  const std::string src = strip_comments(slurp(kSource));
+  static const std::regex skip(R"re(if \(this->fav_off_\(e\)\)\s*continue;)re");
+  for (const char *fn : {"espn_quiet_ms_", "strip_quiet_ms_"}) {
+    const std::string body = function_body(src, std::string("uint32_t GamedayComponent::") + fn + "(");
+    const size_t read = body.find("wx_fav_read_in_ms(");
+    SCHECK(read != std::string::npos, "the source scan found no favorite's read in %s; update test_api.cpp", fn);
+    SCHECK(std::regex_search(body.substr(0, read), skip), "%s: %s waits for a button-only team's read, which never comes",
+           kSource, fn);
+  }
+}
+
 int main() {
   fx_stub::install();
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
+  test_button_team_leaves_gaps();
   test_wifi_route();
   test_set_params();
   test_actions();
