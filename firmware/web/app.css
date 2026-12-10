@@ -634,7 +634,8 @@ button { font: inherit; color: inherit; }
 .tabbar button[aria-selected=true] svg { fill: var(--accent-soft); }
 .tabbar svg .dots { fill: currentColor; stroke: none; }
 body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-.toast { bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 6; }
+/* Over every sheet: setup, the team chooser and the add sheet (12) */
+.toast { bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 13; }
 .pane > :first-child { margin-top: 6px; }
 @media (max-width: 560px) {
   .wrap { padding: 0 12px; }

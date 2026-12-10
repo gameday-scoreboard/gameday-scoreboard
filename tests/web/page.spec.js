@@ -5230,6 +5230,37 @@ const slide = (locator, v) => locator.evaluate((r, v) => {
 }, String(v));
 const lightPosts = async (request) => (await entityPosts(request)).filter((p) => p.path.startsWith("/light/"));
 
+// Whether #toast, while it shows, is what's in front at its middle. It takes no
+// taps, so it is made to for the look.
+const toastInFront = (page) => page.evaluate(() => {
+  const t = document.querySelector("#toast");
+  if (!t.classList.contains("on")) return "not showing";
+  t.style.pointerEvents = "auto";
+  const b = t.getBoundingClientRect();
+  const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+  t.style.pointerEvents = "";
+  return top === t ? "in front" : "behind " + (top && (top.id || top.className));
+});
+
+test("on a phone a failure shows over setup and over the team chooser", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reset(request, NEW_PANEL, ["set"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await page.getByRole("radio", { name: /^Every game/ }).click();
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
+  expect(await toastInFront(page)).toBe("in front");
+
+  await page.locator("#wizBack").click();
+  await page.locator("#wizSearch").click();
+  await expect(page.locator("#modal")).toBeVisible();
+  await expect(page.locator("#toast")).not.toHaveClass("toast on");
+  await page.locator("#modal .tile").first().click();
+  await expect(page.locator("#toast")).toHaveClass("toast on");
+  expect(await toastInFront(page)).toBe("in front");
+});
+
 test("setup opens by itself on a panel not set up yet, and from Run setup after that", async ({ page, request }) => {
   await reset(request, NEW_PANEL);
   await page.goto("/");
