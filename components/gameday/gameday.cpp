@@ -8184,14 +8184,20 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
-  if (pick < 0 || j.ufc_info_hold)
+  if (pick < 0)
     return;
+  if (j.ufc_info_hold) {
+    j.ufc_info_missed = true;  // asked for once the wait is over (ufc_read_every)
+    return;
+  }
   // These share the core API and one wait after a refusal: the last of them
   // asked for decides it, and a refusal ends the round
   auto detail = [&j, &one](const char *u, auto parse) -> bool {
     j.ufc_info_tried = true;
     j.ufc_info_http = 0;
     j.ufc_info_read = one(u, &j.ufc_info_http, parse);
+    if (!j.ufc_info_read)
+      j.ufc_info_missed = true;
     return j.ufc_info_read;
   };
   const ::espn::UfcBout &b = j.ufc_card.bout[pick];

@@ -2034,11 +2034,64 @@ static void test_info_wait() {
   CHECK(zero.waiting(100));
 }
 
+// How soon the next scoreboard read comes after a bout's or fighter's
+// document missed (ufc_read_every). Before the fix a fight day card more than
+// an hour out read again only on its half-hour read (kUfcIdleMs), so one
+// missed fighter's document kept the tale of the tape off that long.
+static void test_read_every() {
+  UfcCard pre = card("card_pre.json");
+  const int main_ev = ufc_pick(pre, 0, kWhole);
+  CHECK_EQ(main_ev, 12);
+  // 5 hours before the first bout: fight day, so the tape is read, and the
+  // card still reads every half hour
+  const int64_t out5 = kPrelims335 - 5 * 3600;
+  CHECK(ufc_before(pre, main_ev, out5));
+  CHECK(ufc_fight_day(pre.bout[main_ev].start, out5));
+  CHECK_EQ(ufc_every(pre, out5), kUfcIdleMs);
+  CHECK_EQ(ufc_read_every(pre, out5, false, false, false), kUfcIdleMs);
+  // A fighter's document missed: in 3 minutes, never under a minute
+  CHECK_EQ(ufc_read_every(pre, out5, false, true, false), kUfcMissMs);
+  CHECK_EQ(kUfcMissMs, 180000u);
+  CHECK(kUfcMissMs > 60000u);
+  // ESPN refused it (429): the card reads go on as before while the wait
+  // runs, then the next read comes once the wait is over
+  const uint32_t t = 5000000;
+  UfcInfoWait w;
+  CHECK(w.result(t, false, 429, 0, 58000));  // 150 s + 58 s, the 208 s logged on 12/9
+  CHECK_EQ(w.backoff_ms, 208000u);
+  CHECK_EQ(ufc_read_every(pre, out5, false, true, w.waiting(t + 60000)), kUfcIdleMs);
+  CHECK(!w.waiting(t + 208000));
+  const uint32_t every = ufc_read_every(pre, out5, false, true, w.waiting(t + 208000));
+  CHECK_EQ(every, kUfcMissMs);
+  CHECK(208000u >= every);  // due as the wait ends, 208 s after the refused read
+  // Read again and the documents came: back to every half hour
+  CHECK(!w.result(t + 208000, true, 0, 0, 0));
+  CHECK_EQ(ufc_read_every(pre, out5, false, false, w.waiting(t + 208001)), kUfcIdleMs);
+  // In the hour before, a missed read is already asked for again each minute
+  CHECK_EQ(ufc_read_every(pre, kPrelims335 - 30 * 60, false, true, false), kUfcNearMs);
+  // While a bout is on, every 20 s whatever missed
+  UfcCard c = card("card_main_r3.json");
+  CHECK_EQ(ufc_read_every(c, 1796520480, false, true, false), kUfcLiveMs);
+  CHECK_EQ(ufc_read_every(c, 1796520480, true, true, true), kUfcLiveMs);
+  // A finished card reads every 10 minutes; a held bout's result every 30 s,
+  // and a missed result in 3 minutes
+  UfcCard d = card("card_done.json");
+  CHECK_EQ(ufc_read_every(d, kFightNight + 86400, false, false, false), kUfcDoneMs);
+  CHECK_EQ(ufc_read_every(d, kFightNight + 86400, true, false, false), kUfcCardMs);
+  CHECK_EQ(ufc_read_every(d, kFightNight + 86400, false, true, false), kUfcMissMs);
+  CHECK_EQ(ufc_read_every(d, kFightNight + 86400, true, true, false), kUfcCardMs);
+  // No card yet: every half hour, or in 3 minutes after a miss
+  UfcCard none;
+  CHECK_EQ(ufc_read_every(none, out5, false, false, false), kUfcIdleMs);
+  CHECK_EQ(ufc_read_every(none, out5, false, true, false), kUfcMissMs);
+}
+
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
   test_messages();
   test_info_wait();
+  test_read_every();
   test_words();
   test_cards();
   test_follow();

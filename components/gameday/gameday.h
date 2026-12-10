@@ -1644,6 +1644,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t look_bout{0};
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
     ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
+    bool info_missed{false};  // the last read missed one of those or held them back (ufc_read_every)
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };
   UfcData &ufc_{psram_object<UfcData>()};
@@ -2192,6 +2193,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool ufc_info_tried{false};  // the details or a fighter's document were asked for
     bool ufc_info_read{false};   // the last of those asked for was read
     int ufc_info_http{0};        // its HTTP status when it failed, 0 for no answer
+    bool ufc_info_missed{false};  // one of those failed, or the hold kept the bout's from being asked for
   };
   void start_job_();
   void start_worker_();

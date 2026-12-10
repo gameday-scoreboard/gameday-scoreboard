@@ -623,6 +623,26 @@ inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
   return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
 }
 
+// After a bout's document, its result or a fighter's document missed (no
+// answer, an error, or held back by UfcInfoWait), the next scoreboard read
+// comes this soon instead of half an hour on, so a missed tale of the tape
+// comes back in minutes. Above a minute, so a document that always answers
+// 404 isn't asked for constantly.
+constexpr uint32_t kUfcMissMs = 3 * 60 * 1000;
+
+// The wait before the next scoreboard read: ufc_every, shorter while a bout
+// that just ended is held (`held`: its winner and how are still coming in),
+// and after a detail read missed (`missed`) once ESPN's refusal wait, if one
+// runs (`info_waiting`), is over.
+inline uint32_t ufc_read_every(const UfcCard &c, int64_t now, bool held, bool missed, bool info_waiting) {
+  uint32_t every = ufc_every(c, now);
+  if (held && every > kUfcCardMs)
+    every = kUfcCardMs;
+  if (missed && !info_waiting && every > kUfcMissMs)
+    every = kUfcMissMs;
+  return every;
+}
+
 // How long `held`, a bout that just ended, is held on the board. The night's
 // last one has nothing waiting behind it, so it is held, and read every
 // kUfcCardMs, until ESPN has settled its result. An earlier bout keeps its
@@ -664,7 +684,8 @@ inline bool ufc_take_info(uint32_t read_for, uint32_t have, uint32_t on_board) {
 // keeps its bout, round and clock; only the details wait out the refusal
 // backoff (poll_timing.h: 2.5 to 5 minutes for the first, doubling up to an
 // hour, longer when ESPN says Retry-After). A details read that got no
-// answer or didn't parse tries again on the next scoreboard read, as before.
+// answer or didn't parse tries again on the next scoreboard read, which
+// comes within kUfcMissMs (ufc_read_every), as does the first after a wait.
 // The fighters' documents (ufc_week.h) are read with them and share the wait.
 struct UfcInfoWait {
   uint32_t ms{0};          // millis() of the last refusal, 0 = none since a details read worked
