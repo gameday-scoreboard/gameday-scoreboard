@@ -1,0 +1,94 @@
+// Host stand-in for ESPHome 2026.11's WiFiComponent, for
+// test_saved_networks.cpp. It keeps the live list and the one saved slot the
+// way the real one does: set_sta() replaces the list with one network and
+// selects it, and save_wifi_sta() writes the slot and then does the same. The
+// radio is the test's: on_air is the network it is on, and
+// esp_wifi_disconnect() takes it off and counts.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace esphome::wifi {
+
+static constexpr size_t SSID_BUFFER_SIZE = 33;
+using bssid_t = std::array<uint8_t, 6>;
+template<typename T> using wifi_scan_vector_t = std::vector<T>;
+
+// ESPHome's CompactString, as far as saved_networks uses it.
+class CompactString {
+ public:
+  CompactString() = default;
+  CompactString(std::string s) : s_(std::move(s)) {}
+  const char *c_str() const { return this->s_.c_str(); }
+  size_t size() const { return this->s_.size(); }
+  bool empty() const { return this->s_.empty(); }
+  std::string str() const { return this->s_; }
+
+ protected:
+  std::string s_;
+};
+
+class WiFiAP {
+ public:
+  void set_ssid(const std::string &ssid) { this->ssid_ = ssid; }
+  void set_password(const std::string &password) { this->password_ = password; }
+  void set_bssid(const bssid_t &bssid) { this->bssid_ = bssid; }
+  void set_priority(int8_t) {}
+  CompactString get_ssid() const { return this->ssid_; }
+  CompactString get_password() const { return this->password_; }
+
+ protected:
+  std::string ssid_;
+  std::string password_;
+  bssid_t bssid_{};
+};
+
+class WiFiScanResult {
+ public:
+  CompactString get_ssid() const { return {}; }
+  bool get_is_hidden() const { return false; }
+  bool get_with_auth() const { return true; }
+  int8_t get_rssi() const { return 0; }
+};
+
+class WiFiScanResultsListener {
+ public:
+  virtual ~WiFiScanResultsListener() = default;
+  virtual void on_wifi_scan_results(const wifi_scan_vector_t<WiFiScanResult> &results) = 0;
+};
+
+class WiFiComponent {
+ public:
+  std::vector<WiFiAP> live;  // the networks ESPHome tries
+  WiFiAP slot;               // the one it saves
+  std::string on_air;        // the network the radio is on, blank for none
+  int disconnects{0};
+
+  bool has_sta() const { return !this->live.empty(); }
+  WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
+  void set_sta(const WiFiAP &ap) { this->live = {ap}; }
+  void init_sta(size_t) { this->live.clear(); }
+  void add_sta(const WiFiAP &ap) { this->live.push_back(ap); }
+  void save_wifi_sta(const char *ssid, const char *password) {
+    this->slot.set_ssid(ssid);
+    this->slot.set_password(password);
+    this->set_sta(this->slot);
+  }
+  bool is_connected() const { return !this->on_air.empty(); }
+  const char *wifi_ssid_to(std::span<char, SSID_BUFFER_SIZE> buffer) {
+    strncpy(buffer.data(), this->on_air.c_str(), buffer.size() - 1);
+    buffer[buffer.size() - 1] = '\0';
+    return buffer.data();
+  }
+  void add_scan_results_listener(WiFiScanResultsListener *) {}
+  void set_keep_scan_results(bool) {}
+};
+
+inline WiFiComponent *global_wifi_component = nullptr;
+
+}  // namespace esphome::wifi

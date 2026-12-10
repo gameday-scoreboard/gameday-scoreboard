@@ -15,13 +15,14 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_flights_radar build/test_weather_page build/test_weather_sky build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_score_strip
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_flights_radar build/test_weather_page build/test_weather_sky build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_score_strip
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
 all: $(TEST_PROGRAMS)
 	./build/test_parse
 	./build/test_networks
+	./build/test_saved_networks
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -279,6 +280,13 @@ build/test_clock: test_clock.cpp $(PARSER_OBJS) $(wildcard ../components/gameday
 build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_networks.cpp -o $@ $(LDFLAGS)
+
+# saved_networks.cpp itself, with ESPHome's Wi-Fi component, timers and
+# preferences and the ESP-IDF Wi-Fi calls replaced by the stand-ins in
+# wifi_stubs/. C++20 for std::span, which ESPHome builds with too.
+build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it

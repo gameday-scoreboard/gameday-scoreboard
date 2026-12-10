@@ -212,6 +212,10 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   const std::string ssid = ap.get_ssid().str();
   if (ssid.empty())
     return;
+  // Joining a network finishes setup after "Reset Wi-Fi". This must be
+  // cleared here because nothing restarts the panel afterward, and Switch,
+  // Forget and Add network are held off while it is set.
+  this->in_setup_ = false;
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
