@@ -575,6 +575,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The weather's degrees: ::espn::kWxUnitAuto (the town's country, else the
   // time zone), kWxUnitF or kWxUnitC. The card and the kickoff forecast.
   void set_wx_unit(uint8_t unit);
+  // The Weather page's bottom line: the facts take turns, or it stays on one.
+  void set_wx_line(::espn::WxHold hold);
   // What the panel has downloaded from Open-Meteo since boot, and the reads.
   uint64_t wx_bytes() const { return this->wx_bytes_.load(); }
   uint32_t wx_requests() const { return this->wx_requests_.load(); }
@@ -1360,6 +1362,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "PrefsWx is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject wx_pref_;
   PrefsWx wx_{};
+  // The Weather page's own settings. PrefsWx has no spare byte left, so they
+  // have their own blob; a panel without one has zeros, the line in turns.
+  struct PrefsWxPage {
+    uint8_t line;  // ::espn::WxHold
+    uint8_t spare[3];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsWxPage) == 4,
+                "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject wx_page_pref_;
+  PrefsWxPage wx_page_{};
   void load_wx_();
   void save_wx_();
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }

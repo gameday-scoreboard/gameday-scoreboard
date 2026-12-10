@@ -332,6 +332,17 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
       WxPageView v;
       wx_page_compose(in, f, v);
       n += wx_view_sum(v, in.w);
+      // Held on each fact: it fits, and is never empty over the sky
+      for (uint8_t hold = 1; hold < kWxHolds; hold++) {
+        in.hold = (WxHold) hold;
+        wx_page_compose(in, f, v);
+        n += wx_view_sum(v, in.w);
+        if (v.screen == WxPageScreen::SKY && v.line[0] == '\0') {
+          fprintf(stderr, "weather line held on %d is empty\n", hold);
+          abort();
+        }
+      }
+      in.hold = WxHold::TURNS;
       // Every fact the line takes turns on, not only the one up now
       const WxLine l = wx_line_facts(in, f);
       for (uint8_t i = 0; i < l.n; i++) {
