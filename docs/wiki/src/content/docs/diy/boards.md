@@ -9,7 +9,7 @@ The prebuilt firmware targets two boards: the Waveshare ESP32-S3-RGB-Matrix, the
 
 ## Waveshare ESP32-S3-RGB-Matrix
 
-The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Panel size** on the device page's **Device** tab once it's on Wi-Fi and pick **64x64**.
+The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel, and once it's on Wi-Fi, setup on the device page asks which panels it drives. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
 
 It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build, `firmware/gameday-waveshare.yaml`. The board has a HUB75 connector for the panel, so there are no pins to wire by hand. These are the GPIO numbers under the names ESPHome uses:
 
@@ -17,7 +17,7 @@ It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 4 | 5 | 6 | 7 | 15 | 16 | 18 | 8 | 3 | 42 | 9 | 40 | 2 | 41 |
 
-The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, and holding it shows the panel's address and resets Wi-Fi, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
+The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, a short hold shows a QR code for the device page with the panel's address, and a longer hold resets Wi-Fi or does a factory reset, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
 
 To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
 
@@ -36,7 +36,7 @@ Its pin map in the firmware also sets up an I2S microphone on GPIO10, GPIO11 and
 The same prebuilt firmware runs on a bare ESP32-S3 board if you wire it to the same pins. It needs:
 
 - An ESP32-S3 with 16 MB of flash and 8 MB of octal PSRAM, like a dev board with an N16R8 module.
-- A button from GPIO0 to ground. The BOOT button on most dev boards is already wired that way. A click turns the panel on or off, and holding it shows the panel's address and resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
+- A button from GPIO0 to ground. The BOOT button on most dev boards is already wired that way. A click turns the panel on or off, a short hold shows a QR code for the device page with the panel's address, and a longer hold resets Wi-Fi or does a factory reset. See [Buttons and resets](/using/buttons-and-resets/).
 - The panel wired to the pins below.
 
 These are the GPIO numbers under the names ESPHome uses. The MoonHub75 README calls the upper half R0, G0 and B0, so its R0, G0 and B0 are R1, G1 and B1 here.

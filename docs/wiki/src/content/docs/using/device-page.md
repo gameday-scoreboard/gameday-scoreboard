@@ -7,13 +7,13 @@ sidebar:
 
 Every panel serves its own web page. The quickest way in is the QR code: hold the button on the controller for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
 
-The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for two things your browser reads from ESPN itself: the team logos and the **On now** list. The Game Day app shows the same settings, so a change in one shows up in the other.
+The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
-If a change doesn't get through, the page says **Device did not respond**. A message, list address or webhook address you typed stays in its box, so press **Save** again.
+If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number or slider goes back to what the panel has. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
-The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page also fits a phone's screen now, where iPhone Safari used to draw it as a zoomed-out desktop page.
+The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
@@ -29,7 +29,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf** or **Showing UFC**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf**, **Showing UFC** or **Showing the score ticker**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -46,13 +46,11 @@ A strip along the bottom edge of the board has:
 - **Brightness**, shown as a percent
 - **Refresh scores**, which reads your teams from ESPN again right away. Use it when the board looks wrong, for example after a game moved.
 
-Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf** or **UFC**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
+Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
-**Effects** is new: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
+**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
-A line under the board says when the panel is holding its brightness down: **Too warm, dimming**, or **Check the power supply** with a **Clear** button after two restarts in a row from a power dip. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
-
-That line reads **Running warm** or **Power dipped**, the same words as the panel's corner, with one sentence on what to do and no button. The panel no longer dims itself for either, so there is nothing to clear.
+A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game.
 
@@ -72,7 +70,7 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 ### Favorites
 
-Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WiZmote is paired, the first four teams say **remote button 1** to **remote button 4**. See [Favorite teams](/using/favorites/).
+Your favorites, up to 16 teams in priority order. Move a team up or down, or remove it. Tap **Add a favorite** to open the team chooser (see [Choosing teams](#choosing-teams)). While a WiZmote is paired, a team that a remote button shows says so, like **remote button 1**: the first four favorites are buttons 1 to 4 unless you set a button to something else under **Remote**. See [Favorite teams](/using/favorites/).
 
 Three switches sit above the list:
 
@@ -84,7 +82,7 @@ Three switches sit above the list:
 
 Groups your favorites into named playlists you can switch between. **New playlist** makes one, and **Playing** on Home picks the one the panel plays. See [Playlists](/using/favorites/#playlists).
 
-**Playing** also has a row for each sport in your favorites, and the **One per sport** button is gone.
+**Playing** also has a row for each sport in your favorites. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
 ### When favorites play
 
@@ -92,14 +90,14 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | --- | --- |
 | **Take over** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. |
 | **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. |
-| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every set number of minutes. |
+| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every **Switch every**, from 5 seconds to 30 minutes. |
 
 ### Live games
 
 | Setting | What it does |
 | --- | --- |
-| **Switch every** | Moves to another game in progress after this many minutes, 1 to 30. A new panel starts at 1. |
-| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every** minutes; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
+| **Switch every** | Moves to another game in progress after this long: 5, 10, 15, 30 or 45 seconds, or 1 to 30 minutes. A new panel starts at 1 minute. |
+| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
 ### Choosing teams
@@ -165,7 +163,7 @@ Football's timeout pips and soccer's red card marks stay under the logos either 
 
 ### Celebrations
 
-The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball only celebrates the win, so the switch makes no difference there.
+The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball celebrates the win and, on **Full**, your team's threes, dunks and alley-oops. The other side's show only in Live games, with the switch on.
 
 A **Celebrations** choice sets how big the show is:
 
@@ -185,28 +183,32 @@ Each score and each win celebrates once. When ESPN drops a score for a moment an
 
 What the panel shows when no game is on. **Countdown to the next game**, on unless you turn it off, counts down to your next game, like 2d 14h. See [Countdowns](/using/countdowns/).
 
-**Between games** lists the cards that are showing, in the order they take turns, and **Add a card** lists the rest. Tap a card to turn it on or off, or to open its settings. The cards, in this order:
+**Showing now, in this order** lists the cards that are on, in the order they take turns. Tap a card to see what it does, and for **Weather** and **Golf leaderboard** its settings; the **✕** beside it turns it off. **Add a card** lists the cards that are off, under **Game info**, **Sports news** and **More**, each with an **Add** button.
+
+The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards on the Customize tab. While they're on, the list names them under **Also taking turns**, with a link to the Customize tab.
+
+The cards, in the order they take turns:
 
 | Card | What it is |
 | --- | --- |
 | **Next game** | The next game's board. Off, the panel shows the [clock](/using/brightness-and-clock/#the-off-season-clock) between games instead, with the next game under the time. |
 | **Clock** | The clock between seasons, when no game is coming up for weeks. Off, the next game's board stays up instead; in Live games with nothing in the last week and no favorite to show, the board says there are no live games. |
 | **Countdown to the next game** | The countdown to your next game. |
-| **Date countdown** | Your own countdown's turn at the end of every minute. Set it on the Customize tab. |
-| **Message card** | The [message card](/using/messages/)'s turns. Its text or list, and **Show it**, are on the Customize tab. |
-| **Pictures** | Your [pictures](/using/pictures/)' turns. They stay saved while it's off. |
-| **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. |
-| **College Top 25** | The AP poll between games while you follow a college football or basketball team. See [College Top 25](/using/top-25/). |
-| **News headlines** | ESPN headlines for your teams or leagues. See [News headlines](/using/news/). |
+| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Customize tab. |
+| Message card | The [message card](/using/messages/)'s turns. Set and switched on the Customize tab. |
+| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab; they stay saved while it's off. |
+| **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. In [Live games](/using/modes/#live-games) with **Switch every** at 15 seconds or less, the card doesn't show while another game is on: there's no time for the read and its turn before the panel moves to it. |
+| **College Top 25** | The AP poll between games while you follow a college football or men's college basketball team. See [College Top 25](/using/top-25/). |
 | **Schedule** | A favorite's next three games, for teams in every league but MLB. See [Schedule and season recap](/using/schedule/). |
 | **Season recap** | A favorite's record and playoff result between seasons, for teams in every league but MLB. |
+| **News headlines** | ESPN headlines for your teams or leagues. See [News headlines](/using/news/). |
 | **Weather** | The forecast for your town. See [Weather](/using/weather/). |
 | **Game Day card** | A QR code for gameday-scoreboard.com every 20 minutes, for a panel other people see. See [Game Day card](/using/gameday-card/). |
 | **Golf leaderboard** | PGA Tour, LPGA and DP World Tour leaderboards, for the tours you tap inside the card and the tours of golfers you follow. The panel lists the tours it has, so the chips match its firmware. See [Golf](/using/golf/). |
 
-Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town), so a panel does what it did before the update. A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).
+Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town). A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or men's college basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).
 
-The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast.
+The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast. **Bottom line** picks whether the [Weather page](/using/weather/#the-line-along-the-bottom)'s bottom line takes turns or stays on one thing. **Weather look** picks the page's [look](/using/weather/#pick-a-look): **Sky**, **Big picture**, **Day ahead**, or **Take turns**.
 
 ## Customize
 
@@ -220,8 +222,9 @@ Your own words, pictures and dates on the panel.
 - **Flights**: **Within**, **Facing**, an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. See [F1](/using/f1/).
 - **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
+- **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name. See [UFC](/using/ufc/#what-you-follow).
 
-The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, the same switch as that card's row in [Between games](#between-games).
+The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
 
 ## Device
 
@@ -249,7 +252,7 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).
 - **Wi-Fi networks**: the networks the panel remembers, in the order it tries them, with **Forget** for each. Forgetting the network the panel is on moves it to the next saved one right away. **Add network** lists the networks the panel can see, and saves the one you tap or type, with its password, without taking the panel off its Wi-Fi, and offers to switch to it when it's in range. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 - **Remote**: with no remote paired, one row, **Add a remote**, and a **Get one** link to the [WiZmote remote](/using/remote/) page. Tap **Add a remote** and press any button on the remote within 30 seconds to pair it. Once a remote is paired, **Remote** shows its status, **Pair a different remote**, **Unpair remote** and what buttons 1 to 4 show.
-- **Panel size**: one row showing **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel: open it and click the picture that matches your panel, **128x64** or **64x64**. Two 64x64 side by side count as 128x64. The panel restarts with the new layout. See [Panel sizes and layouts](/using/panel-sizes/).
+- **Panel size**: one row showing **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel: open it and click the picture that matches your panel, **128x64** or **64x64**. Go by the total size: it doesn't matter how many panels make it. The panel restarts with the new layout. If the page says **Device did not respond** instead, pick the size again. See [Panel sizes and layouts](/using/panel-sizes/).
 - **Diagnostics**: see [below](#diagnostics).
 
 Under them, **Help** has **Report a problem**: see [Help](#help).
@@ -258,7 +261,7 @@ Under them, **Help** has **Report a problem**: see [Help](#help).
 
 **Diagnostics** says why the panel last restarted and when (power on, restart, update, crash, froze or a power dip), any crash, freeze or power dip since it was plugged in, free memory, the chip temperature, power dips, the last read from ESPN and the firmware version and build. Under **Signal**, the panel's Wi-Fi signal, it draws the last day of signal, says when the signal is weak, and counts **Wi-Fi drops** with the cause of the last one. **ESPN data** is how much the panel has downloaded from ESPN since it started, for anyone on a capped internet plan.
 
-**Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**.
+**Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. **WARN**, **ERROR** and **NONE** keep less. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**. A [problem report](#help) says which level the log was kept at, so a report with no warnings shows whether the panel was quiet or set to keep errors only.
 
 While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
 
@@ -269,7 +272,7 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 - **Email** is where we reply.
 - **What happened** is what the panel did or showed, and when.
 - **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
-- **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash and the log lines. **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
+- **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash, the log lines and the level the log is kept at (the **Log detail** setting under [Diagnostics](#diagnostics)). **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
 
 After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way: open it again to see how the send ended. Until support answers, it says **Your earlier report is still sending...**. Once a report is in, the words you sent are cleared, so pressing **Send** again can't send the same report twice.
 
@@ -280,7 +283,7 @@ Your browser reads the report from the panel and sends it to support.gameday-sco
 A red box near the bottom of the Device tab has the three buttons that restart the panel:
 
 - **Reboot** restarts the panel and keeps everything. The page says it's restarting and reconnects when the panel is back.
-- **Reset Wi-Fi** forgets the network and **Factory reset** erases every setting. Both restart the panel into setup, so the page can't follow it. See [The boot button and resets](/using/buttons-and-resets/).
+- **Reset Wi-Fi** starts setup for 15 minutes and keeps the saved networks. **Factory reset** erases every setting and the saved networks. Both restart the panel into setup, so the page can't follow it. See [The boot button and resets](/using/buttons-and-resets/).
 
 ### FCC information
 
@@ -304,4 +307,4 @@ Under the box, **Or try what's coming next in the Beta Lab** opens the Beta Lab,
 
 ## Under every tab
 
-The bottom of the page shows the firmware version, a link to the source code, where the scores come from, and the author and license: "© 2026 Brandon Harvey · GPLv3". GPLv3 links to the license notice.
+The bottom of the page shows the firmware version, a link to the source code, where the scores come from, and the copyright line and license. **GPLv3** links to the license notice.

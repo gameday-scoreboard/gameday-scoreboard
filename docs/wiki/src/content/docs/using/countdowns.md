@@ -9,7 +9,7 @@ Between games the panel counts down to the next one in big digits, and it can co
 
 ## The countdown to the next game
 
-While your team's next game is still to come, the board takes turns: the next game's board with both logos for 10 seconds, then the countdown for 10 seconds. The countdown is in your team's colors, with the matchup under it, like "DAL vs PHI" at home or "DAL at PHI" away, and the ticker keeps running along the bottom.
+While your team's next game is still to come, the board takes turns: the next game's board with both logos for 10 seconds, then the countdown for 10 seconds. The countdown is in your team's colors, with the matchup under it, like "DAL vs PHI" at home or "DAL at PHI" away. A game at a neutral site, like a bowl game or a tournament game, says "vs" too, even when your team is listed as the visitor. The ticker keeps running along the bottom.
 
 - A day or more out it reads days and hours, like **2d 14h**.
 - Under a day it reads hours and minutes, like **14h 05m**, then minutes alone in the last hour, like **45m**.
@@ -24,7 +24,7 @@ Between seasons, when the board shows the [off-season clock](/using/brightness-a
 
 A game with no start time yet, shown as TBD, gets no countdown.
 
-The countdown is on for every panel. Turn it off with **Countdown to the next game** under **Between games** on the [device page](/using/device-page/)'s Display tab.
+The countdown is on for every panel. Turn it off with the **✕** beside **Countdown to the next game** under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, and back on from **Add a card**.
 
 ## Your own countdown
 
@@ -32,7 +32,7 @@ Under **Date countdown** on the device page's Customize tab, give a countdown a 
 
 It takes the last 10 seconds of every minute, whenever no game is on, in every mode: over the next game's board, the off-season clock, the Favorite teams playlist, and the Later today and final scores in Live games. A game in progress, or a favorite's game that has taken the panel, is never covered.
 
-The date countdown gets a switch in the **Between games** list on the [device page](/using/device-page/#between-games), on to start. Off, the countdown keeps its name and day but stops taking turns.
+**Show between games** at the top of the **Date countdown** card turns its turns on or off, on to start. Off, the countdown keeps its name and day but stops taking turns. While it's on, the **Between games** list on the [device page](/using/device-page/#between-games) names it under **Also taking turns**.
 
 The name can be up to 20 characters long, fewer with accented letters. Emoji are left out, since the panel can't draw them. Without a name, the panel shows the day, like "Dec 25". It's in your team's colors, or your favorite's in Favorite teams. When Live games is showing other teams' games, or no team is picked, it's gray.
 

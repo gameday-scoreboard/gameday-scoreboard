@@ -112,7 +112,9 @@
 # also draws the setup or lost lines when it starts advertising, so they are
 # up before the next poll, and Joining / <network> once the app hands over
 # credentials, which both off-Wi-Fi states keep up until the panel connects.
-# See the improv_ble block below.
+# See the improv_ble block below. A network typed on the hotspot page or sent
+# over USB gets the same Joining, for up to 30 s, and the same Can't join
+# (components/gameday/typed_join.h).
 
 globals:
   - id: boot_ip_shown_ms
@@ -127,6 +129,11 @@ globals:
   - id: boot_hold_stage
     type: int
     initial_value: '0'
+  # A held button has lit a screen the night schedule has dark. It goes dark
+  # again with the address screen (boot_show_address).
+  - id: boot_night_lit
+    type: bool
+    initial_value: 'false'
   # millis() at the last moment the panel was seen on its saved network this
   # boot, 0 if it has never been on it. Read by boot_refresh and boot_hide to
   # work out whether Wi-Fi is lost; nothing latches that as a flag, because a
@@ -446,8 +453,29 @@ script:
           // handover from the app, which clears the one in memory. A network
           // the app is still trying doesn't count: a panel in setup that is
           // sent a wrong password is still in setup, not lost.
-          const bool have_creds = w->has_sta() && !w->get_sta().get_ssid().empty();
-          if (have_creds && !provisioning) id(boot_had_creds) = true;
+          //
+          // Nor does one typed on the hotspot page or sent over USB, until the
+          // panel has joined it: any network that turns up in memory during
+          // setup, and in an outage one that isn't saved and that the panel
+          // wasn't on this boot. typed_join.h says what to show for it.
+          static ::espn::TypedJoin typed_join;
+          auto typed_show = ::espn::TypedJoin::Show::NONE;
+          const wifi::WiFiAP sta = w->get_sta();
+          const bool have_creds = w->has_sta() && !sta.get_ssid().empty();
+          bool typed = false;
+          if (provisioning) {
+            typed_join.clear();
+          } else if (!w->is_connected()) {
+            typed = have_creds && id(boot_was_setup);
+            if (have_creds && !typed && id(gd_networks).count() > 0 && sta.get_ssid() != id(boot_joined_ssid)) {
+              typed = true;
+              id(gd_networks).each_saved([&](const char *ssid) {
+                if (sta.get_ssid() == ssid) typed = false;
+              });
+            }
+            typed_show = typed_join.update(millis(), w->has_sta(), sta.get_ssid().c_str(), sta.get_password().c_str(), typed);
+          }
+          if (have_creds && !provisioning && !typed) id(boot_had_creds) = true;
           static const uint32_t GRACE_MS = 30000, ROUTER_MS = 3 * 60 * 1000;
           const bool never = id(boot_last_connected_ms) == 0;
           const bool waiting = id(boot_had_creds) && never && id(boot_power_cut_grace) &&
@@ -496,12 +524,15 @@ script:
               // on its own, such as a fallback to another saved network
               // mid-game, is not one.
               const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
-              moment = !same && (app || id(boot_was_setup));
-              // Set up on the hotspot page: in setup this boot, and not the
-              // app's network. Saved, so an invitation put off by a drop, a
+              // In an outage the hotspot page is open too, with no setup
+              // screen before it.
+              const bool given = id(boot_was_setup) || (!ssid.empty() && ssid == typed_join.ssid());
+              moment = !same && (app || given);
+              // Set up on the hotspot page: given a network this boot, and
+              // not the app's. Saved, so an invitation put off by a drop, a
               // sign-in page or a restart still gets the QR, and nothing else
               // does. The app's handover clears it.
-              const bool hotspot = id(boot_was_setup) && !app;
+              const bool hotspot = given && !app;
               if (hotspot != id(boot_hotspot_setup) && (hotspot || app)) {
                 id(boot_hotspot_setup) = hotspot;
                 id(boot_invited_save).execute();
@@ -530,6 +561,7 @@ script:
                 id(boot_joined_show).execute(ssid);
             }
             id(boot_last_connected_ms) = millis() == 0 ? 1 : millis();
+            typed_join.clear();
             // boot_show_address keeps the button's address up for 20 s, and
             // boot_check's twice a second polls must not swap it back.
             if (id(boot_joined_on) && !via_button && !id(boot_show_address).is_running()) {
@@ -639,14 +671,20 @@ script:
             if (id(boot_hold_since_ms) != 0 && !via_button && !id(boot_show_address).is_running() &&
                 !id(gameday_ctl).boot_hold(id(boot_hold_since_ms)))
               id(boot_hide).execute();
+          } else if (typed_show == ::espn::TypedJoin::Show::JOINING) {
+            id(boot_qr_cycle).execute(0, false);
+            id(boot_view).execute(false, false);
+            id(boot_set_lines).execute("Joining", typed_join.ssid(), "", "", true);
           } else if (!provisioning &&
-                     ((improv_ble::global_improv_component != nullptr &&
+                     (typed_show == ::espn::TypedJoin::Show::FAILED ||
+                      (improv_ble::global_improv_component != nullptr &&
                        improv_ble::global_improv_component->failed_ms() != 0 &&
                        millis() - improv_ble::global_improv_component->failed_ms() < 30000) ||
                       (id(gd_networks).switch_failed_ms() != 0 &&
                        millis() - id(gd_networks).switch_failed_ms() < 30000))) {
-            // The network the app just handed over, or the one a switch
-            // went to, didn't work. Say so for 30 s, ahead of setup and
+            // The network the app just handed over, the one typed on the
+            // hotspot page or sent over USB, or the one a switch went to,
+            // didn't work. Say so for 30 s, ahead of setup and
             // Wi-Fi lost, so someone watching the panel rather than the
             // phone knows why it is back where it was. The app asks for the
             // name and password again; a switch rejoins the old network.
@@ -654,11 +692,13 @@ script:
             id(boot_view).execute(false, false);
             const bool by_switch = id(gd_networks).switch_failed_ms() != 0 &&
                                    millis() - id(gd_networks).switch_failed_ms() < 30000;
+            const bool by_hand = !by_switch && typed_show == ::espn::TypedJoin::Show::FAILED;
             const std::string tried = by_switch ? id(gd_networks).switch_failed()
+                                      : by_hand ? std::string(typed_join.ssid())
                                                 : improv_ble::global_improv_component->failed_ssid();
             id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried,
                                        wide ? "Check the name and" : "Check name",
-                                       wide ? "password in the app" : "and password", false);
+                                       !wide ? "and password" : by_hand ? "password" : "password in the app", false);
           } else if (waiting) {
             // Maybe a power cut, router still starting. Ahead of the setup
             // branch for the same reason as lost below: the hotspot comes up
@@ -820,6 +860,9 @@ script:
                         - if:
                             condition:
                               lambda: |-
+                                // Effects picked before a restart comes back here
+                                // (pages/effects.yaml) and has no scoreboard to wait for.
+                                id(gd_fx_restore).execute();
                                 // On Wi-Fi, but the first scoreboard is not ready: hold
                                 // until it is, or until the cap runs out, rather than
                                 // uncover an empty board.
@@ -865,6 +908,14 @@ script:
       # panel already showing the board; boot_hide stops it.
       - delay: 20s
       - script.execute: boot_hide
+      # The countdown has the screen from stage 2, and letting go starts this
+      # script again.
+      - if:
+          condition:
+            lambda: 'return id(boot_night_lit) && id(boot_hold_stage) < 2;'
+          then:
+            - lambda: 'id(boot_night_lit) = false;'
+            - script.execute: gd_guard
 
   # Boot button held down, timed from the press. Nothing is erased while the
   # button is down: the hold picks what happens and letting go does it
@@ -885,8 +936,12 @@ script:
           if (held < 5000) {
             if (held >= 1500 && id(boot_hold_stage) < 1) {
               id(boot_hold_stage) = 1;
-              // A panel switched off with a click would show none of this.
+              // A panel dark for the night or switched off with a click would
+              // show none of this.
+              const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
+              if (night_dark) id(boot_night_lit) = true;
               if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
+              if (night_dark) id(gd_guard).execute();
               // In front of whatever else is up (a banner, the heat mark), or
               // the countdown would run where nobody can read it.
               lv_obj_move_foreground(id(boot_overlay));

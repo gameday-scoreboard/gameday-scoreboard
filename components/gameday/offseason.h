@@ -52,17 +52,18 @@ inline int fav_off_season(bool read, bool named, bool polled, GameState state, i
   return off_season(polled ? state : GameState::PRE, kickoff_epoch, now, horizon_s) ? 1 : 0;
 }
 
-// "Next: DAL vs PHI" at home, "Next: at PHI" away, then sep and the kickoff
+// "Next: DAL vs PHI" at home or at a neutral site, "Next: at PHI" away, then
+// sep and the kickoff
 // ("Mar 26 7:05 PM", or "Mar 26 TBD" with no time yet, when kick_local is
 // from tbd_day_epoch). The board puts the kickoff on its own line; the ticker
 // takes it as one line.
 inline std::string next_line(const std::string &our_abbr, const std::string &opp_abbr, bool home,
                              const struct tm &kick_local, const struct tm &now_local, const char *sep = " ",
-                             bool time_tbd = false) {
+                             bool time_tbd = false, bool neutral = false) {
   std::string out = "Next:";
   if (opp_abbr.empty())
     out = "Next game";
-  else if (!home)
+  else if (!home && !neutral)
     out += " at " + opp_abbr;
   else if (our_abbr.empty())
     out += " vs " + opp_abbr;

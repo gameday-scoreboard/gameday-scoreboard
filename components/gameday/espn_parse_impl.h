@@ -73,6 +73,7 @@ inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
   ev["status"]["type"]["shortDetail"] = true;
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  comp["neutralSite"] = true;
   comp["situation"]["lastPlay"]["id"] = true;
   comp["situation"]["lastPlay"]["text"] = true;
   comp["situation"]["lastPlay"]["scoreValue"] = true;
@@ -312,6 +313,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   if (comp.isNull())
     return false;
   s.time_tbd = time_tbd(comp);
+  s.neutral_site = comp["neutralSite"] | false;
   JsonObjectConst sit = comp["situation"];
   s.last_play = str_or_empty(sit["lastPlay"]["text"]);
   // A string of digits, "-89356481" in college football; 0 when it has none.
@@ -611,7 +613,9 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   ev["status"]["type"]["state"] = true;
   ev["status"]["type"]["completed"] = true;
   ev["status"]["type"]["shortDetail"] = true;
-  JsonObject c = ev["competitions"].add<JsonObject>()["competitors"].add<JsonObject>();
+  JsonObject co = ev["competitions"].add<JsonObject>();
+  co["timeValid"] = true;
+  JsonObject c = co["competitors"].add<JsonObject>();
   c["id"] = true;
   c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
@@ -645,6 +649,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     }
     g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
     JsonObjectConst comp = e["competitions"][0];
+    g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
     for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
       const int r = t["curatedRank"]["current"] | 99;
       if (r >= 1 && r < g.rank)

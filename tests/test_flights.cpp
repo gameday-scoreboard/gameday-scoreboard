@@ -81,6 +81,15 @@ static void test_urls() {
   CHECK_STR(receiver_url("http://10.0.0.5/data/aircraft.json"), "http://10.0.0.5/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5:8504"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("10.0.0.5/skyaware/data/aircraft.json"), "http://10.0.0.5/skyaware/data/aircraft.json");
+  // The map's address as the browser has it: tar1090, PiAware's SkyAware, and
+  // tar1090 with a plane picked
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("192.168.1.50/tar1090"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/skyaware/"), "http://192.168.1.50:8080/skyaware/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/?icao=a1b2c3"),
+            "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://10.0.0.5:8504/?icao=a1b2c3#map"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://10.0.0.5//"), "http://10.0.0.5/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url(""), "");
   CHECK_STR(receiver_url("   "), "");
   CHECK_STR(receiver_url("my pi"), "");
