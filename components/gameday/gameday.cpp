@@ -5258,6 +5258,10 @@ void GamedayComponent::start_job_() {
       j.need_schedule = true;  // no list yet: a fresh boot or the end of a season
     }
   }
+  if (::espn::team_step(this->schedule_, j.need_schedule) == ::espn::TeamStep::WAIT) {
+    this->schedule_next_(this->interval_for_phase_());
+    return;
+  }
   j.schedule = this->schedule_;
   size_t cups = ::espn::league_cup_count(j.team->league);
   if (j.need_schedule && cups > 0) {
