@@ -90,14 +90,14 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | --- | --- |
 | **Take over** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. |
 | **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. |
-| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every set number of minutes. |
+| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every **Switch every**, from 5 seconds to 30 minutes. |
 
 ### Live games
 
 | Setting | What it does |
 | --- | --- |
-| **Switch every** | Moves to another game in progress after this many minutes, 1 to 30. A new panel starts at 1. |
-| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every** minutes; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
+| **Switch every** | Moves to another game in progress after this long: 5, 10, 15, 30 or 45 seconds, or 1 to 30 minutes. A new panel starts at 1 minute. |
+| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
 ### Choosing teams

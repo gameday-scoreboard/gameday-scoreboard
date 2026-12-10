@@ -70,6 +70,7 @@ std::string keys(const std::vector<League> &leagues) {
 // set_request.h.
 struct Settings {
   int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
+  int rotsec{0};  // Switch every under a minute, 0 when the minutes rule (PrefsRot)
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
@@ -256,6 +257,11 @@ void load(Settings &s, JsonObjectConst o) {
   };
   num("mode", s.mode);
   num("rotate", s.rotate);
+  // The state's rotsec: under a minute it is the seconds, and rotate reads 1.
+  if (o["rotsec"].is<int>() && o["rotsec"].as<int>() < 60) {
+    s.rotsec = o["rotsec"].as<int>();
+    s.rotate = 1;
+  }
   num("lockon", s.lockon);
   num("release", s.release);
   num("tz", s.tz);
@@ -411,7 +417,21 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
   std::vector<TeamRef> before = fav_refs(s);
   switch (op.kind) {
     case SetKind::MODE: s.mode = op.value; break;
-    case SetKind::ROTATE: s.rotate = op.value; break;
+    case SetKind::ROTATE:
+      s.rotate = op.value;
+      s.rotsec = 0;
+      break;
+    case SetKind::ROTSEC:
+      // set_rotate_seconds: a minute or more is the minutes; under, the
+      // seconds, and the minutes a 1 for firmware without them.
+      if (op.value >= 60) {
+        s.rotate = op.value / 60;
+        s.rotsec = 0;
+      } else {
+        s.rotate = 1;
+        s.rotsec = op.value;
+      }
+      break;
     case SetKind::LOCKON: s.lockon = op.value; break;
     case SetKind::RELEASE: s.release = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
@@ -655,6 +675,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
 void state_doc(const Settings &s, JsonDocument &doc) {
   doc["mode"] = s.mode;
   doc["rotate"] = s.rotate;
+  doc["rotsec"] = s.rotsec != 0 ? s.rotsec : s.rotate * 60;
   doc["lockon"] = s.lockon;
   doc["release"] = s.release;
   doc["collide"] = s.collide ? 1 : 0;

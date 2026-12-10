@@ -41,9 +41,9 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | --- | --- | --- |
 | **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
-| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every set number of minutes. | Alternate on a new panel |
+| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
-The minutes for **Alternate** are the same setting as **Switch every** in Live games, so changing one changes the other.
+The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
