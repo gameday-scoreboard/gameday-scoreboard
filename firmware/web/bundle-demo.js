@@ -4995,7 +4995,7 @@ const homeColleges = (state) => {
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
   const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
   const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
-  let wiz = null;          // the open walkthrough: {path, i, setup, applied, before, kind}
+  let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
   const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
@@ -5007,13 +5007,22 @@ const homeColleges = (state) => {
     if (cardOn("clock") && !cardOn("next")) return "clock";
     return "teams";
   };
-  // A second setup picked in the same run first puts back what the first one
-  // set and the second doesn't, as it was when the walkthrough opened.
+  // What Game days only and Clock and scores turned on in an earlier run, as
+  // the setting that undoes it: left on, the panel goes dark between games, or
+  // shows a clock for the countdown, whatever is picked now. The Clock card
+  // stays on, as on a new panel.
+  const setupLeft = () => Object.assign({}, S.wake && S.after === "off" ? { wake: 0, after: "scoreboard" } : null,
+    cardOn("clock") && !cardOn("next") ? { cards: "next:1" } : null);
+  // A setup other than the one the panel ran undoes those. A second one picked
+  // in the same run also puts back what the first one set and it doesn't, as
+  // it was when the walkthrough opened.
   const applySetup = (k) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = wiz.applied && SETUPS.find((s) => s.k === wiz.applied);
-    if (from && from.k !== k) for (const key of Object.keys(from.set)) if (!(key in to.set)) params[key] = wiz.before[key];
+    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
+    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
     const w = wiz;
     const was = w.applied;
@@ -5712,6 +5721,7 @@ const homeColleges = (state) => {
       // kind and watch: What you watch's answer and the leagues it kept. The
       // state can't say: a panel with no team picked lists every league.
       path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
+      was: setupNow(), left: setupLeft(),
       before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
         cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
     };

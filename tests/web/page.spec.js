@@ -5322,6 +5322,68 @@ test("a setup question whose answer the panel never got goes back to the panel's
   await expect(page.getByRole("radio", { name: "Nothing" })).toHaveAttribute("aria-checked", "false");
 });
 
+// What Game days only and Clock and scores turn on, left by a setup run another day.
+for (const { was, state, cards, pick, sent, says, left } of [
+  { was: "Game days only", state: { wake: true, after: "off" }, pick: "Clock and scores",
+    sent: { wake: "0", after: "scoreboard", mode: "4", cards: "clock:1,next:0" }, left: [false, "scoreboard", true, false], says: /^A clock most of the time/ },
+  { was: "Game days only", state: { wake: true, after: "off" }, pick: "Every game",
+    sent: { wake: "0", after: "scoreboard", mode: "5", favtake: "1" }, left: [false, "scoreboard", true, true], says: /^Showing / },
+  { was: "Clock and scores", cards: "clock:1,next:0", pick: "My teams",
+    sent: { cards: "next:1", mode: "4", wake: "0", after: "scoreboard" }, left: [false, "scoreboard", true, true], says: /their next game in between/ },
+]) {
+  test(`setup run again on a panel set to ${was}: ${pick} undoes it`, async ({ page, request }) => {
+    await reset(request, { mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT, ...state });
+    if (cards) await request.post("/gameday/set?cards=" + encodeURIComponent(cards));
+    await page.goto("/");
+    await tab(page, "device");
+    await unfold(page, "#setupCard");
+    await page.locator("#wizRun").click();
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+    await page.getByRole("radio", { name: new RegExp("^" + pick) }).click();
+    await expectSet(request, sent);
+    const st = await deviceState(request);
+    const on = (id) => st.cards.find((c) => c.id === id).on;
+    expect([st.wake, st.after, on("clock"), on("next")]).toEqual(left);
+    await page.locator("#wizNext").click();
+    await expect(page.locator("#wizSays")).toHaveText(says);
+  });
+}
+
+test("setup run again on Clock and scores: going past it to My teams still brings the countdown back", async ({ page, request }) => {
+  await reset(request, { mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await request.post("/gameday/set?cards=clock:1,next:0");
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await page.getByRole("radio", { name: /^Clock and scores/ }).click();
+  await expectSet(request, { mode: "4", cards: "clock:1,next:0" });
+  await page.getByRole("radio", { name: /^My teams/ }).click();
+  await expectSet(request, { cards: "next:1", mode: "4", wake: "0", after: "scoreboard" });
+});
+
+test("setup run again: the setup the panel already has leaves the cards picked on the Display tab", async ({ page, request }) => {
+  await reset(request, { mode: 5, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
+  await request.post("/gameday/set?cards=clock:1,next:0");
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await page.getByRole("radio", { name: /^Every game/ }).click();
+  await expectSet(request, { mode: "5", favtake: "1" });
+  // Another one and back: the cards come back too
+  await page.getByRole("radio", { name: /^My teams/ }).click();
+  await expect.poll(async () => (await deviceState(request)).cards.find((c) => c.id === "next").on).toBe(true);
+  await page.getByRole("radio", { name: /^Every game/ }).click();
+  await expect.poll(async () => (await deviceState(request)).cards.filter((c) => c.id === "clock" || c.id === "next").map((c) => c.id + ":" + c.on).sort())
+    .toEqual(["clock:true", "next:false"]);
+});
+
 test("setup opens by itself on a panel not set up yet, and from Run setup after that", async ({ page, request }) => {
   await reset(request, NEW_PANEL);
   await page.goto("/");
