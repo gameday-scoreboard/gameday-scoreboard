@@ -22,6 +22,7 @@
 #include "ufc_page.h"
 #include "ufc_result.h"
 #include "ufc_splash.h"
+#include "ufc_week.h"
 
 using namespace espn;
 
@@ -731,6 +732,248 @@ static void test_frames() {
       CHECK(ufc_text_w(t, UfcFont::F8) <= 128);
       CHECK(ufc_text_w(k.bout[i].red.record, UfcFont::F12) <= 44);
       CHECK(ufc_text_w(k.bout[i].blue.record, UfcFont::F12) <= 44);
+    }
+  }
+}
+
+// ---- Before the card (ufc_week.h) ------------------------------------------
+
+static const int64_t kMain335 = 1797127200;  // 2026-12-13T02:00Z, UFC 335's main card: Sat 12/12, 8:00 PM Central
+static const char *const kCentral = "CST6CDT,M3.2.0,M11.1.0";
+
+static void zone(const char *tz) {
+  setenv("TZ", tz, 1);
+  tzset();
+}
+
+static UfcTape tape(const char *file, uint32_t id) {
+  std::string j = slurp(file);
+  StrSource s(j);
+  UfcTape t;
+  CHECK(parse_ufc_tape_from(s, id, t));
+  return t;
+}
+
+static bool tape_of(const std::string &j, uint32_t id, UfcTape &t) {
+  StrSource s(j);
+  return parse_ufc_tape_from(s, id, t);
+}
+
+static void test_tape() {
+  char url[160];
+  ufc_fighter_url(url, sizeof(url), 2504169);
+  CHECK_STR(url, "https://sports.core.api.espn.com/v2/sports/mma/athletes/2504169");
+  UfcTape o = tape("fixtures/ufc/fighter_2504169.json", 2504169);
+  CHECK_EQ((int) o.height, 70);
+  CHECK_EQ((int) o.reach, 740);
+  CHECK_EQ((int) o.age, 37);
+  UfcTape l = tape("fixtures/ufc/fighter_4881999.json", 4881999);
+  CHECK_EQ((int) l.height, 71);
+  CHECK_EQ((int) l.reach, 725);
+  CHECK_EQ((int) l.age, 31);
+  // Another fighter's document, a cut-off one, an error page, none: no tape,
+  // and the one in hand stays
+  const std::string j = slurp("fixtures/ufc/fighter_4881999.json");
+  CHECK(!tape_of(j, 2504169, l));
+  CHECK(!tape_of(j, 0, l));
+  CHECK(!tape_of(j.substr(0, j.size() / 2), 4881999, l));
+  CHECK(!tape_of("{\"error\":{\"code\":404}}", 4881999, l));
+  CHECK(!tape_of("", 4881999, l));
+  CHECK_EQ((int) l.reach, 725);
+  // Fields missing, null or out of range count as none
+  UfcTape m;
+  CHECK(tape_of("{\"id\":\"7\",\"height\":null,\"age\":0}", 7, m));
+  CHECK_EQ(m.id, 7u);
+  CHECK_EQ((int) m.height + m.reach + m.age, 0);
+  CHECK(tape_of("{\"id\":\"7\",\"height\":6.1,\"reach\":740,\"age\":-3}", 7, m));
+  CHECK_EQ((int) m.height + m.reach + m.age, 0);
+}
+
+static std::string when_at(int64_t now) {
+  char t[24];
+  ufc_when_text(t, sizeof(t), kMain335, now);
+  return t;
+}
+static std::string left_at(int64_t now) {
+  char t[16];
+  ufc_left_text(t, sizeof(t), kMain335, now);
+  return t;
+}
+
+static void test_when() {
+  const int64_t h = 3600, d = 86400;
+  zone(kCentral);
+  CHECK_STR(when_at(kMain335 - 4 * d), "SAT 8:00 PM");
+  CHECK_STR(when_at(kMain335 - 6 * d), "SAT DEC 12");
+  CHECK_STR(left_at(kMain335 - 9 * d), "9 DAYS");
+  CHECK_STR(left_at(kMain335 - 4 * d), "4 DAYS");
+  CHECK_STR(left_at(kMain335 - 2 * d), "2 DAYS");
+  CHECK_STR(left_at(kMain335 - 44 * h + 60), "TOMORROW");    // Fri 12:01 AM
+  CHECK_STR(left_at(kMain335 - 20 * h - 60), "TOMORROW");    // Fri 11:59 PM
+  CHECK_STR(left_at(kMain335 - 20 * h), "20H 00M");          // Sat midnight
+  CHECK_STR(left_at(kMain335 - 5 * h - 12 * 60), "5H 12M");
+  CHECK_STR(left_at(kMain335 - h), "1H 00M");
+  CHECK_STR(left_at(kMain335 - 42 * 60), "42 MIN");
+  CHECK_STR(left_at(kMain335 - 1), "1 MIN");
+  CHECK(!ufc_fight_day(kMain335, kMain335 - 20 * h - 60));
+  CHECK(ufc_fight_day(kMain335, kMain335 - 20 * h));
+  // London: Sunday 2:00 AM there, so Saturday evening is already fight day
+  zone("GMT0BST,M3.5.0/1,M10.5.0");
+  CHECK_STR(when_at(kMain335 - 4 * d), "SUN 2:00 AM");
+  CHECK_STR(left_at(kMain335 - 15 * h), "TOMORROW");  // Sat 11 AM
+  CHECK_STR(left_at(kMain335 - 4 * h), "4H 00M");     // Sat 10 PM
+  // Over New Year: Jan 2 from Dec 31
+  zone(kCentral);
+  CHECK_EQ(ufc_days(1798941600, 1798768800), 2);  // 2027-01-03T02:00Z from 2027-01-01T02:00Z
+
+  // The countdown is up until the bout's start or the card's first bout
+  UfcCard c = card("card_pre.json");
+  CHECK_EQ(c.bout[12].start, kMain335);
+  CHECK(ufc_before(c, 12, kMain335 - 4 * d));
+  CHECK(ufc_before(c, 12, kMain335 - 1));
+  CHECK(!ufc_before(c, 12, kMain335));
+  CHECK(!ufc_before(c, 12, 0));  // no clock yet
+  // Following a fighter on the first bout: the countdown is to that one, whose
+  // part of the card starts hours before the main card
+  const std::string first = std::to_string(c.bout[0].red.id) + ":First";
+  const int theirs = ufc_pick(c, 0, follow(UfcCards::MAIN, first.c_str()));
+  CHECK_EQ(theirs, 0);
+  CHECK(c.bout[0].start < kMain335);
+  CHECK(ufc_before(c, theirs, c.bout[0].start - 1));
+  CHECK(!ufc_before(c, theirs, c.bout[0].start));
+  // A read with no clock is made again once it is set, and only then
+  CHECK(!ufc_clock_came(true, 0));
+  CHECK(ufc_clock_came(true, kMain335 - 5 * h));
+  CHECK(!ufc_clock_came(false, kMain335 - 5 * h));
+  CHECK(!ufc_before(c, -1, kMain335 - d));
+  UfcCard on = card("card_walkout.json");
+  CHECK(!ufc_before(on, 13, on.bout[13].start - 60));
+  c.bout[12].state = UfcState::CANCELED;
+  CHECK(!ufc_before(c, 12, kMain335 - d));
+
+  char t[24];
+  ufc_event_text(t, sizeof(t), c.name, 16);
+  CHECK_STR(t, "UFC 335");
+  ufc_event_text(t, sizeof(t), on.name, 16);
+  CHECK_STR(t, "UFC FIGHT NIGHT");
+  ufc_event_text(t, sizeof(t), on.name, 12);
+  CHECK_STR(t, "FIGHT NIGHT");
+  ufc_event_text(t, sizeof(t), "", 12);
+  CHECK_STR(t, "");
+}
+
+static void draw_week(const char *name, const UfcWeekIn &in, Frame &wide, Frame &narrow) {
+  ufc_week_draw(wide.c, in);
+  ufc_week_draw(narrow.c, in);
+  wide.save((std::string(name) + "-128").c_str());
+  narrow.save((std::string(name) + "-64").c_str());
+}
+
+static void test_week_frames() {
+  zone(kCentral);
+  UfcCard c = card("card_pre.json");
+  UfcTape red = tape("fixtures/ufc/fighter_2504169.json", 2504169);
+  UfcTape blue = tape("fixtures/ufc/fighter_4881999.json", 4881999);
+  CHECK_EQ(c.bout[12].red.id, red.id);
+  CHECK_EQ(c.bout[12].blue.id, blue.id);
+  UfcBoutInfo info;
+  info.bout = c.bout[12].id;
+  info.match = 1;
+  snprintf(info.segment, sizeof(info.segment), "MAIN CARD");
+  UfcWeekIn in;
+  in.card = &c;
+  in.bout = 12;
+  in.info = &info;
+  in.red = &red;
+  in.blue = &blue;
+
+  // Wednesday: the countdown only, whichever ten seconds it is
+  in.now = kMain335 - 3 * 86400 - 3 * 3600;
+  CHECK(!ufc_tape_turn(in));
+  Frame ww(128, 64), wn(64, 64);
+  draw_week("week-3-days", in, ww, wn);
+  in.now += 10;
+  CHECK(!ufc_tape_turn(in));
+  CHECK(ww.count(kUfcGold, 36, 0, 92, 15) > 60);  // UFC 335
+  CHECK(ww.count(kUfcRed, 0, 16, 63, 27) > 40);   // OLIVEIRA
+  CHECK(ww.count(kUfcBlue, 64, 16, 127, 27) > 30);
+  CHECK(ww.count(kUfcWhite, 0, 48, 127, 63) > 60);  // 3 DAYS
+  CHECK(wn.count(kUfcRed, 0, 12, 63, 19) > 40);
+  CHECK(wn.count(kUfcBlue, 0, 20, 63, 27) > 30);
+  CHECK(wn.count(kUfcWhite, 0, 48, 63, 63) > 60);
+
+  // Fight day: the countdown and the tape, ten seconds each
+  in.now = kMain335 - 5 * 3600;  // an even ten seconds
+  CHECK(!ufc_tape_turn(in));
+  Frame dw(128, 64), dn(64, 64);
+  draw_week("fight-day", in, dw, dn);
+  in.now += 10;
+  CHECK(ufc_tape_turn(in));
+  Frame tw(128, 64), tn(64, 64);
+  draw_week("tape", in, tw, tn);
+  CHECK(tw.px != dw.px);
+  for (int y : {13, 26, 39, 52}) {  // a value at each side of every row
+    CHECK(tw.count(kUfcWhite, 0, y, 45, y + 11) > 10);
+    CHECK(tw.count(kUfcWhite, 82, y, 127, y + 11) > 10);
+  }
+  for (int y : {22, 33, 44, 55}) {
+    CHECK(tn.count(kUfcWhite, 0, y, 24, y + 7) > 8);
+    CHECK(tn.count(kUfcWhite, 39, y, 63, y + 7) > 8);
+  }
+  in.now += 10;
+  CHECK(!ufc_tape_turn(in));
+  // One fighter not read: no tape
+  in.now -= 10;
+  in.blue = nullptr;
+  CHECK(!ufc_tape_turn(in));
+  // ESPN has none of it for one fighter: dashes on that side, not a zero
+  UfcTape bare;
+  bare.id = blue.id;
+  in.blue = &bare;
+  Frame bw(128, 64), bn(64, 64);
+  draw_week("tape-missing", in, bw, bn);
+  CHECK(bw.lit(114, 52, 127, 63) > 0);
+  CHECK(bw.lit(114, 52, 127, 63) < tw.lit(114, 52, 127, 63));
+
+  // Two records with draws don't fit one panel: Green's and Moreno's, both on
+  // this card
+  char l[kUfcRecordMax] = "36-18-1", r[kUfcRecordMax] = "24-10-2";
+  espn::detail::ufc_tape_records(l, r);
+  CHECK_STR(l, "36-18");
+  CHECK_STR(r, "24-10");
+  char l2[kUfcRecordMax] = "22-7-2", r2[kUfcRecordMax] = "18-6-1";
+  espn::detail::ufc_tape_records(l2, r2);
+  CHECK_STR(l2, "22-7-2");
+  CHECK_STR(r2, "18-6-1");
+  Frame rw(128, 64), rn(64, 64);
+  in.blue = &blue;
+  snprintf(c.bout[12].red.record, sizeof(c.bout[12].red.record), "36-18-1");
+  snprintf(c.bout[12].blue.record, sizeof(c.bout[12].blue.record), "24-10-2");
+  draw_week("tape-draws", in, rw, rn);
+  CHECK_EQ(rn.lit(25, 22, 38, 29), 0);  // a gap between them, and no label in it
+
+  // A title fight is gold on the countdown
+  info.title = true;
+  Frame gw(128, 64), gn(64, 64);
+  in.now -= 10;
+  draw_week("fight-day-title", in, gw, gn);
+  CHECK(gw.count(kUfcGold, 0, 29, 127, 36) > 30);
+  CHECK(gn.count(kUfcGold, 0, 30, 63, 37) > 30);
+
+  // Every bout of both recorded cards, and a fighter not named yet: nothing
+  // runs off a side (the outer columns of a centred line stay dark)
+  info.title = false;
+  snprintf(info.segment, sizeof(info.segment), "EARLY PRELIMS");
+  for (const char *f : {"card_pre.json", "card_main_r3.json", "card_missing_fighter.json"}) {
+    UfcCard k = card(f);
+    in.card = &k;
+    for (in.bout = 0; in.bout < k.n; in.bout++) {
+      k.bout[in.bout].start = kMain335 + 2 * 3600;  // "SAT 10:00 PM", the longest time
+      in.now = kMain335 - 86400 * 3;
+      Frame w(128, 64), n(64, 64);
+      draw_week("fit", in, w, n);
+      CHECK_EQ(w.lit(0, 16, 0, 63) + w.lit(127, 16, 127, 63), 0);
+      CHECK_EQ(n.lit(0, 28, 0, 47) + n.lit(63, 28, 63, 47), 0);
     }
   }
 }
@@ -1622,6 +1865,9 @@ int main(int argc, char **argv) {
   test_bouts();
   test_clock();
   test_frames();
+  test_tape();
+  test_when();
+  test_week_frames();
   test_results();
   test_splash_due();
   test_splash_frames();
