@@ -81,7 +81,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
 - 🌧️ **Game-day wake**: with **After the game** on **Turn off**, the panel goes off again when the game it turned on for is postponed, where it stayed on until you turned it off
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
-- 🎆 **Effects** keeps the effect, speed and intensity you picked through a restart or an update, where it went back to **Matrix**
+- 🎆 **Effects** keeps the effect, speed and intensity you picked through a restart or an update, where it went back to **Matrix**, and comes back once the panel is on Wi-Fi, so the setup QR code after **Reset Wi-Fi** and the Wi-Fi messages with the router off are no longer covered
 - 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
 - 🌦️ **Favorite teams** keeps the weather, the next game's forecast, **Other games' scores** and **Flights** up to date when a remote button is set to a team that isn't one of your favorites, where they stopped updating
@@ -102,7 +102,6 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - ⛅ With five or more outdoor favorites, the next game's forecast comes up with its card, and is read every three hours instead of on every turn
 - 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
 - 🎄 **Holiday effects**: an effect you pick on the holiday stays until your next game is near, where the holiday's came back after the next message card
-- 🎆 A panel left on **Effects** shows the setup QR code after **Reset Wi-Fi**, and its Wi-Fi messages when it starts with the router off, where the effect covered them; the effect comes back once it's on Wi-Fi
 - 🌧️ **Weather** page: rain, snow and storms start at the hour the forecast has them, where **Rain after 4 PM**, **Rain now** and the chance of rain ran an hour late
 - ✈️ **Flights**: an **ADS-B receiver** address copied from the browser, like **http://192.168.1.50/tar1090/**, works
 - 📶 Setup from the app on slow Wi-Fi: a panel that finishes joining just after **Can't join** keeps that network, where it forgot it at the next restart
