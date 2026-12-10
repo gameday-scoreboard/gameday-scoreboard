@@ -7,7 +7,7 @@ sidebar:
 
 **Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is the third page under **Showing**, next to the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
 
-Nothing plays an effect unless you pick it. Every time the panel starts it shows the Scoreboard, and the panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
+Nothing plays an effect unless you pick it. The panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
 
 ## Turning it on
 
@@ -102,7 +102,7 @@ When the panel has something to tell you, or you ask it for the screen, it switc
 
 Picking Effects while the heat or power mark is up, or while the panel says its Wi-Fi wants a sign-in, leaves **Showing** on **Scoreboard**, and the panel's log says why.
 
-Effects you picked stays up through a restart or a power cut, with its playlist if one was playing. A restart from a crash or a freeze starts on the Scoreboard instead, in case the effect caused it. An effect that **After the game** put up comes back on its own at the next check between games.
+Effects you picked comes back after a restart or a power cut, with its playlist if one was playing, once the panel is on Wi-Fi. Until then the panel shows its [Wi-Fi messages](/help/panel-messages/), or the setup QR code after a Wi-Fi reset. A restart from a crash or a freeze starts on the Scoreboard instead, in case the effect caused it. An effect that **After the game** put up comes back on its own at the next check between games.
 
 ## The effects
 
