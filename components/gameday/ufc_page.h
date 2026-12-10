@@ -143,16 +143,23 @@ inline void ufc_fill(UfcCanvas &c, int x0, int y0, int x1, int y1, uint32_t rgb)
 
 // ---- What a frame says -----------------------------------------------------
 
-// A name in at most `max` letters: whole, else its last word ("MACHADO
-// GARRY" is GARRY), else cut.
+// A name in at most `max` letters: whole, else without its JR. or III, else
+// its last word ("MACHADO GARRY" is GARRY), else cut.
 inline void ufc_fit(char *out, size_t n, const char *name, size_t max) {
   const char *src = name;
-  if (strlen(src) > max) {
-    const char *sp = strrchr(src, ' ');
-    if (sp != nullptr && sp[1] != '\0')
-      src = sp + 1;
-  }
   size_t k = strlen(src);
+  if (k > max) {
+    const size_t at = detail::ufc_last_word(src, k);
+    if (at > 0 && detail::ufc_suffix(src + at))
+      k = at - 1;
+  }
+  if (k > max) {
+    const size_t at = detail::ufc_last_word(src, k);
+    if (at < k) {
+      src += at;
+      k -= at;
+    }
+  }
   if (k > max)
     k = max;
   if (k + 1 > n)
