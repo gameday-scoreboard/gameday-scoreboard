@@ -53,7 +53,9 @@ script:
       - script.execute: gd_dark_check
       - lambda: |-
           const uint8_t mark = id(gameday_ctl).guard_mark();
-          const int W = gameday::card_w();
+          // The whole screen, not the 128x64 card: the marks sit over every
+          // page, and some fill a 128x128 or 256x64 screen.
+          const int W = lv_display_get_horizontal_resolution(nullptr), H = lv_display_get_vertical_resolution(nullptr);
           lv_obj_set_hidden(id(gd_guard_line), true);
           auto pulse = [](void *icon, int32_t v) { lv_obj_set_style_opa((lv_obj_t *) icon, (lv_opa_t) v, 0); };
           lv_anim_delete(id(gd_guard_icon), pulse);
@@ -80,6 +82,7 @@ script:
           lv_obj_set_hidden(id(gd_guard_icon), false);
           const lv_color_t color = lv_color_hex(mark == 2 ? 0xFF2020 : 0xFF8000);
           lv_obj_set_width(id(gd_guard_line), W);
+          lv_obj_set_y(id(gd_guard_line), H - 9);
           lv_obj_set_width(id(gd_guard_lbl), W);
           lv_obj_set_style_text_color(id(gd_guard_lbl), color, 0);
           lv_label_set_text(id(gd_guard_lbl), mark == 2 ? "Power dipped" : "Running warm");
