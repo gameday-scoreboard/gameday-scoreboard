@@ -506,9 +506,14 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
       abort();
     }
     check_text(card.name, "the card's name");
-    n += (size_t) (ufc_main(card) + 1) + (size_t) (ufc_pick(card, 0) + 1) + ufc_underway(card) + ufc_every(card, now);
+    UfcFollow follow{};
+    follow.cards = knobs % (uint8_t) UfcCards::COUNT;
+    if (card.n > 0 && (knobs & 0x80) != 0)
+      follow.fighter[0].id = card.bout[knobs % card.n].red.id;
+    n += (size_t) (ufc_main(card) + 1) + (size_t) (ufc_pick(card, 0, follow) + 1) + ufc_underway(card) +
+         ufc_every(card, now);
     if (card.n > 0)
-      n += (size_t) (ufc_pick(card, card.bout[knobs % card.n].id) + 1);
+      n += (size_t) (ufc_pick(card, card.bout[knobs % card.n].id, follow) + 1);
   }
   for (int w : {64, 128}) {
     std::vector<uint16_t> px((size_t) w * 64);

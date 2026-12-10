@@ -229,6 +229,8 @@
     "on": false,
     "scene": ""
   },
+  "ufccards": "main",
+  "ufcfighters": "4285679:Israel Adesanya",
   "ufc": {
     "on": false,
     "card": "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV",
@@ -239,6 +241,7 @@
     "round": 3,
     "clock": 137,
     "title": false,
+    "ahead": 0,
     "read_s": 6,
     "fails": 0
   },

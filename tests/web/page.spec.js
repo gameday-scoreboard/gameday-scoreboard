@@ -3765,6 +3765,9 @@ test("a dropped stream alone doesn't call the panel gone", async ({ page, reques
   const ended = new Promise((ok) => {
     for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
   });
+  // Answered here: with the stream down, one read this computer drops is a panel that's gone.
+  const state = await deviceState(request);
+  await page.route("**/gameday/state?*", (r) => r.fulfill({ json: state }));
   await reset(request, {}, ["events"]);
   await ended;
   await staysAs(page.locator("#gone:visible"), [], 2000);
@@ -4662,6 +4665,55 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
+// A dropdown keeps the focus once a choice is made, and a number box after Enter.
+for (const { id, on, card, state, was, pick, sent } of [
+  { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
+  { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
+  { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
+  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1 }, was: "1", pick: "5", sent: { rotate: "5" } },
+]) {
+  test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
+    await reset(request, state, ["set"]);
+    await page.goto("/");
+    await tab(page, on);
+    if (card) await unfold(page, card);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    const enter = async () => {
+      if (id !== "#rotate") return choose(box, pick);
+      await box.fill(pick);
+      await box.press("Enter");
+    };
+    await toastLog(page);
+    await enter();
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    await expect(box).toHaveValue(was);
+    await expect(box).toBeFocused();
+
+    await reset(request, state);
+    await enter();
+    await expectSet(request, sent);
+    await expect(box).toHaveValue(pick);
+  });
+}
+
+test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const showing = page.getByRole("combobox", { name: "Showing" });
+  const bright = page.getByRole("slider", { name: "Brightness" });
+  await expect(showing).toHaveValue("Scoreboard");
+  await expect(bright).not.toHaveValue("100");
+  const was = await bright.inputValue();
+  await page.route(/[/](select|light|number)[/]/, (r) => r.fulfill({ status: 500 }));
+  await choose(showing, "Clock");
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(showing).toHaveValue("Scoreboard");
+  await bright.fill("100");
+  await expect(bright).toHaveValue(was);
+});
+
 // Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
 // it is on, the state the mock needs to show it, and a folded card to open.
 // A switch added to the page without a row here fails the first test below.
@@ -4832,6 +4884,55 @@ test("flights: with no town the card points to Weather", async ({ page, request 
   await go.click();
   await expect(page.locator("#pane-display")).toBeVisible();
   await expect(page.locator(".lsheet").getByRole("button", { name: "Add Weather" })).toBeVisible();
+});
+
+test("a town typed and not looked up yet outlasts a setting changed beside it and a failed look up", async ({ page, request }) => {
+  await reset(request, { wxon: true, town: "Coppell" });
+  await page.goto("/");
+  await tab(page, "display");
+  const town = page.locator("#town");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(town).toHaveValue("Coppell");
+  await town.fill("Dallas");
+  await choose(page.locator("#wxUnit"), "2");
+  await expectSet(request, { wxunit: "2" });
+  await expect(town).toHaveValue("Dallas");
+
+  await reset(request, { wxon: true, town: "Coppell" }, ["set"]);
+  await page.locator("#townGo").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(town).toHaveValue("Dallas");
+  await reset(request, { wxon: true, town: "Coppell" });
+  await page.locator("#townGo").click();
+  await expectSet(request, { town: "Dallas" });
+
+  // A town set somewhere else still shows
+  await request.post("/gameday/set?town=Frisco");
+  await push(request);
+  await expect(town).toHaveValue("Frisco");
+});
+
+test("flights: a receiver address typed and not saved yet outlasts a setting changed beside it and a failed save", async ({ page, request }) => {
+  await reset(request, flTown);
+  await page.goto("/");
+  await tab(page, "customize");
+  const rx = page.locator("#flRx");
+  await rx.fill("192.168.1.50");
+  await choose(page.locator("#flFace"), "3");
+  await expectSet(request, { flface: "3" });
+  await expect(rx).toHaveValue("192.168.1.50");
+
+  await reset(request, flTown, ["set"]);
+  await page.locator("#flRxSave").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(rx).toHaveValue("192.168.1.50");
+  await reset(request, flTown);
+  await page.locator("#flRxSave").click();
+  await expectSet(request, { flrx: "192.168.1.50" });
+
+  await request.post("/gameday/set?flrx=192.168.1.60");
+  await push(request);
+  await expect(rx).toHaveValue("192.168.1.60");
 });
 
 test("flights: the receiver address saves and clears, and one with a space stays here", async ({ page, request }) => {
@@ -5084,7 +5185,7 @@ for (const [f1, words] of [
 }
 
 // ufc as the firmware sends it, with what a test changes.
-const ufcDoc = (o) => Object.assign({ on: false, card: "", bouts: 0, red: "", blue: "", state: "", round: 0, clock: 0, title: false, read_s: -1, fails: 0 }, o);
+const ufcDoc = (o) => Object.assign({ on: false, card: "", bouts: 0, red: "", blue: "", state: "", round: 0, clock: 0, title: false, ahead: 0, read_s: -1, fails: 0 }, o);
 const KOPYLOV = { card: "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts: 14, red: "ADESANYA", blue: "KOPYLOV" };
 
 test("ufc page: picked under Showing, it says what it is doing", async ({ page, request }) => {
@@ -5105,12 +5206,16 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
     [ufcDoc({ on: true, read_s: 20, ...KOPYLOV, state: "walkout" }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, walkouts, read 20 s ago"],
     [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "final", round: 5, clock: 300, title: true }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, title fight, final, read 2 s ago"],
     [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, blue: "", state: "scheduled" }), KOPYLOV.card + ": ADESANYA vs TBA, up next, read 2 s ago"],
+    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 3 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 3 bouts, read 2 s ago"],
+    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 1 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 1 bout, read 2 s ago"],
+    [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": Fight cards is off and you follow no fighters", { ufccards: "off" }],
+    [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": no fighter you follow is on this card", { ufccards: "off", ufcfighters: "3895544:Bruno Silva" }],
   ];
-  for (const [ufc, words] of cases) {
+  for (const [ufc, words, follow] of cases) {
     // No page open: a state read between these two posts turns ufc off again,
     // and the mock then puts its recorded card in.
     await page.goto("about:blank");
-    await reset(request, { ufc });
+    await reset(request, { ufc, ...follow });
     await request.post("/select/Select%20Page/set?option=UFC");
     await page.goto("/");
     await expect(page.locator("#ufcNow")).toHaveText(words);
@@ -5139,6 +5244,74 @@ for (const [ufc, ufcRead, want] of [
     await expect(page.locator("#ufcNow")).toHaveText(want);
   });
 }
+
+test("ufc settings: fight cards, and fighters found by name", async ({ page, request }) => {
+  await reset(request);
+  const asked = [];
+  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
+    const q = new URL(route.request().url()).searchParams.get("query");
+    asked.push(q);
+    if (q === "down") return route.fulfill({ status: 503 });
+    // Two fighters share this name; the footballer is left out.
+    return route.fulfill({ json: { items: q === "nobody" ? [] : [
+      { id: "3895544", displayName: "Bruno Silva", sport: "mma" },
+      { id: "4333158", displayName: "Bruno Silva", sport: "mma", headshot: { href: "https://a.espncdn.com/i/headshots/mma/players/full/4333158.png" } },
+      { id: "212", displayName: "Bruno Silva", sport: "soccer", league: "bra.1" },
+    ] } });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("UFC");
+  await page.locator("#ufcGo").click();
+  const cards = page.getByRole("combobox", { name: "Fight cards" });
+  await expect(cards).toHaveValue("main");
+  await cards.selectOption("Off");
+  await expectSet(request, { ufccards: "off" });
+  expect((await deviceState(request)).ufccards).toBe("off");
+
+  const q = page.getByRole("searchbox", { name: "Search fighters" });
+  await q.fill("br");
+  await q.fill("bruno");
+  const tiles = page.locator("#ufcFound .tile");
+  await expect(tiles).toHaveCount(2);
+  expect(asked).toEqual(["bruno"]);  // two letters ask nothing
+  await tiles.nth(1).click();
+  await expectSet(request, { ufcfighters: "4333158:Bruno Silva" });
+  await expect(tiles.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "false");
+  await q.fill("nobody");
+  await expect(page.locator("#ufcFound")).toHaveText("No fighter matches");
+  await q.fill("down");
+  await expect(page.locator("#ufcFound")).toHaveText("Couldn't reach ESPN's search. Try again in a moment.");
+
+  // Still followed after a reload, from the panel; the row's button stops it.
+  await page.reload();
+  await tab(page, "customize");
+  await expect(cards).toHaveValue("off");
+  await expect(page.locator("#ufcMine .ctl")).toHaveText(/Bruno Silva/);
+  await page.getByRole("button", { name: "Stop following Bruno Silva" }).click();
+  await expectSet(request, { ufcfighters: "" });
+  await expect(page.locator("#ufcMine .ctl")).toHaveCount(0);
+});
+
+test("ufc settings: a ninth fighter is turned away, and older firmware has no card", async ({ page, request }) => {
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => i + ":Fighter " + i).join(",");
+  await reset(request, { ufcfighters: eight });
+  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) =>
+    route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#ufcMine .ctl")).toHaveCount(8);
+  await page.locator("#ufcQ").fill("adesanya");
+  await page.locator("#ufcFound .tile").click();
+  await expect(page.locator("#toast")).toHaveText("That's the most fighters the panel follows");
+  expect((await deviceState(request)).ufcfighters).toBe(eight);
+
+  await reset(request, { ufccards: null });
+  await page.reload();
+  await tab(page, "customize");
+  await expect(page.locator("#golfpCard")).toBeVisible();
+  await expect(page.locator("#ufcCard")).toBeHidden();
+});
 
 // ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------
 const HUB = "https://ideas.gameday-scoreboard.com/v1/";
