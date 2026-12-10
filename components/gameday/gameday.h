@@ -772,8 +772,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
  protected:
   bool mark_setup_done_();
   // Every mode change lands here: the page, the apps, Home Assistant, a
-  // playlist and the remote. m is a Mode.
-  void set_mode_(uint8_t m);
+  // playlist and the remote. m is a Mode. owner_pick as for restart_board_.
+  void set_mode_(uint8_t m, bool owner_pick = true);
   void fire_action_(const std::string &name);
   void set_favorite_(uint8_t slot, uint8_t league, uint32_t id);
   // The whole list at once, in priority order (the page's favs= key).
@@ -790,13 +790,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // -1 to keep the one playing by its name.
   void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
   // n: 1 to the playlist count, 0 = every favorite.
-  void set_active_list_(uint8_t n, bool announce) { this->play_list_(n, 0, announce); }
+  void set_active_list_(uint8_t n, bool announce, bool owner_pick = true) {
+    this->play_list_(n, 0, announce, 0, owner_pick);
+  }
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
   // Plays playlist n, sport row or tournament row tourney (one of them, or
-  // none for every favorite).
-  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0);
+  // none for every favorite). owner_pick as for restart_board_: false when a
+  // schedule or the end of a tournament row changes it.
+  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0, bool owner_pick = true);
   // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
   void set_tourney_row_(uint8_t t, bool announce);
   // The tournament rows Playing offers now, a bit per row (tourney.h
