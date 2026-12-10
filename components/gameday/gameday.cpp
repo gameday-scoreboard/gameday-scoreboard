@@ -2402,23 +2402,45 @@ void GamedayComponent::rebuild_favorites_(bool keep_cards) {
 std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
   std::vector<::espn::FavGame> out;
   int64_t now = (int64_t) this->time_->timestamp_now();
-  for (const auto &e : this->fav_) {
-    ::espn::FavGame g;
-    g.valid = e.game.valid && !this->fav_off_(e);
-    g.state = e.game.state;
-    g.kickoff_epoch = e.game.kickoff_epoch;
-    g.time_tbd = e.game.time_tbd;
-    g.final_epoch = e.final_epoch;
-    // Out of season, a daily sport's next game is weeks away. Football has no
-    // horizon: a bye week must not take a team out of the playlist.
-    g.horizon_s = ::espn::season_horizon(::espn::league_sport(e.team->league));
-    g.countdown = this->countdown_on() && e.game.valid && e.game.state == GameState::PRE && !e.game.time_tbd &&
-                  e.game.kickoff_epoch > 0;
-    g.action = e.action_epoch != 0 && now - e.action_epoch < ::espn::kActionHoldS;
-    g.in_list = this->fav_in_list_(e.slot - 1);
-    out.push_back(g);
-  }
+  for (const auto &e : this->fav_)
+    out.push_back(this->fav_game_(e, now));
   return out;
+}
+
+::espn::FavGame GamedayComponent::fav_game_(const FavEntry &e, int64_t now) const {
+  ::espn::FavGame g;
+  g.valid = e.game.valid && !this->fav_off_(e);
+  g.state = e.game.state;
+  g.kickoff_epoch = e.game.kickoff_epoch;
+  g.time_tbd = e.game.time_tbd;
+  g.final_epoch = e.final_epoch;
+  // Out of season, a daily sport's next game is weeks away. Football has no
+  // horizon: a bye week must not take a team out of the playlist.
+  g.horizon_s = ::espn::season_horizon(::espn::league_sport(e.team->league));
+  g.countdown = this->countdown_on() && e.game.valid && e.game.state == GameState::PRE && !e.game.time_tbd &&
+                e.game.kickoff_epoch > 0;
+  g.action = e.action_epoch != 0 && now - e.action_epoch < ::espn::kActionHoldS;
+  g.in_list = this->fav_in_list_(e.slot - 1);
+  return g;
+}
+
+// Favorite teams on Alternate: ms until fav_choose_ flips to another locked
+// game (favorites.h alternate_flip_in_ms), UINT32_MAX when it won't. Called
+// from the main loop while a ticker day read runs, so no list is built.
+uint32_t GamedayComponent::alt_flip_in_ms_() const {
+  if (!this->favorites_mode_() || this->prefs4_.collide != 1 || !this->fav_locked_ || this->demo_playing_() ||
+      this->time_ == nullptr)
+    return UINT32_MAX;
+  const ::espn::FavRules r = this->fav_rules_();
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  bool pinned = false, other = false;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const ::espn::FavGame g = this->fav_game_(this->fav_[i], now);
+    const bool locked = (!r.only_list || g.in_list) && ::espn::fav_locked(g, now, r);
+    pinned = pinned || (locked && (int) i == this->fav_pinned_);
+    other = other || (locked && (int) i != this->fav_base_);
+  }
+  return ::espn::alternate_flip_in_ms(r, pinned, other, this->fav_base_since_, now);
 }
 
 // Runs the pick and puts the chosen entry's card on the board when it differs
@@ -2910,9 +2932,15 @@ void GamedayComponent::loop() {
   this->countdown_tick_();
   this->strip_tick_();
   if (this->busy_) {
-    // A day read for the ticker's other games never holds up the board's own.
-    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && this->strip_quiet_ms_() == 0)
-      this->job_moot_ = true;
+    // A day read for the ticker's other games never holds up the board's own
+    // read, or Alternate's flip in Favorite teams.
+    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_) {
+      ::espn::StripStop stop = ::espn::strip_stop(this->strip_quiet_ms_(), this->alt_flip_in_ms_());
+      if (stop != ::espn::StripStop::NONE) {
+        this->strip_cut_switch_ = stop == ::espn::StripStop::SWITCH;
+        this->job_moot_ = true;
+      }
+    }
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
       // forever and Refresh Now could never clear it. Give up eventually, but
@@ -3495,6 +3523,18 @@ bool GamedayComponent::leaders_due_() const {
       return false;
   }
   return true;
+}
+
+// Live games on Switch every's plain timer: the read and the card's turn fit
+// before the switch (best_game.h leaders_fit). Otherwise the read waits for a
+// visit with room, and the switch isn't late for it.
+bool GamedayComponent::leaders_fit_(uint32_t now) const {
+  if (!this->live_mode_() || this->live_fallback_ || this->live_started_ms_ == 0 || this->away_ms_ != 0)
+    return true;
+  bool on_fav = this->take_over_() && this->live_fav_ >= 0;
+  bool held = on_fav && this->prefs4_.collide == 0;
+  return ::espn::leaders_fit(::espn::rotate_on_timer(held, on_fav, this->best_game()), now - this->live_started_ms_,
+                             this->rotate_switch_ms_(held, on_fav));
 }
 
 League GamedayComponent::board_league_() const {
@@ -4172,6 +4212,11 @@ bool GamedayComponent::followed_game_live_() const {
   if ((this->standby_ || watch) && millis() - this->game_read_ms_ > 5 * 60 * 1000)
     return false;
   if (this->game_.valid && this->game_.state == GameState::IN)
+    return true;
+  // Live games between a switch and the new game's first read.
+  if (this->live_mode_() &&
+      ::espn::pick_awaits_read(this->schedule_.valid && !this->live_none_ && !this->live_fallback_ && !this->recap_on_,
+                               this->game_.valid, this->live_started_ms_, millis()))
     return true;
   if (this->favorites_mode_())
     for (const auto &e : this->fav_)
@@ -5161,7 +5206,7 @@ void GamedayComponent::start_job_() {
   bool unread = false;
   for (const auto &e : this->fav_)
     unread = unread || (this->favorites_mode_() && e.fetched_ms == 0);
-  if (this->leaders_due_() && !::espn::leaders_wait(now, this->board_first_ms_, unread)) {
+  if (this->leaders_due_() && !::espn::leaders_wait(now, this->board_first_ms_, unread) && this->leaders_fit_(now)) {
     j.need_leaders = true;
     j.leaders_league = (uint8_t) this->board_league_();
     j.leaders_sport = this->game_.sport;
@@ -8566,8 +8611,8 @@ void GamedayComponent::save_team_cache_(const ::espn::Team *team) {
 }
 
 // Live games: the game the board follows now, or a blank record when it
-// follows none. Written only when that changes, at most once a Switch every
-// (1 minute at the least), and ESPHome batches the flash writes.
+// follows none. Written only when that changes, which at a short Switch every
+// is every few seconds: ESPHome batches the flash writes.
 void GamedayComponent::save_live_cache_() {
   const bool following = this->live_mode_() && !this->live_none_ && !this->live_fallback_ && !this->recap_on_;
   const ::espn::LiveCache c =
@@ -10163,6 +10208,7 @@ void GamedayComponent::start_strip_job_(uint8_t league) {
   this->job_.generation = this->generation_;
   this->job_.need_strip = true;
   this->job_.strip_league = league;
+  this->strip_cut_switch_ = false;
   this->start_worker_();
 }
 
@@ -10189,14 +10235,24 @@ void GamedayComponent::apply_strip_job_() {
   uint8_t lg[::espn::kStripLeagues];
   const size_t n = this->strip_leagues_(lg);
   const char *name = ::espn::league_key((League) j.strip_league);
+  const uint32_t now = millis() == 0 ? 1 : millis();
   if (this->job_moot_) {
-    // Stopped for the board's read: due again at the next gap.
     this->strip_.cuts++;
+    if (this->strip_cut_switch_) {
+      // Stopped for Alternate's flip: tried again after kStripRetryMs, as a
+      // failed read, since the next gap at a short Switch every ends the same.
+      ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
+      if (r != nullptr)
+        r->fail_ms = now;
+      ESP_LOGI(TAG, "Scores: %s day read stopped after %u ms for the switch, again in %u s (%u so far)", name,
+               (unsigned) j.strip_ms, (unsigned) (::espn::kStripRetryMs / 1000), (unsigned) this->strip_.cuts);
+      return;
+    }
+    // Stopped for the board's read: due again at the next gap.
     ESP_LOGI(TAG, "Scores: %s day read stopped after %u ms, the board's read goes first (%u so far)", name,
              (unsigned) j.strip_ms, (unsigned) this->strip_.cuts);
     return;
   }
-  const uint32_t now = millis() == 0 ? 1 : millis();
   ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
   if (r == nullptr)
     return;  // no longer followed

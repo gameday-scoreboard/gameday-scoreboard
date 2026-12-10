@@ -48,6 +48,19 @@ constexpr uint32_t kStripGapMs = 6u * 1000u;
 inline bool strip_has_gap(bool on_timer, int switch_s) {
   return !on_timer || (uint32_t) switch_s * 1000u >= kStripGapMs;
 }
+// Whether the main loop stops a day read in flight, and for what: the
+// board's own read coming due (board_in_ms, strip_quiet_ms_), or Favorite
+// teams' Alternate flip (switch_in_ms, favorites.h alternate_flip_in_ms),
+// which can't run while the read holds the worker. A read stopped for the
+// board is due again at the next gap; one stopped for the flip waits
+// kStripRetryMs like a failed one, since at a short Switch every the next
+// gap ends the same way.
+enum class StripStop : uint8_t { NONE, BOARD, SWITCH };
+inline StripStop strip_stop(uint32_t board_in_ms, uint32_t switch_in_ms) {
+  if (board_in_ms == 0)
+    return StripStop::BOARD;
+  return switch_in_ms == 0 ? StripStop::SWITCH : StripStop::NONE;
+}
 // The ticker fits the whole line (no scroll, so no laps to count): turns
 // come this often instead.
 constexpr uint32_t kStripStillTurnMs = 8u * 1000u;
@@ -120,7 +133,22 @@ inline bool strip_before(const StripGame &a, const StripGame &b) {
   return a.rank < b.rank;
 }
 
-inline void strip_sort(StripList &v) { std::stable_sort(v.begin(), v.end(), strip_before); }
+// In place: std::stable_sort takes a buffer from the plain heap, internal
+// RAM on the panel, and the kept list reaches kStripKept * kStripMax games.
+// Ties go by kickoff, league and team, so the order is the same every time.
+inline void strip_sort(StripList &v) {
+  std::sort(v.begin(), v.end(), [](const StripGame &a, const StripGame &b) {
+    if (strip_before(a, b) || strip_before(b, a))
+      return strip_before(a, b);
+    if (a.kickoff != b.kickoff)
+      return a.kickoff < b.kickoff;
+    if (a.league != b.league)
+      return a.league < b.league;
+    if (a.away_id != b.away_id)
+      return a.away_id < b.away_id;
+    return a.home_id < b.home_id;
+  });
+}
 
 // One league's day joins the list: its best kStripMax games. `day` is left
 // sorted and cut.

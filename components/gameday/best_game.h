@@ -272,6 +272,33 @@ inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, 
   return scan_ms < half ? scan_ms : half;
 }
 
+// Live games between a switch and the new game's first read: the pick is
+// made and the board's game emptied until that read lands, which at Switch
+// every 5 s is every 5 s. The game was live when the scan listed it, so it
+// still counts as a live game for the update and the night (update_nudge.h,
+// auto_update.h, night.h): without this, "Update ready" could take the
+// ticker, or an update install, in the gap. picked: Live games follows a
+// pick (not the fallback team or nothing live). A read that never lands lets
+// go after kPickFirstReadMs.
+constexpr uint32_t kPickFirstReadMs = 30u * 1000;
+inline bool pick_awaits_read(bool picked, bool board_valid, uint32_t picked_ms, uint32_t now) {
+  return picked && !board_valid && picked_ms != 0 && now - picked_ms < kPickFirstReadMs;
+}
+
+// Whether the game leaders read (game_leaders.h) fits before a switch on
+// Switch every's plain timer: the read and then the card's 10 s turn. At 5
+// and 10 s neither fits, and the read only made the switch late. 146 reads
+// logged on bench panels in December 2026 took 0.25 to 10 s, 0.9 s at the
+// median and under 4.8 s for 9 in 10, so the read gets 5 s. Off the plain
+// timer the switch waits for a break, and the read goes as before.
+constexpr uint32_t kLeadersRoomMs = 15u * 1000;
+inline bool leaders_fit(bool on_timer, uint32_t elapsed_ms, uint32_t switch_ms) {
+  if (!on_timer)
+    return true;
+  uint32_t left = elapsed_ms >= switch_ms ? 0 : switch_ms - elapsed_ms;
+  return left >= kLeadersRoomMs;
+}
+
 // A Live games scan picked the game already on the board, read from the same
 // side: keep it as it is, its last read included, so a score on the next
 // read is still compared against the one before and gets its splash. That
