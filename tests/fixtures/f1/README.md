@@ -19,6 +19,13 @@ weekend, for `test_racing.cpp`.
 - `stat_qatar_gap.json`, `stat_qatar_leader.json`, `stat_qatar_lapped.json`:
   one driver's `/competitors/<id>/statistics` each: with a gap to the
   leader, the winner after the flag, and a car a lap down.
+- `stat_abudhabi_race_post.json`, `stat_abudhabi_qual_post.json`,
+  `stat_abudhabi_lapped_post.json`: one driver's statistics for the 2026
+  Abu Dhabi Grand Prix (event 600057451), read on 2026-12-09 after the
+  weekend and trimmed: second place in the race (Piastri, competition
+  401839147) and in qualifying (Antonelli, 401839146), and 15th in the
+  race, a lap down (Camara). Once a session is over ESPN gives the gap
+  as `behindTime`, with no `gapToLeader`, and a lapped car `behindLaps`.
 - `qatar_race_tape.jsonl.z`: the whole race, zlib-compressed, one JSON line
   per document as the recorder saw it change: `{"t": seconds from the first,
   "k": "order" | "status" | "stat", "id": athlete id for a stat, "d": the

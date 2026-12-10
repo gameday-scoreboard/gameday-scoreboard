@@ -252,6 +252,34 @@ static void test_parsers() {
   CHECK_EQ(x.gap_ms, -1);
   CHECK_EQ((int) x.place, 12);
   CHECK_EQ((int) x.laps, 56);
+  // Once a session is over ESPN drops gapToLeader and gives the gap as
+  // behindTime (Abu Dhabi 2026, read after the race and qualifying): second
+  // place 1.672 s behind in the race, 0.117 s in qualifying; a lapped car
+  // has behindLaps and no time
+  std::string rp = slurp("fixtures/f1/stat_abudhabi_race_post.json");
+  StrSource srp(rp);
+  CHECK(parse_f1_stat_from(srp, x));
+  CHECK_EQ(x.gap_ms, 1672);
+  CHECK_EQ((int) x.place, 2);
+  CHECK_EQ((int) x.laps, 58);
+  std::string qp = slurp("fixtures/f1/stat_abudhabi_qual_post.json");
+  StrSource sqp(qp);
+  CHECK(parse_f1_stat_from(sqp, x));
+  CHECK_EQ(x.gap_ms, 117);
+  CHECK_EQ((int) x.place, 2);
+  std::string lpp = slurp("fixtures/f1/stat_abudhabi_lapped_post.json");
+  StrSource slpp(lpp);
+  CHECK(parse_f1_stat_from(slpp, x));
+  CHECK_EQ(x.gap_ms, -1);
+  CHECK_EQ((int) x.place, 15);
+  CHECK_EQ((int) x.laps, 57);
+  // Both: the live gap wins
+  std::string both =
+      "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"behindTime\",\"value\":900.0},"
+      "{\"name\":\"gapToLeader\",\"value\":4062.0}]}]}}";
+  StrSource sb(both);
+  CHECK(parse_f1_stat_from(sb, x));
+  CHECK_EQ(x.gap_ms, 4062);
   std::string empty = "{}";
   StrSource se(empty);
   CHECK(!parse_f1_stat_from(se, x));
@@ -1259,14 +1287,40 @@ static void test_after_flag() {
   CHECK(!f1_fresh(false, 1000, 1000 + kF1StaleMs));
   CHECK(!f1_fresh(false, 1000, 1000 + 150 * 1000));
   // Over only when the weekend and the session's status both say so, for
-  // the session the race is, and a round has read it
+  // the session the race is, and a round with the cars known has read it
   live.state = F1State::POST;
+  live.picked = true;
   CHECK(!f1_over(w, race, live, 1000));  // the weekend still says "in"
   w.s[race].state = F1State::POST;
   CHECK(f1_over(w, race, live, 1000));
   CHECK(!f1_over(w, race, live, 0));
   CHECK(!f1_over(w, -1, live, 1000));
   CHECK(!f1_over(w, race == 0 ? 1 : 0, live, 1000));
+  // Opened after the flag: the first round starts with no cars, so it reads
+  // the order and "post" but no driver's statistics. It isn't the result:
+  // the next round comes kF1RoundMs later and reads every car.
+  {
+    F1Race late;
+    f1_begin(late, 401839142, F1Kind::RACE);
+    uint32_t ids[kF1Cars];
+    CHECK_EQ((int) f1_pick_reads(late, kF1AllScenes, -1, 1000, ids, kF1StatReads), 0);
+    F1Status fin;
+    std::string fd = slurp("fixtures/f1/status_qatar_final.json");
+    StrSource fs(fd);
+    CHECK(parse_f1_status_from(fs, fin));
+    F1Order fo;
+    std::string od = slurp("fixtures/f1/order_qatar_mid.json");
+    StrSource os(od);
+    CHECK(parse_f1_order_from(os, fo));
+    f1_apply_round(late, fin, fo, &w, 1000, 0);
+    CHECK(late.state == F1State::POST);
+    CHECK(!f1_over(w, race, late, 1000));
+    CHECK_EQ(f1_round_every(f1_over(w, race, late, 1000)), kF1RoundMs);
+    // The second round has the cars to read, and with it the result is read
+    CHECK_EQ((int) f1_pick_reads(late, kF1AllScenes, -1, 1000 + kF1RoundMs, ids, kF1StatReads), (int) late.n);
+    f1_apply_round(late, fin, fo, &w, 1000 + kF1RoundMs, 1000);
+    CHECK(f1_over(w, race, late, 1000 + kF1RoundMs));
+  }
   // Never read: never drawn, over or not
   CHECK(!f1_fresh(true, 0, 1000));
   CHECK(!f1_fresh(false, 0, 1000));
