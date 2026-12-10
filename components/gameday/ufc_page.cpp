@@ -191,8 +191,9 @@ void GamedayComponent::apply_ufc_job_() {
       ESP_LOGI(TAG, "UFC: ESPN sends the details again");
   }
   // One of them missed or waited: the next read comes in minutes
-  // (ufc_read_every), not when the card next needs one
-  if (j.ufc_info_missed && !d.info_missed)
+  // (ufc_read_every), not when the card next needs one. While a refusal's
+  // wait runs, its own line above says when.
+  if (j.ufc_info_missed && !d.info_missed && !d.info_wait.waiting(now))
     ESP_LOGI(TAG, "UFC: a bout's or fighter's details are missing, reading again in %us",
              (unsigned) (::espn::kUfcMissMs / 1000));
   d.info_missed = j.ufc_info_missed;
