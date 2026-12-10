@@ -183,8 +183,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void reapply();
   // The hotspot page's Save: into ESPHome's slot and the live list, as
   // ESPHome's own page does, and if the panel is not on Wi-Fi PENDING_MS
-  // later the saved networks go back in memory. Main loop only.
-  void hotspot_save(const std::string &ssid, const std::string &password);
+  // later the saved networks go back in memory. False, saving nothing, for a
+  // blank name or a name or password too long to keep. Safe from the HTTP
+  // task; the save runs on the main loop.
+  bool hotspot_save(const std::string &ssid, const std::string &password);
 
   // How long a new password for a saved network gets before the panel goes
   // back to the one that worked.
