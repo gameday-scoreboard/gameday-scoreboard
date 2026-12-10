@@ -64,6 +64,7 @@
 #include "screen_picture.h"
 #include "other_scores.h"
 #include "scroll_speed.h"
+#include "score_ticker.h"
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
@@ -677,6 +678,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_ufc_pinned(bool pinned);
   // What the UFC page draws now (ufc_page.h), into its canvas. Main loop only.
   void ufc_draw(::espn::UfcCanvas &c);
+  // The Score ticker page (firmware/pages/score_ticker.yaml), whose canvas
+  // score_ticker.cpp makes the first time it shows, and Score ticker picked
+  // under Showing, so it comes back after a restart.
+  void set_tkr_page(lv_obj_t *page) { this->strip_.page.obj = page; }
+  bool tkr_pinned() const { return this->strip_.page.pinned != 0; }
+  void set_tkr_pinned(bool pinned);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -2684,6 +2691,23 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // only: the worker parses a day into job_.strip_games, and apply_strip_job_
   // copies it in here.
   struct Strip {
+    // The Score ticker page (score_ticker.h, score_ticker.cpp), which shows
+    // the same days. In here, so it adds no static RAM.
+    struct Page {
+      lv_obj_t *obj{nullptr};     // the page
+      lv_obj_t *canvas{nullptr};  // the screen's size, made when it first shows
+      lv_draw_buf_t buf{};
+      ESPPreferenceObject pref;
+      uint8_t pinned{0};  // 1: picked under Showing, saved as this one byte
+      bool on{false};     // the page is up on a lit screen
+      bool dirty{false};  // draw again though nothing moved
+      uint32_t tick_ms{0}, step_ms{0};
+      uint16_t favs{0}, mask{0};  // the favorites' leagues, and all the page reads (tkr_leagues)
+      uint16_t fresh{0};          // the ones with a day to show (tkr_fresh)
+      ::espn::TkrCrawl crawl;
+      ::espn::TkrSays says{::espn::TkrSays::LOADING};
+      F1Data::Fail refused;  // ESPN refused a day read (403, 429): every league waits
+    } page;
     ::espn::StripReads reads{};  // each followed league's day read
     ::espn::StripList games;
     uint32_t turn{0};       // the pass the ticker shows
@@ -2697,7 +2721,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PsString own;  // the board's own line as last drawn
     char line[::espn::kStripLine]{};  // the line with this pass's games, reused for each draw
   };
-  size_t strip_leagues_(uint8_t out[::espn::kStripLeagues]) const;
+  void load_tkr_();
+  void tkr_tick_();  // from loop(): whether the page is up, and its crawl
+  bool tkr_mask_();  // works out the page's leagues; true when they changed
+  void tkr_look_(bool again);
+  void tkr_day_(uint8_t league, bool ok);  // a league's day read ended
+  void tkr_frame_();
+  size_t strip_leagues_(uint8_t out[::espn::kStripKept]) const;
   int strip_due_() const;  // a league whose day read is due, -1 for none
   void start_strip_job_(uint8_t league);
   void run_strip_job_();

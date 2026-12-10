@@ -363,7 +363,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
      "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),

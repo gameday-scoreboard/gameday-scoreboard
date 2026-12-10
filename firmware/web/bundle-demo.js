@@ -196,6 +196,9 @@ const homeColleges = (state) => {
           <p class="hint" id="ufcNow" hidden></p>
           <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
         </div>
+        <div id="tkrCtls" hidden>
+          <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -1200,7 +1203,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC", "Score ticker": "Showing the score ticker" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -3609,6 +3612,7 @@ const homeColleges = (state) => {
       $("#f1Ctls").hidden = v !== "F1";
       $("#golfpCtls").hidden = v !== "Golf";
       $("#ufcCtls").hidden = v !== "UFC";
+      $("#tkrCtls").hidden = v !== "Score ticker";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },

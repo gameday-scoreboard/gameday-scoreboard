@@ -724,6 +724,7 @@ void GamedayComponent::setup() {
   this->load_f1_();
   this->load_golf_page_();
   this->load_ufc_();
+  this->load_tkr_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2890,6 +2891,7 @@ void GamedayComponent::loop() {
   this->f1_tick_();
   this->golf_page_tick_();
   this->ufc_tick_();
+  this->tkr_tick_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -2910,8 +2912,10 @@ void GamedayComponent::loop() {
   this->countdown_tick_();
   this->strip_tick_();
   if (this->busy_) {
-    // A day read for the ticker's other games never holds up the board's own.
-    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && this->strip_quiet_ms_() == 0)
+    // A day read for the ticker's other games never holds up the board's
+    // own. With the Score ticker page up, the days are what's on the screen.
+    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && !this->strip_.page.on &&
+        this->strip_quiet_ms_() == 0)
       this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
@@ -3046,8 +3050,11 @@ void GamedayComponent::loop() {
     return;
   }
   // A followed league's day for the ticker's other games, the same way, and
-  // only with kStripGapMs to go before the board's next read.
-  if (!paused && !side_wait && network::is_connected() && this->strip_quiet_ms_() >= ::espn::kStripGapMs &&
+  // only with kStripGapMs to go before the board's next read. The Score
+  // ticker page is only ever one somebody picked: no board reads to wait for.
+  if ((this->strip_.page.on ? paused && !this->backing_off_()
+                            : !paused && !side_wait && this->strip_quiet_ms_() >= ::espn::kStripGapMs) &&
+      network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const int lg = this->strip_due_();
     if (lg >= 0) {
@@ -10111,7 +10118,7 @@ void GamedayComponent::apply_top25_job_() {
 void GamedayComponent::set_ticker_scores(bool on) {
   if (on == this->ticker_scores())
     return;
-  if (!on) {
+  if (!on && !this->strip_.page.on) {
     // Off: the lists go, and the next time it's on every league reads afresh.
     ::espn::reset_in_place(this->strip_.games);
     this->strip_.reads = {};
@@ -10125,8 +10132,11 @@ void GamedayComponent::set_ticker_scores(bool on) {
 // The board's league, then each favorite's, at most kStripLeagues. A
 // leaderboard (golf) has no games to show. None while Live games switches too
 // fast for a day read to fit (strip_has_gap): the ticker then runs only the
-// board's own line, not scores nothing reads again.
-size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripLeagues]) const {
+// board's own line, not scores nothing reads again. With the Score ticker
+// page up, all of that page's leagues instead.
+size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
+  if (this->strip_.page.on)
+    return ::espn::tkr_league_list(this->strip_.page.mask, this->strip_.page.favs, out);
   if (this->live_mode_() && !this->live_fallback_) {
     const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
     const bool held = on_fav && this->prefs4_.collide == 0;
@@ -10150,9 +10160,10 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripLeagues]) cons
 }
 
 int GamedayComponent::strip_due_() const {
-  if (!this->ticker_scores() || !this->strip_.board || !this->clock_set_())
+  const Strip::Page &page = this->strip_.page;
+  if (!this->clock_set_() || (page.on ? page.refused.waiting(millis()) : !this->ticker_scores() || !this->strip_.board))
     return -1;
-  uint8_t lg[::espn::kStripLeagues];
+  uint8_t lg[::espn::kStripKept];
   const size_t n = this->strip_leagues_(lg);
   return ::espn::strip_due(this->strip_.reads, lg, n, this->strip_.games, millis(),
                            (int64_t) this->time_->timestamp_now());
@@ -10186,7 +10197,7 @@ void GamedayComponent::run_strip_job_() {
 
 void GamedayComponent::apply_strip_job_() {
   Job &j = this->job_;
-  uint8_t lg[::espn::kStripLeagues];
+  uint8_t lg[::espn::kStripKept];
   const size_t n = this->strip_leagues_(lg);
   const char *name = ::espn::league_key((League) j.strip_league);
   if (this->job_moot_) {
@@ -10203,6 +10214,7 @@ void GamedayComponent::apply_strip_job_() {
   if (!j.strip_ok) {
     r->fail_ms = now;
     ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
+    this->tkr_day_(j.strip_league, false);
     return;
   }
   r->fail_ms = 0;
@@ -10227,6 +10239,7 @@ void GamedayComponent::apply_strip_job_() {
   ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u kept", name,
            (unsigned) games, (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
            (unsigned) v.size());
+  this->tkr_day_(j.strip_league, true);
   this->ticker_put_();
 }
 
@@ -10274,10 +10287,12 @@ void GamedayComponent::ticker_put_() {
   if (lbl == nullptr)
     return;
   Strip &st = this->strip_;
-  const bool on = this->ticker_scores() && st.board && !this->recap_on_ && !this->demo_playing_();
-  uint8_t lg[::espn::kStripLeagues];
+  // The Score ticker page has the list to itself while it is up.
+  const bool on = this->ticker_scores() && st.board && !this->recap_on_ && !this->demo_playing_() && !st.page.on;
+  uint8_t lg[::espn::kStripKept];
   const size_t n = on ? this->strip_leagues_(lg) : 0;
-  ::espn::strip_show(st.reads, st.games, lg, n, millis(), (int64_t) this->time_->timestamp_now());
+  if (!st.page.on)
+    ::espn::strip_show(st.reads, st.games, lg, n, millis(), (int64_t) this->time_->timestamp_now());
   const char *text = st.own.c_str();
   bool rc = false;
   if (on) {

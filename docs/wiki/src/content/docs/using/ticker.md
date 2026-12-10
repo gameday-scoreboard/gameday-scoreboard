@@ -78,6 +78,8 @@ Each time the line comes around, the next three games take their place, so a bus
 - The game on the board is left out, since its score is already there.
 - The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
 
+For every game of the day across the whole panel, see [Score ticker](/using/score-ticker/).
+
 The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
 
 In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**.
@@ -110,6 +112,8 @@ A panel that runs warm, or restarted because its power dipped, says so on its bo
 | 10 | 4 |
 | 15 | 9 |
 | 20 | 22 |
+
+The [Score ticker](/using/score-ticker/) page scrolls at this speed too.
 
 A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
 
