@@ -11,7 +11,9 @@
 # faces a way, kept until another is clearly nearer. A frame is pixels on one
 # canvas and up to kF1Texts lines of text on labels over it, as the F1 page's
 # is (components/gameday/racing_page.h); gd_fl_draw makes both the first time
-# a plane shows, the size of the screen, in PSRAM. Between reads the planes
+# a plane shows, the canvas on the screen's picture in PSRAM, which the
+# Weather page's sky shares (components/gameday/screen_picture.h). Between
+# reads the planes
 # move on by dead reckoning. With no plane the page is a message
 # (components/gameday/flights_page.h).
 #
@@ -79,12 +81,13 @@ script:
             uint32_t rgb;
             bool shown;
           };
-          // The canvas, its pixels, the frame, the labels and their last
-          // state, made once and kept in PSRAM: nothing of them is in the
-          // page's widgets, so a panel that never shows Flights pays nothing.
+          // The canvas, the frame, the labels and their last state, made
+          // once and kept in PSRAM, and the canvas shows the screen's
+          // picture (screen_picture.h; the Weather page's sky draws in it
+          // too): nothing of them is in the page's widgets, so a panel that
+          // never shows Flights pays nothing.
           struct Keep {
             ::espn::F1Frame frame;
-            lv_draw_buf_t buf;
             lv_obj_t *canvas;
             Was was[::espn::kF1Texts];
             lv_obj_t *label[::espn::kF1Texts];
@@ -94,12 +97,10 @@ script:
           lv_obj_t *msg = id(gd_fl_msg);
           if (keep == nullptr) {
             keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
-            const uint32_t size = LV_DRAW_BUF_SIZE(W, H, LV_COLOR_FORMAT_RGB565);
-            lv_draw_buf_init(&keep->buf, W, H, LV_COLOR_FORMAT_RGB565, 0, ::espn::psram_alloc(size), size);
-            lv_draw_buf_set_flag(&keep->buf, LV_IMAGE_FLAGS_MODIFIABLE);
+            lv_draw_buf_t *buf = gameday::screen_picture();
             lv_obj_t *page = lv_obj_get_parent(msg);
             keep->canvas = lv_canvas_create(page);
-            lv_canvas_set_draw_buf(keep->canvas, &keep->buf);
+            lv_canvas_set_draw_buf(keep->canvas, buf);
             lv_obj_set_pos(keep->canvas, 0, 0);
             lv_obj_add_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN);
             for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
@@ -110,8 +111,8 @@ script:
               keep->label[i] = l;
             }
             ::espn::F1Frame &f = keep->frame;
-            f.px = (uint16_t *) keep->buf.data;
-            f.stride = (int) (keep->buf.header.stride / 2);
+            f.px = (uint16_t *) buf->data;
+            f.stride = (int) (buf->header.stride / 2);
             f.w = (int) W;
             f.h = (int) H;
             // The message sits in the middle of a taller screen

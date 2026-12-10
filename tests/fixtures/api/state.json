@@ -8,8 +8,10 @@
   "rows": 1,
   "big": "game",
   "serpentine": false,
+  "built": "128x64",
   "mode": 4,
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,
@@ -187,6 +189,8 @@
   "wxon": true,
   "wxpage": false,
   "wxunit": 0,
+  "wxline": 0,
+  "wxlook": 1,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -228,6 +232,8 @@
     "on": false,
     "scene": ""
   },
+  "ufccards": "main",
+  "ufcfighters": "4285679:Israel Adesanya",
   "ufc": {
     "on": false,
     "card": "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV",
@@ -238,6 +244,7 @@
     "round": 3,
     "clock": 137,
     "title": false,
+    "ahead": 0,
     "read_s": 6,
     "fails": 0
   },

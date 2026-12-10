@@ -6,6 +6,9 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
+#include <nvs.h>
+#include <nvs_flash.h>
+
 namespace esphome {
 namespace panel_layout {
 
@@ -78,6 +81,32 @@ static const char *layout_name(Hub75PanelLayout layout) {
   return "?";
 }
 
+// The built-as shape lives outside ESPHome's settings, in the "gameday" NVS
+// namespace that scripts/factory_flash.py writes at the factory (its QC flag
+// is there too, components/gameday/qc.h). Factory Reset erases all of NVS
+// and then writes this one byte back (factory_reset() below). Change the
+// names here and in factory_flash.py together.
+static const char *const BUILT_NAMESPACE = "gameday";
+static const char *const BUILT_KEY = "built_shape";
+
+static bool load_built(uint8_t *value) {
+  nvs_handle_t h;
+  if (nvs_open(BUILT_NAMESPACE, NVS_READONLY, &h) != ESP_OK)
+    return false;
+  const bool ok = nvs_get_u8(h, BUILT_KEY, value) == ESP_OK;
+  nvs_close(h);
+  return ok;
+}
+
+static bool save_built(uint8_t value) {
+  nvs_handle_t h;
+  if (nvs_open(BUILT_NAMESPACE, NVS_READWRITE, &h) != ESP_OK)
+    return false;
+  const bool ok = nvs_set_u8(h, BUILT_KEY, value) == ESP_OK && nvs_commit(h) == ESP_OK;
+  nvs_close(h);
+  return ok;
+}
+
 bool PanelLayout::store_(ESPPreferenceObject &pref, uint8_t value) {
   if (pref.save(&value) && global_preferences->sync())
     return true;
@@ -96,18 +125,23 @@ void PanelLayout::setup() {
   const bool had_cols = this->pref_.load(&cols);
   if (!this->rows_pref_.load(&rows))
     rows = 1;  // saved before there were rows
-  if (!had_cols || !panel_shape::shape_ok(cols, rows, this->max_cols_, this->max_rows_)) {
-    // First boot (or after Factory Reset): keep the build's default as the
-    // choice, so an update from a build with another default can't change it.
-    // The DIY installer flashes a one-panel or a two-panel build and both
-    // update from the one-panel stream.
-    cols = this->default_cols_;
-    rows = 1;
-    ESP_LOGI(TAG, "No saved panel shape, saving the default %ux%u", cols, rows);
-    this->pref_.save(&cols);
-    this->rows_pref_.save(&rows);
+  this->built_byte_present_ = load_built(&this->built_byte_);
+  const panel_shape::BootShape boot =
+      panel_shape::boot_shape(had_cols, panel_shape::Shape{cols, rows}, this->built_byte_present_, this->built_byte_,
+                              this->default_cols_, this->max_cols_, this->max_rows_);
+  if (boot.save_shape) {
+    // A fresh install or a Factory Reset: start in the built-as shape, or
+    // the build's default on a panel built at home. Saved, so an update to a
+    // build with another default can't change it.
+    ESP_LOGI(TAG, "No saved panel shape, starting as %ux%u", boot.shape.cols, boot.shape.rows);
+    this->pref_.save(&boot.shape.cols);
+    this->rows_pref_.save(&boot.shape.rows);
     global_preferences->sync();
   }
+  cols = boot.shape.cols;
+  rows = boot.shape.rows;
+  this->has_built_ = boot.has_built;
+  this->built_ = boot.built;
   this->cols_ = cols;
   this->rows_ = rows;
   this->big_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_big_v1"));
@@ -174,12 +208,39 @@ void PanelLayout::set_serpentine(bool on) {
     App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }
 
+void PanelLayout::factory_reset() {
+  if (this->built_byte_present_)
+    ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as byte 0x%02X", this->built_byte_);
+  else
+    ESP_LOGI(TAG, "Factory reset: erasing every setting");
+  // ESPHome's own reset, as its factory_reset button does it: erases the
+  // whole NVS partition and stops ESPHome's saves until the restart, so no
+  // pending setting is written back. It leaves NVS shut down (ESPHome
+  // 2026.11 esp32/preferences.cpp: nvs_flash_deinit, nvs_flash_erase).
+  global_preferences->reset();
+  // Then the bench's built-as byte alone goes back, as it was read at boot,
+  // and NVS is shut again so nothing else writes before the restart. A panel
+  // built at home has none to keep. A power cut between the erase and this
+  // write loses it: the unit then starts in the build's default, as every
+  // reset did before, and setup treats it as built at home.
+  if (this->built_byte_present_ && nvs_flash_init() == ESP_OK) {
+    if (!save_built(this->built_byte_))
+      ESP_LOGW(TAG, "Couldn't keep the built-as byte");
+    nvs_flash_deinit();
+  }
+  App.safe_reboot();
+}
+
 void PanelLayout::dump_config() {
   ESP_LOGCONFIG(TAG,
                 "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)\n  Bigger screen shows: %s\n"
                 "  Serpentine: %s\n  Driver layout: %s",
                 this->cols_, this->rows_, this->max_cols_, this->max_rows_, panel_shape::big_word(this->big_),
                 YESNO(this->serpentine_), layout_name(this->layout_));
+  if (this->has_built_)
+    ESP_LOGCONFIG(TAG, "  Built as: %ux%u", this->built_.cols, this->built_.rows);
+  else
+    ESP_LOGCONFIG(TAG, "  Built as: none (built at home)");
 }
 
 }  // namespace panel_layout

@@ -67,6 +67,13 @@ Lima, 2024-03-23) and `doctor` (401698646, Rongzhu vs Padilla, 2024-09-07).
 - `card_results.json`: those five past bouts as the site scoreboard has
   them, put together by hand under one made-up event.
 
+The `fighter_*.json` files are UFC 335's main event fighters' documents on
+the core API (`sports.core.api.espn.com/v2/sports/mma/athletes/<id>`),
+recorded 2026-12-09, cut to the fields about the fighter's size and age:
+
+- `fighter_2504169.json`: Charles Oliveira, 5' 10", reach 74", age 37.
+- `fighter_4881999.json`: Diego Lopes, 5' 11", reach 72.5", age 31.
+
 Values the tests expect were read from these files with Python's `json`
 module (names, records, rounds, clocks, states, `matchNumber`, `types`),
 not from the code under test.
