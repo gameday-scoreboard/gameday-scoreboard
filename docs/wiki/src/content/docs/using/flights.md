@@ -23,7 +23,7 @@ The **Flights** card on the device page's Customize tab has these settings:
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window** or **Flight board**. See [What the panel shows](#what-the-panel-shows).
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
-The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**.
+The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
 
 ## What the panel shows
 
@@ -43,7 +43,7 @@ Each look shows as many of these as fit the panel:
 - the altitude and ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - how far away it is and in which direction, like **2.4 mi SW**
 
-When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel says **Overhead in 40 s** instead of the distance, counting down.
+When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
 The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
 

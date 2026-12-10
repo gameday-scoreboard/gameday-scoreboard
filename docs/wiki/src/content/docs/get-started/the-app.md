@@ -123,6 +123,10 @@ On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
 - **Live games**: the leagues it follows and **Switch every**, and on iPhone **Pick the best game** and **Favorites take over**. Choosing leagues here doesn't change the panel's mode. See [Modes](/using/modes/).
 
+:::note[Coming in the next app update]
+**Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
+:::
+
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
 
 ### Settings
@@ -145,7 +149,7 @@ On iPhone, once the panel runs firmware with setup on its device page, **Walk th
 :::
 
 :::note[Coming in the next app update]
-On iPhone, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+On iPhone and Android, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
 :::
 
 :::note[Coming in the next app update]
@@ -164,6 +168,10 @@ On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel si
 
 :::note[Coming in the next app update]
 In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 :::
 
 :::note[Coming in the next app update]
@@ -210,7 +218,7 @@ On iPhone and Android, **Display** gets **Team records** after **Live pictures**
 
 On iPhone and Android, **Between games** under **Display** has a **Game leaders** switch after **Countdown to the next game**. At halftime and the final, each team's top players from the box score take a turn with the board (see [Between games](/using/device-page/#between-games)). The switch shows once the panel runs firmware with the card.
 
-On iPhone, **Between games** under **Display** has a **College Top 25** switch after **Game leaders**. While the panel follows a college football or basketball team, the AP poll takes a turn with the board every 10 minutes, a page at a time (see [College Top 25](/using/top-25/)). The switch shows once the panel runs firmware with the card.
+On iPhone, **Between games** under **Display** has a **College Top 25** switch after **Game leaders**. While the panel follows a college football or men's college basketball team, the AP poll takes a turn with the board every 10 minutes, a page at a time (see [College Top 25](/using/top-25/)). The switch shows once the panel runs firmware with the card.
 
 On iPhone, **Between games** also has a **News headlines** switch after **College Top 25**. Every 3 minutes between games, one of ESPN's latest headlines for your teams, or for your leagues on **Live games**, takes a turn with the board (see [News headlines](/using/news/)). It's off until you turn it on, and the switch shows once the panel runs firmware with the card.
 
@@ -230,6 +238,12 @@ On Android, the **Weather** section also has the device page's **Degrees**: **Au
 
 :::note[Coming in the next app update]
 The iPhone app gets **Degrees** in its **Weather** section and the kickoff forecast on the Board too, so both are in both apps.
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, the **Weather** section also has the device page's **Bottom line**, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). It shows once the panel runs firmware with the setting.
+
+**Weather look**, under **Bottom line** in both apps, picks how the Weather page draws the weather: **Sky**, **Big picture**, **Day ahead** or **Take turns** (see [Pick a look](/using/weather/#pick-a-look)). It shows once the panel runs firmware with the setting.
 :::
 
 On iPhone and Android, **Display** has the device page's **Game-day wake** and **After the game**, under the night schedule in **Screen** on iPhone and under ticker speed in the **Screen** card on Android: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on **Turn off** or **Show the clock**, and the line under **After the game** says what the panel will do. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). They show once the panel runs firmware with them.
@@ -269,7 +283,21 @@ On Android, **Showing** on the Board offers **Golf**, after **F1**, once the pan
 :::
 
 :::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and under **Showing** a line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. **UFC settings under Customize** opens the settings. The demo panel has a fight card to try.
+
+**Customize** has a **UFC** card after **Golf page**, like the device page's. **Fight cards** is how much of every card shows: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on in **Settings**; tap a fighter to follow them, and tap again to stop. The card and the link show once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow).
+:::
+
+:::note[Coming in the next app update]
+On Android, **Showing** on the Board offers **Score ticker**, after **UFC**, once the panel runs firmware with the [Score ticker](/using/score-ticker/). While it's on **Score ticker**, the top of the Board says **Showing the score ticker**, and a line under **Showing** says which games it runs and that **Ticker speed** in **Settings > Display** sets its pace. The app doesn't list the games. The demo panel shows three made-up ones, as the panel draws them: one on now, one final and one later today.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window** or **Flight board** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
@@ -278,6 +306,16 @@ On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware w
 
 :::note[Coming in the next app update]
 On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and a line under **Showing** says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. The demo panel has a fight card to try.
+
+**UFC settings** under **Showing** opens **UFC** on **Customize**, like the device page's UFC card (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. With **Fight cards** off, the line under **Showing** says when no fighter you follow is on the card. The settings show once the panel runs firmware with them, and the demo panel's fighter search finds the two fighters in its main event.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Showing** on the Board offers **Score ticker**, after **UFC**, once the panel runs firmware with the [Score ticker](/using/score-ticker/). While it's on **Score ticker**, the top of the Board says **Showing the score ticker**, and the line under **Showing** says it stays up until you pick another page, which games it runs, and that **Ticker speed** under **Settings > Display** sets its pace. The demo panel draws three of its games the way the panel does: one on now with its clock in gold, one final in gray with the loser's score dimmed, and one later today with its start time in blue.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
@@ -306,6 +344,22 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+:::
+
+### Help shape Game Day
+
+:::note[Coming in the next app update]
+In both apps, **Settings > Help** starts with **Help shape Game Day: Suggest an idea or a change**. It's one box for any idea, about the panel or the app:
+
+- **Your idea** is the only thing you have to fill in.
+- **About** picks what it's about, like the ticker or big plays, or **Something new** or **Not sure**.
+- **Email** is optional, so we can ask you about it and tell you if it happens. It's never used for anything else.
+- **Invite me to try ideas before they ship** asks us to invite you to the Beta Lab when your idea gets a first version there.
+- **Include my panel details** is ticked to start with, and lists exactly what goes with your idea: the app's version, and your panel's firmware version and board. Your Wi-Fi name, address and location never go. Untick it to send none of them.
+
+Tap **Send**. If the idea can't be sent, the app says so and keeps everything you wrote, so you can tap **Try again**. The line under the box, **Or try what's coming next in the Beta Lab.**, opens the Beta Lab in your browser.
+
+Under that, **Try it on my panel** lists what's on the Beta Lab's shelves in your panel's size, with **Stop** to end one early. See [Try it on my panel](#try-it-on-my-panel).
 :::
 
 ## Your panels

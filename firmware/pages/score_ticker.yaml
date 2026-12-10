@@ -1,0 +1,27 @@
+# Score ticker: every game of the day in the leagues the owner follows, as
+# cards crawling across the whole screen, a page under "Showing" after UFC.
+# The games come from the day reads behind the ticker's other games
+# (components/gameday/score_strip.h), read while the page is up on a lit
+# screen; the cards, the crawl and the messages are
+# components/gameday/score_ticker.h's. Scroll Speed sets the pace.
+#
+# Picked under Showing, Score ticker stays up through restarts and power cuts
+# (the component saves the pick) until somebody picks something else there,
+# as Golf and UFC do. The screens that tell the owner something (Wi-Fi, a
+# banner, the night schedule) are on LVGL's top layer and show over it.
+#
+# No widgets, scripts or on_boot here, whose objects would sit in internal
+# RAM. The component makes the canvas in PSRAM the first time the page shows,
+# and gameday-common.yaml's on_boot hands the page over with Golf's and UFC's.
+
+lvgl:
+  pages:
+    - id: gd_tkr_page
+      bg_color: 0x000000
+      scrollbar_mode: "OFF"
+
+lvgl_page_manager:
+  pages:
+    - page: gd_tkr_page
+      friendly_name: "Score ticker"
+      order: 53

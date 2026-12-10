@@ -97,7 +97,7 @@ jobs:
           ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           RUN=""
           CHECK=""
-          for v in moonhub75 moonhub75-2panel waveshare; do
+          for v in moonhub75 waveshare; do
             CHECK="$CHECK $v"
             if echo "$ASSETS" | grep -qx "firmware-$v.zip"; then
               echo "$v firmware from the $TAG release asset firmware-$v.zip"

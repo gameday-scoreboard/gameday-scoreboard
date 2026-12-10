@@ -243,6 +243,13 @@ inline int health_json(char *buf, size_t size, const Health &h) {
                   h.psram_kb, rssi, espn, h.version, (long long) h.built, h.channel);
 }
 
+// Seconds since a read at read_ms, -1 for none yet (0). Both are millis(),
+// and now_ms is the later one: the caller copies read_ms before it reads the
+// clock. A read_ms past now_ms can't be told from one 49 days old.
+inline int32_t read_age_s(uint32_t read_ms, uint32_t now_ms) {
+  return read_ms != 0 ? (int32_t) ((now_ms - read_ms) / 1000) : -1;
+}
+
 // The "ages" object in /gameday/state: seconds since the last weather and
 // plane reads, the F1 page's last round and the UFC page's last good card
 // read (-1 for none yet), and the seconds left before Flights tries again.

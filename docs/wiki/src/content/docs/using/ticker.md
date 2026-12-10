@@ -16,6 +16,8 @@ The ticker is the line that scrolls along the bottom of the panel. It carries wh
 | At a break | Halftime in football, the hits and errors between half innings in baseball, the series or the team stats in basketball, the series or records in hockey, and the goals, cards and stats at half time in soccer. |
 | After the final | "Final" with the records, or the sport's result line, like hits and errors in baseball or the goals in soccer. |
 
+A college team ranked in the AP Top 25 has its rank in front of its name in the ticker, before the game, at halftime and after the final, like "#19 ILL", or "#19 ILL 7-0" where the ticker gives the records.
+
 Before a playoff game in baseball, basketball and hockey, the ticker starts with the round, like "NLCS - Game 2", as football's does with a bowl or playoff name.
 
 Before a regular-season football game the ticker starts with the week, like "Week 8". Before any game at an open-air venue it ends with ESPN's forecast for it, like "76F Cloudy at Hard Rock Stadium". Indoor venues and games with no forecast keep just the venue.
@@ -70,13 +72,17 @@ Each time the line comes around, the next three games take their place, so a bus
 
 `Allen pass short right to Kincaid for 12 yards | PHI 7 ARI 14 1st 6:43 · KC 21 DEN 17 Final · CAR @ MIN 4:25 PM`
 
-- The team names are in each team's color. A live game's clock is yellow, a final is gray, and a game later today shows its start time in blue.
+- The team names are in each team's color. A live game's clock is yellow, a final is gray, and a game later today shows its start time in blue, or TBD when it has none yet.
 - At the final, the winner's score is bright and the loser's is dim.
 - Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.
-- The game on the board is left out, since its score is already there.
-- The leagues are the board's own and your favorites' leagues, up to four. Golf and F1 have no games to list.
+- The game on the board is left out, since its score is already there. Its own line reads the same as with the switch off, a college team's rank included: `#8 ORE, #19 ILL | PHI 7 ARI 14 1st 6:43`.
+- The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
+
+For every game of the day across the whole panel, see [Score ticker](/using/score-ticker/).
 
 The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
+
+In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. On **Alternate** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
 
 The scores show while the board has a game up, before, during and after it. They wait while a recap or the demo plays. During a basketball game on a 128-wide board, the row under the clock takes the ticker's place as usual (see [The switches](#the-switches)), so the scores show at breaks and before and after the game.
 
@@ -93,9 +99,7 @@ The ticker also says when something needs your attention:
 
 For the messages that take over the whole board, see [Panel messages](/help/panel-messages/).
 
-A panel that is too warm or on a weak power supply says so on its bottom line every two minutes, for 15 seconds: "Too warm, dimming" in orange or "Check power supply" in red. See [Brightness, panel on and off, and the clock](/using/brightness-and-clock/#heat-and-power-protection).
-
-The two lines read "Running warm" and "Power dipped". The panel no longer dims itself for either.
+A panel that runs warm, or restarted because its power dipped, says so on its bottom line every two minutes, for 15 seconds: "Running warm" in orange or "Power dipped" in red. It stays at your brightness for both. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 ## Ticker speed
 
@@ -108,6 +112,8 @@ The two lines read "Running warm" and "Power dipped". The panel no longer dims i
 | 10 | 4 |
 | 15 | 9 |
 | 20 | 22 |
+
+The [Score ticker](/using/score-ticker/) page scrolls at this speed too.
 
 A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
 
