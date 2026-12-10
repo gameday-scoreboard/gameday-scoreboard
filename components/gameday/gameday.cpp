@@ -992,7 +992,7 @@ void GamedayComponent::schedule_tick_() {
     this->pref10_.save(&p);
     this->sync_prefs_();
     ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) want).c_str());
-    this->set_active_list_((uint8_t) want, false);
+    this->set_active_list_((uint8_t) want, false, false);  // not the owner's pick: a panel that is off stays off
     return;
   }
   if (want == 0 && p.sched_applied != 0 && !locked) {
@@ -1010,10 +1010,10 @@ void GamedayComponent::schedule_tick_() {
              sport != 0 ? ::espn::kSportRowNames[sport - 1] : before == 0 ? "every favorite" : this->list_name_(before).c_str());
     // play_list_ drops a sport row the favorites no longer make.
     this->play_list_(sport != 0 ? 0 : before, sport != 0 && ::espn::sport_row_has(this->sport_rows_(), sport) ? sport : 0,
-                     false);
+                     false, 0, false);
     if (mode != (uint8_t) Mode::FAVORITES && this->prefs2_.mode == (uint8_t) Mode::FAVORITES &&
         ::espn::read_mode(mode) >= 0)
-      this->set_mode_(mode);
+      this->set_mode_(mode, false);
   }
 }
 
@@ -1129,7 +1129,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
 // From the page, Home Assistant or the remote (announce: the name goes up on
 // the board, so a press in the dark says what it picked). Favorite teams
 // starts playing it, from its first card.
-void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney) {
+void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney, bool owner_pick) {
   this->clear_held_(false);  // the pick below plays the list from its first card
   const uint16_t sport_was = this->sport_list_();
   const uint8_t tourney_was = this->prefs_tourney_.tourney;
@@ -1170,7 +1170,7 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
     this->recap_fwd_round_[0] = '\0';
   }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
-    this->set_mode_((uint8_t) Mode::FAVORITES);
+    this->set_mode_((uint8_t) Mode::FAVORITES, owner_pick);
     return;
   }
   if (sport_was != 0 || this->sport_list_() != 0) {
@@ -1183,7 +1183,7 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
                this->list_name_(n).c_str(), ::espn::list_leagues_text(this->sport_list_()).c_str());
     this->board_ready_ = false;
     this->board_pending_ms_ = millis() == 0 ? 1 : millis();
-    this->restart_board_();
+    this->restart_board_(true, owner_pick);
     return;
   }
   // As a change to the favorites list: drop the board and pick again from
@@ -1259,7 +1259,7 @@ void GamedayComponent::tourney_tick_() {
     // (play_list_ would switch to Favorite teams and drop the hold).
     ESP_LOGI(TAG, "%s is over: back to every favorite", ::espn::kTourneys[t - 1].name);
     if (this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->prefs11_.held == 0) {
-      this->play_list_(0, 0, false);
+      this->play_list_(0, 0, false, 0, false);
       this->say(std::string(::espn::kTourneys[t - 1].name) + " is over", 3);
     } else {
       this->stop_sport_row_();
@@ -2121,7 +2121,7 @@ void GamedayComponent::select_mode(const std::string &option) {
     ESP_LOGW(TAG, "Unknown mode '%s'", option.c_str());
 }
 
-void GamedayComponent::set_mode_(uint8_t m) {
+void GamedayComponent::set_mode_(uint8_t m, bool owner_pick) {
   if (m == this->prefs2_.mode) {
     if (this->mark_setup_done_())
       this->emit_({});  // redraw the ticker without the setup prompt
@@ -2139,7 +2139,7 @@ void GamedayComponent::set_mode_(uint8_t m) {
   this->sync_prefs_();
   if (this->mode_select_ != nullptr)
     this->mode_select_->publish_state(mode_option(m));
-  this->restart_board_();
+  this->restart_board_(true, owner_pick);
 }
 
 void GamedayComponent::set_rotate_minutes(int minutes) {
