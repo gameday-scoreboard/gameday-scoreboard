@@ -1644,7 +1644,8 @@ const homeColleges = (state) => {
   // The weather card's town: Look up (or Enter) posts it; the same town again
   // retries a lookup that found nothing.
   const town = $("#town");
-  const postTown = () => setGD({ town: town.value.trim() });
+  const townSeen = { town: null };
+  const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
@@ -1656,7 +1657,7 @@ const homeColleges = (state) => {
   const renderWeather = () => {
     $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
-    if (document.activeElement !== town) town.value = S.town || "";
+    fillField(town, "town", townSeen);
     // Older firmware has Fahrenheit only.
     $("#wxUnitRow").hidden = S.wxunit === undefined;
     if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
@@ -1697,6 +1698,7 @@ const homeColleges = (state) => {
   const flRad = $("#flRad");
   const flFace = $("#flFace");
   const flRx = $("#flRx");
+  const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
@@ -1706,7 +1708,7 @@ const homeColleges = (state) => {
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-    setGD({ flrx: v });
+    saveBoxes(rxSeen, { flrx: v });
   };
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
@@ -1778,7 +1780,7 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flFace) flFace.value = String(S.flface);
-    if (document.activeElement !== flRx) flRx.value = S.flrx || "";
+    fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
@@ -3003,10 +3005,10 @@ const homeColleges = (state) => {
     return ok;
   };
   const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
-  const fillField = (input, key) => {
+  const fillField = (input, key, seen = msgSeen) => {
     const v = boxText(key);
-    if (v === msgSeen[key] || msgSeen.saving || document.activeElement === input) return;
-    msgSeen[key] = v;
+    if (v === seen[key] || seen.saving || document.activeElement === input) return;
+    seen[key] = v;
     // Home Assistant or a backup can set minutes the list doesn't offer
     // (3, 7): shown as their own choice, in order, not as a blank.
     if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
