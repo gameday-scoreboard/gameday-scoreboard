@@ -81,7 +81,7 @@ Some things the board shows only as ESPN has them:
 
 ## The Golf page
 
-**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow. It's the last page under **Showing**, after F1.
+**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow.
 
 ### Turning it on
 

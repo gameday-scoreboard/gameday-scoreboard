@@ -68,6 +68,6 @@ The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
 
-## The next three games
+## Your club's next game
 
-On the device page, the **Up next** list under the board shows your club's next three games after the one on the board, with the opponent, the day and time and the TV channel. It comes from the club's league schedule, so a cup game the panel is about to follow may not be in it.
+In Favorite teams, your club has a row in the [Up next list](/using/device-page/#up-next) on the device page: the live score, the final, or the next kickoff and TV channel.
