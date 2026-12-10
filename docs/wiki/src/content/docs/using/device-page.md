@@ -165,7 +165,7 @@ Football's timeout pips and soccer's red card marks stay under the logos either 
 
 ### Celebrations
 
-The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball only celebrates the win, so the switch makes no difference there.
+The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball celebrates the win and, on **Full**, your team's threes, dunks and alley-oops. The other side's show only in Live games, with the switch on.
 
 A **Celebrations** choice sets how big the show is:
 
