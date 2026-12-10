@@ -83,30 +83,49 @@ inline void f1_big_header(F1Frame &f, const F1PageIn &in, int x, int y) {
   f1_text(f, f.w - 1, y, t, kF1Grey, F1Font::F8, F1Align::RIGHT);
 }
 
-// The leader's and the followed driver's codes beside their dots: the
-// leader's above, the followed driver's below, on the dot's left where the
-// right has no room or the other code is there. Kept between rows y0 and y1.
-inline void f1_big_tags(F1Frame &f, const F1PageIn &in, const F1Named (&named)[2], int y0, int y1) {
+// The leader's and the followed driver's codes beside their dots, between
+// rows y0 and y1. Of the four corners of its dot a code takes the one over
+// the fewest cars and the least track, the leader's starting above and the
+// followed driver's below, and stays there until another is clearly better.
+inline void f1_big_tags(F1Frame &f, const F1PageIn &in, F1PageState &ps, const F1Named (&named)[2], int y0, int y1) {
   const F1Race &r = *in.race;
   const int w = 3 * f1_cell_w(F1Font::F8), h = f1_cell_h(F1Font::F8);
-  int lx = 0, ly = 0;
+  const int stride = f.stride > 0 ? f.stride : f.w;
+  const uint16_t track = f1_565(kF1TrackRgb);
+  int lx = -w, ly = -h;  // the leader's code, off the screen until it is placed
   for (int k = 1; k >= 0; k--) {
     if (!named[k].on)
       continue;
-    const F1Car &c = r.car[k == 1 ? 0 : in.follow];
-    const int right = named[k].x + 5, left = named[k].x - 4 - w;
-    int x = right + w <= f.w - 1 ? right : left, y = named[k].y + (k == 1 ? -11 : 3);
-    y = y < y0 ? y0 : (y + h - 1 > y1 ? y1 - h + 1 : y);
-    auto hit = [&]() { return named[1].on && x < lx + w && lx < x + w && y < ly + h && ly < y + h; };
-    if (k == 1) {
-      lx = x;
-      ly = y;
-    } else if (hit()) {
-      x = x == right ? left : right;
-      if (x < 0 || x + w > f.w || hit())
+    int best = -1, best_cost = 0, best_x = 0, best_y = 0;
+    for (int c = 0; c < 4; c++) {  // 1: left of the dot, 2: the other side of it up or down
+      const int x = (c & 1) != 0 ? named[k].x - 4 - w : named[k].x + 5;
+      const bool above = (k == 1) != ((c & 2) != 0);
+      int y = named[k].y + (above ? -11 : 3);
+      y = y < y0 ? y0 : (y + h - 1 > y1 ? y1 - h + 1 : y);
+      if (x < 0 || x + w > f.w - 1 || (x < lx + w && lx < x + w && y < ly + h && ly < y + h))
         continue;
+      int cost = c == ps.tag[k] ? 0 : 24;  // six pixels of a car
+      for (int yy = y; f.px != nullptr && yy < y + h; yy++)
+        for (int xx = x; xx < x + w; xx++) {
+          const uint16_t p = f.px[yy * stride + xx];
+          cost += p == 0 ? 0 : (p == track ? 1 : 4);
+        }
+      if (best < 0 || cost < best_cost) {
+        best = c;
+        best_cost = cost;
+        best_x = x;
+        best_y = y;
+      }
     }
-    f1_text(f, x, y, c.code, k == 1 ? f1_on_black(c.rgb) : kF1Yellow);
+    if (best < 0)
+      continue;
+    ps.tag[k] = (uint8_t) best;
+    if (k == 1) {
+      lx = best_x;
+      ly = best_y;
+    }
+    const F1Car &car = r.car[k == 1 ? 0 : in.follow];
+    f1_text(f, best_x, best_y, car.code, k == 1 ? f1_on_black(car.rgb) : kF1Yellow);
   }
 }
 
@@ -237,7 +256,7 @@ inline void f1_big_track(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     f1_big_fit(ps, in.outline, 6, 12, 116, 87);
     f1_track_map(f, in, ps, true, named);
     f1_big_header(f, in, 2, 2);  // clear of a caution's border
-    f1_big_tags(f, in, named, 11, 101);
+    f1_big_tags(f, in, ps, named, 11, 101);
     f1_line(f, 0, 103, f.w - 1, 103, kF1Dim);
     f1_big_line(f, in, ps, 1, 106);
   } else {
