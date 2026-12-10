@@ -5034,9 +5034,12 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
     [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, blue: "", state: "scheduled" }), KOPYLOV.card + ": ADESANYA vs TBA, up next, read 2 s ago"],
   ];
   for (const [ufc, words] of cases) {
+    // No page open: a state read between these two posts turns ufc off again,
+    // and the mock then puts its recorded card in.
+    await page.goto("about:blank");
     await reset(request, { ufc });
     await request.post("/select/Select%20Page/set?option=UFC");
-    await page.reload();
+    await page.goto("/");
     await expect(page.locator("#ufcNow")).toHaveText(words);
   }
   // Off the page it doesn't read
