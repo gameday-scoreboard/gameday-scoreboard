@@ -342,6 +342,22 @@ On iPhone, the pickers group their choices by sport, as on the device page: your
 On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
 :::
 
+### Help shape Game Day
+
+:::note[Coming in the next app update]
+In both apps, **Settings > Help** starts with **Help shape Game Day: Suggest an idea or a change**. It's one box for any idea, about the panel or the app:
+
+- **Your idea** is the only thing you have to fill in.
+- **About** picks what it's about, like the ticker or big plays, or **Something new** or **Not sure**.
+- **Email** is optional, so we can ask you about it and tell you if it happens. It's never used for anything else.
+- **Invite me to try ideas before they ship** asks us to invite you to the Beta Lab when your idea gets a first version there.
+- **Include my panel details** is ticked to start with, and lists exactly what goes with your idea: the app's version, and your panel's firmware version and board. Your Wi-Fi name, address and location never go. Untick it to send none of them.
+
+Tap **Send**. If the idea can't be sent, the app says so and keeps everything you wrote, so you can tap **Try again**. The line under the box, **Or try what's coming next in the Beta Lab.**, opens the Beta Lab in your browser.
+
+Under that, **Try it on my panel** lists what's on the Beta Lab's shelves in your panel's size, with **Stop** to end one early. See [Try it on my panel](#try-it-on-my-panel).
+:::
+
 ## Your panels
 
 The panel list is **Settings > Panels**, and it's what the Board shows until you have a panel. It shows each panel's nickname, with a dot for online and **Offline** next to a panel the app can't reach.
