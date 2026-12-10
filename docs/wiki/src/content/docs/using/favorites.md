@@ -41,9 +41,9 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | --- | --- | --- |
 | **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
-| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every set number of minutes. | Alternate on a new panel |
+| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
-The minutes for **Alternate** are the same setting as **Switch every** in Live games, so changing one changes the other.
+The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
@@ -114,7 +114,7 @@ While a playlist plays, the cards between games are its teams only, with the sam
 
 **Playlist options.** Under each playlist's teams on the device page, three settings shape how it plays:
 
-- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before, and to the mode it was in, also if you renamed a playlist in between. A schedule never turns the panel on: if it's off when the hours start or end, it stays off. If a game it's locked on is still going, the switch waits for the final. Two schedules at once: the playlist higher in the card wins. Picking another playlist yourself during the hours stays until you change it again.
+- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before (a playlist, a sport or a tournament that is still on), and to the mode it was in, also if you renamed a playlist in between. A schedule never turns the panel on: if it's off when the hours start or end, it stays off. If a game it's locked on is still going, the switch waits for the final. Two schedules at once: the playlist higher in the card wins. What you pick yourself during the hours stays until you change it again: another playlist, Live games, or a remote button set to [one league's live games](/using/remote/#one-leagues-live-games) or to [a team on a button only](/using/remote/#a-team-on-a-button-only). A favorite's own button only jumps to that favorite, so the panel still goes back when the hours end.
 - **Only this list's games** keeps the panel on this playlist's teams even near another favorite's kickoff. Off, as every playlist starts, a favorite outside the playlist still takes the panel for its game.
 - **Only today's games** can differ from the **Favorites** switch for this playlist: **Same as Favorites**, **On** or **Off**.
 

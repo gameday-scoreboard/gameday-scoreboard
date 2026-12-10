@@ -2,7 +2,7 @@
 
 ![A final score on the panel: HBR 24, IRN 10, HBR WINS!](docs/wiki/src/assets/final-hbr-irn.jpg)
 
-A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, and the PGA Tour, LPGA and DP World Tour leaderboards in golf.
+A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards.
 
 Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
@@ -27,7 +27,7 @@ Building your own? [Runs on your own panel](https://install.gameday-scoreboard.c
 
 - The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm), the board in ready-made Game Day Scoreboards (build `gameday-waveshare.yaml`; no fuse or reverse-polarity protection, so check the power leads before you plug them in), or
 - An ESP32-S3 HUB75 controller on the [MoonHub75](https://github.com/MoonModules/Hardware/tree/main/MOONHUB75) pinout, with 16MB flash, octal PSRAM, and a button on GPIO0 (build `gameday.yaml`)
-- One 64x64 HUB75 panel, or a 128x64 display: one 128x64 panel or two 64x64 side by side (one firmware; pick the size on the device page)
+- One 64x64 HUB75 panel, a 128x64 display (one 128x64 panel or two 64x64 side by side), or 256x64 or 128x128 from two 128x64 or four 64x64 (one firmware; setup asks the size)
 
 The MoonHub75 pinout, under the names ESPHome uses (that board's README calls the upper half R0/G0/B0):
 
@@ -37,7 +37,7 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 
 ## Install
 
-1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. On a MoonHub75-pinout board, also pick whether it drives one 64x64 panel or a 128x64 display (or two 64x64 side by side). Then click Install.
+1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. Then click Install. Setup on the panel's page asks which panels it drives.
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
 3. Once it's on WiFi the panel shows "Scan to pick a team" with a QR code for its own page. Scan it and add your teams there as favorites, or pick them in the Game Day app. Until you pick a team or a mode, from that page, the app or Home Assistant, the ticker asks you to. Holding the controller's boot button for 1.5 seconds shows the QR code, the panel's `gameday-xxxxxx.local` name and its IP address any time.
 
@@ -49,7 +49,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 
 | Setting | What it does |
 | --- | --- |
-| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (1 to 30 minutes) |
+| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (5 seconds to 30 minutes) |
 | Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS, Premier League and NWSL team and every Division I men's and women's college basketball, women's college volleyball and men's college hockey team, a tab per league, plus an "On now" tab; golfers on the PGA Tour, LPGA and DP World Tour join the same list, found by name |
 | Timezone | Follows the browser's zone unless you pick one by hand; used for kickoff times |
 | Ticker: Down and distance, Count and at-bat, Match stats, Last play, "Odds, TV and win chance", Pre-game season leaders | Choose what scrolls along the bottom. One switch per sport for the game situation: down and distance in football, the count, outs, pitcher and batter in baseball, and goals, cards, possession and shots in soccer. Before kickoff in football, each team's passing leader, and during the game who is favored to win. The page shows only the ones for sports your panel follows |
@@ -60,7 +60,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf or UFC |
+| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf, UFC or Score ticker |
 | Refresh scores, Reboot | Re-fetch right away, restart |
 
 ## Home Assistant is optional

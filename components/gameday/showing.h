@@ -43,6 +43,11 @@ inline const char *showing_word(Showing s) {
   return s == Showing::BOARD ? "the Scoreboard" : s == Showing::AUTO ? "a page After the game put up" : "a picked page";
 }
 
+// Somebody has the panel on something other than their teams' games, for
+// WakeInputs::away (wake.h). A picked Weather page counts here, though
+// OwnerGames leaves it out because it still reads the games.
+inline bool picked_away(Showing s, bool teams_mode) { return s == Showing::PICKED || !teams_mode; }
+
 // Away from the Scoreboard (a dark screen or a picked page) with the game the
 // board follows live: one read of it a minute, so the board is current the
 // moment it is back.

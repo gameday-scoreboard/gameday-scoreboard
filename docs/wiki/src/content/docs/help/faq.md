@@ -60,13 +60,13 @@ Yes, the WiZmote, the small battery remote WiZ sells for its smart bulbs. It tal
 
 - **ON** and **OFF** turn the panel on and off.
 - The brightness buttons make it brighter or dimmer, and the night button dims it right down.
-- Buttons **1** to **4** jump to your first four favorite teams.
+- Buttons **1** to **4** jump to your first four favorite teams, unless you pick something else for each under **Remote** on the Device tab, like a playlist or one league's live games.
 
 See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day from 5 PM, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 

@@ -113,12 +113,18 @@ binary_sensor:
       - delayed_off: 10ms
     on_click:
       then:
-        # QC mode (pages/qc.yaml) has the button while it runs.
-        - if:
-            condition:
-              lambda: 'return !id(qc_active);'
-            then:
-              - light.toggle: gd_display
+        # QC mode (pages/qc.yaml) has the button while it runs. A panel the
+        # night schedule has dark lights for the rest of the night, as ON on
+        # the remote does: its Display light is still on, so a toggle would
+        # switch it off unseen and leave it off in the morning.
+        - lambda: |-
+            if (id(qc_active)) return;
+            if (id(gameday_ctl).guard_brightness(255) != 0) {
+              id(gd_display).toggle().perform();
+              return;
+            }
+            id(gameday_ctl).night_skip("the button");
+            if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
 
 lvgl:
   byte_order: little_endian

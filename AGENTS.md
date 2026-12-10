@@ -3,9 +3,11 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, men's college hockey, MLS, the Premier League and the NWSL. It follows games from ESPN's public API by itself and serves its own
-settings page. CONTRIBUTING.md has the same ground for people; this file
-is the short version.
+the NHL, men's college hockey, MLS, the Premier League and the NWSL, plus
+golf leaderboards (PGA Tour, LPGA, DP World Tour), Formula 1 weekends and
+UFC fight cards. It follows games from ESPN's public API by itself and
+serves its own settings page. CONTRIBUTING.md has the same ground for
+people; this file is the short version.
 
 ## Layout
 
@@ -14,14 +16,13 @@ is the short version.
   (MoonHub75 pinout, for DIY boards) are the two release builds. Each
   only names itself and picks a pin map from `firmware/controllers/`;
   everything else is in `firmware/gameday-common.yaml`.
-  `firmware/gameday-2panel.yaml` is gameday.yaml booting two panels wide.
-  The installer offers the Waveshare and both MoonHub75 builds, Waveshare
-  first; the Waveshare build ran on a board for the first time on 2026-11-25.
+  The installer offers both builds, Waveshare first, and setup on the
+  device page asks a panel built at home which panels it drives; the Waveshare build ran on a board for the first time on 2026-11-25.
   `firmware/gameday-waveshare-demo.yaml` and `firmware/gameday-demo.yaml`
   add the scripted demo
   (`firmware/pages/demo.yaml`) for test builds; they are never released.
 - `components/gameday`: ESPN fetching, parsing and game logic (C++).
-- `components/panel_layout`: the one-panel or two-panel layout, applied at
+- `components/panel_layout`: the panel layout, one to four 64x64 modules, applied at
   boot from a saved preference.
 - `components/saved_networks`: the up-to-five Wi-Fi networks the panel
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.

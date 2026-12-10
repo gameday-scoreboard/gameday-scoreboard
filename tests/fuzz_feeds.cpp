@@ -2,12 +2,14 @@
 // ESPN's game documents: F1 (the weekend, the running order, the status and
 // a driver's statistics, racing.h), the weather (the town lookup, the
 // forecast and a kickoff hour, weather.h), flights (the planes around home
-// and a callsign's route, flights.h) and UFC (the card, a bout's details,
-// ufc.h, and how it ended, ufc_result.h). Each is read through WxSource, as gameday.cpp reads the reply, and
-// what it reads goes on to what the panel builds from it: the F1 race and
+// and a callsign's route, flights.h) and UFC (the card and a bout's details,
+// ufc.h, how it ended, ufc_result.h, and a fighter's height, reach and age,
+// ufc_week.h). Each is read through WxSource, as gameday.cpp reads the reply,
+// and what it reads goes on to what the panel builds from it: the F1 race and
 // every scene and moment of its page, the weather page and card, the flights
-// page, every bout of the UFC card on its board and through its result's
-// splash, and the UFC page's messages.
+// page, every bout of the UFC card on its board, through its result's splash
+// and on the countdown and the tale of the tape before it, and the UFC page's
+// messages.
 // Each page draws at both widths
 // into a buffer of exactly its size, so a pixel or a letter past the edge is
 // a sanitizer report. See fuzz_main.cpp and the fuzz targets in the Makefile.
@@ -21,11 +23,13 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "racing.h"
+#include "racing_big.h"
 #include "racing_page.h"
 #include "ufc.h"
 #include "ufc_page.h"
 #include "ufc_result.h"
 #include "ufc_splash.h"
+#include "ufc_week.h"
 #include "weather.h"
 #include "weather_page.h"
 
@@ -65,9 +69,9 @@ template<size_t N> void check_text(const char (&s)[N], const char *what) {
 struct Canvas {
   std::vector<uint16_t> px;
   F1Frame f;
-  explicit Canvas(int w) : px((size_t) w * 64) {
+  Canvas(int w, int h) : px((size_t) w * h) {
     this->f.w = w;
-    this->f.h = 64;
+    this->f.h = h;
     this->f.px = this->px.data();
   }
 };
@@ -103,12 +107,13 @@ void f1_when(char *out, size_t n, int64_t at, int64_t now) {
   out[o] = '\0';
 }
 
-// Every screen of the F1 page at both widths: each scene, each moment the
+// Every screen of the F1 page at every size: each scene, each moment the
 // race queued and each kind at a few ages, between sessions, and a message.
 size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, int64_t now) {
   size_t n = 0;
-  for (int wide = 0; wide < 2; wide++) {
-    Canvas c(wide ? 128 : 64);
+  static const int kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  for (const auto &size : kSizes) {
+    Canvas c(size[0], size[1]);
     F1PageState ps;
     F1Director d;
     F1PageIn in;
@@ -123,12 +128,12 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
     in.session = s >= 0 ? f1_session_word(w.s[s]) : "RACE";
     for (uint8_t sc = 0; sc <= (uint8_t) F1Scene::COUNT; sc++) {
       d.scene = (F1Scene) sc;
-      n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+      n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
     }
     // The track map again a moment later, so the cars glide on a frame.
     d.scene = F1Scene::TRACK;
     in.now_ms = now_ms + 700;
-    n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+    n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
     in.now_ms = now_ms;
     std::vector<F1Moment> moments(r.moment, r.moment + r.nm);
     for (F1MomentKind k : {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH}) {
@@ -145,7 +150,7 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
       for (uint32_t age : {0u, 6000u}) {
         d.playing = m;
         d.play_ms = now_ms - age;
-        n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+        n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
       }
     d.playing = F1Moment{};
     // Between sessions: each session still to come, then the next Grand Prix.
@@ -163,12 +168,12 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
         idle.next_what = "RACE WEEKEND";
       }
       idle.next_when = when;
-      n += (size_t) f1_draw(c.f, idle, ps) + f1_frame_sum(c.f);
+      n += (size_t) f1_page_draw(c.f, idle, ps) + f1_frame_sum(c.f);
     }
     F1PageIn msg;
     msg.msg_title = s >= 0 ? f1_session_word(w.s[s]) : "F1";
     msg.msg_sub = "Waiting for timing";
-    n += (size_t) f1_draw(c.f, msg, ps) + f1_frame_sum(c.f);
+    n += (size_t) f1_page_draw(c.f, msg, ps) + f1_frame_sum(c.f);
   }
   return n;
 }
@@ -266,20 +271,26 @@ size_t f1_run(const F1Weekend &w, bool week_ok, const F1Order &o, const F1Status
 
 // ---- Weather ---------------------------------------------------------------
 
-size_t wx_view_sum(const WxPageView &v) {
+size_t wx_view_sum(const WxPageView &v, int w) {
   check_text(v.title, "the weather page's title");
   check_text(v.sub, "the weather page's line");
   check_text(v.temp, "the weather page's temperature");
+  check_text(v.feels, "the weather page's feels like");
   check_text(v.words, "the weather page's words");
-  check_text(v.hilo, "the weather page's high and low");
-  check_text(v.bottom, "the weather page's bottom row");
-  size_t n = (size_t) v.screen + v.icon + strlen(v.title) + strlen(v.sub) + strlen(v.temp) + strlen(v.words) +
-             strlen(v.hilo) + strlen(v.bottom) + v.bottom_rgb;
+  check_text(v.line, "the weather page's line of facts");
+  // Every fact fits the line; a live game is held to its own row
+  const size_t max = v.fact == WxFact::LIVE ? (w >= 128 ? kWxRowWide : kWxRowNarrow) : wx_line_max(w);
+  if (wx_letters(v.line) > max) {
+    fprintf(stderr, "weather line too long for %d wide: %s\n", w, v.line);
+    abort();
+  }
+  size_t n = (size_t) v.screen + (size_t) v.icon + v.night + strlen(v.title) + strlen(v.sub) + strlen(v.temp) +
+             strlen(v.feels) + strlen(v.words) + strlen(v.line) + v.line_rgb + (size_t) v.fact + v.cols;
   for (const WxCol &c : v.col) {
     check_text(c.time, "a weather column's time");
     check_text(c.temp, "a weather column's temperature");
     check_text(c.pop, "a weather column's chance of rain");
-    n += strlen(c.time) + strlen(c.temp) + strlen(c.pop) + c.icon;
+    n += strlen(c.time) + strlen(c.temp) + strlen(c.pop) + c.on;
   }
   return n;
 }
@@ -306,18 +317,71 @@ std::vector<int32_t> wx_clocks(const WxForecast &f, int64_t now) {
 size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
   size_t n = 0;
   for (int32_t now_min : wx_clocks(f, now))
-    for (int k = 0; k < 5; k++) {
+    for (int k = 0; k < 9; k++) {
+      // Each screen size in F and C, then a message
+      static const int16_t kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
       WxPageIn in;
       in.town = true;
-      in.fresh = k < 4;
+      in.fresh = k < 8;
       in.failing = (knobs & 8) != 0;
       in.fahrenheit = (k & 1) != 0;
-      in.wide = (k & 2) != 0;
+      in.w = kSizes[(k >> 1) & 3][0];
+      in.h = kSizes[(k >> 1) & 3][1];
       in.now_min = now_min;
       in.epoch = (int64_t) now_min * 60 + (knobs & 3) * 13;
       WxPageView v;
       wx_page_compose(in, f, v);
-      n += wx_view_sum(v);
+      n += wx_view_sum(v, in.w);
+      // Held on each fact: it fits, and is never empty over the sky
+      for (uint8_t hold = 1; hold < kWxHolds; hold++) {
+        in.hold = (WxHold) hold;
+        wx_page_compose(in, f, v);
+        n += wx_view_sum(v, in.w);
+        if (v.screen == WxPageScreen::SKY && v.line[0] == '\0') {
+          fprintf(stderr, "weather line held on %d is empty\n", hold);
+          abort();
+        }
+      }
+      in.hold = WxHold::TURNS;
+      // The big picture look: its feels like fits the 66 pixels beside the
+      // picture on 128x64 and 256x64
+      in.look = WxLook::BIG;
+      wx_page_compose(in, f, v);
+      n += wx_view_sum(v, in.w);
+      if (v.screen == WxPageScreen::SKY && in.w >= 128 && in.h < 128 && wxs_text_w(v.feels, WxsFont::F12) > 66) {
+        fprintf(stderr, "big picture feels like too wide: %s\n", v.feels);
+        abort();
+      }
+      // The day ahead look: drawn whatever hours the read has, its labels
+      // and the line inside the screen
+      in.look = WxLook::DAY;
+      wx_page_compose(in, f, v);
+      n += wx_view_sum(v, in.w) + v.marks;
+      if (v.screen == WxPageScreen::SKY && v.look == WxLook::DAY) {
+        static uint16_t px[256 * 128];
+        F1Frame fr;
+        fr.w = in.w;
+        fr.h = in.h;
+        fr.px = px;
+        WxsTexts out;
+        wx_page_draw(fr, v, (uint32_t) (now_min & 0xFFFF) * 7u, out);
+        for (uint8_t i = 0; i < out.n; i++)
+          if (out.t[i].y < 0 || out.t[i].y + 8 > fr.h || out.t[i].x < 0 ||
+              out.t[i].x + wxs_text_w(out.t[i].s, out.t[i].font) > fr.w) {
+            fprintf(stderr, "day ahead text off the screen: %s at %d,%d\n", out.t[i].s, out.t[i].x, out.t[i].y);
+            abort();
+          }
+        n += out.n;
+      }
+      in.look = WxLook::SKY;
+      // Every fact the line takes turns on, not only the one up now
+      const WxLine l = wx_line_facts(in, f);
+      for (uint8_t i = 0; i < l.n; i++) {
+        uint32_t rgb = 0;
+        wx_fact_text(v.line, sizeof(v.line), rgb, l.fact[i], in, f);
+        v.fact = l.fact[i];
+        n += wx_view_sum(v, in.w) + rgb;
+      }
     }
   return n;
 }
@@ -565,6 +629,36 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
   return n;
 }
 
+// Every bout still to come on the countdown and the tape (ufc_week.h), at both
+// widths: as far out as the clock says, days before it, on fight day in each
+// scene's turn, and in its last second
+size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape &red, const UfcTape &blue,
+                    int64_t now) {
+  size_t n = 0;
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> px((size_t) w * 64);
+    UfcCanvas c{px.data(), w, 64, 0};
+    for (uint8_t i = 0; i < card.n; i++) {
+      const int64_t at = card.bout[i].start;
+      for (int64_t t : {now, at - 3 * 86400, at - 5 * 3600, at - 5 * 3600 + kUfcSceneS, at - 1}) {
+        if (!ufc_before(card, i, t))
+          continue;
+        UfcWeekIn in;
+        in.card = &card;
+        in.bout = i;
+        in.info = info;
+        in.red = &red;
+        in.blue = &blue;
+        in.now = t;
+        ufc_week_draw(c, in);
+      }
+    }
+    for (uint16_t p : px)
+      n += p != 0;
+  }
+  return n;
+}
+
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
@@ -639,7 +733,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   sink = sink + fl_run(sky, sky_ok, route, route_ok, home_lat, home_lon, radius_km, knobs);
 
-  // UFC: the card and a bout's details
+  // UFC: the card, a bout's details and a fighter's tape
   UfcCard card;
   UfcBoutInfo info;
   bool card_ok, info_ok;
@@ -653,6 +747,24 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   if (card_ok || info_ok)
     sink = sink + ufc_run(card, card_ok, info, info_ok, knobs, now);
+  UfcTape tape;
+  bool tape_ok;
+  {
+    ChunkSource s(data, size, chunk);
+    tape_ok = parse_ufc_tape_from(s, ufc_doc_id(data, size), tape);
+  }
+  // A fuzzed card with the widest tape the reader lets through, and a fuzzed
+  // tape on a card of one bout
+  if (card_ok) {
+    const UfcTape widest{1, 989, 95, 99};
+    sink = sink + ufc_week_run(card, info_ok ? &info : nullptr, (knobs & 1) ? widest : tape, widest, now);
+  }
+  if (tape_ok) {
+    UfcCard one;
+    one.n = 1;
+    one.bout[0].start = now + 4 * 3600;
+    sink = sink + ufc_week_run(one, nullptr, tape, tape, now);
+  }
 
   // And how a bout ended, on the splash of one that went to the judges
   UfcResult result;
