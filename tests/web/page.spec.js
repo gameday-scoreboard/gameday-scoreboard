@@ -3295,6 +3295,29 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await expect(page.locator('#panels .panelpick[data-cols="2"]')).toBeDisabled();
 });
 
+test("a panel size the panel never got doesn't say it's restarting, and can be picked again", async ({ page, request }) => {
+  await reset(request, { panels: 2 }, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await toastLog(page);
+  const one = page.locator('#panels .panelpick[data-cols="1"]');
+  await one.click();
+  // One tap is enough while it waits for the answer
+  await expect(one).toBeDisabled();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#panels .panelpick:disabled")).toHaveCount(0);
+  await expect(page.locator('#panels .panelpick[data-cols="2"]')).toHaveAttribute("aria-pressed", "true");
+
+  await reset(request, { panels: 2 });
+  await one.click();
+  await expectSet(request, { panels: "1" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
+  await expect(page.locator("#gone")).toHaveText(/^Restarting as 64x64/);
+});
+
 // A 128x64 owner sees no 64x64 wording anywhere until the Panel size row is
 // opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);
@@ -4269,6 +4292,24 @@ const toastLog = (page) => page.evaluate(() => {
   new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
     .observe(document.querySelector("#toast"), { childList: true });
 });
+test("a message and a list address that are both full still save", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "customize");
+  // 200 and 160 characters, what the boxes and the panel take: 702 bytes in an address
+  const msg = "Wings $5, ".repeat(20).slice(0, 199) + "!";
+  const url = "https://example.com/" + "a/".repeat(70);
+  expect([msg.length, url.length]).toEqual([200, 160]);
+  await page.locator("#msgText").fill(msg);
+  await page.locator("#msgUrl").fill(url);
+  await page.locator("#msgEvery").selectOption("0");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText("Message card saved");
+  const st = await deviceState(request);
+  expect([st.msg, st.msgurl, st.msgevery]).toEqual([msg, url, 0]);
+  await expect(page.locator("#msgText")).toHaveValue(msg);
+});
+
 test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {
   await reset(request, { msg: "Old text" }, ["set"]);
   await page.goto("/");

@@ -8479,6 +8479,56 @@ static void test_wake() {
   }
 
   {
+    // Turn off, and the game the panel woke for is called off at its start:
+    // the next one is tomorrow's. Minute by minute from the wake, 15 minutes
+    // before the start; the minute the panel goes off, -1 for never.
+    auto off_at = [&](auto &&change) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      int off = -1;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        change(m);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP) {
+          CHECK_EQ(off, -1);  // once
+          off = m;
+          on = false;
+        }
+        in.away = in.others = false;
+      }
+      in.power_on = true;
+      in.kick = kick;
+      return off;
+    };
+    CHECK_EQ(off_at([&](int) {}), 45);
+    // Start not listed again at all
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 ? kick : 0; }), 45);
+    // Never started, never called off: three hours after the start, then the wait
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 + 180 ? kick : 0; }), 15 + 180 + 30);
+    // A read that lost the game for five minutes doesn't count
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 5 || (m >= 10 && m < 100) ? kick : 0; }), 130);
+    // Live games on somebody else's game: the start can't be seen until it's over
+    CHECK_EQ(off_at([&](int m) { in.others = m >= 5 && m < 120; }), 150);
+    // Another page picked, then the Scoreboard again: the owner is using it
+    CHECK_EQ(off_at([&](int m) { in.away = m == 20; }), -1);
+    // The panel was on before the game came near: the wake didn't light it
+    CHECK_EQ(off_at([&](int) { in.power_on = true; }), -1);
+    // The owner turned it off and on again before the start
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 5; }), -1);
+    // and after it
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 20; }), -1);
+    // Any other After the game leaves the panel on
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int) {}), -1);
+    p.after = (uint8_t) After::OFF;
+  }
+  {
     // Turn off, and the Clock picked an hour into a game of the owner's that
     // ends at 2:30: the panel goes off 30 minutes after that final, not 30
     // minutes after the pick. Minute by minute, as the panel asks.

@@ -158,6 +158,12 @@ static void test_showing() {
   CHECK(showing_now("Smart board", true, true, true) == Showing::PICKED);
   CHECK(showing_now("Flights", false, false, true) == Showing::PICKED);
   CHECK(showing_now("Flights", false, true, false) == Showing::AUTO);
+  // Which of them keep a panel on that Game-day wake lit for a called-off game
+  CHECK(picked_away(showing_now("Weather", false, false, false, true), true));
+  CHECK(picked_away(showing_now("Clock", false, false, false), true));
+  CHECK(!picked_away(showing_now("Weather", false, false, false, false), true));
+  CHECK(!picked_away(showing_now("Scoreboard", false, false, false), true));
+  CHECK(picked_away(showing_now("Scoreboard", false, false, false), false));
   CHECK(looking_for(true, "NFL ", "Dallas Cowboys") == "live NFL games");
   CHECK(looking_for(true, "", nullptr) == "live games");
   CHECK(looking_for(false, "", "Dallas Cowboys") == "Dallas Cowboys");
