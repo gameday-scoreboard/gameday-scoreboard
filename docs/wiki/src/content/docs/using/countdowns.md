@@ -9,7 +9,7 @@ Between games the panel counts down to the next one in big digits, and it can co
 
 ## The countdown to the next game
 
-While your team's next game is still to come, the board takes turns: the next game's board with both logos for 10 seconds, then the countdown for 10 seconds. The countdown is in your team's colors, with the matchup under it, like "DAL vs PHI" at home or "DAL at PHI" away, and the ticker keeps running along the bottom.
+While your team's next game is still to come, the board takes turns: the next game's board with both logos for 10 seconds, then the countdown for 10 seconds. The countdown is in your team's colors, with the matchup under it, like "DAL vs PHI" at home or "DAL at PHI" away. A game at a neutral site, like a bowl game or a tournament game, says "vs" too, even when your team is listed as the visitor. The ticker keeps running along the bottom.
 
 - A day or more out it reads days and hours, like **2d 14h**.
 - Under a day it reads hours and minutes, like **14h 05m**, then minutes alone in the last hour, like **45m**.

@@ -247,6 +247,9 @@ struct GameSnapshot {
   // Other sports. Football leaves these at their defaults.
   Sport sport{Sport::FOOTBALL};
   bool team_home{false};
+  // ESPN's neutralSite: a bowl, a tournament game. Neither side is at home,
+  // whatever homeAway says.
+  bool neutral_site{false};
   Baseball mlb;
   Soccer soc;
   Basketball nba;  // every basketball league
