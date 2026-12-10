@@ -27,7 +27,7 @@ Building your own? [Runs on your own panel](https://install.gameday-scoreboard.c
 
 - The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm), the board in ready-made Game Day Scoreboards (build `gameday-waveshare.yaml`; no fuse or reverse-polarity protection, so check the power leads before you plug them in), or
 - An ESP32-S3 HUB75 controller on the [MoonHub75](https://github.com/MoonModules/Hardware/tree/main/MOONHUB75) pinout, with 16MB flash, octal PSRAM, and a button on GPIO0 (build `gameday.yaml`)
-- One 64x64 HUB75 panel, or a 128x64 display: one 128x64 panel or two 64x64 side by side (one firmware; pick the size on the device page)
+- One 64x64 HUB75 panel, a 128x64 display (one 128x64 panel or two 64x64 side by side), or 256x64 or 128x128 from two 128x64 or four 64x64 (one firmware; setup asks the size)
 
 The MoonHub75 pinout, under the names ESPHome uses (that board's README calls the upper half R0/G0/B0):
 
@@ -37,7 +37,7 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 
 ## Install
 
-1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. On a MoonHub75-pinout board, also pick whether it drives one 64x64 panel or a 128x64 display (or two 64x64 side by side). Then click Install.
+1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. Then click Install. Setup on the panel's page asks which panels it drives.
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
 3. Once it's on WiFi the panel shows "Scan to pick a team" with a QR code for its own page. Scan it and add your teams there as favorites, or pick them in the Game Day app. Until you pick a team or a mode, from that page, the app or Home Assistant, the ticker asks you to. Holding the controller's boot button for 1.5 seconds shows the QR code, the panel's `gameday-xxxxxx.local` name and its IP address any time.
 

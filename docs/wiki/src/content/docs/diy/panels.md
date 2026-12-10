@@ -29,7 +29,7 @@ Pixel pitch isn't part of these settings, so a 64x64 panel is driven the same wa
 | One 128x64 panel | One 128x64 panel | Logos at the edges, big scores, records and timeout pips in the middle |
 | Two 64x64 panels side by side | One 128x64 panel (the same choice) | Same as one 128x64 panel |
 
-One firmware drives both layouts. You pick the layout in the [installer](/diy/install/) before you install, and you can change it later on the device page. See [Panel sizes](/using/panel-sizes/).
+One firmware drives every layout. Setup on the device page asks which panels yours drives, and you can change it later. See [Panel sizes](/using/panel-sizes/).
 
 ## Chain two 64x64 panels
 
@@ -43,7 +43,7 @@ If the two halves of the board show up in the wrong order, swap the two panels.
 
 Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, or **64x64** for a single 64x64 panel. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
 
-Factory Reset returns the layout to the build's default and setup asks the size again. The one-panel build starts as one 64x64 panel, the Waveshare build as 128x64. A board installed with the 128x64 choice switches to the one-panel build at its first update, so after a factory reset on that board it starts at 64x64 until you pick again.
+Factory Reset returns the layout to the build's default and setup asks the size again. The MoonHub75 build starts as one 64x64 panel, the Waveshare build as 128x64. A board installed with the installer's old 128x64 choice runs the MoonHub75 build after its first update, so after a factory reset it starts at 64x64 until you pick again.
 
 ## Bigger screens: 256x64 and 128x128
 
