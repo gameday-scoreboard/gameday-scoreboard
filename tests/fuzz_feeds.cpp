@@ -3,10 +3,11 @@
 // a driver's statistics, racing.h), the weather (the town lookup, the
 // forecast and a kickoff hour, weather.h), flights (the planes around home
 // and a callsign's route, flights.h) and UFC (the card and a bout's details,
-// ufc.h). Each is read through WxSource, as gameday.cpp reads the reply, and
+// ufc.h, and a fighter's height, reach and age, ufc_week.h). Each is read through WxSource, as gameday.cpp reads the reply, and
 // what it reads goes on to what the panel builds from it: the F1 race and
 // every scene and moment of its page, the weather page and card, the flights
-// page, every bout of the UFC card on its board and the UFC page's messages.
+// page, every bout of the UFC card on its board and on the countdown and the
+// tale of the tape before it, and the UFC page's messages.
 // Each page draws at both widths
 // into a buffer of exactly its size, so a pixel or a letter past the edge is
 // a sanitizer report. See fuzz_main.cpp and the fuzz targets in the Makefile.
@@ -23,6 +24,7 @@
 #include "racing_page.h"
 #include "ufc.h"
 #include "ufc_page.h"
+#include "ufc_week.h"
 #include "weather.h"
 #include "weather_page.h"
 
@@ -503,10 +505,9 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         in.bout = i;
         in.info = in_info;
         in.clock_s = ufc_clock_left(b, 1000, 1000 + (uint32_t) (knobs % 8) * 15000);
-        in.when = (knobs & 1) ? "SAT 10:00 PM" : nullptr;
         ufc_draw(c, in);
         char t[48];
-        ufc_state_text(t, sizeof(t), b, card, in.when);
+        ufc_state_text(t, sizeof(t), b);
         n += strlen(t) + strlen(ufc_place_text(card, i, in_info));
         ufc_big_text(t, sizeof(t), b, in.clock_s);
         n += strlen(t);
@@ -519,6 +520,36 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
     ufc_draw(c, msg);
     msg.msg_sub = card_ok && card.n > 0 ? card.bout[0].weight : "";
     ufc_draw(c, msg);
+    for (uint16_t p : px)
+      n += p != 0;
+  }
+  return n;
+}
+
+// Every bout still to come on the countdown and the tape (ufc_week.h), at both
+// widths: as far out as the clock says, days before it, on fight day in each
+// scene's turn, and in its last second
+size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape &red, const UfcTape &blue,
+                    int64_t now) {
+  size_t n = 0;
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> px((size_t) w * 64);
+    UfcCanvas c{px.data(), w, 64, 0};
+    for (uint8_t i = 0; i < card.n; i++) {
+      const int64_t at = card.bout[i].start;
+      for (int64_t t : {now, at - 3 * 86400, at - 5 * 3600, at - 5 * 3600 + kUfcSceneS, at - 1}) {
+        if (!ufc_before(card, i, t))
+          continue;
+        UfcWeekIn in;
+        in.card = &card;
+        in.bout = i;
+        in.info = info;
+        in.red = &red;
+        in.blue = &blue;
+        in.now = t;
+        ufc_week_draw(c, in);
+      }
+    }
     for (uint16_t p : px)
       n += p != 0;
   }
@@ -599,7 +630,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   sink = sink + fl_run(sky, sky_ok, route, route_ok, home_lat, home_lon, radius_km, knobs);
 
-  // UFC: the card and a bout's details
+  // UFC: the card, a bout's details and a fighter's tape
   UfcCard card;
   UfcBoutInfo info;
   bool card_ok, info_ok;
@@ -613,6 +644,24 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   if (card_ok || info_ok)
     sink = sink + ufc_run(card, card_ok, info, info_ok, knobs, now);
+  UfcTape tape;
+  bool tape_ok;
+  {
+    ChunkSource s(data, size, chunk);
+    tape_ok = parse_ufc_tape_from(s, ufc_doc_id(data, size), tape);
+  }
+  // A fuzzed card with the widest tape the reader lets through, and a fuzzed
+  // tape on a card of one bout
+  if (card_ok) {
+    const UfcTape widest{1, 989, 95, 99};
+    sink = sink + ufc_week_run(card, info_ok ? &info : nullptr, (knobs & 1) ? widest : tape, widest, now);
+  }
+  if (tape_ok) {
+    UfcCard one;
+    one.n = 1;
+    one.bout[0].start = now + 4 * 3600;
+    sink = sink + ufc_week_run(one, nullptr, tape, tape, now);
+  }
   (void) sink;
   return 0;
 }
