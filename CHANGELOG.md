@@ -56,6 +56,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 - 🏠 **Smart board** blueprint for Home Assistant: a row with nothing to show no longer stops the rows below it, and a long row with accents or a degree sign is cut to fit. Import the blueprint again to get this
 - 💾 A message card, webhook or nickname the panel never got no longer says it's saved, and the message or address you typed stays to send again
+- 📝 A long message and a long list address on the **Message card** save together, where the page said the device did not respond
 - 🧭 Run setup again on the device page and pick a different setup, and what **Game days only** or **Clock and scores** set before is undone, where the panel could still go dark between games
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again
 - ✍️ A weather town or ADS-B receiver address you typed on the device page no longer disappears when you change another setting before pressing its button

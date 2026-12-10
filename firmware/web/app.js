@@ -995,7 +995,14 @@ const homeColleges = (state) => {
       const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
       return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
     }
-    if (params.lists === undefined) return ["/gameday/set?" + qs(params), { method: "POST" }];
+    if (params.lists === undefined) {
+      const url = "/gameday/set?" + qs(params);
+      // A long message and its list's address can pass the 512 bytes together.
+      if (url.length < 500 || params.msg === undefined) return [url, { method: "POST" }];
+      const doc = Object.assign({ schema: 1 }, params);
+      if (doc.msgevery !== undefined) doc.msgevery = Number(doc.msgevery);
+      return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
+    }
     const doc = {
       schema: 1,
       lists: String(params.lists).split(";").filter(Boolean).map((p) => {
