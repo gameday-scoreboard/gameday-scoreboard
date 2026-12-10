@@ -3763,6 +3763,9 @@ test("a dropped stream alone doesn't call the panel gone", async ({ page, reques
   const ended = new Promise((ok) => {
     for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
   });
+  // Answered here: with the stream down, one read this computer drops is a panel that's gone.
+  const state = await deviceState(request);
+  await page.route("**/gameday/state?*", (r) => r.fulfill({ json: state }));
   await reset(request, {}, ["events"]);
   await ended;
   await staysAs(page.locator("#gone:visible"), [], 2000);
@@ -4658,6 +4661,55 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.", { timeout: 10000 });
   await expect(sw).toHaveAttribute("aria-checked", "true");
+});
+
+// A dropdown keeps the focus once a choice is made, and a number box after Enter.
+for (const { id, on, card, state, was, pick, sent } of [
+  { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
+  { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
+  { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
+  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1 }, was: "1", pick: "5", sent: { rotate: "5" } },
+]) {
+  test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
+    await reset(request, state, ["set"]);
+    await page.goto("/");
+    await tab(page, on);
+    if (card) await unfold(page, card);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    const enter = async () => {
+      if (id !== "#rotate") return choose(box, pick);
+      await box.fill(pick);
+      await box.press("Enter");
+    };
+    await toastLog(page);
+    await enter();
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    await expect(box).toHaveValue(was);
+    await expect(box).toBeFocused();
+
+    await reset(request, state);
+    await enter();
+    await expectSet(request, sent);
+    await expect(box).toHaveValue(pick);
+  });
+}
+
+test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const showing = page.getByRole("combobox", { name: "Showing" });
+  const bright = page.getByRole("slider", { name: "Brightness" });
+  await expect(showing).toHaveValue("Scoreboard");
+  await expect(bright).not.toHaveValue("100");
+  const was = await bright.inputValue();
+  await page.route(/[/](select|light|number)[/]/, (r) => r.fulfill({ status: 500 }));
+  await choose(showing, "Clock");
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(showing).toHaveValue("Scoreboard");
+  await bright.fill("100");
+  await expect(bright).toHaveValue(was);
 });
 
 // Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
