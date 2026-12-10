@@ -209,9 +209,30 @@ void SavedNetworks::apply_() {
 }
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
-  const std::string ssid = ap.get_ssid().str();
+  std::string ssid = ap.get_ssid().str();
+  std::string password = ap.get_password().str();
+#ifdef USE_ESP32
+  // The network the join used, from the driver. ap is what is selected in
+  // memory now, and that can be another one by the time the join lands: a
+  // setup from the app after "Reset Wi-Fi" gives up at 30 seconds and puts
+  // the blank setup network back, while ESPHome 2026.11.2 goes on waiting up
+  // to 46 seconds for the join it started. On slow Wi-Fi the panel then
+  // joined the network the owner sent and saved nothing.
+  wifi_config_t conf{};
+  if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK && conf.sta.ssid[0] != 0) {
+    const char *s = reinterpret_cast<const char *>(conf.sta.ssid);
+    const char *pw = reinterpret_cast<const char *>(conf.sta.password);
+    ssid.assign(s, strnlen(s, sizeof(conf.sta.ssid)));
+    password.assign(pw, strnlen(pw, sizeof(conf.sta.password)));
+  }
+#endif
   if (ssid.empty())
     return;
+  // Joining a network finishes setup after "Reset Wi-Fi". This must be
+  // cleared here because nothing restarts the panel afterward, and Switch,
+  // Forget and Add network are held off while it is set. The live list may
+  // still be the blank setup network, so the saved ones go back below.
+  const bool was_setup = this->in_setup_.exchange(false);
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
@@ -235,21 +256,20 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     }
   }
   // The pending new password worked, so put_front() below stores it.
-  if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid &&
-      strcmp(ap.get_password().c_str(), this->pending_.password) == 0) {
+  if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid && password == this->pending_.password) {
     this->pending_ = {};
     this->cancel_timeout("pending");
   }
   bool changed;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    changed = wifi_list::put_front(this->list_, ssid.c_str(), ap.get_password().c_str());
+    changed = wifi_list::put_front(this->list_, ssid.c_str(), password.c_str());
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
     this->save_();
   }
-  if (switched)
+  if (switched || was_setup)
     this->apply_();
 }
 

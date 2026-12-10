@@ -1760,7 +1760,11 @@ void test_remote() {
   SCHECK(remote_parse("sport:hockey", t) && t.kind == (uint8_t) RemoteKind::SPORT && t.sport == (uint8_t) Sport::HOCKEY &&
              remote_text(t) == "sport:hockey",
          "a sport row");
+  SCHECK(remote_parse("sport:volleyball", t) && t.kind == (uint8_t) RemoteKind::SPORT &&
+             t.sport == (uint8_t) Sport::VOLLEYBALL && remote_text(t) == "sport:volleyball",
+         "the volleyball row, the last sport with games");
   SCHECK(!remote_parse("sport:Hockey", t) && !remote_parse("sport:curling", t), "an unknown sport is refused");
+  SCHECK(!remote_parse("sport:golf", t) && !remote_parse("sport:", t), "golf has no row, and a sport has to be named");
   SCHECK(remote_parse("all", t) && remote_text(t) == "all" && remote_parse("none", t) && remote_text(t) == "none", "all, none");
   SCHECK(remote_parse("live", t) && t.kind == (uint8_t) RemoteKind::LIVE && remote_text(t) == "live", "live");
   SCHECK(!remote_parse("Live", t) && !remote_parse("live:nfl", t), "live takes no leagues");

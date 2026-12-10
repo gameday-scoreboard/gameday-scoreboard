@@ -1240,7 +1240,7 @@ button:
     icon: "mdi:update"
     entity_category: config
     on_press:
-      - lambda: 'id(gd_firmware_update).update();'
+      - lambda: 'id(gameday_ctl).check_for_update();'
   - platform: template
     name: "Refresh Now"
     id: gd_refresh

@@ -169,7 +169,7 @@ std::string PictureCard::add(const uint8_t *data, size_t size, int &slot) {
     file_key(slot, fk);
     err = nvs_set_blob(h, fk, data, size);
     if (err == ESP_OK)
-      err = nvs_set_blob(h, ik, &c.info, sizeof(c.info));
+      err = nvs_set_blob(h, ik, &c.info, sizeof(PicInfo));
     if (err != ESP_OK)
       nvs_erase_key(h, fk);
     nvs_commit(h);
