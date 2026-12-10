@@ -1506,8 +1506,12 @@ interval:
     then:
       - script.execute: gd_clock_tick
       - script.execute: gd_more_draw
-      # The situation row's next line when this one's time is up.
+      # The situation row's next line when this one's time is up. Not while
+      # the next game waits for its logos: its lines would go up under the
+      # game still on the board.
       - lambda: |-
+          if (id(gameday_ctl).board_held())
+            return;
           const ::espn::RowLines &r = id(gameday_ctl).last_update().row;
           if (id(gd_row_wait)) {
             id(gd_row_wait) = false;
