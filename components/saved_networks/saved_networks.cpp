@@ -208,24 +208,37 @@ void SavedNetworks::apply_() {
 #endif
 }
 
+// The network and password the driver last joined, or is joining; false
+// when it has none. Safe from the HTTP task.
+static bool driver_network(wifi_list::Network *out) {
+  *out = {};
+#ifdef USE_ESP32
+  wifi_config_t conf{};
+  if (esp_wifi_get_config(WIFI_IF_STA, &conf) != ESP_OK || conf.sta.ssid[0] == 0)
+    return false;
+  // Neither field has a terminator when it is full.
+  memcpy(out->ssid, conf.sta.ssid, std::min(sizeof(conf.sta.ssid), wifi_list::SSID_SIZE - 1));
+  memcpy(out->password, conf.sta.password, std::min(sizeof(conf.sta.password), wifi_list::PASSWORD_SIZE - 1));
+  return true;
+#else
+  return false;
+#endif
+}
+
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
-#ifdef USE_ESP32
   // The network the join used, from the driver. ap is what is selected in
   // memory now, and that can be another one by the time the join lands: a
   // setup from the app after "Reset Wi-Fi" gives up at 30 seconds and puts
   // the blank setup network back, while ESPHome 2026.11.2 goes on waiting up
   // to 46 seconds for the join it started. On slow Wi-Fi the panel then
   // joined the network the owner sent and saved nothing.
-  wifi_config_t conf{};
-  if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK && conf.sta.ssid[0] != 0) {
-    const char *s = reinterpret_cast<const char *>(conf.sta.ssid);
-    const char *pw = reinterpret_cast<const char *>(conf.sta.password);
-    ssid.assign(s, strnlen(s, sizeof(conf.sta.ssid)));
-    password.assign(pw, strnlen(pw, sizeof(conf.sta.password)));
+  wifi_list::Network joined{};
+  if (driver_network(&joined)) {
+    ssid = joined.ssid;
+    password = joined.password;
   }
-#endif
   if (ssid.empty())
     return;
   // Joining a network finishes setup after "Reset Wi-Fi". This must be
@@ -283,13 +296,23 @@ static bool app_provisioning() {
 }
 
 AddResult SavedNetworks::add(const std::string &ssid, const std::string &password) {
+  const auto now = this->connected_ssid_();
   // Its password is the one that works.
-  if (ssid == this->connected_ssid_().data())
+  if (ssid == now.data())
     return AddResult::ON_IT;
+  // After its only network was forgotten the panel stays on it. A network
+  // added now must not become the whole list, in flash and in memory: the
+  // one the panel is on goes back ahead of it.
+  wifi_list::Network on{};
+  const bool have_on =
+      now[0] != '\0' && driver_network(&on) && strncmp(on.ssid, now.data(), wifi_list::SSID_SIZE) == 0;
   wifi_list::Added added;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    const bool was_empty = this->list_.count == 0;
     added = wifi_list::add_second(this->list_, ssid.c_str(), password.c_str());
+    if (added == wifi_list::Added::NEW && was_empty && have_on)
+      wifi_list::put_front(this->list_, on.ssid, on.password);
   }
   if (added == wifi_list::Added::NONE)
     return AddResult::BAD;
