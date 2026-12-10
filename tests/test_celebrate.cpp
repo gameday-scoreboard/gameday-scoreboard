@@ -510,6 +510,93 @@ static void test_basketball_big_plays() {
   CHECK(latch.take(d3));
 }
 
+// One read of a game in progress: seconds since the first, and the score.
+struct Read {
+  int at;
+  GameSnapshot game;
+};
+
+// The kinds shown for a run of reads, the way the component takes them.
+static std::vector<CelebKind> shown_for(const std::vector<Read> &reads) {
+  std::vector<CelebKind> out;
+  CelebScoreHold hold;
+  CelebLatch latch;
+  GameSnapshot prev, game;
+  for (const Read &r : reads) {
+    prev = game;
+    game = r.game;
+    const uint32_t now = 0xFFFFC000u + (uint32_t) r.at * 1000;  // millis() wraps 16 s in
+    hold.read(prev, game, now);
+    const CelebPlan p = plan(prev, game, CelebLevel::FULL);
+    if (p.kind != CelebKind::NONE && (!celeb_latched(p.kind) || latch.take(game, p.kind, now)))
+      out.push_back(p.kind);
+  }
+  return out;
+}
+
+// A score that drops out of a read and comes back shows once.
+static void test_score_back() {
+  using Kinds = std::vector<CelebKind>;
+  auto nhl = [](int at, int t, int o) { return Read{at, live(Sport::HOCKEY, t, o)}; };
+  auto nfl = [](int at, int t, int o) { return Read{at, live(Sport::FOOTBALL, t, o)}; };
+  const Kinds goal{CelebKind::GOAL_LAMP}, td{CelebKind::TOUCHDOWN}, td_td{CelebKind::TOUCHDOWN, CelebKind::TOUCHDOWN};
+  // PHI at BUF, 10/21/2026, at the times a panel logged: 7:08:55 PM 0-0,
+  // 7:09:06 1-0, 7:11:24 1-0, 7:11:34 0-0, 7:11:46 1-0, 7:11:56 1-0.
+  CHECK(shown_for({nhl(0, 0, 0), nhl(11, 1, 0), nhl(149, 1, 0), nhl(159, 0, 0), nhl(171, 1, 0), nhl(181, 1, 0)}) ==
+        goal);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 7, 0)}) == td);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 0, 0), nfl(40, 7, 0)}) == td);
+  // Twice in a row.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 7, 0), nfl(40, 0, 0), nfl(50, 7, 0)}) == td);
+  // The extra point alone.
+  CHECK(shown_for({nfl(0, 6, 0), nfl(10, 7, 0), nfl(20, 6, 0), nfl(30, 7, 0)}) == Kinds{CelebKind::WAVE});
+  // The other side's, too.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 0, 7), nfl(20, 0, 0), nfl(30, 0, 7)}) == Kinds{CelebKind::MUTED});
+  // It comes back with a field goal on top: only the field goal is new.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 10, 0)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::WAVE}));
+  // The other side scores while ours is missing: theirs shows, ours doesn't repeat.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 0, 3), nfl(40, 7, 3)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::MUTED}));
+  // Taken off for good: two minutes at 0-0, and the next touchdown shows.
+  std::vector<Read> off{nfl(0, 0, 0), nfl(10, 7, 0)};
+  for (int at = 20; at < 140; at += 10)
+    off.push_back(nfl(at, 0, 0));
+  off.push_back(nfl(140, 7, 0));
+  CHECK(shown_for(off) == td_td);
+  // The edge: lower at 89 s is still held, at 90 s it is real.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(109, 0, 0), nfl(111, 7, 0)}) == td);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(110, 0, 0), nfl(111, 7, 0)}) == td_td);
+  // A touchdown taken off on review, then the field goal 40 seconds later
+  // and a real touchdown after it: each shows for what it is.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 6, 0), nfl(20, 0, 0), nfl(60, 3, 0), nfl(80, 10, 0)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::WAVE, CelebKind::TOUCHDOWN}));
+  // Final, live, final: one win. Live again for two minutes: the game went on.
+  auto over = [](int at, int t, int o) { return Read{at, final_(Sport::FOOTBALL, t, o)}; };
+  const Kinds win{CelebKind::WIN};
+  CHECK(shown_for({nfl(0, 24, 10), over(10, 24, 10), nfl(20, 24, 10), over(30, 24, 10)}) == win);
+  CHECK(shown_for({nfl(0, 24, 10), over(10, 24, 10), nfl(20, 24, 10), nfl(130, 24, 10), over(140, 24, 10)}) ==
+        (Kinds{CelebKind::WIN, CelebKind::WIN}));
+  // A suspended game is over without a winner: the win, when it comes, shows.
+  Read stopped = over(10, 24, 10);
+  stopped.game.completed = false;
+  CHECK(shown_for({nfl(0, 24, 10), stopped, nfl(20, 24, 10), over(30, 24, 10)}) == win);
+  // Another game on the board starts fresh.
+  Read other = nfl(30, 0, 0), other_td = nfl(40, 7, 0);
+  other.game.event_id = other_td.game.event_id = "402";
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), other, other_td}) == td_td);
+  // A hat trick goes by the scorer's count, and the next play has its own id.
+  auto hat = [&](int at, int goals, int64_t play) {
+    Read r = nhl(at, goals, 0);
+    r.game.nhl.team_scorers[0].id = 99;
+    r.game.nhl.team_scorers[0].goals = goals;
+    r.game.nhl.team_scorer_count = 1;
+    r.game.play_id = play;
+    return r;
+  };
+  CHECK(shown_for({hat(0, 2, 1), hat(10, 3, 2), hat(20, 2, 3), hat(30, 3, 4)}) == Kinds{CelebKind::HAT_TRICK});
+}
+
 static std::string slurp(const char *path) {
   std::ifstream f(path, std::ios::binary);
   std::stringstream ss;
@@ -832,6 +919,7 @@ int main() {
   test_hockey_soccer();
   test_basketball();
   test_basketball_big_plays();
+  test_score_back();
   test_basketball_recorded();
   test_art();
   test_text_place();

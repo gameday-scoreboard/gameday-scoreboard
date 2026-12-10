@@ -15,7 +15,7 @@ Before a playoff game the ticker starts with the round, like "East 1st Round - G
 
 After the odds the ticker shows each team's points leader for the season, like "McDavid 9 pts". **Pre-game season leaders** on the device page turns them off.
 
-NHL teams have no Up next list on the device page: their season schedules are too large for the panel to read.
+In Favorite teams, your team has a row in the [Up next list](/using/device-page/#up-next) on the device page.
 
 ## During the game
 
@@ -35,11 +35,11 @@ On a single 64x64 panel the clock takes the abbreviations' place during play, an
 
 ## Goal splashes
 
-A goal fills the screen for 4 seconds with fireworks on black, in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. The winning goal in a shootout splashes like any other.
+A goal fills the screen with a splash in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. The winning goal in a shootout splashes like any other.
 
-When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
+When your team wins, a victory splash says your abbreviation and "WINS".
 
-With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam spins from the middle of the board, the red glow pulses and the frame flashes, with "GOAL!" in white, for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam spins from the middle of the board, the red glow pulses and the frame flashes, with "GOAL!" in white, for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
 ### Big plays
 
@@ -77,5 +77,4 @@ Every Division I team is in the **NCAAH** tab of the team picker. The season run
 - **Tournament overtime**, in a conference tournament or the NCAA tournament, goes on until someone scores, so later periods read "2OT", "3OT" and so on, and so does the line score's OT column.
 - **The row under the clock** and the ticker's last play stay empty: ESPN's college hockey data has no shots or plays. For the same reason there is no hat trick show and no **Game leaders** card.
 - **Splashes** are white, since ESPN gives college teams no colors here.
-- **Up next**: college teams have the Up next list on the device page and the schedule card, since their season schedules are small enough for the panel to read.
 - A long abbreviation from ESPN, like **STONEHILL**, shows as the short one from the team picker, **STO**, so it fits under the logo.
