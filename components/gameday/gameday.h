@@ -428,6 +428,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // RemoteTarget), its own favorite until then. The demo build gives them to
   // the demo (demo.cpp).
   void remote_number(uint8_t n);
+  // Whether that press does anything: not for Nothing, or for a favorite's
+  // place with no team. pages/wizmote.yaml asks before it lights the panel.
+  bool remote_does(uint8_t n) const;
   // The page the last button press asked Showing for (a RemoteKind:
   // SCOREBOARD, CLOCK, SMART or EFFECTS; NONE for none), read by
   // pages/wizmote.yaml on the "remote_page" action. A follow button asks
@@ -2550,6 +2553,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t board_pending_ms_{0};  // millis() of the last team change, 0 = waiting since boot
   void mark_board_ready_();
   std::string favorite_option_(uint8_t slot) const;
+  // No team in that place, for a remote button. A button-only team is no
+  // favorite of its own: its place counts as empty.
+  bool fav_empty_(uint8_t slot) const {
+    return this->fav_solo_(slot - 1) || this->favorite_option_(slot) == "None";
+  }
   // Favorite Teams mode: one cached next-game card per set slot, in slot
   // order. The worker refreshes one entry per cycle; the main loop picks
   // which one the panel shows (favorites.h) and polls only that game.
