@@ -424,10 +424,12 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
     // A deck of paler cloud along the top, then the two main ones where the
     // sun would be.
     const uint32_t far_top = wxs_mix(s.top, s.c[1], 0.5f), far_low = wxs_mix(s.low, s.c[1], 0.5f);
-    const int n = f.w / 32, span = (n + 1) * 32;
+    // A deck cloud is 46 wide, so each comes round at x = -64, wholly off the
+    // left edge, rather than popping in part way across it.
+    const int n = f.w / 32, span = (n + 2) * 32;
     const float go = wxs_along(ms, kWxsDeckPx, span);
-    for (int i = 0; i <= n; i++) {
-      const int x = (int) wxs_round(fmodf(i * 32 + go, (float) span)) - 32;
+    for (int i = 0; i <= n + 1; i++) {
+      const int x = (int) wxs_round(fmodf(i * 32 + go, (float) span)) - 64;
       wxs_cloud(f, x, -7 + 4 * (i % 2), 46, far_top, far_low, 0.85f, 24);
     }
     wxs_drift(f, ms, kWxsCloudPx, l.x - 30 * k, 3, (int) wxs_round(36 * k), s.top, s.low, 1.0f);
