@@ -262,6 +262,12 @@ static void test_cards() {
   CHECK_EQ(ufc_pick(d, d.bout[13].id, kWhole), 13);
   CHECK_EQ(ufc_pick(d, d.bout[2].id, kWhole), 2);
   CHECK_EQ(ufc_pick(d, 12345, kWhole), 13);  // a held bout ESPN dropped
+  // Three minutes with bouts to come, 15 for the last one of the night
+  CHECK_EQ(ufc_hold_ms(d), 15u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(e), 3u * 60 * 1000);
+  UfcCard one = d;
+  one.bout[13].state = UfcState::SCHEDULED;
+  CHECK_EQ(ufc_hold_ms(one), 3u * 60 * 1000);
 }
 
 // What the owner follows. ESPN's own card parts (its fightcenter document)
@@ -1113,7 +1119,7 @@ static void test_splash_due() {
   auto play = [&s](const UfcBout &b, const UfcResult &r) {
     s.bout = b.id;
     s.method = r.method;
-    s.winner = ufc_winner(b) != nullptr ? ufc_winner(b)->id : 0;
+    s.winner = b.red.winner ? b.red.id : b.blue.winner ? b.blue.id : 0;
   };
   CHECK(ufc_splash_due(s, b, sub));
   play(b, sub);
@@ -1252,6 +1258,30 @@ static void test_splash_frames() {
   late.bout = 1;  // another bout's splash
   ufc_splash_cards(late, dec, 0);
   CHECK_EQ(late.cards_ms, 0u);
+  // Corrected to a no contest with the scoreboard's winner still set: it
+  // plays, names both and has no winner, and again only for a new result
+  const UfcBout &won = done.bout[12];
+  CHECK(won.red.winner);
+  const UfcResult nc = result("no_contest", won.id);
+  UfcSplash ns;
+  ns.bout = won.id;
+  ns.method = UfcMethod::KO;
+  ns.winner = won.red.id;
+  snprintf(ns.red_before, sizeof(ns.red_before), "17-2");
+  CHECK(ufc_splash_due(ns, won, nc));
+  ns.method = nc.method;
+  ns.winner = 0;
+  CHECK(!ufc_splash_due(ns, won, nc));
+  UfcBout cleared = won;
+  cleared.red.winner = false;
+  CHECK(!ufc_splash_due(ns, cleared, nc));
+  for (int w : {128, 64}) {
+    Frame stale(w, 64), fair(w, 64);
+    CHECK(ufc_splash_draw(stale.c, won, nc, ns, 2000));
+    CHECK(ufc_splash_draw(fair.c, cleared, nc, ns, 2000));
+    CHECK_EQ(stale.count(kUfcGold), 0);
+    CHECK(stale.px == fair.px);
+  }
   // Until its result is read, and for one the panel has no word for
   char st[24];
   ufc_state_text(st, sizeof(st), done.bout[12], done, nullptr);

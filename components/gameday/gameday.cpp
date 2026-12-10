@@ -7879,12 +7879,12 @@ void GamedayComponent::run_f1_job_() {
   j.f1_conns = conn.connects();
 }
 
-// Worker task. The UFC page's read: the card, then the document of the bout
-// the board will show when the page doesn't have it yet (its title and its
-// place on the card), then on fight day its fighters' heights, reaches and
-// ages. Any of those failing leaves the page without them until the next
-// read tries again, or after ESPN refused one until the wait is over
-// (ufc_info_hold, UfcInfoWait).
+// Worker task. The UFC page's read: the card, then how the bout on the board
+// ended once it is over, then that bout's document when the page doesn't have
+// it yet (its title and its place on the card), then on fight day before the
+// card its fighters' heights, reaches and ages. Any of those failing leaves
+// the page without them until the next read tries again, or after ESPN
+// refused one until the wait is over (ufc_info_hold, UfcInfoWait).
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
   auto one = [this](const char *url, int *http, auto parse) -> bool {

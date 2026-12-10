@@ -1596,7 +1596,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // server task reads it too, for /gameday/state's ages (ages_json_): one
     // aligned 32-bit word, so it reads whole, at worst one read old.
     uint32_t ok_ms{0};
-    // A bout that just ended, kept on the board for kUfcHoldMs from held_ms
+    // A bout that just ended, kept on the board for ufc_hold_ms from held_ms
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
