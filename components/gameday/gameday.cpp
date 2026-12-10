@@ -2892,6 +2892,9 @@ void GamedayComponent::loop() {
       // An F1 round reads the order, the status and each picked driver.
       if (this->job_.need_f1 == 2)
         deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
+      // A UFC read can be the card, a bout's result and its details.
+      if (this->job_.need_ufc)
+        deadline = WORKER_DEADLINE / 2 * 3;
       if (this->busy_since_ms_ != 0 && (millis() - this->busy_since_ms_) >= deadline) {
         ESP_LOGW(TAG, "Fetch task did not finish in %us, giving up on it", (unsigned) (deadline / 1000));
         this->busy_ = false;
@@ -7855,11 +7858,11 @@ void GamedayComponent::run_f1_job_() {
   j.f1_conns = conn.connects();
 }
 
-// Worker task. The UFC page's read: the card, then the document of the bout
-// the board will show when the page doesn't have it yet (its title and its
-// place on the card). That one failing leaves the board without them until
-// the next read tries again, or after ESPN refused it until its wait is over
-// (ufc_info_hold, UfcInfoWait).
+// Worker task. The UFC page's read: the card, then how the bout on the board
+// ended once it is over, then that bout's document when the page doesn't have
+// it yet (its title and its place on the card). Either of those failing
+// leaves the board without it until the next read tries again, or after ESPN
+// refused one until the wait is over (ufc_info_hold, UfcInfoWait).
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
   auto one = [this](const char *url, int *http, auto parse) -> bool {

@@ -67,6 +67,9 @@ constexpr uint32_t kUfcIdleMs = 30 * 60 * 1000;
 constexpr int64_t kUfcNearS = 60 * 60;
 // A finished bout stays on the board this long, unless the next one starts
 constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
+// The same for the night's last bout. ESPN took four minutes to correct a
+// 12/5/2026 result (ufc_result.h).
+constexpr uint32_t kUfcLastHoldMs = 15 * 60 * 1000;
 // The round clock stops counting this long after the read it came from, so a
 // read that fails doesn't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
@@ -513,7 +516,7 @@ inline bool ufc_between(const UfcCard &c, const UfcBout &b) {
 }
 
 // The bout the board shows: the one on, else `held` (a bout that just ended,
-// kept kUfcHoldMs by the caller; 0 for none) while it is still listed, else
+// kept ufc_hold_ms by the caller; 0 for none) while it is still listed, else
 // the one walking out, else during the card the next to fight, else the
 // main event (before the card, and once it is over). -1 for a card with no
 // bouts.
@@ -554,6 +557,11 @@ inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
     return left ? kUfcCardMs : kUfcDoneMs;
   return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
 }
+
+// How long a bout that just ended is held on the board. The night's last one
+// has nothing waiting behind it, so it is held, and read every kUfcCardMs,
+// until ESPN has settled its result.
+inline uint32_t ufc_hold_ms(const UfcCard &c) { return ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs; }
 
 // Seconds left in the round now, counted down from the read at read_ms
 // while the round is on

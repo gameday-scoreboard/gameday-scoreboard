@@ -18,7 +18,7 @@ Under **Showing**, a status line says what the page is doing, like **UFC FIGHT N
 The panel follows the card ESPN lists, from the first bout of the early prelims to the main event, and picks the bout by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout starts sooner.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout starts sooner. The last bout of the night stays up.
 - **Between bouts**: the next bout on the card, on its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts.
 - **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
 - **After the card**: the main event's result, until ESPN lists the next card a day or so later.
@@ -66,7 +66,7 @@ How the bout ended flashes as one big word for two seconds:
 
 Then the winner's name in gold with how, the round and the time, like **TRIANGLE CHOKE R1 3:23**. A draw or a no contest names both fighters. One 64x64 panel also shows the winner's old and new record when there's room, like **17-2>18-2**. After a decision or a draw, the three judges' scorecards follow, the winner's score first, as soon as ESPN has them.
 
-ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. A corrected round or time just changes on the board.
+ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. For the last bout of the night, that goes on for 15 minutes. A corrected round or time just changes on the board.
 
 The splash plays for a bout that ends while UFC is on screen.
 
