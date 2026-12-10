@@ -159,6 +159,11 @@ static void test_card() {
   }
 }
 
+static void test_digits() {
+  CHECK(tkr_digits(0) == 1 && tkr_digits(9) == 1 && tkr_digits(10) == 2 && tkr_digits(99) == 2);
+  CHECK(tkr_digits(100) == 3 && tkr_digits(32767) == 5 && tkr_digits(-7) == 2 && tkr_digits(-10) == 3);
+}
+
 // 42.3 ms a pixel at the default speed on two panels: nothing lost between
 // frames, whatever their length.
 static void test_pace() {
@@ -306,8 +311,9 @@ static void test_says() {
   StripReads reads;
   StripList games;
   auto fresh = [&](uint32_t now) { return tkr_fresh(reads, games, lg, 2, now); };
-  auto says = [&](uint32_t now) { return tkr_says(reads, games, lg, 2, fresh(now)); };
+  auto says = [&](uint32_t now, bool held = false) { return tkr_says(reads, games, lg, 2, fresh(now), held); };
   CHECK(says(t0) == TkrSays::LOADING);
+  CHECK(says(t0, true) == TkrSays::FAILED);  // nothing is on its way: no internet, or a wait
   reads[0] = {NFL, t0, 0};
   CHECK(says(t0) == TkrSays::LOADING);  // one day in with no games, one to come
   reads[1] = {NBA, 0, t0};
@@ -315,7 +321,26 @@ static void test_says() {
   reads[1] = {NBA, t0, 0};
   CHECK(says(t0) == TkrSays::NONE);
   CHECK(says(t0 + 19 * min) == TkrSays::NONE);
+  CHECK(says(t0 + 19 * min, true) == TkrSays::NONE);  // both days are in
   CHECK(says(t0 + 20 * min) == TkrSays::FAILED);  // yesterday's answer isn't today's
+  // Picked again an hour later: nothing has failed, its reads are to come
+  {
+    const StripReads kept = reads;
+    tkr_start_over(reads, games, lg, 2, t0 + 19 * min);
+    CHECK(reads[0].read_ms == t0 && says(t0 + 19 * min) == TkrSays::NONE);  // still current
+    tkr_start_over(reads, games, lg, 2, t0 + 60 * min);
+    CHECK(says(t0 + 60 * min) == TkrSays::LOADING);
+    reads[0] = {NFL, t0, t0 + 60 * min - 5000};  // failed 5 s ago
+    reads[1] = {NBA, t0, t0 + 30 * min};
+    tkr_start_over(reads, games, lg, 2, t0 + 60 * min);
+    CHECK(reads[0].fail_ms == t0 + 60 * min - 5000 && reads[1].fail_ms == 0);
+    CHECK(says(t0 + 60 * min) == TkrSays::FAILED);
+    reads = kept;
+    reads[2] = {NHL, t0, 0};
+    tkr_start_over(reads, games, lg, 2, t0 + 60 * min);
+    CHECK(reads[2].read_ms == t0);  // not the page's league: the board's ticker times it
+    reads = kept;
+  }
   games.push_back(game(NFL, StripState::LIVE, "PHI", 7, "DAL", 14, "1st 6:43"));
   games.push_back(game(NBA, StripState::FINAL, "LAL", 99, "BOS", 101, "Final"));
   games.push_back(game(NHL, StripState::FINAL, "DAL", 1, "STL", 2, "Final"));
@@ -367,6 +392,7 @@ static void test_recorded_day() {
 int main() {
   test_look();
   test_card();
+  test_digits();
   test_pace();
   test_crawl();
   test_update();

@@ -867,6 +867,7 @@ void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<Lea
   const ::espn::Team *fallback_before = this->fallback_team_();
   this->fx_between_end_("the favorites changed");
   this->rebuild_favorites_(true);
+  this->strip_remark_();
   // Every tour on reads again, so a golfer followed or dropped is on the next
   // turn, not at the next read (up to 6 hours away after a final).
   if (this->golf_ != nullptr)
@@ -2951,10 +2952,14 @@ void GamedayComponent::loop() {
           this->msg_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_top25)
           this->top25_fail_ms_[this->job_.top25_slot] = this->gave_up_ms_;
-        if (this->job_.need_strip)
-          for (auto &r : this->strip_.reads)
-            if (r.league == this->job_.strip_league)
-              r.fail_ms = this->gave_up_ms_;
+        if (this->job_.need_strip) {
+          uint8_t lg[::espn::kStripKept];
+          const size_t n = this->strip_leagues_(lg);
+          ::espn::StripRead *r =
+              ::espn::strip_read_entry(this->strip_.reads, lg, n, this->job_.strip_league, this->gave_up_ms_);
+          if (r != nullptr)
+            r->fail_ms = this->gave_up_ms_;
+        }
         if (this->job_.need_golf)
           this->golf_card_().fail_ms[this->job_.golf_slot] = this->gave_up_ms_;
         if (this->job_.need_news)
@@ -3286,6 +3291,7 @@ void GamedayComponent::select_timezone(const std::string &option) {
     this->save_prefs_();
     this->sync_prefs_();
     this->apply_timezone_();
+    this->strip_remark_();
     // The forecast's days are the time zone's days.
     this->wx_reread_ = this->wx_forecast_.valid;
     if (this->timezone_select_ != nullptr)
@@ -10264,8 +10270,22 @@ void GamedayComponent::apply_strip_job_() {
   r->read_ms = now;
   ::espn::StripList &v = this->strip_.games;
   ::espn::strip_drop_old(this->strip_.reads, v, j.strip_league);
+  this->strip_mark_(j.strip_games);
   size_t live = 0;
-  for (auto &g : j.strip_games) {
+  for (const auto &g : j.strip_games)
+    live += g.state == ::espn::StripState::LIVE ? 1 : 0;
+  const size_t games = j.strip_games.size();
+  ::espn::strip_add_day(v, j.strip_games);
+  ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u kept", name,
+           (unsigned) games, (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
+           (unsigned) v.size());
+  this->tkr_day_(j.strip_league, true);
+  this->ticker_put_();
+}
+
+void GamedayComponent::strip_mark_(::espn::StripList &v) const {
+  for (auto &g : v) {
+    g.fav = false;
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
       g.fav = this->fav_counts_(i) && this->fav_league_(i) == g.league &&
               (this->fav_id_(i) == g.away_id || this->fav_id_(i) == g.home_id);
@@ -10275,14 +10295,20 @@ void GamedayComponent::apply_strip_job_() {
       strftime(b, sizeof b, "%I:%M %p", &k);
       snprintf(g.status, sizeof g.status, "%s", b[0] == '0' ? b + 1 : b);
     }
-    live += g.state == ::espn::StripState::LIVE ? 1 : 0;
   }
-  const size_t games = j.strip_games.size();
-  ::espn::strip_add_day(v, j.strip_games);
-  ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u kept", name,
-           (unsigned) games, (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
-           (unsigned) v.size());
-  this->tkr_day_(j.strip_league, true);
+}
+
+// The games in memory take the change now, not at their next day read (up to
+// 15 minutes away), and the Score ticker page starts over from the first.
+void GamedayComponent::strip_remark_() {
+  if (this->strip_.games.empty())
+    return;
+  this->strip_mark_(this->strip_.games);
+  ::espn::strip_sort(this->strip_.games);
+  if (this->strip_.page.on) {
+    this->tkr_mask_();
+    this->tkr_look_(true);
+  }
   this->ticker_put_();
 }
 
@@ -10359,7 +10385,7 @@ void GamedayComponent::ticker_put_() {
 // it turns on a clock.
 void GamedayComponent::strip_tick_() {
   lv_obj_t *lbl = this->strip_.lbl;
-  if (lbl == nullptr || !this->ticker_scores() || !this->strip_.board ||
+  if (lbl == nullptr || this->strip_.page.on || !this->ticker_scores() || !this->strip_.board ||
       ::espn::strip_others(this->strip_.games, this->strip_.a, this->strip_.b) <= ::espn::kStripPerPass)
     return;
   lv_anim_t *a = lv_anim_get(lbl, nullptr);

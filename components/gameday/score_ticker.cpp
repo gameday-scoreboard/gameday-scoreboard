@@ -98,10 +98,13 @@ void GamedayComponent::tkr_look_(bool again) {
     for (auto &g : st.games)
       g.on = false;
     ::espn::strip_show(st.reads, st.games, lg, n, now, (int64_t) this->time_->timestamp_now());
+    ::espn::tkr_start_over(st.reads, st.games, lg, n, now);
   }
   const uint16_t was = p.fresh;
   p.fresh = ::espn::tkr_fresh(st.reads, st.games, lg, n, now);
-  const ::espn::TkrSays says = ::espn::tkr_says(st.reads, st.games, lg, n, p.fresh);
+  const bool held = ::espn::clock_late(this->clock_set_(), this->since_join_ms_()) || this->backing_off_() ||
+                    p.refused.waiting(now);
+  const ::espn::TkrSays says = ::espn::tkr_says(st.reads, st.games, lg, n, p.fresh, held);
   if (!again && says == p.says && (was & ~p.fresh) == 0 &&
       (says != ::espn::TkrSays::CARDS || !p.crawl.cur.empty()))
     return;

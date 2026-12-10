@@ -26,7 +26,7 @@ Each game has the away team over the home team, in their team colors, with the g
 ## Which games
 
 - Every game today in your favorites' leagues. In [Live games](/using/modes/#live-games), the leagues it plays are in too. With no favorites and no leagues picked, it's every league the panel has.
-- Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.
+- Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come first among the live games and the finals. A favorite you add moves to the front right away.
 - Golf, F1 and UFC have no games to list. Each has a page of its own.
 
 When the last game has gone by, the first one follows it, with no gap. Scores change in place as they come in. A game that starts or ends moves to its new spot the next time around.

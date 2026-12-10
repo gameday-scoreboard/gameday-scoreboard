@@ -83,15 +83,20 @@ inline void tkr_text(TkrCanvas &c, int x, int y, const char *s, uint32_t rgb, Tk
 
 // ---- One card ----------------------------------------------------------------
 
+// Characters in a score. Every card of the lap is measured on every frame, so
+// this doesn't print it to find out.
+inline int tkr_digits(int v) {
+  int n = v < 0 ? 2 : 1;
+  while ((v /= 10) != 0)
+    n++;
+  return n;
+}
+
 // Its width before scaling, without the gap after it.
 inline int tkr_body_w(const StripGame &g, bool wide) {
   int row = std::max(tkr_text_w(g.away, TkrFont::F16), tkr_text_w(g.home, TkrFont::F16));
-  if (g.state != StripState::LATER) {
-    char num[12];
-    const int most =
-        std::max(snprintf(num, sizeof num, "%d", (int) g.away_score), snprintf(num, sizeof num, "%d", (int) g.home_score));
-    row += kTkrScoreGap + most * tkr_cell(TkrFont::F16);
-  }
+  if (g.state != StripState::LATER)
+    row += kTkrScoreGap + std::max(tkr_digits(g.away_score), tkr_digits(g.home_score)) * tkr_cell(TkrFont::F16);
   return std::max(row, tkr_text_w(g.status, wide ? TkrFont::F12 : TkrFont::F8));
 }
 inline int tkr_card_w(const StripGame &g, const TkrLook &k) { return (tkr_body_w(g, k.wide) + kTkrGap) * k.scale; }
@@ -251,6 +256,19 @@ inline uint16_t tkr_fresh(const StripReads &reads, const StripList &games, const
   return fresh;
 }
 
+// The page just came up: a league whose last day is too old to show counts as
+// not read yet, so the page says it is loading and not that reads fail. One
+// that failed within its retry wait still has.
+inline void tkr_start_over(StripReads &reads, const StripList &games, const uint8_t *lg, size_t n, uint32_t now) {
+  for (auto &r : reads) {
+    if (!strip_listed(lg, n, r.league) || !tkr_stale(reads, games, r.league, now))
+      continue;
+    r.read_ms = 0;
+    if (now - r.fail_ms >= kStripRetryMs)
+      r.fail_ms = 0;
+  }
+}
+
 // A lap's list: the fresh leagues' games, in the shared list's order (strip_sort).
 inline void tkr_take(StripList &out, const StripList &games, uint16_t fresh) {
   out.clear();
@@ -261,7 +279,10 @@ inline void tkr_take(StripList &out, const StripList &games, uint16_t fresh) {
 
 // Cards if there is one to show. Else ESPN isn't answering for a league, or
 // its first read is still to come, or every league's day is in: none today.
-inline TkrSays tkr_says(const StripReads &reads, const StripList &games, const uint8_t *lg, size_t n, uint16_t fresh) {
+// held: no read can start now (no internet, or a wait after failed reads), so
+// one still to come is not on its way.
+inline TkrSays tkr_says(const StripReads &reads, const StripList &games, const uint8_t *lg, size_t n, uint16_t fresh,
+                        bool held) {
   if (std::any_of(games.begin(), games.end(), [&](const StripGame &g) { return (fresh & (1u << g.league)) != 0; }))
     return TkrSays::CARDS;
   TkrSays says = TkrSays::NONE;
@@ -269,7 +290,7 @@ inline TkrSays tkr_says(const StripReads &reads, const StripList &games, const u
     if (fresh & (1u << lg[i]))
       continue;
     const auto r = std::find_if(reads.begin(), reads.end(), [&](const StripRead &e) { return e.league == lg[i]; });
-    if (r != reads.end() && (r->fail_ms != 0 || r->read_ms != 0))
+    if (held || (r != reads.end() && (r->fail_ms != 0 || r->read_ms != 0)))
       return TkrSays::FAILED;
     says = TkrSays::LOADING;
   }

@@ -2748,6 +2748,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void start_strip_job_(uint8_t league);
   void run_strip_job_();
   void apply_strip_job_();
+  void strip_mark_(::espn::StripList &v) const;  // whose game is a favorite's, and the local start times
+  void strip_remark_();                          // the favorites or the timezone changed
   void strip_board_(const GameSnapshot &g, bool shows_game);
   void ticker_put_();
   void strip_tick_();
