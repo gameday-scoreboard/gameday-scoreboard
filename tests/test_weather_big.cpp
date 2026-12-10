@@ -217,7 +217,7 @@ static void test_what_is_drawn() {
           wx_big(f, icon, night, 1000 + t * 200);
           flakes = count(f, is_flake) > flakes ? count(f, is_flake) : flakes;
         }
-        CHECK_AT(icon == WxIcon::SNOW ? flakes >= 4 : true, what);
+        CHECK_AT(icon == WxIcon::SNOW ? flakes >= 4 : flakes == 0, what);
         wx_big(f, icon, night, 1000);
         int mist_rows = 0;
         for (int y = b.y; y < b.y + b.s; y++) {
