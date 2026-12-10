@@ -17,6 +17,8 @@ COMMENT U+00FF) blank, since upstream keeps this size to ASCII. They are drawn
 COMMENT here so accented names show on the panel. Accented letters reuse
 COMMENT Spleen's own letters with the mark above (capitals one row shorter to
 COMMENT make room); the symbols follow the public-domain X11 misc-fixed 5x8.
+COMMENT U+FF03 is a copy of '#' for the ticker's colored line, where LVGL takes
+COMMENT '#' itself as a color command (components/gameday/score_strip.h).
 COMMENT Everything else is Spleen 2.1.0 unchanged.
 COMMENT
 COMMENT BSD 2-Clause License
@@ -69,7 +71,7 @@ COPYRIGHT "Copyright (c) 2018-2024, Frederic Cambus"
 DEFAULT_CHAR 32
 _GBDFED_INFO "Edited with gbdfed 1.6."
 ENDPROPERTIES
-CHARS 472
+CHARS 473
 STARTCHAR SPACE
 ENCODING 32
 SWIDTH 625 0
@@ -7149,5 +7151,20 @@ BITMAP
 40
 20
 10
+ENDCHAR
+STARTCHAR FULLWIDTH NUMBER SIGN
+ENCODING 65283
+SWIDTH 625 0
+DWIDTH 5 0
+BBX 5 8 0 -1
+BITMAP
+00
+50
+F8
+50
+50
+F8
+50
+00
 ENDCHAR
 ENDFONT

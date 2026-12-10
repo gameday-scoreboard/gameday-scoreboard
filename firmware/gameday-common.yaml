@@ -314,6 +314,11 @@ font:
       - '¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿'
       - 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
       - 'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ'
+    # The '#' of a rank in the ticker's colored line (score_strip.h,
+    # kStripHash). Only the ticker writes it, and the ticker is always 5x8.
+    extras:
+      - file: fonts/spleen-5x8.bdf
+        glyphs: '＃'
   - id: !extend spleen_12
     glyphs: *panel_glyphs
   - id: !extend spleen_16
