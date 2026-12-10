@@ -101,9 +101,9 @@ A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **
 
 **Can't reach ESPN** also shows in two places that said **No upcoming game** before: in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. A panel that can't reach ESPN for days keeps saying so instead of switching to **No upcoming game** every couple of days.
 
-## On the Golf, F1, Weather and Flights pages
+## On the Golf, F1, UFC, Weather and Flights pages
 
-These show in place of the page, under its name, like **GOLF**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
+These show in place of the page, under its name, like **GOLF**, **UFC**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -116,6 +116,12 @@ These show in place of the page, under its name, like **GOLF**, **Weather** or *
 | **No race on the calendar** | F1 is between seasons. | Nothing. |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
+| **Loading the fight card** | The UFC page is reading the fight card for the first time. | Wait. See [UFC](/using/ufc/#what-it-cant-show). |
+| **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
+| **No fight card listed right now** | ESPN lists no UFC card. | Nothing. |
+| **The bouts aren't listed yet** | ESPN has the next card but no bouts on it. | Nothing. They show once ESPN has them. |
+| **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
+| **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card under Customize. |
 | **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |

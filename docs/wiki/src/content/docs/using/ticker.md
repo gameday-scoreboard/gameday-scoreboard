@@ -74,7 +74,7 @@ Each time the line comes around, the next three games take their place, so a bus
 - At the final, the winner's score is bright and the loser's is dim.
 - Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.
 - The game on the board is left out, since its score is already there.
-- The leagues are the board's own and your favorites' leagues, up to four. Golf and F1 have no games to list.
+- The leagues are the board's own and your favorites' leagues, up to four. Golf, F1 and UFC have no games to list.
 
 The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
 
