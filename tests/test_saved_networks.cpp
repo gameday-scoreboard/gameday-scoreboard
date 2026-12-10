@@ -52,7 +52,13 @@ struct Panel {
   // ESPHome joins the network it has selected, and on_connect in
   // gameday-common.yaml reports it.
   void join() {
-    this->wifi.on_air = this->wifi.get_sta().get_ssid().str();
+    this->wifi.radio = this->wifi.get_sta();
+    this->land();
+  }
+  // The join the radio was given lands, whatever is selected in memory by
+  // then, and on_connect reports get_sta() as always.
+  void land() {
+    this->wifi.on_air = this->wifi.radio.get_ssid().str();
     this->nets->note_connected(this->wifi.get_sta());
   }
   // The names ESPHome tries, in order, "a,b,c".
@@ -151,6 +157,30 @@ static void test_add_after_setup() {
   CHECK(p.live() == "IoT,Cabin,Home");
 }
 
+// Setup from the app after "Reset Wi-Fi", on Wi-Fi slow to hand out an
+// address. improv_ble gives up at 30 seconds and puts the setup network back
+// in memory, but ESPHome keeps waiting on the join it started, and the
+// address comes at 34 seconds. The panel is on IoT: it is saved, and it is
+// what the panel tries after a drop or a restart.
+static void test_join_after_app_gave_up() {
+  Panel p;
+  p.reset_from_home();
+  // improv_ble: set_sta() and start_connecting() with what the app sent.
+  wifi::WiFiAP iot{};
+  iot.set_ssid("IoT");
+  iot.set_password("pw-iot");
+  p.wifi.set_sta(iot);
+  p.wifi.radio = iot;
+  // on_wifi_connect_timeout_() in setup mode.
+  p.wifi.set_sta(saved_networks::setup_network());
+  p.land();
+  CHECK(!p.nets->in_setup());
+  CHECK(p.saved() == "IoT,Home");
+  CHECK(p.live() == "IoT,Home");
+  p.boot();
+  CHECK(p.live() == "IoT,Home");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -158,6 +188,7 @@ int main() {
   test_forget_after_setup();
   test_forget_another_after_setup();
   test_add_after_setup();
+  test_join_after_app_gave_up();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

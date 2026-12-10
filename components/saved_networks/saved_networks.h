@@ -116,8 +116,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // a candidate on the first scan.
   float get_setup_priority() const override { return setup_priority::WIFI - 1.0f; }
 
-  // Called from wifi: on_connect with the network the panel just joined. It
-  // moves to the front and the list is saved when anything changed.
+  // Called from wifi: on_connect with the network selected in memory. The
+  // network the radio joined, read from the driver, moves to the front and
+  // the list is saved when anything changed.
   void note_connected(const wifi::WiFiAP &ap);
   // Takes one network out of the saved list, and the panel off it when it
   // is on it and another is left (wifi_list::leaves_now()). Safe from the

@@ -732,6 +732,17 @@ inline bool schedule_due(bool have_schedule, bool force, uint32_t now, uint32_t 
   return force || !have_schedule || (now - fetched_ms) >= interval;
 }
 
+// What a one-team cycle reads: the team endpoint when it is due
+// (schedule_due), else the game it named. A team out of season has no next
+// game, so there is nothing to read until the team endpoint is due again:
+// an event URL with no id is a 404.
+enum class TeamStep : uint8_t { TEAM, GAME, WAIT };
+inline TeamStep team_step(const Schedule &s, bool need_team) {
+  if (need_team)
+    return TeamStep::TEAM;
+  return s.event_id.empty() ? TeamStep::WAIT : TeamStep::GAME;
+}
+
 // ESPN's team endpoint names a team's next game as soon as the current one
 // starts (MIL and LAD on 2026-10-12), so a read during a game skips it.
 // `today` is the team's first unfinished game on the day's scoreboard
