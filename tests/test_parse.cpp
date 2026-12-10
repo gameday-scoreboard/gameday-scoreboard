@@ -7318,6 +7318,43 @@ static void test_golf_weeks() {
   CHECK(parse_golf(json, League::PGA, nullptr, 0, none));
   CHECK(none.valid && !golf_fresh(none, tue));
   CHECK_EQ(read_ms(none, tue), kGolfIdleReadMs);
+  // The same empty answer in the middle of a round, ESPN having a bad
+  // moment: the board in play stays, scores as old as the last good read,
+  // and the next read comes at the round's pace, not six hours on.
+  {
+    GolfBoard on;
+    CHECK(read("pga_20261123_playoff.json", on));
+    const int64_t at = parse_iso8601_z("2026-11-23T19:40Z");
+    GolfBoard kept_on;
+    golf_take(kept_on, std::move(on), at);
+    const size_t rows = kept_on.rows.size();
+    GolfBoard blank;
+    std::string empty_week = R"({"leagues":[],"events":[]})";
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, blank));
+    golf_take(kept_on, std::move(blank), at + 300);
+    CHECK(kept_on.state == GolfState::IN);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA PLAYOFF"));
+    CHECK_EQ(kept_on.rows.size(), rows);
+    CHECK_EQ(kept_on.read_epoch, at);  // what was read last
+    CHECK(golf_fresh(kept_on, at + 300));
+    CHECK(!golf_fresh(kept_on, at + kGolfOldSecs + 1));  // its scores still age
+    CHECK(golf_read_ms(kept_on) <= kGolfBreakReadMs);
+    // The next good read takes over.
+    GolfBoard after;
+    CHECK(read("pga_20261123_final.json", after));
+    golf_take(kept_on, std::move(after), at + 600);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA FINAL"));
+    // Days past the event's end, an empty answer is the week being over.
+    GolfBoard old_on;
+    CHECK(read("pga_20261123_playoff.json", old_on));
+    const int64_t late = old_on.end_epoch + kGolfStaleSecs + 1;
+    GolfBoard old_kept;
+    golf_take(old_kept, std::move(old_on), late - 600);
+    GolfBoard old_blank;
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, old_blank));
+    golf_take(old_kept, std::move(old_blank), late);
+    CHECK(old_kept.rows.empty() && old_kept.state != GolfState::IN);
+  }
   json = R"({"code":404,"message":"not found"})";
   CHECK(!parse_golf(json, League::PGA, nullptr, 0, none));
   json = R"({"events":null})";

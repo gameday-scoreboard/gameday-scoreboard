@@ -124,6 +124,7 @@ struct Settings {
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
   bool golfmoments{true};
+  UfcFollow ufc{};
   int msgevery{kMsgEveryDefault};
   int pregame{kPregameDefault};
   NightPrefs night{night_defaults()};
@@ -272,6 +273,10 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1scenes = f1_scenes_from(o["f1scenes"].as<const char *>());
   if (o["golfmoments"].is<bool>())
     s.golfmoments = o["golfmoments"].as<bool>();
+  if (o["ufccards"].is<const char *>())
+    s.ufc.cards = (uint8_t) ufc_cards_from(o["ufccards"].as<const char *>());
+  if (o["ufcfighters"].is<const char *>())
+    ufc_fighters_from(o["ufcfighters"].as<const char *>(), s.ufc);
   if (o["golfscenes"].is<const char *>())
     s.golfscenes = golf_scenes_from(o["golfscenes"].as<const char *>());
   if (o["f1moments"].is<bool>())
@@ -622,6 +627,8 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
+    case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
+    case SetKind::UFC_FIGHTERS: ufc_fighters_from(op.text, s.ufc); break;
     case SetKind::NIGHT: s.night.on = op.on ? 1 : 0; break;
     case SetKind::NIGHT_START: s.night.start = (uint16_t) op.value; break;
     case SetKind::NIGHT_END: s.night.end = (uint16_t) op.value; break;
@@ -815,6 +822,10 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
     doc["golfscenes"] = scenes;
     doc["golfmoments"] = s.golfmoments;
+    char fighters[kUfcFightersText];
+    ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
+    doc["ufccards"] = ufc_cards_key(s.ufc.cards);
+    doc["ufcfighters"] = fighters;
   }
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
@@ -1130,6 +1141,16 @@ void test_parse_set() {
   SCHECK(parse_set("golfscenes", "holecam", op, kFavMax) && op.mask == 0x08, "golfscenes the hole cam alone");
   SCHECK(parse_set("golfmoments", "0", op, kFavMax) && op.kind == SetKind::GOLF_MOMENTS && !op.on, "golfmoments 0");
 
+  // What the UFC page follows
+  SCHECK(parse_set("ufccards", "maincard", op, kFavMax) && op.kind == SetKind::UFC_CARDS && op.value == 1,
+         "ufccards maincard");
+  SCHECK(parse_set("ufccards", "off", op, kFavMax) && op.value == 3, "ufccards off");
+  SCHECK(!parse_set("ufccards", "", op, kFavMax), "ufccards refuses an empty value");
+  SCHECK(!parse_set("ufccards", "1", op, kFavMax), "ufccards takes a word, not a number");
+  SCHECK(parse_set("ufcfighters", "", op, kFavMax) && op.kind == SetKind::UFC_FIGHTERS && op.text.empty(),
+         "ufcfighters empty follows nobody");
+  SCHECK(!parse_set("ufcfighters", "4285679", op, kFavMax), "ufcfighters needs the name with the id");
+
   // Every key handle_set_ forwards decodes to something.
   for (const char *key : kSetKeys) {
     bool known = parse_set(key, "1", op, kFavMax) || parse_set(key, "nfl:6", op, kFavMax) ||
@@ -1138,7 +1159,7 @@ void test_parse_set() {
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
                  parse_set(key, "breaks", op, kFavMax) || parse_set(key, "game", op, kFavMax) ||
-                 parse_set(key, "fav", op, kFavMax);
+                 parse_set(key, "fav", op, kFavMax) || parse_set(key, "maincard", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
 }
@@ -1373,6 +1394,16 @@ void test_playlists() {
   SCHECK(list_renamed({"A", "B"}, {"A"}, "B").empty(), "a removed playlist is gone, not renamed");
   SCHECK(list_renamed({"A", "B"}, {"A", "B", "C"}, "B").empty(), "an added one renames nothing");
   SCHECK(list_renamed({"A", "B"}, {"B", "C"}, "A").empty(), "a name taken from another playlist is not a rename");
+  // What a schedule put on, and what it goes back to
+  SCHECK(list_place_after({"A", "B"}, {"A", "C"}, 2) == 2, "a renamed playlist keeps its place");
+  SCHECK(list_place_after({"A", "B"}, {"C", "B"}, 1) == 1, "the first one renamed");
+  SCHECK(list_place_after({"A", "B"}, {"A", "C"}, 1) == 1, "another one renamed");
+  SCHECK(list_place_after({"A", "B"}, {"B", "A"}, 2) == 1, "a moved one is found by its name");
+  SCHECK(list_place_after({"A", "B"}, {"A"}, 2) == 0, "a deleted one is gone");
+  SCHECK(list_place_after({"A", "B", "C"}, {"B", "C"}, 3) == 2, "one before it deleted");
+  SCHECK(list_place_after({"A", "B"}, {"A", "B"}, 0) == 0 && list_place_after({"A"}, {"A"}, 2) == 0 &&
+             list_place_after({"A"}, {"A"}, -1) == 0 && list_place_after({}, {}, 1) == 0,
+         "none, and numbers that aren't a playlist");
   SCHECK(list_name_clean("Hoops\xff\xc3") == "Hoops", "bytes that aren't UTF-8 go");
 
   std::vector<TeamRef> favs = {{(uint8_t) League::NFL, 6}, {(uint8_t) League::NBA, 6}, {(uint8_t) League::NHL, 25}};
