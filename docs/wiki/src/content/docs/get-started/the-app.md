@@ -171,7 +171,7 @@ In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or *
 :::
 
 :::note[Coming in the next app update]
-On Android, **Check for updates** in **Device** says **Could not reach the update server. Try again in a minute.** when the check fails, as the device page does, where it could say **You're up to date**. The firmware line under it says so too, until a check gets through. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
+On iPhone and Android, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 :::
 
 :::note[Coming in the next app update]
@@ -180,10 +180,6 @@ On Android, **Forget** on the network the panel is on says what happens before y
 
 :::note[Coming in the next app update]
 On Android, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on, marks the ones it already knows **Saved** and an open one **Open**. Tap one to fill in its name, then enter the password, or leave it blank for an open one. Type the name of a hidden network instead. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
-:::
-
-:::note[Coming in the next app update]
-On iPhone, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 :::
 
 :::note[Coming in the next app update]
