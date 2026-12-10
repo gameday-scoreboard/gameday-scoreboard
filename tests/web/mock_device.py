@@ -13,7 +13,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          "error" and "why" when the panel wouldn't play it now
                          (celeb_now_block: Celebrations off, the light off or the
                          night's screen-off, game "s" IN, Select Page not Scoreboard)
-  POST /gameday/action   400 without do=, 404 for a name the firmware does not know;
+  POST /gameday/action   from a form body or the URL's query, with the same 414 and 400
+                         as /gameday/set; 400 without do=, 404 for a name the firmware does not know;
                          say keeps its cleaned text in "say" for tests to read (the
                          panel has no such key); night_skip turns a "dim" or "off"
                          night_now to "skipped" and night_resume a "skipped" one back
@@ -2442,7 +2443,14 @@ class Handler(BaseHTTPRequestHandler):
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/action":
+            if len(self.path) > URI_MAX:
+                return self._json(414, {"error": "URI too long"})
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > FORM_MAX:
+                return self._json(400, {"error": "Request size is too big"})
+            body = parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True)
             q = {k: v[0] for k, v in pairs.items()}
+            q.update({k: v[0] for k, v in body.items()})
             LOG.append({"path": u.path, "q": q})
             if not q.get("do"):
                 return self._json(400, {"error": "do is required"})

@@ -3988,6 +3988,34 @@ test("the banner posts its text and seconds, and Take down posts no text", async
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: "" });
 });
 
+// The panel takes 512 bytes in an address and 1024 in a form body (the mock
+// answers 414 and 400 past them, as the panel does), and the box counts
+// characters, not the bytes they take once encoded.
+test("a banner the box takes reaches the panel, emoji and all", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "customize");
+  await expect(page.locator("#sayCard")).toBeVisible();
+  // 179 characters, 664 bytes as an address.
+  const party = "🎉".repeat(10) + " HAPPY BIRTHDAY JAKE! " + "🎂".repeat(10) + " Wings $5 & pitchers $8 till 7, nachos half off! " +
+    "🍕".repeat(10) + "🍺".repeat(10) + " Next round is on the house!";
+  expect(("/gameday/action?do=say&text=" + encodeURIComponent(party) + "&secs=10").length).toBeGreaterThan(512);
+  await page.locator("#sayText").fill(party);
+  await page.locator("#sayGo").click();
+  await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: party, secs: "10" });
+  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  // 196 characters of Cyrillic come to 1092 bytes encoded, past even a body.
+  // The page cuts the end off, which the panel would cut anyway: it keeps 200 bytes.
+  const hello = "Привет ".repeat(28).trim();
+  await page.locator("#sayText").fill(hello);
+  await page.locator("#sayGo").click();
+  await expect.poll(async () => (await actions(request)).filter((q) => q.text && q.text.startsWith("Привет")).length).toBe(1);
+  const sent = (await actions(request)).find((q) => q.text.startsWith("Привет")).text;
+  expect(hello.startsWith(sent)).toBe(true);
+  expect(new TextEncoder().encode(sent).length).toBeGreaterThan(200);
+  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+});
+
 test("Show on panel puts the FCC information on the panel", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");

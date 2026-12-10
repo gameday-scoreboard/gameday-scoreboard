@@ -16,7 +16,7 @@ The panel draws letters, numbers, punctuation and accented letters like Ã© and Ã
 
 ## A banner
 
-On the device page's Customize tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early.
+On the device page's Customize tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds about 200 characters (an accented letter counts as two), and emoji are left out.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
