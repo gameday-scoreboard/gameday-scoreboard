@@ -43,11 +43,7 @@ The Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only ch
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
-Your team and settings stay as they were.
-
-## Factory reset and the panel size
-
-A panel remembers the size it was built as, apart from its settings. A Game Day Scoreboard is built as 128x64. A panel you built takes the size it was first installed with, and one that was already running takes the size it was set to when it updated to firmware that remembers it. A [factory reset](/using/buttons-and-resets/) erases every setting and comes back at that size. Changing **Panel size** later doesn't change what a factory reset comes back to.
+Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) puts the layout back to the one the firmware starts on: 128x64 for the Game Day Scoreboard and the two-panel DIY build, 64x64 for the one-panel DIY build.
 
 ## Wrong size?
 

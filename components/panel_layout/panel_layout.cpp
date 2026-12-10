@@ -125,27 +125,22 @@ void PanelLayout::setup() {
   const bool had_cols = this->pref_.load(&cols);
   if (!this->rows_pref_.load(&rows))
     rows = 1;  // saved before there were rows
-  uint8_t built = 0;
-  const bool had_built = load_built(&built);
+  this->built_byte_present_ = load_built(&this->built_byte_);
   const panel_shape::BootShape boot =
-      panel_shape::boot_shape(had_cols, panel_shape::Shape{cols, rows}, had_built, built, this->default_cols_,
-                              this->max_cols_, this->max_rows_);
-  if (boot.save_built) {
-    // Once: a panel updating from firmware without a built-as shape keeps the
-    // one it is set to, and a fresh install takes the build's default.
-    ESP_LOGI(TAG, "Built as %ux%u", boot.built.cols, boot.built.rows);
-    if (!save_built(panel_shape::shape_byte(boot.built.cols, boot.built.rows)))
-      ESP_LOGW(TAG, "Couldn't save the built-as shape");
-  }
+      panel_shape::boot_shape(had_cols, panel_shape::Shape{cols, rows}, this->built_byte_present_, this->built_byte_,
+                              this->default_cols_, this->max_cols_, this->max_rows_);
   if (boot.save_shape) {
-    // A fresh install or a Factory Reset: start in the built-as shape.
-    ESP_LOGI(TAG, "No saved panel shape, starting as built: %ux%u", boot.shape.cols, boot.shape.rows);
+    // A fresh install or a Factory Reset: start in the built-as shape, or
+    // the build's default on a panel built at home. Saved, so an update to a
+    // build with another default can't change it.
+    ESP_LOGI(TAG, "No saved panel shape, starting as %ux%u", boot.shape.cols, boot.shape.rows);
     this->pref_.save(&boot.shape.cols);
     this->rows_pref_.save(&boot.shape.rows);
     global_preferences->sync();
   }
   cols = boot.shape.cols;
   rows = boot.shape.rows;
+  this->has_built_ = boot.has_built;
   this->built_ = boot.built;
   this->cols_ = cols;
   this->rows_ = rows;
@@ -214,21 +209,23 @@ void PanelLayout::set_serpentine(bool on) {
 }
 
 void PanelLayout::factory_reset() {
-  const uint8_t built = panel_shape::shape_byte(this->built_.cols, this->built_.rows);
-  ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as shape %ux%u", this->built_.cols,
-           this->built_.rows);
+  if (this->built_byte_present_)
+    ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as byte 0x%02X", this->built_byte_);
+  else
+    ESP_LOGI(TAG, "Factory reset: erasing every setting");
   // ESPHome's own reset, as its factory_reset button does it: erases the
   // whole NVS partition and stops ESPHome's saves until the restart, so no
   // pending setting is written back. It leaves NVS shut down (ESPHome
   // 2026.11 esp32/preferences.cpp: nvs_flash_deinit, nvs_flash_erase).
   global_preferences->reset();
-  // Then the built-as byte alone goes back, and NVS is shut again so nothing
-  // else writes before the restart. A power cut between the erase and this
-  // write leaves no built-as shape: the panel starts in the build's default,
-  // as every reset did before.
-  if (nvs_flash_init() == ESP_OK) {
-    if (!save_built(built))
-      ESP_LOGW(TAG, "Couldn't keep the built-as shape");
+  // Then the bench's built-as byte alone goes back, as it was read at boot,
+  // and NVS is shut again so nothing else writes before the restart. A panel
+  // built at home has none to keep. A power cut between the erase and this
+  // write loses it: the unit then starts in the build's default, as every
+  // reset did before, and setup treats it as built at home.
+  if (this->built_byte_present_ && nvs_flash_init() == ESP_OK) {
+    if (!save_built(this->built_byte_))
+      ESP_LOGW(TAG, "Couldn't keep the built-as byte");
     nvs_flash_deinit();
   }
   App.safe_reboot();
@@ -237,9 +234,13 @@ void PanelLayout::factory_reset() {
 void PanelLayout::dump_config() {
   ESP_LOGCONFIG(TAG,
                 "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)\n  Bigger screen shows: %s\n"
-                "  Serpentine: %s\n  Driver layout: %s\n  Built as: %ux%u",
+                "  Serpentine: %s\n  Driver layout: %s",
                 this->cols_, this->rows_, this->max_cols_, this->max_rows_, panel_shape::big_word(this->big_),
-                YESNO(this->serpentine_), layout_name(this->layout_), this->built_.cols, this->built_.rows);
+                YESNO(this->serpentine_), layout_name(this->layout_));
+  if (this->has_built_)
+    ESP_LOGCONFIG(TAG, "  Built as: %ux%u", this->built_.cols, this->built_.rows);
+  else
+    ESP_LOGCONFIG(TAG, "  Built as: none (built at home)");
 }
 
 }  // namespace panel_layout
