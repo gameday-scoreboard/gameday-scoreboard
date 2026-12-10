@@ -59,6 +59,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again
 - 💬 Messages on the device page, like **Device did not respond**, show in front of setup and the team chooser, where on a phone they were hidden behind it
 - 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
+- 📶 The device page says **Reset Wi-Fi** keeps the saved networks, where it said the panel forgets its network
 - 📝 **Playlists** and **Effect playlists** on the device page keep a new name, hours or choice when you tap a team, Move, Remove or Delete right after it
 - 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
