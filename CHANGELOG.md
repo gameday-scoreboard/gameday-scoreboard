@@ -63,6 +63,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
+- 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
 - 🌦️ **Favorite teams** keeps the weather, the next game's forecast, **Other games' scores** and **Flights** up to date when a remote button is set to a team that isn't one of your favorites, where they stopped updating
 - ⏰ **Game-day wake** turns the panel on for every favorite's games, where a panel that was off could look up only the first one's, and in Live games for your first favorite after you turn it off on another team's game

@@ -13,7 +13,7 @@ A scoreboard with a button on the top of its case works the same way: that butto
 
 | Press or hold | What happens |
 | --- | --- |
-| Quick press | Turns the panel on or off. |
+| Quick press | Turns the panel on or off. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, turns it on for the rest of the night. |
 | Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan to open settings or type the address**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
 
 This hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
