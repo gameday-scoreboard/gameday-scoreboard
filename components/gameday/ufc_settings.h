@@ -61,7 +61,8 @@ inline bool ufc_follows_fighter(const UfcFollow &f, uint32_t id) {
 // "4285679:Israel Adesanya,4300149:Roman Kopylov" into the fighters, ""
 // for none. Each needs its ESPN id and a name, since the panel has no table
 // to look one up in; a repeat drops out. False, with f left as it was, for
-// anything else or more than kUfcFightersMax.
+// anything else or more than kUfcFightersMax. The names go through strings,
+// made and freed with the one request (athlete_name_clean says why).
 inline bool ufc_fighters_from(const std::string &v, UfcFollow &f) {
   UfcFollow out = f;
   memset(out.fighter, 0, sizeof(out.fighter));

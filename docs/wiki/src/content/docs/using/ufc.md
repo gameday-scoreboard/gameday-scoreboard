@@ -19,7 +19,7 @@ The **UFC** card on the device page's Customize tab has two settings. **UFC sett
 
 **Fight cards** is how much of every card you see:
 
-- **Main event**: the last fight of the night. This is how a panel starts.
+- **Main event**: the last fight of the night. This is how a panel starts. A card runs for hours, so the panel can wait on that one bout all evening; pick **Whole card** to watch every fight.
 - **Main card**: the main event and the bouts on its part of the card.
 - **Whole card**: every bout, from the early prelims on.
 - **Off**: only the fighters you follow.

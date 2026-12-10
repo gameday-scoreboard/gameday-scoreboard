@@ -233,6 +233,9 @@ def athlete_abbr(name):
     return words[-1] if len(words) >= 2 and len(words[-1].encode("utf-8")) <= 10 else ""
 
 
+UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
+
+
 def ufc_fighters(v):
     """ufc_settings.h ufc_fighters_from(): each an id and a name, a repeat
     dropped, at most 8. None for anything else."""
@@ -1336,7 +1339,7 @@ def apply_set(kv):
         elif k == "golfmoments":
             STATE["golfmoments"] = v == "1"
         elif k == "ufccards":
-            if v in ("main", "maincard", "all", "off"):
+            if v in UFC_CARDS:
                 STATE["ufccards"] = v
         elif k == "ufcfighters":
             fighters = ufc_fighters(v)
@@ -1799,8 +1802,19 @@ def import_settings(doc):
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
                     k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
+                    k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
+            elif k == "ufcfighters" and v:
+                # A ninth fighter, or one the panel can't read, is left out and listed.
+                taken = []
+                for one in filter(None, v.split(",")):
+                    if ufc_fighters(one) is None or ufc_fighters(",".join(taken + [one])) is None:
+                        skipped.append(f"{k}={one}")
+                    else:
+                        taken.append(one)
+                if taken:
+                    kv.append((k, ",".join(taken)))
             elif k == "leaderboards":
                 _on, named, lb_skipped = parse_leaderboards(v)
                 skipped += [f"{k}={e}" for e in lb_skipped]
@@ -2007,6 +2021,13 @@ def selftest():
     if code != 200 or [f.get("abbr", "") for f in STATE["favs"][:3]] != ["DAL", "ATL", ""]:
         bad += 1
         print(f"FAIL a favorite listed twice didn't restore with the slot empty: {code} {STATE['favs'][:3]}")
+    # UFC: a choice from newer firmware and a ninth fighter are left out, the rest restores.
+    nine = [f"{i}:Fighter {i}" for i in range(1, 10)]
+    code, reply = import_settings({"schema": 1, "winbar": False, "ufccards": "title", "ufcfighters": ",".join(nine)})
+    if code != 200 or sorted(reply["skipped"]) != ["ufccards=title", "ufcfighters=9:Fighter 9"] or (
+            STATE["winbar"], STATE["ufccards"], STATE["ufcfighters"]) != (False, "main", ",".join(nine[:8])):
+        bad += 1
+        print(f"FAIL a newer UFC choice and a ninth fighter: {code} {reply} {STATE['ufcfighters']}")
     # A Live games backup's sport row stays out, so the mode stays Live games.
     reset_state({})
     code, _ = import_settings({"schema": 1, "mode": 5, "sport": "football"})

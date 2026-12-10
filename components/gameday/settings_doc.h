@@ -26,8 +26,9 @@
 // type, or text the panel can't read (a team, a time, an address), refuses
 // the document. What this firmware doesn't know or can't take (a key, a team,
 // a league, a time zone or a page's scene from newer firmware, a number out of
-// its range, a favorite past its 16, a message list address it can't read) is
-// left out and listed, so a backup still restores across versions. The nickname and
+// its range, a favorite past its 16, a UFC choice or fighter, a message list
+// address it can't read) is left out and listed, so a backup still restores
+// across versions. The nickname and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -37,6 +38,7 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -460,7 +462,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
-            (k == "big" && panel_shape::big_parse(text.c_str()) < 0)) {
+            (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
+            (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;
         }
@@ -499,6 +502,31 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
               known += (known.empty() ? "" : ",") + scene;
             else
               out.skipped.push_back(k + "=" + scene);
+          }
+          if (known.empty())
+            continue;
+          text = known;
+        }
+        if (k == "ufcfighters" && !text.empty()) {
+          // A fighter past the panel's 8, or one it can't read, is left out
+          // and listed; the others still restore.
+          std::string known;
+          uint32_t ids[kUfcFightersMax]{};
+          uint8_t n = 0;
+          for (size_t at = 0, end = 0; end != std::string::npos; at = end + 1) {
+            end = text.find(',', at);
+            const std::string one = text.substr(at, end == std::string::npos ? end : end - at);
+            UfcFollow f{};
+            const bool ok = ufc_fighters_from(one, f);
+            const uint32_t id = f.fighter[0].id;
+            if (one.empty() || (ok && std::find(ids, ids + n, id) != ids + n))
+              continue;  // nothing between two commas, or a repeat
+            if (!ok || n == kUfcFightersMax) {
+              out.skipped.push_back(k + "=" + one);
+              continue;
+            }
+            ids[n++] = id;
+            known += (known.empty() ? "" : ",") + one;
           }
           if (known.empty())
             continue;
