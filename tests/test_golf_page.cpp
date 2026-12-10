@@ -453,6 +453,28 @@ static void test_flags_and_climb() {
   CHECK(p.lit(80, 9, 127, 63) > 0);  // names and climbs
   // Hojgaard climbed 16 places since round 1: "+16" in green at the right
   CHECK(p.count(kGolfUp) > 0);
+  // Places climbed count ties, from rsm_extra's places after round 1 to
+  // the board's: Hojgaard 17th to 1st, then four tied 2nd from 3rd, 9th,
+  // 22nd and 30th, on rows 2 to 5
+  {
+    const char *tags[5] = {"+16", "+1", "+7", "+20", "+28"};
+    for (int i = 0; i < 5; i++) {
+      const int y = (int) std::lround(::golf::climb_y(i + 1));
+      Pic ref(128, 64);
+      GolfCanvas rc = ref.canvas();
+      golf_text_r(rc, 128, y, tags[i], kGolfUp);
+      const uint16_t v = ::golf::race_565(kGolfUp);
+      bool same = true;
+      for (int yy = y; yy < y + 8; yy++)
+        for (int x = 128 - golf_text_w(tags[i]); x < 128; x++)
+          same = same && (p.at(x, yy) == v) == (ref.at(x, yy) == v);
+      checks++;
+      if (!same) {
+        failures++;
+        printf("FAIL %s:%d: climb row %d doesn't read %s\n", __FILE__, __LINE__, i + 1, tags[i]);
+      }
+    }
+  }
   // Round 3 isn't the fourth round: no climb, the movers follow the race
   GolfBoard r3 = rsm_board(true, 500);
   r3.round = 3;
