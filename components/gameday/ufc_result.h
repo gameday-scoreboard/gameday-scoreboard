@@ -101,9 +101,14 @@ bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
 void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
 // The bout whose result the read gets after the card: the board's (`pick`,
-// from ufc_pick) once it is final. -1 for none.
+// from ufc_pick) once it is final, or while the board is up next the last
+// one fought, for its LAST line. -1 for none.
 inline int ufc_result_for(const UfcCard &c, int pick) {
-  return pick >= 0 && pick < c.n && c.bout[pick].state == UfcState::FINAL ? pick : -1;
+  if (pick < 0 || pick >= c.n)
+    return -1;
+  if (c.bout[pick].state == UfcState::FINAL)
+    return pick;
+  return ufc_between(c, c.bout[pick]) ? ufc_last_final(c, pick) : -1;
 }
 
 // A read's result replaces the one in hand, unless it is the same bout with

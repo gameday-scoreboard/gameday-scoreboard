@@ -516,29 +516,48 @@ inline uint32_t ufc_next_text(char *out, size_t n, const UfcCard &c, int at) {
   return kUfcSoft;
 }
 
-// The latest result before bout `at`, the winner and the round: "GARRY R4",
-// the name in at most `max` letters. Empty with no result yet, or one with no
-// winner: ESPN names the winner a read after the bout is final, and `r`, the
-// last result read, can make it a draw or a no contest.
+// The latest result before bout `at`, in at most `max` letters: the winner,
+// how and the round, "GARRY KO R4", or "DRAW R3" and "NC R1" with no winner.
+// How comes from `r`, the last result read, when it is that bout's; without
+// it "GARRY R4". The name takes at most 12 letters, as under the faces, and
+// gives way to the rest down to 4, then the round goes ("DANIYA SPLIT" in
+// 12). Empty with no result yet: ESPN names the winner a read after the bout
+// is final.
 inline void ufc_last_text(char *out, size_t n, const UfcCard &c, int at, size_t max, const UfcResult *r = nullptr) {
   out[0] = '\0';
   const int l = ufc_last_final(c, at);
   if (l < 0)
     return;
   const UfcBout &b = c.bout[l];
-  const UfcFighter *w = ufc_won(b, r);
-  if (w == nullptr)
-    return;
-  char who[16];
-  ufc_fit(who, sizeof(who), ufc_name_or_tba(*w), max);
+  const UfcMethod m = r != nullptr && r->bout == b.id ? r->method : UfcMethod::NONE;
+  char round[8] = "";
   if (b.round > 0)
-    snprintf(out, n, "%s R%u", who, (unsigned) b.round);
-  else
-    snprintf(out, n, "%s", who);
+    snprintf(round, sizeof(round), " R%u", (unsigned) b.round);
+  const UfcFighter *w = ufc_winner(b, m);
+  if (w == nullptr) {
+    if (ufc_no_winner(m))
+      snprintf(out, n, "%s%s", m == UfcMethod::DRAW ? "DRAW" : "NC", round);
+    return;
+  }
+  const char *word = ufc_method_word(m);
+  char how[24];
+  snprintf(how, sizeof(how), "%s%s%s", word[0] != '\0' ? " " : "", word, round);
+  if (word[0] != '\0' && strlen(how) + 4 > max)
+    snprintf(how, sizeof(how), " %s", word);
+  const size_t len = strlen(how), room = max > len ? max - len : 1;
+  char who[16];
+  ufc_fit(who, sizeof(who), ufc_name_or_tba(*w), room < 12 ? room : 12);
+  snprintf(out, n, "%s%s", who, how);
 }
 
-inline const char *ufc_next_place(const UfcPageIn &in) {
-  return in.info != nullptr && in.info->title ? "TITLE FIGHT" : ufc_place_text(*in.card, in.bout, in.info);
+// Where the bout sits on the card, over Up next. One panel says CO-MAIN:
+// CO-MAIN EVENT is 65 pixels, and its T's last column would be cut off.
+inline const char *ufc_next_place(const UfcPageIn &in, bool narrow = false) {
+  if (in.info != nullptr && in.info->title)
+    return "TITLE FIGHT";
+  if (narrow && in.info != nullptr && in.info->match == 2)
+    return "CO-MAIN";
+  return ufc_place_text(*in.card, in.bout, in.info);
 }
 
 inline void ufc_next_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
@@ -563,7 +582,7 @@ inline void ufc_next_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   ufc_text_r(c, 128, 46, name, kUfcSoft, UfcFont::F8);
   const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
   ufc_text_c(c, 64, 46, text, rgb, UfcFont::F8);
-  ufc_last_text(last, sizeof(last), *in.card, in.bout, 12, in.last);
+  ufc_last_text(last, sizeof(last), *in.card, in.bout, 19, in.last);  // 25 with "LAST: "
   if (last[0] != '\0')
     snprintf(text, sizeof(text), "LAST: %s", last);
   else
@@ -592,11 +611,11 @@ inline void ufc_next_faces(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
 inline void ufc_next_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   char text[48];
   ufc_text_c(c, 32, 0, "UP NEXT", kUfcGold, UfcFont::F8);
-  ufc_text_c(c, 32, 9, ufc_next_place(in), in.info != nullptr && in.info->title ? kUfcGold : kUfcGrey, UfcFont::F8);
+  ufc_text_c(c, 32, 9, ufc_next_place(in, true), in.info != nullptr && in.info->title ? kUfcGold : kUfcGrey, UfcFont::F8);
   ufc_corner_rows(c, b, 19);
   const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
   ufc_text_c(c, 32, 38, text, rgb, UfcFont::F8);
-  ufc_last_text(text, sizeof(text), *in.card, in.bout, 9, in.last);
+  ufc_last_text(text, sizeof(text), *in.card, in.bout, 12, in.last);
   if (text[0] != '\0')
     ufc_text_c(c, 32, 48, "LAST", kUfcDim, UfcFont::F8);
   else
