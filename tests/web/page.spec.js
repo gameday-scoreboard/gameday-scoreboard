@@ -3225,6 +3225,8 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "2");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x64");
+  await expect(page.locator("#matrixCard .cbody > p.hint").last()).toHaveText(
+    "Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.");
   await page.locator('#panels .panelpick[data-cols="1"]').click();
   await expectSet(request, { panels: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
@@ -3253,7 +3255,7 @@ test("a 128x64 panel shows no 64x64 wording until Panel size is opened", async (
   const body = page.locator("#matrixCard .cbody");
   await expect(body.locator(".hint").first()).toHaveText("Only change this if you built your own with one 64x64 panel.");
   await expect(body.locator(".panelpick")).toHaveText(["128x64", "64x64"]);
-  await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
+  await expect(body.locator(".hint").last()).toHaveText("Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.");
 });
 
 // The buttons are the one-row sizes. A panel set by request to two rows of
@@ -5410,6 +5412,88 @@ test("setup opens by itself on a panel not set up yet, and from Run setup after 
   await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
   await page.locator("#wizClose").click();
   await expect(page.locator("#wiz")).toBeHidden();
+});
+
+// A panel built at home: no size from the bench (state built ""), set to 64x64.
+const HOME_BUILT = { ...NEW_PANEL, built: "", panels: 1, rows: 1 };
+
+test("a panel built at home is asked which panels it drives first, and setup goes on at its name after the restart", async ({ page, request }) => {
+  await reset(request, HOME_BUILT);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 5");
+  await expect(page.locator("#wizBody > p.hint").first()).toHaveText(
+    "Pick the picture that matches the panels on this board, so the scoreboard draws right.");
+  await expect(page.locator("#wizBody .panelpick")).toHaveText(["128x64", "64x64", "256x64", "128x128"]);
+  // Nothing picked to start, even the size it runs at, so Next waits for a tap.
+  await expect(page.locator('#wizBody .panelpick[aria-checked="true"]')).toHaveCount(0);
+  await expect(page.locator("#wizSizeLine")).toHaveText("Go by the total size. It doesn't matter how many panels make it.");
+  await expect(page.locator("#wizNext")).toBeDisabled();
+  await page.locator('#wizBody .panelpick[data-v="2x2"]').click();
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 128x128.");
+  await page.locator('#wizBody .panelpick[data-v="2"]').click();
+  await expect(page.locator('#wizBody .panelpick[aria-checked="true"]')).toHaveText("128x64");
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 128x64.");
+  await expect(page.locator("#wizNext")).toBeEnabled();
+  await page.locator("#wizNext").click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#wizSizeLine")).toHaveText(
+    "Restarting as 128x64. Setup goes on when the panel is back, in about 10 seconds.");
+  await expect(page.locator("#wizNext")).toBeDisabled();
+  await expect(page.locator("#wizSkip")).toBeDisabled();
+  expect((await deviceState(request)).panels).toBe(2);
+  // The restart reloads the page, which opens setup again at the next screen.
+  await page.reload();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizStep")).toHaveText("Quick start · 2 of 5");
+  // Only once: another load opens at Welcome, as on any panel not set up.
+  await page.reload();
+  await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
+  expect((await sets(request)).filter((q) => "panels" in q)).toEqual([{ panels: "2" }]);
+});
+
+test("the size screen: Skip and the size it runs at change nothing, and a ready-made unit or older firmware is never asked", async ({ page, request }) => {
+  await reset(request, HOME_BUILT);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await expect(page.locator("#wizStep")).toHaveText("Make it yours · 1 of 8");
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await page.locator("#wizBack").click();
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await expect(page.locator('#wizBody .panelpick[aria-checked="true"]')).toHaveCount(0);
+  await expect(page.locator("#wizNext")).toBeDisabled();
+  await page.locator('#wizBody .panelpick[data-v="1"]').click();
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next keeps it at 64x64.");
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await expect(page.locator("#wizSkip")).toBeEnabled();
+  expect((await sets(request)).filter((q) => "panels" in q)).toEqual([]);
+
+  // A ready-made unit says the size the bench wrote; firmware from before it says nothing.
+  for (const built of ["128x64", null]) {
+    await reset(request, { ...NEW_PANEL, built });
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+    await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 4");
+  }
+});
+
+test("the size screen keeps its place when the panel doesn't take the size", async ({ page, request }) => {
+  await reset(request, HOME_BUILT, ["set"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator('#wizBody .panelpick[data-v="4"]').click();
+  await page.locator("#wizNext").click();
+  await expect(page.locator("#toast")).toHaveText("The panel didn't take the size. Try again.");
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await expect(page.locator("#wizNext")).toBeEnabled();
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 256x64.");
+  await page.reload();
+  await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
 });
 
 test("setup's Welcome says what the panel shows now", async ({ page, request }) => {

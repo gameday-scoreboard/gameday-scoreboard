@@ -621,7 +621,7 @@ const homeColleges = (state) => {
               <span>64x64</span>
             </button>
           </div>
-          <p class="hint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
+          <p class="hint">Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -4978,6 +4978,41 @@ const homeColleges = (state) => {
   // The iPhone and Android apps show the same screens, wording and order.
   const WIZ_PATHS = { quick: ["N", "H", "S", "P"], yours: ["N", "Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
   const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
+  // A panel built at home (the state's built is "") is asked its size first,
+  // on both paths. A ready-made unit says the size the bench wrote, and
+  // firmware from before it sends no built at all: neither is asked.
+  const askSize = () => !!S && S.built === "";
+  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
+  const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
+  const wizList = (path) => {
+    const list = WIZ_PATHS[path];
+    if (!list) return null;
+    return askSize() && path !== "more" ? ["Z"].concat(list) : list;
+  };
+  // The sizes the size screen offers, as Panel size's set values, drawn to
+  // scale: a module is 18 by 18 in a 96 by 48 picture, and a line marks
+  // where two 128x64 panels meet.
+  const SIZES = [
+    { v: "2", name: "128x64", box: [12, 6, 72, 36] },
+    { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+    { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
+    { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
+  ];
+  // Setup carries on where it was after the size screen's restart, which
+  // reloads this page. Kept for this tab only, and only for 10 minutes.
+  const RESUME_KEY = "wizResume";
+  const saveResume = (path, i) => {
+    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ path, i, at: Date.now() })); } catch (_) {}
+  };
+  const takeResume = () => {
+    try {
+      const raw = sessionStorage.getItem(RESUME_KEY);
+      sessionStorage.removeItem(RESUME_KEY);
+      const r = raw ? JSON.parse(raw) : null;
+      if (r && WIZ_PATHS[r.path] && Date.now() - r.at < 10 * 60 * 1000) return r;
+    } catch (_) {}
+    return null;
+  };
   // The four setups of What's this panel for, and of Between games under
   // another name. set: exactly the keys each sends.
   const SETUPS = [
@@ -5175,7 +5210,7 @@ const homeColleges = (state) => {
   // when it opens, so a state read never takes the focus away.
   const wizRefresh = () => {
     if (!wiz || !S) return;
-    const scr = WIZ_PATHS[wiz.path] ? WIZ_PATHS[wiz.path][wiz.i] : "W";
+    const scr = wizList(wiz.path) ? wizList(wiz.path)[wiz.i] : "W";
     if (scr === "W") $("#wizNow").textContent = nowLine();
     if (scr === "H") {
       const box = $("#wizFavs");
@@ -5432,6 +5467,73 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
       },
     },
+    // A panel built at home: which panels it drives. Nothing is picked to
+    // start, so Next waits for a tap; Skip keeps the size it runs at. Next
+    // with another size restarts the panel at it, and setup goes on at the
+    // next screen once the page is back.
+    Z: {
+      title: "Which panels does it drive?",
+      build: (body) => {
+        wiz.size = "";
+        body.appendChild(el("p", "hint", "Pick the picture that matches the panels on this board, so the scoreboard draws right."));
+        const box = el("div", "panels wizsizes");
+        box.setAttribute("role", "radiogroup");
+        box.setAttribute("aria-label", "Panel size");
+        const line = el("p", "hint", "Go by the total size. It doesn't matter how many panels make it.");
+        line.id = "wizSizeLine";
+        line.setAttribute("role", "status");
+        const svgNS = "http://www.w3.org/2000/svg";
+        for (const z of SIZES) {
+          const b = el("button", "panelpick");
+          b.dataset.v = z.v;
+          b.setAttribute("role", "radio");
+          b.setAttribute("aria-checked", "false");
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("viewBox", "0 0 96 48");
+          svg.setAttribute("aria-hidden", "true");
+          const r = document.createElementNS(svgNS, "rect");
+          const [x, y, w, h] = z.box;
+          Object.entries({ x, y, width: w, height: h, rx: 3 }).forEach(([k, v]) => r.setAttribute(k, v));
+          svg.appendChild(r);
+          if (z.line) {
+            const l = document.createElementNS(svgNS, "line");
+            const [x1, y1, x2, y2] = z.line;
+            Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v));
+            svg.appendChild(l);
+          }
+          b.append(svg, el("span", null, z.name));
+          b.onclick = () => {
+            wiz.size = z.v;
+            for (const o of box.children) o.setAttribute("aria-checked", String(o === b));
+            line.textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+            $("#wizNext").disabled = false;
+          };
+          box.appendChild(b);
+        }
+        body.append(box, line);
+      },
+      next: () => {
+        const z = SIZES.find((x) => x.v === wiz.size);
+        if (!z || z.v === sizeNow()) return true;
+        const path = wiz.path, i = wiz.i;
+        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
+        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        setGD({ panels: z.v }).then((ok) => {
+          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!ok) {
+            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
+            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            toast("The panel didn't take the size. Try again.");
+            return;
+          }
+          // The restart reloads this page; setup opens again at the screen after this one.
+          saveResume(path, i + 1);
+          $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+        });
+        return false;
+      },
+    },
     N: {
       title: "Where is this scoreboard?",
       build: (body) => {
@@ -5659,7 +5761,7 @@ const homeColleges = (state) => {
       else if (about) b.appendChild(el("small", null, about));
       b.onclick = () => {
         if (s.team && !realFavKeys().length) {
-          const h = WIZ_PATHS[wiz.path].indexOf("H");
+          const h = wizList(wiz.path).indexOf("H");
           if (h >= 0) return wizGo(wiz.path, h);
           return toast("Pick a team first");
         }
@@ -5691,7 +5793,7 @@ const homeColleges = (state) => {
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
-    const list = WIZ_PATHS[path];
+    const list = wizList(path);
     wiz.path = path;
     wiz.i = i;
     const scr = list ? list[i] : "W";
@@ -5709,13 +5811,16 @@ const homeColleges = (state) => {
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
     $("#wizNext").hidden = scr === "W";
     $("#wizNext").textContent = scr === "P" ? "Done" : "Next";
+    // The size screen's Next waits for a tap on a size.
+    $("#wizNext").disabled = scr === "Z";
+    $("#wizSkip").disabled = false;
     $("#wizSkip").hidden = scr === "P";
     $("#wizSkip").textContent = scr === "W" ? "Skip setup" : "Skip";
     $(".wizsheet").scrollTop = 0;
     wizRefresh();
     $("#wizTitle").focus();
   };
-  const wizOpen = () => {
+  const wizOpen = (path = "", i = 0) => {
     if (!S) return;
     wiz = {
       // kind and watch: What you watch's answer and the leagues it kept. The
@@ -5727,7 +5832,7 @@ const homeColleges = (state) => {
     };
     $("#wiz").hidden = false;
     document.body.classList.add("wizopen");
-    wizGo("", 0);
+    wizGo(path, i);
   };
   const wizClose = () => {
     if (walkOn) walkPost(false);
@@ -5736,11 +5841,12 @@ const homeColleges = (state) => {
     document.body.classList.remove("wizopen");
   };
   const wizStepOn = (run) => {
-    const list = WIZ_PATHS[wiz.path];
+    const list = wizList(wiz.path);
     if (!list) return wizClose();
     if (run) {
       const def = SCREENS[list[wiz.i]];
-      if (def.next) def.next();
+      // A next that answers false keeps the walkthrough where it is.
+      if (def.next && def.next() === false) return;
     }
     if (wiz.i + 1 >= list.length) return wizClose();
     wizGo(wiz.path, wiz.i + 1);
@@ -5749,8 +5855,8 @@ const homeColleges = (state) => {
   $("#wizNext").onclick = () => wizStepOn(true);
   $("#wizSkip").onclick = () => wizStepOn(false);
   $("#wizClose").onclick = wizClose;
-  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? WIZ_PATHS.quick.length - 1 : 0));
-  $("#wizRun").onclick = wizOpen;
+  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? wizList("quick").length - 1 : 0));
+  $("#wizRun").onclick = () => wizOpen();
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();
   });
@@ -5759,7 +5865,9 @@ const homeColleges = (state) => {
     if (!S) return;
     if (!wizAutoSeen) {
       wizAutoSeen = true;
-      if (S.setup === false) wizOpen();
+      const back = takeResume();
+      if (back) wizOpen(back.path, back.i);
+      else if (S.setup === false) wizOpen();
     }
     wizRefresh();
   };
