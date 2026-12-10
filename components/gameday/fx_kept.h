@@ -72,6 +72,17 @@ inline bool fx_keep_step(FxKeeper &k, const FxKept &now, bool busy, uint32_t ms)
   return true;
 }
 
+// On the way down from a restart the firmware asked for (Reboot, an update
+// install): a change still waiting out kFxKeepMs, or made since the last
+// look, would be lost, so it is saved now. True when now should be saved.
+inline bool fx_keep_flush(FxKeeper &k, const FxKept &now, bool busy) {
+  k.waiting = false;
+  if (busy || now.effect[0] == '\0' || fx_kept_same(now, k.last))
+    return false;
+  k.last = now;
+  return true;
+}
+
 // A crash or a freeze may have been the effect's, and After the game can put
 // it back up by itself, so that start is on the effect the firmware comes
 // with. What was saved stays saved for the next start.

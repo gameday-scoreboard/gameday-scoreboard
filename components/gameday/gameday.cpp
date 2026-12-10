@@ -2897,6 +2897,19 @@ void GamedayComponent::dump_config() {
 
 void GamedayComponent::on_shutdown() {
   ::espn::boot_log_planned(boot_log);
+  bool sync = false;
+  // An effect picked just before Reboot or an install, still waiting out
+  // kFxKeepMs (fx_kept.h), is kept too.
+  if (this->fx_state_ != nullptr) {
+    const ::espn::FxKept cur = this->fx_now_();
+    if (::espn::fx_keep_flush(this->fx_state_->keeper, cur,
+                              this->fx_player_.list != 0 || this->fx_hol_.up >= 0)) {
+      ESP_LOGI(TAG, "Effects: %s, speed %u, intensity %u saved for the restart", cur.effect,
+               (unsigned) cur.speed, (unsigned) cur.intensity);
+      this->fx_state_->kept_pref.save(&cur);
+      sync = true;
+    }
+  }
 #if defined(USE_UPDATE) && defined(ESPHOME_PROJECT_VERSION)
   // An install that gets to a clean restart has written the new image (the
   // update restarts the panel with App.safe_reboot() once it is in place).
@@ -2904,9 +2917,11 @@ void GamedayComponent::on_shutdown() {
   if (this->update_installing_) {
     this->update_mark_.written = 1;
     this->update_mark_pref_.save(&this->update_mark_);
-    global_preferences->sync();
+    sync = true;
   }
 #endif
+  if (sync)
+    global_preferences->sync();
 }
 
 void GamedayComponent::loop() {
