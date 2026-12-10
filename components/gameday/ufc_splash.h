@@ -19,8 +19,6 @@
 
 namespace espn {
 
-constexpr uint32_t kUfcYellow = 0xFFDC00;
-
 inline uint32_t ufc_method_rgb(UfcMethod m) {
   switch (m) {
     case UfcMethod::KO:

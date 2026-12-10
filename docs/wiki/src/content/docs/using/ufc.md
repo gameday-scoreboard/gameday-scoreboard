@@ -19,8 +19,7 @@ The panel follows the card ESPN lists, from the first bout of the early prelims 
 
 - **A bout is on**: that bout, with its round and the round clock.
 - **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout starts sooner.
-- **The fighters are walking out**: that bout, with **WALKOUTS** or **INTROS**.
-- **Between bouts**: the next bout on the card, with **UP NEXT**.
+- **Between bouts**: the next bout on the card, on its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts.
 - **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
 - **After the card**: the main event's result, until ESPN lists the next card a day or so later.
 
@@ -58,6 +57,15 @@ Then the winner's name in gold with how, the round and the time, like **TRIANGLE
 ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. A corrected round or time just changes on the board.
 
 The splash plays for a bout that ends while UFC is on screen.
+
+## Between bouts
+
+A fight night has long gaps, so the panel shows who is coming out next:
+
+- **UP NEXT** on top, with where the bout sits on the card: **MAIN EVENT**, **CO-MAIN EVENT**, **MAIN CARD**, **PRELIMS** or **EARLY PRELIMS**. A title fight says **TITLE FIGHT**.
+- Both fighters' names in their corner's color, with their records.
+- How far through the night it is, like **BOUT 5/14**. It changes to **WALKOUTS** when the fighters walk out and **INTROS** when they're introduced.
+- On the bottom line, the last result: the winner and the round it ended in, like **LAST: GARRY R4**. Before the night's first bout it's the weight class.
 
 ## What it can't show
 
