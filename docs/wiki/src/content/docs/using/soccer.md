@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-MLS, Premier League and NWSL matches share one board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+MLS, Premier League and NWSL matches share one board. Pick your club from the **MLS**, **EPL** or **NWSL** tab of the team picker: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 
@@ -45,11 +45,11 @@ With **Match stats** on under **Ticker** on the device page's Display tab, the t
 
 ## Goal splashes
 
-A goal fills the screen for 4 seconds with fireworks on black, in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
+A goal fills the screen with a splash in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
 
-At full time a win gets a victory splash with fireworks, your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
+At full time a win gets a victory splash with your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
 
-With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal and the win to a quick flash in the club's color, 2.5 seconds for your club's; **Off** shows no splash at all.
 
 **Big plays.** With **Celebrations** on **Full** and **Big plays** on, some goals get their own 5-second pixel-art show in your club's colors in place of the plain net ripple:
 
@@ -70,6 +70,6 @@ The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
 
-## The next three games
+## Your club's next game
 
-On the device page, the **Up next** list under the board shows your club's next three games after the one on the board, with the opponent, the day and time and the TV channel. It comes from the club's league schedule, so a cup game the panel is about to follow may not be in it.
+In Favorite teams, your club has a row in the [Up next list](/using/device-page/#up-next) on the device page: the live score, the final, or the next kickoff and TV channel.

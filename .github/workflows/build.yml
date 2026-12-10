@@ -252,16 +252,12 @@ jobs:
     # One firmware for every panel count since v0.6.0, built once per
     # controller pinout. The variant names the manifest folder on the flasher
     # site, and the updater on a panel only ever looks in its own folder.
-    # moonhub75-2panel is the same firmware booting two panels wide, for the
-    # DIY installer only; it updates from moonhub75's folder. A pull request
-    # into dev builds the two boards (it is a full compile for one default),
-    # and every push, promotion and tag builds all three.
     name: Build ${{ matrix.variant }}
     needs: [notes, branch-rules, changes]
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        variant: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'dev' && '["moonhub75","waveshare"]' || '["moonhub75","moonhub75-2panel","waveshare"]') }}
+        variant: [moonhub75, waveshare]
     steps:
       - uses: actions/checkout@v7
         if: needs.changes.outputs.firmware == 'true'
@@ -273,7 +269,6 @@ jobs:
         run: |
           case "$VARIANT" in
             moonhub75) f=firmware/gameday.yaml ;;
-            moonhub75-2panel) f=firmware/gameday-2panel.yaml ;;
             waveshare) f=firmware/gameday-waveshare.yaml ;;
             *) echo "::error::No YAML for $VARIANT"; exit 1 ;;
           esac
@@ -413,8 +408,6 @@ jobs:
     # the owner's budget/owner-approval commit status on one of its commits.
     # A promotion carries many changes at once, so it only gets the limits.
     # The job summary has the tables and budget-report.json the figures.
-    # moonhub75-2panel isn't built on a pull request into dev, so its figures
-    # may be missing there.
     name: Size budget
     needs: [build, host-tests, changes]
     runs-on: ubuntu-latest
@@ -516,9 +509,8 @@ jobs:
         if: needs.changes.outputs.firmware == 'true'
         env:
           BASE_LABEL: ${{ steps.base.outputs.label }}
-          ABSENT_OK: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && 'moonhub75-2panel' || '' }}
         run: |
-          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" --absent-ok "$ABSENT_OK" \
+          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" \
             --base-budget pr-base-budget.json --approvals approvals --release-sizes release-sizes \
             --report budget-report.json
       - uses: actions/upload-artifact@v7
@@ -588,8 +580,7 @@ jobs:
   publish-beta:
     # The beta channel, from one build of the beta branch:
     # install.gameday-scoreboard.com/firmware/<variant>-beta/, the release builds,
-    # read by panels with "Follow beta" on (the two-panel build follows
-    # moonhub75's, as it does for releases).
+    # read by panels with "Follow beta" on.
     # Runs when someone pushes (promotes) to beta, or runs Build on beta by
     # hand. Pages only deploys from main and release tags,
     # so the files go on the rolling beta-firmware prerelease and the Site
@@ -897,7 +888,7 @@ jobs:
           # resolve the same wherever the folder lands) so site.yml can
           # rebuild site/firmware/<variant>/ from a release asset instead of
           # a Build artifact, which expires after 90 days.
-          for v in moonhub75 moonhub75-2panel waveshare; do
+          for v in moonhub75 waveshare; do
             (cd artifacts && zip -r "../release/firmware-$v.zip" "$v")
             ASSETS="$ASSETS release/firmware-$v.zip"
           done

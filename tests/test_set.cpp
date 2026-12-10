@@ -70,6 +70,7 @@ std::string keys(const std::vector<League> &leagues) {
 // set_request.h.
 struct Settings {
   int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
+  int rotsec{0};  // Switch every under a minute, 0 when the minutes rule (PrefsRot)
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
@@ -111,6 +112,8 @@ struct Settings {
   std::string town;
   bool wxon{false};
   int wxunit{0};
+  int wxline{0};
+  int wxlook{kWxLookDefault};
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
@@ -256,6 +259,11 @@ void load(Settings &s, JsonObjectConst o) {
   };
   num("mode", s.mode);
   num("rotate", s.rotate);
+  // The state's rotsec: under a minute it is the seconds, and rotate reads 1.
+  if (o["rotsec"].is<int>() && o["rotsec"].as<int>() < 60) {
+    s.rotsec = o["rotsec"].as<int>();
+    s.rotate = 1;
+  }
   num("lockon", s.lockon);
   num("release", s.release);
   num("tz", s.tz);
@@ -264,6 +272,8 @@ void load(Settings &s, JsonObjectConst o) {
   num("msgevery", s.msgevery);
   num("pregame", s.pregame);
   num("wxunit", s.wxunit);
+  num("wxline", s.wxline);
+  num("wxlook", s.wxlook);
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
@@ -411,7 +421,21 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
   std::vector<TeamRef> before = fav_refs(s);
   switch (op.kind) {
     case SetKind::MODE: s.mode = op.value; break;
-    case SetKind::ROTATE: s.rotate = op.value; break;
+    case SetKind::ROTATE:
+      s.rotate = op.value;
+      s.rotsec = 0;
+      break;
+    case SetKind::ROTSEC:
+      // set_rotate_seconds: a minute or more is the minutes; under, the
+      // seconds, and the minutes a 1 for firmware without them.
+      if (op.value >= 60) {
+        s.rotate = op.value / 60;
+        s.rotsec = 0;
+      } else {
+        s.rotate = 1;
+        s.rotsec = op.value;
+      }
+      break;
     case SetKind::LOCKON: s.lockon = op.value; break;
     case SetKind::RELEASE: s.release = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
@@ -610,6 +634,8 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::WXON: s.wxon = op.on; break;
     case SetKind::WXUNIT: s.wxunit = op.value; break;
+    case SetKind::WXLINE: s.wxline = op.value; break;
+    case SetKind::WXLOOK: s.wxlook = op.value; break;
     case SetKind::LEADERBOARDS: {
       LeaderboardsText t;
       t.on = (uint32_t) op.value;
@@ -655,6 +681,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
 void state_doc(const Settings &s, JsonDocument &doc) {
   doc["mode"] = s.mode;
   doc["rotate"] = s.rotate;
+  doc["rotsec"] = s.rotsec != 0 ? s.rotsec : s.rotate * 60;
   doc["lockon"] = s.lockon;
   doc["release"] = s.release;
   doc["collide"] = s.collide ? 1 : 0;
@@ -804,6 +831,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["town"] = s.town;
   doc["wxon"] = s.wxon;
   doc["wxunit"] = s.wxunit;
+  doc["wxline"] = s.wxline;
+  doc["wxlook"] = s.wxlook;
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
@@ -1664,20 +1693,47 @@ void test_list_options() {
   SCHECK(dm.second == 10 * 60 && !list_scheduled(sun, dm.first, dm.second), "10 AM CST, not yet");
 
   // The tick's steps (schedule_step)
-  SchedStep st = schedule_step(2, 0, 0, false);
+  SchedStep st = schedule_step(2, 0, 0, false, false);
   SCHECK(st.start && st.list == 2 && !st.restore, "a schedule starts");
-  st = schedule_step(2, 2, 2, false);
+  st = schedule_step(2, 2, 2, false, false);
   SCHECK(!st.start && !st.restore, "under way: nothing");
-  st = schedule_step(2, 0, 0, true);
+  st = schedule_step(2, 0, 0, true, false);
   SCHECK(!st.start && !st.restore, "a locked game finishes first");
-  st = schedule_step(0, 2, 2, false);
+  st = schedule_step(0, 2, 2, false, false);
   SCHECK(st.restore && !st.start, "over: back to what played");
-  st = schedule_step(0, 2, 1, false);
+  st = schedule_step(0, 2, 1, false, false);
   SCHECK(!st.restore && !st.start, "over, but the owner picked another list: it stays");
-  st = schedule_step(3, 2, 2, false);
+  st = schedule_step(3, 2, 2, false, false);
   SCHECK(st.start && st.list == 3, "a higher list's schedule takes over");
-  st = schedule_step(0, 2, 2, true);
+  st = schedule_step(0, 2, 2, true, false);
   SCHECK(!st.restore, "over, but locked: wait");
+  st = schedule_step(0, 2, 2, false, true);
+  SCHECK(!st.restore && !st.start, "over, but the owner picked Live games or a remote button: it stays");
+  SCHECK(st.settle, "and Favorite teams is back on what it played before");
+  st = schedule_step(0, 2, 1, false, true);
+  SCHECK(!st.restore && !st.settle, "another list, then Live games: both stay");
+  st = schedule_step(0, 2, 2, false, false);
+  SCHECK(st.restore && !st.settle, "nothing picked: back to what played, on the panel too");
+  st = schedule_step(2, 2, 2, false, true);
+  SCHECK(!st.start && !st.restore && !st.settle, "Live games picked during the hours: the schedule doesn't take it back");
+  st = schedule_step(2, 0, 0, false, true);
+  SCHECK(st.start && st.list == 2, "a start still switches from Live games");
+
+  // What plays after the hours (schedule_back). Rows: football is sport row
+  // 1, bit 0; tournament row 3 is bit 2.
+  auto back = [](uint8_t list, uint8_t sport, uint8_t tourney, uint8_t sport_rows, uint8_t tourney_rows) {
+    SchedBack b = schedule_back({list, sport, tourney}, sport_rows, tourney_rows);
+    return b.list * 100 + b.sport * 10 + b.tourney;
+  };
+  SCHECK(back(0, 0, 0, 1, 4) == 0, "every favorite again");
+  SCHECK(back(2, 0, 0, 1, 4) == 200, "the playlist again");
+  SCHECK(back(0, 1, 0, 1, 4) == 10, "the sport row again");
+  SCHECK(back(0, 1, 0, 0, 4) == 0, "a sport row the favorites no longer make: every favorite");
+  SCHECK(back(0, 0, 3, 1, 4) == 3, "the tournament row again");
+  SCHECK(back(0, 0, 3, 1, 5) == 3, "with another tournament on too");
+  SCHECK(back(0, 0, 3, 1, 3) == 0, "a tournament that ended during the hours: every favorite");
+  SCHECK(back(0, 0, 3, 1, 0) == 0, "no tournament on offer");
+  SCHECK(back(0, 0, 9, 1, 255) == 0 && back(0, 0, 255, 1, 255) == 0, "a row past the last bit is no row");
 }
 
 // The buttons that pick a page under Showing: Scoreboard, Clock, Smart

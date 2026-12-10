@@ -761,6 +761,27 @@ void test_playlists() {
          "a Live games backup's sport row would switch the mode");
   in = import(R"({"schema":1,"mode":4,"sport":"hockey"})");
   SCHECK(in.error.empty() && find(in, SetKind::SPORT) != nullptr, "a Favorite teams backup lost its sport row");
+  // Saved during a schedule's hours, the backup has what the owner picked, not
+  // the playlist the schedule put on. Modes: 4 Favorite teams, 5 Live games.
+  auto during = [](const char *state, uint32_t sched) {
+    JsonDocument s, o;
+    deserializeJson(s, state);
+    settings_from_state(s.as<JsonObjectConst>(), 0, -1, -1, o, sched);
+    return std::to_string(o["mode"] | -1) + "," + std::to_string(o["list"] | -1) + "," + std::string(o["sport"] | "-");
+  };
+  const char *on = R"({"mode":4,"list":1,"sched":1,"sport":""})";
+  std::string got = during(on, sched_backup(1, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "5,0,-", "Live games before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {0, 2, 0}));
+  SCHECK(got == std::string("4,0,") + kSportKeys[1], "a sport row before the hours: saved %s", got.c_str());
+  got = during(R"({"mode":5,"list":1,"sched":1,"sport":""})", sched_backup(1, 1, true, 5, 4, {2, 0, 0}));
+  SCHECK(got == "5,2,-", "Live games picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":2,"sched":1,"sport":""})", sched_backup(1, 2, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":1,"sched":0,"sport":""})", sched_backup(0, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,1,none", "no schedule on: saved %s", got.c_str());
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");

@@ -28,6 +28,7 @@
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
+#include "ufc_week.h"
 #include "weather.h"
 
 using namespace espn;
@@ -249,7 +250,7 @@ int main() {
   }
   // The weather card's reads from Open-Meteo (weather.h): the town's lookup,
   // once per town, and the forecast every half hour (with the Weather
-  // page's next hours and suns in it).
+  // page's next hours, suns, feels like, wind and humidity in it).
   {
     std::string json = slurp("fixtures/wx_geocode_paris.json");
     measure("weather_lookup", [&] {
@@ -258,7 +259,7 @@ int main() {
     });
   }
   {
-    std::string json = slurp("fixtures/wx_forecast_hourly_coppell.json");
+    std::string json = slurp("fixtures/wx_forecast_sky_coppell.json");
     measure("weather_forecast", [&] {
       WxForecast f;
       return parse_forecast(json, f);
@@ -342,6 +343,14 @@ int main() {
     measure("ufc_result", [&] {
       UfcResult r;
       return parse_ufc_result(json, 401933596, r) && r.method == UfcMethod::KO;
+    });
+  }
+  // A fighter's height, reach and age (ufc_week.h), once each on fight day
+  {
+    std::string json = slurp("fixtures/ufc/fighter_4881999.json");
+    measure("ufc_tape", [&] {
+      UfcTape t;
+      return parse_ufc_tape(json, 4881999, t) && t.reach == 725;
     });
   }
   // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM

@@ -1,6 +1,7 @@
 [
   "mode",
   "rotate",
+  "rotsec",
   "fav1",
   "fav2",
   "fav3",
@@ -53,6 +54,8 @@
   "town",
   "wxon",
   "wxunit",
+  "wxline",
+  "wxlook",
   "flrad",
   "flface",
   "fllook",
