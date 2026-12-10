@@ -1573,6 +1573,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     char fighters[::espn::kUfcFightersText]{};
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    ::espn::UfcResult result;  // how a bout ended, the last one read
+    ::espn::UfcSplash splash;  // and the last splash played
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
@@ -2117,14 +2119,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     // The UFC page (ufc.h): the card from the site scoreboard, then the
-    // document of the bout the board will show when ufc_have isn't it.
+    // document of the bout the board will show when ufc_have isn't it, and
+    // how that bout ended once it is final (ufc_result.h).
     bool need_ufc{false};
-    uint32_t ufc_held{0};  // the bout held on the board, for ufc_pick
+    uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcFollow ufc_follow{};  // what the owner follows, for ufc_pick
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
-    bool ufc_ok{false}, ufc_info_ok{false};
+    ::espn::UfcResult ufc_result;
+    bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
     bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
     bool ufc_info_tried{false};  // the details were asked for

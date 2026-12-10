@@ -7884,6 +7884,21 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
+  // How it ended, with every card while it is on the board: ESPN corrects a
+  // result in the minutes after the bout. The same API as the details, so a
+  // refusal of either holds off both.
+  const int over = ::espn::ufc_result_for(j.ufc_card, pick);
+  if (over >= 0 && !j.ufc_info_hold) {
+    const uint32_t id = j.ufc_card.bout[over].id;
+    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+    j.ufc_info_tried = true;
+    j.ufc_result_ok = one(url, &j.ufc_info_http, [&j, id](::espn::WxSource &s) {
+      return ::espn::parse_ufc_result_from(s, id, j.ufc_result);
+    });
+    if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
+      return;
+    j.ufc_info_http = 0;
+  }
   if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
     return;
   const uint32_t bout = j.ufc_card.bout[pick].id;

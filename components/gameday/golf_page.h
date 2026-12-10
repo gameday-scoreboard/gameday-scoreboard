@@ -16,10 +16,12 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 #include "golf.h"
 #include "golf_coursemap.h"
@@ -113,6 +115,26 @@ inline void golf_upper(char *out, size_t n, const char *s, size_t max) {
   size_t o = 0;
   for (; s != nullptr && *s != '\0' && o < max && o + 1 < n; s++)
     out[o++] = (*s >= 'a' && *s <= 'z') ? (char) (*s - 'a' + 'A') : *s;
+  out[o] = '\0';
+}
+
+// The line under an event to come: "STARTS THU DEC 10". The day is ESPN's,
+// not the panel's: ESPN dates an event at midnight Eastern (04:00Z or
+// 05:00Z), which west of Eastern is still the evening before. Four hours
+// before it is the same calendar day in UTC in summer and in winter.
+inline void golf_starts_text(char *out, size_t n, int64_t start) {
+  struct tm lt {};
+  const time_t at = (time_t) (start - 4 * 3600);
+  gmtime_r(&at, &lt);
+  char raw[24];
+  strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
+  size_t o = 0;
+  for (size_t i = 0; raw[i] != '\0' && o + 1 < n; i++) {
+    const char ch = (char) toupper((unsigned char) raw[i]);
+    if (ch == ' ' && (o == 0 || out[o - 1] == ' '))
+      continue;  // %e pads with a space
+    out[o++] = ch;
+  }
   out[o] = '\0';
 }
 
