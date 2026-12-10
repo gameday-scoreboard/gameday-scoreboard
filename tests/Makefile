@@ -150,7 +150,7 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 	$(CXX) $(CXXFLAGS) test_score_strip.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
-build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h
+build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_smart_board.cpp -o $@ $(LDFLAGS)
 

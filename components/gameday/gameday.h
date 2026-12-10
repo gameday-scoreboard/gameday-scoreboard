@@ -623,6 +623,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool follow_beta() const { return false; }
 #endif
   void set_follow_beta(bool on);
+  // The "Check for Updates" button.
+  void check_for_update();
   // The banner (message.h): text over everything for secs seconds (0 is
   // the default), from the device page, the app or Home Assistant. "" takes
   // it down. say_text() is what firmware/pages/message.yaml draws.
@@ -1856,6 +1858,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
   void standby_tick_();
   bool standby_read_due_() const;
+  bool standby_owed_(int64_t now_epoch) const;
   // Away from the Scoreboard, a dark screen or a picked page (showing.h,
   // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
   // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
@@ -2443,6 +2446,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_channel_();
   void forget_update_();
   void check_channel_result_();
+  ::espn::UpdateCheck update_check_{::espn::UpdateCheck::DONE};  // auto_update.h; main loop only
+  uint32_t update_check_ms_{0};                                  // when it started
+  void set_update_check_(::espn::UpdateCheck c);
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;
@@ -2620,6 +2626,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // While a favorite has the board, the others that are live get a slower
   // poll of their own for the action and the score banner. -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
+  bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
+  // Its team read is due. released: count it as missing its next game.
+  bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};

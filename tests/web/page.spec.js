@@ -2573,6 +2573,93 @@ test("Check for updates presses the button, then shows what the panel found", as
   await expect(page.locator("#fwInstall")).toBeVisible();
 });
 
+// The panel's update entity keeps the last answer it got when a check fails,
+// so these leave it on NO UPDATE and the state's update_check says how it went.
+test("Check for updates says so when the panel couldn't reach the update server", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  await reset(request);
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
+  const check = page.locator("#actions button");
+  await reset(request, { update_check: "failed" });
+  await check.click();
+  await expect(page.locator("#toast")).toHaveText("Could not reach the update server. Try again in a minute.", { timeout: 10000 });
+  await expect(check).toBeEnabled();
+  await expect(page.locator("#fwText")).toHaveText("Firmware v2026.10.0");
+  await expect(page.locator("#fwSub")).toContainText("Could not reach the update server. Try again in a minute.");
+  // A later check that gets an answer, the panel's own too, puts it right.
+  await reset(request);
+  await push(request);
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0", { timeout: 15000 });
+});
+
+test("Check for updates waits for a slow check to end", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  await reset(request, { update_check: "checking" });
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  const check = page.locator("#actions button");
+  let states = 0;
+  page.on("request", (r) => { if (r.url().includes("/gameday/state")) states++; });
+  await check.click();
+  await expect.poll(() => states, { timeout: 20000 }).toBeGreaterThan(3);
+  await expect(check).toHaveText("Checking");
+  await expect(page.locator("#fwText")).toHaveText("Checking for updates");
+  await reset(request);
+  await expect(check).toBeEnabled({ timeout: 10000 });
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
+});
+
+test("Check for updates that never got to the panel stops there", async ({ page, request }) => {
+  await reset(request);
+  await page.route("**/button/**", (route) => route.abort());
+  await page.goto("/");
+  await tab(page, "device");
+  const check = page.locator("#actions button");
+  await expect(check).toBeVisible();
+  let results = 0;
+  page.on("request", (r) => { if (r.url().includes("/update/Firmware")) results++; });
+  await check.click();
+  await expect(page.locator("#toast")).toContainText("Device did not respond");
+  await expect(check).toBeEnabled();
+  expect(results).toBe(0);  // no check ran, so there is no result to ask for
+});
+
+// The download failed before the page's first look, so it never sees INSTALLING.
+test("an install that fails at once says so and offers Install again", async ({ page, request }) => {
+  await reset(request);
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "UPDATE AVAILABLE", summary: "", release_url: "" };
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: { ...fw, value: "2026.10.1", current_version: "2026.10.0" } }));
+  await page.goto("/");
+  await tab(page, "device");
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fwInstall").click();
+  await expect(page.locator("#fwText")).toHaveText("Installing v2026.10.1");
+  await expect(page.locator("#toast")).toHaveText("The update didn't install. Try again.", { timeout: 20000 });
+  await expect(page.locator("#gone")).toBeHidden();
+  await expect(page.locator("#fwInstall")).toBeVisible();
+});
+
+test("an install the panel never got stops saying Installing", async ({ page, request }) => {
+  await reset(request);
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "UPDATE AVAILABLE", summary: "", release_url: "" };
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: { ...fw, value: "2026.10.1", current_version: "2026.10.0" } }));
+  await page.route("**/update/Firmware/install", (route) => route.abort());
+  await page.goto("/");
+  await tab(page, "device");
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#fwInstall").click();
+  await expect(page.locator("#toast")).toContainText("Device did not respond");
+  await expect(page.locator("#fwText")).toHaveText("Update available: v2026.10.1");
+  await expect(page.locator("#fwInstall")).toBeVisible();
+  await expect(page.locator("#gone")).toBeHidden();
+});
+
 // A WiZmote button pressed near the mock panel (mock_device.py /_wizmote).
 const wizPress = (request, mac) => request.post("/_wizmote", { data: { press: mac } });
 // The panel's 30 s pairing window running out with nothing heard.
@@ -4947,9 +5034,12 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
     [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, blue: "", state: "scheduled" }), KOPYLOV.card + ": ADESANYA vs TBA, up next, read 2 s ago"],
   ];
   for (const [ufc, words] of cases) {
+    // No page open: a state read between these two posts turns ufc off again,
+    // and the mock then puts its recorded card in.
+    await page.goto("about:blank");
     await reset(request, { ufc });
     await request.post("/select/Select%20Page/set?option=UFC");
-    await page.reload();
+    await page.goto("/");
     await expect(page.locator("#ufcNow")).toHaveText(words);
   }
   // Off the page it doesn't read

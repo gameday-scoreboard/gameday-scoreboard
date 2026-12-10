@@ -64,7 +64,7 @@ One exception: a panel that **After the game** turned off stays off through a re
 
 The panel can turn itself on before your games and decide what it does once they're over, so it doesn't have to be lit all day. Both are under **Screen** on the device page's Display tab, and both are off on a new panel.
 
-**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or dark with **Screen at night** off.
+**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or dark with **Screen at night** off.
 
 **After the game** picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed):
 

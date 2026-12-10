@@ -41,6 +41,9 @@ struct PicInfo {
   uint32_t loop_ms{0};  // one pass of a GIF, 0 for a still picture
   uint32_t id{0};       // changes with each upload, for the apps' caches
 };
+// PictureCard's setup erases a picture whose PicInfo has another size.
+static_assert(sizeof(PicInfo) == 20,
+              "PicInfo is saved: a new size needs a new preference key or a migration, not a new number");
 
 struct PicCheck {
   PicInfo info;
