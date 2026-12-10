@@ -2138,12 +2138,24 @@ const homeColleges = (state) => {
     return out.trim();
   };
   const listMax = () => (S && S.listmax) || 16;
+  // A playlist card isn't redrawn while a field in it has the focus, and Safari
+  // leaves the focus there when a button is tapped. Move and Remove let go of
+  // it first, so the next tap finds each playlist in its new place.
+  const leaveField = () => {
+    const a = document.activeElement;
+    if (a && a.matches("input, select")) a.blur();
+  };
   let listSig = "";
   const renderLists = () => {
     const host = $("#listCtls");
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
+      // Every change posts the playlists whole, from the playlists as they are
+      // now: the card isn't redrawn while a field in it has focus, so this row
+      // can be behind the last post.
+      const cur = () => lists()[i] || l;
+      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -2153,10 +2165,11 @@ const homeColleges = (state) => {
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another playlist has that name"); }
-        const next = ls.map((o, k) => (k === i ? Object.assign({}, o, { n }) : o));
-        postLists(next, S.list === i + 1 ? i + 1 : undefined);
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
+        // Done typing: let the card redraw under its new name.
+        name.blur();
+        put({ n }, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -2170,15 +2183,15 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = lists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postLists(next);
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => postLists(ls.filter((_, k) => k !== i)));
+      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -2193,8 +2206,8 @@ const homeColleges = (state) => {
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const f = on ? l.f.filter((x) => x !== fi) : l.f.concat([fi]).sort((a, b) => a - b);
-          postLists(ls.map((o, k) => (k === i ? Object.assign({}, o, { f }) : o)));
+          const was = cur().f;
+          put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
         };
         chips.appendChild(c);
       });
@@ -2225,11 +2238,7 @@ const homeColleges = (state) => {
       }
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
-      // its own Only today's games. Every change posts the playlists whole,
-      // from the playlists as they are now: the card isn't redrawn while a
-      // field in it has focus, so this row can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // its own Only today's games.
       const opts = el("div", "popts");
       const sched = el("div", "psched");
       sched.appendChild(el("span", "plabel", "Plays on"));
@@ -2400,10 +2409,10 @@ const homeColleges = (state) => {
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another effect playlist has that name"); }
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
-        if (n === "None") { name.value = l.n; return toast("That name is taken"); }
+        if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         put({ n });
         // Done typing: let the card redraw under its new name.
         name.blur();
@@ -2426,15 +2435,19 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = fxLists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postFx(next);
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
-      mk("✕", "Delete", () => { if (confirm("Delete the effect playlist " + l.n + "?")) postFx(ls.filter((_, k) => k !== i)); });
+      mk("✕", "Delete", () => {
+        if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
+        leaveField();
+        postFx(fxLists().filter((_, k) => k !== i));
+      });
       row.appendChild(ctl);
       box.appendChild(row);
       if (playing) box.appendChild(el("p", "hint fxplaying", "Playing now"));
