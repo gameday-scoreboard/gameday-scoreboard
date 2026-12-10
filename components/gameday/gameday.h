@@ -47,7 +47,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
-#include "flights_radar.h"
+#include "flights_looks.h"
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
@@ -219,7 +219,7 @@ struct UpdateFields {
 enum class SelectType : uint8_t { TIMEZONE, MODE, PLAYLIST, FX_PLAYLIST };
 
 // PSRAM text (psram.h): the message card's list, the state document.
-using PsString = std::basic_string<char, std::char_traits<char>, PsramAllocator<char>>;
+using ::espn::PsString;
 
 // One object for the component's whole life, put in PSRAM once at startup
 // (internal RAM only if PSRAM is full) and never freed. Built in place, so
@@ -643,7 +643,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // action, which fires each time this changes).
   bool flights_between() const { return this->wake_fl_; }
   // What the Flights page draws now. With a plane to show: the look
-  // (flights_radar.h) into f, from the last read's planes moved on to where
+  // (flights_looks.h) into f, from the last read's planes moved on to where
   // they are now, and true. With none: the message into v (flights_page.h)
   // and false, f as it was. Main loop only.
   bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
@@ -1377,33 +1377,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string wx_country_() const;
   // The kickoff forecast (weather.h): the board's next game's, when ESPN's
   // event has none, from Open-Meteo for the hour of the kickoff at the
-  // venue's city. The last few games' forecasts are kept, each for its
-  // event, kickoff and venue, so Favorite teams' cards don't each read again
-  // as they turn, and a game moved to another hour or place reads again. The
-  // venues looked up lately are kept so the next read needs no lookup. One
-  // backoff for all of them.
-  struct KickSlot {
-    std::string event;  // "" for an empty slot
-    int64_t kickoff{0};
-    std::string place;
-    ::espn::WxHour hour;
-    uint32_t read_ms{0};  // millis() of its last good read
-  };
-  KickSlot kick_slots_[::espn::kWxKickCache];
-  uint8_t kick_slot_next_{0};
-  const KickSlot *kick_slot_(const GameSnapshot &g) const;
+  // venue's city. The forecasts and venues read lately are kept (WxKicks, in
+  // PSRAM, main loop only), so Favorite teams' cards don't each read again as
+  // they turn. One backoff for all of them.
+  static_assert(::espn::kWxKickCache >= FAV_MAX, "a kickoff forecast per favorite");
+  ::espn::WxKicks &kicks_{psram_object<::espn::WxKicks>()};
+  const ::espn::WxKicks::Slot *kick_slot_(const GameSnapshot &g) const {
+    return this->kicks_.slot(g.event_id, g.kickoff_epoch, g.venue_place);
+  }
   uint32_t kick_fail_ms_{0};   // millis() of the last failure, 0 = none since
   uint32_t kick_backoff_ms_{0};
   ::espn::Backoff kick_fail_;
   int kick_status_{-1};        // the last read's HTTP status, 0 no answer, -1 none yet
-  struct KickVenue {
-    std::string place;  // as ESPN wrote it, "Evanston, IL"; "" for an empty slot
-    bool found{false};  // false: Open-Meteo knows no such place
-    float lat{0}, lon{0};
-  };
-  KickVenue kick_venues_[::espn::kWxVenueCache];
-  uint8_t kick_venue_next_{0};
-  const KickVenue *kick_venue_(const std::string &place) const;
   uint8_t kick_due_();  // 3 looks the venue up, 4 reads the hour, 0 nothing due
   void start_kick_job_(uint8_t kind);
   void apply_kick_job_();

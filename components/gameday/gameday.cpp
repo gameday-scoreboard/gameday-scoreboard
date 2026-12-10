@@ -7149,13 +7149,6 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
 
 // ---- The kickoff forecast (weather.h) --------------------------------------------
 
-const GamedayComponent::KickVenue *GamedayComponent::kick_venue_(const std::string &place) const {
-  for (const auto &v : this->kick_venues_)
-    if (!v.place.empty() && v.place == place)
-      return &v;
-  return nullptr;
-}
-
 // Main loop: what the next game's forecast needs read now, if anything. A
 // game Open-Meteo can't forecast yet (more than 15 days off) waits until it
 // can; one ESPN sends a forecast for needs nothing.
@@ -7169,23 +7162,10 @@ uint8_t GamedayComponent::kick_due_() {
                               g.weather_f != ::espn::kNoWeatherF, g.venue_place, g.kickoff_epoch,
                               (int64_t) this->time_->timestamp_now()))
     return 0;
-  const KickVenue *v = this->kick_venue_(g.venue_place);
-  if (v != nullptr && !v->found)
-    return 0;  // Open-Meteo knows no such place
   const uint32_t now = millis();
   if (this->kick_fail_ms_ != 0 && now - this->kick_fail_ms_ < this->kick_backoff_ms_)
     return 0;
-  const KickSlot *k = this->kick_slot_(g);
-  if (k != nullptr && now - k->read_ms < ::espn::kWxKickReadMs)
-    return 0;
-  return v == nullptr ? 3 : 4;
-}
-
-const GamedayComponent::KickSlot *GamedayComponent::kick_slot_(const GameSnapshot &g) const {
-  for (const auto &k : this->kick_slots_)
-    if (!k.event.empty() && k.event == g.event_id && k.kickoff == g.kickoff_epoch && k.place == g.venue_place)
-      return &k;
-  return nullptr;
+  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now);
 }
 
 void GamedayComponent::start_kick_job_(uint8_t kind) {
@@ -7199,7 +7179,7 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
   if (kind == 3) {
     this->job_.wx_url = ::espn::geocode_url(g.venue_place);
   } else {
-    const KickVenue *v = this->kick_venue_(g.venue_place);
+    const ::espn::WxKicks::Venue *v = this->kicks_.venue(g.venue_place);
     this->job_.wx_lat = v->lat;
     this->job_.wx_lon = v->lon;
     this->job_.wx_url = ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
@@ -7224,12 +7204,8 @@ void GamedayComponent::apply_kick_job_() {
   this->kick_status_ = 200;
   if (j.need_wx == 3) {
     // Kept whatever the board shows now: the next poll's game is likely the same.
-    KickVenue &v = this->kick_venues_[this->kick_venue_next_];
-    this->kick_venue_next_ = (uint8_t) ((this->kick_venue_next_ + 1) % ::espn::kWxVenueCache);
-    v.place = j.wx_town;
-    v.found = !j.wx_place.name.empty();
-    v.lat = j.wx_place.lat;
-    v.lon = j.wx_place.lon;
+    const ::espn::WxKicks::Venue &v =
+        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
                (double) v.lat, (double) v.lon);
@@ -7240,21 +7216,9 @@ void GamedayComponent::apply_kick_job_() {
     }
     return;  // the hour is read next (kick_due_)
   }
-  // Into the game's own slot, else the oldest one; kept even if the board has
-  // moved on, for the next time that game's card comes up.
-  KickSlot *slot = nullptr;
-  for (auto &k : this->kick_slots_)
-    if (k.event == j.wx_event && k.kickoff == j.wx_at && k.place == j.wx_town)
-      slot = &k;
-  if (slot == nullptr) {
-    slot = &this->kick_slots_[this->kick_slot_next_];
-    this->kick_slot_next_ = (uint8_t) ((this->kick_slot_next_ + 1) % ::espn::kWxKickCache);
-  }
-  slot->event = j.wx_event;
-  slot->kickoff = j.wx_at;
-  slot->place = j.wx_town;
-  slot->hour = j.wx_hour;
-  slot->read_ms = now;
+  // Kept even if the board has moved on, for the next time that game's card
+  // comes up.
+  const ::espn::WxKicks::Slot *slot = this->kicks_.put_slot(j.wx_event, j.wx_at, j.wx_town, j.wx_hour, now);
   ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
            (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "");
   if (this->game_.valid && this->kick_slot_(this->game_) == slot)
@@ -7282,7 +7246,7 @@ void GamedayComponent::kick_fields_(UpdateFields &f, ::espn::TickerOptions &o) c
       icon = ::espn::wx_icon_at(icon, dark == 1);
     if (!fahr)
       o.weather = ::espn::wx_ticker_text(t10, false, words);
-  } else if (const KickSlot *k = this->kick_slot_(g);
+  } else if (const ::espn::WxKicks::Slot *k = this->kick_slot_(g);
              k != nullptr && k->hour.valid && millis() - k->read_ms < ::espn::kWxKickStaleMs) {
     t10 = k->hour.t10;
     icon = (uint8_t) ::espn::wx_icon(k->hour.code, k->hour.night);  // is_day at the venue
@@ -7680,7 +7644,9 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.radius = radius;
   s.metric = in.metric;
   s.ms = now - this->fl_on_ms_;
-  ::espn::fl_radar(f, s);
+  if (this->clock_set_())
+    s.hour = (int8_t) this->time_->now().hour;
+  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
   return true;
 }
 
@@ -8731,7 +8697,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   {
     const GameSnapshot &g = this->game_;
     const bool espn_has = g.weather_f != ::espn::kNoWeatherF;
-    const KickSlot *slot = g.valid ? this->kick_slot_(g) : nullptr;
+    const ::espn::WxKicks::Slot *slot = g.valid ? this->kick_slot_(g) : nullptr;
     if (g.valid && g.state == GameState::PRE && (espn_has || slot != nullptr)) {
       JsonObject k = doc["kick"].to<JsonObject>();
       k["src"] = espn_has ? "espn" : "open-meteo";
@@ -9383,16 +9349,16 @@ void GamedayComponent::hook_tick_() {
     if (!this->hook_task_done_)
       return;
     this->hook_running_ = false;
-    this->hook_status_ = this->hook_task_status_;
+    const int status = this->hook_task_status_;
+    ::espn::hook_take_result(this->hook_task_url_, this->hook_url_, status, this->hook_status_, this->hook_sent_);
     unsigned stack_left = (unsigned) this->hook_task_stack_.load();
-    if (this->hook_status_ >= 200 && this->hook_status_ < 300) {
-      this->hook_sent_++;
-      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", this->hook_status_, stack_left);
-    } else if (this->hook_status_ == 0) {
+    if (status >= 200 && status < 300) {
+      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
+    } else if (status == 0) {
       ESP_LOGW(TAG, "Webhook: no answer from %s (%u bytes of the post's stack unused)", this->hook_task_url_.c_str(),
                stack_left);
     } else {
-      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", this->hook_status_,
+      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
                this->hook_task_url_.c_str(), stack_left);
     }
     std::string().swap(this->hook_task_body_);

@@ -1,6 +1,6 @@
 ---
 title: "Flights"
-description: "The planes flying near your home on the panel on a radar scope around home: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
+description: "The planes flying near your home on the panel as a radar scope and as the view out your window: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
 sidebar:
   order: 13.6
 ---
@@ -26,11 +26,12 @@ The card's status line says what the panel is doing, like **8 planes nearby, fro
 
 ## What the panel shows
 
-The panel draws a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying.
+The page is about one plane: the nearest one, or the nearest one the way your window faces. It stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance. The panel draws it two ways that take turns, 24 seconds each:
 
-The page is about one plane: the nearest one, or the nearest one the way your window faces. It is gold on the scope with a ring round it, the others are light blue, and a plane with an emergency is red. The page stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance.
+- **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
+- **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
 
-Beside the scope, or under it on a single panel, are as many of that plane's details as fit:
+Each shows as many of these as fit the panel:
 
 - the callsign, like **AAL2192**, or the registration when the plane has no callsign. During an emergency (squawk 7500, 7600 or 7700, or an emergency the plane declares) it is red.
 - the airline, like **American**
