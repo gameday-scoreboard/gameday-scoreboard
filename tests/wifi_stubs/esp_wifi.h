@@ -1,6 +1,7 @@
 // Host stand-in for the ESP-IDF Wi-Fi calls saved_networks.cpp makes.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 
@@ -21,6 +22,15 @@ struct wifi_scan_config_t {
     } active;
   } scan_time;
 };
+enum wifi_interface_t { WIFI_IF_STA };
+// ESP-IDF's sizes: neither field has room for a terminator when it is full.
+struct wifi_sta_config_t {
+  uint8_t ssid[32];
+  uint8_t password[64];
+};
+union wifi_config_t {
+  wifi_sta_config_t sta;
+};
 struct wifi_ap_record_t {
   uint8_t ssid[33];
 };
@@ -38,5 +48,14 @@ inline esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t *ap) {
   if (w->on_air.empty())
     return ESP_FAIL;
   strncpy(reinterpret_cast<char *>(ap->ssid), w->on_air.c_str(), sizeof(ap->ssid) - 1);
+  return ESP_OK;
+}
+inline esp_err_t esp_wifi_get_config(wifi_interface_t, wifi_config_t *conf) {
+  auto *w = esphome::wifi::global_wifi_component;
+  memset(conf, 0, sizeof(*conf));
+  const auto ssid = w->radio.get_ssid();
+  const auto password = w->radio.get_password();
+  memcpy(conf->sta.ssid, ssid.c_str(), std::min(ssid.size(), sizeof(conf->sta.ssid)));
+  memcpy(conf->sta.password, password.c_str(), std::min(password.size(), sizeof(conf->sta.password)));
   return ESP_OK;
 }

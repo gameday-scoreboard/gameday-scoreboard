@@ -66,6 +66,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🏐 **Season recap** no longer says a volleyball team won the NCAA tournament when it was knocked out or is still playing, and women's college basketball and men's college hockey teams get their round, like **lost NCAA Sweet 16**
 - 🏠 **Game events**: Home Assistant and the webhook get the final, or the next score, when it comes right after a score is taken back on review
 - 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
+- 📶 Setup from the app on slow Wi-Fi: a panel that finishes joining just after **Can't join** keeps that network, where it forgot it at the next restart
 
 ## v2026.12.0
 
