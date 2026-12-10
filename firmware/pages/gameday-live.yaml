@@ -234,6 +234,15 @@ script:
           // Measure the display and lay the scoreboard out to fit it.
           // Everything is positioned here rather than in the widget config so
           // one page file serves 64x64, 128x64, and wider chains alike.
+          // Once a boot, before the first update is drawn or as the page first
+          // loads: the screen's shape only changes with a restart, and
+          // gd_update moves and hides some of these (soccer's red cards, the
+          // situation row, the countdown's second line), which another run on
+          // the way back to this page undid until the next read.
+          static bool laid_out = false;
+          if (laid_out)
+            return;
+          laid_out = true;
           const int W = gameday::card_w();
           const bool wide = W >= 128;
           id(gameday_ctl).set_top25_cols(wide ? 2 : 1);  // gd_top25_card's columns
@@ -485,6 +494,7 @@ script:
       next_line: string
       viz: int
     then:
+      - script.execute: tt_apply_layout
       - lambda: |-
           id(gd_sport) = sport;
           // A side with no team yet (just after a team change) shows no logo.

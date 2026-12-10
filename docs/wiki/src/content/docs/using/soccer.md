@@ -26,7 +26,7 @@ The next-game card shows both logos, your club on the left, with each club's rec
 - **The minute** in the clock row, like "67'". Stoppage time adds to the half's last minute, like "45'+3'".
 - **Breaks**: "HT" at half time. Extra time reads "ET" and the minute, like "ET 105'", and "ET HT" at its break. A penalty shootout reads "PENS" with the score, like "PENS 3-2".
 - **The latest goal** on the row under the clock, with the minute and the scorer, like "52' Saka". An own goal is marked "OG" and a penalty "(P)".
-- **Red cards** as small red marks under the carded club's logo, one per red card, up to three.
+- **Red cards** as small red marks under the carded club's logo, one per red card, up to three. They're still there when you come back to the **Scoreboard** from another page.
 - **The ticker** with the match stats and the latest goal or card. See below.
 
 On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
