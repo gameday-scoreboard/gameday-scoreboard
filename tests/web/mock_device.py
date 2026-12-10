@@ -267,7 +267,7 @@ def team(lg, tid):
 
 
 INITIAL = {
-    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game", "serpentine": False,
+    "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game", "serpentine": False, "built": "128x64",
     "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,

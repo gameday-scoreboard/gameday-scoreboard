@@ -4,6 +4,7 @@
     "holidayfx": "bool",
     "ages": "object",
     "board": "string",
+    "built": "string",
     "preview": "object",
     "preview.left": "int",
     "preview.on": "bool",

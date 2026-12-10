@@ -8402,6 +8402,15 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // What a bigger screen shows: "game", one game across it, or "scores", the card and the other scores.
   doc["big"] = panel_shape::big_word(this->panels_ != nullptr ? this->panels_->big() : panel_shape::kBigGame);
   doc["serpentine"] = this->panels_ != nullptr && this->panels_->serpentine();  // one of two rows upside down
+  // The size a ready-made unit was built as at the bench, "128x64", or "" on
+  // a panel built at home: setup asks that one its size first.
+  if (this->panels_ != nullptr && this->panels_->has_built()) {
+    char built[12];
+    snprintf(built, sizeof(built), "%ux%u", 64u * this->panels_->built_cols(), 64u * this->panels_->built_rows());
+    doc["built"] = built;
+  } else {
+    doc["built"] = "";
+  }
   doc["mode"] = this->prefs2_.mode;
   doc["rotate"] = this->prefs2_.rotate_minutes;
   doc["lockon"] = this->prefs4_.lockon_minutes;

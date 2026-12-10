@@ -1,17 +1,21 @@
 ---
 title: "Panel sizes and layouts"
-description: "The three panel arrangements the firmware drives, what each layout shows, and how to change it on the device page."
+description: "The panel arrangements the firmware drives, from one 64x64 panel to 256x64 and 128x128, what each layout shows, and how to change it."
 sidebar:
   order: 11
 ---
 
-One firmware drives three arrangements of HUB75 LED panels. The panel size is a setting on the device page, **Panel size**, not a different install.
+One firmware drives every arrangement of HUB75 LED panels below. The panel size is a setting, not a different install: setup asks it first on a panel you built, and **Panel size** on the device page changes it later. Go by the total size: it doesn't matter how many panels make it.
 
 | Arrangement | Layout | Panel size |
 | --- | --- | --- |
 | One 128x64 panel | Wide | **128x64** |
 | Two 64x64 panels side by side | Wide | **128x64** |
 | One 64x64 panel | Single | **64x64** |
+| Two 128x64 panels side by side | Bigger screen | **256x64** |
+| Two 128x64 panels, one above the other | Bigger screen | **128x128** |
+
+Four 64x64 panels count the same as two 128x64, in a row or in two rows of two. How to wire the bigger screens is on [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
 The Game Day Scoreboard ships with one 128x64 panel, and its firmware starts on the wide layout. Built your own? See [Panels](/diy/panels/).
 
@@ -35,15 +39,17 @@ The off-season clock shows the date under the time, and the next game goes in th
 
 ## Changing the panel size
 
-The Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel.
+On a panel you built, setup's first screen, **Which panels does it drive?**, offers all four sizes. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
+
+After that, the Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel.
 
 1. Open the device page and go to the Device tab.
-2. Open **Panel size** and click the picture that matches your panel: **128x64**, or **64x64**. Two 64x64 panels side by side count as 128x64.
+2. Open **Panel size** and click the picture that matches your panel: **128x64**, or **64x64**. Go by the total size: it doesn't matter how many panels make it.
 3. The page says **Restarting as** and the size. The panel restarts with the new layout a second later, and the page reconnects when it's back.
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
-Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) puts the layout back to the one the firmware starts on: 128x64 for the Game Day Scoreboard and the Waveshare DIY build, 64x64 for the MoonHub75 DIY build. A MoonHub75 board installed with the 128x64 choice starts at 128x64 until its first update, then resets to 64x64 like the others; see [Panels and power](/diy/panels/#change-the-layout).
+Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) brings a Game Day Scoreboard back at 128x64, the size it was made as. A panel you built comes back at the size its firmware starts on, 128x64 for the Waveshare DIY build and 64x64 for the MoonHub75 DIY build, and setup asks its size again. A MoonHub75 board installed with the 128x64 choice starts at 128x64 until its first update, then comes back at 64x64 like the others; see [Panels and power](/diy/panels/#change-the-layout). Picking a size in setup or under **Panel size** doesn't change what a reset comes back to.
 
 ## Wrong size?
 

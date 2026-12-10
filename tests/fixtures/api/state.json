@@ -8,6 +8,7 @@
   "rows": 1,
   "big": "game",
   "serpentine": false,
+  "built": "128x64",
   "mode": 4,
   "rotate": 1,
   "lockon": 15,
