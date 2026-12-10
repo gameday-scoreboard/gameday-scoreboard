@@ -116,12 +116,17 @@ inline uint32_t wxs_get(const F1Frame &f, int x, int y) {
   return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
 }
 
+// Rounds half away from zero, as lroundf does, without its library call: the
+// sky rounds a few times for every pixel, and on a Waveshare panel this took
+// a 128x64 clear sky from 12.5 to 9.6 ms a frame.
+inline int wxs_round(float x) { return (int) (x >= 0 ? x + 0.5f : x - 0.5f); }
+
 inline uint32_t wxs_mix(uint32_t a, uint32_t b, float k) {
   k = k < 0 ? 0 : k > 1 ? 1 : k;
   uint32_t out = 0;
   for (int s = 16; s >= 0; s -= 8) {
     const float p = (float) (a >> s & 0xFF), q = (float) (b >> s & 0xFF);
-    out |= (uint32_t) lroundf(p + (q - p) * k) << s;
+    out |= (uint32_t) wxs_round(p + (q - p) * k) << s;
   }
   return out;
 }
@@ -235,7 +240,7 @@ inline void wxs_stars(F1Frame &f, int floor, uint32_t ms) {
 inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t low, float opacity, int fade = 0) {
   static constexpr float kPuffs[5][3] = {
       {0.18f, 0.68f, 0.17f}, {0.38f, 0.46f, 0.24f}, {0.62f, 0.40f, 0.21f}, {0.82f, 0.66f, 0.17f}, {0.5f, 0.66f, 0.2f}};
-  const int base = y + (int) lroundf(w * 0.62f);
+  const int base = y + (int) wxs_round(w * 0.62f);
   for (int i = x - 1; i <= x + w + 1; i++) {
     if (i < 0 || i >= f.w)
       continue;
@@ -249,7 +254,7 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
     }
     if (edge > 1e8f)
       continue;
-    const int e = (int) lroundf(edge), side = (i - x) < (x + w - i) ? i - x : x + w - i;
+    const int e = (int) wxs_round(edge), side = (i - x) < (x + w - i) ? i - x : x + w - i;
     const int bottom = base - (side < 2 ? 2 - side : 0);  // the bottom corners are round
     for (int j = e < 0 ? 0 : e; j <= bottom && j < f.h; j++) {
       const float k = 0.55f * (j - e) / (w * 0.3f) + 0.45f * (j - y) / (float) (base - y) - 0.2f;
@@ -257,7 +262,7 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
       if (fade > 0)
         a *= (fade - j) / 16.0f < 0 ? 0 : (fade - j) / 16.0f > 1 ? 1 : (fade - j) / 16.0f;
       if (a > 0)
-        wxs_blend(f, i, j, wxs_mix(top, low, lroundf(k * 6) / 6.0f), a);
+        wxs_blend(f, i, j, wxs_mix(top, low, wxs_round(k * 6) / 6.0f), a);
     }
   }
 }
@@ -268,7 +273,7 @@ inline void wxs_drift(F1Frame &f, uint32_t ms, uint32_t px, float x0, float y, i
   const int span = f.w + w + 10;
   float x = fmodf(x0 + w + wxs_along(ms, px, span), (float) span);
   x = x < 0 ? x + span : x;
-  wxs_cloud(f, (int) lroundf(x) - w - 2, (int) lroundf(y), w, top, low, opacity);
+  wxs_cloud(f, (int) wxs_round(x) - w - 2, (int) wxs_round(y), w, top, low, opacity);
 }
 
 // The ground: rolling hills behind, a lit edge, then dark to the bottom. Snow
@@ -298,7 +303,7 @@ inline void wxs_fog(F1Frame &f, int floor, uint32_t ms, bool night) {
     const float go = wxs_along(ms, kWxsFogPx, span), p = wxs_unit(i * 2u + 102u) * span;
     float x0 = fmodf(i % 2 ? p + go : p - go + span, (float) span);
     x0 -= ln;
-    const int a = x0 < 0 ? 0 : (int) lroundf(x0), b = (int) lroundf(x0 + ln);
+    const int a = x0 < 0 ? 0 : (int) wxs_round(x0), b = (int) wxs_round(x0 + ln);
     for (int x = a; x < b && x < f.w; x++) {
       const float q = sinf(3.14159265f * (x - x0) / ln);
       for (int j = 0; j < 3; j++)
@@ -316,7 +321,7 @@ inline void wxs_rain(F1Frame &f, int floor, uint32_t ms, bool night) {
     const uint32_t v = kWxsRainPx[wxs_hash(i * 3u + 202u) % 3];
     const float y = fmodf(wxs_unit(i * 3u + 203u) * span + wxs_along(ms, v, span), (float) span) - 4;
     for (int j = 0; j < 4; j++) {
-      const int a = (int) lroundf(x - y * 0.12f), b = (int) lroundf(y + j);
+      const int a = (int) wxs_round(x - y * 0.12f), b = (int) wxs_round(y + j);
       if (a >= 0 && a < f.w && b > 12 && b < floor)
         wxs_blend(f, a, b, drop, 0.45f + 0.15f * j);
     }
@@ -331,8 +336,8 @@ inline void wxs_snow(F1Frame &f, int floor, uint32_t ms, bool night) {
     const int v = (int) (wxs_hash(i * 4u + 302u) % 2);
     const bool big = wxs_unit(i * 4u + 304u) < 0.25f;
     const float p = wxs_unit(i * 4u + 303u);
-    const int y = (int) lroundf(fmodf(p * span + wxs_along(ms, kWxsSnowPx[v], span), (float) span));
-    const int a = ((int) lroundf(x + 2 * wxs_wave(ms, kWxsStarMs, p)) % f.w + f.w) % f.w;
+    const int y = (int) wxs_round(fmodf(p * span + wxs_along(ms, kWxsSnowPx[v], span), (float) span));
+    const int a = ((int) wxs_round(x + 2 * wxs_wave(ms, kWxsStarMs, p)) % f.w + f.w) % f.w;
     if (y >= floor)
       continue;
     f1_px(f, a, y, v ? near : far);
@@ -349,10 +354,10 @@ inline void wxs_bolt(F1Frame &f, int x, int y, float s) {
   static constexpr int8_t kPts[7][2] = {{5, 0}, {1, 8}, {4, 8}, {0, 17}, {9, 6}, {5, 6}, {9, 0}};
   int px[7], py[7];
   for (int i = 0; i < 7; i++) {
-    px[i] = x + (int) lroundf(kPts[i][0] * s);
-    py[i] = y + (int) lroundf(kPts[i][1] * s);
+    px[i] = x + (int) wxs_round(kPts[i][0] * s);
+    py[i] = y + (int) wxs_round(kPts[i][1] * s);
   }
-  const int x1 = x + (int) lroundf(9 * s), y1 = y + (int) lroundf(17 * s);
+  const int x1 = x + (int) wxs_round(9 * s), y1 = y + (int) wxs_round(17 * s);
   for (int j = y; j <= y1; j++)
     for (int i = x; i <= x1; i++) {
       bool in = false;  // even-odd, at the pixel's centre
@@ -390,12 +395,15 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
   const bool flash = wx_sky_flash(icon, ms);
   const WxsLight l = wxs_light(f);
 
+  const int stride = f.stride > 0 ? f.stride : f.w;
   for (int y = 0; y < f.h; y++) {
     uint32_t c = wxs_ramp(s, (float) y / (float) floor);
     if (flash)
       c = wxs_mix(c, 0xBEB4EB, 0.35f);
+    const uint16_t p = f1_565(c);
+    uint16_t *row = f.px + y * stride;
     for (int x = 0; x < f.w; x++)
-      f1_px(f, x, y, c);
+      row[x] = p;
   }
   if (night && (kind == WxsKind::CLEAR || kind == WxsKind::PART)) {
     wxs_stars(f, floor, ms);
@@ -410,8 +418,8 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
   const float k = l.k;
   if (kind == WxsKind::PART) {
     const uint32_t far_top = night ? 0x282E50 : 0xC8DAF2, far_low = night ? 0x141832 : 0x608CC8;
-    wxs_drift(f, ms, kWxsDeckPx, l.x - 53.0f, 3, (int) lroundf(22 * k), far_top, far_low, 0.8f);
-    wxs_drift(f, ms, kWxsCloudPx, l.x - 18 * k, 16 * k, (int) lroundf(37 * k), s.top, s.low, 1.0f);
+    wxs_drift(f, ms, kWxsDeckPx, l.x - 53.0f, 3, (int) wxs_round(22 * k), far_top, far_low, 0.8f);
+    wxs_drift(f, ms, kWxsCloudPx, l.x - 18 * k, 16 * k, (int) wxs_round(37 * k), s.top, s.low, 1.0f);
   } else if (s.top != 0) {
     // A deck of paler cloud along the top, then the two main ones where the
     // sun would be.
@@ -419,11 +427,11 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
     const int n = f.w / 32, span = (n + 1) * 32;
     const float go = wxs_along(ms, kWxsDeckPx, span);
     for (int i = 0; i <= n; i++) {
-      const int x = (int) lroundf(fmodf(i * 32 + go, (float) span)) - 32;
+      const int x = (int) wxs_round(fmodf(i * 32 + go, (float) span)) - 32;
       wxs_cloud(f, x, -7 + 4 * (i % 2), 46, far_top, far_low, 0.85f, 24);
     }
-    wxs_drift(f, ms, kWxsCloudPx, l.x - 30 * k, 3, (int) lroundf(36 * k), s.top, s.low, 1.0f);
-    wxs_drift(f, ms, kWxsCloudPx, l.x - 12 * k, 7 * k, (int) lroundf(42 * k), s.top, s.low, 1.0f);
+    wxs_drift(f, ms, kWxsCloudPx, l.x - 30 * k, 3, (int) wxs_round(36 * k), s.top, s.low, 1.0f);
+    wxs_drift(f, ms, kWxsCloudPx, l.x - 12 * k, 7 * k, (int) wxs_round(42 * k), s.top, s.low, 1.0f);
   }
   if (kind == WxsKind::FOG)
     wxs_fog(f, floor, ms, night);
@@ -433,7 +441,7 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
   // a 64x64 panel feels like runs from x 2 to 56 at row 25, so its bolt
   // stays above that.
   if (flash)
-    wxs_bolt(f, l.x + 2, f.w <= 64 ? 4 : (int) lroundf(24 * k), f.h >= 128 ? 1.4f : f.w <= 64 ? 0.9f : 1.1f);
+    wxs_bolt(f, l.x + 2, f.w <= 64 ? 4 : (int) wxs_round(24 * k), f.h >= 128 ? 1.4f : f.w <= 64 ? 0.9f : 1.1f);
   if (kind == WxsKind::SNOW)
     wxs_snow(f, floor, ms, night);
 }
