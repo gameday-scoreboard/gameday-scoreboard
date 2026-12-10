@@ -28,6 +28,8 @@ A golfer you follow:
 
 A golfer who isn't playing this week simply isn't on the board. They come back the next time they play.
 
+Some weeks a tour plays two tournaments at once. The board is the one your golfer is playing; with no golfer followed in either, it's the first one ESPN lists.
+
 Golf has no games, so it never joins [Live games](/using/modes/), and a golfer isn't offered in a [playlist](/using/favorites/) or on a remote button. A panel in Live games that follows only golfers follows every league until you pick leagues, as a panel with no favorites does, and a golf tour can't be picked there. A panel in Favorite teams that follows only golfers has no team yet, so it plays every league's live games and shows the **Pick your team in the app** code until you add one.
 
 The search needs the phone or computer you're using to reach ESPN. The panel keeps each golfer's name with their ESPN number, so the golfer shows by name on any phone or computer you open the device page on, and in a [backup](/using/backup/).

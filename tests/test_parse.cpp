@@ -7529,6 +7529,24 @@ static void test_golf_stream() {
   CHECK_EQ(lb.rows[0].id, 2u);
   CHECK_EQ(std::string(lb.rows[0].today), std::string("-3"));
   CHECK_EQ((int) lb.rows[0].thru, 4);
+  // Two events in progress in one week, as ESPN listed the Australian Open
+  // and the Nedbank Golf Challenge on 12/4/2026: with no followed golfer the
+  // first is the board, with one in the second that one is, and a followed
+  // golfer in a final doesn't win over an event in progress.
+  const uint32_t late_fav[] = {3};
+  GolfBoard fb;
+  CHECK(parse_golf(json, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
+  CHECK(!fb.rows.empty() && fb.rows[0].favorite);
+  const uint32_t done_fav[] = {1};
+  CHECK(parse_golf(json, League::PGA, done_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  const uint32_t live_fav[] = {2};
+  CHECK(parse_golf(json, League::PGA, live_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  GolfStream fav_in{json};
+  CHECK(parse_golf(fav_in, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
   // A broken event after the one picked still fails the read.
   std::string broken = json;
   broken.replace(broken.find("\"C. Late\""), 9, "\"C. Late");
