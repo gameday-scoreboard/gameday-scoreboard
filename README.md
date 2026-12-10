@@ -49,7 +49,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 
 | Setting | What it does |
 | --- | --- |
-| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (1 to 30 minutes) |
+| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (5 seconds to 30 minutes) |
 | Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS, Premier League and NWSL team and every Division I men's and women's college basketball, women's college volleyball and men's college hockey team, a tab per league, plus an "On now" tab; golfers on the PGA Tour, LPGA and DP World Tour join the same list, found by name |
 | Timezone | Follows the browser's zone unless you pick one by hand; used for kickoff times |
 | Ticker: Down and distance, Count and at-bat, Match stats, Last play, "Odds, TV and win chance", Pre-game season leaders | Choose what scrolls along the bottom. One switch per sport for the game situation: down and distance in football, the count, outs, pitcher and batter in baseball, and goals, cards, possession and shots in soccer. Before kickoff in football, each team's passing leader, and during the game who is favored to win. The page shows only the ones for sports your panel follows |

@@ -2426,7 +2426,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsRot prefs{};
     // Live games with Switch every under a minute: the games the last full
     // scan found, for the switches until the next one (best_game.h
-    // rotate_from_list). Main loop only: copied into the job, never read by
+    // rotate_list_fresh). Main loop only: copied into the job, never read by
     // the worker.
     ::espn::LiveList list;
     uint32_t list_ms{0};   // when that scan was applied, 0 for none
@@ -2531,7 +2531,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ScanRest scan_rest_;
   // Switch every in ms for Live games' plain timer, less the lead above.
   uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
-  void rotate_keep_back_();  // a switch from the kept list: the board it leaves, in rot_.back_*
+  // A switch from the kept list: the board it leaves, in rot_.back_*, and fav,
+  // the fav_ entry whose game it was (-1 for none).
+  void rotate_keep_back_(int fav);
   bool rotate_put_back_();   // its new game's first read failed: that board again
   void rotate_drop_back_();
   void keep_scan_rest_();         // main loop, after a job's answer was applied

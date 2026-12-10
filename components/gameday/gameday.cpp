@@ -2452,7 +2452,10 @@ bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   else
     ::espn::reset_in_place(this->game_);
   this->post_since_ms_ = 0;
-  this->misses_ = 0;
+  // Not while reads fail: Alternate under a minute switches before a third
+  // miss, and the ticker's "no update for" would never show.
+  if (this->fail_run_.streak == 0)
+    this->misses_ = 0;
   if (board >= 0)
     ESP_LOGD(TAG, "Favorites: showing %s%s", this->fav_[board].team->abbr,
              board != c.index ? " (for the action)" : c.locked ? " (locked)" : "");
@@ -4997,13 +5000,13 @@ uint32_t GamedayComponent::interval_for_phase_() const {
 
 uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
   uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
-  if (held || (this->best_game() && !on_fav))
+  if (!::espn::rotate_on_timer(held, on_fav, this->best_game()))
     return sw;
   return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rot_.list_ms, this->rotate_s(),
                                      this->rot_.list_gen == this->generation_, this->rot_.scan_ms);
 }
 
-void GamedayComponent::rotate_keep_back_() {
+void GamedayComponent::rotate_keep_back_(int fav) {
   RotateState &r = this->rot_;
   r.back = this->game_.valid;
   if (!r.back) {
@@ -5016,7 +5019,7 @@ void GamedayComponent::rotate_keep_back_() {
   r.back_away_id = this->live_away_id_;
   r.back_away_rank = this->live_away_rank_;
   r.back_home_rank = this->live_home_rank_;
-  r.back_fav = this->live_fav_;
+  r.back_fav = fav;
 }
 
 bool GamedayComponent::rotate_put_back_() {
@@ -5196,7 +5199,7 @@ void GamedayComponent::start_job_() {
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
-        // than the switch (best_game.h rotate_from_list). Pick the best game
+        // than the switch (best_game.h rotate_list_fresh). Pick the best game
         // still reads them all, at its break. An early start reads them all.
         // Not while reads fail: a full scan that fails keeps the game up.
         bool listed = rotate && !early && !ended && !take_due && !this->live_none_ && this->schedule_.valid &&
@@ -5764,9 +5767,11 @@ void GamedayComponent::apply_job_() {
       this->take_kick_ = 0;
     }
     // Under a minute's Switch every, the next switches pick from this scan's
-    // games until it is a minute old (rotate_from_list).
+    // games until it is a minute old (rotate_list_fresh). A scan one league
+    // failed in counts too: without its list, every switch would read all
+    // the leagues again while ESPN is refusing one.
     if (!part && !j.scan_cached) {
-      if (j.scan_ok && this->rotate_s() < 60 && j.generation == this->generation_) {
+      if (this->rotate_s() < 60 && j.generation == this->generation_) {
         this->rot_.list = j.live;
         this->rot_.list_ms = now == 0 ? 1 : now;
         this->rot_.list_gen = j.generation;
@@ -5781,6 +5786,7 @@ void GamedayComponent::apply_job_() {
         this->rot_.list_ms = 0;
       }
     }
+    const int had_fav = this->live_fav_;  // whose game a switch from the kept list leaves
     this->live_fav_ = -1;
     // For the night schedule: a game of the owner's on now, whichever game
     // the board picks.
@@ -5930,7 +5936,7 @@ void GamedayComponent::apply_job_() {
     this->logos_.prefetch(::espn::team_logo_url((League) g.league, g.away_id, g.away_abbr.c_str()));
     this->logos_.prefetch(::espn::team_logo_url((League) g.league, g.home_id, g.home_abbr.c_str()));
     if (j.scan_cached)
-      this->rotate_keep_back_();  // before schedule_ and game_ are replaced below
+      this->rotate_keep_back_(had_fav);  // before schedule_ and game_ are replaced below
     else
       this->rotate_drop_back_();
     this->live_none_ = false;
@@ -6020,14 +6026,23 @@ void GamedayComponent::apply_job_() {
              j.game.opp_abbr.c_str());
   }
   if (!j.game_ok) {
-    // A switch from the kept list whose new game couldn't be read (Wi-Fi or
-    // ESPN down, not a game ESPN says is gone): the board it left, not an
-    // empty one. Its reads then back off as any failed read's do.
-    if (j.game_gone)
-      this->rotate_drop_back_();
-    else
-      this->rotate_put_back_();
+    // A switch from the kept list whose new game couldn't be read: the board
+    // it left, not an empty one. Its reads then back off as any failed
+    // read's do.
+    const std::string failed = this->schedule_.event_id;
+    const bool back = this->rotate_put_back_();
     this->count_miss_();
+    if (back && j.game_gone && !j.throttled) {
+      // ESPN no longer serves that game, or its reply was cut short: off the
+      // kept list until the next scan, and the game back up is read now.
+      auto &l = this->rot_.list;
+      l.erase(std::remove_if(l.begin(), l.end(),
+                             [&](const ::espn::LiveGame &g) { return g.event_id == failed; }),
+              l.end());
+      this->emit_({});
+      this->schedule_next_(0);
+      return;
+    }
     bool again = this->gone_event_ == this->schedule_.event_id;
     if (::espn::reread_team_after_poll(this->cache_unconfirmed_, j.game_gone, j.throttled, again)) {
       // The cache may be wrong, or ESPN no longer serves this game under its
@@ -9948,8 +9963,16 @@ void GamedayComponent::set_ticker_scores(bool on) {
 }
 
 // The board's league, then each favorite's, at most kStripLeagues. A
-// leaderboard (golf) has no games to show.
+// leaderboard (golf) has no games to show. None while Live games switches too
+// fast for a day read to fit (strip_has_gap): the ticker then runs only the
+// board's own line, not scores nothing reads again.
 size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripLeagues]) const {
+  if (this->live_mode_() && !this->live_fallback_) {
+    const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
+    const bool held = on_fav && this->prefs4_.collide == 0;
+    if (!::espn::strip_has_gap(::espn::rotate_on_timer(held, on_fav, this->best_game()), this->rotate_s()))
+      return 0;
+  }
   size_t n = 0;
   auto add = [&](uint8_t lg) {
     if (n == ::espn::kStripLeagues || lg >= ::espn::kLeagueCount || ::espn::leaderboard_league((League) lg))
@@ -10013,10 +10036,10 @@ void GamedayComponent::apply_strip_job_() {
              (unsigned) j.strip_ms, (unsigned) this->strip_.cuts);
     return;
   }
-  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league);
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
   if (r == nullptr)
     return;  // no longer followed
-  const uint32_t now = millis() == 0 ? 1 : millis();
   if (!j.strip_ok) {
     r->fail_ms = now;
     ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
@@ -10025,7 +10048,7 @@ void GamedayComponent::apply_strip_job_() {
   r->fail_ms = 0;
   r->read_ms = now;
   ::espn::StripList &v = this->strip_.games;
-  ::espn::strip_drop_old(this->strip_.reads, v, lg, n, j.strip_league);
+  ::espn::strip_drop_old(this->strip_.reads, v, j.strip_league);
   size_t live = 0;
   for (auto &g : j.strip_games) {
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
@@ -10038,11 +10061,11 @@ void GamedayComponent::apply_strip_job_() {
       snprintf(g.status, sizeof g.status, "%s", b[0] == '0' ? b + 1 : b);
     }
     live += g.state == ::espn::StripState::LIVE ? 1 : 0;
-    v.push_back(g);
   }
-  ::espn::strip_sort(v);
-  ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u on the ticker's list", name,
-           (unsigned) j.strip_games.size(), (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
+  const size_t games = j.strip_games.size();
+  ::espn::strip_add_day(v, j.strip_games);
+  ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u kept", name,
+           (unsigned) games, (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
            (unsigned) v.size());
   this->ticker_put_();
 }
@@ -10092,6 +10115,9 @@ void GamedayComponent::ticker_put_() {
     return;
   Strip &st = this->strip_;
   const bool on = this->ticker_scores() && st.board && !this->recap_on_ && !this->demo_playing_();
+  uint8_t lg[::espn::kStripLeagues];
+  const size_t n = on ? this->strip_leagues_(lg) : 0;
+  ::espn::strip_show(st.reads, st.games, lg, n, millis(), (int64_t) this->time_->timestamp_now());
   const char *text = st.own.c_str();
   bool rc = false;
   if (on) {

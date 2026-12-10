@@ -740,20 +740,20 @@ static void test_best_game() {
   // Under a minute, a switch picks from the last scan's games while that
   // scan is under a minute old: the leagues are read once a minute at most.
   const uint32_t t0 = 100000;
-  CHECK(rotate_from_list(t0 + 5000, t0, 5, 4, true));
-  CHECK(rotate_from_list(t0 + 59999, t0, 45, 2, true));
-  CHECK(!rotate_from_list(t0 + 60000, t0, 5, 4, true));  // a minute old: read the leagues again
-  CHECK(!rotate_from_list(t0 + 5000, t0, 60, 4, true));   // a minute or more: a scan, as before
-  CHECK(!rotate_from_list(t0 + 5000, 0, 5, 4, true));     // no scan kept yet
-  CHECK(!rotate_from_list(t0 + 5000, t0, 5, 1, true));    // only the game up: nothing to move to
-  CHECK(!rotate_from_list(t0 + 5000, t0, 5, 4, false));   // the owner changed the leagues or the mode
-  CHECK(rotate_from_list(5000, 0xFFFFFFFFu - 1000, 5, 3, true));  // millis() wrapped: still 6 s old
-  // A fresh list with only the game up: stay without reading the leagues.
   CHECK(rotate_list_fresh(t0 + 5000, t0, 5, true));
-  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));
-  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));
-  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));
-  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));
+  CHECK(rotate_list_fresh(t0 + 59999, t0, 45, true));
+  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));  // a minute old: read the leagues again
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));   // a minute or more: a scan, as before
+  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));     // no scan kept yet
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));   // the owner changed the leagues or the mode
+  CHECK(rotate_list_fresh(5000, 0xFFFFFFFFu - 1000, 5, true));  // millis() wrapped: still 6 s old
+  // Which switches come on the plain timer: a random pick, and Alternate with
+  // a favorite up, Pick the best game on or off.
+  CHECK(rotate_on_timer(false, false, false));
+  CHECK(rotate_on_timer(false, true, false));
+  CHECK(rotate_on_timer(false, true, true));
+  CHECK(!rotate_on_timer(false, false, true));
+  CHECK(!rotate_on_timer(true, true, false));
   // The next read waits no longer than what's left of Switch every; a game's
   // read is every 10 s (IN_INTERVAL in gameday.cpp).
   CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, false), 5000u);
@@ -2209,6 +2209,25 @@ static void test_favorites() {
   // alternate with the shown entry not locked jumps to a locked one at once
   c = pick_favorite(two, T + 1, r, 2, T, -1);
   CHECK_EQ(c.index, 0);
+  // Switch every 5 s: a minute of one-second looks alternates twelve times,
+  // each game up for 5 seconds.
+  r.rotate_s = 5;
+  {
+    int at = 0, turns = 0;
+    int64_t since = T;
+    for (int64_t t = T + 1; t <= T + 60; t++) {
+      c = pick_favorite(two, t, r, at, since, -1);
+      if (c.index == at)
+        continue;
+      CHECK_EQ((int) (t - since), 5);
+      CHECK_EQ(c.index, 1 - at);
+      at = c.index;
+      since = t;
+      turns++;
+    }
+    CHECK_EQ(turns, 12);
+  }
+  r.rotate_s = 5 * 60;
   r.alternate = false;
 
   // pin: a pinned locked entry beats priority; a pinned idle entry only seeds the playlist

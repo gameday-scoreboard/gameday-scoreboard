@@ -21,14 +21,18 @@
 
 namespace espn {
 
-// Games kept across the followed leagues, best first (strip_sort): a college
-// Saturday has sixty, and at three a pass the last of 24 comes round in
-// eight passes.
+// Games kept for each league, and shown across the ones on the ticker, best
+// first (strip_before): a college Saturday has sixty, and at three a pass the
+// last of 24 comes round in eight passes.
 constexpr size_t kStripMax = 24;
 // Games one pass of the ticker carries after the board's own line.
 constexpr size_t kStripPerPass = 3;
 // At most this many leagues are read: the board's, then the favorites'.
 constexpr size_t kStripLeagues = 4;
+// Leagues whose last day read is kept, on the ticker or not: Live games moves
+// the board from league to league, and the one it left is back within a few
+// switches, still inside its two minutes.
+constexpr size_t kStripKept = 8;
 // A league's day is read again after this long while one of its games is
 // live or about to start, else after kStripIdleMs; a failed read after
 // kStripRetryMs.
@@ -39,6 +43,11 @@ constexpr uint32_t kStripRetryMs = 60u * 1000u;
 // off (espn_quiet_ms_), and the main loop stops it if that read comes due
 // first: the board's own score never waits behind a day read.
 constexpr uint32_t kStripGapMs = 6u * 1000u;
+// Whether that gap ever comes. On Switch every's plain timer (best_game.h
+// rotate_on_timer) Live games reads a game at least every switch_s.
+inline bool strip_has_gap(bool on_timer, int switch_s) {
+  return !on_timer || (uint32_t) switch_s * 1000u >= kStripGapMs;
+}
 // The ticker fits the whole line (no scroll, so no laps to count): turns
 // come this often instead.
 constexpr uint32_t kStripStillTurnMs = 8u * 1000u;
@@ -56,6 +65,7 @@ struct StripGame {
   StripState state{StripState::LIVE};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   bool fav{false};   // a favorite plays in it
+  bool on{true};     // its league is on the ticker now (strip_show)
   uint32_t away_id{0}, home_id{0};
   uint32_t away_rgb{0xFFFFFF}, home_rgb{0xFFFFFF};  // lifted for the panel (strip_rgb)
   int16_t away_score{0}, home_score{0};
@@ -110,22 +120,28 @@ inline bool strip_before(const StripGame &a, const StripGame &b) {
   return a.rank < b.rank;
 }
 
-inline void strip_sort(StripList &v) {
-  std::stable_sort(v.begin(), v.end(), strip_before);
-  if (v.size() > kStripMax)
-    v.resize(kStripMax);
+inline void strip_sort(StripList &v) { std::stable_sort(v.begin(), v.end(), strip_before); }
+
+// One league's day joins the list: its best kStripMax games. `day` is left
+// sorted and cut.
+inline void strip_add_day(StripList &v, StripList &day) {
+  strip_sort(day);
+  if (day.size() > kStripMax)
+    day.resize(kStripMax);
+  v.insert(v.end(), day.begin(), day.end());
+  strip_sort(v);
 }
 
 inline bool strip_is_board(const StripGame &g, uint32_t a, uint32_t b) {
   return (g.away_id == a && g.home_id == b) || (g.away_id == b && g.home_id == a);
 }
 
-// The games other than the board's own (its two team ids).
+// The games on the ticker other than the board's own (its two team ids).
 inline size_t strip_others(const StripList &v, uint32_t a, uint32_t b) {
   size_t n = 0;
   for (const auto &g : v)
-    n += strip_is_board(g, a, b) ? 0 : 1;
-  return n;
+    n += !g.on || strip_is_board(g, a, b) ? 0 : 1;
+  return std::min(n, kStripMax);
 }
 
 // The line kStripLine holds: the board's own text (a long last play is cut
@@ -204,7 +220,7 @@ inline size_t strip_pass(const StripList &v, uint32_t a, uint32_t b, uint32_t tu
   size_t idx[kStripMax];
   size_t n = 0;
   for (size_t i = 0; i < v.size() && n < kStripMax; i++)
-    if (!strip_is_board(v[i], a, b))
+    if (v[i].on && !strip_is_board(v[i], a, b))
       idx[n++] = i;
   if (n == 0)
     return 0;
@@ -294,7 +310,7 @@ struct StripRead {
   uint32_t read_ms{0};
   uint32_t fail_ms{0};
 };
-using StripReads = std::array<StripRead, kStripLeagues>;
+using StripReads = std::array<StripRead, kStripKept>;
 
 inline bool strip_listed(const uint8_t *lg, size_t n, uint8_t league) {
   return std::find(lg, lg + n, league) != lg + n;
@@ -313,16 +329,18 @@ inline int strip_due(const StripReads &reads, const uint8_t *lg, size_t n, const
   return -1;
 }
 
-// Where `league`'s read is noted: its own entry, else one whose league isn't
-// on the list. nullptr when `league` itself is no longer on it.
-inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t n, uint8_t league) {
+// Where `league`'s read is noted: its own entry, else a free one, else that
+// of the league off the list read longest ago. nullptr when `league` itself
+// is no longer on the list.
+inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t n, uint8_t league, uint32_t now) {
   if (!strip_listed(lg, n, league))
     return nullptr;
   StripRead *spare = nullptr;
+  auto age = [&](const StripRead &r) { return r.league == 0xFF || r.read_ms == 0 ? UINT32_MAX : now - r.read_ms; };
   for (auto &r : reads) {
     if (r.league == league)
       return &r;
-    if (spare == nullptr && !strip_listed(lg, n, r.league))
+    if (!strip_listed(lg, n, r.league) && (spare == nullptr || age(r) > age(*spare)))
       spare = &r;
   }
   if (spare != nullptr) {
@@ -332,16 +350,36 @@ inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t 
   return spare;
 }
 
-// A league's new day is in: its last games go, and those of a league no
-// longer on the list, with that league's read time, so it is read at once
-// when it comes back.
-inline void strip_drop_old(StripReads &reads, StripList &games, const uint8_t *lg, size_t n, uint8_t league) {
+// A league's new day is in: its last games go, and those of a league whose
+// entry another one took (strip_read_entry).
+inline void strip_drop_old(const StripReads &reads, StripList &games, uint8_t league) {
+  auto kept = [&](uint8_t lg) {
+    return std::any_of(reads.begin(), reads.end(), [&](const StripRead &r) { return r.league == lg; });
+  };
   games.erase(std::remove_if(games.begin(), games.end(),
-                             [&](const StripGame &g) { return g.league == league || !strip_listed(lg, n, g.league); }),
+                             [&](const StripGame &g) { return g.league == league || !kept(g.league); }),
               games.end());
-  for (auto &r : reads)
-    if (!strip_listed(lg, n, r.league))
-      r = StripRead{};
+}
+
+// Before each draw: only the games of the `n` leagues in `lg` are on the
+// ticker. A league coming back on with its day due again loses its games and
+// is read at the next gap, so scores from before it left never show as live.
+inline void strip_show(StripReads &reads, StripList &games, const uint8_t *lg, size_t n, uint32_t now,
+                       int64_t now_epoch) {
+  for (size_t i = 0; i < n; i++) {
+    const uint8_t league = lg[i];
+    if (std::none_of(games.begin(), games.end(), [&](const StripGame &g) { return g.league == league && !g.on; }))
+      continue;
+    auto r = std::find_if(reads.begin(), reads.end(), [&](const StripRead &e) { return e.league == league; });
+    if (r != reads.end() && !strip_read_due(now, r->read_ms, 0, strip_busy_day(games, league, now_epoch)))
+      continue;
+    if (r != reads.end())
+      r->read_ms = 0;
+    games.erase(std::remove_if(games.begin(), games.end(), [&](const StripGame &g) { return g.league == league; }),
+                games.end());
+  }
+  for (auto &g : games)
+    g.on = strip_listed(lg, n, g.league);
 }
 
 }  // namespace espn
