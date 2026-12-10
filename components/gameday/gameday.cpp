@@ -9379,16 +9379,16 @@ void GamedayComponent::hook_tick_() {
     if (!this->hook_task_done_)
       return;
     this->hook_running_ = false;
-    this->hook_status_ = this->hook_task_status_;
+    const int status = this->hook_task_status_;
+    ::espn::hook_take_result(this->hook_task_url_, this->hook_url_, status, this->hook_status_, this->hook_sent_);
     unsigned stack_left = (unsigned) this->hook_task_stack_.load();
-    if (this->hook_status_ >= 200 && this->hook_status_ < 300) {
-      this->hook_sent_++;
-      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", this->hook_status_, stack_left);
-    } else if (this->hook_status_ == 0) {
+    if (status >= 200 && status < 300) {
+      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
+    } else if (status == 0) {
       ESP_LOGW(TAG, "Webhook: no answer from %s (%u bytes of the post's stack unused)", this->hook_task_url_.c_str(),
                stack_left);
     } else {
-      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", this->hook_status_,
+      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
                this->hook_task_url_.c_str(), stack_left);
     }
     std::string().swap(this->hook_task_body_);
