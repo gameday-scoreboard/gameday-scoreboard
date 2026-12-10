@@ -10,7 +10,7 @@ const HOME={"max_km":400,"metros":[{"name":"Phoenix","region":"AZ","country":"US
 //   GET  /gameday/state           one JSON document with the game and every setting
 //   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
 //   POST /gameday/settings        a settings document as JSON; the playlists go this way
-//   POST /gameday/action?do=name  refresh, say&text=...&secs=N (the banner), regulatory
+//   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
 //                                 (the FCC information on the panel),
 //                                 night_skip / night_resume (the rest of tonight)
 // The ESPHome event stream (/events) still carries the entities that stay
@@ -1110,10 +1110,13 @@ const homeColleges = (state) => {
     setQueue = run;
     return run;
   };
+  // The rest of an action's params go as a form body: a banner can pass the
+  // 512 bytes the panel takes in an address, and the panel reads a body first.
   const doAction = async (name, params) => {
     try {
-      const extra = params ? "&" + qs(params) : "";
-      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name) + extra, { method: "POST" });
+      const init = { method: "POST" };
+      if (params) Object.assign(init, { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) });
+      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name), init);
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       toast("Device did not respond (" + (e.message || "network") + ")");
@@ -3187,12 +3190,20 @@ const homeColleges = (state) => {
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
     else line.textContent = "Reading the list a page at a time.";
   };
+  // The panel takes a form body up to 1024 bytes and keeps 200 bytes of the
+  // banner. The box counts characters, and 200 of them in Cyrillic or emoji
+  // encode past 1024, so the end comes off until the body fits.
+  const sayFit = (text) => {
+    let cps = Array.from(text);
+    while (("text=" + encodeURIComponent(cps.join("")) + "&secs=600").length > 1024) cps = cps.slice(0, -1);
+    return cps.join("");
+  };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
     if (!text) return toast("Type the banner first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text, secs });
+    doAction("say", { text: sayFit(text), secs });
     toast("Banner up for " + secs + " s");
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
