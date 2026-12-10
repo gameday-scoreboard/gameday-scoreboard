@@ -308,6 +308,22 @@ static void test_event_live() {
   CHECK(sea.team_winner);
   CHECK_EQ(sea.game_name, std::string("Super Bowl LX"));
 
+  CHECK(!chi.neutral_site);
+
+  // A bowl at a neutral site, where ESPN lists our team as the away side:
+  // the countdown and the clock's Next line say "vs", not "at".
+  GameSnapshot uva;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 258, uva, "401874417"));
+  CHECK(uva.state == GameState::PRE);
+  CHECK(!uva.team_home);
+  CHECK(uva.neutral_site);
+  CHECK_EQ(matchup_line(uva.team_abbr, uva.opp_abbr, uva.team_home, uva.neutral_site), std::string("UVA vs NU"));
+  GameSnapshot nu;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 77, nu, "401874417"));
+  CHECK(nu.team_home);
+  CHECK(nu.neutral_site);
+  CHECK_EQ(matchup_line(nu.team_abbr, nu.opp_abbr, nu.team_home, nu.neutral_site), std::string("NU vs UVA"));
+
   // Records and season leaders for the pre-game ticker, from both sides of one game
   GameSnapshot dal;
   CHECK(parse_event_str(slurp("fixtures/event_nfl_pre_dal.json"), Sport::FOOTBALL, 6, dal, "401873007"));
@@ -5006,6 +5022,14 @@ static void test_postseason() {
   CHECK(duke.team_winner);
   CHECK_EQ(duke.short_detail, std::string("Final/OT"));
   CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | #17 UVA 10-3"));
+  // Played at a neutral site, with Duke as ESPN's away side; the FCS game
+  // on campus the same day is not neutral.
+  CHECK(duke.neutral_site);
+  CHECK(!duke.team_home);
+  GameSnapshot ndsu;
+  CHECK(parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_conf_titles.json"), "401836198", 2449, ndsu));
+  CHECK(!ndsu.neutral_site);
+  CHECK(ndsu.team_home);
 
   // NFL wild card and the Super Bowl
   GameSnapshot chi;
@@ -8020,6 +8044,12 @@ static void test_countdown() {
   CHECK_EQ(matchup_line("DAL", "PHI", false), std::string("DAL at PHI"));
   CHECK_EQ(matchup_line("", "PHI", false), std::string("at PHI"));
   CHECK_EQ(matchup_line("DAL", "", true), std::string("Next game"));
+  // A neutral site says "vs" whichever side ESPN calls home.
+  CHECK_EQ(matchup_line("ASU", "SMU", false, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "SMU", true, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("", "SMU", false, true), std::string("vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "", false, true), std::string("Next game"));
+  CHECK_EQ(matchup_line("DAL", "PHI", false, false), std::string("DAL at PHI"));
 
   uint32_t ymd = 1;
   CHECK(parse_countdown_date("2026-12-25", ymd) && ymd == 20261225u);
@@ -8479,6 +8509,56 @@ static void test_wake() {
   }
 
   {
+    // Turn off, and the game the panel woke for is called off at its start:
+    // the next one is tomorrow's. Minute by minute from the wake, 15 minutes
+    // before the start; the minute the panel goes off, -1 for never.
+    auto off_at = [&](auto &&change) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      int off = -1;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        change(m);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP) {
+          CHECK_EQ(off, -1);  // once
+          off = m;
+          on = false;
+        }
+        in.away = in.others = false;
+      }
+      in.power_on = true;
+      in.kick = kick;
+      return off;
+    };
+    CHECK_EQ(off_at([&](int) {}), 45);
+    // Start not listed again at all
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 ? kick : 0; }), 45);
+    // Never started, never called off: three hours after the start, then the wait
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 + 180 ? kick : 0; }), 15 + 180 + 30);
+    // A read that lost the game for five minutes doesn't count
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 5 || (m >= 10 && m < 100) ? kick : 0; }), 130);
+    // Live games on somebody else's game: the start can't be seen until it's over
+    CHECK_EQ(off_at([&](int m) { in.others = m >= 5 && m < 120; }), 150);
+    // Another page picked, then the Scoreboard again: the owner is using it
+    CHECK_EQ(off_at([&](int m) { in.away = m == 20; }), -1);
+    // The panel was on before the game came near: the wake didn't light it
+    CHECK_EQ(off_at([&](int) { in.power_on = true; }), -1);
+    // The owner turned it off and on again before the start
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 5; }), -1);
+    // and after it
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 20; }), -1);
+    // Any other After the game leaves the panel on
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int) {}), -1);
+    p.after = (uint8_t) After::OFF;
+  }
+  {
     // Turn off, and the Clock picked an hour into a game of the owner's that
     // ends at 2:30: the panel goes off 30 minutes after that final, not 30
     // minutes after the pick. Minute by minute, as the panel asks.
@@ -8685,6 +8765,13 @@ static void test_offseason() {
   // A game with no time yet shows TBD, not ESPN's midnight placeholder.
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", true), std::string("Next: at PHI Mar 26 TBD"));
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, "\n", true), std::string("Next: at PHI\nMar 26 TBD"));
+  // A neutral site (a bowl, a tournament) says "vs", home or away.
+  CHECK_EQ(next_line("ASU", "SMU", false, mar26, oct15, " ", false, true),
+           std::string("Next: ASU vs SMU Mar 26 7:05 PM"));
+  CHECK_EQ(next_line("ASU", "SMU", true, mar26, oct15, "\n", false, true),
+           std::string("Next: ASU vs SMU\nMar 26 7:05 PM"));
+  CHECK_EQ(next_line("", "SMU", false, mar26, oct15, " ", true, true), std::string("Next: vs SMU Mar 26 TBD"));
+  CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", false, false), std::string("Next: at PHI Mar 26 7:05 PM"));
 
   // The clock itself: 12-hour, no seconds, no leading zero.
   CHECK_EQ(clock_time_text(mk(2026, 287, 4, 0, 5, 9, 15)), std::string("12:05 AM"));

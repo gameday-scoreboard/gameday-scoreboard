@@ -58,14 +58,20 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 
 ### 🐛 Fixes
 
+- 🏈 The countdown and the clock's **Next** line say "vs", not "at", for a bowl game or another game at a neutral site
+- 🏀 When the panel turns to another game, the row under the clock no longer shows the next game's line under the one still up
+- ⚽ Soccer's red card marks stay when you come back to the **Scoreboard** from another page, and the row under the clock keeps its place, where both were off until the panel read the score again
 - 🏠 **Smart board** blueprint for Home Assistant: a row with nothing to show no longer stops the rows below it, and a long row with accents or a degree sign is cut to fit. Import the blueprint again to get this
 - 💾 A message card, webhook or nickname the panel never got no longer says it's saved, and the message or address you typed stays to send again
+- 📝 A long message and a long list address on the **Message card** save together, where the page said the device did not respond
+- 💬 A long **Banner** full of emoji or in another alphabet goes up on the panel, where the device page said **Device did not respond (HTTP 414)**
 - 🧭 Run setup again on the device page and pick a different setup, and what **Game days only** or **Clock and scores** set before is undone, where the panel could still go dark between games
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again
 - ✍️ A weather town or ADS-B receiver address you typed on the device page no longer disappears when you change another setting before pressing its button
 - 💬 Messages on the device page, like **Device did not respond**, show in front of setup and the team chooser, where on a phone they were hidden behind it
 - ↩️ A dropdown, number box or slider on the device page goes back to what the panel has when a change doesn't get through, so picking it again sends it
 - 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
+- 📐 A **Panel size** change that doesn't get through no longer says the panel is restarting, and you can pick the size again
 - 🔄 **Live games**: **Update ready** no longer comes onto the ticker, and an automatic update no longer installs, in the moment the panel moves from one live game to the next
 - 📶 The device page says **Reset Wi-Fi** keeps the saved networks, where it said the panel forgets its network
 - 📶 A network typed on the panel's hotspot page or sent over USB shows **Joining** and its name, and **Can't join** when the name or password is wrong, instead of **Power cut?** or **Lost Wi-Fi**
@@ -76,7 +82,9 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 📌 **Playlists**: Live games, or a remote button's league or button-only team, picked during a playlist's **Plays on** hours stays up when they end, where the panel went back to what it was playing before
 - 💾 **Backups**: a backup saved during a playlist's **Plays on** hours brings back what you had picked yourself, where the panel stayed on that playlist after a restore
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
+- 🌧️ **Game-day wake**: with **After the game** on **Turn off**, the panel goes off again when the game it turned on for is postponed, where it stayed on until you turned it off
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
+- 🎆 **Effects** keeps the effect, speed and intensity you picked through a restart or an update, where it went back to **Matrix**, and comes back once the panel is on Wi-Fi, so the setup QR code after **Reset Wi-Fi** and the Wi-Fi messages with the router off are no longer covered
 - 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning, and holding the button lights it until about 20 seconds after you let go, so you can see what letting go resets
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
 - 🌦️ **Favorite teams** keeps the weather, the next game's forecast, **Other games' scores** and **Flights** up to date when a remote button is set to a team that isn't one of your favorites, where they stopped updating

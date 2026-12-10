@@ -50,7 +50,7 @@ inline std::string hotspot_saved_page(const std::string &ssid, const std::string
        "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
        "</style></head><body><h1>Saved</h1><p>Your scoreboard is joining <b>";
   p += net;
-  p += "</b>. It shows ON&nbsp;WI-FI when it's on.</p><a class=go href=\"http://";
+  p += "</b>. It shows <b>Connected</b> when it's on.</p><a class=go href=\"http://";
   p += h;
   p += ".local/\">Open my scoreboard</a><p>If it doesn't open, wait until your phone is back on <b>";
   p += net;

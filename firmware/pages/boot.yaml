@@ -860,6 +860,9 @@ script:
                         - if:
                             condition:
                               lambda: |-
+                                // Effects picked before a restart comes back here
+                                // (pages/effects.yaml) and has no scoreboard to wait for.
+                                id(gd_fx_restore).execute();
                                 // On Wi-Fi, but the first scoreboard is not ready: hold
                                 // until it is, or until the cap runs out, rather than
                                 // uncover an empty board.

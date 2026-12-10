@@ -5,7 +5,7 @@
 //   GET  /gameday/state           one JSON document with the game and every setting
 //   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
 //   POST /gameday/settings        a settings document as JSON; the playlists go this way
-//   POST /gameday/action?do=name  refresh, say&text=...&secs=N (the banner), regulatory
+//   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
 //                                 (the FCC information on the panel),
 //                                 night_skip / night_resume (the rest of tonight)
 // The ESPHome event stream (/events) still carries the entities that stay
@@ -1004,7 +1004,14 @@ const homeColleges = (state) => {
       const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
       return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
     }
-    if (params.lists === undefined) return ["/gameday/set?" + qs(params), { method: "POST" }];
+    if (params.lists === undefined) {
+      const url = "/gameday/set?" + qs(params);
+      // A long message and its list's address can pass the 512 bytes together.
+      if (url.length < 500 || params.msg === undefined) return [url, { method: "POST" }];
+      const doc = Object.assign({ schema: 1 }, params);
+      if (doc.msgevery !== undefined) doc.msgevery = Number(doc.msgevery);
+      return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
+    }
     const doc = {
       schema: 1,
       lists: String(params.lists).split(";").filter(Boolean).map((p) => {
@@ -1098,10 +1105,13 @@ const homeColleges = (state) => {
     setQueue = run;
     return run;
   };
+  // The rest of an action's params go as a form body: a banner can pass the
+  // 512 bytes the panel takes in an address, and the panel reads a body first.
   const doAction = async (name, params) => {
     try {
-      const extra = params ? "&" + qs(params) : "";
-      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name) + extra, { method: "POST" });
+      const init = { method: "POST" };
+      if (params) Object.assign(init, { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) });
+      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name), init);
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       toast("Device did not respond (" + (e.message || "network") + ")");
@@ -3175,12 +3185,20 @@ const homeColleges = (state) => {
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
     else line.textContent = "Reading the list a page at a time.";
   };
+  // The panel takes a form body up to 1024 bytes and keeps 200 bytes of the
+  // banner. The box counts characters, and 200 of them in Cyrillic or emoji
+  // encode past 1024, so the end comes off until the body fits.
+  const sayFit = (text) => {
+    let cps = Array.from(text);
+    while (("text=" + encodeURIComponent(cps.join("")) + "&secs=600").length > 1024) cps = cps.slice(0, -1);
+    return cps.join("");
+  };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
     if (!text) return toast("Type the banner first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text, secs });
+    doAction("say", { text: sayFit(text), secs });
     toast("Banner up for " + secs + " s");
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
@@ -3499,10 +3517,11 @@ const homeColleges = (state) => {
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
-      b.onclick = () => {
+      b.onclick = async () => {
         if (b.dataset.cols === cur) return;
-        document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = true));
-        setGD({ panels: b.dataset.cols });
+        const wait = (on) => document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = on));
+        wait(true);
+        if (!(await setGD({ panels: b.dataset.cols }))) return wait(false);
         const as = "Restarting as " + (b.dataset.cols === "2" ? "128x64" : "64x64");
         toast(as);
         waitForReboot("", as + ". This page reconnects when the panel is back.");

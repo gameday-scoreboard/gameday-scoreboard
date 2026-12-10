@@ -117,11 +117,15 @@ static_assert(std::is_trivially_copyable<::espn::WakeState>::value, "WakeState i
 // the mark too, or the first boot after it reads the old bytes as the new
 // layout; the size check catches most such changes.
 static_assert(sizeof(::espn::WakeState) == 24, "WakeState changed: change WAKE_MARK and this size");
-static const uint32_t WAKE_MARK = 0x57414B32;
-// The layout before WakeState had held, in the same 24 bytes: read as it is,
-// with held off, so the update that adds it keeps a panel After the game
-// turned off still off.
+static const uint32_t WAKE_MARK = 0x57414B33;
+// The layouts before WakeState had lit, and before that held, in the same 24
+// bytes: read as they are, with the missing ones off, so the update that adds
+// them keeps a panel After the game turned off still off.
+static const uint32_t WAKE_MARK_V2 = 0x57414B32;
 static const uint32_t WAKE_MARK_V1 = 0x57414B31;
+static bool wake_mark_known(uint32_t mark) {
+  return mark == WAKE_MARK || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
+}
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
@@ -774,10 +778,12 @@ void GamedayComponent::setup() {
   if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
     this->night_skip_until_ = night_skip_rtc.until;
   this->defer([this]() { this->night_tick_(); });
-  if (wake_rtc.mark == WAKE_MARK || wake_rtc.mark == WAKE_MARK_V1) {
+  if (wake_mark_known(wake_rtc.mark)) {
     memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
     if (wake_rtc.mark == WAKE_MARK_V1)
       this->wake_state_.held = false;
+    if (wake_rtc.mark != WAKE_MARK)
+      this->wake_state_.lit = false;
     if (this->wake_state_.asleep)
       ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
   }
@@ -1414,6 +1420,8 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
   f.speed = speed;
   f.intensity = intensity;
   f.page = page;
+  // Before the callbacks below, which would take it for a hand pick.
+  this->fx_kept_back_();
   // Any of the four changing while a playlist plays is somebody picking by
   // hand (the device page, the app, Home Assistant), unless the player is
   // writing them itself (the guard flag, fx_playlists.h fx_hand_pick).
@@ -1464,6 +1472,57 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
   this->fx_changed_();
 }
 
+// ---- The effect kept through a restart (fx_kept.h) --------------------------------
+
+::espn::FxKept GamedayComponent::fx_now_() const {
+  const FxState *f = this->fx_state_;
+  if (f == nullptr || f->effect == nullptr || !f->speed->has_state() || !f->intensity->has_state())
+    return {};
+  auto at = f->effect->active_index();
+  return ::espn::fx_kept(at.has_value() ? f->effect->option_at(*at) : "", (int) f->speed->state,
+                         (int) f->intensity->state);
+}
+
+void GamedayComponent::fx_kept_back_() {
+  FxState &f = this->fx_();
+  f.kept_pref = global_preferences->make_preference<::espn::FxKept>(fnv1_hash("gameday_fxkept_v1"));
+  ::espn::FxKept saved{};
+  if (f.kept_pref.load(&saved)) {
+    saved.effect[::espn::kFxEffectNameMax] = '\0';
+    if (!::espn::fx_kept_comes_back(saved, this->start_reason_)) {
+      ESP_LOGW(TAG, "Effects: not back on %s, the panel restarted from a crash or a freeze", saved.effect);
+    } else if (::espn::fx_kept_restore(
+                   saved,
+                   [&f](const char *e) {
+                     if (!f.effect->has_option(e))
+                       return false;
+                     f.effect->make_call().set_option(e).perform();
+                     return true;
+                   },
+                   [&f]() { return (int) f.speed->state; },
+                   [&f](int v) { f.speed->make_call().set_value(v).perform(); },
+                   [&f]() { return (int) f.intensity->state; },
+                   [&f](int v) { f.intensity->make_call().set_value(v).perform(); })) {
+      ESP_LOGI(TAG, "Effects: %s, speed %u, intensity %u, as before the restart", saved.effect,
+               (unsigned) saved.speed, (unsigned) saved.intensity);
+    } else {
+      ESP_LOGW(TAG, "Effects: %s isn't in this firmware", saved.effect);
+    }
+  }
+  f.keeper.last = this->fx_now_();
+}
+
+void GamedayComponent::fx_keep_tick_(uint32_t now) {
+  FxState &f = this->fx_();
+  const ::espn::FxKept cur = this->fx_now_();
+  if (!::espn::fx_keep_step(f.keeper, cur, this->fx_player_.list != 0 || this->fx_hol_.up >= 0, now))
+    return;
+  ESP_LOGD(TAG, "Effects: %s, speed %u, intensity %u saved", cur.effect, (unsigned) cur.speed,
+           (unsigned) cur.intensity);
+  f.kept_pref.save(&cur);
+  this->sync_prefs_();
+}
+
 // ---- Effects between games (wake.h, After::EFFECTS) -----------------------------
 
 bool GamedayComponent::fx_page_is_(const char *name) const {
@@ -1495,6 +1554,8 @@ void GamedayComponent::fx_between_tick_() {
   // After the check, so a holiday is on an effect the panel just put up
   // before its first frame.
   this->fx_theme_tick_();
+  // After the holiday's step, which puts the owner's effect back.
+  this->fx_keep_tick_(now);
 }
 
 void GamedayComponent::fx_between_check_(uint32_t now) {
@@ -3854,7 +3915,7 @@ void GamedayComponent::save_night_skip_() {
 }
 
 bool GamedayComponent::asleep_at_boot() {
-  if (wake_rtc.mark != WAKE_MARK && wake_rtc.mark != WAKE_MARK_V1)
+  if (!wake_mark_known(wake_rtc.mark))
     return false;
   ::espn::WakeState s;
   memcpy(&s, wake_rtc.state, sizeof(s));
@@ -3943,7 +4004,11 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
     return in;
   in.now = (int64_t) this->time_->timestamp_now();
   in.kick = this->owner_next_kick_(in.now);
-  in.owner_live = ::espn::owner_live_wake(this->owner_games_());
+  const ::espn::OwnerGames games = this->owner_games_();
+  in.owner_live = ::espn::owner_live_wake(games);
+  in.power_on = this->power_on_;
+  in.away = ::espn::picked_away(this->showing_, this->favorites_mode_() || this->live_mode_());
+  in.others = games.others;
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
   const ::espn::Team *t = this->fallback_team_();
@@ -3981,7 +4046,7 @@ void GamedayComponent::wake_tick_() {
       break;
     case ::espn::WakeStep::SLEEP:
       if (this->power_on_) {
-        ESP_LOGI(TAG, "Game-day wake: the game is over, turning the panel off as After the game asks");
+        ESP_LOGI(TAG, "Game-day wake: the game is over or called off, turning the panel off as After the game asks");
         this->fire_action_("wake_off");
       } else {
         this->wake_state_.asleep = false;  // the owner turned it off already: nothing to undo later
@@ -6889,10 +6954,10 @@ void GamedayComponent::clock_next_line_(UpdateFields &f, const GameSnapshot &g) 
   struct tm kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
   struct tm now = this->time_->now().to_c_tm();
   std::string ours = panel_text(g.team_abbr), opp = panel_text(g.opp_abbr);
-  f.next_line = ::espn::next_line(ours, opp, g.team_home, kick, now, "\n", g.time_tbd);
+  f.next_line = ::espn::next_line(ours, opp, g.team_home, kick, now, "\n", g.time_tbd, g.neutral_site);
   // The ticker carries it on both layouts, since a single panel has no
   // room for it under the time.
-  f.status_text = ::espn::next_line(ours, opp, g.team_home, kick, now, " ", g.time_tbd);
+  f.status_text = ::espn::next_line(ours, opp, g.team_home, kick, now, " ", g.time_tbd, g.neutral_site);
 }
 
 // The countdown card (countdown.h). Never over a game in progress, a locked
@@ -6964,7 +7029,8 @@ void GamedayComponent::countdown_fields_(UpdateFields &f) {
   }
   if (c == ::espn::CountdownCard::NEXT) {
     f.countdown_at = f.countdown_end = g.kickoff_epoch;
-    f.next_line = ::espn::matchup_line(panel_text(g.team_abbr), panel_text(g.opp_abbr), g.team_home);
+    f.next_line = ::espn::matchup_line(panel_text(g.team_abbr), panel_text(g.opp_abbr), g.team_home,
+                                         g.neutral_site);
     color = g.team_color;
   } else {
     f.countdown_at = this->custom_start_();
