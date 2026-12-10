@@ -386,6 +386,9 @@ const homeColleges = (state) => {
             <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
               <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
             </select></div>
+            <div class="ctl" id="wxLookRow" hidden><label for="wxLook">Weather look<small>How the Weather page draws the weather. Take turns shows a different look each time the page comes up.</small></label><select id="wxLook">
+              <option value="1">Sky</option><option value="2">Big picture</option><option value="0">Take turns</option>
+            </select></div>
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
           </div>
@@ -887,7 +890,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number,
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -1689,6 +1692,8 @@ const homeColleges = (state) => {
   wxUnit.onchange = () => setGD({ wxunit: wxUnit.value });
   const wxLine = $("#wxLine");
   wxLine.onchange = () => setGD({ wxline: wxLine.value });
+  const wxLook = $("#wxLook");
+  wxLook.onchange = () => setGD({ wxlook: wxLook.value });
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
@@ -1705,6 +1710,8 @@ const homeColleges = (state) => {
     }
     $("#wxLineRow").hidden = S.wxline === undefined;  // firmware from before the setting
     if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
+    $("#wxLookRow").hidden = S.wxlook === undefined;  // firmware from before the setting
+    if (S.wxlook !== undefined && document.activeElement !== wxLook) wxLook.value = String(S.wxlook);
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");

@@ -577,6 +577,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_wx_unit(uint8_t unit);
   // The Weather page's bottom line: the facts take turns, or it stays on one.
   void set_wx_line(::espn::WxHold hold);
+  // The Weather page's look: ::espn::kWxLookTurns, or a look's number.
+  void set_wx_look(uint8_t pick);
   // What the panel has downloaded from Open-Meteo since boot, and the reads.
   uint64_t wx_bytes() const { return this->wx_bytes_.load(); }
   uint32_t wx_requests() const { return this->wx_requests_.load(); }
@@ -686,6 +688,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Weather page draws now (weather_page.h), for a w x h screen.
   // Main loop only.
   void weather_view(::espn::WxPageView &v, int w, int h) const;
+  // The Weather page came up: with the looks taking turns, the next one.
+  // Once until the page goes down again (pages/weather.yaml's on_load).
+  void weather_page_up();
   // The other scores list for a bigger screen's second area (other_scores.h):
   // in Favorite teams, every favorite's game but the board's. Empty in the
   // other modes. Main loop only.
@@ -1363,10 +1368,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject wx_pref_;
   PrefsWx wx_{};
   // The Weather page's own settings. PrefsWx has no spare byte left, so they
-  // have their own blob; a panel without one has zeros, the line in turns.
+  // have their own blob; a panel without one has zeros, the line in turns
+  // and the look the default.
   struct PrefsWxPage {
     uint8_t line;  // ::espn::WxHold
-    uint8_t spare[3];
+    uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
+    uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(PrefsWxPage) == 4,
                 "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1866,6 +1874,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // live. Picked under Showing it also reads the owner's games for its
   // bottom row (wxp_watch_(), weather_watch_every_ms).
   bool wxp_on_{false};
+  bool wxp_turned_{false};  // weather_page_up() moved the turn on since the page last went down
   uint32_t wxp_tick_ms_{0};
   void wxp_tick_();  // from loop()
   bool wxp_watch_() const { return this->showing_ == ::espn::Showing::PICKED && this->wxp_on_; }

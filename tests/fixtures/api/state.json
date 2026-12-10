@@ -190,6 +190,7 @@
   "wxpage": false,
   "wxunit": 0,
   "wxline": 0,
+  "wxlook": 1,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},

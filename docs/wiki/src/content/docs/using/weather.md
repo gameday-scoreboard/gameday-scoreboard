@@ -1,11 +1,11 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
+description: "Your town's forecast between games or as a full Weather page with a moving sky or a big picture of the weather, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
 sidebar:
   order: 12.6
 ---
 
-Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
+Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, or one big picture of the weather, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
 
 ## Set your town
 
@@ -48,6 +48,8 @@ Over the sky, top left:
 
 Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
 
+That's the **Sky** look, the one a new panel starts with. **Weather look** picks another; see [Pick a look](#pick-a-look).
+
 ### The line along the bottom
 
 The line on the ground shows one thing at a time and moves on to the next every 5 seconds:
@@ -78,9 +80,27 @@ The numbers keep up with the forecast, but nothing else takes the line: a live s
 
 The change shows on the panel right away and stays through restarts and updates.
 
+### Pick a look
+
+**Weather look** under **Weather** on the device page (below **Bottom line**) picks how the page draws the weather:
+
+| Weather look | What the page shows |
+|---|---|
+| **Sky** | The sky outside filling the screen, as above. A new panel starts here. |
+| **Big picture** | One big drawing of the weather on black, with the same words beside it and the same line along the bottom |
+| **Take turns** | A different look each time the page comes up |
+
+The big picture is at the left of the screen (top middle on two rows of two): the sun with its rays slowly turning, the moon with stars twinkling round it on a clear night, the sun or the moon behind a cloud, grey clouds, a cloud over drifting fog, rain or snow falling from a cloud, or a purple storm cloud whose bolt flashes white. Beside it are the temperature, what it feels like, like **Feels 57°**, and the sky in words; on two rows of two they're under it, with **Feels like** over two lines. On a single 64x64 panel a temperature of 100 or more, or -10 or below, is in smaller numbers so it fits beside the picture.
+
+**Bottom line** works the same in both looks, and so do the next hours on bigger screens.
+
+With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Showing**, when **After the game** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
+
+The change shows on the panel right away and stays through restarts and updates.
+
 ### Bigger screens
 
-Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band; two rows of two puts them on the ground under it. With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**.
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**.
 
 ### Messages
 
@@ -116,4 +136,4 @@ If a read fails, the panel tries again a little later, waiting longer each time 
 
 The panel asks [Open-Meteo](https://open-meteo.com/), a free weather service, for your town's place and forecast. It needs no account or key. Your town and the panel's time zone go to Open-Meteo for the forecast, the time zone so that its days are your days; nothing else about you or the panel does. For the kickoff forecast the panel sends the stadium's city, like "Green Bay, WI", and the hour of kickoff.
 
-The town, the switch, **Degrees** and **Bottom line** are kept in a [settings backup](/using/backup/).
+The town, the switch, **Degrees**, **Bottom line** and **Weather look** are kept in a [settings backup](/using/backup/).
