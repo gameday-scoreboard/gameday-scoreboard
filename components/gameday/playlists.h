@@ -539,6 +539,26 @@ inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
 }
 
+// What played before a schedule: a playlist, a sport row or a tournament row
+// (tourney.h), each 1 up; all 0 is every favorite.
+struct SchedBack {
+  uint8_t list{0};
+  uint8_t sport{0};
+  uint8_t tourney{0};
+};
+// What plays when the hours end, given the sport and tournament rows Playing
+// offers now, a bit each. A row it no longer offers gives way to every favorite.
+inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourney_rows) {
+  if (back.sport != 0) {
+    back.list = 0;
+    if (!sport_row_has(sport_rows, back.sport))
+      back.sport = 0;
+  }
+  if (back.tourney < 1 || back.tourney > 8 || ((tourney_rows >> (back.tourney - 1)) & 1u) == 0)
+    back.tourney = 0;
+  return back;
+}
+
 // ---- Button-only teams -----------------------------------------------------
 
 // A remote button set to a team that isn't a favorite adds it to the

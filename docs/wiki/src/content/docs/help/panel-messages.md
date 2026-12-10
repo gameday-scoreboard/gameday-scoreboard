@@ -55,7 +55,7 @@ These show while setup is open on the device page or in the app, once the panel 
 | --- | --- | --- |
 | **SETTING UP** (**SETUP** on a 64x64 panel) and **Your choices show up here** | Setup is open, and the panel shows each choice as you make it. | Make your choices. The panel goes back to its own screen when you close setup, or 2 minutes after the last choice. |
 | **Looking it up** under your town | You answered **Where's home?** and the panel is finding the town and its weather. | Wait a few seconds. |
-| **Town not found** (**Not found** on a 64x64 panel) under your town | The panel couldn't find the town you typed. The page says **No place found**. | Type the town and state, like `Portland, Maine`, or a ZIP code. |
+| **Town not found** (**Not found** on a 64x64 panel) under your town | The panel couldn't find the town you typed. The page says **Couldn't find** and the town. | Type the town and state, like `Portland, Maine`, or a ZIP code. |
 | **BETWEEN GAMES** (**BETWEEN** on a 64x64 panel) and **Dark until your next game** (**Dark until next game** on a 64x64 panel) | You picked **Nothing, dark until a game** or **Game days only**: the panel stays dark between games. | Nothing. It stays lit until **You're all set**, then comes back on before your next game. |
 | **ALL SET** with your teams' logos, then **YOU'RE ALL SET** (**ALL SET** on a 64x64 panel) and your next game | You tapped **You're all set**. Setup is done. | Nothing. The panel goes to its own screen after about 7 seconds. |
 
@@ -132,7 +132,7 @@ The button on the controller shows the panel's address and resets it. See [Butto
 | The panel says | What it means |
 | --- | --- |
 | A QR code with **Scan to open settings or type the address**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
-| **In a browser, open** the address **or** the IP address | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
+| **In a browser, open** the address **or** the IP address (just the address and the IP address on a 64x64 panel) | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
 
 Nothing resets until you let go, and the screen says what letting go will do.
 

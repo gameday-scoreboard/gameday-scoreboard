@@ -67,7 +67,7 @@ A route is looked up once for the plane the page is about and kept for 3 hours.
 ## Faster updates
 
 - **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads every 30 seconds, still about 8 hours of Flights on screen a day. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
-- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like **192.168.1.50**, and the panel reads `/tar1090/data/aircraft.json` from it, or give the whole address of its `aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like **192.168.1.50**, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like **http://192.168.1.50/tar1090/** or **http://192.168.1.50/skyaware/**. For a map with no page name, like SkyAware on port 8080, give the whole address of its `aircraft.json`: **http://192.168.1.50:8080/data/aircraft.json**. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
 
