@@ -2899,14 +2899,16 @@ void GamedayComponent::on_shutdown() {
   ::espn::boot_log_planned(boot_log);
   bool sync = false;
   // An effect picked just before Reboot or an install, still waiting out
-  // kFxKeepMs (fx_kept.h), is kept too.
+  // kFxKeepMs (fx_kept.h), is kept too. Factory Reset stops every save
+  // until the restart, so there the save fails and the log says so.
+  ::espn::FxKept fx{};
+  bool fx_flushed = false, fx_ok = false;
   if (this->fx_state_ != nullptr) {
-    const ::espn::FxKept cur = this->fx_now_();
-    if (::espn::fx_keep_flush(this->fx_state_->keeper, cur,
-                              this->fx_player_.list != 0 || this->fx_hol_.up >= 0)) {
-      ESP_LOGI(TAG, "Effects: %s, speed %u, intensity %u saved for the restart", cur.effect,
-               (unsigned) cur.speed, (unsigned) cur.intensity);
-      this->fx_state_->kept_pref.save(&cur);
+    fx = this->fx_now_();
+    fx_flushed = ::espn::fx_keep_flush(this->fx_state_->keeper, fx,
+                                       this->fx_player_.list != 0 || this->fx_hol_.up >= 0);
+    if (fx_flushed) {
+      fx_ok = this->fx_state_->kept_pref.save(&fx);
       sync = true;
     }
   }
@@ -2920,8 +2922,14 @@ void GamedayComponent::on_shutdown() {
     sync = true;
   }
 #endif
-  if (sync)
-    global_preferences->sync();
+  if (sync && !global_preferences->sync())
+    fx_ok = false;
+  if (fx_ok) {
+    ESP_LOGI(TAG, "Effects: %s, speed %u, intensity %u saved for the restart", fx.effect, (unsigned) fx.speed,
+             (unsigned) fx.intensity);
+  } else if (fx_flushed) {
+    ESP_LOGW(TAG, "Effects: couldn't save %s for the restart", fx.effect);
+  }
 }
 
 void GamedayComponent::loop() {
