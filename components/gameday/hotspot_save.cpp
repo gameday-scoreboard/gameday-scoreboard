@@ -17,6 +17,10 @@
 
 #include "hotspot_page.h"
 
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/saved_networks.h"
+#endif
+
 namespace esphome {
 namespace gameday {
 
@@ -36,11 +40,21 @@ bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
 }
 
 // Saved the way ESPHome's own page saves it (captive_portal.cpp), on the
-// main loop; the reply is the page with the button to the panel.
+// main loop, and through the saved networks when the build has them, which
+// put the others back if it doesn't connect; the reply is the page with the
+// button to the panel.
 void GamedayComponent::handle_hotspot_save_(AsyncWebServerRequest *request) {
   const std::string ssid = request->arg("ssid"), psk = request->arg("psk");
   ESP_LOGI(TAG, "Hotspot page: saved '%s', answering with the button to the panel's page", ssid.c_str());
-  this->defer([ssid, psk]() { wifi::global_wifi_component->save_wifi_sta(ssid, psk); });
+  this->defer([ssid, psk]() {
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    if (saved_networks::global_saved_networks != nullptr) {
+      saved_networks::global_saved_networks->hotspot_save(ssid, psk);
+      return;
+    }
+#endif
+    wifi::global_wifi_component->save_wifi_sta(ssid, psk);
+  });
   request->send(200, "text/html", ::espn::hotspot_saved_page(ssid, this->hostname()).c_str());
 }
 
