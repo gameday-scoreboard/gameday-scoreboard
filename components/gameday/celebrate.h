@@ -207,6 +207,64 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
   }
 }
 
+// A score that drops out of a read and comes back is one the board has
+// celebrated already. Seen on a live game (PHI at BUF, 10/21/2026): 1-0 for
+// two minutes, one read of 0-0 with the clock still moving on, then 1-0, and
+// the goal played twice. So the hold goes by the score, not by how old the
+// read looks. A lower score, or a final gone back to live, that stays this
+// long is a real correction, as in score_log.h and ha_events.h.
+constexpr uint32_t kCelebBackHoldMs = 90 * 1000;
+
+// Call read() once for each read of the board's game, before decide_splash
+// compares prev with cur. When what was taken back is there again, it puts it
+// back on prev too, so the pair shows only what is new: 7-0, 0-0, 10-0 is a
+// field goal. Main loop only.
+struct CelebScoreHold {
+  struct Held {
+    int was{-1};  // what was taken back, -1 for nothing
+    uint32_t since{0};
+    // The value prev should have for this read.
+    int read(int prev, int cur, uint32_t now) {
+      if (this->was >= 0) {
+        if (cur >= this->was) {
+          prev = this->was;
+          this->was = -1;
+          return prev;
+        }
+        // A new score under the old one (a touchdown taken off, then the
+        // field goal), or lower for long enough: the correction is real.
+        if (cur > prev || now - this->since >= kCelebBackHoldMs)
+          this->was = -1;
+      }
+      if (this->was < 0 && cur < prev) {
+        this->was = prev;
+        this->since = now;
+      }
+      return prev;
+    }
+  };
+  Held team, opp, over;
+
+  void read(GameSnapshot &prev, const GameSnapshot &cur, uint32_t now) {
+    if (!celeb_same_game(prev, cur) || prev.team_id != cur.team_id) {
+      *this = CelebScoreHold{};
+      return;
+    }
+    const bool team_back = this->team.was >= 0 && cur.team_score == this->team.was;
+    const bool opp_back = this->opp.was >= 0 && cur.opp_score == this->opp.was;
+    prev.team_score = this->team.read(prev.team_score, cur.team_score, now);
+    prev.opp_score = this->opp.read(prev.opp_score, cur.opp_score, now);
+    // Hockey's hat trick goes by the scorer's count, which came back with the goal.
+    if (team_back)
+      prev.nhl.team_scorer_count = 0;
+    if (opp_back)
+      prev.nhl.opp_scorer_count = 0;
+    auto is_over = [](const GameSnapshot &g) { return g.state == GameState::POST && g.completed ? 1 : 0; };
+    if (this->over.read(is_over(prev), is_over(cur), now) == 1)
+      prev.state = GameState::POST;
+  }
+};
+
 // The three and the big plays are read from the scores and the last play,
 // not from a poll's arrival, and the component redraws the board for many
 // reasons between polls (a failed poll's back-off, a setting change, a card
@@ -221,6 +279,9 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
 // ESPN ever gives a rewritten play a new id, the same turnover doesn't show
 // twice within kTurnoverGapMs for a game (two of a kind that close is all
 // but unheard of; two sacks in a row are not, so sacks don't count).
+// Soccer's reads have neither a play id nor a last play, so the newest goal
+// stands in for them: a winner at 90'+4' after VAR took off the one at 87'
+// is a new goal at the same score.
 struct CelebLatch {
   static constexpr uint32_t kTurnoverGapMs = 90 * 1000;
   std::string event, play;
@@ -232,8 +293,9 @@ struct CelebLatch {
   bool take(const GameSnapshot &cur) { return this->take(cur, CelebKind::NONE, 0); }
   bool take(const GameSnapshot &cur, CelebKind kind, uint32_t now) {
     const bool same_game = cur.event_id == event;
+    const std::string words = play_words(cur);
     if (same_game && (cur.play_id != 0 ? cur.play_id == id
-                                        : cur.team_score == team && cur.opp_score == opp && cur.last_play == play))
+                                        : cur.team_score == team && cur.opp_score == opp && words == play))
       return false;
     const bool is_turnover =
         kind == CelebKind::INTERCEPTION || kind == CelebKind::PICK_SIX || kind == CelebKind::FUMBLE;
@@ -242,13 +304,19 @@ struct CelebLatch {
     event = cur.event_id;
     team = cur.team_score;
     opp = cur.opp_score;
-    play = cur.last_play;
+    play = words;
     id = cur.play_id;
     if (is_turnover) {
       turnover = kind;
       turnover_ms = now;
     }
     return true;
+  }
+  static std::string play_words(const GameSnapshot &cur) {
+    if (cur.sport != Sport::SOCCER || cur.soc.goals.empty())
+      return cur.last_play;
+    const SoccerGoal &g = cur.soc.goals.back();
+    return g.clock + " " + g.name;
   }
 };
 // Which kinds the latch guards: the ones read from a play, not a splash.

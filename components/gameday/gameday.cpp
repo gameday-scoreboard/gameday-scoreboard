@@ -1027,10 +1027,6 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   bool was_active = this->prefs9_.active != 0;
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
-  std::string applied_name = this->list_name_((uint8_t) this->prefs10_.sched_applied);
-  // The playlist to go back to when the schedule ends (0: every favorite).
-  const int8_t before_was = this->prefs10_.sched_before;
-  std::string before_name = before_was > 0 ? this->list_name_((uint8_t) before_was) : std::string();
   std::vector<std::string> old_names, new_names;
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     old_names.push_back(this->list_name_(n));
@@ -1082,23 +1078,14 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   }
   this->prefs9_.active = active;
   this->pref9_.save(&this->prefs9_);
-  // The playlist a schedule put on follows its name too; gone, the schedule
-  // lets go and what plays stays.
-  p10.sched_applied = 0;
-  for (uint8_t n = 1; n <= p.count && !applied_name.empty(); n++)
-    if (this->list_name_(n) == applied_name)
-      p10.sched_applied = (int8_t) n;
-  if (p10.sched_applied == 0) {
+  // The playlist a schedule put on follows its name too, through a rename;
+  // gone, the schedule lets go and what plays stays. So does the one to go
+  // back to: a deleted one gives way to every favorite, since its old number
+  // could point at another playlist, or past the end of the list.
+  p10.sched_applied = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_applied);
+  p10.sched_before = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_before);
+  if (p10.sched_applied == 0)
     p10.sched_before = p10.sched_sport = 0;
-  } else if (before_was > 0) {
-    // So does the one to go back to: a moved playlist is found by its name,
-    // and a deleted one gives way to every favorite. Its old number could
-    // point at another playlist, or past the end of the list.
-    p10.sched_before = 0;
-    for (uint8_t n = 1; n <= p.count && !before_name.empty(); n++)
-      if (this->list_name_(n) == before_name)
-        p10.sched_before = (int8_t) n;
-  }
   this->prefs10_ = p10;
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
@@ -2721,6 +2708,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     // Same game on the board: render the new poll with its splash.
     this->prev_ = this->game_;
     this->game_ = e.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     ::espn::Splash splash = ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(), false);
     this->emit_(splash);
   } else if (!switched && this->fav_shown_ < 0) {
@@ -6007,6 +5995,7 @@ void GamedayComponent::apply_job_() {
   this->stories_.read(j.game, millis());
   this->prev_ = this->game_;
   this->game_ = j.game;
+  this->celeb_hold_.read(this->prev_, this->game_, millis());
   this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;
@@ -6095,6 +6084,7 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
     else
       this->prev_ = this->game_;
     this->game_ = j.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     this->mark_good_poll_();
     if (this->game_.state == GameState::POST) {
       if (this->post_since_ms_ == 0)
@@ -7900,7 +7890,7 @@ void GamedayComponent::run_ufc_job_() {
   j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::WxSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
   if (!j.ufc_ok || this->job_moot_)
     return;
-  const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
+  const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
   if (pick < 0 || j.ufc_info_hold)
     return;
   // These share the core API and one wait after a refusal: the last of them
@@ -8827,22 +8817,27 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     for (uint8_t i = 0; i < d.week.nn; i++)
       drivers.add((const char *) d.week.names[i].code);
   }
-  // The UFC page (ufc.h): ufc, what the page is doing. on: it is up on a lit
+  // The UFC page (ufc.h): what the owner follows (ufc_settings.h), ufccards,
+  // "main", "maincard", "all" or "off", and ufcfighters, "4285679:Israel
+  // Adesanya,..."; and ufc, what the page is doing. on: it is up on a lit
   // screen, so it reads. card: the event ESPN lists, "" before the first
   // read or with none. bouts: its bouts. The bout on the board, all "" or 0
-  // for none: red and blue, the fighters' names; state, "scheduled",
-  // "prefight", "walkout", "intro", "live", "break", "end", "final" or
-  // "canceled"; round, the round on or the one it ended in; clock, seconds
-  // left in the round now (when it ended, for a final); title, a title
-  // fight. read_s: seconds since the last read that worked, -1 for none.
-  // fails: failed reads in a row.
+  // for none (with bouts over 0, the owner follows none of them): red and
+  // blue, the fighters' names; state, "scheduled", "prefight", "walkout",
+  // "intro", "live", "break", "end", "final" or "canceled"; round, the round
+  // on or the one it ended in; clock, seconds left in the round now (when it
+  // ended, for a final); title, a title fight; ahead, the bouts before it
+  // once the card is under way. read_s: seconds since the last read that
+  // worked, -1 for none. fails: failed reads in a row.
   {
     const UfcData &d = this->ufc_;
+    doc["ufccards"] = ::espn::ufc_cards_key(d.follow.cards);
+    doc["ufcfighters"] = (const char *) d.fighters;
     JsonObject u = doc["ufc"].to<JsonObject>();
     u["on"] = d.on;
     u["card"] = d.card.valid ? (const char *) d.card.name : "";
     u["bouts"] = d.card.valid ? d.card.n : 0;
-    const int pick = d.card.valid ? ::espn::ufc_pick(d.card, this->ufc_held_()) : -1;
+    const int pick = d.card.valid ? this->ufc_pick_() : -1;
     const ::espn::UfcBout *b = pick >= 0 ? &d.card.bout[pick] : nullptr;
     u["red"] = b != nullptr ? (const char *) b->red.name : "";
     u["blue"] = b != nullptr ? (const char *) b->blue.name : "";
@@ -8850,6 +8845,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     u["round"] = b != nullptr ? b->round : 0;
     u["clock"] = b != nullptr ? ::espn::ufc_clock_left(*b, d.ok_ms, millis()) : 0;
     u["title"] = b != nullptr && d.info.bout == b->id && d.info.title;
+    u["ahead"] = b != nullptr ? ::espn::ufc_ahead(d.card, pick) : 0;
     u["read_s"] = d.ok_ms != 0 ? (int32_t) ((millis() - d.ok_ms) / 1000) : -1;
     u["fails"] = d.fail.b.streak;
   }
@@ -11766,6 +11762,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   PrefsF1 f1 = this->f1_data_.prefs;
   uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
   int golf_moments = -1;   // the golf page's moments on (1) or off (0), -1 for no change
+  ::espn::UfcFollow ufc = this->ufc_.follow;
   // list= with lists= names the playlist playing after the change (a rename
   // loses it by name); it doesn't switch to Favorite teams, as list= alone does.
   // sport= picking a sport row takes over list= in the same request (the
@@ -12091,6 +12088,12 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::GOLF_MOMENTS:
         golf_moments = op.on ? 1 : 0;
         break;
+      case ::espn::SetKind::UFC_CARDS:
+        ufc.cards = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::UFC_FIGHTERS:
+        ::espn::ufc_fighters_from(op.text, ufc);
+        break;
     }
   }
   if (::espn::night_keep_hours(night, this->night_))
@@ -12104,6 +12107,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
     this->set_golf_scenes_(golf_scenes);
   if (golf_moments >= 0)
     this->set_golf_moments_(golf_moments == 1);
+  this->set_ufc_follow_(ufc);
   if (hook_url_set || pregame >= 0)
     this->set_hook_(hook_url_set ? &hook_url : nullptr, pregame);
   if (wx_on >= 0)

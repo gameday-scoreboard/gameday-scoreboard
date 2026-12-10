@@ -4,7 +4,7 @@
 # fighters walk out, less often between bouts and between cards. The board
 # shows the bout on, else the one up next, else the main event, with its
 # round and clock (components/gameday/ufc_page.h). Before the card it counts
-# down to the main event, with the tale of the tape on fight day
+# down to that bout, with the tale of the tape on fight day
 # (components/gameday/ufc_week.h).
 #
 # A frame is one canvas, text and all: ufc_page.h paints the words in the

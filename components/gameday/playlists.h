@@ -398,6 +398,19 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
   return "";
 }
 
+// Where playlist n (1-based, 0 for none) is once the playlists were posted
+// again: found by its name, or by its new one. 0 when it is gone.
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n) {
+  if (n < 1 || (size_t) n > before.size())
+    return 0;
+  const std::string to = list_renamed(before, after, before[n - 1]);
+  const std::string &name = to.empty() ? before[n - 1] : to;
+  for (size_t k = after.size(); k > 0; k--)
+    if (after[k - 1] == name)
+      return (int) k;
+  return 0;
+}
+
 // "Football=nfl:6,ncaa:251;Hoops=nba:6" -> playlists in order. "" clears
 // them all. A playlist with no name after cleaning is left out; unknown
 // teams and repeats in one playlist drop out. At most kListMax playlists,

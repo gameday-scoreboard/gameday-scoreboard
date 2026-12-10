@@ -509,9 +509,14 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
       abort();
     }
     check_text(card.name, "the card's name");
-    n += (size_t) (ufc_main(card) + 1) + (size_t) (ufc_pick(card, 0) + 1) + ufc_underway(card) + ufc_every(card, now);
+    UfcFollow follow{};
+    follow.cards = knobs % (uint8_t) UfcCards::COUNT;
+    if (card.n > 0 && (knobs & 0x80) != 0)
+      follow.fighter[0].id = card.bout[knobs % card.n].red.id;
+    n += (size_t) (ufc_main(card) + 1) + (size_t) (ufc_pick(card, 0, follow) + 1) + ufc_underway(card) +
+         ufc_every(card, now);
     if (card.n > 0)
-      n += (size_t) (ufc_pick(card, card.bout[knobs % card.n].id) + 1);
+      n += (size_t) (ufc_pick(card, card.bout[knobs % card.n].id, follow) + 1);
   }
   for (int w : {64, 128}) {
     std::vector<uint16_t> px((size_t) w * 64);
@@ -532,9 +537,10 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         in.bout = i;
         in.info = in_info;
         in.clock_s = ufc_clock_left(b, 1000, 1000 + (uint32_t) (knobs % 8) * 15000);
+        in.when = (knobs & 1) ? "SAT 10:00 PM" : nullptr;
         ufc_draw(c, in);
         char t[48];
-        ufc_state_text(t, sizeof(t), b);
+        ufc_state_text(t, sizeof(t), b, card, in.when);
         n += strlen(t) + strlen(ufc_place_text(card, i, in_info));
         ufc_big_text(t, sizeof(t), b, in.clock_s);
         n += strlen(t);
