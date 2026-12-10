@@ -2269,6 +2269,16 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
   await page.locator("#wxUnit").selectOption("1");
   await expectSet(request, { wxunit: "1" });
+  // Bottom line: takes turns to start, or stays on one of the five facts.
+  const line = page.locator("#wxLine");
+  await expect(line).toHaveValue("0");
+  await expect(line.locator("option")).toHaveText(["Takes turns", "Stay on high and low", "Stay on rain and wind",
+    "Stay on the next hours", "Stay on humidity", "Stay on sunset"]);
+  await line.selectOption("4");
+  await expectSet(request, { wxline: "4" });
+  await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
+  await line.selectOption("0");
+  await expectSet(request, { wxline: "0" });
 
   // A town Open-Meteo doesn't know; Enter posts it too.
   await page.locator("#town").fill("Nowhere");
@@ -2311,13 +2321,14 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
-test("between games: firmware from before the degrees setting leaves its row out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null });
+test("between games: firmware from before the degrees and bottom line settings leaves their rows out", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null });
   await page.goto("/");
   await tab(page, "display");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
   await expect(page.locator("#wxBox")).toBeVisible();
   await expect(page.locator("#wxUnitRow")).toBeHidden();
+  await expect(page.locator("#wxLineRow")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {

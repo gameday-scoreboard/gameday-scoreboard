@@ -293,7 +293,7 @@ INITIAL = {
     "hook": "", "pregame": 15,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -1317,6 +1317,9 @@ def apply_set(kv):
             if v in ("0", "1", "2"):
                 STATE["wxunit"] = int(v)
                 wx_units()
+        elif k == "wxline":
+            if whole_int(v) and 0 <= int(v) <= 5:
+                STATE["wxline"] = int(v)
         elif k == "flrad":
             if whole_int(v) and 0 <= int(v) < len(FL_RADIUS_MI):
                 STATE["flrad"] = int(v)
@@ -1768,7 +1771,7 @@ def import_settings(doc):
                 return fail(k + " should be a whole number.")
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
-                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
+                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:

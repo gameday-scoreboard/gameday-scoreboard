@@ -6748,6 +6748,10 @@ void GamedayComponent::countdown_fields_(UpdateFields &f) {
 // ---- The weather card (weather.h) --------------------------------------------
 
 void GamedayComponent::load_wx_() {
+  this->wx_page_pref_ = global_preferences->make_preference<PrefsWxPage>(fnv1_hash("gameday_wx_page_v1"));
+  if (!this->wx_page_pref_.load(&this->wx_page_))
+    this->wx_page_ = PrefsWxPage{};
+  this->wx_page_.line = (uint8_t) ::espn::wx_hold_from_stored(this->wx_page_.line);
   this->wx_pref_ = global_preferences->make_preference<PrefsWx>(fnv1_hash("gameday_wx_v1"));
   if (!this->wx_pref_.load(&this->wx_))
     this->wx_ = PrefsWx{};  // no town: no card
@@ -6867,6 +6871,7 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   in.fresh = this->wx_forecast_.valid && this->wx_read_ms_ != 0 && millis() - this->wx_read_ms_ < ::espn::kWxFreshMs;
   in.failing = this->wx_fail_ms_ != 0;
   in.fahrenheit = this->wx_fahrenheit_();
+  in.hold = (::espn::WxHold) this->wx_page_.line;
   in.w = (int16_t) w;
   in.h = (int16_t) h;
   if (this->clock_set_() && this->time_ != nullptr) {
@@ -7094,6 +7099,19 @@ void GamedayComponent::set_wx_unit(uint8_t unit) {
                                                             : "the town's or time zone's degrees");
   this->save_wx_();
   this->redraw_board_();  // the card, the next game's forecast and the ticker
+}
+
+void GamedayComponent::set_wx_line(::espn::WxHold hold) {
+  if ((uint8_t) hold == this->wx_page_.line)
+    return;
+  this->wx_page_.line = (uint8_t) hold;
+  if (hold == ::espn::WxHold::TURNS)
+    ESP_LOGI(TAG, "Weather page: the bottom line takes turns");
+  else
+    ESP_LOGI(TAG, "Weather page: the bottom line stays on fact %u", (unsigned) hold);
+  this->wx_page_pref_.save(&this->wx_page_);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);  // the page draws it at its next frame
 }
 
 uint32_t GamedayComponent::espn_quiet_ms_() const {
@@ -8706,6 +8724,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // is read for it with the card off too.
   doc["wxpage"] = this->wxp_on_;
   doc["wxunit"] = this->wx_.unit;
+  doc["wxline"] = this->wx_page_.line;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -12045,6 +12064,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::WXUNIT:
         this->set_wx_unit((uint8_t) op.value);
+        break;
+      case ::espn::SetKind::WXLINE:
+        this->set_wx_line((::espn::WxHold) op.value);
         break;
       case ::espn::SetKind::LEADERBOARDS: {
         for (const auto &bad : op.refused)

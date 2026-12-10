@@ -383,6 +383,9 @@ const homeColleges = (state) => {
             <div class="ctl" id="wxUnitRow" hidden><label for="wxUnit">Degrees<small>For the weather card and your next game's forecast.</small></label><select id="wxUnit">
               <option value="0">Auto</option><option value="1">Fahrenheit (°F)</option><option value="2">Celsius (°C)</option>
             </select></div>
+            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
+              <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
+            </select></div>
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
           </div>
@@ -884,7 +887,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number,
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -1684,6 +1687,8 @@ const homeColleges = (state) => {
   // Degrees: auto follows the town's country, else the time zone.
   const wxUnit = $("#wxUnit");
   wxUnit.onchange = () => setGD({ wxunit: wxUnit.value });
+  const wxLine = $("#wxLine");
+  wxLine.onchange = () => setGD({ wxline: wxLine.value });
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
@@ -1698,6 +1703,8 @@ const homeColleges = (state) => {
       const shown = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
       wxUnit.options[0].textContent = shown ? `Auto (°${shown} now)` : "Auto";
     }
+    $("#wxLineRow").hidden = S.wxline === undefined;  // firmware from before the setting
+    if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");

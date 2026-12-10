@@ -6,12 +6,13 @@
 // the ground that takes turns, a new one every kWxFactTurnS: the chance of
 // rain and the wind, the high and low, the next hours, the humidity, the
 // sunset. Rain on the way takes the chance of rain's turn and a live game of
-// the owner's comes up every other turn, so neither holds the line. A 256x64
-// strip and a 128x128 square keep six columns of the next 12 hours too. With
-// no forecast to draw, the page is a message.
+// the owner's comes up every other turn, so neither holds the line. The owner
+// can hold the line on one fact instead (WxHold), and then neither shows. A
+// 256x64 strip and a 128x128 square keep six columns of the next 12 hours
+// too. With no forecast to draw, the page is a message.
 //
 // Which fact is up (wx_line_facts, wx_line_turn) is kept apart from how it
-// is written (wx_fact_text), so a setting can hold the line on one. The
+// is written (wx_fact_text), so a held line reads as its turn does. The
 // forecast is the weather card's own read (weather.h); this file turns it
 // into words and places them, so the host tests cover every screen.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
@@ -94,6 +95,7 @@ struct WxPageIn {
   bool fresh{false};      // a forecast read within kWxFreshMs
   bool failing{false};    // the last read or lookup failed
   bool fahrenheit{true};
+  WxHold hold{WxHold::TURNS};  // the bottom line's setting
   int16_t w{128}, h{64};  // the screen
   int32_t now_min{0};     // the panel's local time, minutes since 1970-01-01
   int64_t epoch{0};       // for the turns
@@ -310,8 +312,25 @@ inline WxTurn wx_line_turn(const WxLine &l, uint8_t n_live, int64_t epoch) {
   return t;
 }
 
+// The fact a held line stays on. Not for TURNS.
+inline WxFact wx_held_fact(WxHold hold) {
+  switch (hold) {
+    case WxHold::RAIN_WIND:
+      return WxFact::RAIN_WIND;
+    case WxHold::HOURS:
+      return WxFact::HOURS;
+    case WxHold::HUMIDITY:
+      return WxFact::HUMIDITY;
+    case WxHold::SUN:
+      return WxFact::SUN;
+    default:
+      return WxFact::HILO;
+  }
+}
+
 // The words for a fact (not LIVE: the page has the game), in rgb. "" when
-// the read hasn't it.
+// the read hasn't it. RAIN is rain on the way while there is some; RAIN_WIND
+// is always the chance and the wind.
 inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const WxPageIn &in, const WxForecast &f) {
   out[0] = '\0';
   rgb = kWxsLight;
@@ -322,15 +341,24 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
   switch (fact) {
     case WxFact::RAIN_WIND:
     case WxFact::RAIN: {
-      if (wx_rain_text(out, n, rgb, f, now_hour, wide))
+      if (fact == WxFact::RAIN && wx_rain_text(out, n, rgb, f, now_hour, wide))
         return;
-      rgb = kWxsLight;
       const int pop = wx_pop_ahead(f, now_hour);
       if (pop >= 0)
         snprintf(a, sizeof(a), "Rain %d%%", pop);
       if (fact == WxFact::RAIN_WIND && f.wind10 != kWxNoFact)
         wx_wind_text(b, sizeof(b), f.wind10, fahr, max);
-      snprintf(out, n, "%s%s%s", a, a[0] != '\0' && b[0] != '\0' ? "  " : "", b);
+      const bool both = a[0] != '\0' && b[0] != '\0';
+      snprintf(out, n, "%s%s%s", a, both ? "  " : "", b);
+      // Held on a 64 wide screen, both in its 12 letters: "20% 12 mph",
+      // "100% 161km/h"
+      if (both && wx_letters(out) > max) {
+        const int wind = wx_wind(f.wind10, fahr);
+        const char *unit = fahr ? "mph" : "km/h";
+        snprintf(out, n, "%d%% %d %s", pop, wind, unit);
+        if (wx_letters(out) > max)
+          snprintf(out, n, "%d%% %d%s", pop, wind, unit);
+      }
       return;
     }
     case WxFact::WIND:
@@ -389,7 +417,8 @@ inline void wx_page_message(WxPageView &v, const char *sub) {
 inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView &v) {
   v = WxPageView{};
   const bool wide = in.w >= 128;
-  // A message: under it, a live game of the owner's, two in turns.
+  // A message: under it, a live game of the owner's, two in turns, unless
+  // the line is held.
   auto live_line = [&](uint8_t i) {
     if (i < in.n_live && in.live[i] != nullptr) {
       wx_live_text(v.line, sizeof(v.line), *in.live[i], wide);
@@ -402,7 +431,7 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
                                                : nullptr;
   if (msg != nullptr) {
     wx_page_message(v, msg);
-    if (in.n_live > 0) {
+    if (in.n_live > 0 && in.hold == WxHold::TURNS) {
       v.fact = WxFact::LIVE;
       live_line((uint8_t) ((in.epoch > 0 ? in.epoch / kWxFactTurnS : 0) % in.n_live));
     }
@@ -437,6 +466,17 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
     }
   }
 
+  if (in.hold != WxHold::TURNS) {
+    v.fact = wx_held_fact(in.hold);
+    wx_fact_text(v.line, sizeof(v.line), v.line_rgb, v.fact, in, f);
+    if (v.line[0] == '\0') {
+      // The forecast hasn't it (no sunset in a polar winter): the high and
+      // low, which every forecast has, rather than bare ground
+      v.fact = WxFact::HILO;
+      wx_fact_text(v.line, sizeof(v.line), v.line_rgb, v.fact, in, f);
+    }
+    return;
+  }
   const WxTurn t = wx_line_turn(wx_line_facts(in, f), in.n_live, in.epoch);
   v.fact = t.fact;
   if (t.fact == WxFact::LIVE)
