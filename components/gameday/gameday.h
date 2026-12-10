@@ -1656,9 +1656,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Each playlist's options (playlists.h ListOpt) and the schedule's state,
   // in their own fixed-size blob: opt[n] belongs to playlist n + 1 and is
   // rewritten with the playlists. sched_applied is the playlist a schedule
-  // put on (0 none), sched_before and sched_sport what played before it
-  // (a playlist, a sport row or neither) and sched_mode the mode then, kept
-  // in flash so a restart inside the hours knows to put them back.
+  // put on (0 none), sched_before, sched_sport and sched_tourney what played
+  // before it (a playlist, a sport row, a tournament row or none of them) and
+  // sched_mode the mode then, kept in flash so a restart inside the hours
+  // knows to put them back.
   struct Prefs10 {
     ::espn::ListOpt opt[::espn::kListMax];
     int8_t sched_applied;
@@ -1669,7 +1670,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // LPGA, DP World Tour). The first boot with the leaderboards blob moves
     // them there and zeroes this byte, so it is spare again.
     uint8_t old_golf_tours;
-    uint8_t spare[3];
+    uint8_t sched_tourney;  // the tournament row playing before (tourney.h), 1 up; 0 = none, as older firmware saved
+    uint8_t spare[2];
   } __attribute__((packed));
   static_assert(sizeof(Prefs10) == 104,
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");

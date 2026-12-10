@@ -684,8 +684,10 @@ void GamedayComponent::setup() {
     // A schedule state that doesn't fit the playlists: drop only that, so
     // every playlist keeps its days, hours and options.
     this->prefs10_.sched_applied = this->prefs10_.sched_before = 0;
-    this->prefs10_.sched_sport = this->prefs10_.sched_mode = 0;
+    this->prefs10_.sched_sport = this->prefs10_.sched_mode = this->prefs10_.sched_tourney = 0;
   }
+  if (::espn::tourney_info(this->prefs10_.sched_tourney) == nullptr)
+    this->prefs10_.sched_tourney = 0;  // none, or a row this firmware doesn't have
   this->load_leaderboards_();
   this->load_fav_names_();
   this->pref11_ = global_preferences->make_preference<Prefs11>(fnv1_hash("gameday_prefs11_v1"));
@@ -987,6 +989,7 @@ void GamedayComponent::schedule_tick_() {
     if (p.sched_applied == 0) {
       p.sched_before = this->prefs9_.active;
       p.sched_sport = this->sport_playing_();
+      p.sched_tourney = this->prefs_tourney_.tourney;
       p.sched_mode = this->prefs2_.mode;
     }
     p.sched_applied = (int8_t) want;
@@ -997,10 +1000,12 @@ void GamedayComponent::schedule_tick_() {
     return;
   }
   if (want == 0 && p.sched_applied != 0 && !locked) {
-    uint8_t before = (uint8_t) p.sched_before, sport = p.sched_sport, mode = p.sched_mode;
+    const ::espn::SchedBack back = ::espn::schedule_back(
+        {(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(), this->tourney_rows_());
+    const uint8_t mode = p.sched_mode;
     p.sched_applied = 0;
     p.sched_before = 0;
-    p.sched_sport = 0;
+    p.sched_sport = p.sched_tourney = 0;
     this->pref10_.save(&p);
     this->sync_prefs_();
     if (!st.restore) {
@@ -1008,10 +1013,11 @@ void GamedayComponent::schedule_tick_() {
       return;
     }
     ESP_LOGI(TAG, "Schedule: over, back to %s",
-             sport != 0 ? ::espn::kSportRowNames[sport - 1] : before == 0 ? "every favorite" : this->list_name_(before).c_str());
-    // play_list_ drops a sport row the favorites no longer make.
-    this->play_list_(sport != 0 ? 0 : before, sport != 0 && ::espn::sport_row_has(this->sport_rows_(), sport) ? sport : 0,
-                     false, 0, false);
+             back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
+             : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
+             : back.list == 0  ? "every favorite"
+                               : this->list_name_(back.list).c_str());
+    this->play_list_(back.list, back.sport, false, back.tourney, false);
     if (mode != (uint8_t) Mode::FAVORITES && this->prefs2_.mode == (uint8_t) Mode::FAVORITES &&
         ::espn::read_mode(mode) >= 0)
       this->set_mode_(mode, false);
@@ -1085,7 +1091,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   p10.sched_applied = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_applied);
   p10.sched_before = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_before);
   if (p10.sched_applied == 0)
-    p10.sched_before = p10.sched_sport = 0;
+    p10.sched_before = p10.sched_sport = p10.sched_tourney = 0;
   this->prefs10_ = p10;
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
