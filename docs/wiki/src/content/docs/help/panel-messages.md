@@ -30,7 +30,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | **Scan to set up or open the Game Day app**, with a QR code | The panel has no Wi-Fi network yet. | Set it up in the Game Day app, or scan the QR code. See [Set up your panel](/get-started/setup/). |
 | **Join Wi-Fi / Game Day / 2f6a70 / to set up** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
-| **Joining** and a network name | The app sent the panel a network, and it's joining it. | Wait. If the name is wrong, pick again in the app. |
+| **Joining** and a network name | The panel was given a network, in the app, on its hotspot page or over USB, and it's joining it. | Wait. If the name is wrong, pick again where you picked it. |
 | **Connected** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
 | **Next: Pick a team in the Game Day app** | You set the panel up from the app, and it has no team yet. It asks this once. | Pick a team in the app, or skip it: the panel shows live games without a team. |
 | **Scan to pick a team**, with a QR code | The panel is on Wi-Fi after setup on the hotspot page, or has no team yet. | Scan the QR code with your phone's camera to open the panel's device page and pick a team, or skip it: the panel shows live games without a team. |
@@ -43,7 +43,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Can't join**, a network name, **Check the name and password in the app** (**Check name / and password** on a 64x64 panel) | The network the app just sent didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
+| **Can't join**, a network name, **Check the name and password in the app** (**Check the name and password** for a network typed on the hotspot page or sent over USB, **Check name / and password** on a 64x64 panel) | The network the panel was just given didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again, or type them again on the hotspot page. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
 
 After **Can't join**, a new panel goes back to **Scan to set up**. Before, it went on to **Waiting for** and later **Lost Wi-Fi**.
 
