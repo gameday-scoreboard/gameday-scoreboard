@@ -114,6 +114,29 @@ struct WakeState {
   bool held{false};
 };
 
+// What the panel knows about the owner's games being on.
+struct OwnerGames {
+  bool away{false};        // a page other than the Scoreboard or Weather is picked
+  bool others{false};      // Live games on a live game, which can be anyone's
+  bool followed{false};    // a game the panel follows is on (never while away)
+  bool board{false};       // the owner's game on the board was on at its last read, once a minute while away
+  bool scan_board{false};  // the last Live games scan had that game on
+  bool scan_other{false};  // and another game of the owner's, which nothing reads while away
+};
+
+// For the night schedule. Away, a scan is too old to go by: no new one comes,
+// so a game it had on would keep the panel bright all night.
+inline bool owner_live_night(const OwnerGames &o) {
+  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed;
+}
+
+// For Wake and After the game. Picking a page isn't the game ending, so away
+// the game counts until its final is read. Another game of the owner's counts
+// until the Scoreboard is back, since nothing reads its final.
+inline bool owner_live_wake(const OwnerGames &o) {
+  return owner_live_night(o) || (o.away && (o.others ? o.scan_other : o.board));
+}
+
 struct WakeInputs {
   bool clock_valid{false};
   bool has_team{false};  // a team or favorite is picked

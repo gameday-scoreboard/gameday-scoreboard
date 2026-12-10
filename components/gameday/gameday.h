@@ -2511,7 +2511,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int64_t owner_next_kick_(int64_t now) const;
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  bool owner_game_live_() const;
+  ::espn::OwnerGames owner_games_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;

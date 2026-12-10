@@ -8272,6 +8272,57 @@ static void test_wake() {
     in.clock_valid = true;
   }
 
+  {
+    // Turn off, and the Clock picked an hour into a game of the owner's that
+    // ends at 2:30: the panel goes off 30 minutes after that final, not 30
+    // minutes after the pick. Minute by minute, as the panel asks.
+    auto off_at = [&](bool live_games) {
+      WakeState s;
+      in.kick = kick + 3 * 86400;
+      for (int m = 0; m < 6 * 60; m++) {
+        OwnerGames o;
+        o.away = m >= 60;
+        o.others = live_games;
+        o.board = m < 150;                // read once a minute, so current
+        o.followed = o.board && !o.away;  // a picked page follows nothing
+        o.scan_board = live_games;        // and scans nothing: the last one had the game on
+        at(kick + m * 60, owner_live_wake(o));
+        if (wake_step(p, s, in) == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(false), 180);
+    CHECK_EQ(off_at(true), 180);
+    in.kick = kick;
+  }
+  {
+    // Live games on somebody else's game with the owner's on too, then the
+    // Clock: nothing reads that game's final, so the pick never counts as it.
+    OwnerGames o;
+    o.others = true;
+    o.scan_other = true;
+    CHECK(owner_live_wake(o));
+    CHECK(owner_live_night(o));
+    o.away = true;
+    CHECK(owner_live_wake(o));
+    CHECK(!owner_live_night(o));  // the night setting comes back
+  }
+  {
+    // The night schedule with the Clock picked in Live games: bright while the
+    // game on the board is on, and back to the night setting at its final.
+    OwnerGames o;
+    o.others = true;
+    o.away = true;
+    o.scan_board = true;
+    o.board = true;
+    CHECK(owner_live_night(o));
+    o.board = false;
+    CHECK(!owner_live_night(o));
+    o.away = false;  // on the Scoreboard the next scan is seconds away
+    CHECK(owner_live_night(o));
+  }
+
   // Clock: between games only, never over a live game, a final still up or
   // a game about to start.
   p.after = (uint8_t) After::CLOCK;
