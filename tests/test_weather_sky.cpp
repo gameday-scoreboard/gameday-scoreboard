@@ -323,7 +323,7 @@ static void test_weather_in_the_sky() {
       CHECK(count(f, is_bolt) == 0);
     }
     // The bolt is clear of the text where the design mockup puts it
-    // (feels like, 6x12, at x 2 row 25 on a 64x64 panel ("Feels 74°",
+    // (feels like, 6x12): at x 2 row 25 on a 64x64 panel ("Feels 74°",
     // 9 letters), x 3 row 28 on 64 tall ("Feels like 74°", 14), x 4 row 54 on
     // the square.
     {

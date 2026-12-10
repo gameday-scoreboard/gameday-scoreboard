@@ -119,7 +119,7 @@ These show in place of the page, under its name, like **GOLF**, **Weather** or *
 | **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
-| **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [The Weather page](/using/weather/#what-the-page-shows). |
+| **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
 | **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. |
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
