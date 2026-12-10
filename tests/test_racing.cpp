@@ -678,11 +678,39 @@ static void test_reads() {
   }
   CHECK(has_follow);
   CHECK(!has_fresh);
-  // Out cars aren't read
+  // An out car isn't read again within kF1OutReadMs of its last read (10 s
+  // in), and is from then on
   r.car[19].out = true;
-  n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
+  n = f1_pick_reads(r, kF1AllScenes, -1, 10000 + kF1OutReadMs - 1, ids, 20);
   for (uint8_t i = 0; i < n; i++)
     CHECK(ids[i] != 119);
+
+  // A car that stood in the garage three laps and goes back out: marked out
+  // on lap 12, still read now and then, and racing again once its laps move
+  {
+    F1Race g = field(20);
+    g.state = F1State::IN;
+    g.lap = 9;
+    F1Stat st;
+    st.place = 20;
+    st.laps = 8;
+    f1_apply_stat(g, 119, st, 1000);
+    CHECK(!g.car[19].out);
+    g.lap = 12;
+    f1_apply_stat(g, 119, st, 30000);
+    CHECK(g.car[19].out);
+    bool again = false;
+    for (uint32_t t = 30000; t <= 30000 + 60000 && !again; t += kF1RoundMs) {
+      const uint8_t k = f1_pick_reads(g, kF1AllScenes, -1, t, ids, kF1StatReads);
+      for (uint8_t i = 0; i < k; i++)
+        again = again || ids[i] == 119;
+    }
+    CHECK(again);
+    g.lap = 13;
+    st.laps = 9;
+    f1_apply_stat(g, 119, st, 95000);
+    CHECK(!g.car[19].out);
+  }
 }
 
 // Every F1 read is under the site or core root, so a bench build that moves

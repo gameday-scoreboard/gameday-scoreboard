@@ -87,6 +87,9 @@ constexpr uint32_t kF1BattleHoldMs = 20 * 1000;
 constexpr uint32_t kF1LapDefaultMs = 90 * 1000;
 // A car whose laps stood still while the leader did this many is out.
 constexpr uint8_t kF1OutLaps = 3;
+// An out car is still read this often, so one that goes back out after its
+// stop is seen racing again.
+constexpr uint32_t kF1OutReadMs = 60 * 1000;
 
 // ---- Where the reads go ----------------------------------------------------
 
@@ -825,11 +828,14 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
 
 // One driver's statistics. A car whose laps stood still while the leader
 // did kF1OutLaps more is out (ESPN's retirements are in a document per
-// driver, too many reads to make).
+// driver, too many reads to make), and stays out until it does another lap.
+// ESPN takes laps off a retired car after the flag (Qatar 2026: Stroll 26 to
+// 25, Alonso 36 to 34), which isn't one.
 inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_ms) {
   F1Car *c = f1_find(r, id);
   if (c == nullptr)
     return;
+  const bool lapped_on = c->stat_ms != 0 && s.laps > c->laps;
   if (c->stat_ms == 0 || s.laps != c->laps)
     c->laps_lap = r.lap;
   c->stat_ms = now_ms == 0 ? 1 : now_ms;
@@ -837,8 +843,9 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
   c->place = s.place;
   c->laps = s.laps;
   c->pits = s.pits;
-  c->out = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
-           c->laps + kF1OutLaps <= r.lap;
+  const bool stood = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
+                     c->laps + kF1OutLaps <= r.lap;
+  c->out = stood || (c->out && !lapped_on);
 }
 
 // ---- Scenes ----------------------------------------------------------------
@@ -864,7 +871,7 @@ inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32
       w = 8;
     if (i == 0 && w != 0)
       w = 1;
-    if (w == 0 || r.car[i].out)
+    if (w == 0 || (r.car[i].out && now_ms - r.car[i].stat_ms < kF1OutReadMs))
       continue;
     // Never read: first, in running order.
     const uint32_t age = r.car[i].stat_ms == 0 ? 0x00FFFFFFu - i : std::min<uint32_t>(now_ms - r.car[i].stat_ms, 0x00FFFFFFu) / 64;
