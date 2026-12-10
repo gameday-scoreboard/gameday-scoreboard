@@ -51,7 +51,7 @@ struct F1Text {
 struct F1Frame {
   int w{128}, h{64};
   uint16_t *px{nullptr};  // RGB565, row by row, `stride` pixels a row
-  int stride{0};          // 0: w; a single panel draws the left of a two-panel canvas
+  int stride{0};          // 0: w; more when the canvas pads its rows or is wider than the picture
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
 };
@@ -443,6 +443,10 @@ struct F1PageState {
   // Its map: the corner of the dot each code is at, the followed driver's and
   // the leader's
   uint8_t tag[2]{};
+  // The look up on a bigger screen (racing_big.h), and since when; 0 before
+  // the first
+  uint8_t look{0};
+  uint32_t look_ms{0};
 };
 
 // The page select moved to or from F1 because the panel did it (the boot's
@@ -852,10 +856,37 @@ inline uint32_t f1_gap_rgb(int32_t ms) {
   return ms >= 2000 ? kF1White : ms >= 1000 ? kF1Yellow : ms >= 500 ? kF1Orange : kF1Red;
 }
 
+// The closest pair: the index of the car ahead (-1 for none), their gap, and
+// how much it has changed a lap since the two were picked, 0 on that lap.
+struct F1Battle {
+  int a{-1};
+  int32_t gap{0}, per_lap{0};
+};
+
+inline F1Battle f1_battle(const F1PageIn &in, F1PageState &ps, F1Race &r) {
+  F1Battle b;
+  if (f1_racing(r.kind) && r.state == F1State::IN && r.flag != F1Flag::CHECKER)
+    b.a = f1_pick_battle(r, in.now_ms);
+  if (b.a < 0)
+    return b;
+  const uint32_t ahead = r.car[b.a].id, chaser = r.car[b.a + 1].id;
+  b.gap = f1_gap(r, (uint8_t) (b.a + 1)) - f1_gap(r, (uint8_t) b.a);
+  if (ps.bat_a != ahead || ps.bat_b != chaser) {
+    ps.bat_a = ahead;
+    ps.bat_b = chaser;
+    ps.bat_gap0 = b.gap;
+    ps.bat_lap0 = r.lap;
+  }
+  if (r.lap > ps.bat_lap0 && ps.bat_gap0 >= 0)
+    b.per_lap = (b.gap - ps.bat_gap0) / (int32_t) (r.lap - ps.bat_lap0);
+  return b;
+}
+
 inline void f1_battle_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps, F1Race &r) {
   const bool wide = f.w >= 128;
   char t[24];
-  const int a = f1_racing(r.kind) && r.state == F1State::IN && r.flag != F1Flag::CHECKER ? f1_pick_battle(r, in.now_ms) : -1;
+  const F1Battle b = f1_battle(in, ps, r);
+  const int a = b.a;
   if (a < 0) {
     f1_lap_text(t, sizeof(t), r, in.session);
     f1_text(f, 0, 0, t, kF1White);
@@ -863,13 +894,7 @@ inline void f1_battle_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps, F1R
     return;
   }
   const F1Car &ahead = r.car[a], &chaser = r.car[a + 1];
-  const int32_t gap = f1_gap(r, (uint8_t) (a + 1)) - f1_gap(r, (uint8_t) a);
-  if (ps.bat_a != ahead.id || ps.bat_b != chaser.id) {
-    ps.bat_a = ahead.id;
-    ps.bat_b = chaser.id;
-    ps.bat_gap0 = gap;
-    ps.bat_lap0 = r.lap;
-  }
+  const int32_t gap = b.gap;
   snprintf(t, sizeof(t), "FOR P%u", (unsigned) (a + 1));
   f1_text(f, 0, 0, t, kF1White);
   f1_flag_box(f, f1_text_w(t, F1Font::F8) + 3, 0, r.flag);
@@ -891,14 +916,12 @@ inline void f1_battle_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps, F1R
       f1_rect(f, 42, 43, 85, 51, kF1Green);
       f1_text(f, 64, 43, "OVERTAKE", 0x000000, F1Font::F8, F1Align::CENTER);
     }
-    if (r.lap > ps.bat_lap0 && ps.bat_gap0 >= 0) {
-      const int32_t per = (gap - ps.bat_gap0) / (int32_t) (r.lap - ps.bat_lap0);
-      if (per <= -50 || per >= 50) {
-        char p[12];
-        f1_gap_text(p, sizeof(p), per < 0 ? -per : per, 3);
-        snprintf(line, sizeof(line), "%s %ss/LAP", per < 0 ? "CLOSING" : "LOSING", p);
-        f1_text(f, 0, 56, line, per < 0 ? kF1Red : kF1Grey);
-      }
+    const int32_t per = b.per_lap;
+    if (per <= -50 || per >= 50) {
+      char p[12];
+      f1_gap_text(p, sizeof(p), per < 0 ? -per : per, 3);
+      snprintf(line, sizeof(line), "%s %ss/LAP", per < 0 ? "CLOSING" : "LOSING", p);
+      f1_text(f, 0, 56, line, per < 0 ? kF1Red : kF1Grey);
     }
     f1_lap_text(t, sizeof(t), r, in.session);
     f1_text(f, f.w, 56, t, kF1Grey, F1Font::F8, F1Align::RIGHT);
