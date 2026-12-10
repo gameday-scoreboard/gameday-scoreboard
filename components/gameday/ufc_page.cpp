@@ -186,6 +186,14 @@ void GamedayComponent::apply_ufc_job_() {
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
   const bool new_card = j.ufc_card.event != d.card.event || !d.card.valid;
+  // A knockdown or a submission attempt in the bout on, against the card before
+  const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
+  if (::espn::ufc_moment_read(d.moment, j.ufc_card, fresh ? &d.card : nullptr, now)) {
+    const ::espn::UfcBout &b = j.ufc_card.bout[::espn::ufc_find(j.ufc_card, d.moment.bout)];
+    ESP_LOGI(TAG, "UFC: %s, %s vs %s, R%u %u:%02u, play %u", d.moment.knockdown ? "knockdown" : "submission attempt",
+             b.red.name, b.blue.name, (unsigned) b.round, (unsigned) (b.clock_s / 60), (unsigned) (b.clock_s % 60),
+             (unsigned) d.moment.play);
+  }
   d.card = j.ufc_card;
   d.ok_ms = now;
   const int at = ::espn::ufc_find(d.card, d.shown);
@@ -234,6 +242,48 @@ void GamedayComponent::ufc_frame_() {
   c.h = 64;
   this->ufc_draw(c);
   lv_obj_invalidate(cv);
+}
+
+// The bout's pictures from the logo cache, asked for the first time it is
+// drawn. Faces unless ESPN has no picture of one of them, then both flags.
+// The cache asks again for a failed one, so a face missed over a bad
+// connection comes up later.
+void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in) {
+  const ::espn::UfcFighter *corner[2] = {&b.red, &b.blue};
+  char url[2][128];
+  int none = -1;  // a corner with no face
+  for (int i = 0; i < 2; i++) {
+    ::espn::ufc_face_url(url[i], sizeof(url[i]), corner[i]->id, wide);
+    this->ufc_picture_(url[i], in.pic[i]);
+    if (url[i][0] == '\0' || this->logos_.missing(url[i]))
+      none = i;
+  }
+  in.faces = none < 0;
+  if (!in.faces)
+    for (int i = 0; i < 2; i++) {
+      ::espn::ufc_flag_url(url[i], sizeof(url[i]), corner[i]->country);
+      this->ufc_picture_(url[i], in.pic[i]);
+    }
+  UfcData &d = this->ufc_;
+  const uint8_t look = !in.faces ? 2 : in.pic[0].px != nullptr && in.pic[1].px != nullptr ? 1 : 0;
+  if (look == d.look && b.id == d.look_bout)
+    return;
+  d.look = look;
+  d.look_bout = b.id;
+  if (look == 1)
+    ESP_LOGI(TAG, "UFC: faces for %s vs %s", b.red.name, b.blue.name);
+  else if (look == 2)
+    ESP_LOGI(TAG, "UFC: flags for %s vs %s, no picture of %s", b.red.name, b.blue.name,
+             corner[none]->name[0] != '\0' ? corner[none]->name : "a fighter not named yet");
+}
+
+// One picture at the size ESPN sent it, left empty until it is decoded. The
+// pixels are read before ufc_draw returns, so the cache may drop it after.
+void GamedayComponent::ufc_picture_(const char *url, ::espn::UfcPic &out) {
+  out = ::espn::UfcPic{};
+  const image::Image *im = this->logos_.get(url, true);
+  if (im != nullptr)
+    out = ::espn::UfcPic{im->get_data_start(), im->get_width(), im->get_height()};
 }
 
 void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
@@ -285,6 +335,10 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     when[o] = '\0';
     in.when = when;
   }
+  this->ufc_pictures_(b, c.w >= 128, in);
+  if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))
+    return;
+  in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());
   ::espn::ufc_draw(c, in);
 }
 

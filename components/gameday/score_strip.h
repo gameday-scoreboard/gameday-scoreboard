@@ -9,6 +9,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -283,6 +284,64 @@ inline bool strip_busy_day(const StripList &v, uint8_t league, int64_t now_epoch
       return true;
   }
   return false;
+}
+
+// One followed league's day read: when it last came in, and when it last
+// failed. Found by its league, never by its place: the board's league leads
+// the list, so the order changes with every card.
+struct StripRead {
+  uint8_t league{0xFF};
+  uint32_t read_ms{0};
+  uint32_t fail_ms{0};
+};
+using StripReads = std::array<StripRead, kStripLeagues>;
+
+inline bool strip_listed(const uint8_t *lg, size_t n, uint8_t league) {
+  return std::find(lg, lg + n, league) != lg + n;
+}
+
+// The first of the `n` leagues in `lg` whose day is due a read, -1 for none.
+inline int strip_due(const StripReads &reads, const uint8_t *lg, size_t n, const StripList &games, uint32_t now,
+                     int64_t now_epoch) {
+  for (size_t i = 0; i < n; i++) {
+    const auto r = std::find_if(reads.begin(), reads.end(), [&](const StripRead &e) { return e.league == lg[i]; });
+    if (r == reads.end())
+      return lg[i];  // a league new to the list
+    if (strip_read_due(now, r->read_ms, r->fail_ms, strip_busy_day(games, lg[i], now_epoch)))
+      return lg[i];
+  }
+  return -1;
+}
+
+// Where `league`'s read is noted: its own entry, else one whose league isn't
+// on the list. nullptr when `league` itself is no longer on it.
+inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t n, uint8_t league) {
+  if (!strip_listed(lg, n, league))
+    return nullptr;
+  StripRead *spare = nullptr;
+  for (auto &r : reads) {
+    if (r.league == league)
+      return &r;
+    if (spare == nullptr && !strip_listed(lg, n, r.league))
+      spare = &r;
+  }
+  if (spare != nullptr) {
+    *spare = StripRead{};
+    spare->league = league;
+  }
+  return spare;
+}
+
+// A league's new day is in: its last games go, and those of a league no
+// longer on the list, with that league's read time, so it is read at once
+// when it comes back.
+inline void strip_drop_old(StripReads &reads, StripList &games, const uint8_t *lg, size_t n, uint8_t league) {
+  games.erase(std::remove_if(games.begin(), games.end(),
+                             [&](const StripGame &g) { return g.league == league || !strip_listed(lg, n, g.league); }),
+              games.end());
+  for (auto &r : reads)
+    if (!strip_listed(lg, n, r.league))
+      r = StripRead{};
 }
 
 }  // namespace espn
