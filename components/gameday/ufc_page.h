@@ -214,6 +214,7 @@ struct UfcPageIn {
   const UfcBoutInfo *info{nullptr};     // its document, when read
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
   const char *when{nullptr};            // before the card: "SAT 7:00 PM", when its part starts
+  const char *cue{nullptr};             // in place of the weight class for a moment: "SUB ATTEMPT"
   // The look: faces, or flags and rows. The red corner's picture then the
   // blue's, faces or flags; a spot stays dark until its picture is here.
   bool faces{true};
@@ -354,8 +355,12 @@ inline void ufc_state_c(UfcCanvas &c, int cx, int y, const char *s, int room) {
     ufc_text_c(c, cx, y + 2, s, kUfcWhite, UfcFont::F8);
 }
 
-// The weight class on the bottom line, gold for a title fight
+// The weight class on the bottom line, gold for a title fight, or the cue in white
 inline void ufc_weight_line(UfcCanvas &c, int cx, const UfcPageIn &in, const UfcBout &b, size_t max) {
+  if (in.cue != nullptr) {
+    ufc_text_c(c, cx, 56, in.cue, kUfcWhite, UfcFont::F8);
+    return;
+  }
   char text[48];
   const bool title = in.info != nullptr && in.info->title;
   ufc_weight_text(text, sizeof(text), b.weight, title, max);

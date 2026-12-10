@@ -1001,7 +1001,7 @@ void GamedayComponent::schedule_tick_() {
     this->pref10_.save(&p);
     this->sync_prefs_();
     ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) want).c_str());
-    this->set_active_list_((uint8_t) want, false);
+    this->set_active_list_((uint8_t) want, false, false);  // not the owner's pick: a panel that is off stays off
     return;
   }
   if (want == 0 && p.sched_applied != 0 && !locked) {
@@ -1019,10 +1019,10 @@ void GamedayComponent::schedule_tick_() {
              sport != 0 ? ::espn::kSportRowNames[sport - 1] : before == 0 ? "every favorite" : this->list_name_(before).c_str());
     // play_list_ drops a sport row the favorites no longer make.
     this->play_list_(sport != 0 ? 0 : before, sport != 0 && ::espn::sport_row_has(this->sport_rows_(), sport) ? sport : 0,
-                     false);
+                     false, 0, false);
     if (mode != (uint8_t) Mode::FAVORITES && this->prefs2_.mode == (uint8_t) Mode::FAVORITES &&
         ::espn::read_mode(mode) >= 0)
-      this->set_mode_(mode);
+      this->set_mode_(mode, false);
   }
 }
 
@@ -1138,7 +1138,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
 // From the page, Home Assistant or the remote (announce: the name goes up on
 // the board, so a press in the dark says what it picked). Favorite teams
 // starts playing it, from its first card.
-void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney) {
+void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney, bool owner_pick) {
   this->clear_held_(false);  // the pick below plays the list from its first card
   const uint16_t sport_was = this->sport_list_();
   const uint8_t tourney_was = this->prefs_tourney_.tourney;
@@ -1179,7 +1179,7 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
     this->recap_fwd_round_[0] = '\0';
   }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
-    this->set_mode_((uint8_t) Mode::FAVORITES);
+    this->set_mode_((uint8_t) Mode::FAVORITES, owner_pick);
     return;
   }
   if (sport_was != 0 || this->sport_list_() != 0) {
@@ -1192,7 +1192,7 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
                this->list_name_(n).c_str(), ::espn::list_leagues_text(this->sport_list_()).c_str());
     this->board_ready_ = false;
     this->board_pending_ms_ = millis() == 0 ? 1 : millis();
-    this->restart_board_();
+    this->restart_board_(true, owner_pick);
     return;
   }
   // As a change to the favorites list: drop the board and pick again from
@@ -1268,7 +1268,7 @@ void GamedayComponent::tourney_tick_() {
     // (play_list_ would switch to Favorite teams and drop the hold).
     ESP_LOGI(TAG, "%s is over: back to every favorite", ::espn::kTourneys[t - 1].name);
     if (this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->prefs11_.held == 0) {
-      this->play_list_(0, 0, false);
+      this->play_list_(0, 0, false, 0, false);
       this->say(std::string(::espn::kTourneys[t - 1].name) + " is over", 3);
     } else {
       this->stop_sport_row_();
@@ -2130,7 +2130,7 @@ void GamedayComponent::select_mode(const std::string &option) {
     ESP_LOGW(TAG, "Unknown mode '%s'", option.c_str());
 }
 
-void GamedayComponent::set_mode_(uint8_t m) {
+void GamedayComponent::set_mode_(uint8_t m, bool owner_pick) {
   if (m == this->prefs2_.mode) {
     if (this->mark_setup_done_())
       this->emit_({});  // redraw the ticker without the setup prompt
@@ -2148,7 +2148,7 @@ void GamedayComponent::set_mode_(uint8_t m) {
   this->sync_prefs_();
   if (this->mode_select_ != nullptr)
     this->mode_select_->publish_state(mode_option(m));
-  this->restart_board_();
+  this->restart_board_(true, owner_pick);
 }
 
 void GamedayComponent::set_rotate_minutes(int minutes) {
@@ -9971,16 +9971,8 @@ int GamedayComponent::strip_due_() const {
     return -1;
   uint8_t lg[::espn::kStripLeagues];
   const size_t n = this->strip_leagues_(lg);
-  const uint32_t now = millis();
-  const int64_t epoch = (int64_t) this->time_->timestamp_now();
-  for (size_t i = 0; i < n; i++) {
-    const Strip::Read &r = this->strip_.reads[i];
-    if (r.league != lg[i])
-      return lg[i];  // a league new to the list
-    if (::espn::strip_read_due(now, r.read_ms, r.fail_ms, ::espn::strip_busy_day(this->strip_.games, lg[i], epoch)))
-      return lg[i];
-  }
-  return -1;
+  return ::espn::strip_due(this->strip_.reads, lg, n, this->strip_.games, millis(),
+                           (int64_t) this->time_->timestamp_now());
 }
 
 void GamedayComponent::start_strip_job_(uint8_t league) {
@@ -10013,10 +10005,6 @@ void GamedayComponent::apply_strip_job_() {
   Job &j = this->job_;
   uint8_t lg[::espn::kStripLeagues];
   const size_t n = this->strip_leagues_(lg);
-  size_t slot = n;
-  for (size_t i = 0; i < n; i++)
-    if (lg[i] == j.strip_league)
-      slot = i;
   const char *name = ::espn::league_key((League) j.strip_league);
   if (this->job_moot_) {
     // Stopped for the board's read: due again at the next gap.
@@ -10025,32 +10013,19 @@ void GamedayComponent::apply_strip_job_() {
              (unsigned) j.strip_ms, (unsigned) this->strip_.cuts);
     return;
   }
-  if (slot == n)
+  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league);
+  if (r == nullptr)
     return;  // no longer followed
-  Strip::Read &r = this->strip_.reads[slot];
   const uint32_t now = millis() == 0 ? 1 : millis();
-  if (r.league != j.strip_league)
-    r = Strip::Read{};
-  r.league = j.strip_league;
   if (!j.strip_ok) {
-    r.fail_ms = now;
+    r->fail_ms = now;
     ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
     return;
   }
-  r.fail_ms = 0;
-  r.read_ms = now;
-  // This league's games replace its last read; a league no longer followed goes.
+  r->fail_ms = 0;
+  r->read_ms = now;
   ::espn::StripList &v = this->strip_.games;
-  v.erase(std::remove_if(v.begin(), v.end(),
-                         [&](const ::espn::StripGame &g) {
-                           if (g.league == j.strip_league)
-                             return true;
-                           for (size_t i = 0; i < n; i++)
-                             if (lg[i] == g.league)
-                               return false;
-                           return true;
-                         }),
-          v.end());
+  ::espn::strip_drop_old(this->strip_.reads, v, lg, n, j.strip_league);
   size_t live = 0;
   for (auto &g : j.strip_games) {
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)

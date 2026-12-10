@@ -557,10 +557,59 @@ void test_setters_rebuild_state() {
   SCHECK(found >= 3, "the source scan found no setters; update test_api.cpp");
 }
 
+// The arguments of each call to this->name( in a function's text, as written.
+std::vector<std::vector<std::string>> calls_to(const std::string &body, const std::string &name) {
+  std::vector<std::vector<std::string>> out;
+  const std::string open = "this->" + name + "(";
+  for (size_t at = body.find(open); at != std::string::npos; at = body.find(open, at + 1)) {
+    std::vector<std::string> args(1);
+    int depth = 1;
+    for (size_t i = at + open.size(); i < body.size(); i++) {
+      const char c = body[i];
+      depth += c == '(' ? 1 : c == ')' ? -1 : 0;
+      if (depth == 0)
+        break;
+      if (c == ',' && depth == 1)
+        args.emplace_back();
+      else if (!std::isspace((unsigned char) c))
+        args.back() += c;
+    }
+    out.push_back(args);
+  }
+  return out;
+}
+
+// A playlist's schedule and a tournament row that ends change what the panel
+// follows with nobody at it, so they leave a panel that is off dark. Each call
+// on the way to restart_board_ has to carry owner_pick, or its default (true)
+// fires user_pick, which turns the panel on (gameday-common.yaml).
+void test_timed_changes_leave_the_panel_off() {
+  const std::string src = strip_comments(slurp(kSource));
+  // The call, and how many arguments it has with owner_pick, the last one.
+  const std::vector<std::pair<std::string, size_t>> steps = {
+      {"set_active_list_", 3}, {"play_list_", 5}, {"set_mode_", 2}, {"restart_board_", 2}};
+  auto check = [&](const std::string &fn, const std::string &want, size_t least) {
+    const std::string body = function_body(src, "void GamedayComponent::" + fn + "(");
+    size_t found = 0;
+    for (const auto &[name, count] : steps)
+      for (const auto &args : calls_to(body, name)) {
+        found++;
+        SCHECK(args.size() == count && args.back() == want, "%s: %s's %s call doesn't pass owner_pick %s", kSource,
+               fn.c_str(), name.c_str(), want.c_str());
+      }
+    SCHECK(found >= least, "the source scan found %zu of %s's %zu calls; update test_api.cpp", found, fn.c_str(), least);
+  };
+  check("schedule_tick_", "false", 3);
+  check("tourney_tick_", "false", 1);
+  check("play_list_", "owner_pick", 2);
+  check("set_mode_", "owner_pick", 1);
+}
+
 int main() {
   fx_stub::install();
   test_state();
   test_setters_rebuild_state();
+  test_timed_changes_leave_the_panel_off();
   test_wifi_route();
   test_set_params();
   test_actions();

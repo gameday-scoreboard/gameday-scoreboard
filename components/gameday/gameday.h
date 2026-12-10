@@ -51,6 +51,7 @@
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
+#include "ufc_moment.h"
 #include "ufc_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
@@ -775,8 +776,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
  protected:
   bool mark_setup_done_();
   // Every mode change lands here: the page, the apps, Home Assistant, a
-  // playlist and the remote. m is a Mode.
-  void set_mode_(uint8_t m);
+  // playlist and the remote. m is a Mode. owner_pick as for restart_board_.
+  void set_mode_(uint8_t m, bool owner_pick = true);
   void fire_action_(const std::string &name);
   void set_favorite_(uint8_t slot, uint8_t league, uint32_t id);
   // The whole list at once, in priority order (the page's favs= key).
@@ -793,13 +794,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // -1 to keep the one playing by its name.
   void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
   // n: 1 to the playlist count, 0 = every favorite.
-  void set_active_list_(uint8_t n, bool announce) { this->play_list_(n, 0, announce); }
+  void set_active_list_(uint8_t n, bool announce, bool owner_pick = true) {
+    this->play_list_(n, 0, announce, 0, owner_pick);
+  }
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
   // Plays playlist n, sport row or tournament row tourney (one of them, or
-  // none for every favorite).
-  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0);
+  // none for every favorite). owner_pick as for restart_board_: false when a
+  // schedule or the end of a tournament row changes it.
+  void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0, bool owner_pick = true);
   // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
   void set_tourney_row_(uint8_t t, bool announce);
   // The tournament rows Playing offers now, a bit per row (tourney.h
@@ -1596,6 +1600,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
+    ::espn::UfcMoment moment;  // the last knockdown or submission attempt, and the plays seen
     // The look last logged and its bout: 0 pictures on their way, 1 faces, 2 flags
     uint8_t look{0};
     uint32_t look_bout{0};
@@ -2643,13 +2648,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // only: the worker parses a day into job_.strip_games, and apply_strip_job_
   // copies it in here.
   struct Strip {
-    // Each followed league's day read, by its place in strip_leagues_().
-    struct Read {
-      uint8_t league{0xFF};
-      uint32_t read_ms{0};
-      uint32_t fail_ms{0};
-    };
-    std::array<Read, ::espn::kStripLeagues> reads{};
+    ::espn::StripReads reads{};  // each followed league's day read
     ::espn::StripList games;
     uint32_t turn{0};       // the pass the ticker shows
     int32_t act{-1};        // the scroll's time into its lap at the last look; a drop is a lap's end

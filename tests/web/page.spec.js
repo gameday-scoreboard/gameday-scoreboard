@@ -62,6 +62,14 @@ const walks = async (request) =>
     .filter((p) => p.path === "/gameday/set" && isWalk(p.q))
     .map((p) => p.q.walk);
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
+// A choice made by hand leaves the focus in the dropdown; selectOption alone doesn't put it there.
+const choose = async (sel, option) => {
+  await sel.focus();
+  await sel.selectOption(option);
+};
+// The playlists as the last post left them.
+const expectLists = (request, lists) =>
+  expect.poll(async () => (await sets(request)).filter((q) => q.lists !== undefined).pop()).toMatchObject({ lists });
 const deviceState = async (request) => (await request.get("/gameday/state")).json();
 // The entity control posts (/select/Effect/set?option=..., /number/Effect%20Speed/set?value=...)
 const entityPosts = async (request) =>
@@ -824,6 +832,23 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect(card).toContainText("No effect playlists yet.");
 });
 
+test("effect playlists: an effect just changed stays through Move and Delete", async ({ page, request }) => {
+  const fx = (e, w = 15) => ({ e, p: "Default", s: 128, i: 128, w });
+  await reset(request, { fxlists: ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })) });
+  await page.goto("/#customize");
+  const card = page.locator("#fxCard");
+  const last = async () => ((await lastFx(request)) || []).map((l) => l.n + " " + l.fx.map((e) => e.e + " " + e.w).join());
+  await choose(card.getByRole("combobox", { name: "Effect 1 in A" }), "Drift");
+  await expect.poll(last).toEqual(["A Drift 15", "B Matrix 15", "C Matrix 15"]);
+  await card.getByRole("button", { name: "Move down A", exact: true }).click();
+  await expect.poll(last).toEqual(["B Matrix 15", "A Drift 15", "C Matrix 15"]);
+  await choose(card.getByRole("combobox", { name: "Time 1 in A" }), { label: "1 min" });
+  await expect.poll(last).toEqual(["B Matrix 15", "A Drift 60", "C Matrix 15"]);
+  page.once("dialog", (d) => d.accept());
+  await card.getByRole("button", { name: "Delete C", exact: true }).click();
+  await expect.poll(last).toEqual(["B Matrix 15", "A Drift 60"]);
+});
+
 test("effect playlists: four at most, eight effects each, and none on older firmware", async ({ page, request }) => {
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
   const eight = Array.from({ length: 8 }, () => fx("Matrix"));
@@ -968,14 +993,66 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await box.nth(0).locator(".pname").fill("Texans; and=more");
   await box.nth(0).locator(".pname").press("Enter");
   await expectSet(request, { lists: "Texans andmore=nfl:34" });
+  // The next tap on a team keeps the new name.
+  await box.nth(0).locator(".pteams .chip", { hasText: "MISS" }).click();
+  await expectLists(request, "Texans andmore=nfl:34,ncaa:145");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Texans andmore=nfl:34;Playlist 2=" });
+  await expectSet(request, { lists: "Texans andmore=nfl:34,ncaa:145;Playlist 2=" });
   await expect(box).toHaveCount(2);
   await box.nth(0).getByRole("button", { name: "Move down Texans andmore" }).click();
-  await expectSet(request, { lists: "Playlist 2=;Texans andmore=nfl:34" });
+  await expectSet(request, { lists: "Playlist 2=;Texans andmore=nfl:34,ncaa:145" });
   await box.nth(1).getByRole("button", { name: "Remove Texans andmore" }).click();
   await expectSet(request, { lists: "Playlist 2=" });
   await expect(box).toHaveCount(1);
+});
+
+// The card isn't redrawn while a box or dropdown in it has the focus, so each
+// of these taps lands on a card drawn before the last change.
+test("a playlist's hours and Only today's games stay through the next tap on a team, Move or Remove", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0], days: "0" }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  const box = page.locator("#listCtls .plist");
+  await box.nth(0).getByLabel("from Sundays").fill("11:00");
+  await expectLists(request, "Sundays=nfl:6,@d:0,@t:11:00-00:00;Hoops=nfl:34");
+  await box.nth(0).locator(".pteams .chip", { hasText: "HOU" }).click();
+  await expectLists(request, "Sundays=nfl:6,nfl:34,@d:0,@t:11:00-00:00;Hoops=nfl:34");
+  await box.nth(0).getByLabel("to Sundays").fill("18:00");
+  await expectLists(request, "Sundays=nfl:6,nfl:34,@d:0,@t:11:00-18:00;Hoops=nfl:34");
+  await box.nth(0).getByRole("button", { name: "Move down Sundays" }).click();
+  await expectLists(request, "Hoops=nfl:34;Sundays=nfl:6,nfl:34,@d:0,@t:11:00-18:00");
+  await choose(box.nth(1).getByLabel("Only today's games Sundays"), "1");
+  await expectLists(request, "Hoops=nfl:34;Sundays=nfl:6,nfl:34,@d:0,@t:11:00-18:00,@today:1");
+  await box.nth(0).getByRole("button", { name: "Remove Hoops" }).click();
+  await expectLists(request, "Sundays=nfl:6,nfl:34,@d:0,@t:11:00-18:00,@today:1");
+});
+
+test("a playlist renamed back to its first name is sent", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  const name = page.locator("#listCtls .pname");
+  await name.fill("Football");
+  await name.press("Enter");
+  await expectLists(request, "Football=nfl:6");
+  await name.fill("Sundays");
+  await name.press("Enter");
+  await expectLists(request, "Sundays=nfl:6");
+});
+
+// Safari leaves the focus in the box when a button is tapped. click() from
+// script does the same here.
+test("Remove taken twice while a time box keeps the focus removes the two playlists tapped", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0], days: "0" }, { n: "Hoops", f: [1] }, { n: "Rebels", f: [2] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  const tap = (label) => page.getByRole("button", { name: label }).evaluate((b) => b.click());
+  await page.getByLabel("from Sundays").fill("11:00");
+  await expectLists(request, "Sundays=nfl:6,@d:0,@t:11:00-00:00;Hoops=nfl:34;Rebels=ncaa:145");
+  await tap("Remove Sundays");
+  await expectLists(request, "Hoops=nfl:34;Rebels=ncaa:145");
+  await tap("Remove Hoops");
+  await expectLists(request, "Rebels=ncaa:145");
 });
 
 test("the playlists card has no One per sport button", async ({ page, request }) => {
