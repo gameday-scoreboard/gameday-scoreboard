@@ -123,7 +123,7 @@ void GamedayComponent::ufc_tick_() {
 }
 
 // Main loop: a scoreboard read is due, as often as the card needs
-// (ufc_every), and not while a failure's wait runs.
+// (ufc_read_every), and not while a failure's wait runs.
 bool GamedayComponent::ufc_due_() {
   if (this->busy_ || this->demo_playing_())
     return false;
@@ -132,10 +132,8 @@ bool GamedayComponent::ufc_due_() {
   if (d.fail.waiting(now))
     return false;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-  uint32_t every = ::espn::ufc_every(d.card, tnow);
-  // The main event just ended: its winner and how it ended are still coming in
-  if (every > ::espn::kUfcCardMs && this->ufc_held_() != 0)
-    every = ::espn::kUfcCardMs;
+  const uint32_t every =
+      ::espn::ufc_read_every(d.card, tnow, this->ufc_held_() != 0, d.info_missed, d.info_wait.waiting(now));
   return d.read_ms == 0 || now - d.read_ms >= every || ::espn::ufc_clock_came(d.no_clock, tnow);
 }
 
@@ -192,6 +190,12 @@ void GamedayComponent::apply_ufc_job_() {
     else if (waited && d.info_wait.ms == 0)
       ESP_LOGI(TAG, "UFC: ESPN sends the details again");
   }
+  // One of them missed or waited: the next read comes in minutes
+  // (ufc_read_every), not when the card next needs one
+  if (j.ufc_info_missed && !d.info_missed)
+    ESP_LOGI(TAG, "UFC: a bout's or fighter's details are missing, reading again in %us",
+             (unsigned) (::espn::kUfcMissMs / 1000));
+  d.info_missed = j.ufc_info_missed;
   // The bout on the board ended since the last read: it stays a while
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
@@ -264,6 +268,12 @@ void GamedayComponent::apply_ufc_job_() {
     if (pick >= 0)
       ESP_LOGI(TAG, "UFC: on the board, %s vs %s, %s", d.card.bout[pick].red.name, d.card.bout[pick].blue.name,
                ::espn::ufc_state_key(d.card.bout[pick].state));
+  }
+  // The followed fighters changed while this read ran, so it read the tape
+  // and details for a bout that may not be the board's: read again now
+  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0) {
+    d.read_ms = 0;
+    ESP_LOGI(TAG, "UFC: the follow changed during the read, reading again");
   }
   this->rebuild_state_(&this->last_fields_);
 }

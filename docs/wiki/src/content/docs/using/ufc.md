@@ -48,9 +48,9 @@ In the days before a card, the panel counts down to the main event, or to the fi
 
 The time is when that part of the card starts, not the bout itself. ESPN doesn't list a time for each bout, and a main event usually walks out a few hours after the main card begins.
 
-On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**. If the panel can't read the fighters' numbers at all, the countdown stays up by itself until it can.
+On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**. If the panel can't read the fighters' numbers, the countdown stays up by itself and the panel tries again every few minutes until it can.
 
-Both make way for the bout board when the first fighters of the night walk out.
+Both make way for the bout board when the first fighters of the night walk out, or when the listed start time for that part of the card passes, even if nobody has walked out yet.
 
 ## What's on the board
 
