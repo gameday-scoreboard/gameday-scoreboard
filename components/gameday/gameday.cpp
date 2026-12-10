@@ -7539,7 +7539,7 @@ void GamedayComponent::apply_fl_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
+bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const {
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
@@ -7550,7 +7550,7 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
   this->fl_radius_text_(radius, sizeof(radius));
   in.radius = radius;
   in.metric = this->fl_metric_();
-  in.wide = wide;
+  in.wide = f.w >= 128;
   in.list_turn = ((now - this->fl_on_ms_) / ::espn::kFlTurnMs) % 2 == 1;
   // The read's planes moved on to now (a copy: the read stays as it came),
   // nearest first, within the distance as it is set now.
@@ -7579,6 +7579,19 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
     }
   }
   ::espn::fl_compose(in, sky, card, route, v);
+  if (v.screen == ::espn::FlScreen::MESSAGE || card < 0)
+    return false;
+  ::espn::FlScene s;
+  s.sky = &sky;
+  s.card = (uint8_t) card;
+  s.route = route;
+  s.cpa = ::espn::plane_cpa(sky.p[card]);
+  s.radius_km = this->fl_radius_km_();
+  s.radius = radius;
+  s.metric = in.metric;
+  s.ms = now - this->fl_on_ms_;
+  ::espn::fl_radar(f, s);
+  return true;
 }
 
 // ---- The F1 page (racing.h, racing_page.h) ----------------------------------

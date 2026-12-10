@@ -706,8 +706,10 @@ static void test_pictures() {
     in.pic[0] = n0.pic(), in.pic[1] = n1.pic();
     ufc_draw(narrow.c, in);
     narrow.save((name + "-faces-64").c_str());
-    CHECK_EQ(narrow.count(kA, 0, 0, 21, 21), 22 * 22);
-    CHECK_EQ(narrow.count(kB, 42, 0, 63, 21), 22 * 22);
+    const bool next = ufc_between(k, k.bout[at.bout]);
+    const int top = next ? 9 : 0;  // under UP NEXT
+    CHECK_EQ(narrow.count(kA, 0, top, 21, top + 21), 22 * 22);
+    CHECK_EQ(narrow.count(kB, 42, top, 63, top + 21), 22 * 22);
 
     // Flags and rows: ESPN's 14x14 flag is solid in columns 2 to 13 of rows 4
     // to 11, with two pale columns (alpha 133 in a 12x12 one) that stay dark
@@ -719,6 +721,12 @@ static void test_pictures() {
     in.pic[0] = in.pic[1] = flag.pic();
     Frame rw(128, 64), rn(64, 64);
     draw_both((name + "-rows").c_str(), in, rw, rn);
+    if (next) {
+      // Up next has no flags: the names and records stand alone
+      CHECK_EQ(rw.count(kA) + rn.count(kA), 0);
+      CHECK(rn.count(kUfcSoft, 32, 19, 63, 35) > 20);
+      continue;
+    }
     for (Frame *r : {&rw, &rn}) {
       CHECK_EQ(r->count(kA), 2 * 12 * 8);
       CHECK_EQ(r->count(kOut), 0);
@@ -744,6 +752,151 @@ static void test_pictures() {
   draw_both("rows-later", in, b, bn);
   CHECK(a.px != b.px);
   CHECK(an.px != bn.px);
+}
+
+// Between bouts: the next one's board, its place in the night and the last
+// result. Winners and rounds as in the fixtures (README.md).
+static void test_between() {
+  char t[48];
+  // Bout 1 over, bout 2 about to walk out, then walking
+  UfcCard p = card("card_prefight.json");
+  CHECK(ufc_between(p, p.bout[1]));
+  CHECK_EQ(ufc_last_final(p, 1), 0);
+  espn::detail::ufc_next_text(t, sizeof(t), p, 1);
+  CHECK_STR(t, "BOUT 2/14");
+  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 12);
+  CHECK_STR(t, "DANIYALBEKOV R3");
+  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 9);
+  CHECK_STR(t, "DANIYALBE R3");
+  UfcCard w = card("card_walkout.json");
+  espn::detail::ufc_next_text(t, sizeof(t), w, 1);
+  CHECK_STR(t, "WALKOUTS");
+  w.bout[1].state = UfcState::INTRO;
+  espn::detail::ufc_next_text(t, sizeof(t), w, 1);
+  CHECK_STR(t, "INTROS");
+
+  // Not between bouts: one on, one over, and a card that hasn't begun
+  UfcCard m = card("card_main_r3.json");
+  CHECK(!ufc_between(m, m.bout[13]));
+  CHECK(!ufc_between(m, m.bout[12]));
+  UfcCard pre = card("card_pre.json");
+  CHECK(!ufc_between(pre, pre.bout[0]));
+  CHECK_EQ(ufc_last_final(pre, 12), -1);
+
+  // The first bout of the night walks out: no result yet
+  pre.bout[0].state = UfcState::WALKOUT;
+  CHECK(ufc_between(pre, pre.bout[0]));
+  espn::detail::ufc_last_text(t, sizeof(t), pre, 0, 12);
+  CHECK_STR(t, "");
+  // Final with no winner named yet, then with no round
+  UfcCard q = p;
+  q.bout[0].red.winner = false;
+  espn::detail::ufc_last_text(t, sizeof(t), q, 1, 12);
+  CHECK_STR(t, "");
+  q = p;
+  q.bout[0].round = 0;
+  espn::detail::ufc_last_text(t, sizeof(t), q, 1, 12);
+  CHECK_STR(t, "DANIYALBEKOV");
+
+  // Bout 4 is cancelled: 13 bouts, and bout 5 is the fourth fought
+  UfcCard x = card("card_canceled.json");
+  unsigned nth = 0, of = 0;
+  ufc_count(x, 4, &nth, &of);
+  CHECK_EQ(nth, 4u);
+  CHECK_EQ(of, 13u);
+  // Two bouts left off a long card's front still count
+  x = p;
+  x.dropped = 2;
+  ufc_count(x, 1, &nth, &of);
+  CHECK_EQ(nth, 4u);
+  CHECK_EQ(of, 16u);
+
+  // The main event walks out after the co-main (12/5, 3:03 PM Central)
+  m.bout[13].state = UfcState::WALKOUT;
+  m.bout[13].round = 0;
+  UfcPageIn in;
+  in.card = &m;
+  in.bout = 13;
+  in.faces = false;  // no picture of one of them; with faces further down
+  Frame wide(128, 64), narrow(64, 64);
+  draw_both("next-main", in, wide, narrow);
+  CHECK(wide.count(kUfcGold, 0, 0, 127, 7) > 60);  // UP NEXT: MAIN EVENT
+  CHECK(wide.count(kUfcRed, 28, 11, 99, 22) > 40);
+  CHECK(wide.count(kUfcBlue, 28, 30, 99, 41) > 40);
+  CHECK(wide.count(kUfcGrey, 0, 56, 127, 63) > 60);  // LAST: MACHADO GARRY's
+  espn::detail::ufc_last_text(t, sizeof(t), m, 13, 12);
+  CHECK_STR(t, "GARRY R4");
+  CHECK(narrow.count(kUfcRed, 0, 19, 63, 26) > 20);
+  CHECK(narrow.count(kUfcBlue, 0, 28, 63, 35) > 20);
+  CHECK(narrow.count(kUfcGrey, 0, 56, 63, 63) > 20);
+  // A title fight says so in gold: "UP NEXT: TITLE FIGHT", and its own line at 64x64
+  CHECK_STR(espn::detail::ufc_next_place(in), "MAIN EVENT");
+  CHECK_EQ(narrow.count(kUfcGold, 0, 9, 63, 16), 0);
+  UfcBoutInfo title;
+  title.bout = m.bout[13].id;
+  title.title = true;
+  title.match = 1;
+  in.info = &title;
+  CHECK_STR(espn::detail::ufc_next_place(in), "TITLE FIGHT");
+  draw_both("next-title", in, wide, narrow);
+  CHECK(narrow.count(kUfcGold, 0, 9, 63, 16) > 30);
+  in.info = nullptr;
+  in.card = &p;
+  in.bout = 1;
+  draw_both("next-prefight", in, wide, narrow);
+  in.card = &pre;
+  in.bout = 0;
+  draw_both("next-first", in, wide, narrow);
+
+  // Every bout of the night as the next one: each line fits
+  for (int i = 1; i < m.n; i++) {
+    espn::detail::ufc_last_text(t, sizeof(t), m, i, 12);
+    CHECK(t[0] != '\0' && ufc_text_w("LAST: ", UfcFont::F8) + ufc_text_w(t, UfcFont::F8) <= 128);
+    espn::detail::ufc_last_text(t, sizeof(t), m, i, 9);
+    CHECK(ufc_text_w(t, UfcFont::F8) <= 64);
+  }
+  // The longest names and records clear each other at 128x64: CUTELABA's
+  // 20-13-1 beside a 12 letter name
+  m.bout[13].blue = m.bout[8].blue;
+  snprintf(m.bout[13].blue.name, sizeof(m.bout[13].blue.name), "DANIYALBEKOV");
+  in.card = &m;
+  in.bout = 13;
+  draw_both("next-long", in, wide, narrow);
+  CHECK_EQ(wide.count(kUfcBlue, 0, 46, 127, 63), 0);
+  // ... and its record clears the state line's widest text, "BOUT 14/14"
+  CHECK_EQ(ufc_text_w(m.bout[13].blue.record, UfcFont::F8), 35);
+  m.bout[13].state = UfcState::PRE_FIGHT;
+  draw_both("next-long-count", in, wide, narrow);
+  CHECK_EQ(wide.lit(90, 46, 92, 53), 0);
+
+  // With faces, the same 12 letter name is drawn over the face's edge, not
+  // under it: 72 wide, it starts in column 28, the red face's last
+  const uint32_t kA = 0x00FF00, kB = 0xFF00FF;
+  Pic w0(51, 37), w1(51, 37), n0(40, 29), n1(40, 29);
+  w0.fill(kA), n0.fill(kA), w1.fill(kB), n1.fill(kB);
+  in.faces = true;
+  in.pic[0] = w0.pic(), in.pic[1] = w1.pic();
+  Frame fw(128, 64), fn(64, 64);
+  ufc_draw(fw.c, in);
+  fw.save("next-long-faces-128");
+  CHECK_EQ(fw.count(kUfcBlue), wide.count(kUfcBlue));
+  CHECK_EQ(fw.count(kA, 1, 9, 27, 36), 27 * 28);
+  CHECK_EQ(fw.count(kB, 100, 9, 126, 36), 27 * 28);
+  // One panel: the names on their own lines under the faces, the count under
+  // them, and a title fight in gold on top
+  in.pic[0] = n0.pic(), in.pic[1] = n1.pic();
+  ufc_draw(fn.c, in);
+  fn.save("next-long-faces-64");
+  CHECK_EQ(fn.count(kA, 0, 9, 21, 30), 22 * 22);
+  CHECK_EQ(fn.count(kB, 42, 9, 63, 30), 22 * 22);
+  CHECK(fn.count(kUfcRed, 0, 33, 63, 40) > 20);
+  CHECK(fn.count(kUfcBlue, 0, 41, 63, 48) > 20);
+  CHECK(fn.count(kUfcSoft, 0, 54, 63, 61) > 20);
+  const int plain = fn.count(kUfcGold, 0, 0, 63, 7);
+  in.info = &title;
+  ufc_draw(fn.c, in);
+  CHECK(fn.count(kUfcGold, 0, 0, 63, 7) > plain);  // NEXT: TITLE, not UP NEXT
+  CHECK_EQ(fn.count(kA, 0, 9, 21, 30), 22 * 22);
 }
 
 // The page's messages (GamedayComponent::ufc_draw) drawn whole at both
@@ -870,6 +1023,7 @@ int main(int argc, char **argv) {
   test_clock();
   test_frames();
   test_pictures();
+  test_between();
   printf("test_ufc: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

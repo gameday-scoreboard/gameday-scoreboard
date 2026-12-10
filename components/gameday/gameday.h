@@ -47,6 +47,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_radar.h"
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
@@ -638,9 +639,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // up until the next game is near (pages/flights.yaml, on the "flights"
   // action, which fires each time this changes).
   bool flights_between() const { return this->wake_fl_; }
-  // What the Flights page draws now (flights_page.h), wide for two panels:
-  // the last read's planes moved on to where they are now. Main loop only.
-  void flights_view(::espn::FlView &v, bool wide) const;
+  // What the Flights page draws now. With a plane to show: the look
+  // (flights_radar.h) into f, from the last read's planes moved on to where
+  // they are now, and true. With none: the message into v (flights_page.h)
+  // and false, f as it was. Main loop only.
+  bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);

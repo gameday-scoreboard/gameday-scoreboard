@@ -7,7 +7,7 @@
 // Faces, the board for two fighters with pictures:
 // 128x64, two panels: the surnames on top in their corners' colours, the
 // faces at the sides with the records under them, the state of the bout (R3,
-// WALKOUTS, FINAL R4) and the round clock in the middle with a pip per
+// END R2, FINAL R4) and the round clock in the middle with a pip per
 // scheduled round under it, and at the bottom where the bout sits on the card
 // and its weight class, gold for a title fight.
 // 64x64, one panel: the faces in the top corners with the round and its pips
@@ -16,6 +16,13 @@
 // Flags and rows, when ESPN has no picture of one of them: a row per fighter
 // with the corner's colour, the country's flag and the name, then the state,
 // the clock, the pips and the weight class.
+//
+// Between bouts the board is the next one's (ufc_next_wide, ufc_next_faces,
+// ufc_next_narrow): UP NEXT and where it sits on the card, the faces, the
+// names, the records, WALKOUTS or how far through the card it is, and the
+// last result on the bottom line. One panel with faces leaves out the
+// records, the place on the card and the last result; without faces it has
+// them.
 //
 // Pure, with no ESPHome includes, so the host tests draw frames.
 #pragma once
@@ -54,7 +61,7 @@ enum class UfcFont : uint8_t { F8, F12, F16 };
 // The corners' colours, as the golf page's red and blue; the rest as its
 // whites and greys.
 constexpr uint32_t kUfcRed = 0xFF2828, kUfcBlue = 0x468CFF, kUfcWhite = 0xE1E1E1, kUfcSoft = 0xB4B4B4,
-                   kUfcGrey = 0x8C8C8C, kUfcDim = 0x5A5A5A, kUfcOff = 0x323232, kUfcGold = 0xFFB000;
+                   kUfcGrey = 0x8C8C8C, kUfcDim = 0x5A5A5A, kUfcOff = 0x323232, kUfcGold = 0xFFB000, kUfcYellow = 0xFFDC00;
 
 inline int ufc_cell_w(UfcFont f) { return f == UfcFont::F8 ? 5 : f == UfcFont::F12 ? 6 : 8; }
 inline int ufc_text_w(const char *s, UfcFont f) { return (int) strlen(s) * ufc_cell_w(f); }
@@ -394,7 +401,7 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   ufc_fit(text, sizeof(text), ufc_name_or_tba(b.blue), 12);
   ufc_text_r(c, 64, 30, text, ufc_corner_rgb(b, b.blue, kUfcBlue), UfcFont::F8);
   // Between the faces: the round on, or VS before the bout, over the pips. A
-  // longer state (FINAL R4, WALKOUTS, a start time) goes under the names.
+  // longer state (FINAL R4, a start time) goes under the names.
   ufc_state_text(text, sizeof(text), b, *in.card, in.when);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   if (b.state == UfcState::LIVE) {
@@ -432,7 +439,7 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   const uint32_t rgb = b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey;
   if (!ufc_has_clock(b)) {
-    // WALKOUTS, a start time: no round or clock to put beside it
+    // A start time, CANCELED: no round or clock to put beside it
     ufc_state_c(c, c.w / 2, 38, text, c.w);
     ufc_weight_line(c, c.w / 2, in, b, wide ? 25 : 12);
     return;
@@ -454,6 +461,120 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   ufc_weight_line(c, wide ? 31 : 32, in, b, 12);
 }
 
+// A row per fighter: the name in the corner's colour, the record at the right
+inline void ufc_corner_rows(UfcCanvas &c, const UfcBout &b, int top) {
+  char name[16];
+  const UfcFighter *corner[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    const UfcFighter &f = *corner[i];
+    const int y = top + i * 9;
+    ufc_fit(name, sizeof(name), f.record, 7);
+    ufc_text_r(c, 64, y, name, kUfcSoft, UfcFont::F8);
+    const int room = (64 - ufc_text_w(name, UfcFont::F8) - (name[0] != '\0' ? 3 : 0)) / 5;
+    char who[16];
+    ufc_fit(who, sizeof(who), ufc_name_or_tba(f), room > 0 ? (size_t) room : 1);
+    ufc_text(c, 0, y, who, ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue), UfcFont::F8);
+  }
+}
+
+// Under the names: what its fighters are doing (yellow), or before that how
+// far through the card the bout is
+inline uint32_t ufc_next_text(char *out, size_t n, const UfcCard &c, int at) {
+  const UfcState s = c.bout[at].state;
+  if (s == UfcState::WALKOUT || s == UfcState::INTRO) {
+    ufc_state_text(out, n, c.bout[at], c, nullptr);
+    return kUfcYellow;
+  }
+  unsigned nth, of;
+  ufc_count(c, at, &nth, &of);
+  snprintf(out, n, "BOUT %u/%u", nth, of);
+  return kUfcSoft;
+}
+
+// The latest result before bout `at`, the winner and the round: "GARRY R4",
+// the name in at most `max` letters. Empty with no result yet, or one with no
+// winner (ESPN names the winner a read after the bout is final).
+inline void ufc_last_text(char *out, size_t n, const UfcCard &c, int at, size_t max) {
+  out[0] = '\0';
+  const int l = ufc_last_final(c, at);
+  if (l < 0 || (!c.bout[l].red.winner && !c.bout[l].blue.winner))
+    return;
+  const UfcBout &b = c.bout[l];
+  char who[16];
+  ufc_fit(who, sizeof(who), ufc_name_or_tba(b.red.winner ? b.red : b.blue), max);
+  if (b.round > 0)
+    snprintf(out, n, "%s R%u", who, (unsigned) b.round);
+  else
+    snprintf(out, n, "%s", who);
+}
+
+inline const char *ufc_next_place(const UfcPageIn &in) {
+  return in.info != nullptr && in.info->title ? "TITLE FIGHT" : ufc_place_text(*in.card, in.bout, in.info);
+}
+
+inline void ufc_next_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  char name[16], text[48], last[32];
+  if (in.faces) {
+    // Under the names: a 12 letter one reaches a face's edge
+    ufc_pic(c, 1, 9, in.pic[0], 28, false);
+    ufc_pic(c, 99, 9, in.pic[1], 28, true);
+  }
+  const char *place = ufc_next_place(in);
+  snprintf(text, sizeof(text), "UP NEXT%s%s", place[0] != '\0' ? ": " : "", place);
+  ufc_text_c(c, 64, 0, text, kUfcGold, UfcFont::F8);
+  ufc_fit(name, sizeof(name), ufc_name_or_tba(b.red), 12);
+  ufc_text_c(c, 64, 11, name, kUfcRed, UfcFont::F12);
+  ufc_text_c(c, 64, 22, "vs", kUfcGrey, UfcFont::F8);
+  ufc_fit(name, sizeof(name), ufc_name_or_tba(b.blue), 12);
+  ufc_text_c(c, 64, 30, name, kUfcBlue, UfcFont::F12);
+  // The records at the sides, below the names, with the state between them
+  ufc_fit(name, sizeof(name), b.red.record, 7);
+  ufc_text(c, 1, 46, name, kUfcSoft, UfcFont::F8);
+  ufc_fit(name, sizeof(name), b.blue.record, 7);
+  ufc_text_r(c, 128, 46, name, kUfcSoft, UfcFont::F8);
+  const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
+  ufc_text_c(c, 64, 46, text, rgb, UfcFont::F8);
+  ufc_last_text(last, sizeof(last), *in.card, in.bout, 12);
+  if (last[0] != '\0')
+    snprintf(text, sizeof(text), "LAST: %s", last);
+  else
+    ufc_weight_text(text, sizeof(text), b.weight, false, 25);
+  ufc_text_c(c, 64, 56, text, kUfcGrey, UfcFont::F8);
+}
+
+// One panel with both faces: the names under them, then the state. No room
+// for the records or the last result.
+inline void ufc_next_faces(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  constexpr int kFace = 22;
+  char text[48];
+  ufc_text_c(c, 32, 0, in.info != nullptr && in.info->title ? "NEXT: TITLE" : "UP NEXT", kUfcGold, UfcFont::F8);
+  ufc_pic(c, 0, 9, in.pic[0], kFace, false);
+  ufc_pic(c, 64 - kFace, 9, in.pic[1], kFace, true);
+  ufc_text_c(c, 32, 16, "vs", kUfcGrey, UfcFont::F8);
+  ufc_fit(text, sizeof(text), ufc_name_or_tba(b.red), 12);
+  ufc_text(c, 0, 33, text, kUfcRed, UfcFont::F8);
+  ufc_fit(text, sizeof(text), ufc_name_or_tba(b.blue), 12);
+  ufc_text_r(c, 64, 41, text, kUfcBlue, UfcFont::F8);
+  const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
+  ufc_text_c(c, 32, 54, text, rgb, UfcFont::F8);
+}
+
+// One panel with no picture of one of them
+inline void ufc_next_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  char text[48];
+  ufc_text_c(c, 32, 0, "UP NEXT", kUfcGold, UfcFont::F8);
+  ufc_text_c(c, 32, 9, ufc_next_place(in), in.info != nullptr && in.info->title ? kUfcGold : kUfcGrey, UfcFont::F8);
+  ufc_corner_rows(c, b, 19);
+  const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
+  ufc_text_c(c, 32, 38, text, rgb, UfcFont::F8);
+  ufc_last_text(text, sizeof(text), *in.card, in.bout, 9);
+  if (text[0] != '\0')
+    ufc_text_c(c, 32, 48, "LAST", kUfcDim, UfcFont::F8);
+  else
+    ufc_weight_text(text, sizeof(text), b.weight, false, 12);
+  ufc_text_c(c, 32, 56, text, kUfcGrey, UfcFont::F8);
+}
+
 }  // namespace detail
 
 // One frame: the bout on the board, or the message when there is none. The
@@ -465,6 +586,15 @@ inline void ufc_draw(UfcCanvas &c, const UfcPageIn &in) {
     return;
   }
   const UfcBout &b = in.card->bout[in.bout];
+  if (ufc_between(*in.card, b)) {
+    if (c.w >= 128)
+      detail::ufc_next_wide(c, in, b);
+    else if (in.faces)
+      detail::ufc_next_faces(c, in, b);
+    else
+      detail::ufc_next_narrow(c, in, b);
+    return;
+  }
   if (!in.faces)
     detail::ufc_rows(c, in, b);
   else if (c.w >= 128)
