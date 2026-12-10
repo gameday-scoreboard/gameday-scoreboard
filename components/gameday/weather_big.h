@@ -35,7 +35,9 @@ namespace espn {
 
 // Where the picture goes: an s by s box from (x, y). Nothing is drawn outside
 // it but the tips of the sun's rays and the moon's glow, which reach at most
-// kWxbSpill pixels past its sides and top, never below it.
+// kWxbSpill pixels past its sides and top. In a box this small (the day
+// ahead's 19 on 64x64), the rays' tips reach a row below it too, so text
+// under a small box starts two rows down (host test test_day).
 struct WxbBox {
   int x, y, s;
 };
@@ -215,7 +217,7 @@ inline void wxb_clear(F1Frame &f) {
 }
 
 // The picture for `icon` in the box `b`, over what the frame has, drawing
-// nothing outside it but the spill (kWxbSpill): the big picture look's, and
+// nothing outside it but the spill (WxbBox): the big picture look's, and
 // the day ahead look's small one in its corner (weather_day.h).
 inline void wx_big_in(F1Frame &f, const WxbBox &b, WxIcon icon, bool night, uint32_t ms);
 
