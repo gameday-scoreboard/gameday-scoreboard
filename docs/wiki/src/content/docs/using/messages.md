@@ -59,6 +59,6 @@ The address starts with `http://` or `https://`, and has no spaces, accented let
 
 The panel never holds the whole list. It reads 100 entries at a time and fetches the next 100 when it gets to them, so the list can be as long as you like, up to about 128 KB of text (several thousand names). It reads the file again from the top every so often, so a name you add shows up the same day.
 
-When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
+The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.

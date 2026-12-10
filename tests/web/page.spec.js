@@ -4320,6 +4320,24 @@ const toastLog = (page) => page.evaluate(() => {
   new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
     .observe(document.querySelector("#toast"), { childList: true });
 });
+test("a message and a list address that are both full still save", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "customize");
+  // 200 and 160 characters, what the boxes and the panel take: 702 bytes in an address
+  const msg = "Wings $5, ".repeat(20).slice(0, 199) + "!";
+  const url = "https://example.com/" + "a/".repeat(70);
+  expect([msg.length, url.length]).toEqual([200, 160]);
+  await page.locator("#msgText").fill(msg);
+  await page.locator("#msgUrl").fill(url);
+  await page.locator("#msgEvery").selectOption("0");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText("Message card saved");
+  const st = await deviceState(request);
+  expect([st.msg, st.msgurl, st.msgevery]).toEqual([msg, url, 0]);
+  await expect(page.locator("#msgText")).toHaveValue(msg);
+});
+
 test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {
   await reset(request, { msg: "Old text" }, ["set"]);
   await page.goto("/");

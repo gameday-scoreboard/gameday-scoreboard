@@ -59,8 +59,10 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 ### 🐛 Fixes
 
 - 🏀 When the panel turns to another game, the row under the clock no longer shows the next game's line under the one still up
+- ⚽ Soccer's red card marks stay when you come back to the **Scoreboard** from another page, and the row under the clock keeps its place, where both were off until the panel read the score again
 - 🏠 **Smart board** blueprint for Home Assistant: a row with nothing to show no longer stops the rows below it, and a long row with accents or a degree sign is cut to fit. Import the blueprint again to get this
 - 💾 A message card, webhook or nickname the panel never got no longer says it's saved, and the message or address you typed stays to send again
+- 📝 A long message and a long list address on the **Message card** save together, where the page said the device did not respond
 - 💬 A long **Banner** full of emoji or in another alphabet goes up on the panel, where the device page said **Device did not respond (HTTP 414)**
 - 🧭 Run setup again on the device page and pick a different setup, and what **Game days only** or **Clock and scores** set before is undone, where the panel could still go dark between games
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again
@@ -81,6 +83,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
 - 🌧️ **Game-day wake**: with **After the game** on **Turn off**, the panel goes off again when the game it turned on for is postponed, where it stayed on until you turned it off
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
+- 🎆 **Effects** keeps the effect, speed and intensity you picked through a restart or an update, where it went back to **Matrix**
 - 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
 - 🌦️ **Favorite teams** keeps the weather, the next game's forecast, **Other games' scores** and **Flights** up to date when a remote button is set to a team that isn't one of your favorites, where they stopped updating
