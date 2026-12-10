@@ -1657,6 +1657,22 @@ void test_list_options() {
   SCHECK(st.start && st.list == 3, "a higher list's schedule takes over");
   st = schedule_step(0, 2, 2, true);
   SCHECK(!st.restore, "over, but locked: wait");
+
+  // What plays after the hours (schedule_back). Rows: football is sport row
+  // 1, bit 0; tournament row 3 is bit 2.
+  auto back = [](uint8_t list, uint8_t sport, uint8_t tourney, uint8_t sport_rows, uint8_t tourney_rows) {
+    SchedBack b = schedule_back({list, sport, tourney}, sport_rows, tourney_rows);
+    return b.list * 100 + b.sport * 10 + b.tourney;
+  };
+  SCHECK(back(0, 0, 0, 1, 4) == 0, "every favorite again");
+  SCHECK(back(2, 0, 0, 1, 4) == 200, "the playlist again");
+  SCHECK(back(0, 1, 0, 1, 4) == 10, "the sport row again");
+  SCHECK(back(0, 1, 0, 0, 4) == 0, "a sport row the favorites no longer make: every favorite");
+  SCHECK(back(0, 0, 3, 1, 4) == 3, "the tournament row again");
+  SCHECK(back(0, 0, 3, 1, 5) == 3, "with another tournament on too");
+  SCHECK(back(0, 0, 3, 1, 3) == 0, "a tournament that ended during the hours: every favorite");
+  SCHECK(back(0, 0, 3, 1, 0) == 0, "no tournament on offer");
+  SCHECK(back(0, 0, 9, 1, 255) == 0 && back(0, 0, 255, 1, 255) == 0, "a row past the last bit is no row");
 }
 
 // The buttons that pick a page under Showing: Scoreboard, Clock, Smart
