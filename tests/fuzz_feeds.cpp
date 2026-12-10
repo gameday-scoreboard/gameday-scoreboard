@@ -343,6 +343,16 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
         }
       }
       in.hold = WxHold::TURNS;
+      // The big picture look: its feels like fits the 66 pixels beside the
+      // picture on 128x64 and 256x64
+      in.look = WxLook::BIG;
+      wx_page_compose(in, f, v);
+      n += wx_view_sum(v, in.w);
+      if (v.screen == WxPageScreen::SKY && in.w >= 128 && in.h < 128 && wxs_text_w(v.feels, WxsFont::F12) > 66) {
+        fprintf(stderr, "big picture feels like too wide: %s\n", v.feels);
+        abort();
+      }
+      in.look = WxLook::SKY;
       // Every fact the line takes turns on, not only the one up now
       const WxLine l = wx_line_facts(in, f);
       for (uint8_t i = 0; i < l.n; i++) {

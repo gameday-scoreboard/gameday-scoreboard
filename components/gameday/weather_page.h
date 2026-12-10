@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// What the Weather page (firmware/pages/weather.yaml) draws: the sky look.
-// The whole screen is the sky as it is outside (weather_sky.h), with the
+// What the Weather page (firmware/pages/weather.yaml) draws, in the look the
+// owner picks (WxLook) or the looks in turns. The sky look: the whole screen
+// is the sky as it is outside (weather_sky.h), with the
 // temperature, feels like and the words over it, and one line of facts on
 // the ground that takes turns, a new one every kWxFactTurnS: the chance of
 // rain and the wind, the high and low, the next hours, the humidity, the
@@ -9,7 +10,10 @@
 // the owner's comes up every other turn, so neither holds the line. The owner
 // can hold the line on one fact instead (WxHold), and then neither shows. A
 // 256x64 strip and a 128x128 square keep six columns of the next 12 hours
-// too. With no forecast to draw, the page is a message.
+// too. The big picture look: one large drawing of the weather on black
+// (weather_big.h), the same texts beside or under it in plain colors, and
+// the same line and columns. With no forecast to draw, the page is a
+// message, whatever the look.
 //
 // Which fact is up (wx_line_facts, wx_line_turn) is kept apart from how it
 // is written (wx_fact_text), so a held line reads as its turn does. The
@@ -24,6 +28,7 @@
 
 #include "espn_parse.h"
 #include "weather.h"
+#include "weather_big.h"
 #include "weather_sky.h"
 
 // Built for size, as weather_sky.h is.
@@ -73,11 +78,12 @@ struct WxPageView {
   // MESSAGE: a title and the line under it.
   char title[16]{};
   char sub[40]{};
-  // SKY: the sky to draw, and the weather now over it.
+  // SKY: the look, the weather to draw, and the weather now with it.
+  WxLook look{WxLook::SKY};
   WxIcon icon{WxIcon::CLOUD};
   bool night{false};
   char temp[8]{};    // "62", "-4": the page draws the degree ring after it
-  char feels[24]{};  // "Feels like 57°", "Feels 57°"; "" when the read has none
+  char feels[24]{};  // "Feels like 57°", "Feels 57°" (64 wide, and the big picture's strip); "" for none
   char words[20]{};  // "Some clouds"
   // A bigger screen's columns: kWxCols, else 0.
   uint8_t cols{0};
@@ -96,6 +102,7 @@ struct WxPageIn {
   bool failing{false};    // the last read or lookup failed
   bool fahrenheit{true};
   WxHold hold{WxHold::TURNS};  // the bottom line's setting
+  WxLook look{WxLook::SKY};    // the look up now (wx_look_now)
   int16_t w{128}, h{64};  // the screen
   int32_t now_min{0};     // the panel's local time, minutes since 1970-01-01
   int64_t epoch{0};       // for the turns
@@ -439,12 +446,17 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   }
 
   v.screen = WxPageScreen::SKY;
+  v.look = in.look;
   const bool fahr = in.fahrenheit;
   v.night = f.night;
   v.icon = wx_icon(f.code, f.night);
   snprintf(v.temp, sizeof(v.temp), "%d", wx_deg(f.t10, fahr));
+  // The big picture's 128x64 page has 66 pixels beside the picture: "Feels
+  // 57°" there. Its square writes "Feels like" over two lines.
+  const bool feels_short = !wide || (in.look == WxLook::BIG && in.h < 128);
   if (f.feel10 != kWxNoFact)
-    snprintf(v.feels, sizeof(v.feels), wide ? "Feels like %d\xC2\xB0" : "Feels %d\xC2\xB0", wx_deg(f.feel10, fahr));
+    snprintf(v.feels, sizeof(v.feels), feels_short ? "Feels %d\xC2\xB0" : "Feels like %d\xC2\xB0",
+             wx_deg(f.feel10, fahr));
   snprintf(v.words, sizeof(v.words), "%s", wx_words(f.code, false));
 
   const int32_t now_hour = wx_now_hour(in.now_min);
@@ -499,7 +511,7 @@ inline int wxs_cell_h(WxsFont f) {
 
 // A line of text the page draws over the sky, with a one pixel `edge` all
 // round when `outlined`.
-constexpr uint8_t kWxsTexts = 24;  // the weather now and the line take 4, six columns 18
+constexpr uint8_t kWxsTexts = 24;  // the weather now and the line take 4 (5 on the big picture square), six columns 18
 struct WxsText {
   int16_t x{0}, y{0};  // its top left
   WxsFont font{WxsFont::F8};
@@ -535,13 +547,13 @@ inline void wxs_put_c(WxsTexts &out, int cx, int y, const char *s, WxsFont font,
 }
 
 // The degree sign after the big temperature: a ring 2r+1 across from (x, y),
-// on a disc of the outline one pixel wider all round.
-inline void wxs_degree(F1Frame &f, int x, int y, int r, uint32_t rgb, uint32_t edge) {
+// on a disc of the outline one pixel wider all round (none on black).
+inline void wxs_degree(F1Frame &f, int x, int y, int r, uint32_t rgb, uint32_t edge, bool disc = true) {
   const float c = (float) r;
   for (int j = -1; j <= 2 * r + 1; j++)
     for (int i = -1; i <= 2 * r + 1; i++) {
       const float d = sqrtf((i - c) * (i - c) + (j - c) * (j - c));
-      if (d <= c + 1.3f)
+      if (disc && d <= c + 1.3f)
         f1_px(f, x + i, y + j, edge);
       if (d >= c - 0.5f && d <= c + 0.5f)
         f1_px(f, x + i, y + j, rgb);
@@ -560,14 +572,67 @@ inline void wxs_columns(WxsTexts &out, const WxPageView &v, int x0, int y0, int 
   }
 }
 
-// The sky page into the frame, `ms` after the page came up: the sky, the
-// degree ring, and on a strip the shade behind the hour columns. `out` gets
-// the texts the page draws over it, in order. The mockup's places: the
-// Weather page's sky look, sheets 3 and 5.
+// The page into the frame, `ms` after the page came up. The sky look: the
+// sky, the degree ring, and on a strip the shade behind the hour columns.
+// `out` gets the texts the page draws over it, in order. The mockup's
+// places: the Weather page's sky look, sheets 3 and 5.
+// The big picture page: the picture on black (weather_big.h), the weather
+// now beside it (under it on the square) in plain colors, no outline, the
+// hour columns on a strip's right half and on the square under the words.
+// The places the big picture's sheets were drawn with.
+inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts &out) {
+  wx_big(f, v.icon, v.night, ms);
+  const bool square = f.h >= 128, small = f.w < 128;
+  const int digits = (int) wx_letters(v.temp);
+  if (square) {
+    // "104" or "-12" starts further left, so its ring clears "Feels", and
+    // the ring sits level with the digits' tops, under the rain and snow
+    // falling from the picture's cloud
+    const bool three = digits >= 3;
+    const int x = three ? 4 : 12;
+    wxs_put(out, x, 46, v.temp, WxsFont::F32, kWxsWhite);
+    wxs_degree(f, x + 2 + 16 * digits, three ? 52 : 50, 2, kWxsWhite, 0, false);
+    // "Feels" over "like 57°"
+    const char *rest = strchr(v.feels, ' ');
+    if (rest != nullptr) {
+      char feels[8];
+      snprintf(feels, sizeof(feels), "%.*s", (int) (rest - v.feels), v.feels);
+      wxs_put(out, 62, 52, feels, WxsFont::F12, kWxsFeel);
+      wxs_put(out, 62, 64, rest + 1, WxsFont::F12, kWxsFeel);
+    }
+    wxs_put_c(out, 64, 79, v.words, WxsFont::F12, kWxsLight);
+    wxs_columns(out, v, 1, 93, 21);
+  } else if (small) {
+    // Beside the picture, 28 pixels: "104" or "-12" in 12x24 would be 36
+    // wide, so three characters take 8x16
+    if (digits >= 3) {
+      wxs_put(out, 36, 9, v.temp, WxsFont::F16, kWxsWhite);
+      wxs_degree(f, 37 + 8 * digits, 11, 1, kWxsWhite, 0, false);
+    } else {
+      wxs_put(out, 36, 5, v.temp, WxsFont::F24, kWxsWhite);
+      wxs_degree(f, 37 + 12 * digits, 8, 1, kWxsWhite, 0, false);
+    }
+    wxs_put_c(out, 32, 33, v.feels, WxsFont::F12, kWxsFeel);
+    wxs_put_c(out, 32, 45, v.words, WxsFont::F8, kWxsLight);
+  } else {
+    wxs_put(out, 62, -2, v.temp, WxsFont::F32, kWxsWhite);
+    wxs_degree(f, 64 + 16 * digits, 2, 2, kWxsWhite, 0, false);
+    wxs_put(out, 62, 28, v.feels, WxsFont::F12, kWxsFeel);
+    wxs_put(out, 62, 42, v.words, WxsFont::F8, kWxsLight);
+    if (f.w >= 256)
+      wxs_columns(out, v, 128, 15, 21);
+  }
+  wxs_put_c(out, f.w / 2, wx_big_line_top(f), v.line, WxsFont::F8, v.line_rgb);
+}
+
 inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts &out) {
   out.n = 0;
   if (v.screen != WxPageScreen::SKY)
     return;
+  if (v.look == WxLook::BIG) {
+    wx_big_page_draw(f, v, ms, out);
+    return;
+  }
   wx_sky(f, v.icon, v.night, ms);
   const uint32_t edge = wx_sky_outline(v.icon, v.night);
   const bool square = f.h >= 128, strip = !square && f.w >= 256, small = f.w < 128;

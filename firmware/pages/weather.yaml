@@ -5,6 +5,8 @@
 # whose read carries the next hours, the sunrise and sunset, feels like, the
 # wind and the humidity too.
 #
+# Two looks, picked with the Weather look setting or taking turns, a
+# different one each time the page comes up (gameday.cpp weather_page_up).
 # The sky look: the whole screen is the sky as it is outside, the weather
 # moving in it (components/gameday/weather_sky.h), with the temperature,
 # feels like and the words over it, each letter outlined in the sky's own
@@ -13,8 +15,10 @@
 # the humidity, the sunset. Rain on the way and a live game of the owner's
 # are turns too, unless the owner's Bottom line setting holds the line on one
 # fact. A 256x64 strip and a 128x128 square keep six columns of the next 12
-# hours. What it says and where is components/gameday/
-# weather_page.h's; gd_wxp_draw draws the sky and its texts into one canvas
+# hours. The big picture look: one large drawing of the weather on black
+# (components/gameday/weather_big.h), the same texts beside it and the same
+# line and columns. What it says and where is components/gameday/
+# weather_page.h's; gd_wxp_draw draws the look and its texts into one canvas
 # on the screen's picture in PSRAM, which Flights shares (components/
 # gameday/screen_picture.h). With no forecast to draw, the page is a message
 # on labels, a live game under it.
@@ -203,6 +207,8 @@ lvgl:
       scrollbar_mode: "OFF"
       on_load:
         then:
+          # The looks taking turns: the next one, before the first frame
+          - lambda: 'id(gameday_ctl).weather_page_up();'
           - script.execute: gd_wxp_draw
       widgets:
         # A message: the title and the line under it

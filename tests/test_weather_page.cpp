@@ -773,6 +773,226 @@ static void test_layout() {
   }
 }
 
+// The look: the saved number, the turns, and the same words and line in
+// both looks.
+static void test_looks() {
+  // Saved as the pick plus one: 0, a panel nobody picked a look on, and a
+  // number this firmware doesn't know (a later look) get the sky
+  CHECK_EQ((int) wx_look_from_stored(0), (int) kWxLookSky);
+  CHECK_EQ((int) wx_look_from_stored(1), (int) kWxLookTurns);
+  CHECK_EQ((int) wx_look_from_stored(2), 1);
+  CHECK_EQ((int) wx_look_from_stored(3), 2);
+  CHECK_EQ((int) wx_look_from_stored(4), (int) kWxLookSky);
+  CHECK_EQ((int) wx_look_from_stored(255), (int) kWxLookSky);
+  // Picked, whatever the turn; in turns, the sky, the big picture, the sky
+  for (uint8_t turn = 0; turn < 4; turn++) {
+    CHECK(wx_look_now(1, turn) == WxLook::SKY);
+    CHECK(wx_look_now(2, turn) == WxLook::BIG);
+  }
+  CHECK(wx_look_now(0, 0) == WxLook::SKY);
+  CHECK(wx_look_now(0, 1) == WxLook::BIG);
+  CHECK(wx_look_now(0, 2) == WxLook::SKY);
+
+  WxForecast f = coppell();
+  f.t10 = 620;
+  f.feel10 = 570;
+  f.code = 2;
+  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  for (const auto &wh : sizes) {
+    for (uint8_t hold = 0; hold < kWxHolds; hold++) {
+      for (int64_t e = 0; e < 30; e += 5) {
+        WxPageIn in = page_in(at(9, 0), wh[0], wh[1]);
+        in.hold = (WxHold) hold;
+        in.epoch = e;
+        WxPageView sky, big;
+        wx_page_compose(in, f, sky);
+        in.look = WxLook::BIG;
+        wx_page_compose(in, f, big);
+        CHECK(sky.look == WxLook::SKY && big.look == WxLook::BIG);
+        // The bottom line, held or in turns, and the columns are the same
+        CHECK_STR(big.line, sky.line);
+        CHECK(big.fact == sky.fact);
+        CHECK_EQ((int) big.cols, (int) sky.cols);
+        CHECK_STR(big.temp, sky.temp);
+        CHECK_STR(big.words, sky.words);
+        // Feels like is short beside the big picture on 128x64 and 256x64
+        if (wh[0] == 64 || wh[1] == 64)
+          CHECK_STR(big.feels, "Feels 57\xC2\xB0");
+        else
+          CHECK_STR(big.feels, "Feels like 57\xC2\xB0");
+      }
+    }
+  }
+  // A message is a message in either look
+  WxPageIn m = page_in(at(9, 0));
+  m.fresh = false;
+  m.look = WxLook::BIG;
+  WxPageView v;
+  wx_page_compose(m, f, v);
+  CHECK(v.screen == WxPageScreen::MESSAGE);
+  CHECK_STR(v.sub, "Getting the forecast");
+}
+
+// The rows of a text's cell with ink in them: Spleen's digits for the
+// temperature, its letters, digits and the degree sign for the rest (read
+// from the fonts' BDF files).
+static void ink_rows(const WxsText &t, int &top, int &bottom) {
+  switch (t.font) {
+    case WxsFont::F32: top = 6, bottom = 25; break;
+    case WxsFont::F24: top = 4, bottom = 18; break;
+    case WxsFont::F16: top = 2, bottom = 11; break;
+    case WxsFont::F12: top = 1, bottom = 11; break;
+    default: top = 0, bottom = 7; break;
+  }
+}
+
+// The big picture page: the texts where its sheets have them, inside the
+// screen, clear of each other, and never on the picture, at the hottest and
+// coldest temperatures in F and C.
+static void test_big_layout() {
+  static uint16_t px[256 * 128], pic[256 * 128];
+  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  const WxForecast base = coppell();
+  int drawn = 0;
+  for (const auto &wh : sizes) {
+    for (int t10 : {1199, -399, 999, 1150, 20, 620}) {  // 120 F, -40, 100 F, 46 C, -17 C, 62 F
+      for (bool fahr : {true, false}) {
+        for (uint8_t code : {0, 2, 3, 45, 61, 71, 95}) {
+          for (bool night : {false, true}) {
+            WxForecast f = base;
+            f.t10 = t10;
+            f.feel10 = (int16_t) (t10 - 80);
+            f.code = code;
+            f.night = night;
+            WxPageIn in = page_in(at(3, 20), wh[0], wh[1]);
+            in.fahrenheit = fahr;
+            in.look = WxLook::BIG;
+            WxPageView v;
+            wx_page_compose(in, f, v);
+            F1Frame fr;
+            fr.w = wh[0];
+            fr.h = wh[1];
+            for (uint32_t ms : {0u, 3100u, 21000u}) {
+              fr.px = pic;
+              wx_big(fr, v.icon, v.night, ms);
+              fr.px = px;
+              WxsTexts out;
+              wx_page_draw(fr, v, ms, out);
+              drawn++;
+              CHECK(out.n >= 4);
+              for (uint8_t i = 0; i < out.n; i++) {
+                const WxsText &a = out.t[i];
+                CHECK(!a.outlined);
+                const int w = wxs_text_w(a.s, a.font);
+                int top, bottom;
+                ink_rows(a, top, bottom);
+                CHECK(a.x >= 0 && a.x + w <= fr.w);
+                CHECK(a.y + top >= 0 && a.y + bottom < fr.h);
+                // No picture under the letters
+                bool hit = false;
+                for (int y = a.y + top; y <= a.y + bottom; y++)
+                  for (int x = a.x; x < a.x + w; x++)
+                    if (y >= 0 && y < fr.h && x < fr.w && pic[y * fr.w + x] != 0)
+                      hit = true;
+                CHECK(!hit);
+                if (hit)
+                  printf("  on the picture: \"%s\" at %dx%d, code %d\n", a.s, wh[0], wh[1], code);
+                for (uint8_t j = i + 1; j < out.n; j++) {
+                  const WxsText &b = out.t[j];
+                  int bt, bb;
+                  ink_rows(b, bt, bb);
+                  const int bw = wxs_text_w(b.s, b.font);
+                  CHECK(!(a.x < b.x + bw && b.x < a.x + w && a.y + top <= b.y + bb && b.y + bt <= a.y + bottom));
+                }
+              }
+              // The degree ring is drawn on black only
+              bool ring_on_picture = false;
+              for (int k = 0; k < fr.w * fr.h; k++)
+                if (px[k] != pic[k] && pic[k] != 0) {
+                  if (!ring_on_picture)
+                    printf("  ring on the picture at %dx%d (%d, %d), %s, code %d, ms %u\n", wh[0], wh[1], k % fr.w,
+                           k / fr.w, v.temp, code, ms);
+                  ring_on_picture = true;
+                }
+              CHECK(!ring_on_picture);
+            }
+          }
+        }
+      }
+    }
+  }
+  CHECK(drawn > 0);
+
+  // The places, at 62 and feels like 57 as the sheets have them
+  WxForecast f = base;
+  f.t10 = 620;
+  f.feel10 = 570;
+  f.code = 2;
+  for (const auto &wh : sizes) {
+    WxPageIn in = page_in(at(9, 0), wh[0], wh[1]);
+    in.look = WxLook::BIG;
+    WxPageView v;
+    wx_page_compose(in, f, v);
+    F1Frame fr;
+    fr.w = wh[0];
+    fr.h = wh[1];
+    fr.px = px;
+    WxsTexts out;
+    wx_page_draw(fr, v, 0, out);
+    CHECK_STR(out.t[0].s, "62");
+    CHECK_EQ((int) out.t[out.n - 1].y, wh[1] - 9);  // the line
+    CHECK_STR(out.t[out.n - 1].s, v.line);
+    if (wh[0] == 64) {
+      CHECK(out.t[0].font == WxsFont::F24 && out.t[0].x == 36 && out.t[0].y == 5);
+      CHECK_STR(out.t[1].s, "Feels 57\xC2\xB0");
+      CHECK_EQ(out.t[1].x + wxs_text_w(out.t[1].s, WxsFont::F12) / 2, 32);
+      CHECK(out.t[1].y == 33 && out.t[2].y == 45);
+      CHECK_EQ((int) out.n, 4);
+    } else if (wh[1] == 128) {
+      CHECK(out.t[0].font == WxsFont::F32 && out.t[0].x == 12 && out.t[0].y == 46);
+      CHECK_STR(out.t[1].s, "Feels");
+      CHECK_STR(out.t[2].s, "like 57\xC2\xB0");
+      CHECK(out.t[1].x == 62 && out.t[1].y == 52 && out.t[2].x == 62 && out.t[2].y == 64);
+      CHECK_STR(out.t[3].s, "Some clouds");
+      CHECK(out.t[3].font == WxsFont::F12 && out.t[3].y == 79);
+      CHECK_EQ((int) out.t[4].y, 93);  // the first column's hour
+      CHECK_EQ(out.t[4].x + wxs_text_w(out.t[4].s, WxsFont::F8) / 2, 1 + 10);
+      CHECK_EQ((int) out.n, 5 + 15);
+    } else {
+      CHECK(out.t[0].font == WxsFont::F32 && out.t[0].x == 62 && out.t[0].y == -2);
+      CHECK_STR(out.t[1].s, "Feels 57\xC2\xB0");
+      CHECK(out.t[1].x == 62 && out.t[1].y == 28 && out.t[2].x == 62 && out.t[2].y == 42);
+      if (wh[0] == 256) {
+        CHECK_EQ((int) out.n, 4 + 15);
+        CHECK_EQ((int) out.t[3].y, 15);
+        CHECK_EQ(out.t[3].x + wxs_text_w(out.t[3].s, WxsFont::F8) / 2, 128 + 10);
+      } else {
+        CHECK_EQ((int) out.n, 4);
+      }
+    }
+  }
+  // Three characters on 64x64 take 8x16 to fit beside the picture, the
+  // degree ring right after them
+  for (int t10 : {1040, 104}) {  // 104 F, then 10.4 F as -12 C
+    WxForecast g = f;
+    g.t10 = (int16_t) t10;
+    WxPageIn in = page_in(at(9, 0), 64, 64);
+    in.fahrenheit = t10 == 1040;
+    in.look = WxLook::BIG;
+    WxPageView v;
+    wx_page_compose(in, g, v);
+    CHECK_EQ(wx_letters(v.temp), (size_t) 3);
+    F1Frame fr;
+    fr.w = 64;
+    fr.h = 64;
+    fr.px = px;
+    WxsTexts out;
+    wx_page_draw(fr, v, 0, out);
+    CHECK(out.t[0].font == WxsFont::F16 && out.t[0].x == 36 && out.t[0].y == 9);
+    CHECK_EQ(px[11 * 64 + 37 + 24 + 1], f1_565(kWxsWhite));  // the ring's top
+  }
+}
+
 static void test_showing_and_after() {
   CHECK(showing_now("Weather", false, false, false, true) == Showing::PICKED);
   CHECK(showing_now("Weather", false, false, false, false) == Showing::AUTO);
@@ -881,6 +1101,8 @@ int main() {
   test_rain_and_live();
   test_held();
   test_layout();
+  test_looks();
+  test_big_layout();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
