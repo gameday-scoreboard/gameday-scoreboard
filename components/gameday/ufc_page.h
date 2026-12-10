@@ -33,6 +33,7 @@
 
 #include "pixel_font.h"
 #include "ufc.h"
+#include "ufc_result.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -212,6 +213,7 @@ struct UfcPageIn {
   const UfcCard *card{nullptr};
   int bout{-1};                         // the bout on the board, -1 for a message
   const UfcBoutInfo *info{nullptr};     // its document, when read
+  const UfcResult *result{nullptr};     // how it ended, when read
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
   const char *cue{nullptr};             // in place of the weight class for a moment: "SUB ATTEMPT"
   // The look: faces, or flags and rows. The red corner's picture then the
@@ -223,8 +225,9 @@ struct UfcPageIn {
   const char *msg_sub{nullptr};
 };
 
-// The line over the clock: R3, WALKOUTS, FINAL R4 or UP NEXT
-inline void ufc_state_text(char *out, size_t n, const UfcBout &b) {
+// The line over the clock: R3, WALKOUTS, KO R4 (FINAL R4 until its result
+// is read) or UP NEXT
+inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcResult *result = nullptr) {
   switch (b.state) {
     case UfcState::LIVE:
       snprintf(out, n, "R%u", (unsigned) b.round);
@@ -235,12 +238,17 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b) {
     case UfcState::END:
       snprintf(out, n, "FIGHT OVER");
       return;
-    case UfcState::FINAL:
+    case UfcState::FINAL: {
+      const UfcMethod m = result != nullptr ? result->method : UfcMethod::NONE;
+      const char *word = m == UfcMethod::NO_CONTEST ? "NC" : ufc_method_word(m);
+      if (word[0] == '\0')
+        word = "FINAL";
       if (b.round > 0)
-        snprintf(out, n, "FINAL R%u", (unsigned) b.round);
+        snprintf(out, n, "%s R%u", word, (unsigned) b.round);
       else
-        snprintf(out, n, "FINAL");
+        snprintf(out, n, "%s", word);
       return;
+    }
     case UfcState::CANCELED:
       snprintf(out, n, "CANCELED");
       return;
@@ -382,7 +390,7 @@ inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
     const int w = ufc_text_w(text, UfcFont::F8), x = w < 30 ? 15 - w / 2 : 0;
     ufc_text(c, i == 0 ? x : 128 - x - w, 38, text, kUfcSoft, UfcFont::F8);
   }
-  ufc_state_text(text, sizeof(text), b);
+  ufc_state_text(text, sizeof(text), b, in.result);
   ufc_state_c(c, 64, 10, text, 126 - 2 * kFace);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   ufc_text_c(c, 64, 22, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey, UfcFont::F16);
@@ -402,7 +410,7 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   ufc_text_r(c, 64, 30, text, ufc_corner_rgb(b, b.blue, kUfcBlue), UfcFont::F8);
   // Between the faces: the round on, or VS before the bout, over the pips. A
   // longer state (FINAL R4, UP NEXT) goes under the names.
-  ufc_state_text(text, sizeof(text), b);
+  ufc_state_text(text, sizeof(text), b, in.result);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   if (b.state == UfcState::LIVE) {
     ufc_text_c(c, 32, 2, text, kUfcWhite, UfcFont::F8);
@@ -435,7 +443,7 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
     }
   }
   ufc_fill(c, 0, 31, c.w - 1, 31, kUfcOff);
-  ufc_state_text(text, sizeof(text), b);
+  ufc_state_text(text, sizeof(text), b, in.result);
   ufc_big_text(big, sizeof(big), b, in.clock_s);
   const uint32_t rgb = b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey;
   if (!ufc_has_clock(b)) {

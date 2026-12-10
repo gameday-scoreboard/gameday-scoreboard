@@ -1453,6 +1453,31 @@ static void test_ha_fields() {
   CHECK_EQ(ha_period_text(g), std::string("End of 1st"));
 
   // The webhook's address and the reminder's lead.
+  {
+    const std::string wrong = "http://192.0.2.1/x", right = "http://192.168.1.20:1880/gameday";
+    // A test post to the wrong address times out after the right one was
+    // saved: still "Nothing posted yet".
+    int status = -1;
+    uint32_t sent = 0;
+    hook_take_result(wrong, right, 0, status, sent);
+    CHECK_EQ(status, -1);
+    // Nor does a good answer from the old address pass for the new one's.
+    hook_take_result(wrong, right, 200, status, sent);
+    CHECK_EQ(status, -1);
+    CHECK_EQ(sent, 0u);
+    // Turned off with a post on its way.
+    hook_take_result(wrong, "", 200, status, sent);
+    CHECK_EQ(status, -1);
+    // The address's own posts: delivered, an error, no answer.
+    hook_take_result(right, right, 204, status, sent);
+    CHECK_EQ(status, 204);
+    CHECK_EQ(sent, 1u);
+    hook_take_result(right, right, 500, status, sent);
+    CHECK_EQ(status, 500);
+    hook_take_result(right, right, 0, status, sent);
+    CHECK_EQ(status, 0);
+    CHECK_EQ(sent, 1u);
+  }
   CHECK(hook_url_ok(""));
   CHECK(hook_url_ok("http://192.168.1.20:1880/gameday"));
   CHECK(hook_url_ok("http://homeassistant.local:8123/api/webhook/gameday-abc"));
@@ -2351,6 +2376,29 @@ static void test_schedule_due() {
   uint32_t before_wrap = 0xFFFFFFFFu - 1000u;
   CHECK(!schedule_due(true, false, 2000, before_wrap, kSix));  // ~3 s old
   CHECK(schedule_due(true, false, before_wrap + 1000u + kSix, before_wrap, kSix));
+}
+
+// Live games with nothing live and a first favorite whose season is over:
+// the team read names no next game, and stays good for six hours.
+static void test_team_step() {
+  Schedule none;
+  CHECK(parse_team_str(R"({"team":{"id":"8","color":"9d2235","nextEvent":[]}})", none));
+  CHECK(none.valid);
+  CHECK_EQ(none.event_id, "");
+  const uint32_t read = 1000;
+  // "Still no live games" comes back here 15 minutes after the team read:
+  // no read of a game without an id.
+  const uint32_t scan = read + 15u * 60u * 1000u;
+  CHECK(team_step(none, schedule_due(none.valid, false, scan, read, kSix)) == TeamStep::WAIT);
+  // Six hours on, or at Refresh Now, the team is read again.
+  CHECK(team_step(none, schedule_due(none.valid, false, read + kSix, read, kSix)) == TeamStep::TEAM);
+  CHECK(team_step(none, schedule_due(none.valid, true, scan, read, kSix)) == TeamStep::TEAM);
+  // Never read: the team first.
+  CHECK(team_step(Schedule{}, schedule_due(false, false, scan, 0, kSix)) == TeamStep::TEAM);
+  // A team with a next game has that game polled.
+  Schedule next = none;
+  next.event_id = "401872999";
+  CHECK(team_step(next, schedule_due(next.valid, false, scan, read, kSix)) == TeamStep::GAME);
 }
 
 // Live games keeps the game it followed across a restart (startup.h,
@@ -6510,6 +6558,25 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, 0);  // /gameday/state leaves update_shown out until it shows
   CHECK(update_nudge_on(in, fresh));
   CHECK_EQ(fresh.since, in.now);
+}
+
+static void test_update_check() {
+  // Running until the updater says something or a minute is up.
+  UpdateCheck c = UpdateCheck::RUNNING;
+  CHECK(update_check_next(c, false, 59999) == UpdateCheck::RUNNING);
+  CHECK(update_check_next(c, true, 0) == UpdateCheck::FAILED);
+  CHECK(update_check_next(c, false, 60000) == UpdateCheck::FAILED);
+  // An error from an install or the panel's own check is no failed tap.
+  CHECK(update_check_next(UpdateCheck::DONE, true, 0) == UpdateCheck::DONE);
+  // An answer ends it, and a later one takes back a failed check.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, true) == UpdateCheck::DONE);
+  CHECK(update_check_published(UpdateCheck::FAILED, false, true) == UpdateCheck::DONE);
+  // Follow beta forgetting a release, and a failed install's "available", aren't answers.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, false) == UpdateCheck::RUNNING);
+  CHECK(update_check_published(UpdateCheck::FAILED, true, true) == UpdateCheck::FAILED);
+  CHECK(update_check_word(UpdateCheck::DONE) == nullptr);
+  CHECK(std::string(update_check_word(UpdateCheck::RUNNING)) == "checking");
+  CHECK(std::string(update_check_word(UpdateCheck::FAILED)) == "failed");
 }
 
 static void test_update_mark() {
@@ -12252,6 +12319,7 @@ int main() {
   test_followed_favorite();
   test_schedule_league();
   test_schedule_due();
+  test_team_step();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
@@ -12329,6 +12397,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_check();
   test_update_mark();
   test_boot_log();
   test_health_json();

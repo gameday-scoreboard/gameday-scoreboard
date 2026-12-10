@@ -84,6 +84,11 @@ inline bool ufc_before(const UfcCard &c, int bout, int64_t now) {
          !ufc_underway(c);
 }
 
+// The last read ran with no clock (a power cut) and it is set now: read again,
+// since that one couldn't tell it was fight day and skipped the tapes, and the
+// next could be half an hour off.
+inline bool ufc_clock_came(bool no_clock, int64_t now) { return no_clock && now != 0; }
+
 // Local calendar days from now to `at`: 0 today, 1 tomorrow
 inline int ufc_days(int64_t at, int64_t now) {
   auto day = [](int64_t t) {

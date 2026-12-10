@@ -73,6 +73,8 @@ On iPhone, until a team or a mode is picked, the panel's Board shows **Make it y
 
 If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
+On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
+
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
 
 After those 30 seconds a new panel goes back to **Scan to set up**. Before, it said it was waiting for that network after a power cut, and later that Wi-Fi was lost.
@@ -90,6 +92,8 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 The page says **Saved**, names the network the panel is joining, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
 If the button doesn't open the page, your phone isn't back on your Wi-Fi yet. Wait a few seconds and tap it again. Or scan the QR code the panel shows next (below) with your phone's camera.
+
+If the page says **Not saved**, no network was picked, or the name or password was too long. Tap **Back to the list**, pick your network and save again. Nothing on the panel changed.
 
 ## Use 2.4 GHz Wi-Fi
 
@@ -126,7 +130,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 - **Quick start**, about 1 minute: the panel's name, where home is and what the panel is for.
 - **Make it yours**, about 3 minutes: the panel's name, then a few questions about what you watch and what the panel does between games.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again.
 
 ### What the panel shows during setup
 
@@ -174,7 +178,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
    - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
    - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **Between games**.
 
-   With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
+   With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. If you run setup again and pick a different one, what **Game days only** or **Clock and scores** set before is undone: **Game-day wake** goes off, **After the game** goes back to **Stay on the scoreboard**, and **Next game** comes back on. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
 4. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game (see [What the panel shows during setup](#what-the-panel-shows-during-setup)). It says in a sentence what the panel does now, like **The Dallas Cowboys' games, and their next game in between.**, and lists your teams' next games under **Your week**, up to five, with the day and time. **Want to make it yours?** asks the rest of the Make it yours questions. **Done** closes setup.
 
 ### Make it yours
@@ -198,7 +202,7 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
-A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage. It never does that while you're connected to it from the app.
+A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
 
 ## The panel remembers up to five networks
 

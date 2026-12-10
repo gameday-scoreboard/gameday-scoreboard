@@ -284,6 +284,7 @@
   "wake_now": "",
   "autoupd": false,
   "beta": false,
+  "update_check": "failed",
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,

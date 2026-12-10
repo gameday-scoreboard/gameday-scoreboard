@@ -6,6 +6,7 @@
 // gameday.cpp with the other reads, beside the fetch task's reader.
 #include "gameday.h"
 #include "in_place.h"
+#include "ufc_splash.h"
 
 #include <cstring>
 
@@ -103,7 +104,11 @@ bool GamedayComponent::ufc_due_() {
   if (d.fail.waiting(now))
     return false;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-  return d.read_ms == 0 || now - d.read_ms >= ::espn::ufc_every(d.card, tnow);
+  uint32_t every = ::espn::ufc_every(d.card, tnow);
+  // The main event just ended: its winner and how it ended are still coming in
+  if (every > ::espn::kUfcCardMs && this->ufc_held_() != 0)
+    every = ::espn::kUfcCardMs;
+  return d.read_ms == 0 || now - d.read_ms >= every || ::espn::ufc_clock_came(d.no_clock, tnow);
 }
 
 void GamedayComponent::start_ufc_job_() {
@@ -111,9 +116,10 @@ void GamedayComponent::start_ufc_job_() {
   Job &j = this->job_;
   j.generation = this->generation_;
   j.need_ufc = true;
-  j.ufc_held = this->ufc_held_();
+  j.ufc_held = ::espn::ufc_read_held(this->ufc_.card, this->ufc_.shown, this->ufc_held_());
   j.ufc_have = this->ufc_.info.bout;
   j.ufc_now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  this->ufc_.no_clock = j.ufc_now == 0;
   j.ufc_tape[0] = this->ufc_.tape[0];
   j.ufc_tape[1] = this->ufc_.tape[1];
   this->ufc_.read_ms = millis() == 0 ? 1 : millis();
@@ -145,19 +151,26 @@ void GamedayComponent::apply_ufc_job_() {
   }
   d.fail.ms = 0;
   d.fail.b.clear();
-  // The details read keeps its own wait: a refusal holds off only it
+  // The details, the result and the fighters keep their own wait: a refusal
+  // holds off only those
   if (j.ufc_info_tried) {
     const bool waited = d.info_wait.ms != 0;
     if (d.info_wait.result(now, j.ufc_info_read, j.ufc_info_http, j.retry_after_ms, random_uint32()))
-      ESP_LOGW(TAG, "UFC: ESPN refused the bout's details (HTTP %d), %u in a row; next try in %us, the card reads go on",
+      ESP_LOGW(TAG,
+               "UFC: ESPN refused a bout's or fighter's details (HTTP %d), %u in a row; next try in %us, the card "
+               "reads go on",
                j.ufc_info_http, (unsigned) d.info_wait.b.streak, (unsigned) (d.info_wait.backoff_ms / 1000));
     else if (waited && d.info_wait.ms == 0)
-      ESP_LOGI(TAG, "UFC: the bout's details read again");
+      ESP_LOGI(TAG, "UFC: ESPN sends the details again");
   }
   // The bout on the board ended since the last read: it stays a while
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
   const bool new_card = j.ufc_card.event != d.card.event || !d.card.valid;
+  if (was >= 0 && before != ::espn::UfcState::FINAL) {
+    memcpy(d.splash.red_before, d.card.bout[was].red.record, sizeof(d.splash.red_before));
+    memcpy(d.splash.blue_before, d.card.bout[was].blue.record, sizeof(d.splash.blue_before));
+  }
   // A knockdown or a submission attempt in the bout on, against the card before
   const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
   if (::espn::ufc_moment_read(d.moment, j.ufc_card, fresh ? &d.card : nullptr, now)) {
@@ -182,6 +195,24 @@ void GamedayComponent::apply_ufc_job_() {
   const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
   if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
+  if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result))
+    d.result = j.ufc_result;
+  // A bout that ended on the board gets its splash once ESPN has the result,
+  // and another if ESPN changes who won or how
+  if (board >= 0 && on_board == this->ufc_held_() && ::espn::ufc_splash_due(d.splash, d.card.bout[board], d.result)) {
+    const ::espn::UfcBout &b = d.card.bout[board];
+    const ::espn::UfcFighter *w = ::espn::ufc_winner(b);
+    d.splash.bout = b.id;
+    d.splash.start_ms = now;
+    d.splash.cards_ms = 0;
+    d.splash.method = d.result.method;
+    d.splash.winner = w != nullptr ? w->id : 0;
+    ESP_LOGI(TAG, "UFC: splash %s, %s, %s R%u %u:%02u", ::espn::ufc_method_word(d.result.method),
+             w != nullptr ? w->name : "no winner", d.result.how, (unsigned) b.round, (unsigned) (b.clock_s / 60),
+             (unsigned) (b.clock_s % 60));
+  }
+  if (board >= 0)
+    ::espn::ufc_splash_cards(d.splash, d.card.bout[board], now - d.splash.start_ms);
   for (int i = 0; i < 2; i++) {
     const ::espn::UfcTape &t = j.ufc_tape[i];
     if (t.id == d.tape[i].id)
@@ -302,6 +333,10 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.card = &d.card;
   in.bout = pick;
   in.info = info;
+  in.result = d.result.bout == b.id ? &d.result : nullptr;
+  if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
+      ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
+    return;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
   this->ufc_pictures_(b, c.w >= 128, in);
   if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))

@@ -54,6 +54,19 @@ as ESPN sent them:
   `bout_prelim_401937586.json`: the 12/5 main event (`matchNumber` 1), the
   co-main (2) and the first prelim (14, "Prelims"), none a title fight.
 
+The `status_*.json` files are single bouts' status documents on the core
+API (the address above with `/status`), as ESPN sent them, one for each way
+a bout ends. From the 12/5 card, read 2026-12-08: `ko` (401933596, punches),
+`sub` (401933601, triangle choke), `unanimous` (401938020) and `split`
+(401933598). That card had no other kind, so the rest are from past cards,
+read 2026-12-09: `draw` (401867662, Padilla vs Mederos, 2026-04-11),
+`no_contest` (401800640, Aspinall vs Gane, 2025-10-25), `majority`
+(401830936, Klein vs Rebecki, 2025-10-25), `dq` (401640423, Severino vs
+Lima, 2024-03-23) and `doctor` (401698646, Rongzhu vs Padilla, 2024-09-07).
+
+- `card_results.json`: those five past bouts as the site scoreboard has
+  them, put together by hand under one made-up event.
+
 The `fighter_*.json` files are UFC 335's main event fighters' documents on
 the core API (`sports.core.api.espn.com/v2/sports/mma/athletes/<id>`),
 recorded 2026-12-09, cut to the fields about the fighter's size and age:
