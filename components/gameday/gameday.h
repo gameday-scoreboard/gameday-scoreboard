@@ -61,6 +61,7 @@
 #include "ha_events.h"
 #include "board_text.h"
 #include "card_size.h"
+#include "screen_picture.h"
 #include "other_scores.h"
 #include "scroll_speed.h"
 #include "health.h"
@@ -676,9 +677,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // up until the next game is near (pages/weather.yaml, on the "weather"
   // action, which fires each time this changes).
   bool weather_between() const { return this->wake_wxp_; }
-  // What the Weather page draws now (weather_page.h), wide for two panels.
+  // What the Weather page draws now (weather_page.h), for a w x h screen.
   // Main loop only.
-  void weather_view(::espn::WxPageView &v, bool wide) const;
+  void weather_view(::espn::WxPageView &v, int w, int h) const;
   // The other scores list for a bigger screen's second area (other_scores.h):
   // in Favorite teams, every favorite's game but the board's. Empty in the
   // other modes. Main loop only.

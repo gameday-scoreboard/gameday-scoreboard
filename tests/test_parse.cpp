@@ -8889,7 +8889,8 @@ static void test_weather() {
   CHECK_EQ(url_encode("S\xC3\xA3o"), std::string("S%C3%A3o"));
   CHECK_EQ(forecast_url(32.95457f, -97.01501f, "America/Chicago"),
            std::string("https://api.open-meteo.com/v1/forecast?latitude=32.9546&longitude=-97.0150"
-                       "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,"
+                       "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,"
+                       "wind_speed_10m&daily=weather_code,temperature_2m_max,"
                        "temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,"
                        "precipitation_probability,is_day&temperature_unit=fahrenheit&timezone=America%2FChicago"
                        "&forecast_days=4&forecast_hours=15"));
