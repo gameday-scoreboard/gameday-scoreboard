@@ -171,6 +171,10 @@ In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or *
 :::
 
 :::note[Coming in the next app update]
+On Android, **Check for updates** in **Device** says **Could not reach the update server. Try again in a minute.** when the check fails, as the device page does, where it could say **You're up to date**. The firmware line under it says so too, until a check gets through. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
+:::
+
+:::note[Coming in the next app update]
 On Android, **Forget** on the network the panel is on says what happens before you confirm: the panel moves to your next saved network now, or stays on it if it's the only one. The move needs firmware that does it. A panel that hasn't updated yet stays connected until it restarts. See [Wi-Fi](/using/wifi/).
 :::
 
