@@ -1399,6 +1399,8 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
   f.speed = speed;
   f.intensity = intensity;
   f.page = page;
+  // Before the callbacks below, which would take it for a hand pick.
+  this->fx_kept_back_();
   // Any of the four changing while a playlist plays is somebody picking by
   // hand (the device page, the app, Home Assistant), unless the player is
   // writing them itself (the guard flag, fx_playlists.h fx_hand_pick).
@@ -1449,6 +1451,57 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
   this->fx_changed_();
 }
 
+// ---- The effect kept through a restart (fx_kept.h) --------------------------------
+
+::espn::FxKept GamedayComponent::fx_now_() const {
+  const FxState *f = this->fx_state_;
+  if (f == nullptr || f->effect == nullptr || !f->speed->has_state() || !f->intensity->has_state())
+    return {};
+  auto at = f->effect->active_index();
+  return ::espn::fx_kept(at.has_value() ? f->effect->option_at(*at) : "", (int) f->speed->state,
+                         (int) f->intensity->state);
+}
+
+void GamedayComponent::fx_kept_back_() {
+  FxState &f = this->fx_();
+  f.kept_pref = global_preferences->make_preference<::espn::FxKept>(fnv1_hash("gameday_fxkept_v1"));
+  ::espn::FxKept saved{};
+  if (f.kept_pref.load(&saved)) {
+    saved.effect[::espn::kFxEffectNameMax] = ' ';
+    if (!::espn::fx_kept_comes_back(saved, this->start_reason_)) {
+      ESP_LOGW(TAG, "Effects: not back on %s, the panel restarted from a crash or a freeze", saved.effect);
+    } else if (::espn::fx_kept_restore(
+                   saved,
+                   [&f](const char *e) {
+                     if (!f.effect->has_option(e))
+                       return false;
+                     f.effect->make_call().set_option(e).perform();
+                     return true;
+                   },
+                   [&f]() { return (int) f.speed->state; },
+                   [&f](int v) { f.speed->make_call().set_value(v).perform(); },
+                   [&f]() { return (int) f.intensity->state; },
+                   [&f](int v) { f.intensity->make_call().set_value(v).perform(); })) {
+      ESP_LOGI(TAG, "Effects: %s, speed %u, intensity %u, as before the restart", saved.effect,
+               (unsigned) saved.speed, (unsigned) saved.intensity);
+    } else {
+      ESP_LOGW(TAG, "Effects: %s isn't in this firmware", saved.effect);
+    }
+  }
+  f.keeper.last = this->fx_now_();
+}
+
+void GamedayComponent::fx_keep_tick_(uint32_t now) {
+  FxState &f = this->fx_();
+  const ::espn::FxKept cur = this->fx_now_();
+  if (!::espn::fx_keep_step(f.keeper, cur, this->fx_player_.list != 0 || this->fx_hol_.up >= 0, now))
+    return;
+  ESP_LOGD(TAG, "Effects: %s, speed %u, intensity %u saved", cur.effect, (unsigned) cur.speed,
+           (unsigned) cur.intensity);
+  f.kept_pref.save(&cur);
+  this->sync_prefs_();
+}
+
 // ---- Effects between games (wake.h, After::EFFECTS) -----------------------------
 
 bool GamedayComponent::fx_page_is_(const char *name) const {
@@ -1480,6 +1533,8 @@ void GamedayComponent::fx_between_tick_() {
   // After the check, so a holiday is on an effect the panel just put up
   // before its first frame.
   this->fx_theme_tick_();
+  // After the holiday's step, which puts the owner's effect back.
+  this->fx_keep_tick_(now);
 }
 
 void GamedayComponent::fx_between_check_(uint32_t now) {

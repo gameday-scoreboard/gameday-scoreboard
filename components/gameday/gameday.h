@@ -53,6 +53,7 @@
 #include "golf_page.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
+#include "fx_kept.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -1778,6 +1779,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     number::Number *speed{nullptr};
     number::Number *intensity{nullptr};
     select::Select *page{nullptr};  // "Select Page" (Showing)
+    // The effect, speed and intensity kept through a restart (fx_kept.h)
+    ::espn::FxKeeper keeper;
+    ESPPreferenceObject kept_pref;
   };
   FxState *fx_state_{nullptr};
   ::espn::FxPlayer fx_player_;
@@ -1791,6 +1795,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fx_tick_();
   void fx_show_();
   void fx_changed_();
+  ::espn::FxKept fx_now_() const;  // what the effect controls say
+  void fx_kept_back_();            // at boot, before anything watches the controls
+  void fx_keep_tick_(uint32_t now);
   // After the game is Effects (wake.h): the Effects page between games.
   // fx_want_ is what the last check asked for; fx_ours_ says the page is up
   // because of it (only an effect the panel put up comes down by itself);

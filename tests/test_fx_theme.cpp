@@ -1,9 +1,11 @@
 // Team colors in the effects and the holiday effects
 // (components/gameday/fx_theme.h): the color slots, the date table and the
-// holiday's start, switch, end and hand pick.
+// holiday's start, switch, end and hand pick. And the effect kept through a
+// restart (components/gameday/fx_kept.h).
 #include <cstdio>
 #include <cstring>
 
+#include "fx_kept.h"
 #include "fx_theme.h"
 
 using namespace espn;
@@ -98,6 +100,137 @@ void test_steps() {
   TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START, "next stretch has it again");
 }
 
+// A panel's effect controls, doing what wled_fx's engine does: every start is
+// on Matrix, an effect brings its own speed and intensity, and one set by
+// hand carries over to the next effect. The defaults are made up, and differ.
+struct FakePanel {
+  const char *effect = "Matrix";
+  int speed = 10, intensity = 20;
+  bool speed_set = false, intensity_set = false;
+  FxKeeper keeper;
+  uint32_t ms = 0;
+  FxKept *flash;
+  int writes = 0;
+
+  FakePanel(FxKept &f, Restart why) : flash(&f) {
+    if (fx_kept_comes_back(f, why))
+      fx_kept_restore(
+          f, [this](const char *e) { return this->pick(e); }, [this]() { return this->speed; },
+          [this](int v) { this->set_speed(v); }, [this]() { return this->intensity; },
+          [this](int v) { this->set_intensity(v); });
+    keeper.last = fx_kept(effect, speed, intensity);
+  }
+  bool pick(const char *name) {
+    static const struct {
+      const char *name;
+      int speed, intensity;
+    } kAll[] = {{"Matrix", 10, 20}, {"Plasma Ball", 30, 40}, {"Rain", 50, 60}};
+    for (auto &e : kAll)
+      if (strcmp(e.name, name) == 0) {
+        effect = e.name;
+        if (!speed_set)
+          speed = e.speed;
+        if (!intensity_set)
+          intensity = e.intensity;
+        return true;
+      }
+    return false;
+  }
+  void set_speed(int v) { speed = v, speed_set = true; }
+  void set_intensity(int v) { intensity = v, intensity_set = true; }
+  // The panel's check, four times a second
+  void run(uint32_t for_ms, bool busy = false) {
+    for (uint32_t end = ms + for_ms; ms != end; ms += 250) {
+      FxKept now = fx_kept(effect, speed, intensity);
+      if (fx_keep_step(keeper, now, busy, ms)) {
+        *flash = now;
+        writes++;
+      }
+    }
+  }
+  bool is(const char *e, int s, int i) const { return strcmp(effect, e) == 0 && speed == s && intensity == i; }
+};
+
+void test_kept() {
+  FxKept flash{};
+  {
+    FakePanel p(flash, Restart::POWER);
+    TCHECK(p.is("Matrix", 10, 20), "a new panel starts on the firmware's effect");
+    p.run(10000);
+    TCHECK(p.writes == 0, "nothing picked, nothing written");
+    p.pick("Plasma Ball");
+    p.set_speed(200);
+    p.set_intensity(90);
+    p.run(5000);
+    TCHECK(p.writes == 1, "one pick, %d writes", p.writes);
+  }
+  for (Restart why : {Restart::RESTART, Restart::UPDATE, Restart::POWER, Restart::BROWNOUT, Restart::USB}) {
+    FakePanel p(flash, why);
+    TCHECK(p.is("Plasma Ball", 200, 90), "after %s: %s %d %d", restart_key(why), p.effect, p.speed, p.intensity);
+    p.run(10000);
+    TCHECK(p.writes == 0, "coming back writes nothing");
+  }
+  // A crash or a freeze: the firmware's effect, and the pick is still there
+  // for the start after.
+  for (Restart why : {Restart::CRASH, Restart::WATCHDOG}) {
+    FakePanel p(flash, why);
+    TCHECK(p.is("Matrix", 10, 20), "after a %s", restart_key(why));
+    p.run(10000);
+    TCHECK(p.writes == 0 && strcmp(flash.effect, "Plasma Ball") == 0, "a %s keeps the pick", restart_key(why));
+  }
+  // A playlist or a holiday has the controls: not the owner's.
+  {
+    FakePanel p(flash, Restart::RESTART);
+    p.pick("Rain");
+    p.run(60000, true);
+    TCHECK(p.writes == 0, "a playlist's effect isn't kept");
+    // It stopped, and the panel stays on that effect.
+    p.run(5000);
+    TCHECK(p.writes == 1 && strcmp(flash.effect, "Rain") == 0, "the effect a stopped playlist left up is");
+  }
+  // A slider dragged for ten seconds is one write, of where it ended.
+  {
+    FakePanel p(flash, Restart::RESTART);
+    for (int v = 100; v < 140; v++) {
+      p.set_speed(v);
+      p.run(250);
+    }
+    TCHECK(p.writes == 0, "still moving");
+    p.run(5000);
+    TCHECK(p.writes == 1 && flash.speed == 139, "%d writes, speed %d", p.writes, flash.speed);
+    // Moved and put back: nothing to write.
+    p.set_speed(7);
+    p.run(500);
+    p.set_speed(139);
+    p.run(5000);
+    TCHECK(p.writes == 1, "put back");
+  }
+  // An effect left on its own speed doesn't pass it on to the next one.
+  {
+    flash = fx_kept("Plasma Ball", 30, 40);
+    FakePanel p(flash, Restart::RESTART);
+    TCHECK(p.is("Plasma Ball", 30, 40), "its own settings");
+    p.pick("Rain");
+    TCHECK(p.is("Rain", 50, 60), "the next effect has its own: %d %d", p.speed, p.intensity);
+  }
+  // An effect a later firmware dropped: its speed isn't put on another.
+  {
+    flash = fx_kept("Gone", 255, 0);
+    FakePanel p(flash, Restart::UPDATE);
+    TCHECK(p.is("Matrix", 10, 20), "an effect this build lacks");
+  }
+  // The smallest and largest, over the millisecond counter's wrap
+  {
+    FakePanel p(flash, Restart::POWER);
+    p.ms = 0u - 1000u;
+    p.set_speed(0);
+    p.set_intensity(255);
+    p.run(5000);
+    FakePanel q(flash, Restart::POWER);
+    TCHECK(p.writes == 1 && q.is("Matrix", 0, 255), "0 and 255: %d %d", q.speed, q.intensity);
+  }
+}
+
 }  // namespace
 
 int run_fx_theme_tests(int &total_checks) {
@@ -105,6 +238,7 @@ int run_fx_theme_tests(int &total_checks) {
   test_slots();
   test_dates();
   test_steps();
+  test_kept();
   total_checks += checks;
   return failures;
 }
