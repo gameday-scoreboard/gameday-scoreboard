@@ -7,7 +7,8 @@ The `card_*.json` files are ESPN's site scoreboard for `mma/ufc`
 down for size by dropping keys the panel doesn't read (`links`,
 `headshot`, `flag`, `logos`, `broadcasts`, `geoBroadcasts`, `venue`,
 `leagues`, `season`, `day`, `notes`, `tickets`, `odds`, `situation`, `uid`,
-`flags`); everything else is as ESPN sent it.
+`flags`); everything else is as ESPN sent it. `card_main_r3.json` keeps each
+fighter's `flag.href`, which the panel reads.
 
 Recorded on fight night, UFC Fight Night: Adesanya vs Kopylov (event
 600062700, 14 bouts), 2026-12-05, times in UTC:

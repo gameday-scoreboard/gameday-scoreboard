@@ -41,7 +41,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### ✨ New
 
-- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's color with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event, with a flash for each knockdown, and between bouts who is up next and the last result
+- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, from the early prelims to the main event, with a flash for each knockdown, and between bouts who is up next and the last result
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
@@ -57,6 +57,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 - ⛳ **Golf** films on a 64 wide panel: the eagle film names the golfer on its top line, and a 12 letter name like **THORBJORNSEN** fits whole in the playoff film
 - 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
+- 🏐 **Season recap** no longer says a volleyball team won the NCAA tournament when it was knocked out or is still playing, and women's college basketball and men's college hockey teams get their round, like **lost NCAA Sweet 16**
 
 ## v2026.12.0
 

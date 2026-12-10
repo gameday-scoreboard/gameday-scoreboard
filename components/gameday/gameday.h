@@ -1594,6 +1594,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
     ::espn::UfcMoment moment;  // the last knockdown or submission attempt, and the plays seen
+    // The look last logged and its bout: 0 pictures on their way, 1 faces, 2 flags
+    uint8_t look{0};
+    uint32_t look_bout{0};
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
     ::espn::UfcInfoWait info_wait;  // the bout details' own wait after ESPN refused them
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
@@ -1602,6 +1605,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
   void ufc_frame_();
+  void ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in);
+  void ufc_picture_(const char *url, ::espn::UfcPic &out);
   bool ufc_due_();    // a read due now
   void start_ufc_job_();
   void run_ufc_job_();
