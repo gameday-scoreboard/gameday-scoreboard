@@ -242,6 +242,8 @@ The iPhone app gets **Degrees** in its **Weather** section and the kickoff forec
 
 :::note[Coming in the next app update]
 On iPhone and Android, the **Weather** section also has the device page's **Bottom line**, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). It shows once the panel runs firmware with the setting.
+
+**Weather look**, under **Bottom line** in both apps, picks how the Weather page draws the weather: **Sky**, **Big picture** or **Take turns** (see [Pick a look](/using/weather/#pick-a-look)). It shows once the panel runs firmware with the setting.
 :::
 
 On iPhone and Android, **Display** has the device page's **Game-day wake** and **After the game**, under the night schedule in **Screen** on iPhone and under ticker speed in the **Screen** card on Android: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on **Turn off** or **Show the clock**, and the line under **After the game** says what the panel will do. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). They show once the panel runs firmware with them.
