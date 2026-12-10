@@ -1332,6 +1332,69 @@ static void test_ha_events_stale() {
   CHECK(wr.update(x, at).empty());  // the old copy went away, the 7 never counted twice
 }
 
+// What comes while a score is being taken back goes out once the 90 s are up.
+static void test_ha_events_after_correction() {
+  // A goal ruled out, then full time: one final, a draw.
+  HaTracker t;
+  t.update(live(2, 1), ha_ctx(0));
+  CHECK(t.update(live(1, 1), ha_ctx(10)).empty());
+  GameSnapshot over = live(1, 1, GameState::POST);
+  CHECK(t.update(over, ha_ctx(70)).empty());
+  auto e = t.update(over, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("draw"));
+  CHECK(t.update(over, ha_ctx(120)).empty());
+
+  // A touchdown overturned, then a field goal.
+  HaTracker f;
+  f.update(live(6, 7), ha_ctx(0));
+  CHECK(f.update(live(0, 7), ha_ctx(10)).empty());
+  CHECK(f.update(live(3, 7), ha_ctx(60)).empty());
+  e = f.update(live(3, 7), ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
+  CHECK(f.update(live(3, 7), ha_ctx(120)).empty());
+
+  // The same, read from the other side when the 90 s are up.
+  HaTracker o;
+  o.update(live(6, 7), ha_ctx(0));
+  o.update(live(0, 7), ha_ctx(10));
+  GameSnapshot theirs = live(7, 3);
+  std::swap(theirs.team_abbr, theirs.opp_abbr);
+  e = o.update(theirs, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].team, std::string("DAL"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+
+  // A basket at the buzzer waved off: the lower score and the final are the
+  // same read.
+  HaTracker b;
+  b.update(live(78, 77), ha_ctx(0));
+  over = live(76, 77, GameState::POST);
+  CHECK(b.update(over, ha_ctx(10)).empty());
+  e = b.update(over, ha_ctx(100));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("loss"));
+  CHECK(b.update(over, ha_ctx(110)).empty());
+
+  // A final already sent, its score corrected later: no second one.
+  HaTracker d;
+  d.update(live(78, 77), ha_ctx(0));
+  CHECK_EQ(kinds(d.update(live(78, 77, GameState::POST), ha_ctx(10))), std::string("final"));
+  CHECK(d.update(over, ha_ctx(20)).empty());
+  CHECK(d.update(over, ha_ctx(110)).empty());
+  CHECK(d.update(over, ha_ctx(120)).empty());
+
+  // Both scores taken back, one after the other: nothing to send.
+  HaTracker two;
+  two.update(live(2, 1), ha_ctx(0));
+  CHECK(two.update(live(1, 1), ha_ctx(10)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(60)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(110)).empty());
+  CHECK_EQ(kinds(two.update(live(2, 0), ha_ctx(120))), std::string("score"));
+}
+
 // The fields Home Assistant and the webhook get, and the sensors' words.
 static void test_ha_fields() {
   HaTracker t;
@@ -8435,6 +8498,9 @@ static void test_season() {
   CHECK(r.post && !r.post_won);
   CHECK_EQ(std::string(r.round), std::string("NCAA Sweet 16"));
   CHECK_EQ(recap_body(r, Sport::BASKETBALL, "23-10"), std::string("23-10\nlost NCAA Sweet 16"));
+  // The women's (South Carolina, lost the 2026 title game).
+  CHECK(parse_season_str(slurp("fixtures/schedule_wcbb_sc_2026_post.json"), 2579, r));
+  CHECK_EQ(recap_body(r, Sport::BASKETBALL, "31-3"), std::string("31-3\nlost NCAA National Championship"));
 
   CHECK_EQ(season_url(League::NFL, 6, true), schedule_url(League::NFL, 6));
   CHECK_EQ(season_url(League::MLS, 18267, false), schedule_url(League::MLS, 18267));
@@ -8466,6 +8532,10 @@ static void test_season() {
            std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NCAA Men's Basketball Championship - National Championship", "Postseason"),
            std::string("NCAA National Championship"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Regional 4 in Sacramento - Sweet 16", "Postseason"),
+           std::string("NCAA Sweet 16"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Final Four", "Postseason"),
+           std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NIT - Quarterfinal", "Postseason"), std::string("NIT Quarterfinal"));
   CHECK_EQ(season_round("College Basketball Crown - Semifinals", "Postseason"), std::string("Crown Semifinals"));
   CHECK_EQ(season_round("West 2nd Round - Game 6", "Postseason"), std::string("West 2nd Round"));
@@ -12288,6 +12358,7 @@ int main() {
   test_ha_game_events();
   test_ha_pregame();
   test_ha_events_stale();
+  test_ha_events_after_correction();
   test_ha_fields();
   test_line_score();
   test_game_leaders();

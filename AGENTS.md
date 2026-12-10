@@ -182,9 +182,10 @@ over is its own PR, never a side effect of another change.
   check for `nullptr` where the code can carry on without the memory.
 - **Host-tested files** build without ESPHome: everything
   `tests/Makefile` compiles (`espn_parse.cpp`, `sport_*.cpp`,
-  `logo_cache.cpp`) and the headers they and the tests include.
-  `logo_cache.cpp` builds against the small stand-ins in
-  `tests/logo_stubs/`, which have none of ESPHome's containers. These
+  `logo_cache.cpp`, `saved_networks.cpp`) and the headers they and the
+  tests include. `logo_cache.cpp` builds against the small stand-ins in
+  `tests/logo_stubs/` and `saved_networks.cpp` against those in
+  `tests/wifi_stubs/`, which have none of ESPHome's containers. These
   files use `std::array` and `psram.h`, which is the plain heap on the
   host. `StaticVector`, `FixedVector`, `StringRef` and `RAMAllocator` are
   for files only the firmware build compiles, such as `gameday.cpp`.
