@@ -12,8 +12,11 @@
 // 256x64 strip and a 128x128 square keep six columns of the next 12 hours
 // too. The big picture look: one large drawing of the weather on black
 // (weather_big.h), the same texts beside or under it in plain colors, and
-// the same line and columns. With no forecast to draw, the page is a
-// message, whatever the look.
+// the same line and columns. The day ahead look: the next 12 hours as a line
+// colored by how warm it is (weather_day.h), the weather now above it and a
+// small picture in the corner, the hours under the line in place of the
+// line of facts. With no forecast to draw, the page is a message, whatever
+// the look; with no hours ahead to draw, the day ahead is the sky.
 //
 // Which fact is up (wx_line_facts, wx_line_turn) is kept apart from how it
 // is written (wx_fact_text), so a held line reads as its turn does. The
@@ -29,6 +32,7 @@
 #include "espn_parse.h"
 #include "weather.h"
 #include "weather_big.h"
+#include "weather_day.h"
 #include "weather_sky.h"
 
 // Built for size, as weather_sky.h is.
@@ -73,6 +77,15 @@ struct WxCol {
   char pop[6]{};   // "20%", "" when unknown
 };
 
+// The day ahead's labels: every 4 hours (every 2 on a 256 wide strip), the
+// hour under the line and its temperature over it.
+constexpr size_t kWxDayMarks = 5;
+struct WxDayMark {
+  uint8_t at{0};   // hours from now
+  char time[6]{};  // "2PM"
+  char temp[8]{};  // "73°", "" on a 64 wide screen or for an hour the read hasn't
+};
+
 struct WxPageView {
   WxPageScreen screen{WxPageScreen::MESSAGE};
   // MESSAGE: a title and the line under it.
@@ -88,8 +101,13 @@ struct WxPageView {
   // A bigger screen's columns: kWxCols, else 0.
   uint8_t cols{0};
   WxCol col[kWxCols];
+  // The day ahead: now and each hour after it in tenths of a degree F
+  // (kWxNoFact for an hour the read hasn't), and the labels.
+  int16_t day10[kWxDayHours + 1]{};
+  uint8_t marks{0};
+  WxDayMark mark[kWxDayMarks];
   // The line: on the ground under the sky, or under a message for a live
-  // game. "" for none.
+  // game. "" for none, and on the day ahead.
   WxFact fact{WxFact::HILO};
   char line[56]{};
   uint32_t line_rgb{kWxsLight};
@@ -420,6 +438,31 @@ inline void wx_page_message(WxPageView &v, const char *sub) {
   snprintf(v.sub, sizeof(v.sub), "%s", sub);
 }
 
+// The day ahead's hours and labels. False when the read has no hour after
+// now to draw the line to.
+inline bool wx_day_fill(WxPageView &v, const WxPageIn &in, const WxForecast &f, int32_t now_hour) {
+  int last = 0;
+  v.day10[0] = (int16_t) f.t10;
+  for (int i = 1; i <= kWxDayHours; i++) {
+    const WxHourly *w = wx_hour_at(f, now_hour + i);
+    v.day10[i] = w != nullptr ? w->t10 : kWxNoFact;
+    if (w != nullptr)
+      last = i;
+  }
+  if (last == 0)
+    return false;
+  const int step = in.w >= 256 ? 2 : 4;
+  v.marks = 0;
+  for (int i = step; i < kWxDayHours && i <= last && v.marks < kWxDayMarks; i += step) {
+    WxDayMark &m = v.mark[v.marks++];
+    m.at = (uint8_t) i;
+    wx_hour_text(m.time, sizeof(m.time), (int) ((now_hour + i) % 24));
+    if (in.w >= 128 && v.day10[i] != kWxNoFact)
+      snprintf(m.temp, sizeof(m.temp), "%d\xC2\xB0", wx_deg(v.day10[i], in.fahrenheit));
+  }
+  return true;
+}
+
 // The page for now.
 inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView &v) {
   v = WxPageView{};
@@ -448,18 +491,25 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   v.screen = WxPageScreen::SKY;
   v.look = in.look;
   const bool fahr = in.fahrenheit;
+  const int32_t now_hour = wx_now_hour(in.now_min);
+  if (v.look == WxLook::DAY && !wx_day_fill(v, in, f, now_hour))
+    v.look = WxLook::SKY;
   v.night = f.night;
   v.icon = wx_icon(f.code, f.night);
   snprintf(v.temp, sizeof(v.temp), "%d", wx_deg(f.t10, fahr));
   // The big picture's 128x64 page has 66 pixels beside the picture: "Feels
-  // 57°" there. Its square writes "Feels like" over two lines.
-  const bool feels_short = !wide || (in.look == WxLook::BIG && in.h < 128);
+  // 57°" there. Its square writes "Feels like" over two lines. The day
+  // ahead's square has it short, as its sheet does.
+  const bool feels_short =
+      !wide || (v.look == WxLook::BIG && in.h < 128) || (v.look == WxLook::DAY && in.h >= 128);
   if (f.feel10 != kWxNoFact)
     snprintf(v.feels, sizeof(v.feels), feels_short ? "Feels %d\xC2\xB0" : "Feels like %d\xC2\xB0",
              wx_deg(f.feel10, fahr));
   snprintf(v.words, sizeof(v.words), "%s", wx_words(f.code, false));
+  // The day ahead has its hours under the line in place of the line of facts
+  if (v.look == WxLook::DAY)
+    return;
 
-  const int32_t now_hour = wx_now_hour(in.now_min);
   if (wx_page_big(in.w, in.h)) {
     v.cols = kWxCols;
     for (size_t i = 0; i < kWxCols; i++) {
@@ -621,6 +671,60 @@ inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
   wxs_put_c(out, f.w / 2, wx_big_line_top(f), v.line, WxsFont::F8, v.line_rgb);
 }
 
+// The day ahead page: on black, the line and its fill (weather_day.h), the
+// weather now at the top left in plain colors, the picture small in the top
+// right corner, the hours under the line and their temperatures over it.
+// The places its sheets were drawn with (the Weather page's day ahead look,
+// sheets 1 and 2).
+inline void wx_day_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts &out) {
+  wxb_clear(f);
+  const WxdLine l = wx_day_line(f, v.day10);
+  wx_day(f, l, ms);
+  const WxbBox b = wx_day_box(f);
+  wx_big_in(f, b, v.icon, v.night, ms);
+  const bool square = f.h >= 128, strip = !square && f.w >= 256, small = f.w < 128;
+  const int d = (int) wx_letters(v.temp);
+  if (square) {
+    wxs_put(out, 2, 0, v.temp, WxsFont::F32, kWxsWhite);
+    wxs_degree(f, 4 + 16 * d, 4, 2, kWxsWhite, 0, false);
+    wxs_put(out, 2, 32, v.feels, WxsFont::F12, kWxsFeel);
+    wxs_put(out, 2, 46, v.words, WxsFont::F8, kWxsLight);
+  } else if (strip) {
+    wxs_put(out, 2, 0, v.temp, WxsFont::F24, kWxsWhite);
+    wxs_degree(f, 3 + 12 * d, 3, 1, kWxsWhite, 0, false);
+    wxs_put(out, 14 + 12 * d, 1, v.feels, WxsFont::F12, kWxsFeel);
+    wxs_put(out, 14 + 12 * d, 13, v.words, WxsFont::F8, kWxsLight);
+  } else {
+    wxs_put(out, 1, 0, v.temp, WxsFont::F16, kWxsWhite);
+    wxs_degree(f, 2 + 8 * d, 2, 1, kWxsWhite, 0, false);
+    if (small) {
+      // No room for the words beside the picture. Two rows under the
+      // sheet's 18, so a long one clears the rain falling to the picture's
+      // last row and the tips of the sun's rays just under it.
+      wxs_put(out, 1, 20, v.feels, WxsFont::F8, kWxsFeel);
+    } else {
+      // "Feels 104°" where "Feels like 104°" would run into the picture
+      const int x = 10 + 8 * d;
+      char feels[24];
+      snprintf(feels, sizeof(feels), "%s", v.feels);
+      if (x + wxs_text_w(feels, WxsFont::F8) > b.x - kWxbSpill && strncmp(feels, "Feels like ", 11) == 0)
+        snprintf(feels, sizeof(feels), "Feels %s", v.feels + 11);
+      wxs_put(out, x, 1, feels, WxsFont::F8, kWxsFeel);
+      wxs_put(out, x, 10, v.words, WxsFont::F8, kWxsLight);
+    }
+  }
+  for (uint8_t i = 0; i < v.marks && i < kWxDayMarks; i++) {
+    const WxDayMark &m = v.mark[i];
+    const int x = wx_day_x(f, m.at);
+    wxs_put_c(out, x, l.a.bot + 2, m.time, WxsFont::F8, kWxdLabel);
+    if (m.temp[0] != '\0' && m.at <= kWxDayHours && v.day10[m.at] != kWxNoFact) {
+      const int w = wxs_text_w(m.temp, WxsFont::F8);
+      const int top = wx_day_top_in(l, x + 2 - w / 2 - 1, x + 2 + w / 2 + 1);
+      wxs_put_c(out, x + 2, top - 9, m.temp, WxsFont::F8, wx_day_heat(v.day10[m.at]));
+    }
+  }
+}
+
 // The page into the frame, `ms` after the page came up. The sky look: the
 // sky, the degree ring, and on a strip the shade behind the hour columns.
 // `out` gets the texts the page draws over it, in order. The mockup's
@@ -631,6 +735,10 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
     return;
   if (v.look == WxLook::BIG) {
     wx_big_page_draw(f, v, ms, out);
+    return;
+  }
+  if (v.look == WxLook::DAY) {
+    wx_day_page_draw(f, v, ms, out);
     return;
   }
   wx_sky(f, v.icon, v.night, ms);
