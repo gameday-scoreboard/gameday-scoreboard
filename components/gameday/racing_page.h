@@ -440,6 +440,9 @@ struct F1PageState {
   int32_t line_gap{0};
   uint8_t line_lap{0};
   bool line_closing{false};
+  // Its map: the corner of the dot each code is at, the followed driver's and
+  // the leader's
+  uint8_t tag[2]{};
 };
 
 // The page select moved to or from F1 because the panel did it (the boot's
@@ -659,15 +662,25 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
   // names (the leader, the followed driver) wait until the rest are down,
   // so no other dot covers their outline.
   int named_i[2] = {-1, -1};
+  // The trail: the last few places, fading. On a bigger screen every trail is
+  // down before the first dot, so a car's trail doesn't cross the car behind
+  auto trail = [&](int i) {
+    const F1Glide &g = ps.car[i];
+    for (uint8_t k = 0; k < g.nt; k++)
+      f1_px(f, g.tx[k], g.ty[k], f1_dim(r.car[i].rgb, 110 - 25 * k));
+  };
+  const bool trails_first = f1_big(f);
+  for (int i = (int) r.n - 1; trails_first && i >= 0; i--)
+    if (!r.car[i].out)
+      trail(i);
   for (int i = (int) r.n - 1; i >= 0; i--) {
     const F1Car &c = r.car[i];
     F1Glide &g = ps.car[i];
     if (c.out)
       continue;
     const int x = lx[i] + g.dx, y = ly[i] + g.dy;
-    // The trail: the last few places, fading
-    for (uint8_t k = 0; k < g.nt; k++)
-      f1_px(f, g.tx[k], g.ty[k], f1_dim(c.rgb, 110 - 25 * k));
+    if (!trails_first)
+      trail(i);
     if (step && (g.nt == 0 || g.tx[0] != x || g.ty[0] != y)) {
       memmove(g.tx + 1, g.tx, sizeof(g.tx[0]) * (kF1Trail - 1));
       memmove(g.ty + 1, g.ty, sizeof(g.ty[0]) * (kF1Trail - 1));

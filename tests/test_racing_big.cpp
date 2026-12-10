@@ -334,6 +334,75 @@ static void test_circuits() {
   CHECK_EQ(drawn, 2 * 27 * 40);
 }
 
+// A car right behind another keeps its whole dot: the trail of the car ahead
+// goes under it.
+static void test_trails() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 8);
+    int dots = 0;
+    for (int k = 0; k < 400; k++) {
+      p.in.now_ms = 1000 + k * 200;
+      for (uint8_t i = 1; i < 8; i++)
+        p.r.car[i].gap_ms = i * 1500;
+      p.draw();
+      for (uint8_t i = 1; i < 8; i++) {
+        // The dot's middle is its own colour, or another dot's on top of it;
+        // a trail's is dimmed, and no car's full colour
+        const F1Glide &g = p.ps.car[i];
+        int x, y;
+        p.ps.fit.at(g.frac, x, y);
+        const uint16_t at = p.px[(y + g.dy) * s[0] + x + g.dx];
+        bool whole = at == f1_565(kF1Gold);  // the leader's outline
+        for (uint8_t j = 0; j < 8; j++)
+          whole = whole || at == f1_565(p.r.car[j].rgb);
+        CHECK(whole);
+        dots++;
+      }
+    }
+    CHECK_EQ(dots, 2800);
+  }
+}
+
+// The codes on the square's map stay off the other cars where there is a
+// clear corner, and don't hop between corners from frame to frame.
+static void test_tags() {
+  Page p(128, 128, 2);
+  gaps(p.r, {30000});
+  p.in.follow = 1;
+  int hops = 0, frames = 0;
+  uint8_t was = 0;
+  for (int k = 0; k < 440; k++) {  // a lap at the page's 200 ms
+    p.in.now_ms = 1000 + k * 200;
+    p.draw();
+    CHECK(p.has("C00") && p.has("C01"));
+    hops += k > 0 && p.ps.tag[1] != was;
+    was = p.ps.tag[1];
+    frames++;
+  }
+  CHECK_EQ(frames, 440);
+  printf("tags: the leader's code changed corners %d times in a lap\n", hops);
+  CHECK(hops <= 16);
+  // Cars packed where the code would go: it takes another corner
+  Page q(128, 128, 2);
+  q.draw();
+  const F1Text *t = q.text("C00");
+  CHECK(t != nullptr);
+  if (t == nullptr)
+    return;
+  int x, y;
+  q.ps.fit.at(q.ps.car[0].frac, x, y);
+  espn::detail::F1Named named[2];
+  named[1].on = true;
+  named[1].x = (int16_t) x;
+  named[1].y = (int16_t) y;
+  const int tx = t->x, ty = t->y;
+  f1_rect(q.f, tx, ty, tx + 14, ty + 7, 0xFF0000);
+  q.f.nt = 0;
+  espn::detail::f1_big_tags(q.f, q.in, q.ps, named, 11, 101);
+  CHECK(q.has("C00"));
+  CHECK(q.f.t[0].x != tx || q.f.t[0].y != ty);
+}
+
 static void test_caution() {
   for (auto &s : kSizes) {
     Page p(s[0], s[1], 4);
@@ -375,6 +444,8 @@ int main() {
   test_ribbon();
   test_order();
   test_circuits();
+  test_trails();
+  test_tags();
   test_caution();
   test_words();
   printf("test_racing_big: %d checks, %d failures\n", checks, failures);
