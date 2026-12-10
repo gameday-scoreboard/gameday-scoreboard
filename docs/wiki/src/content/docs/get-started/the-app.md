@@ -314,6 +314,10 @@ On iPhone, **Showing** on the Board offers **UFC**, after **Golf**, once the pan
 **UFC settings** under **Showing** opens **UFC** on **Customize**, like the device page's UFC card (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. With **Fight cards** off, the line under **Showing** says when no fighter you follow is on the card. The settings show once the panel runs firmware with them, and the demo panel's fighter search finds the two fighters in its main event.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, **Showing** on the Board offers **Score ticker**, after **UFC**, once the panel runs firmware with the [Score ticker](/using/score-ticker/). While it's on **Score ticker**, the top of the Board says **Showing the score ticker**, and the line under **Showing** says it stays up until you pick another page, which games it runs, and that **Ticker speed** under **Settings > Display** sets its pace. The demo panel draws three of its games the way the panel does: one on now with its clock in gold, one final in gray with the loser's score dimmed, and one later today with its start time in blue.
+:::
+
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
 
 :::note[Coming in the next app update]
