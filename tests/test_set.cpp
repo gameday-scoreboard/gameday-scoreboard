@@ -75,6 +75,7 @@ struct Settings {
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
   bool scores{false};  // other games' scores on the ticker, off out of the box
+  bool serpentine{false};  // two rows with one upside down, off out of the box
   int celebrate{2};  // celebrate.h CelebLevel
   bool walk{false};  // the setup screen is up (walk.h)
   int records{0};    // records.h RecordsLive, At breaks
@@ -311,6 +312,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("favtake", s.favtake);
   flag("leaders", s.leaders);
   flag("scores", s.scores);
+  flag("serpentine", s.serpentine);
   flag("field", s.field);
   flag("winbar", s.winbar);
   flag("spark", s.spark);
@@ -558,6 +560,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::FAVTAKE: s.favtake = op.on; break;
     case SetKind::LEADERS: s.leaders = op.on; break;
     case SetKind::SCORES: s.scores = op.on; break;
+    case SetKind::SERPENTINE: s.serpentine = op.on; break;
     case SetKind::FIELD: s.field = op.on; break;
     case SetKind::WINBAR: s.winbar = op.on; break;
     case SetKind::SPARK: s.spark = op.on; break;
@@ -782,6 +785,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["favtake"] = s.favtake;
   doc["leaders"] = s.leaders;
   doc["scores"] = s.scores;
+  doc["serpentine"] = s.serpentine;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
   doc["records"] = records_live_word((RecordsLive) s.records);
@@ -1108,6 +1112,8 @@ void test_parse_set() {
   SCHECK(!parse_set("big", "games", op, kFavMax), "big refuses a longer word");
   SCHECK(!parse_set("big", "gam", op, kFavMax), "big refuses a cut-off word");
   SCHECK(!parse_set("big", "1", op, kFavMax), "big takes a word, not a number");
+  SCHECK(parse_set("serpentine", "1", op, kFavMax) && op.kind == SetKind::SERPENTINE && op.on, "serpentine on");
+  SCHECK(parse_set("serpentine", "0", op, kFavMax) && op.kind == SetKind::SERPENTINE && !op.on, "serpentine off");
   // One big game needs a screen bigger than the card: two rows of two, or four in a row.
   SCHECK(panel_shape::big_game(2, 2, panel_shape::kBigGame), "two rows of two show one big game");
   SCHECK(panel_shape::big_game(4, 1, panel_shape::kBigGame), "four in a row show one big game");

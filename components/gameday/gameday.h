@@ -47,9 +47,11 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_radar.h"
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
+#include "ufc_page.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -641,9 +643,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // up until the next game is near (pages/flights.yaml, on the "flights"
   // action, which fires each time this changes).
   bool flights_between() const { return this->wake_fl_; }
-  // What the Flights page draws now (flights_page.h), wide for two panels:
-  // the last read's planes moved on to where they are now. Main loop only.
-  void flights_view(::espn::FlView &v, bool wide) const;
+  // What the Flights page draws now. With a plane to show: the look
+  // (flights_radar.h) into f, from the last read's planes moved on to where
+  // they are now, and true. With none: the message into v (flights_page.h)
+  // and false, f as it was. Main loop only.
+  bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
   // What the F1 page draws now (racing_page.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
@@ -657,6 +661,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // once with the page's scenes.
   bool golf_pinned() const { return this->golf_page_.prefs.pinned != 0; }
   void set_golf_pinned(bool pinned);
+  // The UFC page's canvas (firmware/pages/ufc.yaml), drawn from loop() while
+  // the page is up on a lit screen, and UFC picked under Showing, so it
+  // comes back after a restart.
+  void set_ufc_canvas(lv_obj_t *canvas) { this->ufc_.canvas = canvas; }
+  bool ufc_pinned() const { return this->ufc_.prefs.pinned != 0; }
+  void set_ufc_pinned(bool pinned);
+  // What the UFC page draws now (ufc_page.h), into its canvas. Main loop only.
+  void ufc_draw(::espn::UfcCanvas &c);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1554,6 +1566,50 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
+  // The UFC page (ufc.h, ufc_page.h, pages/ufc.yaml): the card ESPN lists,
+  // the bout on the board and what the page keeps between frames. All in
+  // PSRAM, the saved pick and the read timers too, so the page adds no
+  // static RAM but this reference. Read and written only on the main loop
+  // (ok_ms is also read for the ages, below); the fetch task fills Job's
+  // ufc_ fields, which apply_ufc_job_ copies in.
+  struct PrefsUfc {
+    uint8_t pinned;  // 1: UFC picked under Showing
+    uint8_t spare[7];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsUfc) == 8,
+                "PrefsUfc is saved: a new size needs a new preference key or a migration, not a new number");
+  struct UfcData {
+    ::espn::UfcCard card;
+    ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    PrefsUfc prefs{};
+    ESPPreferenceObject pref;
+    lv_obj_t *canvas{nullptr};
+    bool on{false};  // the page is up on a lit screen
+    uint32_t tick_ms{0};
+    uint32_t frame_ms{0};
+    uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
+    // and of the last that worked: the round clock counts from it. The web
+    // server task reads it too, for /gameday/state's ages (ages_json_): one
+    // aligned 32-bit word, so it reads whole, at worst one read old.
+    uint32_t ok_ms{0};
+    // A bout that just ended, kept on the board for kUfcHoldMs from held_ms
+    uint32_t held{0};
+    uint32_t held_ms{0};
+    uint32_t shown{0};  // the bout on the board at the last read, to see one end
+    F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
+    ::espn::UfcInfoWait info_wait;  // the bout details' own wait after ESPN refused them
+    std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
+  };
+  UfcData &ufc_{psram_object<UfcData>()};
+  void load_ufc_();
+  void ufc_tick_();   // from loop(): whether the page is up, and its frames
+  void ufc_frame_();
+  bool ufc_due_();    // a read due now
+  void start_ufc_job_();
+  void run_ufc_job_();
+  void apply_ufc_job_();
+  void ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms);
+  uint32_t ufc_held_() const;  // the bout held on the board now, 0 for none
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames
   void golf_page_frame_();
   uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
@@ -2061,6 +2117,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int f1_http{0};                    // the last failed read's HTTP status, 0 for no answer
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
+    // The UFC page (ufc.h): the card from the site scoreboard, then the
+    // document of the bout the board will show when ufc_have isn't it.
+    bool need_ufc{false};
+    uint32_t ufc_held{0};  // the bout held on the board, for ufc_pick
+    uint32_t ufc_have{0};  // the bout whose document the page has
+    ::espn::UfcCard ufc_card;
+    ::espn::UfcBoutInfo ufc_info;
+    bool ufc_ok{false}, ufc_info_ok{false};
+    int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
+    bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
+    bool ufc_info_tried{false};  // the details were asked for
+    int ufc_info_http{0};        // their HTTP status when they failed, 0 for no answer
   };
   void start_job_();
   void start_worker_();

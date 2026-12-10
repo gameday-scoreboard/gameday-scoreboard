@@ -13,6 +13,7 @@
   "odds": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "opp": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "panels": {"form": "64x64 modules wide in one row (1, 2 or 4), or wide x rows (2x2 for two rows of two); the panel restarts into the new layout", "ok": ["1", "2", "4", "2x2"]},
+  "serpentine": {"form": "1 when a screen of two rows has its bottom row upside down (short cables between the rows), anything else off for every row the same way up; a change restarts a screen of two rows", "ok": ["1", "0"]},
   "big": {"form": "What a screen bigger than 128x64 shows: game (one game across the whole screen, two rows of two or four in a row) or scores (the 128x64 board with the other favorites' scores in the room left); any other word is refused, and the panel restarts into a new choice", "ok": ["game", "scores"], "bad": ["1", "", "Game", "clock"]},
   "bootaddr": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "lockon": {"form": "minutes before kickoff, clamped to 5 to 120", "ok": ["5", "15", "120"]},

@@ -7,6 +7,7 @@
   "panels": 2,
   "rows": 1,
   "big": "game",
+  "serpentine": false,
   "mode": 4,
   "rotate": 1,
   "rotsec": 60,
@@ -226,6 +227,19 @@
   "golfpage": {
     "on": false,
     "scene": ""
+  },
+  "ufc": {
+    "on": false,
+    "card": "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV",
+    "bouts": 14,
+    "red": "ADESANYA",
+    "blue": "KOPYLOV",
+    "state": "live",
+    "round": 3,
+    "clock": 137,
+    "title": false,
+    "read_s": 6,
+    "fails": 0
   },
   "f1": {
     "on": true,
@@ -454,6 +468,7 @@
     "wx_read_s": 312,
     "fl_read_s": -1,
     "fl_wait_s": 0,
-    "f1_read_s": 4
+    "f1_read_s": 4,
+    "ufc_read_s": 45
   }
 }

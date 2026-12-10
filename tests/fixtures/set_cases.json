@@ -17,7 +17,7 @@
     "mode": 5, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
     "favs": ["", "", "", ""], "lists": [], "list": 0, "sport": "", "today": false, "jump": false, "banner": true, "favtake": false, "live": [], "live_auto": true, "tz": 1, "tz_auto": true,
     "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "records": "breaks", "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
-    "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "leaderboards": "golf:", "favnames": {},
+    "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "serpentine": false, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "leaderboards": "golf:", "favnames": {},
     "flrad": 1, "flface": 0, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "golfscenes": "board,golfer,course,holecam", "golfmoments": true,
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
     "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true
@@ -155,6 +155,8 @@
     {"name": "a bigger screen shows the card and the other scores", "set": [["big", "scores"]], "expect": {"big": "scores"}},
     {"name": "a bigger screen back to one big game", "start": {"big": "scores"}, "set": [["big", "game"]], "expect": {"big": "game"}},
     {"name": "a bigger screen takes a word this firmware has", "start": {"big": "scores"}, "set": [["big", "clock"]], "expect": {"big": "scores"}},
+    {"name": "serpentine on, the bottom row upside down", "set": [["serpentine", "1"]], "expect": {"serpentine": true}},
+    {"name": "serpentine off again", "start": {"serpentine": true}, "set": [["serpentine", "0"]], "expect": {"serpentine": false}},
     {"name": "more panels than the build drives is refused", "set": [["panels", "5"]], "expect": {"panels": 1, "rows": 1}},
 
     {"name": "countdown off", "set": [["countdown", "0"]], "expect": {"countdown": false}},
