@@ -10,6 +10,7 @@
 #include <string>
 
 #include "flights.h"
+#include "flights_looks.h"
 #include "flights_page.h"
 
 using namespace espn;
@@ -679,6 +680,17 @@ static void test_page() {
   CHECK_STR(fl_err_word(FlErr::NONE), "none");
 }
 
+// The two looks take turns, 24 seconds each, from when the page came up.
+static void test_look_turns() {
+  CHECK(fl_look_now(0) == FlLook::RADAR);
+  CHECK(fl_look_now(23999) == FlLook::RADAR);
+  CHECK(fl_look_now(24000) == FlLook::SKY);
+  CHECK(fl_look_now(47999) == FlLook::SKY);
+  CHECK(fl_look_now(48000) == FlLook::RADAR);
+  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, an even number
+  CHECK(fl_look_now(4294967295u) == FlLook::RADAR);
+}
+
 int main() {
   test_urls();
   test_sky_adsblol();
@@ -690,6 +702,7 @@ int main() {
   test_names();
   test_text();
   test_page();
+  test_look_turns();
   printf("test_flights: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
