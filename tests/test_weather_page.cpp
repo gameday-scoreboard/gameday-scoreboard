@@ -409,7 +409,57 @@ static void test_showing_and_after() {
   CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
 }
 
+// Reads to Open-Meteo over `hours` of Favorite teams turning `games` cards, 20
+// seconds each, every game in a town of its own.
+static int kick_reads(int games, int hours) {
+  static WxKicks kicks;
+  kicks = WxKicks{};
+  int reads = 0;
+  for (int t = 1; t <= hours * 3600; t++) {
+    const int g = (t / 20) % games;
+    const std::string event = std::to_string(401800000 + g), place = "Town " + std::to_string(g);
+    const int64_t kickoff = 1797000000 + g * 3600;
+    const uint32_t now = (uint32_t) t * 1000u;
+    switch (kicks.due(event, kickoff, place, now)) {
+      case 3:
+        kicks.put_venue(place, true, 30.0f + g, -90.0f);
+        reads++;
+        break;
+      case 4:
+        kicks.put_slot(event, kickoff, place, WxHour{true, 700, 0, false}, now);
+        reads++;
+        break;
+      default:
+        break;
+    }
+  }
+  return reads;
+}
+
+// weather.md: each game's forecast is read at most once every three hours.
+static void test_kick_reads() {
+  // A lookup and an hour for each game, however many favorites there are.
+  for (int games : {1, 4, 5, 6, 16}) {
+    const int n = kick_reads(games, 1);
+    printf("%d outdoor favorites, an hour of turns: %d reads\n", games, n);
+    CHECK_EQ(n, 2 * games);
+  }
+  // Seven hours: the lookup once, the hour three times.
+  CHECK_EQ(kick_reads(6, 7), 6 * 4);
+  // A place Open-Meteo doesn't know isn't asked for again.
+  WxKicks k;
+  k.put_venue("Nowhere", false, 0, 0);
+  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000), 0);
+  // A game moved to another hour or place reads again; the old read stays its own.
+  k.put_venue("Town", true, 1, 2);
+  k.put_slot("1", 100, "Town", WxHour{true, 700, 0, false}, 5000);
+  CHECK_EQ((int) k.due("1", 100, "Town", 6000), 0);
+  CHECK_EQ((int) k.due("1", 200, "Town", 6000), 4);
+  CHECK_EQ((int) k.due("1", 100, "City", 6000), 3);
+}
+
 int main() {
+  test_kick_reads();
   test_parse_hours();
   test_text();
   test_page();
