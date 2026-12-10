@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "golf.h"
 #include "psram.h"
 #include "rankings.h"
 #include "season.h"
@@ -35,6 +36,7 @@ struct Schedule {
   // team endpoint did not say.
   uint32_t opp_id{0};
   std::string opp_abbr;
+  int8_t home{-1};  // the team at home 1, away 0, -1 when the team endpoint did not say
 };
 
 enum class Half : uint8_t { NONE, TOP, MID, BOTTOM, END };
@@ -58,6 +60,7 @@ struct Baseball {
 struct SoccerGoal {
   std::string clock;  // "52'", "45'+3'"
   std::string name;
+  uint32_t player{0};  // ESPN's athlete id, 0 when the goal came without one
   bool ours{false};  // counts for our side; an own goal counts for the side it helped
   bool own_goal{false}, penalty{false};
 };
@@ -103,10 +106,15 @@ struct Basketball {
   char team_extra[24]{}, opp_extra[24]{};
 };
 
-// Hockey's extras. ESPN's period 5 is the shootout in a regular-season or
-// preseason game and 2OT in the playoffs.
+// Hockey's extras. ESPN's period 5 is the shootout in an NHL regular-season
+// or preseason game and 2OT in the playoffs. College is another game: a
+// regular-season game can end tied after a 5-minute overtime ("Final/OT",
+// period 4; ESPN never shows a conference's shootout), a conference
+// tournament (still season type 2) plays 20-minute overtimes, and the NCAA
+// tournament can go to "Final/2OT", so its period 5 is always 2OT.
 struct Hockey {
   bool playoffs{false};  // season type 3
+  bool college{false};   // men's college hockey (the event's uid names ESPN's league 91)
   std::string series;    // "CAR leads series 2-0", playoffs
   // Shots on goal: the other goalie's saves plus the side's goals, so a
   // shootout's attempts stay out. -1 when ESPN sends no stats.
@@ -255,16 +263,22 @@ inline bool shootout_decides(const GameSnapshot &g) {
          g.soc.team_shootout != g.soc.opp_shootout;
 }
 
+// Whether every overtime is a period of its own, so period 5 is 2OT and
+// never a shootout: the NHL playoffs, and college hockey always.
+inline bool hockey_overtimes(const Hockey &h) { return h.playoffs || h.college; }
+
 // Late in a hockey intermission ESPN moves the game on to the next period
 // before the puck drops: "20:00 - 3rd", the clock full, and the last play
 // still "End of 2nd Period" until the faceoff replaces it. The clock has to
 // be full too, since ESPN's last play can trail a clock that is running.
-// Overtime is 5 minutes in the regular season, whose period 5 is the
-// shootout; every period is 20 in the playoffs.
+// Overtime is 5 minutes in the NHL regular season, whose period 5 is the
+// shootout; every period is 20 in the playoffs. ESPN's college games have
+// no last play and stay on "End of 1st" until the faceoff (MSU at OSU,
+// 12/3/26), so a college intermission is never a late one.
 inline bool hockey_late_intermission(const GameSnapshot &g) {
   if (g.sport != Sport::HOCKEY || g.state != GameState::IN || g.period < 2 || g.last_play.rfind("End of", 0) != 0)
     return false;
-  if (g.nhl.playoffs || g.period <= 3)
+  if (hockey_overtimes(g.nhl) || g.period <= 3)
     return g.display_clock == "20:00";
   return g.period == 4 && g.display_clock == "5:00";
 }
@@ -464,6 +478,15 @@ struct ByteSource {
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
+// parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
+// every golfer also goes into out.all, for the golf moments.
+bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                     bool keep_field = false);
+// The event's leaderboard (golf_leaderboard_url), read for its courses and
+// its cut only (golf_course.h): the host course's ESPN id, 0 with none, how
+// many courses there are and the cut (tries left as it was). False when the
+// document doesn't parse or has no event.
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses, GolfBoardCut &cut);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard
@@ -526,10 +549,18 @@ std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed,
 // touching the network. Pass a string literal: only the pointer is kept,
 // and the worker task reads it while the main loop may set it.
 void set_site_root(const char *root);
-// The same for the core API, which only the Top 25 card reads (rankings.h).
+// The same for the core API, which the Top 25 card (rankings.h) and the F1
+// page (racing.h) read.
 void set_core_root(const char *root);
+// The roots in use, each ending in a slash.
+const char *current_site_root();
+const char *current_core_root();
 // The league's AP poll, this week's.
 std::string rankings_url(League league);
+// A golf tour's scoreboard: its current tournament's leaderboard (golf.h).
+std::string golf_url(League league);
+// One event's leaderboard, which has its courses: ".../golf/leaderboard?league=pga&event=401850982".
+std::string golf_leaderboard_url(League league, uint32_t event_id);
 // Home Assistant's Game Status: the matchup, the state and the score, and
 // nothing that changes every play, so the recorder logs a line when the game
 // starts, scores or ends rather than every poll.
@@ -552,6 +583,9 @@ inline int64_t local_day(const struct tm &t) {
 // "Sat 3:30 PM", or "Sat TBD" with time_tbd, when ESPN has no kickoff time
 // yet (then kick_local is from tbd_day_epoch).
 std::string kickoff_label(const struct tm &kick_local, const struct tm &now_local, bool time_tbd = false);
+// The same into the caller's buffer, for draw code that can't allocate
+// ("Tomorrow 12:30 PM" is past std::string's 15 characters kept inline).
+void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struct tm &now_local, bool time_tbd);
 // ESPN lists a game with no kickoff time yet (timeValid false: college games
 // a week or two out, TBD playoff slots) at midnight Eastern of its day. That
 // instant is the evening before in Central and Pacific time, so anything that
@@ -604,7 +638,7 @@ std::string hockey_situation(const GameSnapshot &s, const GoalHold *goal, size_t
 void hockey_row_forms(const GameSnapshot &s, const GoalHold *goal, std::string shots[3], std::string goal_line[3]);
 // A W-L-OTL record for the label under a logo (7 characters wide): as is when
 // it fits, else the NHL points, two a win and one an overtime loss ("70 pts").
-std::string hockey_board_record(const std::string &wlo);
+std::string hockey_board_record(const std::string &wlo, bool college = false);
 
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
@@ -652,10 +686,18 @@ std::string volleyball_sets(const GameSnapshot &s, const char *sep = " ");
 namespace detail {
 // Ticker helpers shared by the sport files.
 void add_part(std::string &out, const std::string &part);
+// Both records as ticker parts, ours first: "DAL 2-3 | GB 3-2". A side in
+// the AP Top 25 has its rank in front, "#19 ILL 7-0", and is named even with
+// no record yet.
 std::string records_line(const GameSnapshot &s);
-// Both records as one pre-game part, ours first: "DAL 2-3, GB 3-2". A side
-// with no record is left out; "" when neither has one.
-std::string pregame_records(const GameSnapshot &s);
+// The ranked sides alone, for a ticker that has no records: "#8 ORE, #19
+// ILL", "#19 ILL", or "" when neither is in the Top 25.
+std::string ranked_teams(const GameSnapshot &s);
+// The pre-game part about the two sides, ours first. records: both records,
+// "DAL 2-3, GB 3-2", ranks as in records_line; a side with no record and no
+// rank is left out. Without records (a wide board has them under the
+// logos), ranked_teams(). "" when there is nothing to say.
+std::string pregame_records(const GameSnapshot &s, bool records);
 // A football leader for the ticker from ESPN's short name and stat line:
 // "D. Prescott" + "129/192, 1381 YDS, 9 TD, 3 INT" gives "Prescott 1,381 yds
 // 9 TD". "" when the line has no yards.
@@ -689,6 +731,17 @@ void add_last_play(std::string &out, std::string play);
 // subtraction keeps the age right across the millis() wrap.
 inline bool schedule_due(bool have_schedule, bool force, uint32_t now, uint32_t fetched_ms, uint32_t interval) {
   return force || !have_schedule || (now - fetched_ms) >= interval;
+}
+
+// What a one-team cycle reads: the team endpoint when it is due
+// (schedule_due), else the game it named. A team out of season has no next
+// game, so there is nothing to read until the team endpoint is due again:
+// an event URL with no id is a 404.
+enum class TeamStep : uint8_t { TEAM, GAME, WAIT };
+inline TeamStep team_step(const Schedule &s, bool need_team) {
+  if (need_team)
+    return TeamStep::TEAM;
+  return s.event_id.empty() ? TeamStep::WAIT : TeamStep::GAME;
 }
 
 // ESPN's team endpoint names a team's next game as soon as the current one

@@ -104,7 +104,7 @@ inline uint8_t line_regulation(const GameSnapshot &g) {
 
 // What the periods past regulation are called in one column.
 inline const char *line_extra_name(const GameSnapshot &g, uint8_t periods) {
-  if (g.sport == Sport::HOCKEY && !g.nhl.playoffs && periods >= 5)
+  if (g.sport == Sport::HOCKEY && !hockey_overtimes(g.nhl) && periods >= 5)
     return "SO";
   return "OT";
 }

@@ -243,14 +243,24 @@ inline int health_json(char *buf, size_t size, const Health &h) {
                   h.psram_kb, rssi, espn, h.version, (long long) h.built, h.channel);
 }
 
+// Seconds since a read at read_ms, -1 for none yet (0). Both are millis(),
+// and now_ms is the later one: the caller copies read_ms before it reads the
+// clock. A read_ms past now_ms can't be told from one 49 days old.
+inline int32_t read_age_s(uint32_t read_ms, uint32_t now_ms) {
+  return read_ms != 0 ? (int32_t) ((now_ms - read_ms) / 1000) : -1;
+}
+
 // The "ages" object in /gameday/state: seconds since the last weather and
-// plane reads and the F1 page's last round (-1 for none yet), and the
-// seconds left before Flights tries again. The cached document's own read_s
-// values stop counting between rebuilds, so the page takes these.
+// plane reads, the F1 page's last round and the UFC page's last good card
+// read (-1 for none yet), and the seconds left before Flights tries again.
+// The cached document's own read_s values stop counting between rebuilds, so
+// the page takes these. At most 121 characters with every number at its
+// widest.
 inline int ages_json(char *buf, size_t size, int32_t wx_read_s, int32_t fl_read_s, uint32_t fl_wait_s,
-                     int32_t f1_read_s = -1) {
-  return snprintf(buf, size, "{\"wx_read_s\":%ld,\"fl_read_s\":%ld,\"fl_wait_s\":%lu,\"f1_read_s\":%ld}",
-                  (long) wx_read_s, (long) fl_read_s, (unsigned long) fl_wait_s, (long) f1_read_s);
+                     int32_t f1_read_s = -1, int32_t ufc_read_s = -1) {
+  return snprintf(buf, size,
+                  "{\"wx_read_s\":%ld,\"fl_read_s\":%ld,\"fl_wait_s\":%lu,\"f1_read_s\":%ld,\"ufc_read_s\":%ld}",
+                  (long) wx_read_s, (long) fl_read_s, (unsigned long) fl_wait_s, (long) f1_read_s, (long) ufc_read_s);
 }
 
 }  // namespace espn

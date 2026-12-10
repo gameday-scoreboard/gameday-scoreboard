@@ -10,10 +10,11 @@
 // - During a session, one round of reads every kF1RoundMs: the competition
 //   document on ESPN's core API (the running order, each car's number, team
 //   colour and grid slot), the competition's status (lap, flag, state), and
-//   the statistics of a few drivers (gap to the leader, laps, pit stops).
-//   Each read is a new TLS connection, so a round reads at most
-//   kF1StatReads drivers, the ones the scenes on screen need most, oldest
-//   first (f1_pick_reads).
+//   the statistics of up to kF1StatReads drivers (gap to the leader, laps,
+//   pit stops), the ones the scenes on screen need most, oldest first
+//   (f1_pick_reads). A round's reads share one TLS connection, closed when
+//   the round ends: 22 reads take about 2 s on one connection and 17 s with
+//   a new one each.
 //
 // ESPN runs about a minute behind the race. It has no interval to the car
 // ahead, tyres, pit lane, safety car or car positions on track: the gap
@@ -52,11 +53,15 @@ constexpr uint8_t kF1Cars = 24;      // 22 on the 2026 grid, room for 24
 constexpr uint8_t kF1Sessions = 6;   // FP1 to the race, or a sprint weekend's six
 constexpr size_t kF1NameMax = 28;    // "SAUDI ARABIAN GRAND PRIX" and its end
 // One round of reads during a session starts this long after the last
-// began. Each round is 2 + kF1StatReads TLS reads.
+// began. Each round is 2 + kF1StatReads reads on one connection.
 constexpr uint32_t kF1RoundMs = 10 * 1000;
-// Driver statistics read per round. Set from the read bench's numbers on
-// MoonHub75 and Waveshare; every other driver's gap is refreshed in turn.
-constexpr uint8_t kF1StatReads = 7;
+// Driver statistics read per round: the whole 2026 grid, so every gap is
+// at most one round old. Set from the read bench's numbers on MoonHub75 and
+// Waveshare (22 reads on one connection: 1.9 s a round).
+constexpr uint8_t kF1StatReads = 22;
+// A bit per statistics read in a round, which read (f1_stat_mark).
+using F1StatMask = uint32_t;
+static_assert(kF1StatReads <= 32, "F1StatMask holds a bit per statistics read");
 // The weekend read: every 10 min, every minute near a session's start or
 // while one runs (to see the next one), at once when the page comes up.
 constexpr uint32_t kF1WeekendMs = 10 * 60 * 1000;
@@ -66,8 +71,14 @@ constexpr int64_t kF1NearS = 15 * 60;
 // isn't missed, and go on this long after it ends (the podium, the result).
 constexpr int64_t kF1LeadS = 3 * 60;
 constexpr int64_t kF1AfterS = 60 * 60;
+// ESPN's season calendar ends a Grand Prix's weekend this long after lights
+// out: Las Vegas 2026 at 07:00Z for a 04:00Z race, Qatar 19:00Z for 16:00Z,
+// Abu Dhabi 16:00Z for 13:00Z, and every 2027 race the same.
+constexpr int64_t kF1CalendarAfterRaceS = 3 * 3600;
 // A round older than this isn't drawn as live: the page says it is waiting.
 constexpr uint32_t kF1StaleMs = 120 * 1000;
+// Once a session is over, its result is read again this often.
+constexpr uint32_t kF1OverMs = 5 * 60 * 1000;
 // Director: each scene stays up this long before the next.
 constexpr uint32_t kF1SceneMs = 15 * 1000;
 // The battle cam keeps its pair at least this long once picked.
@@ -76,24 +87,22 @@ constexpr uint32_t kF1BattleHoldMs = 20 * 1000;
 constexpr uint32_t kF1LapDefaultMs = 90 * 1000;
 // A car whose laps stood still while the leader did this many is out.
 constexpr uint8_t kF1OutLaps = 3;
+// An out car is still read this often, so one that goes back out after its
+// stop is seen racing again.
+constexpr uint32_t kF1OutReadMs = 60 * 1000;
 
 // ---- Where the reads go ----------------------------------------------------
 
-// ESPN's site scoreboard for F1 and its core API. A bench build points them
-// at a recorded race by defining these.
-#ifndef GAMEDAY_F1_SITE
-#define GAMEDAY_F1_SITE "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard"
-#endif
-#ifndef GAMEDAY_F1_CORE
-#define GAMEDAY_F1_CORE "https://sports.core.api.espn.com/v2/sports/racing/leagues/f1"
-#endif
-
-inline const char *f1_weekend_url() { return GAMEDAY_F1_SITE; }
+// ESPN's site scoreboard for F1 and its core API, under the same roots as
+// every other read, so a bench build that moves them (set_site_root,
+// set_core_root) points F1 at a recorded race too.
+inline void f1_weekend_url(char *out, size_t n) { snprintf(out, n, "%sracing/f1/scoreboard", current_site_root()); }
 
 // What a round reads: 0 the competition (the running order), 1 its status,
 // 2 one driver's statistics.
 inline void f1_url(char *out, size_t n, int what, uint32_t event, uint32_t comp, uint32_t driver = 0) {
-  int w = snprintf(out, n, "%s/events/%u/competitions/%u", GAMEDAY_F1_CORE, (unsigned) event, (unsigned) comp);
+  int w = snprintf(out, n, "%sracing/leagues/f1/events/%u/competitions/%u", current_core_root(), (unsigned) event,
+                   (unsigned) comp);
   if (w < 0 || (size_t) w >= n)
     return;
   if (what == 1)
@@ -134,7 +143,8 @@ struct F1Weekend {
   F1Name names[kF1Cars]{};
   uint8_t nn{0};
   // The season calendar's next Grand Prix after this weekend: its name and
-  // when its weekend ends (the calendar's end date, race day), 0 for none.
+  // its race's start (the calendar's end date less kF1CalendarAfterRaceS),
+  // 0 for none.
   char next_name[kF1NameMax]{};
   int64_t next_race{0};
 };
@@ -260,12 +270,13 @@ inline const char *f1_session_word(const F1Session &s) {
 }
 
 // ESPN's session type: abbreviation "Race", "Qual", "FP1" to "FP3", and on
-// sprint weekends "SS" or "SQ" (the sprint's qualifying) and "Sprint".
+// sprint weekends "SS" or "SQ" (the sprint's qualifying) and "SR" (the
+// sprint, with no text; Miami 2026 and every 2027 sprint).
 inline F1Kind f1_kind(const char *abbr, const char *text) {
   auto has = [](const char *s, const char *w) { return s != nullptr && strstr(s, w) != nullptr; };
   if (has(abbr, "Qual") || has(text, "Qual") || has(text, "Shootout") || (abbr && (!strcmp(abbr, "SS") || !strcmp(abbr, "SQ"))))
     return F1Kind::QUALI;
-  if (has(abbr, "Sprint") || has(text, "Sprint"))
+  if (has(abbr, "Sprint") || has(text, "Sprint") || (abbr && !strcmp(abbr, "SR")))
     return F1Kind::SPRINT;
   if (has(abbr, "Race") || has(text, "Race"))
     return F1Kind::RACE;
@@ -398,12 +409,12 @@ template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1We
   // after this weekend's race (the event's end date is its race's start).
   JsonArrayConst calendar = doc["leagues"][0]["calendar"];
   for (JsonObjectConst x : calendar) {
-    const int64_t race = detail::f1_time(x["endDate"] | (const char *) nullptr);
+    const int64_t cal_end = detail::f1_time(x["endDate"] | (const char *) nullptr);
     const int64_t first = detail::f1_time(x["startDate"] | (const char *) nullptr);
-    if (race <= now || (end != 0 && first <= end))
+    if (cal_end <= now || (end != 0 && first <= end))
       continue;
     f1_gp_name(w.next_name, sizeof(w.next_name), x["label"] | "");
-    w.next_race = race;
+    w.next_race = cal_end - kF1CalendarAfterRaceS;
     break;
   }
   w.valid = true;
@@ -486,7 +497,7 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
 }
 
 struct F1Stat {
-  int32_t gap_ms{-1};  // gapToLeader, -1 when ESPN has none (the leader, a lapped car)
+  int32_t gap_ms{-1};  // gapToLeader (behindTime after the session), -1 when ESPN has none (the leader, a lapped car)
   uint8_t place{0};
   uint8_t laps{0};  // lapsCompleted
   uint8_t pits{0};  // pitsTaken
@@ -504,6 +515,9 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
   if (err || !doc["splits"]["categories"].is<JsonArrayConst>())
     return false;
   F1Stat s;
+  // Once a session is over ESPN drops gapToLeader and gives the same gap
+  // as behindTime (Abu Dhabi 2026, the race and qualifying).
+  int32_t behind_ms = -1;
   JsonArrayConst cats = doc["splits"]["categories"];
   for (JsonObjectConst cat : cats)
     for (JsonObjectConst x : cat["stats"].as<JsonArrayConst>()) {
@@ -513,6 +527,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
         continue;
       if (!strcmp(name, "gapToLeader") && v < 24.0 * 3600 * 1000)
         s.gap_ms = (int32_t) v;
+      else if (!strcmp(name, "behindTime") && v < 24.0 * 3600 * 1000)
+        behind_ms = (int32_t) v;
       else if (!strcmp(name, "place") && v < 100)
         s.place = (uint8_t) v;
       else if (!strcmp(name, "lapsCompleted") && v < 250)
@@ -520,6 +536,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
       else if (!strcmp(name, "pitsTaken") && v < 100)
         s.pits = (uint8_t) v;
     }
+  if (s.gap_ms < 0)
+    s.gap_ms = behind_ms;
   out = s;
   return true;
 }
@@ -575,6 +593,9 @@ struct F1Race {
   uint32_t lap_ms{0};
   uint32_t lap_len_ms{kF1LapDefaultMs};
   uint32_t read_ms{0};  // the last round that read the order
+  // The last round began with the cars known, so it could pick their
+  // statistics. The first round after f1_begin can't: it reads no gaps.
+  bool picked{false};
   // Moments not yet played, oldest first
   F1Moment moment[kF1Moments]{};
   uint8_t nm{0};
@@ -788,15 +809,21 @@ inline void f1_apply_status(F1Race &r, const F1Status &s, uint32_t now_ms) {
 }
 
 // One round's status and order, the status first so an overtake counts its
-// lap. last_ok_ms is when the last round read, 0 for never. A round after a
+// lap, and the podium of a flag in the round taken from the order. last_ok_ms is when the last round read, 0 for never. A round after a
 // gap (the first since a restart, or the page back after more than
 // kF1StaleMs) compares with a race read long ago or never, so what it would
 // tell already happened: lights out at lap 30, a pass from half an hour ago.
 // It keeps the race and leaves those moments out. Returns how many.
 inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, const F1Weekend *w, uint32_t now_ms,
                               uint32_t last_ok_ms, uint32_t follow = 0) {
+  r.picked = r.n > 0;
   f1_apply_status(r, s, now_ms);
   f1_apply_order(r, o, w, now_ms, follow);
+  // The flag's podium from the order read with it, not the one before
+  for (uint8_t k = 0; k < r.nm; k++)
+    if (r.moment[k].kind == F1MomentKind::FINISH && r.moment[k].at_ms == now_ms)
+      for (uint8_t i = 0; i < 3 && i < r.n; i++)
+        r.moment[k].podium[i] = r.car[i].id;
   if (last_ok_ms != 0 && now_ms - last_ok_ms <= kF1StaleMs)
     return 0;
   const uint8_t left = r.nm;
@@ -806,11 +833,14 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
 
 // One driver's statistics. A car whose laps stood still while the leader
 // did kF1OutLaps more is out (ESPN's retirements are in a document per
-// driver, too many reads to make).
+// driver, too many reads to make), and stays out until it does another lap.
+// ESPN takes laps off a retired car after the flag (Qatar 2026: Stroll 26 to
+// 25, Alonso 36 to 34), which isn't one.
 inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_ms) {
   F1Car *c = f1_find(r, id);
   if (c == nullptr)
     return;
+  const bool lapped_on = c->stat_ms != 0 && s.laps > c->laps;
   if (c->stat_ms == 0 || s.laps != c->laps)
     c->laps_lap = r.lap;
   c->stat_ms = now_ms == 0 ? 1 : now_ms;
@@ -818,8 +848,9 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
   c->place = s.place;
   c->laps = s.laps;
   c->pits = s.pits;
-  c->out = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
-           c->laps + kF1OutLaps <= r.lap;
+  const bool stood = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
+                     c->laps + kF1OutLaps <= r.lap;
+  c->out = stood || (c->out && !lapped_on);
 }
 
 // ---- Scenes ----------------------------------------------------------------
@@ -845,7 +876,7 @@ inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32
       w = 8;
     if (i == 0 && w != 0)
       w = 1;
-    if (w == 0 || r.car[i].out)
+    if (w == 0 || (r.car[i].out && now_ms - r.car[i].stat_ms < kF1OutReadMs))
       continue;
     // Never read: first, in running order.
     const uint32_t age = r.car[i].stat_ms == 0 ? 0x00FFFFFFu - i : std::min<uint32_t>(now_ms - r.car[i].stat_ms, 0x00FFFFFFu) / 64;
@@ -1037,6 +1068,51 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
       return kF1WeekendNearMs;
   }
   return kF1WeekendMs;
+}
+
+// Whether session s is over and its result read: the weekend and the
+// session's own status both say "post", and a round that could ask for the
+// drivers' statistics has read it.
+inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
+  return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
+         r.state == F1State::POST && r.picked && round_ok_ms != 0;
+}
+
+// How long after one round starts the next is due.
+inline uint32_t f1_round_every(bool over) { return over ? kF1OverMs : kF1RoundMs; }
+
+// The round's statistics reads that worked, a bit each.
+inline void f1_stat_mark(F1StatMask &m, uint8_t i) {
+  if (i < kF1StatReads)
+    m |= (F1StatMask) 1u << i;
+}
+inline bool f1_stat_read(F1StatMask m, uint8_t i) { return i < kF1StatReads && (m & ((F1StatMask) 1u << i)) != 0; }
+inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
+  uint8_t k = 0;
+  for (uint8_t i = 0; i < n; i++)
+    k += f1_stat_read(m, i) ? 1 : 0;
+  return k;
+}
+
+// Whether a round's reads stop before the rest of its statistics: ESPN
+// refused one (403 or 429), so the rest would only be refused too, or one
+// got no answer at all, so the rest would each wait out the timeout.
+inline bool f1_round_stops(bool refused, int status) { return refused || status <= 0; }
+
+// Whether a round failed, so the next waits out a backoff (a refusal's
+// longer one) instead of coming kF1RoundMs later. Its order or status
+// didn't read; ESPN refused any read in it; or it asked for drivers'
+// statistics and fewer than half came back, which would leave the gaps
+// frozen while the running order kept moving.
+inline bool f1_round_failed(bool order_ok, bool status_ok, bool refused, uint8_t asked, uint8_t got) {
+  return !order_ok || !status_ok || refused || (asked > 0 && (uint16_t) got * 2 < asked);
+}
+
+// Whether the page draws the race as read, rather than waiting for timing:
+// a round read within kF1StaleMs, or a session that is over (f1_over),
+// whose result no longer changes and is read only every kF1OverMs.
+inline bool f1_fresh(bool over, uint32_t round_ok_ms, uint32_t now_ms) {
+  return round_ok_ms != 0 && (over || now_ms - round_ok_ms < kF1StaleMs);
 }
 
 }  // namespace espn

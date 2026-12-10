@@ -252,16 +252,12 @@ jobs:
     # One firmware for every panel count since v0.6.0, built once per
     # controller pinout. The variant names the manifest folder on the flasher
     # site, and the updater on a panel only ever looks in its own folder.
-    # moonhub75-2panel is the same firmware booting two panels wide, for the
-    # DIY installer only; it updates from moonhub75's folder. A pull request
-    # into dev builds the three boards (it is a full compile for one default),
-    # and every push, promotion and tag builds all four.
     name: Build ${{ matrix.variant }}
     needs: [notes, branch-rules, changes]
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        variant: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'dev' && '["moonhub75","scoreboard75","waveshare"]' || '["moonhub75","moonhub75-2panel","scoreboard75","waveshare"]') }}
+        variant: [moonhub75, waveshare]
     steps:
       - uses: actions/checkout@v7
         if: needs.changes.outputs.firmware == 'true'
@@ -273,8 +269,6 @@ jobs:
         run: |
           case "$VARIANT" in
             moonhub75) f=firmware/gameday.yaml ;;
-            moonhub75-2panel) f=firmware/gameday-2panel.yaml ;;
-            scoreboard75) f=firmware/gameday-scoreboard75.yaml ;;
             waveshare) f=firmware/gameday-waveshare.yaml ;;
             *) echo "::error::No YAML for $VARIANT"; exit 1 ;;
           esac
@@ -339,6 +333,15 @@ jobs:
           mkdir -p out
           cp -r "${{ steps.esphome.outputs.name }}" out/${{ matrix.variant }}
           ls -R out
+      # A build whose rodata ends a few bytes short of a 64 KiB page faults in
+      # ESP-IDF's startup, before any of our code runs, and an updated panel
+      # rolls back. Which build lands there is down to layout alone, so this
+      # reads the ELF and fails one that would (scripts/psram_gap_check.py).
+      - name: The build's PSRAM layout boots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/psram_gap_check.py "out/$VARIANT/gameday-esp32s3.elf"
       # An ESPHome pin bump can put ESPHome's own page at / with a green build.
       # This reads the page out of the image and fails when it isn't ours.
       - name: The panel's address opens our device page
@@ -405,8 +408,6 @@ jobs:
     # the owner's budget/owner-approval commit status on one of its commits.
     # A promotion carries many changes at once, so it only gets the limits.
     # The job summary has the tables and budget-report.json the figures.
-    # moonhub75-2panel isn't built on a pull request into dev, so its figures
-    # may be missing there.
     name: Size budget
     needs: [build, host-tests, changes]
     runs-on: ubuntu-latest
@@ -508,9 +509,8 @@ jobs:
         if: needs.changes.outputs.firmware == 'true'
         env:
           BASE_LABEL: ${{ steps.base.outputs.label }}
-          ABSENT_OK: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && 'moonhub75-2panel' || '' }}
         run: |
-          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" --absent-ok "$ABSENT_OK" \
+          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" \
             --base-budget pr-base-budget.json --approvals approvals --release-sizes release-sizes \
             --report budget-report.json
       - uses: actions/upload-artifact@v7
@@ -564,8 +564,6 @@ jobs:
             yaml: firmware/gameday-waveshare-demo.yaml
           - variant: moonhub75
             yaml: firmware/gameday-demo.yaml
-          - variant: scoreboard75
-            yaml: firmware/gameday-scoreboard75-demo.yaml
     steps:
       - uses: actions/checkout@v7
       - name: Build firmware
@@ -582,8 +580,7 @@ jobs:
   publish-beta:
     # The beta channel, from one build of the beta branch:
     # install.gameday-scoreboard.com/firmware/<variant>-beta/, the release builds,
-    # read by panels with "Follow beta" on (the two-panel build follows
-    # moonhub75's, as it does for releases).
+    # read by panels with "Follow beta" on.
     # Runs when someone pushes (promotes) to beta, or runs Build on beta by
     # hand. Pages only deploys from main and release tags,
     # so the files go on the rolling beta-firmware prerelease and the Site
@@ -604,10 +601,6 @@ jobs:
           path: stage/release
       - uses: actions/download-artifact@v8
         with:
-          name: firmware-scoreboard75
-          path: stage/release
-      - uses: actions/download-artifact@v8
-        with:
           name: firmware-waveshare
           path: stage/release
       - name: Check the files and store them on the beta-firmware prerelease
@@ -617,18 +610,26 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p stage/firmware
-          for v in moonhub75 scoreboard75 waveshare; do
+          for v in moonhub75 waveshare; do
             mv "stage/release/$v" "stage/firmware/$v-beta"
           done
           ls -R stage
           bash scripts/check_site_firmware.sh --follow-beta stage "$BETA"
           mkdir -p release
-          for v in moonhub75 scoreboard75 waveshare; do
+          for v in moonhub75 waveshare; do
             (cd stage/firmware && zip -r "../../release/firmware-$v-beta.zip" "$v-beta")
           done
           notes="Beta firmware, not for customers. $BETA from $GITHUB_SHA. Panels with Follow beta on read it from install.gameday-scoreboard.com/firmware/<variant>-beta/; this prerelease only stores the files between site deploys."
           if gh release view beta-firmware >/dev/null 2>&1; then
+            # The beta this one replaces, for panels that have seen only that.
+            python3 scripts/version_folders.py previous-beta release "$BETA"
             gh release upload beta-firmware release/*.zip --clobber
+            # A file this run didn't make is a board no longer built. Left on,
+            # it is an older beta than the rest, and add_beta_channel.sh then
+            # leaves the other boards' beta out of the site.
+            for a in $(gh release view beta-firmware --json assets --jq '.assets[].name'); do
+              [ -f "release/$a" ] || gh release delete-asset beta-firmware "$a" -y
+            done
             gh release edit beta-firmware --prerelease --title "Beta $BETA" --notes "$notes"
           else
             gh release create beta-firmware release/*.zip --prerelease --target "$GITHUB_SHA" --title "Beta $BETA" --notes "$notes"
@@ -658,7 +659,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: make -C tests
+      # The test and fuzz programs build side by side, one per core. The tests
+      # then run one at a time on an idle runner (test_celebrate times its
+      # frames), and the fuzz step below only runs the fuzzers.
+      # --output-sync keeps each command's output in one piece.
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs fuzz-build
+          make -C tests
       - name: Replay tool builds
         run: make -C tests replay
       - name: Memory each ESPN read takes
@@ -679,23 +686,41 @@ jobs:
           python3 scripts/crash_report.py --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          python3 scripts/newest_release.py --selftest
+          bash scripts/add_beta_channel.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/promote.py --selftest
+          python3 scripts/not_tested_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
+          python3 scripts/build_home_teams.py --selftest
+          python3 scripts/osm_golf_course.py --selftest
+          python3 scripts/espn_fixture_trim.py --selftest
+          python3 scripts/build_f1_circuits.py --selftest
+          python3 scripts/version_folders.py --selftest
+      - name: Golf hole shapes header matches its data
+        run: python3 scripts/build_golf_holes.py --check
+      - name: F1 circuit outlines header matches its data
+        run: python3 scripts/build_f1_circuits.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
         run: python3 scripts/saved_size_lint.py .
+      # The table setup offers home teams from: every team in it is in teams.h,
+      # every pro team is in a metro, every college has a state, the lookup
+      # cases pass, and the committed file is what the script builds.
+      - name: Home teams table matches teams.h
+        run: python3 scripts/build_home_teams.py --check
       - name: Site pages have their search and sharing tags
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
       - name: Fuzz the parsers (30 s a target)
-        run: make -C tests fuzz
+        run: make -j"$(nproc)" --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
       - name: Keep the input a failed fuzz run left
@@ -787,6 +812,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # A run by hand or a rerun on an older tag gets this far too.
+      - name: No newer release is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts --exclude-pre-releases --json tagName |
+            python3 scripts/newest_release.py "$GITHUB_REF_NAME"
       - uses: actions/download-artifact@v8
         with:
           pattern: firmware-*
@@ -818,6 +851,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/add_beta_channel.sh site
+      # A panel installs the file named in the manifest it last read, so the
+      # release before this one has to stay on the site.
+      - name: Give each version its own folder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/version_folders.py site site
+          bash scripts/check_site_firmware.sh site "$GITHUB_REF_NAME"
+          ls -R site/firmware
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
@@ -833,8 +876,7 @@ jobs:
           mkdir -p release
           # Waveshare's and MoonHub75's factory images on their own, for flashing
           # by hand (the board we ship, and the one DIY builders use), plus the
-          # variant zips below. scoreboard75 is the early test boards: its image
-          # stays in its zip. scripts/factory_flash.py reads the image out of a zip.
+          # variant zips below. scripts/factory_flash.py reads the image out of a zip.
           ASSETS=""
           for v in waveshare moonhub75; do
             f=$(ls artifacts/$v/*.factory.bin | head -1)
@@ -846,7 +888,7 @@ jobs:
           # resolve the same wherever the folder lands) so site.yml can
           # rebuild site/firmware/<variant>/ from a release asset instead of
           # a Build artifact, which expires after 90 days.
-          for v in moonhub75 moonhub75-2panel scoreboard75 waveshare; do
+          for v in moonhub75 waveshare; do
             (cd artifacts && zip -r "../release/firmware-$v.zip" "$v")
             ASSETS="$ASSETS release/firmware-$v.zip"
           done

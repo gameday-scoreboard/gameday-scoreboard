@@ -18,7 +18,7 @@ using detail::add_part;
 using detail::pregame_records;
 using detail::records_line;
 
-static bool shootout(const GameSnapshot &s) { return s.period >= 5 && !s.nhl.playoffs; }
+static bool shootout(const GameSnapshot &s) { return s.period >= 5 && !hockey_overtimes(s.nhl); }
 
 // Into one of Hockey's fixed fields, cut to fit. C strings here and in the
 // row below: std::string building costs kilobytes of flash on the panel.
@@ -31,6 +31,7 @@ template<size_t N> static void put(char (&dst)[N], const char *src, size_t len) 
 namespace detail {
 
 void fill_hockey_filter(JsonObject ev) {
+  ev["uid"] = true;
   ev["season"]["type"] = true;
   JsonObject comp = ev["competitions"][0];
   comp["series"]["type"] = true;
@@ -114,9 +115,32 @@ static void scorer(const std::string &short_name, const std::string &text, char 
   put(out, start, paren - start);
 }
 
+// ESPN's uid names the league: "s:70~l:90~e:..." is the NHL, l:91 men's
+// college hockey. The event alone says so, whichever way it was read.
+static bool college_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:91~") != nullptr; }
+
+// ESPN's college hockey events can spell a school out where its team list
+// has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five letters
+// is the most the label under a logo holds, so a longer one takes the team
+// table's.
+static void college_abbr(uint32_t id, std::string &abbr) {
+  if (abbr.size() <= 5)
+    return;
+  for (const Team &t : kTeams)
+    if (t.league == League::MCHK && t.espn_id == id) {
+      abbr = t.abbr;
+      return;
+    }
+}
+
 void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Hockey &h = s.nhl;
   h.playoffs = (ev["season"]["type"] | 0) == 3;
+  h.college = college_uid(ev["uid"].as<const char *>());
+  if (h.college) {
+    college_abbr(s.team_id, s.team_abbr);
+    college_abbr(s.opp_id, s.opp_abbr);
+  }
   JsonObjectConst comp = ev["competitions"][0];
   // A playoff series only, as basketball: in the regular season ESPN's
   // series is the season series, and the records stay.
@@ -162,22 +186,23 @@ void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
 // (hockey_late_intermission, espn_parse.h)
 static bool intermission(const GameSnapshot &s) { return !hockey_intermission_text(s).empty(); }
 
-// "1st", "OT", "SO", or in the playoffs "2OT", "3OT"; "" before the start
-static const char *period_word(char (&buf)[16], int period, bool playoffs) {
+// "1st", "OT", "SO", or with overtime periods (hockey_overtimes) "2OT",
+// "3OT"; "" before the start
+static const char *period_word(char (&buf)[16], int period, bool overtimes) {
   static const char *const kNames[] = {"", "1st", "2nd", "3rd", "OT"};
   if (period < 1)
     return "";
   if (period <= 4)
     return kNames[period];
-  if (!playoffs)
+  if (!overtimes)
     return "SO";
   snprintf(buf, sizeof(buf), "%dOT", period - 3);
   return buf;
 }
 
-static std::string period_name(int period, bool playoffs) {
+static std::string period_name(int period, bool overtimes) {
   char buf[16];
-  return period_word(buf, period, playoffs);
+  return period_word(buf, period, overtimes);
 }
 
 // "12:34 2nd", "3:10 OT", "SO", or ESPN's own words between periods ("End of 1st")
@@ -195,7 +220,7 @@ std::string hockey_clock_text(const GameSnapshot &s) {
       t.replace(dash, 3, " ");
     return t;
   }
-  return s.display_clock + " " + period_name(s.period, s.nhl.playoffs);
+  return s.display_clock + " " + period_name(s.period, hockey_overtimes(s.nhl));
 }
 
 std::string hockey_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local) {
@@ -210,8 +235,7 @@ std::string hockey_status_text(const GameSnapshot &s, const TickerOptions &o, co
       add_part(out, s.game_name);  // a playoff round, like "East 1st Round - Game 2"
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
       add_part(out, h.series);
-      if (o.records)
-        add_part(out, pregame_records(s));
+      add_part(out, pregame_records(s, o.records));
       add_odds(out, s, o);
       detail::add_leaders(out, s, o);
       add_part(out, detail::venue_line(s, o));
@@ -270,8 +294,9 @@ Splash hockey_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
   return none;
 }
 
-std::string hockey_board_record(const std::string &wlo) {
-  if (wlo.size() <= 7)
+std::string hockey_board_record(const std::string &wlo, bool college) {
+  // A college record is wins, losses and ties, which make no NHL points.
+  if (wlo.size() <= 7 || college)
     return wlo;
   // Three digits a count at most, as soccer_board_record: a longer one shows
   // the record as it came.
@@ -302,7 +327,7 @@ void hockey_row_forms(const GameSnapshot &s, const GoalHold *goal, std::string s
   // The goal's period, its clock and its scorer; the period gives way first
   // when it is the one on the clock row above, else the clock does.
   char pbuf[16];
-  const char *per = period_word(pbuf, goal->period, h.playoffs);
+  const char *per = period_word(pbuf, goal->period, hockey_overtimes(h));
   const char *name = goal->name[0] ? goal->name : "Goal";
   const char *clock = goal->clock;
   const bool same = goal->period == s.period;

@@ -13,6 +13,10 @@ This lint finds a make_preference<T> in components/ or firmware/ whose T has no
 such assert in the same component, or one whose message doesn't say what to do.
 Fixed-width numbers (uint8_t, bool, float) need none.
 
+A struct written straight to flash with nvs_set_blob needs the same assert, and
+its size written as sizeof(T), since the lint can't tell a variable's type. A
+size with no sizeof in it is a run of bytes, such as a file, and needs none.
+
   python3 scripts/saved_size_lint.py <repo dir>   exit 1 when any are found
   python3 scripts/saved_size_lint.py --selftest
 """
@@ -26,6 +30,8 @@ SUFFIXES = {".h", ".hpp", ".cpp", ".yaml"}
 FIXED = re.compile(r"(std::)?u?int(8|16|32|64)_t|bool|float|double")
 # Every call, with its <T> when it has one.
 CALL = re.compile(r"\bmake_(?:entity_)?preference\s*(?:<([^;()]*)>)?\s*\(")
+# The first sizeof in each nvs_set_blob statement, with or without parentheses.
+BLOB_CALL = re.compile(r"\bnvs_set_blob\s*\([^;]*?\bsizeof\b\s*\(?\s*([^\s(),;]+)")
 ASSERT = re.compile(r'\bstatic_assert\s*\(\s*sizeof\s*\(\s*([\w:]+)\s*\)\s*==\s*\d+U?\s*,((?:\s*"[^"\n]*")+)\s*\)')
 COMMENT = re.compile(r'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\')|//[^\n]*|/\*.*?\*/', re.S)
 SAYS = ("new preference key", "migration", "not a new number")
@@ -55,10 +61,12 @@ def check(root):
                 # Adjacent string literals are one message.
                 asserts[name.split("::")[-1]] = "".join(re.findall(r'"([^"]*)"', message))
         for rel, text in files:
-            for m in CALL.finditer(text):
+            saves = [(m.start(), (m.group(1) or "").strip(), "") for m in CALL.finditer(text)]
+            saves += [(m.start(), m.group(1), "; nvs_set_blob's size has to be written sizeof(<the struct's type>)")
+                      for m in BLOB_CALL.finditer(text)]
+            for start, t, blob in saves:
                 saved += 1
-                where = f"{rel}:{text.count(chr(10), 0, m.start()) + 1}"
-                t = (m.group(1) or "").strip()
+                where = f"{rel}:{text.count(chr(10), 0, start) + 1}"
                 name = t.split("::")[-1]
                 if not t:
                     found.append(f"{where}: make_preference with no <T>; save a struct whose size is asserted")
@@ -67,7 +75,7 @@ def check(root):
                 elif name not in asserts:
                     found.append(f"{where}: {t} is saved but nothing asserts its size; add beside it "
                                  f"static_assert(sizeof({name}) == <bytes>, \"{name} is saved: a new size needs "
-                                 "a new preference key or a migration, not a new number\")")
+                                 f"a new preference key or a migration, not a new number\"){blob}")
                 elif not all(s in asserts[name] for s in SAYS):
                     found.append(f"{where}: {t}'s size assert doesn't say what to do; its message needs "
                                  "\"a new size needs a new preference key or a migration, not a new number\"")
@@ -77,6 +85,7 @@ def check(root):
 SAVE = 'void f() {\n  a = global_preferences->make_preference<%s>(fnv1_hash("k"));\n}\n'
 OK = ('static_assert(sizeof(P) == 4, '
       '"P is saved: a new size needs a new preference key or a migration, not a new number");\n')
+BLOB = "if (ok)\n  err = nvs_set_blob(h, key(1), &x, %s);\n"
 CPP, H = "components/a/a.cpp", "components/a/a.h"
 
 # name: ({file: text}, problems wanted)
@@ -97,6 +106,16 @@ SELFTEST = {
     "entity preference": ({CPP: "x = this->make_entity_preference<P>();\n"}, 1),
     "no type": ({CPP: "x = p->make_preference(4, 1, true);\n"}, 1),
     "a lambda in a YAML file": ({"firmware/pages/a.yaml": "- lambda: 'p->make_preference<P>(1);'\n"}, 1),
+    "blob by variable, no assert": ({CPP: BLOB % "sizeof(x)"}, 1),
+    "blob by type, no assert": ({CPP: BLOB % "sizeof(P)"}, 1),
+    "blob by type, assert": ({CPP: BLOB % "sizeof(ns::P)", H: OK}, 0),
+    "blob by member, assert": ({CPP: BLOB % "sizeof(c.info)", H: OK}, 1),
+    "blob, sizeof without parentheses": ({CPP: BLOB % "sizeof x", H: OK}, 1),
+    "blob, several of a type": ({CPP: BLOB % "n * sizeof(Q)", H: OK}, 1),
+    "blob over two lines": ({CPP: (BLOB % "sizeof(P)").replace(", &x", ",\n    &x")}, 1),
+    "blob of bytes": ({CPP: BLOB % "size"}, 0),
+    "blob of a number": ({CPP: BLOB % "sizeof(uint32_t)"}, 0),
+    "commented-out blob": ({CPP: "/* " + BLOB % "sizeof(P)" + "*/"}, 0),
     "commented-out call": ({CPP: "// p->make_preference<P>(1);\n"}, 0),
 }
 
@@ -121,7 +140,7 @@ def main():
     saved, found = check(Path(sys.argv[1]))
     for f in found:
         print(f)
-    print(f"{saved} make_preference call(s), {len(found)} problem(s)")
+    print(f"{saved} saved value(s), {len(found)} problem(s)")
     # None at all means the lint is reading the wrong folder or lost the pattern.
     return 1 if found or not saved else 0
 

@@ -17,7 +17,6 @@ static const char *const USER_AGENT = "curl/8.0";
 static const size_t MAX_LOGOS = 48;
 // ESPN's PNGs are a few KB; anything far bigger is not a logo.
 static const size_t MAX_BODY = 128 * 1024;
-static const int LOGO_SIZE = 32;
 
 class Locked {
  public:
@@ -33,7 +32,7 @@ void LogoCache::setup() {
   this->entries_.reserve(MAX_LOGOS);
 }
 
-image::Image *LogoCache::get(const std::string &url) {
+image::Image *LogoCache::get(std::string_view url, bool own_size) {
   if (url.empty() || this->lock_ == nullptr)
     return nullptr;
   Locked guard(this->lock_);
@@ -53,6 +52,7 @@ image::Image *LogoCache::get(const std::string &url) {
   this->make_room_();
   auto e = std::make_unique<Entry>();
   e->url.assign(url.data(), url.size());
+  e->own_size = own_size;
   e->used_ms = now;
   this->entries_.push_back(std::move(e));
   this->start_task_();
@@ -66,6 +66,17 @@ bool LogoCache::waiting(const std::string &url) {
   for (auto &e : this->entries_) {
     if (std::string_view(e->url) == url)
       return e->state != State::FAILED;
+  }
+  return false;
+}
+
+bool LogoCache::missing(std::string_view url) {
+  if (url.empty() || this->lock_ == nullptr)
+    return false;
+  Locked guard(this->lock_);
+  for (auto &e : this->entries_) {
+    if (std::string_view(e->url) == url)
+      return e->fails > 0 && e->state != State::READY;
   }
   return false;
 }
@@ -264,10 +275,11 @@ bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, 
 
 // Decodes into the entry itself, so the image object lives in PSRAM with it.
 // Safe without the lock: the entry is DOWNLOADED until the caller marks it
-// READY, so nothing draws it and nothing drops it.
-bool LogoCache::decode_(std::optional<Logo> &image, const Bytes &body) {
+// READY, so nothing draws it and nothing drops it. px is the side it is
+// scaled to fit, 0 for the PNG's own size.
+bool LogoCache::decode_(std::optional<Logo> &image, const Bytes &body, int px) {
   image.emplace(runtime_image::PNG, image::IMAGE_TYPE_RGB565, image::TRANSPARENCY_ALPHA_CHANNEL, nullptr, false,
-                LOGO_SIZE, LOGO_SIZE);
+                px, px);
   bool ok = image->begin_decode(body.size());
   size_t offset = 0;
   while (ok && offset < body.size()) {
@@ -315,7 +327,7 @@ bool LogoCache::loop() {
     if (job == nullptr)
       return ready;
     // Only the main loop drops entries, so job stays valid without the lock.
-    bool ok = this->decode_(job->image, body);
+    bool ok = this->decode_(job->image, body, job->own_size ? 0 : this->px_);
     Locked guard(this->lock_);
     if (ok) {
       job->state = State::READY;

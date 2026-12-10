@@ -247,8 +247,8 @@ static void test_filter_into_existing() {
   CHECK(f["linescores"][0]["linescores"][0]["value"] == true);
 
   // Michael Thorbjornsen at the 2026 RSM Classic final, the biggest golfer
-  // in that document (7,705 B), exactly as ESPN sent him: through that
-  // filter he keeps the fields read here and loses his statistics.
+  // in that document (7,705 B as ESPN sent him), trimmed to the fields the
+  // panel reads: through that filter he keeps the fields read here.
   std::string one = read_file("fixtures/golf_competitor_rsm_raw.json");
   CHECK(!one.empty());
   JsonDocument golfer;
@@ -275,6 +275,40 @@ static void test_filter_into_existing() {
   CHECK_EQ(g.strokes[3][16], 2);  // round 4, the 17th
   CHECK_EQ(g.current_round, 4);
   CHECK_EQ(g.thru, 18);
+  CHECK_EQ(g.start_hole, 1);  // round 4 off the 1st tee
+  // With rounds 3 and 4 gone, his round 2 is the one being played, and its
+  // 18 holes listed from the 10th tee give the start tee a full card can't.
+  {
+    JsonDocument cut;
+    cut.set(golfer);
+    JsonArray rounds = cut["linescores"].as<JsonArray>();
+    for (size_t i = rounds.size(); i-- > 0;) {
+      const int p = rounds[i]["period"] | 0;
+      if (p == 3 || p == 4) rounds.remove(i);
+    }
+    GolfCompetitor r2;
+    CHECK(parse_golf_competitor(cut.as<JsonObjectConst>(), r2));
+    CHECK_EQ(r2.current_round, 2);
+    CHECK_EQ(r2.thru, 18);
+    CHECK_EQ(r2.start_hole, 10);
+  }
+  // Each hole's par from strokes minus ESPN's to-par for the hole. Round 1
+  // was on the Seaside course (par 70), round 2 on Plantation (par 72): the
+  // 4th, 6th, 7th, 8th, 15th and 18th differ. Pars worked out from the
+  // recording's own scoreType values by a separate script.
+  CHECK(f["linescores"][0]["linescores"][0]["scoreType"]["displayValue"] == true);
+  const int seaside[18] = {4, 4, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 4, 4, 5, 4, 3, 4};
+  const int plantation[18] = {4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 4, 4, 5, 4, 3, 4, 5};
+  int sum1 = 0, sum2 = 0;
+  for (int h = 0; h < 18; h++) {
+    CHECK_EQ(hole_par(g, 0, h), seaside[h]);
+    CHECK_EQ(hole_par(g, 1, h), plantation[h]);
+    CHECK_EQ(hole_par(g, 3, h), seaside[h]);
+    sum1 += hole_par(g, 0, h);
+    sum2 += hole_par(g, 1, h);
+  }
+  CHECK_EQ(sum1, 70);
+  CHECK_EQ(sum2, 72);
 
   // A filter that already keeps every hole field whole (`true`) keeps them
   // all: the helper doesn't cut it down to period and value.
@@ -461,6 +495,32 @@ static void test_field_places() {
 }
 
 // Values ESPN could send that a round can't hold.
+// A hole's par needs ESPN's to-par for it: none for a hole sent without
+// scoreType, past +3 ("OTHER"), or one that would make a par outside 3 to 5.
+static void test_hole_par_unknown() {
+  const char *json =
+      "{\"id\":\"1\",\"linescores\":[{\"period\":1,\"displayValue\":\"+5\",\"linescores\":["
+      "{\"period\":1,\"value\":4.0,\"scoreType\":{\"displayValue\":\"E\"}},"
+      "{\"period\":2,\"value\":8.0,\"scoreType\":{\"displayValue\":\"OTHER\"}},"
+      "{\"period\":3,\"value\":5.0},"
+      "{\"period\":4,\"value\":1.0,\"scoreType\":{\"displayValue\":\"-1\"}},"
+      "{\"period\":5,\"value\":3.0,\"scoreType\":{\"displayValue\":\"-2\"}},"
+      "{\"period\":6,\"value\":2.0,\"scoreType\":{\"displayValue\":\"-1\"}}]}]}";
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, json));
+  GolfCompetitor g;
+  CHECK(parse_golf_competitor(doc.as<JsonObjectConst>(), g));
+  CHECK_EQ(hole_par(g, 0, 0), 4);
+  CHECK_EQ(hole_par(g, 0, 1), 0);  // OTHER
+  CHECK_EQ(hole_par(g, 0, 2), 0);  // no scoreType
+  CHECK_EQ(hole_par(g, 0, 3), 0);  // would be par 2
+  CHECK_EQ(hole_par(g, 0, 4), 5);  // an eagle on a par 5
+  CHECK_EQ(hole_par(g, 0, 5), 3);
+  CHECK_EQ(hole_par(g, 0, 6), 0);  // not played
+  CHECK_EQ(hole_par(g, 1, 0), 0);
+  CHECK_EQ(g.thru, 6);
+}
+
 static void test_to_par_text() {
   using espn::golf::detail::to_par_value;
   CHECK_EQ(to_par_value("E"), 0);
@@ -502,6 +562,7 @@ int main() {
   test_not_found_and_bad_input();
   test_filter_into_existing();
   test_field_places();
+  test_hole_par_unknown();
   test_to_par_text();
   test_country_text();
   printf("test_golf_scores: %d checks, %d failures\n", checks, failures);

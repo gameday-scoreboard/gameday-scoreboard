@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "celeb_art_index.h"
+#include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_fx.h"
 
@@ -509,6 +510,93 @@ static void test_basketball_big_plays() {
   CHECK(latch.take(d3));
 }
 
+// One read of a game in progress: seconds since the first, and the score.
+struct Read {
+  int at;
+  GameSnapshot game;
+};
+
+// The kinds shown for a run of reads, the way the component takes them.
+static std::vector<CelebKind> shown_for(const std::vector<Read> &reads) {
+  std::vector<CelebKind> out;
+  CelebScoreHold hold;
+  CelebLatch latch;
+  GameSnapshot prev, game;
+  for (const Read &r : reads) {
+    prev = game;
+    game = r.game;
+    const uint32_t now = 0xFFFFC000u + (uint32_t) r.at * 1000;  // millis() wraps 16 s in
+    hold.read(prev, game, now);
+    const CelebPlan p = plan(prev, game, CelebLevel::FULL);
+    if (p.kind != CelebKind::NONE && (!celeb_latched(p.kind) || latch.take(game, p.kind, now)))
+      out.push_back(p.kind);
+  }
+  return out;
+}
+
+// A score that drops out of a read and comes back shows once.
+static void test_score_back() {
+  using Kinds = std::vector<CelebKind>;
+  auto nhl = [](int at, int t, int o) { return Read{at, live(Sport::HOCKEY, t, o)}; };
+  auto nfl = [](int at, int t, int o) { return Read{at, live(Sport::FOOTBALL, t, o)}; };
+  const Kinds goal{CelebKind::GOAL_LAMP}, td{CelebKind::TOUCHDOWN}, td_td{CelebKind::TOUCHDOWN, CelebKind::TOUCHDOWN};
+  // PHI at BUF, 10/21/2026, at the times a panel logged: 7:08:55 PM 0-0,
+  // 7:09:06 1-0, 7:11:24 1-0, 7:11:34 0-0, 7:11:46 1-0, 7:11:56 1-0.
+  CHECK(shown_for({nhl(0, 0, 0), nhl(11, 1, 0), nhl(149, 1, 0), nhl(159, 0, 0), nhl(171, 1, 0), nhl(181, 1, 0)}) ==
+        goal);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 7, 0)}) == td);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 0, 0), nfl(40, 7, 0)}) == td);
+  // Twice in a row.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 7, 0), nfl(40, 0, 0), nfl(50, 7, 0)}) == td);
+  // The extra point alone.
+  CHECK(shown_for({nfl(0, 6, 0), nfl(10, 7, 0), nfl(20, 6, 0), nfl(30, 7, 0)}) == Kinds{CelebKind::WAVE});
+  // The other side's, too.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 0, 7), nfl(20, 0, 0), nfl(30, 0, 7)}) == Kinds{CelebKind::MUTED});
+  // It comes back with a field goal on top: only the field goal is new.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 10, 0)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::WAVE}));
+  // The other side scores while ours is missing: theirs shows, ours doesn't repeat.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(30, 0, 3), nfl(40, 7, 3)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::MUTED}));
+  // Taken off for good: two minutes at 0-0, and the next touchdown shows.
+  std::vector<Read> off{nfl(0, 0, 0), nfl(10, 7, 0)};
+  for (int at = 20; at < 140; at += 10)
+    off.push_back(nfl(at, 0, 0));
+  off.push_back(nfl(140, 7, 0));
+  CHECK(shown_for(off) == td_td);
+  // The edge: lower at 89 s is still held, at 90 s it is real.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(109, 0, 0), nfl(111, 7, 0)}) == td);
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), nfl(110, 0, 0), nfl(111, 7, 0)}) == td_td);
+  // A touchdown taken off on review, then the field goal 40 seconds later
+  // and a real touchdown after it: each shows for what it is.
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 6, 0), nfl(20, 0, 0), nfl(60, 3, 0), nfl(80, 10, 0)}) ==
+        (Kinds{CelebKind::TOUCHDOWN, CelebKind::WAVE, CelebKind::TOUCHDOWN}));
+  // Final, live, final: one win. Live again for two minutes: the game went on.
+  auto over = [](int at, int t, int o) { return Read{at, final_(Sport::FOOTBALL, t, o)}; };
+  const Kinds win{CelebKind::WIN};
+  CHECK(shown_for({nfl(0, 24, 10), over(10, 24, 10), nfl(20, 24, 10), over(30, 24, 10)}) == win);
+  CHECK(shown_for({nfl(0, 24, 10), over(10, 24, 10), nfl(20, 24, 10), nfl(130, 24, 10), over(140, 24, 10)}) ==
+        (Kinds{CelebKind::WIN, CelebKind::WIN}));
+  // A suspended game is over without a winner: the win, when it comes, shows.
+  Read stopped = over(10, 24, 10);
+  stopped.game.completed = false;
+  CHECK(shown_for({nfl(0, 24, 10), stopped, nfl(20, 24, 10), over(30, 24, 10)}) == win);
+  // Another game on the board starts fresh.
+  Read other = nfl(30, 0, 0), other_td = nfl(40, 7, 0);
+  other.game.event_id = other_td.game.event_id = "402";
+  CHECK(shown_for({nfl(0, 0, 0), nfl(10, 7, 0), nfl(20, 0, 0), other, other_td}) == td_td);
+  // A hat trick goes by the scorer's count, and the next play has its own id.
+  auto hat = [&](int at, int goals, int64_t play) {
+    Read r = nhl(at, goals, 0);
+    r.game.nhl.team_scorers[0].id = 99;
+    r.game.nhl.team_scorers[0].goals = goals;
+    r.game.nhl.team_scorer_count = 1;
+    r.game.play_id = play;
+    return r;
+  };
+  CHECK(shown_for({hat(0, 2, 1), hat(10, 3, 2), hat(20, 2, 3), hat(30, 3, 4)}) == Kinds{CelebKind::HAT_TRICK});
+}
+
 static std::string slurp(const char *path) {
   std::ifstream f(path, std::ios::binary);
   std::stringstream ss;
@@ -733,8 +821,10 @@ static void test_particles() {
 }
 
 // Every animated kind, on both board widths: something lit on every frame
-// of its run, nothing lit after the fade, and a frame's step plus render
-// well under a 33 ms budget even on a slow host.
+// of its run, and nothing lit after the fade. A frame's step plus render time
+// is printed and never checked: on a busy machine a frame that takes 20 us
+// can wait 20 ms for a core, and the host's speed says little about the
+// ESP32's.
 static void test_every_kind_runs() {
   static uint16_t buf[128 * 64];
   const CelebKind kinds[] = {CelebKind::TOUCHDOWN, CelebKind::WAVE,  CelebKind::HOME_RUN, CelebKind::GOAL_NET,
@@ -764,7 +854,6 @@ static void test_every_kind_runs() {
       if (dark != 0)
         printf("kind %d at %d wide: %d dark frames\n", (int) k, w, dark);
       CHECK_EQ(dark, 0);
-      CHECK(worst_us < 20000);
       printf("  kind %d %3dx64: %d frames, avg %.0f us, worst %d us\n", (int) k, w, frames, total_us / frames,
              worst_us);
       // Two frames past the end the show says it is over.
@@ -775,7 +864,53 @@ static void test_every_kind_runs() {
   }
 }
 
+// celebnow (celeb_now.h): when the panel says no, and the show it plays.
+static void test_celeb_now() {
+  using B = CelebNowBlock;
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, true) == B::NONE);
+  CHECK(celeb_now_block(CelebLevel::SUBTLE, false, false, true) == B::NONE);
+  // Off says so before anything else; then a dark screen, a live game, a page.
+  CHECK(celeb_now_block(CelebLevel::OFF, true, true, false) == B::OFF);
+  CHECK(celeb_now_block(CelebLevel::FULL, true, true, false) == B::DARK);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, true, false) == B::LIVE);
+  CHECK(celeb_now_block(CelebLevel::FULL, false, false, false) == B::PAGE);
+  for (B b : {B::OFF, B::DARK, B::LIVE, B::PAGE})
+    CHECK(*celeb_now_why(b) != '\0' && *celeb_now_words(b) != '\0');
+  CHECK(*celeb_now_why(B::NONE) == '\0');
+
+  // A team plays its sport's score show in its own color, lifted as a real score's is.
+  const uint32_t dal = 0x002A5C;
+  CelebPlan p = celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::TOUCHDOWN && p.text == "TOUCHDOWN!" && p.duration_ms == kCelebTouchdownMs);
+  CHECK(p.color == celeb_bright(dal) && p.alt == celeb_alt_for(p.color) && p.line2.empty());
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASEBALL, dal).kind == CelebKind::HOME_RUN);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::BASKETBALL, dal).kind == CelebKind::THREE);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::HOCKEY, dal).kind == CelebKind::GOAL_LAMP);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::SOCCER, dal).kind == CelebKind::GOAL_NET);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::VOLLEYBALL, dal).kind == CelebKind::WAVE);
+  // Subtle: the same words as a flash.
+  p = celeb_now_plan(CelebLevel::SUBTLE, true, Sport::HOCKEY, dal);
+  CHECK(p.kind == CelebKind::FLASH && p.text == "GOAL!" && p.duration_ms == kCelebFlashMs);
+  // No team, or a team with no color read yet: the panel's gold.
+  p = celeb_now_plan(CelebLevel::FULL, false, Sport::FOOTBALL, dal);
+  CHECK(p.kind == CelebKind::WIN && p.text == "GAME DAY!" && p.color == celeb_bright(kCelebNowPanelRgb) &&
+        p.duration_ms == kCelebNowPanelMs);
+  CHECK(celeb_now_plan(CelebLevel::FULL, true, Sport::FOOTBALL, 0).color == celeb_bright(kCelebNowPanelRgb));
+  CHECK(celeb_now_plan(CelebLevel::OFF, true, Sport::FOOTBALL, dal).kind == CelebKind::NONE);
+
+  // The words over a show: the team's color over the dark shows, white over
+  // the wave, the lamp and confetti; on a flash white, or black on a color
+  // too light for white (yellow 0xFFFF00 weighs 225,930 against 160,000).
+  CHECK(celeb_words_rgb(CelebKind::TOUCHDOWN, 0x0050C0) == 0x0050C0);
+  CHECK(celeb_words_rgb(CelebKind::WAVE, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::GOAL_LAMP, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::WIN, 0x0050C0) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0x002A5C) == 0xFFFFFF);
+  CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
+}
+
 int main() {
+  test_celeb_now();
   test_levels();
   test_colors();
   test_football();
@@ -784,6 +919,7 @@ int main() {
   test_hockey_soccer();
   test_basketball();
   test_basketball_big_plays();
+  test_score_back();
   test_basketball_recorded();
   test_art();
   test_text_place();

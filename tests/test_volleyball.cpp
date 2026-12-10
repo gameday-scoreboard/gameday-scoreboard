@@ -121,11 +121,11 @@ static void test_league() {
   }
   CHECK(n >= 340 && neb);
 
-  // The values 10 to 12 have no row: unknown leagues, and no place in the
-  // arrays kept per league.
-  CHECK_EQ((int) kLeagueCount, 14);
+  // The values 10 to 12 are golf's tours: leaderboard leagues, with no
+  // place in the arrays kept per game league.
+  CHECK_EQ((int) kLeagueCount, 16);  // men's college hockey is 14, the NWSL 15
   for (uint8_t v = 10; v <= 12; v++) {
-    CHECK(league_info((League) v) == nullptr && league_key((League) v)[0] == '\0');
+    CHECK(league_info((League) v) != nullptr && leaderboard_league((League) v));
     CHECK_EQ((int) game_league_slot(v), (int) kGameLeagueCount);
   }
   CHECK_EQ((int) game_league_slot((uint8_t) League::NFL), 0);
@@ -135,6 +135,10 @@ static void test_league() {
   std::vector<bool> used(kGameLeagueCount, false);
   for (const auto &row : kLeagues) {
     const size_t slot = game_league_slot((uint8_t) row.league);
+    if (leaderboard_sport(row.sport)) {
+      CHECK_EQ((int) slot, (int) kGameLeagueCount);
+      continue;
+    }
     CHECK(slot < kGameLeagueCount && !used[slot]);
     if (slot < kGameLeagueCount)
       used[slot] = true;
@@ -147,7 +151,8 @@ static void test_league() {
   CHECK(parse_set("live", "wcvb,nhl", op, 16));
   CHECK_EQ((int) op.mask, (1 << 13) | (1 << 3));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::VOLLEYBALL)), std::string("volleyball"));
-  CHECK_EQ(std::string(remote_sport_key(6)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::GOLF)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key(7)), std::string(""));
 }
 
 static void test_team() {
@@ -175,6 +180,31 @@ static void test_team() {
   CHECK(up.size() == 2 && up[0].opp_abbr == "CAL" && !up[0].home && up[1].home);
 }
 
+// The season recap in the NCAA tournament, season type 3 from 2026: the
+// record alone, tournament matches included.
+static void test_recap_tournament() {
+  // Miami on 12/9/2026: out since a 3-0 second round loss at Nebraska on
+  // 12/4, which ESPN's schedule leaves out, so a first round win is last.
+  // 18-11 before the tournament (ESPN's own team record), and that win.
+  const uint32_t kMiami = 2390;
+  const std::string doc = slurp("schedule_wcvb_mia_2026.json");
+  SeasonRead r;
+  CHECK(parse_season_str(doc, kMiami, r));
+  CHECK_EQ((int) r.year, 2026);
+  CHECK(r.next.empty());
+  CHECK_EQ(recap_body(r, Sport::VOLLEYBALL, "18-11"), std::string("19-11"));
+  // The final's headline has no round after the tournament's name.
+  const std::string round = "Championship - First Round";
+  const size_t at = doc.find(round);
+  CHECK(at != std::string::npos);
+  if (at == std::string::npos)
+    return;
+  std::string final_won = doc;
+  final_won.replace(at, round.size(), "Championship");
+  CHECK(parse_season_str(final_won, kMiami, r));
+  CHECK_EQ(recap_body(r, Sport::VOLLEYBALL, "18-11"), std::string("19-11"));
+}
+
 static void test_pre_post() {
   GameSnapshot p = event("event_wcvb_pre.json", kNebraska);
   CHECK(p.state == GameState::PRE);
@@ -183,7 +213,7 @@ static void test_pre_post() {
   CHECK_EQ(p.team_record, std::string("30-0"));
   TickerOptions o;
   CHECK_EQ(status_text(p, o, "Today 7:00 PM"),
-           std::string("Big Ten Women's Volleyball Tournament - Championship | Today 7:00 PM | Fishers Event Center"));
+           std::string("Big Ten Women's Volleyball Tournament - Championship | Today 7:00 PM | #1 NEB, #8 WIS | Fishers Event Center"));
   o.records = true;
   CHECK_EQ(board_team_score(p), 0);
   CHECK_EQ(volleyball_sets(p), std::string(""));
@@ -505,6 +535,7 @@ static void test_recap() {
 int main() {
   test_league();
   test_team();
+  test_recap_tournament();
   test_pre_post();
   test_live_numbers();
   test_recorded_live();

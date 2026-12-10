@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// The screen shapes the firmware drives, counted in 64x64 modules (a 128x64
+// panel is two of them): one, two side by side, four side by side, or two
+// rows of two. No ESPHome includes, so the host tests build it too.
+namespace panel_shape {
+
+struct Shape {
+  uint8_t cols;
+  uint8_t rows;
+};
+
+constexpr Shape kShapes[] = {{1, 1}, {2, 1}, {4, 1}, {2, 2}};
+
+// A shape from the list that also fits the build's limits.
+inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
+  if (cols > max_cols || rows > max_rows)
+    return false;
+  for (const Shape &s : kShapes) {
+    if (s.cols == cols && s.rows == rows)
+      return true;
+  }
+  return false;
+}
+
+// The shape a ready-made unit was built as, written at the bench
+// (scripts/factory_flash.py) and kept apart from its settings so Factory
+// Reset can come back to it: one byte, modules wide in the high four bits
+// and rows in the low four (0x21 is one 128x64 panel). 0 is none. Only the
+// bench writes it: a panel built at home has none, and the firmware never
+// fills one in, so a Factory Reset there comes back at the build's default.
+inline uint8_t shape_byte(int cols, int rows) { return (uint8_t) (((cols & 0x0F) << 4) | (rows & 0x0F)); }
+inline Shape shape_of_byte(uint8_t b) { return Shape{(uint8_t) (b >> 4), (uint8_t) (b & 0x0F)}; }
+
+// What a panel starts in, worked out at boot from what flash holds:
+//  - its saved shape (the Panel size setting), when it has one this build
+//    drives, so an update never changes the picture;
+//  - else the built-as shape, when the byte holds one this build drives;
+//  - else the build's default, one row of default_cols modules.
+// No saved shape means a fresh install or a Factory Reset: the shape the
+// panel starts in is saved as its setting.
+struct BootShape {
+  Shape shape;      // what the panel drives this boot
+  bool save_shape;  // shape goes into the saved setting
+  bool has_built;   // the byte holds a built-as shape this build drives
+  Shape built;      // that shape, when has_built
+};
+
+inline BootShape boot_shape(bool has_saved, Shape saved, bool has_built, uint8_t built_byte, int default_cols,
+                            int max_cols, int max_rows) {
+  const bool saved_ok = has_saved && shape_ok(saved.cols, saved.rows, max_cols, max_rows);
+  const Shape stored_built = shape_of_byte(built_byte);
+  BootShape out{};
+  out.has_built = has_built && shape_ok(stored_built.cols, stored_built.rows, max_cols, max_rows);
+  if (out.has_built)
+    out.built = stored_built;
+  if (saved_ok) {
+    out.shape = saved;
+  } else {
+    out.shape = out.has_built ? stored_built : Shape{(uint8_t) default_cols, 1};
+    out.save_shape = true;
+  }
+  return out;
+}
+
+// What a screen bigger than the card (two rows of two, or four in a row)
+// shows: one big game, or the card with the other scores beside or under it.
+constexpr uint8_t kBigGame = 0;    // one game across the whole screen
+constexpr uint8_t kBigScores = 1;  // the card, with the other scores in the room left
+constexpr uint8_t kBigCount = 2;
+
+inline const char *big_word(uint8_t big) { return big == kBigScores ? "scores" : "game"; }
+
+// -1 for a word this firmware doesn't have.
+inline int big_parse(const char *word) {
+  for (uint8_t b = 0; b < kBigCount; b++) {
+    const char *w = big_word(b);
+    size_t i = 0;
+    while (w[i] != 0 && w[i] == word[i])
+      i++;
+    if (w[i] == 0 && word[i] == 0)
+      return b;
+  }
+  return -1;
+}
+
+// A screen bigger than one 128x64 card: four modules in a row, or two rows.
+inline bool bigger(int cols, int rows) { return rows >= 2 || cols >= 4; }
+
+// One big game: the choice, on a screen with the room for it. Two rows have
+// the logos over the scores, four modules in a row have a logo at each end.
+inline bool big_game(int cols, int rows, uint8_t big) { return bigger(cols, rows) && big == kBigGame; }
+
+}  // namespace panel_shape

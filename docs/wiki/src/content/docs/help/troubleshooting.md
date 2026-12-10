@@ -11,7 +11,11 @@ Find what you're seeing, then try the fix. Each entry ends with why it happens, 
 
 Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (on iPhone, **Settings > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on the controller for about 1.5 seconds and the panel shows both for 20 seconds.
 
-A panel that isn't set up yet shows **SETUP**. The app finds that one over Bluetooth, so keep Bluetooth on and the phone near the panel.
+:::note[Coming in the next app update]
+In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
+:::
+
+A panel that isn't set up yet shows **Scan to set up**. The app finds that one over Bluetooth, so keep Bluetooth on and the phone near the panel.
 
 **Why:** the app finds a new panel over Bluetooth and a panel that's already set up over your Wi-Fi. A guest network, or a phone on mobile data, can keep the phone and the panel apart. Some phones won't open `.local` names, and the IP address works there.
 
@@ -21,15 +25,15 @@ A panel that isn't set up yet shows **SETUP**. The app finds that one over Bluet
 - Check the password.
 - Use your main network, not a guest network.
 
-While it joins, the panel shows **JOINING** and the name of the network it was given, so a wrong pick shows up there.
+While it joins, the panel shows **Joining** and the name of the network it was given, so a wrong pick shows up there.
 
-If the panel can't join, it says **Can't join**, the network's name and **Check name and password** for 30 seconds, and the app asks for them again.
+If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again. For a network typed on the panel's hotspot page or sent over USB it says **Check the name and password**. Type them again there.
 
 **Why:** the panel's Wi-Fi only works on 2.4 GHz. A guest network can let the panel join but keep your phone from reaching it afterwards.
 
 If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in to those pages. Set it up on a home network or a phone hotspot instead.
 
-## The panel says Wi-Fi lost
+## The panel says Lost Wi-Fi
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back and the score returns.
 
@@ -37,7 +41,7 @@ If you changed your router or your Wi-Fi password, open the Game Day app and giv
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
 
-Right after a power cut, the panel says **Waiting for** your network and **Just had a power cut? / Routers take a few min** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Wi-Fi lost** if it still can't after 3 minutes.
+Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 
 ## The panel says Can't reach ESPN
 
@@ -65,16 +69,16 @@ Check that other devices on the same network can get online, then restart the ro
 
 ## Half the board is blank, or the picture shows twice
 
-Open the device page and find **Matrix** on the Device tab. Click the picture that matches your panel:
+Open the device page, go to the Device tab and open **Panel size**. Tap the size that matches your panel:
 
 | Your panel | Pick |
 | --- | --- |
-| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **One 128x64 panel** |
-| A single 64x64 panel | **One 64x64 panel** |
+| The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
+| A single 64x64 panel | **64x64** |
 
 The panel restarts with the new layout.
 
-**Why:** the panel's layout setting doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **One 64x64 panel**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
+**Why:** the panel's **Panel size** doesn't match the panel, so it draws the board for a different size. A 128x64 panel set to **64x64**, for one, draws the picture twice side by side. See [Panel sizes](/using/panel-sizes/).
 
 ## Lines on the panel, or the wrong colors
 
@@ -95,10 +99,10 @@ Look at **Signal** under **Diagnostics** on the device page's Device tab. It's i
 Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the button on the controller if you can't reach the page:
 
 1. Hold the button. At about 1.5 seconds the panel shows its address.
-2. At 5 seconds it says **Keep holding**, **Wi-Fi reset** and counts down.
-3. At 10 seconds it says **Release to reset Wi-Fi**. Let go now, before 20 seconds, and it says **Wi-Fi reset, restarting**.
+2. At 5 seconds it says **Keep holding to reset Wi-Fi** and counts down.
+3. At 10 seconds it says **Let go to reset Wi-Fi**. Let go now, before 20 seconds, and it says **Wi-Fi reset, Restarting**.
 
-Keep holding past 20 seconds and letting go does a factory reset instead, so let go as soon as it says **Release to reset Wi-Fi**.
+Keep holding past 20 seconds and letting go does a factory reset instead, so let go as soon as it says **Let go to reset Wi-Fi**.
 
 **Why:** a Wi-Fi reset restarts the panel into setup for 15 minutes, keeping its saved networks, so you can put it on a new network from the Game Day app or its hotspot. Your team, favorites and other settings stay as they were. See [Buttons and resets](/using/buttons-and-resets/).
 
@@ -107,10 +111,10 @@ Nothing resets while you hold the button. Letting go does what the screen says:
 | Hold for | The panel says | Let go and |
 | --- | --- | --- |
 | 1.5 seconds | Its address | Nothing resets |
-| 5 seconds | **Keep holding, Wi-Fi reset in** and a countdown | Nothing resets |
-| 10 seconds | **Release to reset Wi-Fi** | Wi-Fi resets |
-| 20 seconds | **Release to erase all** | Factory reset |
-| 30 seconds | **Release to cancel** | Nothing resets |
+| 5 seconds | **Keep holding to reset Wi-Fi in** and a countdown | Nothing resets |
+| 10 seconds | **Let go to reset Wi-Fi** | Wi-Fi resets |
+| 20 seconds | **Let go to erase all** | Factory reset |
+| 30 seconds | **Let go to cancel** | Nothing resets |
 
 After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15 minutes. Unplug it and plug it back in, or wait out the 15 minutes, and it rejoins the Wi-Fi it already knows. Holding the button on a panel that's switched off turns it on, so you can see the countdown.
 
@@ -118,9 +122,17 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases everything: Wi-Fi, team, favorites and settings. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
+After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
+
 A [USB install](/get-started/install-firmware/) erases everything too.
 
-No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Release to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Release to cancel**, and let go.
+No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Let go to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Let go to cancel**, and let go.
+
+## The screen is dark
+
+Press the button on the panel once. A quick press turns the screen on and off, so a dark panel may only be turned off.
+
+Still dark? Check it's on the power supply that came with it, not a phone charger or a USB port. Dark only at night? That's the night schedule: see [The panel goes dark or dim at night](#the-panel-goes-dark-or-dim-at-night). If none of that helps, see the next section.
 
 ## The panel won't start
 
@@ -136,23 +148,15 @@ To light the panel for the rest of one night, press **Turn on for tonight** next
 
 **Why:** the night schedule dims the panel, or turns its screen off, between the times you set. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
-## The panel is dim, or shows a thermometer or plug in the corner
+## The panel shows a thermometer or a plug in the corner
 
-A small icon pulsing slowly in the top right corner means the panel is holding its brightness down to protect itself. Every two minutes the bottom line says why.
-
-**A thermometer, and Too warm, dimming:** the panel is running hot. Keep it out of direct sun and give it some air behind it. It goes back to your brightness by itself as it cools.
-
-**A plug, and Check power supply:** the panel restarted twice in a row because its power dipped, so it keeps its brightness low to stay on. Use the power supply that came with it, not a phone charger or a USB port. Then press **Clear** on the device page. The icon stays until you do.
-
-**Why:** above a 75 C reading from the controller's chip, the panel steps its brightness down, a step every two minutes while it stays hot, as far as a quarter of your setting. Once the chip reads under 70 C, it comes back a step at a time. A power supply too weak for the panel makes it restart when it lights up, and a lower brightness draws less power. The device page shows the same message, and the chip temperature under Diagnostics.
-
-The panel stays at your brightness and there is no Clear button. The icon in the corner only says what happened:
+A small icon pulsing slowly in the top right corner says something happened to the panel's heat or power. Every two minutes the bottom line says which, for 15 seconds. The panel stays at your brightness, and there is nothing to clear.
 
 **A thermometer, and Running warm:** the controller's chip reads 75 C or more. Keep the panel out of direct sun and give it some air behind it. The icon goes once the chip reads under 70 C.
 
 **A plug, and Power dipped:** the panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. Use the power supply that came with it, not a phone charger or a USB port. The icon goes once the panel has run 10 minutes without another dip.
 
-The device page shows the same words under the board. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
+**Why:** the controller's chip runs warmer than the air around the panel, so 75 C on the chip is about 50 C around the panel, from direct sun or no air behind it. A power supply too weak for the panel makes it restart as it lights up, and starting at half brightness gets it past that moment. The device page shows the same words under the board, and **Diagnostics** has **Chip temperature** and **Power dips**, how many it has had. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 ## The device page says an update didn't take
 

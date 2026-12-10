@@ -61,6 +61,11 @@ email, which answers faster than an issue.
 For anything bigger than a fix, open an issue first so we can agree on
 the shape before you spend the time.
 
+Keep each pull request to one change, under about 400 changed lines
+where you can (generated files and recorded fixtures don't count), and
+send a bigger feature as a series. New code goes in with the first thing
+that uses it, so every pull request can be run and judged by itself.
+
 ### Branches and ESPHome versions
 
 Work lands in `dev`, moves to `beta` (the test channel that panels with
@@ -127,8 +132,8 @@ A fix we want that is only in an ESPHome beta, in order:
 ### Build and test
 
 ```
+esphome compile firmware/gameday-waveshare.yaml
 esphome compile firmware/gameday.yaml
-esphome compile firmware/gameday-scoreboard75.yaml
 make -C tests
 ```
 
@@ -138,12 +143,19 @@ The device page has browser tests against a mock panel. In `tests/web`,
 run `npm ci` and `npx playwright install chromium` once, then `npm test`.
 
 If you edit `firmware/web/app.js` or `app.css`, run
-`python scripts/build_web.py` and commit the regenerated `bundle.js`. CI
-fails the PR if it is stale.
+`python scripts/build_web.py` and commit the regenerated `bundle.js` and
+`bundle-demo.js`. CI fails the PR if either is stale.
 
 If you change what the panel does, run it on a panel for a while
 (during a game if the change touches live scoring) and say in the PR
 what you tested on: controller, layout, how long, what it showed.
+
+Say what you didn't test, too. A PR into `dev` that changes `firmware/`,
+`components/` or `tests/` needs a line in its description that starts
+with `Not tested:` and names what wasn't covered: a board, a layout, a
+league, hardware. The PR template has the line; CI fails the PR while
+it's empty. If everything was covered, say what covered it:
+`Not tested: nothing, <what covered it>`.
 
 ### Docs
 

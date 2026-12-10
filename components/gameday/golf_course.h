@@ -46,6 +46,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include "espn_parse.h"
@@ -194,7 +195,12 @@ inline GolfRoundState round_state_of(JsonObjectConst status) {
   if (state == nullptr) return GolfRoundState::UNKNOWN;
   if (strcmp(state, "pre") == 0) return GolfRoundState::SCHEDULED;
   if (strcmp(state, "in") == 0) return GolfRoundState::IN_PROGRESS;
-  if (strcmp(state, "post") == 0) return GolfRoundState::PLAY_COMPLETE;
+  // ESPN sends a suspended round (darkness, weather) as "post" with
+  // completed false (the recorded 2026-11-21 RSM scoreboard): play resumes,
+  // so the round isn't over and a cut sent then is still projected.
+  if (name != nullptr && strcmp(name, "STATUS_SUSPENDED") == 0) return GolfRoundState::IN_PROGRESS;
+  if (strcmp(state, "post") == 0)
+    return status["type"]["completed"] == false ? GolfRoundState::IN_PROGRESS : GolfRoundState::PLAY_COMPLETE;
   return GolfRoundState::UNKNOWN;
 }
 
@@ -231,13 +237,10 @@ inline void parse_golf_tournament(JsonObjectConst event, GolfTournament &out) {
   out.cut.projected = out.cut.count > 0 && !past_cut;
 }
 
-// The whole leaderboard document. The filter keeps only the courses, the
-// cut and the competition's status, so the golfers (about 275 KB for a 147-golfer field) cost nothing.
-// False when the document doesn't parse or has no event.
-inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &out) {
-  out = GolfTournament{};
-  if (json == nullptr) return false;
-  JsonDocument filter(espn::detail::json_allocator());
+// The filter a leaderboard document is read through: only the courses, the
+// cut and the competition's status, so the golfers (about 275 KB for a
+// 147-golfer field) cost nothing.
+inline void fill_golf_tournament_filter(JsonDocument &filter) {
   JsonObject fe = filter["events"][0].to<JsonObject>();
   JsonObject fc = fe["courses"][0].to<JsonObject>();
   fc["id"] = true;
@@ -257,15 +260,45 @@ inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &
   fst["period"] = true;
   fst["type"]["name"] = true;
   fst["type"]["state"] = true;
+  fst["type"]["completed"] = true;
+}
 
+// The whole leaderboard document from `in`: a buffer and its length, or a
+// stream (anything ArduinoJson reads, with read() and readBytes()). False
+// when the document doesn't parse or has no event.
+template<typename... In> inline bool parse_golf_tournament_from(GolfTournament &out, In &&...in) {
+  out = GolfTournament{};
+  JsonDocument filter(espn::detail::json_allocator());
+  fill_golf_tournament_filter(filter);
   JsonDocument doc(espn::detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, json, len, DeserializationOption::Filter(filter),
+  DeserializationError err = deserializeJson(doc, in..., DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
   if (err) return false;
   JsonObjectConst event = doc["events"][0];
   if (event.isNull()) return false;
   parse_golf_tournament(event, out);
   return true;
+}
+
+inline bool parse_golf_tournament(const char *json, size_t len, GolfTournament &out) {
+  if (json == nullptr) {
+    out = GolfTournament{};
+    return false;
+  }
+  return parse_golf_tournament_from(out, json, len);
+}
+
+// The ESPN id of the week's host course (`host: true`), else of the first
+// course listed; 0 with none, or an id that isn't a number.
+inline uint32_t host_course_id(const GolfTournament &t) {
+  const GolfCourse *c = nullptr;
+  for (int i = 0; i < t.n_courses && c == nullptr; i++)
+    if (t.courses[i].host) c = &t.courses[i];
+  if (c == nullptr && t.n_courses > 0) c = &t.courses[0];
+  if (c == nullptr) return 0;
+  char *end = nullptr;
+  const unsigned long long id = strtoull(c->id.data(), &end, 10);
+  return (end == c->id.data() || *end != '\0' || id > 0xFFFFFFFFull) ? 0 : (uint32_t) id;
 }
 
 }  // namespace golf

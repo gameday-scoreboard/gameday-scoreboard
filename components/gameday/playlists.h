@@ -156,6 +156,10 @@ inline std::string list_mark_text(uint8_t mark) {
   return out;
 }
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "a playlist's sports hold a bit per League value in 16 bits");
+
 // A playlist's sports: whole leagues beside its teams, '@lg:<key>' tokens
 // like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), a bit per League. A
 // playlist with one plays as Live games over those leagues, and its own
@@ -172,16 +176,17 @@ inline bool list_league_token(const std::string &tok, uint16_t &leagues, bool *k
   if (tok.compare(0, 4, "@lg:") != 0)
     return false;
   const LeagueInfo *l = league_by_key(tok.c_str() + 4);
-  if (l != nullptr)
+  if (l != nullptr && !leaderboard_sport(l->sport))
     leagues |= (uint16_t) (1u << (uint8_t) l->league);
   return true;
 }
 
-// Only the leagues this firmware has.
+// Only the leagues this firmware has, and has games for.
 inline uint16_t list_leagues_known(uint16_t leagues) {
   uint16_t known = 0;
   for (const auto &l : kLeagues)
-    known |= (uint16_t) (1u << (uint8_t) l.league);
+    if (!leaderboard_sport(l.sport))
+      known |= (uint16_t) (1u << (uint8_t) l.league);
   return leagues & known;
 }
 
@@ -343,13 +348,15 @@ inline bool list_today(const ListOpt &o, bool global) {
 // none), the one the schedule last put on (applied, 0 none) and the list
 // playing. A game the panel is locked on finishes first (locked: nothing
 // yet). A start remembers what played before; an end puts it back, unless
-// the owner picked another list meanwhile, which then stays.
+// the owner picked something else meanwhile, which then stays: another list,
+// or Live games or a remote button's team or league (other).
 struct SchedStep {
   bool start{false};    // play `list` and remember `active` as before
   bool restore{false};  // play `before` again
+  bool settle{false};   // leave the panel on the owner's pick; `before` is what Favorite teams plays next
   int list{0};
 };
-inline SchedStep schedule_step(int want, int applied, int active, bool locked) {
+inline SchedStep schedule_step(int want, int applied, int active, bool locked, bool other) {
   SchedStep st;
   if (want == applied || locked)
     return st;
@@ -357,7 +364,8 @@ inline SchedStep schedule_step(int want, int applied, int active, bool locked) {
     st.start = true;
     st.list = want;
   } else if (active == applied) {
-    st.restore = true;
+    st.restore = !other;
+    st.settle = other;
   }
   return st;
 }
@@ -391,6 +399,19 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
     return to;
   }
   return "";
+}
+
+// Where playlist n (1-based, 0 for none) is once the playlists were posted
+// again: found by its name, or by its new one. 0 when it is gone.
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n) {
+  if (n < 1 || (size_t) n > before.size())
+    return 0;
+  const std::string to = list_renamed(before, after, before[n - 1]);
+  const std::string &name = to.empty() ? before[n - 1] : to;
+  for (size_t k = after.size(); k > 0; k--)
+    if (after[k - 1] == name)
+      return (int) k;
+  return 0;
 }
 
 // "Football=nfl:6,ncaa:251;Hoops=nba:6" -> playlists in order. "" clears
@@ -500,14 +521,15 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 // Playing's and Home Assistant's names for them, in Sport order (the keys
 // are leagues.h's kSportKeys). "All ..." beside All favorites, so an owner's
 // own playlist named Football never shares a name with one.
-constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball",
-                                                     "All hockey",   "All soccer",   "All volleyball"};
+constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
+                                                     "All soccer",   "All volleyball", "All golf"};
 
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
-// firmware doesn't know.
+// firmware doesn't know and for a leaderboard sport, which has no games to
+// play in a row.
 inline uint8_t sport_bit(uint8_t league) {
   const LeagueInfo *l = league_info((League) league);
-  return l != nullptr ? (uint8_t) (1u << (uint8_t) l->sport) : 0;
+  return l != nullptr && !leaderboard_sport(l->sport) ? (uint8_t) (1u << (uint8_t) l->sport) : 0;
 }
 
 // The sports with a row in Playing, from the bits of every favorite's sport:
@@ -518,6 +540,36 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// What played before a schedule: a playlist, a sport row or a tournament row
+// (tourney.h), each 1 up; all 0 is every favorite.
+struct SchedBack {
+  uint8_t list{0};
+  uint8_t sport{0};
+  uint8_t tourney{0};
+};
+// What plays when the hours end, given the sport and tournament rows Playing
+// offers now, a bit each. A row it no longer offers gives way to every favorite.
+inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourney_rows) {
+  if (back.sport != 0) {
+    back.list = 0;
+    if (!sport_row_has(sport_rows, back.sport))
+      back.sport = 0;
+  }
+  if (back.tourney < 1 || back.tourney > 8 || ((tourney_rows >> (back.tourney - 1)) & 1u) == 0)
+    back.tourney = 0;
+  return back;
+}
+
+// The mode, playlist and sport row a backup keeps while a schedule's playlist
+// is on, in one number so the web server takes it in a single read: what the
+// hours go back to, or the owner's pick during them (other, schedule_step)
+// with what Favorite teams goes back to. 0 when the panel's own are the owner's.
+inline uint32_t sched_backup(int applied, int active, bool other, uint8_t mode, uint8_t mode_before, SchedBack back) {
+  if (applied == 0 || active != applied)
+    return 0;
+  return 1u << 24 | (uint32_t) back.sport << 16 | (uint32_t) back.list << 8 | (other ? mode : mode_before);
 }
 
 // ---- Button-only teams -----------------------------------------------------

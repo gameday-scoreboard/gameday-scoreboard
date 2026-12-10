@@ -1,0 +1,65 @@
+# The preview: a short animation a phone app sends (POST /gameday/preview,
+# components/gameday/preview.h), played over whatever is on screen for up to
+# a minute, then taken down so the page under it shows again. It is on the
+# top layer, so no page changes and nothing under it has to come back.
+#
+# The component owns the frames, already the display's size and RGB565, in
+# PSRAM; this points the image at the one due now. The build keeps no LVGL
+# image cache (LV_CACHE_DEF_SIZE 0), so nothing holds on to frames the
+# component has freed, and a redraw reads the frame the descriptor names.
+
+script:
+  - id: gd_preview_show
+    then:
+      - lambda: |-
+          static lv_image_dsc_t dsc;
+          const uint8_t *px = id(gameday_ctl).preview_pixels();
+          if (px == nullptr) {
+            lv_obj_set_hidden(id(gd_preview_box), true);
+            lv_image_set_src(id(gd_preview_img), id(gd_logo_blank)->get_lv_image_dsc());
+            return;
+          }
+          const uint16_t w = id(gameday_ctl).preview_width(), h = id(gameday_ctl).preview_height();
+          const bool fresh = lv_obj_is_hidden(id(gd_preview_box)) || dsc.header.w != w || dsc.header.h != h;
+          if (fresh) {
+            memset(&dsc, 0, sizeof(dsc));
+            dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+            dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+            dsc.header.w = w;
+            dsc.header.h = h;
+            dsc.header.stride = w * 2;
+            dsc.data_size = (uint32_t) w * h * 2;
+          }
+          dsc.data = px;
+          if (fresh) {
+            lv_obj_set_size(id(gd_preview_box), w, h);
+            lv_image_set_src(id(gd_preview_img), &dsc);
+            lv_obj_set_size(id(gd_preview_img), w, h);
+            lv_obj_move_foreground(id(gd_preview_box));
+            lv_obj_set_hidden(id(gd_preview_box), false);
+          } else {
+            lv_obj_invalidate(id(gd_preview_img));
+          }
+
+lvgl:
+  top_layer:
+    widgets:
+      - obj:
+          id: gd_preview_box
+          scrollbar_mode: "OFF"
+          x: 0
+          y: 0
+          width: 64
+          height: 64
+          bg_opa: COVER
+          bg_color: 0x000000
+          radius: 0
+          pad_all: 0
+          border_width: 0
+          hidden: true
+          widgets:
+            - image:
+                id: gd_preview_img
+                src: gd_logo_blank
+                x: 0
+                y: 0

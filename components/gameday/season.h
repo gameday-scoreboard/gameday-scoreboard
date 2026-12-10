@@ -79,14 +79,27 @@ struct SeasonRead {
 // Card", "College Football Playoff Quarterfinal at the Rose Bowl Presented
 // by Prudential" is "CFP Quarterfinal", "Eastern Conference Playoffs -
 // Semifinals" is "East Semifinals", "NCAA Men's Basketball Championship -
-// Midwest Region - Sweet 16" is "NCAA Sweet 16". "" when neither says more
-// than "Postseason".
+// Midwest Region - Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey
+// Championship - Worcester Regional Final" is "NCAA Regional Final". "" when
+// neither says more than "Postseason".
 inline std::string season_round(const std::string &headline, const std::string &type_name) {
   std::string s = headline.empty() ? type_name : headline;
-  // The tournament's name and region left off: its round alone.
-  static const char kNcaa[] = "NCAA Men's Basketball Championship - ";
-  if (s.compare(0, sizeof(kNcaa) - 1, kNcaa) == 0)
-    s = "NCAA " + s.substr(s.rfind(" - ") + 3);
+  // An NCAA tournament's name and region left off: its round alone. Hockey's
+  // final is "NCAA Men's Hockey National Championship", with no dash.
+  if (s.compare(0, 5, "NCAA ") == 0) {
+    size_t from = 5;
+    if (s.find(" Championship - ") != std::string::npos) {
+      from = s.rfind(" - ") + 3;
+      const size_t city = s.find(" Regional ", from);
+      if (city != std::string::npos)
+        from = city + 1;
+    } else {
+      const size_t title = s.find(" National Championship");
+      if (title != std::string::npos)
+        from = title + 1;
+    }
+    s.erase(5, from - 5);
+  }
   auto cut = [&s](const char *at) {
     size_t p = s.find(at);
     if (p != std::string::npos)
@@ -97,6 +110,10 @@ inline std::string season_round(const std::string &headline, const std::string &
     if (p != std::string::npos)
       s.replace(p, std::char_traits<char>::length(from), to);
   };
+  // The NWSL names its rounds "Playoffs - Semifinals": the round alone.
+  static const char kPlayoffs[] = "Playoffs - ";
+  if (s.compare(0, sizeof(kPlayoffs) - 1, kPlayoffs) == 0)
+    s.erase(0, sizeof(kPlayoffs) - 1);
   cut(" - Game");
   cut(" Presented by");
   cut(" at the ");
@@ -121,15 +138,19 @@ inline std::string season_round(const std::string &headline, const std::string &
 
 // "11-6", "10-6-1" with a tie, a soccer record "20-5-9" (wins, draws,
 // losses, the way soccer writes it), a hockey one "43-33-6" (wins, losses,
-// overtime and shootout losses, always all three). record is the team
+// overtime and shootout losses, always all three), a college hockey one
+// "7-4-2" (wins, losses, ties, always all three, as ESPN writes it; an
+// overtime loss is a loss). record is the team
 // read's own, for a schedule that holds only the playoffs (an MLB team's
 // in the fall, or any team's while the playoffs are on): used when the
 // read counted no regular-season finals.
-inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record) {
+inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
   if (r.finals() == 0)
     return record;
   char buf[24];
-  if (sport == Sport::SOCCER)
+  if (sport == Sport::HOCKEY && college)
+    snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) r.losses, (unsigned) r.ties);
+  else if (sport == Sport::SOCCER)
     snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) r.ties, (unsigned) r.losses);
   else if (sport == Sport::HOCKEY)
     snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) (r.losses - r.late_losses),
@@ -161,8 +182,8 @@ inline bool season_recap_ready(const SeasonRead &r, const std::string &record) {
 inline std::string recap_header(const std::string &abbr, uint16_t year) {
   return abbr + " " + std::to_string((unsigned) year);
 }
-inline std::string recap_body(const SeasonRead &r, Sport sport, const std::string &record) {
-  std::string out = season_record(r, sport, record);
+inline std::string recap_body(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
+  std::string out = season_record(r, sport, record, college);
   std::string post = season_post_line(r);
   if (!post.empty())
     out += (out.empty() ? "" : "\n") + post;

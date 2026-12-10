@@ -2,7 +2,7 @@
 
 ![A final score on the panel: HBR 24, IRN 10, HBR WINS!](docs/wiki/src/assets/final-hbr-irn.jpg)
 
-A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, MLS and the Premier League.
+A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards.
 
 Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
@@ -11,12 +11,12 @@ If you already use Home Assistant and want room lighting to celebrate too, [game
 ## What it does
 
 - Next-game card while you wait: both logos, season records, kickoff day and time in your timezone, and a ticker with the betting line, over/under, TV network and venue
-- Live scoreboard at kickoff: scores, the game clock and quarter in large type under them, down and distance beneath that (red in the red zone), abbreviations in team colors with a gold underline under the team holding the ball, records under the logos, timeout pips, and a scrolling ticker with the last play (down and distance can go in the ticker too; the clock always has its own row)
+- Live scoreboard at kickoff: scores, the game clock and quarter in large type under them, down and distance beneath that (red in the red zone), abbreviations in team colors with a gold underline under the team holding the ball, records under the logos at breaks, timeout pips, and a scrolling ticker with the last play (down and distance can go in the ticker too; the clock always has its own row)
 - Full-screen splashes in your team's color for touchdowns, field goals, extra points and two-point conversions, the opponent's scores acknowledged in theirs, and a victory splash on a win
 - Each sport has its own board: the inning, count, outs and a small diamond of the runners in baseball; the minute, stoppage time, latest goal and red cards in soccer; the period and clock in hockey and basketball, with the playoff series on the board in basketball and in the ticker in hockey. Home runs and goals get the fireworks too
 - Lingers on your team's final (half an hour, ten minutes for baseball), then looks up the next game. In Favorite teams, After the final sets how long a final stays up (30 seconds unless you change it), and Live games moves to another game about a minute after its game ends
 - Live games: follows a random game in progress in the leagues you choose and moves on when it ends
-- A device page that mirrors the panel, celebrates with it, lists the next three games in football and soccer, and holds every setting
+- A device page that mirrors the panel, celebrates with it, lists each favorite's next game, and holds every setting
 - Up to 16 favorite teams from any league, cycling through the ones playing today, with the first four on a WizMote remote's numbered buttons
 - Updates itself over WiFi from the device page when a new release is out, or on its own between 3 and 5 AM if you turn on Install updates automatically
 - Adapts to one 64x64 panel (logos side by side, stacked scores) or one 128x64 panel or two 64x64 side by side (logos at the edges, big scores, records and pips in the middle); one firmware, the count is a setting
@@ -27,7 +27,7 @@ Building your own? [Runs on your own panel](https://install.gameday-scoreboard.c
 
 - The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm), the board in ready-made Game Day Scoreboards (build `gameday-waveshare.yaml`; no fuse or reverse-polarity protection, so check the power leads before you plug them in), or
 - An ESP32-S3 HUB75 controller on the [MoonHub75](https://github.com/MoonModules/Hardware/tree/main/MOONHUB75) pinout, with 16MB flash, octal PSRAM, and a button on GPIO0 (build `gameday.yaml`)
-- One 64x64 HUB75 panel, or a 128x64 display: one 128x64 panel or two 64x64 side by side (one firmware; pick the size on the device page)
+- One 64x64 HUB75 panel, a 128x64 display (one 128x64 panel or two 64x64 side by side), or 256x64 or 128x128 from two 128x64 or four 64x64 (one firmware; setup asks the size)
 
 The MoonHub75 pinout, under the names ESPHome uses (that board's README calls the upper half R0/G0/B0):
 
@@ -37,11 +37,11 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 
 ## Install
 
-1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. On a MoonHub75-pinout board, also pick whether it drives one 64x64 panel or a 128x64 display (or two 64x64 side by side). Then click Install. An early test controller on the scoreboard75 pinout has its own [scoreboard75 installer](https://install.gameday-scoreboard.com/install/scoreboard75/).
+1. Open the [installer page](https://install.gameday-scoreboard.com/), plug the controller in over USB and pick your board: **Waveshare ESP32-S3-RGB-Matrix** (the board in ready-made scoreboards) or **MoonHub75 pinout**. Then click Install. Setup on the panel's page asks which panels it drives.
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
-3. Once it's on WiFi the panel shows a QR code for the Game Day app, then the `gameday-xxxxxx.local` name of its own page. Pick your teams in the app, or open that name on your phone and add them there as favorites. Until you pick a team or a mode, from that page, the Game Day app or Home Assistant, the ticker asks you to and gives the panel's IP address for phones that can't resolve `.local` names. Holding the controller's boot button for 1.5 seconds shows the name and the IP address again any time.
+3. Once it's on WiFi the panel shows "Scan to pick a team" with a QR code for its own page. Scan it and add your teams there as favorites, or pick them in the Game Day app. Until you pick a team or a mode, from that page, the app or Home Assistant, the ticker asks you to. Holding the controller's boot button for 1.5 seconds shows the QR code, the panel's `gameday-xxxxxx.local` name and its IP address any time.
 
-Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Matrix and click the matching picture. Nothing needs reflashing to change teams or layouts.
+Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture. Nothing needs reflashing to change teams or layouts.
 
 ## The device page
 
@@ -49,23 +49,23 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 
 | Setting | What it does |
 | --- | --- |
-| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (1 to 30 minutes) |
-| Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS and Premier League team and every Division I men's and women's college basketball and women's college volleyball team, a tab per league, plus an "On now" tab |
+| Show | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (5 seconds to 30 minutes) |
+| Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS, Premier League and NWSL team and every Division I men's and women's college basketball, women's college volleyball and men's college hockey team, a tab per league, plus an "On now" tab; golfers on the PGA Tour, LPGA and DP World Tour join the same list, found by name |
 | Timezone | Follows the browser's zone unless you pick one by hand; used for kickoff times |
 | Ticker: Down and distance, Count and at-bat, Match stats, Last play, "Odds, TV and win chance", Pre-game season leaders | Choose what scrolls along the bottom. One switch per sport for the game situation: down and distance in football, the count, outs, pitcher and batter in baseball, and goals, cards, possession and shots in soccer. Before kickoff in football, each team's passing leader, and during the game who is favored to win. The page shows only the ones for sports your panel follows |
 | Opponent scores too | Turn the opponent's scoring splashes off if you only want yours |
-| Big plays | On Full celebrations, a dunk or an alley-oop, or a soccer brace, hat trick, penalty or late go-ahead goal, gets its own pixel-art scene; turn it off to keep only the score and win splashes |
+| Big plays | On Full celebrations, each sport's big plays, like a pick-six, a grand slam, a dunk or a hat trick, get their own pixel-art scenes; turn it off to keep only the score and win splashes |
 | Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
-| Remote | Pair a WizMote: turn discovery on, press any button on the remote. ON/OFF, brightness and NIGHT buttons control the panel |
-| Panels | One 64x64 panel, or one 128x64 panel or two 64x64 side by side. Changing it restarts the device |
+| Remote | Pair a WizMote: tap Add a remote, then press any button on it within 30 seconds. ON/OFF, brightness and NIGHT buttons control the panel |
+| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, scoreboard or clock page |
+| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf, UFC or Score ticker |
 | Refresh scores, Reboot | Re-fetch right away, restart |
 
 ## Home Assistant is optional
 
-The device runs on its own, but it is a normal ESPHome device. If Home Assistant is on the same network it will discover it with the controls worth automating: Mode, Power, Brightness, Scroll Speed, Select Page with Page Next and Page Previous, Game Status, Last Play, Firmware, Install Updates Automatically, Check for Updates, Refresh Now, Reboot, Reset Wi-Fi, Factory Reset, IP, ESPN Data and the WizMote entities (Auto-Discovery, MAC Address, Status and Clear WizMote Pairing). Favorites, timezone, ticker options, splashes and the panel count are set from the device page only. The API has no encryption key in the prebuilt binary; build from YAML if you want one.
+The device runs on its own, but it is a normal ESPHome device. If Home Assistant is on the same network it will discover it with the controls worth automating: Mode, Playlist, the panel as a light (on, off and brightness), Scroll Speed, Select Page with Page Next and Page Previous, Game Status, Last Play, Firmware, Install Updates Automatically, Check for Updates, Refresh Now, Reboot, Reset Wi-Fi, Factory Reset, IP, ESPN Data and the WizMote entities (Auto-Discovery, MAC Address, Status and Clear WizMote Pairing). Favorites, timezone, ticker options, splashes and the panel count are set from the device page only. The API has no encryption key in the prebuilt binary; build from YAML if you want one.
 
 Game Live, Team Score and Opponent Score follow the game in Game Status, and the panel fires an `esphome.gameday_score` event on every score in that game (`team`, `opponent`, `play`, `points`, `team_score`, `opponent_score`, `sport`, `my_team`) and `esphome.gameday_final` when it ends. Values arrive as text. To flash a light when your team scores a touchdown:
 
@@ -122,6 +122,8 @@ to the internet, so do not forward a port to it.
 ## Credits
 
 Built on hub75-studio's LVGL pages and controller packages, and on the attribute model of the ha-teamtracker integration. Thanks to both projects.
+
+Golf hole shapes and F1 circuit outlines: map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License 1.0. F1 start/finish points at some circuits: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). The Spa-Francorchamps start/finish line position is read from Service public de Wallonie Orthophotos 2023 (CC BY 4.0).
 
 ## Contributing
 

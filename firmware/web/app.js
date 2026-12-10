@@ -13,7 +13,33 @@
 // "Game Status" event, sent on every board update, is the cue to re-read the
 // state document.
 // Bundled with the team table by scripts/build_web.py, which defines
-// TEAMS = [[league, espnId, abbr, name], ...] and TZS = [[name, iana], ...].
+// TEAMS = [[league, espnId, abbr, name], ...], TZS = [[name, iana], ...] and
+// HOME, the home teams table (firmware/web/home_teams.json without its about).
+
+// The home teams lookup, as home_teams.json's about describes it. The phone
+// apps keep their own copy, and all of them run tests/fixtures/home_cases.json
+// (tests/web/home.spec.js here). homeMetro: the metro nearest a point, or null
+// past HOME.max_km. homeColleges: a state's schools, by its code or name.
+const homeKm = (lat1, lon1, lat2, lon2) => {
+  const rad = Math.PI / 180;
+  const dp = (lat2 - lat1) * rad;
+  const dl = (lon2 - lon1) * rad;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dl / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
+};
+const homeMetro = (lat, lon) => {
+  let best = null;
+  let bestKm = Infinity;
+  for (const m of HOME.metros) {
+    const km = homeKm(lat, lon, m.lat, m.lon);
+    if (km < bestKm) { best = m; bestKm = km; }
+  }
+  return bestKm <= HOME.max_km ? best : null;
+};
+const homeColleges = (state) => {
+  const want = String(state || "").trim().toLowerCase();
+  return (want && HOME.states.find((s) => s.code.toLowerCase() === want || s.name.toLowerCase() === want)) || null;
+};
 
 (() => {
   "use strict";
@@ -43,17 +69,33 @@
     mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "" },
     mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "" },
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
+    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "" },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
     wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
+    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "" },
+    // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
+    // picker searches golfers by name instead of showing team tiles, and the
+    // On now list skips these leagues: a tournament is not a game.
+    pga: { prefix: "PGA", tab: "PGA", name: "PGA Tour", path: "golf/pga", logo: "golf", byId: true, scan: "", golf: true },
+    lpga: { prefix: "LPGA", tab: "LPGA", name: "LPGA", path: "golf/lpga", logo: "golf", byId: true, scan: "", golf: true },
+    eur: { prefix: "DPWT", tab: "DPWT", name: "DP World Tour", path: "golf/eur", logo: "golf", byId: true, scan: "", golf: true },
   };
   const lgInfo = (lg) => LEAGUES[lg] || LEAGUES.nfl;
+  // The leaderboards setting, "golf:pga,lpga;racing:" (leaderboards.h), as a
+  // Map of sport to its league keys and back. A save names one sport; the
+  // panel keeps the others as they are.
+  const lbParse = (v) => new Map(String(v || "").split(";").filter(Boolean).map((p) => {
+    const i = p.indexOf(":");
+    return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter(Boolean)];
+  }));
+  const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
   // The league's name in "All NFL live games": its short name, or the long one
   // where the short one is an abbreviation owners don't use.
-  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", epl: "Premier League" }[lg] || lgInfo(lg).name);
+  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", mchk: "men's college hockey", epl: "Premier League" }[lg] || lgInfo(lg).name);
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
@@ -140,6 +182,18 @@
           <p class="hint" id="f1Now" hidden></p>
           <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
+        <div id="golfpCtls" hidden>
+          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
+          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+        </div>
+        <div id="ufcCtls" hidden>
+          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
+          <p class="hint" id="ufcNow" hidden></p>
+          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
+        </div>
+        <div id="tkrCtls" hidden>
+          <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -209,7 +263,7 @@
           </select></div>
           <div class="stepper"><label for="collide">Two games at once</label><select id="collide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
-          </select><input type="number" id="favrotate" min="1" max="30" step="1" aria-label="Alternate every, in minutes" hidden><span id="favrotateUnit" hidden>min</span></div>
+          </select><select id="favrotate" aria-label="Alternate every" hidden></select></div>
           </div>
         </div>
       </div>
@@ -218,8 +272,8 @@
         <div class="cbody">
           <p class="hint">Follows a live game, then moves to the next one.</p>
           <div class="livectls">
-          <div class="stepper"><label for="rotate">Switch every</label><input type="number" id="rotate" min="1" max="30" step="1"><span>min</span></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every minutes. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
+          <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
+          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
           <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
@@ -269,16 +323,24 @@
             <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
             <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
             <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
+            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time. Not while Live games switches every 5 s.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           </div>
         </div>
       </div>
       <div class="card" id="vizCard">
         <h2>Live pictures</h2>
-        <p class="hint">Under the clock during a game. Not on a single 64x64 panel.</p>
+        <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
+      </div>
+      <div class="card">
+        <h2>Team records</h2>
+        <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
+        <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
+          <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
+        </select></div>
       </div>
       <div class="card">
         <h2>Celebrations</h2>
@@ -289,7 +351,8 @@
               <option value="2">Full</option><option value="1">Subtle</option><option value="0">Off</option>
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
-            <div class="ctl"><label>Big plays<small>On Full, a dunk or an alley-oop gets its own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Big plays<small>On Full, big plays like a pick-six, a grand slam, a dunk or a hat trick get their own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
       </div>
@@ -305,6 +368,9 @@
             <div class="ctl" id="newsRow"><label>News headlines<small>Shows ESPN headlines about your teams.</small></label><button class="sw" data-set="news" aria-label="News headlines"></button></div>
           </div>
           <div id="cardPark" hidden></div>
+          <div id="golfBox" hidden>
+            <div class="chips" id="golfChips" role="group" aria-label="Tours"></div>
+          </div>
           <div id="wxBox" hidden>
             <div class="sub">Weather</div>
             <p class="hint">The forecast for your town.</p>
@@ -314,6 +380,12 @@
             <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
             <div class="ctl" id="wxUnitRow" hidden><label for="wxUnit">Degrees<small>For the weather card and your next game's forecast.</small></label><select id="wxUnit">
               <option value="0">Auto</option><option value="1">Fahrenheit (°F)</option><option value="2">Celsius (°C)</option>
+            </select></div>
+            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page's Sky and Big picture looks. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
+              <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
+            </select></div>
+            <div class="ctl" id="wxLookRow" hidden><label for="wxLook">Weather look<small>How the Weather page draws the weather. Take turns shows a different look each time the page comes up.</small></label><select id="wxLook">
+              <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
@@ -389,6 +461,9 @@
             <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
             <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
           </select></div>
+          <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
+            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
+          </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
@@ -414,6 +489,30 @@
           <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
           <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
+        </div>
+      </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf page</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
+      <div class="card" id="ufcCard" hidden>
+        <h2>UFC</h2>
+        <div class="cbody">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+          </select></div>
+          <div class="sub">Fighters</div>
+          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+          <div id="ufcMine"></div>
+          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+          <div class="tiles" id="ufcFound"></div>
         </div>
       </div>
     </div>
@@ -457,12 +556,13 @@
         <summary><h2>Setup</h2><span class="fsum">Time zone, startup, backup</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
           <p class="hint">Things you set once.</p>
+          <div class="ctl"><label>Setup walkthrough<small>The panel's name, home teams, what it's for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>
           <div class="sub">Time</div>
           <div class="tzline" id="tzline">Timezone not known yet</div>
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Shows a QR code and this page's address at startup.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -510,32 +610,39 @@
           </div>
         </div>
       </details>
-      <details class="card fold" id="remoteCard">
-        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WizMote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="card fold remoteadd" id="remoteAdd" hidden>
+        <button class="raddbtn" id="remoteAddBtn" aria-expanded="false"><span class="xname"><span>Add a remote</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <small class="raddsub">Works with the WiZmote · <a href="https://docs.gameday-scoreboard.com/using/remote/" target="_blank" rel="noopener" id="remoteGetOne">Get one</a></small>
+        <div class="cbody" id="remotePair" hidden>
+          <p class="hint" id="remotePairMsg" role="status"></p>
+          <div class="actions" id="remotePairActs"></div>
+        </div>
+      </div>
+      <details class="card fold" id="remoteCard" hidden>
+        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WiZmote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pair a WizMote: turn on discovery, then press any button on the remote.</p>
           <div class="ctl"><label>Status</label><span class="val" id="wizStatus" style="min-width:0;text-align:left"></span></div>
-          <div id="remoteCtls"></div>
-          <div class="actions" id="remoteActions" style="margin-top:8px"></div>
+          <p class="hint" id="remoteSwapMsg" role="status" hidden></p>
+          <div class="actions" id="remoteActions" style="margin-top:8px"><button class="btn" id="remoteSwap">Pair a different remote</button></div>
           <p class="hint" id="remoteBtnHint">Choose what remote buttons 1 to 4 show. A button that picks teams, a playlist or Live games also brings the panel back to the scoreboard.</p>
           <div id="remoteBtns"></div>
         </div>
       </details>
       <details class="card fold" id="matrixCard">
-        <summary><h2>Matrix</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Pick the layout that matches your panel.</p>
+          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
           <div class="panels" id="panels">
-            <button class="panelpick" data-cols="1" aria-label="One 64x64 panel">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 64x64 panel</span>
+            <button class="panelpick" data-cols="2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
+              <span>128x64</span>
             </button>
-            <button class="panelpick" data-cols="2" aria-label="One 128x64 panel, or two 64x64 side by side">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="10" y="6" width="36" height="36" rx="3"/><rect x="50" y="6" width="36" height="36" rx="3"/></svg>
-              <span>One 128x64 panel</span>
-              <small>or two 64x64 side by side</small>
+            <button class="panelpick" data-cols="1">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
+              <span>64x64</span>
             </button>
           </div>
+          <p class="hint">Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -565,9 +672,15 @@
           <div class="ctl"><label>ESPN data<small>Scores and logos since the panel started</small></label><span class="val" id="espnData"></span></div>
         </div>
       </details>
+      <div class="card" id="helpCard">
+        <h2>Help</h2>
+        <div class="cbody">
+          <div class="ctl"><label>Report a problem<small>Sends what happened and the panel's details to Game Day support. You see all of it before you send.</small></label><button class="btn" id="reportOpen">Report a problem</button></div>
+        </div>
+      </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi forgets the network. Factory reset erases every setting.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -580,6 +693,8 @@
     </div>
     </section>
     </main>
+
+    <p class="ideas" id="ideasLink" hidden><a href="#" id="ideasOpen">Help shape Game Day: suggest an idea</a></p>
 
     <p class="foot">
       <span id="ver"></span><span>·</span>
@@ -599,6 +714,52 @@
       </div>
       <div class="favcount" id="favCount" role="status" hidden></div>
       <div class="tiles" id="tiles" role="tabpanel"></div>
+    </div>
+  </div>
+  <div class="modal" id="ideasModal" role="dialog" aria-modal="true" aria-labelledby="ideasTitle">
+    <div class="sheet ideas-sheet">
+      <h2 id="ideasTitle">Help shape Game Day</h2>
+      <p class="hint">Suggest an idea or a change</p>
+      <form id="ideasForm" novalidate>
+        <label class="ifield"><span>Your idea</span><textarea class="field" id="ideaText" maxlength="2000" rows="4"></textarea></label>
+        <label class="ifield" id="ideaAboutRow" hidden><span>About <small>(optional)</small></span><select class="field" id="ideaAbout"><option value="">Choose one</option></select></label>
+        <label class="ifield"><span>Email <small>(optional)</small></span><input class="field" type="email" id="ideaEmail" autocomplete="email"><small>So we can ask you about it, and tell you if it happens.</small></label>
+        <label class="icheck"><input type="checkbox" id="ideaInvite"> Invite me to try ideas before they ship</label>
+        <label class="icheck"><input type="checkbox" id="ideaDetails" checked> Include my panel details</label>
+        <p class="hint ideadetails" id="ideaDetailsList"></p>
+        <p class="ideamsg" id="ideaMsg" role="status"></p>
+        <div class="actions"><button type="button" class="btn" id="ideaCancel">Close</button><button type="submit" class="btn primary" id="ideaSend">Send</button></div>
+      </form>
+      <p class="hint">Or try what's coming next in the <a href="https://lab.gameday-scoreboard.com" target="_blank" rel="noopener">Beta Lab</a>.</p>
+    </div>
+  </div>
+  <div class="modal" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="sheet ideas-sheet">
+      <h2 id="reportTitle">Report a problem</h2>
+      <p class="hint">Goes to Game Day support when you press Send. Nothing is sent before that, and closing this sends nothing. <a href="https://install.gameday-scoreboard.com/privacy/#problem-reports" target="_blank" rel="noopener">What a report holds</a></p>
+      <form id="reportForm" novalidate>
+        <label class="ifield"><span>Email</span><input class="field" type="email" id="reportEmail" autocomplete="email" maxlength="200"><small>Where we reply.</small></label>
+        <label class="ifield"><span>What happened</span><textarea class="field" id="reportText" maxlength="4000" rows="4"></textarea><small>What the panel did or showed, and when.</small></label>
+        <label class="icheck"><input type="checkbox" id="reportLog" checked> Include recent log</label>
+        <p class="hint ideadetails">The panel's recent warnings and errors. We'll help you either way.</p>
+        <details class="rsent" id="reportSent">
+          <summary>What gets sent</summary>
+          <p class="hint" id="reportStatus" role="status"></p>
+          <dl class="rfacts" id="reportFacts"></dl>
+          <button type="button" class="linkbtn" id="reportRawBtn" aria-expanded="false">Show the raw report</button>
+          <pre class="rraw" id="reportRaw" hidden></pre>
+        </details>
+        <p class="ideamsg" id="reportMsg" role="status"></p>
+        <div class="actions"><button type="button" class="btn" id="reportCancel">Close</button><button type="submit" class="btn primary" id="reportSend">Send</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wizTitle" hidden>
+    <div class="wizsheet">
+      <div class="wizhead"><button class="linkbtn" id="wizBack">Back</button><span class="wizstep" id="wizStep"></span><button class="wizx" id="wizClose" aria-label="Close setup">✕</button></div>
+      <h2 id="wizTitle"></h2>
+      <div id="wizBody"></div>
+      <div class="wizfoot"><button class="btn" id="wizSkip">Skip</button><button class="btn primary" id="wizNext">Next</button></div>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>`;
@@ -714,25 +875,38 @@
   const held = {};       // key -> {v: the value as the state document has it, ack: when the post was answered}
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
-    mode: Number, rotate: Number, lockon: Number, release: Number, collide: Number,
-    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", opp: (v) => v === "1",
+    mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
+    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number,
+    leaderboards: (v) => {
+      const m = lbParse(S && S.leaderboards);
+      for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
+      return lbText(m);
+    },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flrx: String,
+    golfscenes: String, golfmoments: (v) => v === "1",
+    ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
-    favs: (v) => v.split(",").filter(Boolean).map(ref),
+    // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
+    favs: (v) => v.split(",").filter(Boolean).map((k) => {
+      const r = ref(k);
+      const was = ((S && S.favs) || []).find((f) => f && f.l === r.l && f.id === r.id);
+      const name = k.split(":").slice(2).join(":") || (was && !teamByKey(r.l + ":" + r.id) && was.name);
+      return name ? Object.assign(r, { name }) : r;
+    }),
     // Teams as places in favs, which is how the state document lists them.
     lists: (v) => v.split(";").filter(Boolean).map((p) => {
       const [n, refs] = p.split("=");
@@ -800,6 +974,7 @@
             D.fl.wait_s = ages.fl_wait_s;
           }
           if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
+          if (D.ufc && ages.ufc_read_s !== undefined) D.ufc.read_s = ages.ufc_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];
@@ -860,6 +1035,12 @@
       const [url, opts] = setRequest(params);
       const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
       if (r.ok) return true;
+      // The panel said no and why (celebnow): its words, and no second try.
+      if (r.status === 409) {
+        const j = await r.json().catch(() => ({}));
+        toast(j.error || "The panel can't do that now.");
+        return false;
+      }
       why = "HTTP " + r.status;
     } catch (e) {
       why = e.name === "AbortError" ? "no answer" : e.message || "network";
@@ -881,6 +1062,7 @@
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
     for (const k of Object.keys(hold)) {
@@ -900,7 +1082,16 @@
         if (ok) held[k].ack = Date.now();
         else delete held[k];
       }
-      if (!ok) { overlay(); renderAll(); }
+      if (!ok) {
+        // A redraw skips the box with the focus, and a dropdown keeps it after
+        // a choice (a number box after Enter). So the box this came from gives
+        // it up for the redraw, or it would keep what the panel never got.
+        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        if (box) box.blur();
+        overlay();
+        renderAll();
+        if (box && box.isConnected) box.focus({ preventScroll: true });
+      }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
@@ -1010,7 +1201,7 @@
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC", "Score ticker": "Showing the score ticker" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1105,12 +1296,16 @@
       toast(b.firstChild.textContent);  // the name, not its line underneath
     };
   });
-  const rotateInput = $("#rotate");
-  rotateInput.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(rotateInput.value)) || 1));
-    rotateInput.value = v;
-    setGD({ rotate: v });
+  // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
+  const ROTATE_STEPS = [5, 10, 15, 30, 45].concat(Array.from({ length: 30 }, (_, i) => (i + 1) * 60));
+  const rotateLabel = (s) => (s < 60 ? s + " s" : s / 60 + " min");
+  const rotateSecs = () => Number(S.rotsec) || (Number(S.rotate) || 1) * 60;
+  const fillRotate = (sel) => {
+    sel.innerHTML = ROTATE_STEPS.map((s) => '<option value="' + s + '">' + rotateLabel(s) + "</option>").join("");
   };
+  const rotateInput = $("#rotate");
+  fillRotate(rotateInput);
+  rotateInput.onchange = () => setGD({ rotsec: rotateInput.value });
   // Favorite teams mode settings (mode 4).
   const lockonInput = $("#lockon");
   lockonInput.onchange = () => {
@@ -1124,12 +1319,18 @@
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
+  const recordsSelect = $("#records");
+  recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
+  // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
+  $("#celebTry").onclick = () => {
+    const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
+    setGD({ celebnow: first ? refKey(first) : "panel" });
+  };
   const collideSelect = $("#collide");
   const favRotate = $("#favrotate");
   const showFavRotate = () => {
     const alt = collideSelect.value === "1";
     favRotate.hidden = !alt;
-    $("#favrotateUnit").hidden = !alt;
   };
   collideSelect.onchange = () => {
     showFavRotate();
@@ -1138,11 +1339,8 @@
   // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
-  favRotate.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(favRotate.value)) || 1));
-    favRotate.value = v;
-    setGD({ rotate: v });
-  };
+  fillRotate(favRotate);
+  favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
   const liveKeys = () => {
     const m = String(S.mode || 0);
@@ -1154,11 +1352,15 @@
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  // Automatic with no favorites is every league (live_leagues), so the first
+  // tap picks that one league instead of turning it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
   };
-  const everyMin = (m) => (Number(m) > 1 ? m + " minutes" : "minute");
+  const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
     const auto = liveAuto();
     // With nothing live the device shows the first favorite's card, or with
@@ -1169,10 +1371,11 @@
       : S.fallback ? "Nothing live right now. Showing your team until a game starts."
         : S.recap ? "Nothing live right now. Showing recent finals."
           : S.best ? "Showing the best game on. It moves only at a break in play."
-            : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
+            : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? "Leagues follow your favorites. Tap one to choose by hand." : "");
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+      : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#liveChips").classList.toggle("auto", auto);
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
@@ -1196,7 +1399,7 @@
       // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
-        const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
@@ -1214,12 +1417,14 @@
     const favs = !live;
     $("#livebar").hidden = !live;
     $("#favbar").hidden = !favs;
-    if (document.activeElement !== rotateInput) rotateInput.value = S.rotate;
-    if (document.activeElement !== favRotate) favRotate.value = S.rotate;
+    if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
+    if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
+    // Firmware without the setting sends no records key: it shows them always.
+    if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
@@ -1279,9 +1484,10 @@
     news: "ESPN's latest headlines for your teams, or your leagues on Live games, one every 3 minutes. Read once an hour.",
     weather: "Your town's forecast for 10 seconds every minute: the temperature now, today's high and low, and the next two days.",
     gamedaycard: "A QR code for gameday-scoreboard.com with a few words on getting a scoreboard, for 10 seconds every 20 minutes. For a panel that other people see, like one in a shop or an office.",
+    golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
-  const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news"]]];
+  const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news", "golf"]]];
   const CARD_ICONS = {
     next: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     countdown: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
@@ -1290,6 +1496,7 @@
     top25: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
     news: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
     gamedaycard: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+    golf: '<path d="M8 21V3l9 4-9 4M4 21h8"/>',
     weather: '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 8 20z"/>',
   };
   const cardIcon = (id) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (CARD_ICONS[id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
@@ -1303,11 +1510,40 @@
   };
   const toggleCard = (id) => {
     const now = (S.cards || []).find((x) => x.id === id);
-    setGD({ cards: id + ":" + (now && now.on ? 0 : 1) });
+    const set = { cards: id + ":" + (now && now.on ? 0 : 1) };
+    // On with no tour and no golfer: it would have nothing to show, so it starts with the PGA Tour.
+    const bare = !(lbParse(S.leaderboards).get("golf") || []).length && !favKeys.some((k) => (LEAGUES[k.split(":")[0]] || {}).golf);
+    if (id === "golf" && now && !now.on && bare && golfTours().includes("pga")) set.leaderboards = "golf:pga";
+    setGD(set);
   };
   // A card's own settings go inside its row; while it is off they wait here,
   // still in the page, since the renders look their fields up by id.
-  const cardExtras = () => ({ weather: $("#wxBox") });
+  const cardExtras = () => ({ weather: $("#wxBox"), golf: $("#golfBox") });
+  // The Golf leaderboard card's tours: the panel's golf leaderboard leagues
+  // (state lbleagues), saved as leaderboards=golf:... Built once and updated
+  // in place, as the Live games chips are.
+  const golfTours = () => (S.lbleagues || []).filter((l) => l.sport === "golf").map((l) => l.key);
+  const renderGolfChips = () => {
+    $("#golfBox").hidden = !Array.isArray(S.lbleagues);  // firmware from before the setting
+    if (!Array.isArray(S.lbleagues)) return;
+    const host = $("#golfChips");
+    const on = lbParse(S.leaderboards).get("golf") || [];
+    if (host.children.length) {
+      for (const b of host.children) setOn(b, on.includes(b.dataset.lg), "aria-pressed");
+      return;
+    }
+    for (const l of S.lbleagues.filter((x) => x.sport === "golf")) {
+      const b = el("button", "chip", l.name);
+      b.dataset.lg = l.key;
+      setOn(b, on.includes(l.key), "aria-pressed");
+      b.onclick = () => {
+        const cur = lbParse(S.leaderboards).get("golf") || [];
+        const next = cur.includes(l.key) ? cur.filter((k) => k !== l.key) : cur.concat([l.key]);
+        setGD({ leaderboards: "golf:" + golfTours().filter((k) => next.includes(k)).join(",") });
+      };
+      host.appendChild(b);
+    }
+  };
   const cardsOpen = new Set();
   let cardsKey = "";
   let addSheet = null;
@@ -1354,6 +1590,7 @@
     }
     const cards = S.cards;
     renderOwnCards(cards);
+    renderGolfChips();
     const key = cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
@@ -1444,19 +1681,24 @@
   // The weather card's town: Look up (or Enter) posts it; the same town again
   // retries a lookup that found nothing.
   const town = $("#town");
-  const postTown = () => setGD({ town: town.value.trim() });
+  const townSeen = { town: null };
+  const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
   const wxUnit = $("#wxUnit");
   wxUnit.onchange = () => setGD({ wxunit: wxUnit.value });
+  const wxLine = $("#wxLine");
+  wxLine.onchange = () => setGD({ wxline: wxLine.value });
+  const wxLook = $("#wxLook");
+  wxLook.onchange = () => setGD({ wxlook: wxLook.value });
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
   const renderWeather = () => {
     $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
-    if (document.activeElement !== town) town.value = S.town || "";
+    fillField(town, "town", townSeen);
     // Older firmware has Fahrenheit only.
     $("#wxUnitRow").hidden = S.wxunit === undefined;
     if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
@@ -1464,6 +1706,10 @@
       const shown = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
       wxUnit.options[0].textContent = shown ? `Auto (°${shown} now)` : "Auto";
     }
+    $("#wxLineRow").hidden = S.wxline === undefined;  // firmware from before the setting
+    if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
+    $("#wxLookRow").hidden = S.wxlook === undefined;  // firmware from before the setting
+    if (S.wxlook !== undefined && document.activeElement !== wxLook) wxLook.value = String(S.wxlook);
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");
@@ -1496,17 +1742,20 @@
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
   const flFace = $("#flFace");
+  const flLook = $("#flLook");
   const flRx = $("#flRx");
+  const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
   flFace.onchange = () => setGD({ flface: flFace.value });
+  flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-    setGD({ flrx: v });
+    saveBoxes(rxSeen, { flrx: v });
   };
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
@@ -1578,7 +1827,8 @@
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flFace) flFace.value = String(S.flface);
-    if (document.activeElement !== flRx) flRx.value = S.flrx || "";
+    if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
+    fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
@@ -1608,6 +1858,8 @@
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
     if (!f.gp) return "Loading the race weekend";
     if (!f.session) return f.gp + ": between sessions";
+    // A session that is over keeps its result up: read every 5 minutes, not every 10 s
+    if (f.over) return f.gp + ", " + f.session.toLowerCase() + " over" + (f.lap ? " after lap " + f.lap : "") + ", result read " + f.read_s + " s ago";
     if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
     return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
   };
@@ -1632,9 +1884,151 @@
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
   };
+  // ---- the UFC page (components/gameday/ufc.h) ------------------------
+  // What the page is doing, under Showing.
+  const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
+                      break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
+  const ufcStatus = (u) => {
+    if (!u.on) return "Not reading: UFC isn't on screen";
+    if (u.fails > 0)
+      return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
+    if (u.read_s < 0) return "Loading the fight card";
+    if (!u.card) return "No fight card listed right now";
+    if (u.bouts && !u.state && S.ufccards === "off")
+      return u.card + ": " + (S.ufcfighters ? "no fighter you follow is on this card" : "Fight cards is off and you follow no fighters");
+    if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
+    const bout = (u.red || "TBA") + " vs " + (u.blue || "TBA") + (u.title ? ", title fight" : "");
+    const clock = Math.floor(u.clock / 60) + ":" + String(u.clock % 60).padStart(2, "0");
+    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left"
+      : u.state === "scheduled" && u.ahead ? "in " + u.ahead + (u.ahead === 1 ? " bout" : " bouts")
+      : UFC_STATE[u.state] || u.state;
+    return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
+  };
+  // The fighters followed, "4285679:Israel Adesanya,..." (ufc_settings.h).
+  const UFC_FIGHTERS_MAX = 8;
+  const ufcMine = () => ((S && S.ufcfighters) || "").split(",").filter(Boolean).map((t) => {
+    const at = t.indexOf(":");
+    return { id: t.slice(0, at), name: t.slice(at + 1) };
+  });
+  const ufcToggle = (id, name) => {
+    const mine = ufcMine();
+    const on = mine.some((f) => f.id === id);
+    if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
+    const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
+    toast((on ? "Stopped following " : "Following ") + name);
+  };
+  // ESPN's search covers every sport unless asked for one; its fighters have
+  // sport "mma". Two can share a name, so a tile has the fighter's picture
+  // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
+  // type more of the name, since the one wanted may be past it.
+  const SEARCH_MAX = 25;
+  let ufcFound = [];
+  let ufcNote = "";
+  let ufcSeq = 0;
+  let ufcTimer = 0;
+  const renderUfcFound = () => {
+    const box = $("#ufcFound");
+    const mine = ufcMine();
+    box.textContent = "";
+    if (ufcNote) box.appendChild(el("p", "hint", ufcNote));
+    for (const it of ufcFound) {
+      const on = mine.some((f) => f.id === it.id);
+      const tile = el("button", "tile" + (on ? " on" : ""));
+      tile.setAttribute("aria-pressed", String(on));
+      if (it.img) {
+        const img = el("img");
+        img.alt = "";
+        img.onerror = () => img.remove();
+        img.src = it.img;
+        tile.appendChild(img);
+      }
+      tile.appendChild(el("div", "n", it.name));
+      tile.onclick = () => ufcToggle(it.id, it.name);
+      box.appendChild(tile);
+    }
+  };
+  const ufcShow = (note, found) => { ufcNote = note; ufcFound = found || []; renderUfcFound(); };
+  $("#ufcQ").oninput = () => {
+    const q = $("#ufcQ").value.trim();
+    clearTimeout(ufcTimer);
+    const seq = ++ufcSeq;
+    if (q.length < 3) return ufcShow("");
+    ufcShow("Searching ESPN...");
+    ufcTimer = setTimeout(() => {
+      fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((j) => {
+          if (seq !== ufcSeq) return;
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+            .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
+          ufcShow(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
+            : found.length ? "" : "No fighter matches", found);
+        })
+        .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
+    }, 300);
+  };
+  $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
+  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
+  let ufcSig = null;
+  const renderUfc = () => {
+    const u = S.ufc;
+    $("#ufcNow").hidden = !u;  // firmware from before the UFC page
+    if (u) $("#ufcNow").textContent = ufcStatus(u);
+    $("#ufcCard").hidden = $("#ufcGo").hidden = !S.ufccards;  // and from before its settings
+    if (!S.ufccards) return;
+    $("#ufcCards").value = S.ufccards;
+    if (S.ufcfighters === ufcSig) return;
+    ufcSig = S.ufcfighters;
+    const box = $("#ufcMine");
+    box.textContent = "";
+    for (const f of ufcMine()) {
+      const row = el("div", "ctl");
+      row.appendChild(el("label", null, f.name));
+      const ctl = el("span", "favmove");
+      const b = el("button", null, "✕");
+      b.title = "Stop following";
+      b.setAttribute("aria-label", "Stop following " + f.name);
+      b.onclick = () => ufcToggle(f.id, f.name);
+      ctl.appendChild(b);
+      row.appendChild(ctl);
+      box.appendChild(row);
+    }
+    renderUfcFound();
+  };
+  // ---- the golf page (components/gameday/golf_page.h) -----------------
+  // The scenes in the panel's order (golf_settings.h golf_scenes_text).
+  const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
+  const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
+  document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
+    sw.setAttribute("role", "switch");
+    sw.onclick = () => {
+      const on = new Set(golfPicked());
+      if (on.has(sw.dataset.golfp)) on.delete(sw.dataset.golfp);
+      else on.add(sw.dataset.golfp);
+      if (!on.size) return toast("Keep at least one scene on.");
+      setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
+    };
+  });
+  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  const renderGolfPage = () => {
+    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    if (!S.golfscenes) return;
+    const picked = golfPicked();
+    document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
+  };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
   let favKeys = [];
+  // A golfer has no team table: the panel keeps the name sent with the
+  // follow (favs= "pga:9478:Scottie Scheffler") and reports it in the state.
+  // Until it has one, the ESPN id stands in.
+  const ESPN_COMMON = "https://site.web.api.espn.com/apis/common/v3/";
+  const golferName = (key) => {
+    const f = ((S && S.favs) || []).find((x) => refKey(x) === key);
+    return (f && f.name) || "Golfer " + key.split(":")[1];
+  };
   // The state's favorite slots as keys, "" for an empty one. Playlists and
   // the remote's buttons count places in this list, gaps and all.
   let favSlots = [];
@@ -1645,6 +2039,74 @@
   // From the WizMote Status entity. Without a paired remote the favorite
   // rows leave out which button lands on them.
   let remotePaired = false;
+  // Remote, Device tab: one "Add a remote" row until a remote is paired, the
+  // full card after. The panel listens for a new remote only while WizMote
+  // Auto-Discovery is on, which this page turns on when asked and the panel
+  // turns off by itself after REMOTE_WINDOW_S (pages/wizmote.yaml).
+  const REMOTE_WINDOW_S = 30;
+  let remoteKnown = false;      // a WizMote Status has come in
+  let remoteListening = false;  // the panel's pairing window is open
+  // The window this page asked for: the status before it ("from"), and
+  // whether the panel has said it's listening yet ("open"). What the status
+  // reads once that window closes says whether a remote paired.
+  let remoteAsked = null;
+  let remoteMissed = false;     // the window this page opened closed with no new remote
+  const renderRemoteState = () => {
+    if (!remoteKnown) return;
+    const status = $("#wizStatus").textContent;
+    if (remoteAsked && remoteListening) remoteAsked.open = true;
+    // The switch goes off before the status catches up, so this waits for
+    // the status to stop saying Listening.
+    if (remoteAsked && remoteAsked.open && !remoteListening && !/^Listening/.test(status)) {
+      const fresh = /^Paired/.test(status) && status !== remoteAsked.from;
+      remoteAsked = null;
+      remoteMissed = !fresh;
+      if (fresh) {
+        $("#remoteCard").open = true;
+        toast("Remote paired");
+      }
+    }
+    $("#remoteAdd").hidden = remotePaired;
+    $("#remoteCard").hidden = !remotePaired;
+    const step = remoteListening ? "listen" : remoteMissed ? "missed" : "";
+    const listenText = "The panel listens for " + REMOTE_WINDOW_S + " seconds.";
+    if (!remotePaired) {
+      $("#remoteAdd").classList.toggle("open", !!step);
+      $("#remoteAddBtn").setAttribute("aria-expanded", String(!!step));
+      $("#remotePair").hidden = !step;
+      $("#remotePairMsg").textContent = step === "listen"
+        ? "Press any button on your WiZmote. " + listenText
+        : step === "missed" ? "No remote heard. Hold the WiZmote near the panel and try again." : "";
+      const acts = $("#remotePairActs");
+      const want = step === "listen" ? "Cancel" : step === "missed" ? "Try again" : "";
+      if ((acts.textContent || "") !== want) {
+        acts.textContent = "";
+        if (want) {
+          const b = el("button", "btn" + (step === "missed" ? " primary" : ""), want);
+          b.id = "remotePairBtn";
+          b.onclick = () => remoteListen(step !== "listen");
+          acts.appendChild(b);
+        }
+      }
+      return;
+    }
+    $("#remoteSum").textContent = remoteListening ? "Listening" : "Paired";
+    $("#remoteSwap").textContent = remoteListening ? "Stop listening" : "Pair a different remote";
+    const msg = $("#remoteSwapMsg");
+    msg.textContent = step === "listen" ? "Press any button on the new WiZmote. " + listenText
+      : step === "missed" ? "No new remote heard. This one stays paired." : "";
+    msg.hidden = !step;
+  };
+  const remoteListen = async (on) => {
+    const id = byName["WizMote Auto-Discovery"];
+    if (!id) return;
+    remoteMissed = false;
+    remoteAsked = on ? { from: $("#wizStatus").textContent, open: false } : null;
+    if (!(await post(id, on ? "turn_on" : "turn_off"))) remoteAsked = null;
+    renderRemoteState();
+  };
+  $("#remoteAddBtn").onclick = () => { if (!remoteListening) remoteListen(true); };
+  $("#remoteSwap").onclick = () => remoteListen(!remoteListening);
   let lastFavSig = null;
   const favMax = () => (S && S.favmax) || 4;
   // renderSettings() redraws the list from S, which already carries the post.
@@ -1676,13 +2138,15 @@
       img.alt = "";
       if (t) img.src = logoUrl(t[0], t[1], t[2]);
       row.appendChild(img);
-      const name = el("label", null, (i + 1) + ". " + (t ? t[3] : key));
+      const golf = !t && LEAGUES[key.split(":")[0]] && LEAGUES[key.split(":")[0]].golf;
+      const name = el("label", null, (i + 1) + ". " + (t ? t[3] : golf ? golferName(key) : key));
       const btn = remoteButtonFor(key, favSlots.indexOf(key));
       if (btnKeys.includes(key)) {
         // Added by a remote button: shown, marked, and no favorite anywhere else.
         row.classList.add("btnonly");
         name.appendChild(el("small", null, (t ? lgInfo(t[0]).name + " · " : "") + "Button only" + (btn ? " (button " + btn + ")" : "")));
       } else if (t) name.appendChild(el("small", null, lgInfo(t[0]).name + (btn && remotePaired ? " · remote button " + btn : "")));
+      else if (golf) name.appendChild(el("small", null, lgInfo(key.split(":")[0]).name + " golfer"));
       row.appendChild(name);
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -1811,12 +2275,24 @@
     return out.trim();
   };
   const listMax = () => (S && S.listmax) || 16;
+  // A playlist card isn't redrawn while a field in it has the focus, and Safari
+  // leaves the focus there when a button is tapped. Move and Remove let go of
+  // it first, so the next tap finds each playlist in its new place.
+  const leaveField = () => {
+    const a = document.activeElement;
+    if (a && a.matches("input, select")) a.blur();
+  };
   let listSig = "";
   const renderLists = () => {
     const host = $("#listCtls");
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
+      // Every change posts the playlists whole, from the playlists as they are
+      // now: the card isn't redrawn while a field in it has focus, so this row
+      // can be behind the last post.
+      const cur = () => lists()[i] || l;
+      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -1826,13 +2302,14 @@
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another playlist has that name"); }
-        const next = ls.map((o, k) => (k === i ? Object.assign({}, o, { n }) : o));
-        postLists(next, S.list === i + 1 ? i + 1 : undefined);
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
+        // Done typing: let the card redraw under its new name.
+        name.blur();
+        put({ n }, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -1843,30 +2320,31 @@
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = lists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postLists(next);
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => postLists(ls.filter((_, k) => k !== i)));
+      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Teams in " + l.n);
       favSlots.forEach((key, fi) => {
-        if (!key || btnKeys.includes(key)) return;
+        // A golfer has no games to play in a playlist.
+        if (!key || btnKeys.includes(key) || (LEAGUES[key.split(":")[0]] || {}).golf) return;
         const t = teamByKey(key);
         const on = l.f.includes(fi);
         const c = el("button", "chip", t ? t[2] : key);
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const f = on ? l.f.filter((x) => x !== fi) : l.f.concat([fi]).sort((a, b) => a - b);
-          postLists(ls.map((o, k) => (k === i ? Object.assign({}, o, { f }) : o)));
+          const was = cur().f;
+          put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
         };
         chips.appendChild(c);
       });
@@ -1897,11 +2375,7 @@
       }
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
-      // its own Only today's games. Every change posts the playlists whole,
-      // from the playlists as they are now: the card isn't redrawn while a
-      // field in it has focus, so this row can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // its own Only today's games.
       const opts = el("div", "popts");
       const sched = el("div", "psched");
       sched.appendChild(el("span", "plabel", "Plays on"));
@@ -2052,7 +2526,7 @@
     if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
     // Redrawn only when something changed, so a name being typed keeps its place.
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
-      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets());
+      fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
     if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) return;
@@ -2072,16 +2546,16 @@
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another effect playlist has that name"); }
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
-        if (n === "None") { name.value = l.n; return toast("That name is taken"); }
+        if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         put({ n });
         // Done typing: let the card redraw under its new name.
         name.blur();
       };
       row.appendChild(name);
-      const btns = remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean);
+      const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
       if (btns.length) row.appendChild(el("small", "pbtn", (btns.length > 1 ? "Buttons " : "Button ") + btns.join(", ")));
       const playing = S.fxlist === i + 1;
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
@@ -2098,15 +2572,19 @@
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = fxLists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postFx(next);
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
-      mk("✕", "Delete", () => { if (confirm("Delete the effect playlist " + l.n + "?")) postFx(ls.filter((_, k) => k !== i)); });
+      mk("✕", "Delete", () => {
+        if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
+        leaveField();
+        postFx(fxLists().filter((_, k) => k !== i));
+      });
       row.appendChild(ctl);
       box.appendChild(row);
       if (playing) box.appendChild(el("p", "hint fxplaying", "Playing now"));
@@ -2303,7 +2781,7 @@
       const mine = real.filter((k) => lgs.includes(keyLeague(k)));
       if (rows.includes(sp) && mine.length >= 2) opts.push(["sport:" + sp, "My " + sp + " teams"]);
       for (const k of mine) { const t = teamByKey(k); opts.push(["team:" + k, t ? t[3] : k]); }
-      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
+      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" || lg === "mchk" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
@@ -2523,7 +3001,8 @@
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
     const keys = favSlots.filter(Boolean);
     // Redrawn when the list changes, or the remote's marks on it do.
-    const favSig = favSlots.join(",") + "|" + btnKeys.join(",") + "|" + JSON.stringify(remoteTargets());
+    const favSig = favSlots.join(",") + "|" + btnKeys.join(",") + "|" + JSON.stringify(remoteTargets()) + "|" +
+      (S.favs || []).map((f) => (f && f.name) || "").join(",");
     if (favSig !== lastFavSig) {
       lastFavSig = favSig;
       favKeys = keys;
@@ -2533,7 +3012,7 @@
       $("#favAdd").hidden = favKeys.length >= favMax();
     }
     // Redrawn only when something changed, so a name being typed keeps its place.
-    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets());
+    const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     if (sig !== listSig && !(document.activeElement && $("#listCtls").contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) {
       listSig = sig;
@@ -2543,7 +3022,7 @@
     // A situation switch for each sport the panel follows (favorites, Live
     // games leagues picked by hand), all of them before anything is
     // picked. The automatic Live list is no help here: it never comes back
-    // empty (NFL on a new panel). Hockey and basketball have no situation
+    // empty (every league on a new panel). Hockey and basketball have no situation
     // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));
@@ -2567,6 +3046,8 @@
     renderWeather();
     renderFlights();
     renderF1();
+    renderUfc();
+    renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
@@ -2574,7 +3055,8 @@
     $("#betaRow").hidden = S.beta === undefined;
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
-    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant) && ents[byName["Firmware"]])
+    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
+        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -2652,10 +3134,21 @@
   // The boxes take the panel's text when it changes there, never while
   // someone is typing in them.
   const msgSeen = { msg: null, msgurl: null, msgevery: null };
-  const fillField = (input, key) => {
-    const v = String(S[key] || (key === "msgevery" ? 0 : ""));
-    if (v === msgSeen[key] || document.activeElement === input) return;
-    msgSeen[key] = v;
+  // Save: no redraw touches the boxes until the panel has answered, and what
+  // it has then counts as seen. So a save it never got leaves what was typed,
+  // to send again.
+  const saveBoxes = async (seen, params) => {
+    seen.saving = (seen.saving || 0) + 1;
+    const ok = await setGD(params);
+    seen.saving--;
+    for (const k of Object.keys(params)) seen[k] = boxText(k);
+    return ok;
+  };
+  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
+  const fillField = (input, key, seen = msgSeen) => {
+    const v = boxText(key);
+    if (v === seen[key] || seen.saving || document.activeElement === input) return;
+    seen[key] = v;
     // Home Assistant or a backup can set minutes the list doesn't offer
     // (3, 7): shown as their own choice, in order, not as a blank.
     if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
@@ -2703,16 +3196,16 @@
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: $("#msgText").value, msgurl: url, msgevery: $("#msgEvery").value });
-    toast(url || $("#msgText").value.trim() ? "Message card saved" : "Message card off");
+    $("#msgUrl").value = url;
+    const msg = $("#msgText").value;
+    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+      .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
     $("#msgText").value = "";
     $("#msgUrl").value = "";
     msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: "", msgurl: "" });
-    toast("Message card off");
+    setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
   // ---- game-day wake and after the game (components/gameday/wake.h) ----------
@@ -2760,8 +3253,8 @@
   };
   $("#wakeLead").onchange = () => {
     wakeSeen.lead = null;
-    setGD({ wakelead: $("#wakeLead").value });
-    toast("Turns on " + $("#wakeLead").selectedOptions[0].textContent);
+    const words = "Turns on " + $("#wakeLead").selectedOptions[0].textContent;
+    setGD({ wakelead: $("#wakeLead").value }).then((ok) => { if (ok) toast(words); });
   };
   $("#afterGame").onchange = () => {
     wakeSeen.after = null;
@@ -2902,8 +3395,8 @@
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = String(S.hook || "");
-    if (hook !== evSeen.hook && document.activeElement !== $("#evHook")) {
+    const hook = boxText("hook");
+    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
       evSeen.hook = hook;
       $("#evHook").value = hook;
     }
@@ -2927,16 +3420,15 @@
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
     evSeen.pregame = null;
-    setGD({ pregame: v });
-    toast(v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start");
+    const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
+    setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    evSeen.hook = null;
-    setGD({ hook: url });
-    toast(url ? "Events go to that address too" : "Webhook off");
+    $("#evHook").value = url;
+    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     doAction("event_test");
@@ -2965,21 +3457,46 @@
     nickSeen = nick;
     input.value = nick;
   };
+  // The panel keeps kNickMax bytes (message.h) and cuts a longer name at a
+  // letter's edge; the boxes cut it the same way as it's typed, so what
+  // shows is what's saved. Setup's name box uses the same rules.
+  const NICK_MAX = 32;
+  const nickFit = (s) => {
+    const enc = new TextEncoder();
+    if (enc.encode(s).length <= NICK_MAX) return s;
+    let out = "";
+    for (const ch of s) {
+      if (enc.encode(out + ch).length > NICK_MAX) break;
+      out += ch;
+    }
+    return out;
+  };
+  const nickClean = (s) => nickFit(s.trim()).trim();
+  const nickBox = (input) => {
+    const v = input.value;
+    if (nickFit(v) !== v) input.value = nickFit(v);
+  };
+  $("#nick").oninput = () => nickBox($("#nick"));
   $("#nick").onchange = () => {
-    const nick = $("#nick").value.trim();
+    const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     nickSeen = null;
-    setGD({ nick });
-    toast(nick ? "Nickname saved" : "Nickname cleared");
+    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
   const renderPanels = () => {
     if (!S || !S.panels) return;
-    const cur = String(S.panels);
-    const on = $(`#panels .panelpick[data-cols="${cur}"] span`);
-    $("#matrixSum").textContent = on ? on.textContent : "";
+    // The buttons are the one-row sizes. A panel set to another shape (more
+    // modules wide, or two rows) shows its size with neither button on, and
+    // either button puts it back in one row.
+    const rows = S.rows || 1;
+    const cur = rows === 1 ? String(S.panels) : "";
+    $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
+    // A 128x64 owner never needs the 64x64 wording, so these hints show only
+    // on a panel set to one 64x64.
+    document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
       b.onclick = () => {
@@ -2998,10 +3515,10 @@
   // GET /gameday/settings is the file; POST takes one back, checked whole on
   // the panel before anything changes. Firmware without it answers 404 and the
   // section stays hidden.
-  // The panel takes a backup of up to 12288 bytes (settings_doc.h
+  // The panel takes a backup of up to 16384 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
-  const BACKUP_MAX = 12288;
+  const BACKUP_MAX = 16384;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   // tries: how many more times to ask when the panel doesn't answer.
@@ -3055,8 +3572,8 @@
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and layout" : "";
-    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WizMote pairing stay as they are" + own + ".")) return;
+    const own = other ? ", and so do this panel's nickname and panel size" : "";
+    if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
       r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
@@ -3067,11 +3584,11 @@
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel layout" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel layout. This page reconnects when the panel is back.");
+      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
       toBoard();
       return;
     }
@@ -3095,6 +3612,9 @@
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
+      $("#golfpCtls").hidden = v !== "Golf";
+      $("#ufcCtls").hidden = v !== "UFC";
+      $("#tkrCtls").hidden = v !== "Score ticker";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -3106,7 +3626,6 @@
     { name: "Effect Palette", into: "#fxCtls", label: "Palette" },
     { name: "Effect Speed", into: "#fxCtls", label: "Speed" },
     { name: "Effect Intensity", into: "#fxCtls", label: "Intensity" },
-    { name: "WizMote Auto-Discovery", into: "#remoteCtls", label: "Discovery" },
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
     { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
@@ -3116,9 +3635,9 @@
     // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
-      restart: "The panel is restarting into Wi-Fi setup for 15 minutes, so this page won't reconnect. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
+      restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
     { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
-      restart: "The panel is restarting into setup with everything erased, so this page won't reconnect." },
+      restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
   const ICONS = {
@@ -3154,12 +3673,17 @@
       window.addEventListener("pointercancel", end);
     };
     r.oninput = () => show(r.value);
-    r.onchange = () => onSet(r.value);
+    let known = r.value;  // what the panel last said
+    const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+    r.onchange = async () => {
+      const v = r.value;
+      if (!(await onSet(v)) && r.value === v) set(known);
+    };
     row.appendChild(label);
     if (iconName) row.insertAdjacentHTML("beforeend", icon(iconName));
     row.appendChild(r);
     row.appendChild(val);
-    return { row, set(v) { if (!dragging) { r.value = v; show(v); } } };
+    return { row, set(v) { known = v; set(v); } };
   };
 
   // The panel's light: on/off as a round button, brightness 1 to 255 as a
@@ -3313,7 +3837,7 @@
       b.onclick = async () => {
         if (def.danger && !confirm(def.label + "?")) return;
         const sent = post(e.id, "press");
-        if (def.name === "Check for Updates") { checkForUpdates(b); return; }
+        if (def.name === "Check for Updates") { checkForUpdates(b, sent); return; }
         toast(def.label);
         if (def.restart === undefined || !(await sent)) return;
         if (def.restart === "") waitForReboot("", "Restarting. This page reconnects when the panel is back.");
@@ -3373,12 +3897,17 @@
         window.addEventListener("pointercancel", end);
       };
       r.oninput = () => show(r.value);
-      r.onchange = () => post(e.id, "set", { value: r.value });
+      let known = r.value;  // what the panel last said
+      const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+      r.onchange = async () => {
+        const v = r.value;
+        if (!(await post(e.id, "set", { value: v })) && r.value === v) set(known);
+      };
       if (def.icon) row.insertAdjacentHTML("beforeend", icon(def.icon));
       row.appendChild(r);
       row.appendChild(val);
       host.appendChild(row);
-      return { update(ev) { if (!dragging) { r.value = ev.value; show(ev.value); } } };
+      return { update(ev) { known = ev.value; set(known); } };
     }
     if (domain === "text") {
       const t = el("input");
@@ -3396,10 +3925,14 @@
       const s = el("select");
       s.id = label.htmlFor = id;
       (e.option || []).forEach((o) => s.appendChild(el("option", null, o)));
-      s.onchange = () => post(e.id, "set", { option: s.value });
+      let known = s.value;  // what the panel last said
+      s.onchange = async () => {
+        const v = s.value;
+        if (!(await post(e.id, "set", { option: v })) && s.value === v) s.value = known;
+      };
       row.appendChild(s);
       host.appendChild(row);
-      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = ev.value; } };
+      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = known = ev.value; } };
     }
     return { update() {} };
   };
@@ -3422,7 +3955,8 @@
     return gamesLoad;
   };
   const fetchGames = async () => {
-    const urls = Object.keys(LEAGUES).map((lg) => [lg, `${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`]);
+    const urls = Object.keys(LEAGUES).filter((lg) => !LEAGUES[lg].golf)
+      .map((lg) => [lg, `${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`]);
     const out = [];
     await Promise.all(urls.map(async ([lg, u]) => {
       const ctl = new AbortController();
@@ -3432,6 +3966,8 @@
         for (const ev of j.events || []) {
           const c = ev.competitions?.[0];
           if (!c) continue;
+          // Not a two-team game (a golf leaderboard, say): no sides to show.
+          if (!(c.competitors || []).some((k) => k.homeAway)) continue;
           const side = (ha) => {
             const x = c.competitors.find((k) => k.homeAway === ha) || {};
             return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
@@ -3578,8 +4114,68 @@
     tile.onclick = () => toggleFav(t);
     return tile;
   };
+  // A golf tour's picker: no team tiles. The search box looks golfers up by
+  // name with ESPN's own search, any tour, and empty it lists the golfers
+  // already followed on this tour. A tap follows a golfer or stops.
+  let golfSearchSeq = 0;
+  let golfSearchTimer = 0;
+  const golferTile = (key, name, tour) => {
+    const on = favKeys.includes(key);
+    const tile = el("button", "tile" + (on ? " on" : ""));
+    tile.dataset.key = key;
+    tile.setAttribute("aria-pressed", String(on));
+    tile.appendChild(el("div", "n", name));
+    tile.appendChild(el("div", "a", LEAGUES[tour].name));
+    tile.onclick = () => {
+      if (favKeys.includes(key)) {
+        postFavs(favKeys.filter((k) => k !== key));
+        return toast("Stopped following " + name);
+      }
+      if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
+      // The name goes with the follow; the panel keeps it (fav_names.h).
+      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]));
+      toast("Following " + name);
+    };
+    return tile;
+  };
+  const renderGolfTiles = () => {
+    const tiles = $("#tiles");
+    tiles.className = "tiles";
+    tiles.innerHTML = "";
+    const q = $("#q").value.trim();
+    clearTimeout(golfSearchTimer);
+    const seq = ++golfSearchSeq;
+    if (q.length < 3) {
+      const mine = favKeys.filter((k) => k.split(":")[0] === league);
+      tiles.appendChild(el("p", "hint", mine.length
+        ? "The golfers you follow on the " + LEAGUES[league].name + ". Search above to add more; each is pinned on their tour's leaderboard wherever they stand."
+        : "Search above for a golfer by name. A golfer you follow is pinned on their tour's leaderboard wherever they stand."));
+      for (const key of mine) tiles.appendChild(golferTile(key, golferName(key), league));
+      return;
+    }
+    tiles.appendChild(el("p", "hint", "Searching ESPN..."));
+    golfSearchTimer = setTimeout(() => {
+      fetch(ESPN_COMMON + "search?type=player&sport=golf&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((j) => {
+          if (seq !== golfSearchSeq) return;
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
+          tiles.innerHTML = "";
+          if (items.length >= SEARCH_MAX) tiles.appendChild(el("p", "hint", "More golfers match than ESPN sends at once. Type more of the name to find others."));
+          else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
+          for (const it of found) tiles.appendChild(golferTile(it.league + ":" + Number(it.id), it.displayName, it.league));
+        })
+        .catch(() => {
+          if (seq !== golfSearchSeq) return;
+          tiles.innerHTML = "";
+          tiles.appendChild(el("div", "none", "Couldn't reach ESPN's search. Try again in a moment."));
+        });
+    }, 300);
+  };
   const renderTiles = () => {
     if (league === "now") return renderGames();
+    if (LEAGUES[league] && LEAGUES[league].golf) return renderGolfTiles();
     const q = $("#q").value.trim().toLowerCase();
     const tiles = $("#tiles");
     tiles.innerHTML = "";
@@ -3624,9 +4220,10 @@
       if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab(tabButtons.find((b) => b.dataset.lg === "now"));
     });
   };
-  // One tab per league that has teams in this firmware's list.
+  // One tab per league that has teams in this firmware's list, and one per
+  // golf tour: golfers are picked by athlete id, not from a team list.
   for (const lg of Object.keys(LEAGUES)) {
-    if (!TEAMS.some((t) => t[0] === lg)) continue;
+    if (!LEAGUES[lg].golf && !TEAMS.some((t) => t[0] === lg)) continue;
     const b = el("button", null, LEAGUES[lg].tab);
     b.dataset.lg = lg;
     b.setAttribute("role", "tab");
@@ -3639,7 +4236,15 @@
     setOn(b, b.dataset.lg === lg, "aria-selected");
     b.tabIndex = b.dataset.lg === lg ? 0 : -1;
   });
-  const showTab = (b) => { league = b.dataset.lg; $$tabs(league); $("#q").value = ""; renderTiles(); };
+  const showTab = (b) => {
+    league = b.dataset.lg;
+    $$tabs(league);
+    $("#q").value = "";
+    const golf = LEAGUES[league] && LEAGUES[league].golf;
+    $("#q").placeholder = golf ? "Search golfers" : "Search teams";
+    $("#q").setAttribute("aria-label", golf ? "Search golfers" : "Search teams");
+    renderTiles();
+  };
   tabButtons.forEach((b, i) => {
     b.onclick = () => showTab(b);
     b.onkeydown = (ev) => {
@@ -3789,7 +4394,10 @@
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
+  // The Help shape Game Day box's details line, set up with the box below.
+  let ideaRefresh = () => {};
   const renderAll = () => {
+    ideaRefresh();
     renderBoard();
     renderUpNext();
     renderSplash();
@@ -3805,6 +4413,7 @@
     renderHealth();
     renderWifi();
     renderFxLists();
+    renderWizard();
   };
 
   const renderData = () => {
@@ -3996,8 +4605,10 @@
           if (changed || (sawDown && settled)) { location.reload(); return; }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
-          // version failed (a download or checksum error): say so now.
-          if (installing && sawInstalling && settled && !sawDown) {
+          // version failed (a download or checksum error): say so now. One
+          // that failed before the first look was never seen installing, so
+          // 10 seconds with nothing under way counts too.
+          if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
             clearTimeout(timer);
             installing = false;
             restart = "";
@@ -4019,7 +4630,10 @@
     setTimeout(tick, 3000);
   };
   // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot and never on this one. Stop asking it.
+  // setup hotspot. Stop the stream and the state reads, and ask quietly every
+  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
+  // and on a factory-reset panel that first read opens setup. An answer only
+  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -4027,23 +4641,61 @@
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
-    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "") + "\" Wi-Fi.");
+    showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
+      + "\" Wi-Fi. This page opens again by itself once the panel is back on this Wi-Fi.");
+    let sawDown = false;
+    const probe = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (r.ok && sawDown) { await r.json(); location.reload(); return; }
+        if (!r.ok) sawDown = true;
+      } catch (_) { sawDown = true; }
+      clearTimeout(timer);
+      setTimeout(probe, 5000);
+    };
+    setTimeout(probe, 5000);
   };
 
   // ---- check for updates -----------------------------------------------------
   // The device only sends a state event when the result changes, so "no update"
   // after a check would look like nothing happened. Ask for the result directly.
-  const checkForUpdates = async (btn) => {
+  // A check that fails leaves the update entity on its last answer, so how the
+  // check went comes from the state: update_check is "checking", then "failed"
+  // or gone. The panel gives up on one after a minute (auto_update.h).
+  const UNREACHED = "Could not reach the update server. Try again in a minute.";
+  const updateCheck = async () => {
+    const until = Date.now() + 70000;
+    for (let wait = 4000; ; wait = 2000) {
+      await new Promise((r) => setTimeout(r, wait));
+      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
+      const how = r.ok ? (await r.json()).update_check : "checking";
+      if (how !== "checking") return how;
+      if (Date.now() > until) return "failed";
+    }
+  };
+  const checkForUpdates = async (btn, sent) => {
     const uid = byName["Firmware"];
     btn.disabled = true;
     const label = btn.textContent;
     btn.textContent = "Checking";
+    checking = true;
     $("#fw").hidden = false;
     $("#fwText").textContent = "Checking for updates";
     $("#fwSub").textContent = "";
     $("#fwInstall").hidden = true;
-    await new Promise((r) => setTimeout(r, 4000));
+    if (!(await sent)) {  // post() has said so
+      checking = false;
+      if (uid) renderUpdate(ents[uid]);
+      btn.textContent = label;
+      btn.disabled = false;
+      return;
+    }
     try {
+      const how = await updateCheck();
+      checking = false;
+      if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
       const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
       if (r.ok && uid) {
@@ -4053,14 +4705,16 @@
         // The firmware row shows the result; only shout when there is something to do
         // A panel ahead of the release (a beta, or a build of its own) is offered
         // the older version too; the firmware row says it's ahead.
-        if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
+        if (how === "failed") toast(UNREACHED);
+        else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
-        else if (!st.includes("NO UPDATE")) toast("Could not reach the update server. Try again in a minute.");
+        else if (!st.includes("NO UPDATE")) toast(UNREACHED);
       } else if (uid) {
         renderUpdate(ents[uid]);
         toast("Could not read the update status");
       }
     } catch (_) {
+      checking = false;
       if (uid) renderUpdate(ents[uid]);
       toast("Device did not respond");
     }
@@ -4132,6 +4786,8 @@
   const notesLink = (u) =>
     /^\d+(\.\d+)+$/.test(String(u.value || "")) ? "https://install.gameday-scoreboard.com/changelog/#v" + u.value : u.release_url;
   let installing = false;
+  let checking = false;  // Check for updates was tapped here and has no result yet
+  let fwUnreached = false;  // the box as last drawn knew the last check failed
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
@@ -4148,6 +4804,12 @@
     btn.hidden = true;
     fwFailed = (S && S.update_failed) || "";
     fwImportant = !!(S && S.update_important);
+    fwUnreached = !!S && S.update_check === "failed";
+    if (checking && !installing) {
+      $("#fwText").textContent = "Checking for updates";
+      sub.textContent = "";
+      return;
+    }
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
@@ -4176,15 +4838,22 @@
       }
       renderNotes(sub, latest, u.summary);
       btn.hidden = false;
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const ask = failed ? "Try " + latest + " again? It didn't take last time. The panel will reboot." : "Install " + latest + " now? The panel will reboot.";
         if (!confirm(ask)) return;
         installing = true;
         renderUpdate(u);
-        post(u.id, "install");
         toast("Installing " + latest);
+        if (!(await post(u.id, "install"))) {  // post() has said so
+          installing = false;
+          renderUpdate(ents[u.id] || u);
+          return;
+        }
         waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
       };
+    } else if (fwUnreached) {
+      $("#fwText").textContent = "Firmware " + cur;
+      sub.textContent = UNREACHED;
     } else if (st.includes("NO UPDATE")) {
       $("#fwText").textContent = "You're up to date, " + cur;
       sub.textContent = "";
@@ -4384,7 +5053,7 @@
       r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
     if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-    netMsg("Switching to " + ssid + ". The panel shows JOINING while it tries.");
+    netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -4464,6 +5133,908 @@
     offerSwitch(ssid);
   };
 
+  // ---- first-run setup: Quick start and Make it yours -------------------------
+  // A screen at a time over the page. It opens by itself while the state's
+  // setup is false (no mode or team picked yet), and from Run setup on the
+  // Device tab after that. Every choice goes to the panel as it is made,
+  // through the same set keys the tabs use; Skip changes nothing and moves on.
+  // The iPhone and Android apps show the same screens, wording and order.
+  const WIZ_PATHS = { quick: ["N", "H", "S", "P"], yours: ["N", "Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
+  const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
+  // A panel built at home (the state's built is "") is asked its size first,
+  // on both paths. A ready-made unit says the size the bench wrote, and
+  // firmware from before it sends no built at all: neither is asked.
+  const askSize = () => !!S && S.built === "";
+  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
+  const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
+  const wizList = (path) => {
+    const list = WIZ_PATHS[path];
+    if (!list) return null;
+    return askSize() && path !== "more" ? ["Z"].concat(list) : list;
+  };
+  // The sizes the size screen offers, as Panel size's set values, drawn to
+  // scale: a module is 18 by 18 in a 96 by 48 picture, and a line marks
+  // where two 128x64 panels meet.
+  const SIZES = [
+    { v: "2", name: "128x64", box: [12, 6, 72, 36] },
+    { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+    { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
+    { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
+  ];
+  // Setup carries on where it was after the size screen's restart, which
+  // reloads this page. Kept for this tab only, and only for 10 minutes.
+  const RESUME_KEY = "wizResume";
+  const saveResume = (path, i) => {
+    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ path, i, at: Date.now() })); } catch (_) {}
+  };
+  const takeResume = () => {
+    try {
+      const raw = sessionStorage.getItem(RESUME_KEY);
+      sessionStorage.removeItem(RESUME_KEY);
+      const r = raw ? JSON.parse(raw) : null;
+      if (r && WIZ_PATHS[r.path] && Date.now() - r.at < 10 * 60 * 1000) return r;
+    } catch (_) {}
+    return null;
+  };
+  // The four setups of What's this panel for, and of Between games under
+  // another name. set: exactly the keys each sends.
+  const SETUPS = [
+    { k: "teams", name: "My teams", about: "Your teams' games, and their next game in between.",
+      between: "A countdown to the next game", team: true, set: { mode: 4, wake: 0, after: "scoreboard" } },
+    { k: "every", name: "Every game", about: "Every live game in your sports, all day. Your teams take over when they play.",
+      between: "Other live games", team: false, set: { mode: 5, favtake: 1 } },
+    { k: "gameday", name: "Game days only", about: "Dark until one of your teams plays. On before kickoff, off after the final.",
+      between: "Nothing, dark until a game", team: true, set: { mode: 4, wake: 1, after: "off" } },
+    { k: "clock", name: "Clock and scores", about: "A clock most of the time. Your teams' games take the panel while they're on.",
+      between: "A clock", team: true, set: { mode: 4, cards: "clock:1,next:0" } },
+  ];
+  // Where is this scoreboard: one tap names the panel, or type another.
+  const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
+  const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
+  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
+  const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
+  let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
+  let wizAutoSeen = false; // the first state read decided whether it opens by itself
+  const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
+  const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
+  // The setup the panel runs now, for Between games when What's this panel
+  // for wasn't on the way. A panel with no team picked shows live games.
+  const setupNow = () => {
+    if (isLive(String(S.mode || 0)) || !realFavKeys().length) return "every";
+    if (S.wake && S.after === "off") return "gameday";
+    if (cardOn("clock") && !cardOn("next")) return "clock";
+    return "teams";
+  };
+  // What Game days only and Clock and scores turned on in an earlier run, as
+  // the setting that undoes it: left on, the panel goes dark between games, or
+  // shows a clock for the countdown, whatever is picked now. The Clock card
+  // stays on, as on a new panel.
+  const setupLeft = () => Object.assign({}, S.wake && S.after === "off" ? { wake: 0, after: "scoreboard" } : null,
+    cardOn("clock") && !cardOn("next") ? { cards: "next:1" } : null);
+  // A setup other than the one the panel ran undoes those. A second one picked
+  // in the same run also puts back what the first one set and it doesn't, as
+  // it was when the walkthrough opened.
+  const applySetup = (k) => {
+    const to = SETUPS.find((s) => s.k === k);
+    const params = {};
+    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
+    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    for (const key of back) if (!(key in to.set)) params[key] = base[key];
+    Object.assign(params, to.set);
+    const w = wiz;
+    const was = w.applied;
+    w.setup = w.applied = k;
+    // One the panel never got isn't applied, so Next sends it again.
+    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
+  };
+  // onPick can return its post's answer: one the panel never got puts the mark
+  // back on the last choice it has.
+  const wizSeg = (label, opts, cur, onPick) => {
+    let had = cur;
+    const box = el("div", "wizq");
+    box.appendChild(el("div", "wizql", label));
+    const seg = el("div", "wizseg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", label);
+    for (const [v, text] of opts) {
+      const b = el("button", null, text);
+      b.setAttribute("role", "radio");
+      b.dataset.v = v;
+      b.setAttribute("aria-checked", String(v === cur));
+      b.onclick = async () => {
+        const mark = (x) => { for (const o of seg.children) o.setAttribute("aria-checked", String(o.dataset.v === x)); };
+        mark(v);
+        const ok = await onPick(v);
+        if (ok) had = v;
+        else if (ok === false && b.getAttribute("aria-checked") === "true") mark(had);
+      };
+      seg.appendChild(b);
+    }
+    box.appendChild(seg);
+    return box;
+  };
+  const wizSlider = (label, id, value, onSet) => {
+    const row = el("div", "ctl wizslide");
+    const l = el("label", null, label);
+    l.htmlFor = id;
+    const r = el("input");
+    r.type = "range";
+    r.id = id;
+    r.min = 1;
+    r.max = 255;
+    r.step = 1;
+    r.value = value;
+    const val = el("span", "val");
+    val.setAttribute("aria-hidden", "true");
+    const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
+    show();
+    r.oninput = show;
+    r.onchange = () => onSet(Number(r.value));
+    row.append(l, r, val);
+    return row;
+  };
+  // The panel's brightness, live: the same light the Home tab's slider moves.
+  // It follows the finger: each move goes as soon as the one before it is
+  // answered, the latest value only, so the light keeps up without a queue
+  // of stale levels, and the panel's setup screen shows each one.
+  const brightnessRow = () => {
+    const e = ents[lightId()] || {};
+    let want = null;
+    let sent = null;  // the last level posted, so the release doesn't post it again
+    let sending = false;
+    const send = async (v) => {
+      want = v === sent && !sending ? null : v;
+      if (sending || want === null) return;
+      sending = true;
+      while (want !== null) {
+        const level = want;
+        want = null;
+        if (level === sent) continue;
+        sent = level;
+        // Read at the move: the event stream may have named the light since.
+        // A post that failed leaves nothing sent, so the release tries again.
+        if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
+        else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
+      }
+      sending = false;
+    };
+    const row = wizSlider("Brightness", "wizBright", e.brightness || 255, send);
+    const r = row.querySelector("input");
+    const show = r.oninput;
+    r.oninput = () => {
+      show();
+      send(Number(r.value));
+    };
+    return row;
+  };
+  // The panel's setup screen (walk=1) is up while the walkthrough is open, so
+  // the panel answers each choice; walk=0 hands the panel back. In the
+  // settings posts' queue, so it lands before the choices after it. Firmware
+  // from before the key answers 400 and the walkthrough carries on as it was.
+  let walkOn = false;
+  const walkPost = (on) => {
+    walkOn = on;
+    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
+  };
+  // Where's home on the panel's setup screen says how many home teams Add
+  // all offers (hometeams=), the same number as the button, so the panel and
+  // the page never disagree. Sent when the number changes, and 0 only when
+  // the town has no home teams at all: once Add all has put them on (or the
+  // owner's leagues leave them all out) the panel keeps its last number, and
+  // after an add it shows the team row anyway. Firmware from before the key
+  // answers 400 and nothing changes.
+  const homeCount = (n) => {
+    if (!walkOn || wiz.homeN === n) return;
+    wiz.homeN = n;
+    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+  };
+  const teamWord = () => {
+    const keys = realFavKeys();
+    if (keys.length !== 1) return keys.length ? "your teams" : "";
+    const t = teamByKey(keys[0]);
+    return t ? "the " + t[3] : "your team";
+  };
+  const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const possessive = (s) => s + (/s$/.test(s) ? "'" : "'s");
+  // What the panel does from now on, in a sentence or two, from the panel's
+  // own settings: "Showing live NFL and NBA games. The Dallas Cowboys take
+  // over at kickoff."
+  const wizSentence = () => {
+    const who = teamWord();
+    const mode = String(S.mode || 0);
+    let s;
+    if (isLive(mode) || !who) {
+      const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
+      const all = Object.keys(LEAGUES).filter((k) => TEAMS.some((t) => t[0] === k)).every((k) => lg.includes(k));
+      s = all ? "Showing live games from every league." : "Showing live " + andJoin(lg.map(liveName)) + " games.";
+      if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
+    } else if (S.wake && S.after === "off") {
+      s = "Dark until " + who + " play. On " + (S.wakelead || 15) + " minutes before kickoff, off after the final.";
+    } else if (cardOn("clock") && !cardOn("next")) {
+      s = "A clock most of the time. " + upFirst(possessive(who)) + " games take the panel while they're on.";
+    } else {
+      s = upFirst(possessive(who)) + " games, and their next game in between.";
+    }
+    if (S.night) s += (S.nightscreen ? " Dimmed" : " Dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + ".";
+    return s;
+  };
+  // The favorites' next games, soonest first, up to five.
+  const weekRows = () => (S.next || [])
+    .filter((n) => n.t && n.t.id && (n.s === "PRE" || n.s === "IN") && n.kick)
+    .sort((a, b) => a.kick - b.kick).slice(0, 5);
+  // "On your panel now: DAL 21, PHI 17, 3rd quarter"
+  const nowLine = () => {
+    const g = S && S.game;
+    if (!g || g.s !== "IN") return "No games on right now";
+    return "On your panel now: " + g.ta + " " + g.ts + ", " + g.oa + " " + g.os + (g.detail ? ", " + g.detail : "");
+  };
+  // Every live choice redraws here from S; a screen's controls are built once
+  // when it opens, so a state read never takes the focus away.
+  const wizRefresh = () => {
+    if (!wiz || !S) return;
+    const scr = wizList(wiz.path) ? wizList(wiz.path)[wiz.i] : "W";
+    if (scr === "W") $("#wizNow").textContent = nowLine();
+    if (scr === "H") {
+      const box = $("#wizFavs");
+      const keys = realFavKeys();
+      const sig = keys.join();
+      if (box.dataset.sig !== sig) {
+        box.dataset.sig = sig;
+        box.innerHTML = "";
+        for (const k of keys) {
+          const t = teamByKey(k);
+          if (t) box.appendChild(el("span", "chip on", t[3]));
+        }
+        if (!keys.length) box.appendChild(el("span", "hint", "None yet"));
+      }
+      const wx = S.wx;
+      const place = $("#wizPlace");
+      place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
+        : wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+      renderHome();
+    }
+    if (scr === "Y2") {
+      $("#wizNightSet").hidden = !S.night;
+      $("#wizNightLevelRow").hidden = !S.nightscreen;
+    }
+    if (scr === "P") {
+      $("#wizSays").textContent = wizSentence();
+      const host = $("#wizWeek");
+      const rows = weekRows();
+      $("#wizWeekBox").hidden = !realFavKeys().length;
+      const sig = rows.map((n) => n.t.l + n.t.id + ":" + n.kick + n.s).join();
+      if (host.dataset.sig === sig) return;
+      host.dataset.sig = sig;
+      host.innerHTML = "";
+      if (!rows.length) host.appendChild(el("p", "hint", "No games scheduled yet."));
+      for (const n of rows) {
+        const row = el("div", "un");
+        const img = el("img");
+        img.alt = "";
+        img.src = logoUrl(n.t.l, n.t.id, n.t.abbr);
+        row.appendChild(img);
+        const txt = el("div", "ut");
+        txt.appendChild(el("div", "n", (n.t.name || n.t.abbr) + (n.oa ? " vs " + n.oa : "")));
+        txt.appendChild(el("div", "w", n.s === "IN" ? "On now" : kickLabel(n.kick, n.tbd) + (n.tv ? " · " + n.tv : "")));
+        row.appendChild(txt);
+        host.appendChild(row);
+      }
+    }
+  };
+  // ---- Where's home: the home teams table (firmware/web/home_teams.json,
+  // bundled as HOME with homeMetro and homeColleges by scripts/build_web.py).
+  // The town's place, as the panel's geocoder found it, gives the point and
+  // the state: "Coppell, Texas".
+  const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
+  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
+  // season first, since the favorites' order is their priority.
+  const SEASON = {
+    nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
+    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
+    nwsl: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+  };
+  const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
+  const homeFound = () => {
+    const wx = S.wx;
+    if (!haveHome() || !S.town || !wx || !wx.place || (!wx.lat && !wx.lon)) return null;
+    const metro = homeMetro(wx.lat, wx.lon);
+    const region = wx.place.split(",").pop().trim();
+    return { metro, colleges: homeColleges(region) || (metro ? homeColleges(metro.region) : null) };
+  };
+  // A college is one school with a team in each college league it plays; a
+  // tap adds one of them: the first in a league What you watch kept, else its
+  // first (football, where it plays football).
+  const collegePick = (c) => {
+    const known = c.teams.filter((k) => teamByKey(k));
+    return (wiz.kind && known.find((k) => wiz.watch.includes(k.split(":")[0]))) || known[0] || "";
+  };
+  const logoBtn = (key, cls) => {
+    const t = teamByKey(key);
+    const b = el("button", "wizlogo" + (cls ? " " + cls : ""));
+    b.dataset.key = key;
+    const img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = logoUrl(t[0], t[1], t[2]);
+    b.append(img, el("span", null, t[2]));
+    b.title = t[3];
+    b.setAttribute("aria-label", t[3]);
+    return b;
+  };
+  const addFavs = (keys) => {
+    const room = favMax() - favKeys.length;
+    const add = keys.filter((k) => !favKeys.includes(k)).slice(0, Math.max(0, room));
+    if (!add.length) return 0;
+    postFavs(favKeys.concat(add));
+    return add.length;
+  };
+  // Starter playlists, one per league among the favorites: that league's live
+  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
+  const starterChips = (host) => {
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+    if (!leagues.length || S.lists === undefined) return;
+    host.appendChild(el("div", "sub", "Start a playlist"));
+    const chips = el("div", "chips");
+    for (const lg of leagues) {
+      const name = LEAGUES[lg].tab;
+      const made = lists().some((l) => l.n === name);
+      const b = el("button", "chip", name);
+      b.dataset.lg = lg;
+      setOn(b, made, "aria-pressed");
+      b.title = "Every live " + liveName(lg) + " game, your " + name + " teams taking over";
+      b.onclick = () => {
+        if (lists().some((l) => l.n === name)) return toast("You have a " + name + " playlist");
+        if (lists().length >= listMax()) return toast("That's the most playlists the panel holds");
+        const f = favSlots.map((k, i) => (k && k.split(":")[0] === lg && !btnKeys.includes(k) ? i : -1)).filter((i) => i >= 0);
+        postLists(lists().concat([{ n: name, f, lg: [lg] }]));
+        setOn(b, true, "aria-pressed");
+        toast("Made a " + name + " playlist");
+      };
+      chips.appendChild(b);
+    }
+    host.appendChild(chips);
+    host.appendChild(el("p", "hint", "Every live game in that league, your teams taking over. Play one from Playing on the Home tab."));
+  };
+  // Drawn again only when what it offers changes, so a tap keeps its focus.
+  const renderHome = () => {
+    const host = $("#wizHome");
+    if (!host) return;
+    const found = homeFound();
+    const sig = JSON.stringify([found && found.metro && found.metro.name, found && found.colleges && found.colleges.code,
+      favKeys, wiz.watch, (S.lists || []).map((l) => l.n)]);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.innerHTML = "";
+    if (!found) return;
+    const parts = [];
+    const metro = found.metro;
+    const pro = metro ? metro.teams.filter((k) => teamByKey(k)) : [];
+    if (pro.length) {
+      const box = el("div", "wizpro");
+      box.appendChild(el("div", "sub", "Home teams, " + metro.name));
+      const row = el("div", "wizlogos");
+      // Ticked to start, except a team in a league What you watch left out.
+      if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
+        wiz.homeFor = metro.name + wiz.watch;
+        wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
+      }
+      const add = el("button", "btn primary");
+      add.id = "wizAddAll";
+      const ticked = () => pro.filter((k) => !wiz.homeOff.includes(k) && !favKeys.includes(k));
+      const label = () => {
+        const n = ticked().length;
+        add.textContent = n ? "Add all " + n : pro.every((k) => favKeys.includes(k)) ? "Added" : "Add all";
+        add.disabled = !n;
+        if (n) homeCount(n);
+      };
+      for (const k of pro) {
+        const b = logoBtn(k);
+        const fav = favKeys.includes(k);
+        setOn(b, fav || !wiz.homeOff.includes(k), "aria-pressed");
+        b.disabled = fav;
+        b.onclick = () => {
+          const off = wiz.homeOff.includes(k);
+          wiz.homeOff = off ? wiz.homeOff.filter((x) => x !== k) : wiz.homeOff.concat([k]);
+          setOn(b, off, "aria-pressed");
+          label();
+        };
+        row.appendChild(b);
+      }
+      add.onclick = () => {
+        const keys = ticked();
+        const order = keys.filter(inSeason).concat(keys.filter((k) => !inSeason(k)));
+        const n = addFavs(order);
+        if (n < keys.length) toast("That's the most favorites the panel holds");
+      };
+      label();
+      box.appendChild(row);
+      const acts = el("div", "actions");
+      acts.appendChild(add);
+      box.appendChild(acts);
+      parts.push(box);
+    }
+    const colleges = found.colleges && wiz.kind !== "pro" ? found.colleges.colleges.map(collegePick).filter(Boolean) : [];
+    if (colleges.length) {
+      const box = el("div", "wizcol");
+      box.appendChild(el("div", "sub", "College teams in " + found.colleges.name));
+      const row = el("div", "wizlogos");
+      const football = found.colleges.colleges.filter((c) => c.teams.some((k) => k.startsWith("ncaa:"))).length;
+      const first = football || colleges.length;
+      colleges.forEach((k, i) => {
+        const b = logoBtn(k, i >= first ? "more" : "");
+        b.hidden = i >= first;
+        setOn(b, favKeys.includes(k), "aria-pressed");
+        b.onclick = () => toggleFav(teamByKey(k));
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+      if (first < colleges.length) {
+        const more = el("button", "linkbtn", "More");
+        more.id = "wizMoreCol";
+        more.onclick = () => {
+          for (const b of row.querySelectorAll(".more")) b.hidden = false;
+          more.remove();
+        };
+        box.appendChild(more);
+      }
+      parts.push(box);
+    }
+    // College first for someone who watches college, under the pros otherwise.
+    if (wiz.kind === "college") parts.reverse();
+    for (const p of parts) host.appendChild(p);
+    if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
+    if (!pro.length) homeCount(0);
+    starterChips(host);
+  };
+  // The payoff (walk=2): the panel's You're all set, ALL SET with every
+  // team's logo, then the next game, then its own screen, the setup screen
+  // going by itself. In the settings posts' queue, after the choices made
+  // before it. Firmware from before it answers 400: the setup screen goes
+  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
+  // key): the first favorite's score show in its colors, or the panel's own
+  // with no favorite, nothing when Celebrations is off. The panel refuses one
+  // while a game is live or the screen is dark or on another page (409), and
+  // firmware from before that key doesn't know it (400): either way the
+  // walkthrough says nothing.
+  const payoff = () => {
+    walkOn = false;
+    const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
+    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    setQueue = setQueue.then(async () => {
+      if (await post("/gameday/set?walk=2")) return;
+      await post("/gameday/set?walk=0");
+      if (celeb) await post(celeb);
+    });
+  };
+  const SCREENS = {
+    W: {
+      title: "Let's set up your scoreboard",
+      build: (body) => {
+        const now = el("div", "wiznow", nowLine());
+        now.id = "wizNow";
+        now.setAttribute("role", "status");
+        body.appendChild(now);
+        const paths = el("div", "wizcards");
+        const card = (path, name, time, about) => {
+          const b = el("button", "wizcard");
+          b.dataset.path = path;
+          b.append(el("b", null, name), el("span", "wiztime", time), el("small", null, about));
+          b.onclick = () => wizGo(path, 0);
+          paths.appendChild(b);
+        };
+        card("quick", "Quick start", "About 1 minute", "Name the panel, find your home teams, pick what it's for, and you're watching.");
+        card("yours", "Make it yours", "About 3 minutes", "A few questions about what you watch and what the panel does between games, so it's tuned to you from the start.");
+        body.appendChild(paths);
+        body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
+      },
+    },
+    // A panel built at home: which panels it drives. Nothing is picked to
+    // start, so Next waits for a tap; Skip keeps the size it runs at. Next
+    // with another size restarts the panel at it, and setup goes on at the
+    // next screen once the page is back.
+    Z: {
+      title: "Which panels does it drive?",
+      build: (body) => {
+        wiz.size = "";
+        body.appendChild(el("p", "hint", "Pick the picture that matches the panels on this board, so the scoreboard draws right."));
+        const box = el("div", "panels wizsizes");
+        box.setAttribute("role", "radiogroup");
+        box.setAttribute("aria-label", "Panel size");
+        const line = el("p", "hint", "Go by the total size. It doesn't matter how many panels make it.");
+        line.id = "wizSizeLine";
+        line.setAttribute("role", "status");
+        const svgNS = "http://www.w3.org/2000/svg";
+        for (const z of SIZES) {
+          const b = el("button", "panelpick");
+          b.dataset.v = z.v;
+          b.setAttribute("role", "radio");
+          b.setAttribute("aria-checked", "false");
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("viewBox", "0 0 96 48");
+          svg.setAttribute("aria-hidden", "true");
+          const r = document.createElementNS(svgNS, "rect");
+          const [x, y, w, h] = z.box;
+          Object.entries({ x, y, width: w, height: h, rx: 3 }).forEach(([k, v]) => r.setAttribute(k, v));
+          svg.appendChild(r);
+          if (z.line) {
+            const l = document.createElementNS(svgNS, "line");
+            const [x1, y1, x2, y2] = z.line;
+            Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v));
+            svg.appendChild(l);
+          }
+          b.append(svg, el("span", null, z.name));
+          b.onclick = () => {
+            wiz.size = z.v;
+            for (const o of box.children) o.setAttribute("aria-checked", String(o === b));
+            line.textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+            $("#wizNext").disabled = false;
+          };
+          box.appendChild(b);
+        }
+        body.append(box, line);
+      },
+      next: () => {
+        const z = SIZES.find((x) => x.v === wiz.size);
+        if (!z || z.v === sizeNow()) return true;
+        const path = wiz.path, i = wiz.i;
+        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
+        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        setGD({ panels: z.v }).then((ok) => {
+          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!ok) {
+            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
+            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            toast("The panel didn't take the size. Try again.");
+            return;
+          }
+          // The restart reloads this page; setup opens again at the screen after this one.
+          saveResume(path, i + 1);
+          $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+        });
+        return false;
+      },
+    },
+    N: {
+      title: "Where is this scoreboard?",
+      build: (body) => {
+        body.appendChild(el("p", "hint", "Its name on this page and in the Game Day app, the same on every phone."));
+        const box = el("input");
+        Object.assign(box, { type: "text", id: "wizNick", className: "field", placeholder: "Basement", autocomplete: "off", value: S.nick || "" });
+        box.enterKeyHint = "next";
+        // A tap names the panel at once; a typed name goes with Next.
+        const seg = wizSeg("Pick one", NICK_PICKS.map((n) => [n, n]), S.nick || "", (v) => {
+          box.value = v;
+          wizNick();
+        });
+        box.oninput = () => {
+          nickBox(box);
+          const v = box.value.trim();
+          for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.v === v));
+        };
+        box.onkeydown = (ev) => { if (ev.key === "Enter") wizStepOn(true); };
+        const l = el("label", "fl", "Or type a name");
+        l.htmlFor = "wizNick";
+        const row = el("div", "wizrow");
+        row.appendChild(box);
+        body.append(seg, l, row);
+      },
+      next: () => wizNick(),
+    },
+    H: {
+      title: "Where's home?",
+      build: (body) => {
+        body.appendChild(el("p", "hint", "Your city sets the weather town and finds your home teams."));
+        const l = el("label", "fl", "Your city or town");
+        l.htmlFor = "wizTown";
+        const row = el("div", "wizrow");
+        const town = el("input");
+        Object.assign(town, { type: "text", id: "wizTown", className: "field", maxLength: 40, placeholder: "Coppell, TX", autocomplete: "off", value: S.town || "" });
+        town.enterKeyHint = "search";
+        const find = el("button", "btn", "Find");
+        find.id = "wizFind";
+        find.onclick = () => wizTown();
+        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(); };
+        row.append(town, find);
+        const place = el("p", "hint");
+        place.id = "wizPlace";
+        place.setAttribute("role", "status");
+        body.append(l, row, place);
+        const home = el("div", "wizhome");
+        home.id = "wizHome";
+        body.appendChild(home);
+        body.appendChild(el("div", "sub", "Your teams"));
+        const favs = el("div", "chips");
+        favs.id = "wizFavs";
+        body.appendChild(favs);
+        const search = el("button", "btn", "Search for another team");
+        search.id = "wizSearch";
+        search.onclick = () => openPicker();
+        const acts = el("div", "actions");
+        acts.appendChild(search);
+        body.appendChild(acts);
+      },
+      // A city typed and not looked up yet goes with Next.
+      next: () => wizTown(),
+    },
+    S: {
+      title: "What's this panel for?",
+      build: (body) => {
+        // Marked until one is picked: My teams with a team picked, Every game without.
+        if (!wiz.applied) wiz.setup = realFavKeys().length ? "teams" : "every";
+        body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
+        body.appendChild(brightnessRow());
+      },
+      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+    },
+    Y1: {
+      title: "What you watch",
+      build: (body) => {
+        const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
+        const chips = el("div", "chips wizlg");
+        const w = wiz;
+        let had = [w.kind, w.watch];  // the last answer the panel got
+        const watch = async (kind, list) => {
+          w.kind = kind;
+          w.watch = list;
+          const ok = await setGD({ live: list.join(",") });
+          if (ok) had = [kind, list];
+          else if (w.watch === list && wiz === w) {
+            [w.kind, w.watch] = had;
+            drawChips();
+          }
+          return ok;
+        };
+        const drawChips = () => {
+          chips.innerHTML = "";
+          const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
+          const on = wiz.watch;
+          for (const lg of list) {
+            const b = el("button", "chip", LEAGUES[lg].tab);
+            b.dataset.lg = lg;
+            setOn(b, on.includes(lg), "aria-pressed");
+            b.onclick = () => {
+              const cur = wiz.watch.filter((k) => list.includes(k));
+              const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+              if (!next.length) return toast("Pick at least one league");
+              setOn(b, !cur.includes(lg), "aria-pressed");
+              watch(wiz.kind, next);
+            };
+            chips.appendChild(b);
+          }
+        };
+        body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
+          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
+          drawChips();
+          return sent;
+        }));
+        body.appendChild(chips);
+        body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
+        drawChips();
+      },
+    },
+    Y2: {
+      title: "Brightness",
+      build: (body) => {
+        body.appendChild(brightnessRow());
+        body.appendChild(wizSeg("Dim the panel overnight?", [["0", "No"], ["1", "Yes"]], S.night ? "1" : "0", (v) => {
+          if ((v === "1") !== !!S.night) return setGD({ night: v });
+        }));
+        const set = el("div", "wiznight");
+        set.id = "wizNightSet";
+        set.hidden = !S.night;
+        const time = (label, id, key, other) => {
+          const row = el("div", "ctl");
+          const l = el("label", null, label);
+          l.htmlFor = id;
+          const input = el("input");
+          Object.assign(input, { type: "time", id, className: "num time", required: true, value: S[key] });
+          input.onchange = () => {
+            if (!input.value) { input.value = S[key]; return; }
+            if (input.value === S[key]) return;
+            if (input.value === S[other]) {
+              toast("The night has to end at a different time than it starts");
+              input.value = S[key];
+              return;
+            }
+            setGD({ [key]: input.value }).then((ok) => { if (!ok) input.value = S[key]; });
+          };
+          row.append(l, input);
+          return row;
+        };
+        set.appendChild(time("Starts at", "wizNightStart", "nightstart", "nightend"));
+        set.appendChild(time("Ends at", "wizNightEnd", "nightend", "nightstart"));
+        set.appendChild(wizSeg("Screen at night", [["1", "Dimmed"], ["0", "Off"]], S.nightscreen ? "1" : "0", (v) => setGD({ nightscreen: v })));
+        const level = wizSlider("Night brightness", "wizNightLevel", S.nightlevel || 16, (v) => setGD({ nightlevel: v }));
+        level.id = "wizNightLevelRow";
+        set.appendChild(level);
+        body.appendChild(set);
+        body.appendChild(el("p", "hint", "A game of yours that runs late stays at full brightness until it ends."));
+      },
+    },
+    Y3: {
+      title: "Between games",
+      build: (body) => {
+        // The one picked on What's this panel for, else what the panel runs now.
+        if (!wiz.applied) wiz.setup = setupNow();
+        body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
+        body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
+      },
+      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+    },
+    Y4: {
+      title: "Big moments",
+      build: (body) => {
+        const celeb = String(S.celebrate === undefined ? 2 : S.celebrate);
+        body.appendChild(wizSeg("Celebrations", [["2", "Fireworks and confetti"], ["1", "A quick flash"], ["0", "Nothing"]], celeb, (v) => setGD({ celebrate: v })));
+        body.appendChild(wizSeg("When two of your teams play at once", [["0", "My first team"], ["1", "Take turns"]], String(S.collide || 0), (v) => setGD({ collide: v })));
+      },
+    },
+    P: {
+      title: "You're all set",
+      build: (body) => {
+        // Once a path: Back and Next again don't play it twice, and only
+        // hand the panel back.
+        if (wiz.played !== wiz.path) {
+          wiz.played = wiz.path;
+          payoff();
+        } else if (walkOn) {
+          walkPost(false);
+        }
+        const says = el("p", "wizsays");
+        says.id = "wizSays";
+        body.appendChild(says);
+        const week = el("div", "upnext wizweek");
+        week.id = "wizWeekBox";
+        week.appendChild(el("div", "uh", "Your week"));
+        const list = el("div", "ul");
+        list.id = "wizWeek";
+        week.appendChild(list);
+        body.appendChild(week);
+        if (wiz.path === "quick") {
+          const more = el("button", "wizcard wizmore");
+          more.id = "wizMore";
+          more.append(el("b", null, "Want to make it yours?"), el("span", "wiztime", "2 more minutes"));
+          more.onclick = () => wizGo("more", 0);
+          body.appendChild(more);
+        }
+        body.appendChild(el("p", "hint", "Change any of this on the Home, Teams and Display tabs. Run this setup again from Setup on the Device tab."));
+      },
+    },
+  };
+  // The four setups as cards, one marked. One that needs a team, with none
+  // picked, says so and goes back to Where's home.
+  const setupCards = (keys, words) => {
+    const box = el("div", "wizcards");
+    box.setAttribute("role", "radiogroup");
+    const draw = () => {
+      for (const b of box.children) b.setAttribute("aria-checked", String(b.dataset.k === wiz.setup));
+    };
+    for (const k of keys) {
+      const s = SETUPS.find((x) => x.k === k);
+      const [name, about] = words(s);
+      const b = el("button", "wizcard");
+      b.dataset.k = k;
+      b.setAttribute("role", "radio");
+      b.appendChild(el("b", null, name));
+      const needs = s.team && !realFavKeys().length;
+      if (needs) b.appendChild(el("small", "wizneed", "Pick a team first"));
+      else if (about) b.appendChild(el("small", null, about));
+      b.onclick = () => {
+        if (s.team && !realFavKeys().length) {
+          const h = wizList(wiz.path).indexOf("H");
+          if (h >= 0) return wizGo(wiz.path, h);
+          return toast("Pick a team first");
+        }
+        applySetup(k);
+        draw();
+      };
+      box.appendChild(b);
+    }
+    draw();
+    return box;
+  };
+  // The box as the name, cleared too, unless it's the name already.
+  const wizNick = () => {
+    const input = $("#wizNick");
+    if (!input) return;
+    const nick = nickClean(input.value);
+    input.value = nick;
+    if (nick === (S.nick || "")) return;
+    nickSeen = null;
+    setGD({ nick });
+  };
+  const wizTown = () => {
+    const input = $("#wizTown");
+    const v = input ? input.value.trim() : "";
+    if (!v || v === S.town) return;
+    // The town alone: the Weather card's switch stays as it was. Its home
+    // teams count goes to the panel again once the panel has found it.
+    wiz.homeN = undefined;
+    setGD({ town: v, wxon: S.wxon ? 1 : 0 });
+  };
+  const wizGo = (path, i) => {
+    const list = wizList(path);
+    wiz.path = path;
+    wiz.i = i;
+    const scr = list ? list[i] : "W";
+    const def = SCREENS[scr];
+    $("#wiz").dataset.screen = scr;
+    $("#wizTitle").textContent = def.title;
+    const body = $("#wizBody");
+    body.innerHTML = "";
+    // Each screen keeps the panel's setup screen up (it gives up 2 minutes
+    // after the last post); You're all set plays the panel's payoff, after
+    // which the panel takes its screen back by itself.
+    if (scr !== "P") walkPost(true);
+    def.build(body);
+    $("#wizBack").hidden = scr === "W";
+    $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
+    $("#wizNext").hidden = scr === "W";
+    $("#wizNext").textContent = scr === "P" ? "Done" : "Next";
+    // The size screen's Next waits for a tap on a size.
+    $("#wizNext").disabled = scr === "Z";
+    $("#wizSkip").disabled = false;
+    $("#wizSkip").hidden = scr === "P";
+    $("#wizSkip").textContent = scr === "W" ? "Skip setup" : "Skip";
+    $(".wizsheet").scrollTop = 0;
+    wizRefresh();
+    $("#wizTitle").focus();
+  };
+  const wizOpen = (path = "", i = 0) => {
+    if (!S) return;
+    wiz = {
+      // kind and watch: What you watch's answer and the leagues it kept. The
+      // state can't say: a panel with no team picked lists every league.
+      path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
+      was: setupNow(), left: setupLeft(),
+      before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
+        cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
+    };
+    $("#wiz").hidden = false;
+    document.body.classList.add("wizopen");
+    wizGo(path, i);
+  };
+  const wizClose = () => {
+    if (walkOn) walkPost(false);
+    wiz = null;
+    $("#wiz").hidden = true;
+    document.body.classList.remove("wizopen");
+  };
+  const wizStepOn = (run) => {
+    const list = wizList(wiz.path);
+    if (!list) return wizClose();
+    if (run) {
+      const def = SCREENS[list[wiz.i]];
+      // A next that answers false keeps the walkthrough where it is.
+      if (def.next && def.next() === false) return;
+    }
+    if (wiz.i + 1 >= list.length) return wizClose();
+    wizGo(wiz.path, wiz.i + 1);
+  };
+  $("#wizTitle").tabIndex = -1;
+  $("#wizNext").onclick = () => wizStepOn(true);
+  $("#wizSkip").onclick = () => wizStepOn(false);
+  $("#wizClose").onclick = wizClose;
+  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? wizList("quick").length - 1 : 0));
+  $("#wizRun").onclick = () => wizOpen();
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();
+  });
+  // Opens by itself once, at the first state read, on a panel not set up yet.
+  const renderWizard = () => {
+    if (!S) return;
+    if (!wizAutoSeen) {
+      wizAutoSeen = true;
+      const back = takeResume();
+      if (back) wizOpen(back.path, back.i);
+      else if (S.setup === false) wizOpen();
+    }
+    wizRefresh();
+  };
+
   // ---- event stream ------------------------------------------------------
   const onState = (e) => {
     ents[e.id] = Object.assign(ents[e.id] || {}, e);
@@ -4491,18 +6062,348 @@
       case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
-        $("#remoteSum").textContent = /^Paired/.test(e.value || "") ? "Paired" : e.value || "WizMote";
-        const paired = /^Paired/.test(e.value || "");
+        // While the panel listens the status says Listening whether or not a
+        // remote is paired, so paired keeps its last value until it ends.
+        const listening = /^Listening/.test(e.value || "");
+        const paired = listening ? remotePaired : /^Paired/.test(e.value || "");
+        remoteKnown = true;
         if (paired !== remotePaired) {
           remotePaired = paired;
           renderFavs();
+          if (S) { renderLists(); renderFxLists(); }
         }
+        renderRemoteState();
         break;
       }
+      case "WizMote Auto-Discovery":
+        remoteListening = ents[e.id].value === true || ents[e.id].state === "ON";
+        renderRemoteState();
+        break;
       case "IP": $("#ip").textContent = e.value || ""; break;
       case "RSSI": if (!(S && (S.wifi || S.health))) signal(e.value ? e.value + " dBm" : ""); break;
       case "Free Heap (PSRAM)": if (!(S && S.health)) $("#psram").textContent = e.value ? Math.round(e.value) + " KiB" : ""; break;
     }
+  };
+
+  // ---- Help shape Game Day ---------------------------------------------------
+  // One box for ideas, sent from this browser straight to the Ideas hub, which
+  // takes posts from any address (the panel only serves this page). The link
+  // shows only while the hub answers that it's open: no answer, no link. The
+  // hub owns the About list. A send that gets no answer keeps the words.
+  const IDEAS = "https://ideas.gameday-scoreboard.com/v1/";
+  const ideasFetch = async (path, init, ms) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(IDEAS + path, Object.assign({ signal: ctl.signal, cache: "no-store" }, init || {}));
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  // Exactly what "Include my panel details" sends: never the Wi-Fi name or a place.
+  const ideaDetails = () => {
+    const d = { app: "device" };
+    const fw = String((S && S.version) || "").replace(/^v/, "");
+    if (fw) d.firmware = fw;
+    if (S && S.board) d.board = String(S.board);
+    return d;
+  };
+  // What the line shows is what Send sends.
+  let ideaShown = null;
+  const showIdeaDetails = () => {
+    const d = ideaDetails();
+    ideaShown = d;
+    const parts = [];
+    if (d.firmware) parts.push("firmware " + d.firmware);
+    if (d.board) parts.push("board " + d.board);
+    $("#ideaDetailsList").textContent = !$("#ideaDetails").checked ? "Nothing about the panel is sent."
+      : parts.length ? "Sends " + parts.join(" and ") + ". Never your Wi-Fi name or where you are."
+      : "Sends that it came from the panel's page. Never your Wi-Fi name or where you are.";
+  };
+  const ideaDraft = (t) => {
+    try {
+      if (t === undefined) return localStorage.getItem("ideaDraft") || "";
+      if (t) localStorage.setItem("ideaDraft", t); else localStorage.removeItem("ideaDraft");
+    } catch (_) {}
+    return "";
+  };
+  let ideaAboutLoaded = false;
+  const loadIdeaAbout = async () => {
+    if (ideaAboutLoaded) return;
+    const list = await ideasFetch("about", null, 8000);
+    if (!Array.isArray(list) || !list.length) return;
+    const sel = $("#ideaAbout");
+    for (const a of list) {
+      if (!a || typeof a.key !== "string" || typeof a.name !== "string") continue;
+      const o = document.createElement("option");
+      o.value = a.key;
+      o.textContent = a.name;
+      sel.appendChild(o);
+    }
+    ideaAboutLoaded = sel.options.length > 1;
+    $("#ideaAboutRow").hidden = !ideaAboutLoaded;
+  };
+  const closeIdeas = () => $("#ideasModal").classList.remove("open");
+  // The panel's state can arrive after the box opens: the line follows it.
+  ideaRefresh = () => { if ($("#ideasModal").classList.contains("open")) showIdeaDetails(); };
+  $("#ideasOpen").onclick = (ev) => {
+    ev.preventDefault();
+    if (!$("#ideaText").value) $("#ideaText").value = ideaDraft();
+    $("#ideaMsg").textContent = "";
+    showIdeaDetails();
+    $("#ideasModal").classList.add("open");
+    $("#ideaText").focus();
+    loadIdeaAbout();
+  };
+  $("#ideaCancel").onclick = closeIdeas;
+  $("#ideasModal").onclick = (ev) => { if (ev.target.id === "ideasModal") closeIdeas(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#ideasModal").classList.contains("open")) closeIdeas(); });
+  $("#ideaDetails").onchange = showIdeaDetails;
+  $("#ideaText").oninput = () => ideaDraft($("#ideaText").value);
+  $("#ideasForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = $("#ideaMsg");
+    const text = $("#ideaText").value.trim();
+    if (!text) {
+      msg.textContent = "Write your idea first.";
+      return;
+    }
+    const body = { text, invite: $("#ideaInvite").checked, source: "device" };
+    const about = $("#ideaAbout").value;
+    if (about) body.about = about;
+    const email = $("#ideaEmail").value.trim();
+    if (email) body.email = email;
+    if ($("#ideaDetails").checked && ideaShown) body.details = ideaShown;
+    const send = $("#ideaSend");
+    send.disabled = true;
+    msg.textContent = "Sending...";
+    const r = await ideasFetch("ideas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 15000);
+    send.disabled = false;
+    if (r && r.ok) {
+      $("#ideaText").value = "";
+      ideaDraft("");
+      msg.textContent = "Thanks for the idea. We've added it to our list, and we'll write back if we have a question or when it moves forward.";
+    } else if (r && typeof r.error === "string" && r.error) {
+      msg.textContent = r.error;
+    } else {
+      msg.textContent = "Couldn't send. Try again in a minute.";
+    }
+  };
+  ideasFetch("status", null, 8000).then((r) => { $("#ideasLink").hidden = !(r && r.open === true); });
+
+  // ---- Report a problem ------------------------------------------------------
+  // The panel's GET /gameday/report (components/gameday/report_page.cpp), read
+  // when the box opens, shown in full, and sent from this browser to the help
+  // desk only when the owner presses Send. The panel never sends it. Unticked,
+  // Include recent log leaves the report's log object out, and the facts and
+  // the raw view follow: what they show is what Send sends.
+  const REPORT_TO = "https://support.gameday-scoreboard.com/report";
+  const REPORT_EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i;
+  const BOARD_NAMES = { moonhub75: "MoonHub75", "moonhub75-2panel": "MoonHub75", waveshare: "Waveshare", scoreboard75: "Game Day Scoreboard controller" };
+  // ESPHome's log levels, as the report's log.level number
+  const LOG_LEVELS = ["none", "errors only", "warnings", "info", "config", "debug", "verbose", "very verbose"];
+  let reportDoc = null;
+  let reportRead = 0;
+  // A send's outcome, kept when the box was closed before it came, for the
+  // next open; and whether a send is still out.
+  let reportLast = "";
+  let reportSending = false;
+  const reportBody = () => {
+    const report = Object.assign({}, reportDoc);
+    if (!$("#reportLog").checked) delete report.log;
+    return { email: $("#reportEmail").value.trim(), what: $("#reportText").value.trim(), report };
+  };
+  // [label, text] rows for what the report holds, in words. Keys this page
+  // doesn't know yet still show, under Other details, so nothing sent is hidden.
+  const reportFacts = (r) => {
+    const h = r.health || {};
+    const w = r.wifi || {};
+    const rows = [];
+    const add = (label, text) => { if (text !== "" && text != null) rows.push([label, String(text)]); };
+    add("Panel", r.panel);
+    add("Board", BOARD_NAMES[r.board] || r.board);
+    add("Panel size", r.panels === 2 ? "128x64" : r.panels === 1 ? "64x64" : r.panels);
+    add("Firmware", (h.version || "") + (h.channel ? " " + h.channel : "") + (h.built ? ", built " + dayTime(h.built) : ""));
+    add("Panel clock", r.now ? dayTime(r.now) : "Not set yet");
+    if (h.up != null) add("Last restart", restartName(h.start) + ", " + span(h.up) + " ago");
+    if (h.boots != null) add("Starts since power on", h.boots);
+    add("Trouble since power on", h.fault ? restartName(h.fault) + (h.fault_ago != null ? ", " + span(h.fault_ago) + " ago" : "") : h.up != null ? "None" : "");
+    if (h.heap_kb != null) add("Free memory", Math.round(h.heap_kb) + " KiB, largest piece " + Math.round(h.block_kb) + " KiB" + (r.min_kb != null ? ", lowest " + Math.round(r.min_kb) + " KiB" : ""));
+    if (h.psram_kb != null) add("Free PSRAM", Math.round(h.psram_kb) + " KiB");
+    if (h.temp != null) add("Chip temperature", Math.round(h.temp) + " C" + (h.heat ? ", cooling down" : ""));
+    if (h.brownouts != null) add("Power dips", h.brownouts + (h.power === "dipped" ? ", one just now" : ""));
+    const rssi = w.rssi != null ? w.rssi : h.rssi;
+    add("Wi-Fi signal", rssi != null ? rssi + " dBm" + (w.weak ? ", weak" : "") : "");
+    if (w.drops != null) {
+      const causes = Object.entries(w.causes || {}).map(([k, n]) => n + " " + (WIFI_CAUSES[k] || k));
+      add("Wi-Fi drops", w.drops + (causes.length ? " (" + causes.join(", ") + ")" : ""));
+    }
+    if (Array.isArray(w.hist) && w.hist.length) add("Signal history", w.hist.length + " readings");
+    if (h.espn !== undefined) add("Last ESPN read", h.espn == null ? "None yet" : (h.espn === 200 ? "OK" : h.espn === 0 ? "No answer" : "HTTP " + h.espn) + ", " + span(h.espn_ago) + " ago");
+    const m = String(r.mode == null ? "" : r.mode);
+    add("Mode", m === "4" || m === "0" ? "Favorite teams" : isLive(m) ? "Live games" : m);
+    if (Array.isArray(r.favs)) {
+      const names = r.favs.filter(Boolean).map((k) => { const t = teamByKey(k); return t ? t[3] : k; });
+      add("Favorites", names.length ? names.join(", ") : "None");
+    }
+    const c = r.crash || {};
+    add("Saved crash", !c.count ? "None" : c.count + (c.count === 1 ? " crash" : " crashes") + (c.reason ? ", last a " + c.reason : "")
+      + (c.time ? " on " + dayTime(c.time) : "") + (c.version ? " running " + c.version : ""));
+    if (r.log && r.log.ring === false) {
+      add("Recent log", "Not kept on this panel (no room)");
+    } else if (r.log) {
+      const lines = String(r.log.lines || "").split("\n").filter(Boolean).length;
+      add("Recent log", lines + (lines === 1 ? " line" : " lines") + (r.log.level != null ? ", kept at " + (LOG_LEVELS[r.log.level] || r.log.level) : "")
+        + (r.log.dropped ? ", " + r.log.dropped + " missed" : ""));
+    } else {
+      add("Recent log", "Not included");
+    }
+    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1,
+      version: 1, built: 1, channel: 1, temp: 1, heat: 1, brownouts: 1, power: 1, weak: 1, drops: 1, causes: 1, hist: 1, step: 1, day: 1 };
+    const top = { v: 1, panel: 1, board: 1, panels: 1, now: 1, min_kb: 1, mode: 1, favs: 1, health: 1, wifi: 1, crash: 1, log: 1 };
+    const other = [];
+    for (const [k, v] of Object.entries(r)) if (!top[k]) other.push(k + " " + JSON.stringify(v));
+    for (const src of [h, w]) for (const [k, v] of Object.entries(src)) if (!known[k]) other.push(k + " " + JSON.stringify(v));
+    if (other.length) add("Other details", other.join(", "));
+    return rows;
+  };
+  const showReport = () => {
+    const facts = $("#reportFacts");
+    facts.textContent = "";
+    $("#reportRawBtn").hidden = !reportDoc;
+    if (!reportDoc) {
+      $("#reportRaw").hidden = true;
+      return;
+    }
+    const body = reportBody();
+    for (const [k, v] of reportFacts(body.report)) facts.append(el("dt", null, k), el("dd", null, v));
+    const longText = (label, text) => {
+      if (!text) return;
+      const d = el("dd", "rlong");
+      d.appendChild(el("pre", null, text));
+      facts.append(el("dt", null, label), d);
+    };
+    longText("Crash report", body.report.crash && body.report.crash.report);
+    longText("Log lines", body.report.log && body.report.log.lines);
+    $("#reportRaw").textContent = JSON.stringify(body, null, 2);
+  };
+  const readReport = async () => {
+    const n = ++reportRead;
+    reportDoc = null;
+    const status = $("#reportStatus");
+    status.textContent = "Reading the panel's report...";
+    showReport();
+    let text = "Couldn't read the panel's report. Close this and open it again.";
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch("/gameday/report", { cache: "no-store", signal: ctl.signal });
+      const d = await r.json().catch(() => null);
+      clearTimeout(t);
+      if (n !== reportRead) return;
+      if (r.ok && d && d.v === 1) {
+        reportDoc = d;
+        text = "Everything below goes with your email and what you wrote.";
+      } else if (r.status === 404) {
+        text = "This panel's firmware can't gather a report. Install the latest update, or email support@gameday-scoreboard.com.";
+      } else if (d && d.error) {
+        text = "Couldn't read the panel's report (" + d.error + "). Close this and open it again.";
+      }
+    } catch (_) {
+      if (n !== reportRead) return;
+    }
+    status.textContent = text;
+    showReport();
+  };
+  const reportSend = $("#reportSend");
+  const closeReport = () => {
+    reportRead++;
+    $("#reportModal").classList.remove("open");
+  };
+  $("#reportOpen").onclick = () => {
+    $("#reportMsg").textContent = reportSending ? "Your earlier report is still sending..." : reportLast;
+    reportLast = "";
+    reportSend.hidden = false;
+    reportSend.textContent = "Send";
+    $("#reportSent").open = false;
+    $("#reportRaw").hidden = true;
+    $("#reportRawBtn").textContent = "Show the raw report";
+    $("#reportRawBtn").setAttribute("aria-expanded", "false");
+    $("#reportModal").classList.add("open");
+    if ($("#reportEmail").value) $("#reportText").focus(); else $("#reportEmail").focus();
+    readReport();
+  };
+  $("#reportCancel").onclick = closeReport;
+  $("#reportModal").onclick = (ev) => { if (ev.target.id === "reportModal") closeReport(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#reportModal").classList.contains("open")) closeReport(); });
+  $("#reportLog").onchange = showReport;
+  $("#reportEmail").oninput = showReport;
+  $("#reportText").oninput = showReport;
+  $("#reportRawBtn").onclick = () => {
+    const raw = $("#reportRaw");
+    raw.hidden = !raw.hidden;
+    $("#reportRawBtn").textContent = raw.hidden ? "Show the raw report" : "Hide the raw report";
+    $("#reportRawBtn").setAttribute("aria-expanded", String(!raw.hidden));
+  };
+  $("#reportForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = $("#reportMsg");
+    const body = reportBody();
+    if (!REPORT_EMAIL.test(body.email)) { msg.textContent = "Type the email address we should reply to."; return; }
+    if (body.what.length < 5) { msg.textContent = "Tell us what happened."; return; }
+    if (!reportDoc) { msg.textContent = "The panel's report isn't ready yet. Wait for it under What gets sent."; return; }
+    reportSend.disabled = true;
+    reportSending = true;
+    reportLast = "";
+    msg.textContent = "Sending...";
+    const n = reportRead;
+    let r = null;
+    let status = 0;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const res = await fetch(REPORT_TO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, cache: "no-store" });
+      status = res.status;
+      r = await res.json().catch(() => null);
+    } catch (_) {
+    } finally {
+      clearTimeout(t);
+    }
+    reportSend.disabled = false;
+    reportSending = false;
+    const sent = !!(r && r.ok);
+    const text = sent
+      ? "Sent." + (r.ticket ? " Your ticket number is " + r.ticket + "." : "") + " We'll reply to " + body.email + " within one business day."
+      : r && typeof r.error === "string" && r.error
+      ? r.error + (Array.isArray(r.details) && r.details.length ? " " + r.details.join(" ") : "")
+      // A timeout can come after support took the report, so retrying could file it twice.
+      : ctl.signal.aborted ? "Support didn't answer in time. Your report may have arrived: check your email before you try again."
+      : status ? "Support couldn't take the report (HTTP " + status + "). Try again in a minute."
+      : "Couldn't reach Game Day support. Check that this phone or computer is online, then try again.";
+    if (n !== reportRead) {
+      // Closed while this was on its way. Words typed since are a new report
+      // and stay. Words left as they went are cleared once it's in, so Send
+      // can't file it twice. The outcome shows now if the box is open again,
+      // else on the next open.
+      if (sent && $("#reportText").value.trim() === body.what) {
+        $("#reportText").value = "";
+        showReport();
+      }
+      if ($("#reportModal").classList.contains("open")) msg.textContent = text;
+      else reportLast = text;
+      return;
+    }
+    msg.textContent = text;
+    if (sent) {
+      reportSend.hidden = true;
+      $("#reportText").value = "";
+      showReport();
+      return;
+    }
+    reportSend.textContent = "Try again";
   };
 
   const connect = () => {

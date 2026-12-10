@@ -22,6 +22,26 @@ share their source under the same license.
 - **`components/improv_ble` was always GPLv3.** It is ESPHome's
   `improv_ble` with Game Day Scoreboard changes. ESPHome publishes its C++
   under GPLv3 and its Python under MIT, and that folder keeps those terms.
+- **The panel's pixel fonts are Spleen.** `firmware/fonts/spleen-5x8.bdf`
+  and the glyphs in `components/gameday/pixel_font.h` (Spleen 5x8 and 6x12)
+  are from [Spleen](https://github.com/fcambus/spleen) 2.1.0, Copyright (c)
+  2018-2024 Frederic Cambus, under the BSD 2-Clause license.
+- **Golf course map data is ODbL.** The hole shapes in
+  `scripts/data/golf/` and `components/gameday/golf_holes.h` come from
+  OpenStreetMap, (c) OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+- **F1 circuit data is ODbL.** The circuit outlines in
+  `scripts/data/f1/circuits.json` and `components/gameday/f1_circuits.h`
+  come from OpenStreetMap, (c) OpenStreetMap contributors, and are under
+  the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. The start/finish point at the circuits marked
+  `bacinger-f1-circuits` in that file is from
+  [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits),
+  Copyright (c) 2019-2025 Tomislav Bacinger, under the MIT license (its text is
+  in `scripts/data/f1/README.md`). Spa-Francorchamps' start/finish line
+  position is read from Service public de Wallonie Orthophotos 2023, under
+  CC BY 4.0.
 - **The firmware as built is GPLv3.** It is built on ESPHome, whose C++
   runtime is GPLv3, so a compiled Game Day Scoreboard firmware is a GPLv3
   work as a whole.

@@ -13,7 +13,7 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
-The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WizMote remote. The page marks those four with their button number.
+The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. The page marks those four with their button number.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
 
@@ -31,25 +31,25 @@ When none of your favorites has a game on, the panel shows each favorite's card 
 
 A favorite whose next game is still to come gets a second 10 seconds for its countdown, like "2d 14h", before the playlist moves on. See [Countdowns](/using/countdowns/).
 
-The line under the mode cards on the device page's Home tab says **Cycling through your favorites**.
+The line under the mode cards on the device page's Home tab says **None of your teams are playing. Showing their next games.**
 
 ## When a game is on
 
-A favorite's game takes the panel, or locks on, from a set time before kickoff until a set time after the final. The bar says **Locked on** and the team's name.
+A favorite's game takes the panel, or locks on, from a set time before kickoff until a set time after the final. The line under the mode cards then names the team, like **Dallas Cowboys are on**, or **play soon** before kickoff and **just finished** after the final.
 
 | Setting | What it does | Starts at |
 | --- | --- | --- |
 | **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
-| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every set number of minutes. | Alternate on a new panel |
+| **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
-The minutes for **Alternate** are the same setting as **Switch every** in Live games, so changing one changes the other.
+The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
 **When two favorites are playing.** While one favorite's game is on the board, the panel also checks your other favorites' games in progress, each about every 30 seconds. Two switches under **Favorites** on the Teams tab use those checks:
 
-- **Jump to the action** moves the panel to another favorite's game at its big moment, then back to the game it left once that moment has passed for a minute. A big moment is football in the red zone, the bases loaded, a volleyball match's fifth set or match point, or a game within one score in its last two minutes or overtime (from the 88th minute in soccer). It's off on every panel until you turn it on. A game you picked with a remote button stays up.
+- **Jump to the action** moves the panel to another favorite's game at its big moment, then back to the game it left once that moment has passed for a minute. A big moment is football in the red zone, the bases loaded, a volleyball match's fifth set or match point, or a game within one score (6 points in basketball) in its last two minutes or overtime (from the 88th minute in soccer). It's off on every panel until you turn it on. A game you picked with a remote button stays up.
 - **Score banner** shows another favorite's score along the bottom of the board for five seconds, like **KC TD, 21-17**, the favorite's score first. It covers touchdowns, field goals, runs, home runs, goals and volleyball sets, not basketball, where teams score on most trips down the floor. A banner comes within about 30 seconds of the score. It's on until you turn it off.
 
 The checks behind Jump to the action and Score banner no longer affect the game on the board. If one of your other favorites' games can't be read, the panel checks it again after a few minutes, then less often, up to once an hour, instead of every 30 seconds. The board's game keeps updating on time, and a board whose own score stops updating says **Can't reach ESPN** as it should. The same goes for the panel's look every few hours at each favorite's next game: one that fails no longer delays the board's next update.
@@ -64,7 +64,7 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 ### Sports in a playlist
 
-Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NBA, WNBA, Men's college basketball, Women's college basketball, NHL and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
+Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
 
 A playlist with a sport in it plays like Live games over its sports:
 
@@ -84,7 +84,7 @@ The Game Day app, on iPhone and Android, shows a playlist's sports under its tea
 
 When your favorites cover more than one sport, **Playing** has a row for each of them after **All favorites**, then your own playlists:
 
-- **All football**, **All baseball**, **All basketball**, **All hockey**, **All soccer** and **All volleyball**, for the sports you have favorites in. With favorites in one sport only there are none, since **All favorites** already is that sport.
+- **All football**, **All baseball**, **All basketball**, **All hockey**, **All soccer** and **All volleyball**, for the sports you have favorites in. With favorites in one sport only there are none, since **All favorites** already is that sport. Golfers you follow have no row, since golf has no games to play.
 - Picking one plays every favorite in that sport, with the same rules as a playlist: **Only today's games**, **Take over** and the rest.
 - You don't make or edit these rows. Add a basketball favorite and **All basketball** is there and has the new team in it; take out your last hockey team and **All hockey** goes. If it was playing, the panel goes back to **All favorites**.
 - They aren't playlists: they don't show under **Playlists**, don't count toward the 16, and a remote button plays one only when you set it to (see [The numbered buttons](/using/remote/#the-numbered-buttons)). A playlist of your own named Football sits beside **All football**.
@@ -114,7 +114,7 @@ While a playlist plays, the cards between games are its teams only, with the sam
 
 **Playlist options.** Under each playlist's teams on the device page, three settings shape how it plays:
 
-- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before, and to the mode it was in. If a game it's locked on is still going, the switch waits for the final. Two schedules at once: the playlist higher in the card wins. Picking another playlist yourself during the hours stays until you change it again.
+- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before (a playlist, a sport or a tournament that is still on), and to the mode it was in, also if you renamed a playlist in between. A schedule never turns the panel on: if it's off when the hours start or end, it stays off. If a game it's locked on is still going, the switch waits for the final. Two schedules at once: the playlist higher in the card wins. What you pick yourself during the hours stays until you change it again: another playlist, Live games, or a remote button set to [one league's live games](/using/remote/#one-leagues-live-games) or to [a team on a button only](/using/remote/#a-team-on-a-button-only). A favorite's own button only jumps to that favorite, so the panel still goes back when the hours end.
 - **Only this list's games** keeps the panel on this playlist's teams even near another favorite's kickoff. Off, as every playlist starts, a favorite outside the playlist still takes the panel for its game.
 - **Only today's games** can differ from the **Favorites** switch for this playlist: **Same as Favorites**, **On** or **Off**.
 
@@ -136,7 +136,7 @@ A favorite you take out of your list leaves every playlist it was in. Adding it 
 
 ## Using the remote
 
-Buttons 1 to 4 on a paired WizMote jump to your first four favorites. In Favorite teams, the panel shows that favorite's card at once. If its game is locked on, the panel stays on it; otherwise the card stays up for its 10 seconds and the cards carry on from there. A button for an empty slot does nothing. See [WizMote remote](/using/remote/).
+Buttons 1 to 4 on a paired WiZmote jump to your first four favorites. In Favorite teams, the panel shows that favorite's card at once. If its game is locked on, the panel stays on it; otherwise the card stays up for its 10 seconds and the cards carry on from there. A button for an empty slot does nothing. See [WiZmote remote](/using/remote/).
 
 Buttons 1 to 4 stay on your first four favorites whatever playlists you make, until you set a button yourself under **Remote** on the device page's Device tab: to any team, one league's live games, a playlist, a sport row, all your favorites or nothing. The **Favorites** list on the Teams tab marks the favorite each button lands on, and a playlist shows the buttons set to it. See [The numbered buttons](/using/remote/#the-numbered-buttons).
 

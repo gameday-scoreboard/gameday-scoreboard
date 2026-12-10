@@ -14,6 +14,7 @@
 #include "badge.h"
 #include "message.h"
 #include "news.h"
+#include "score_strip.h"
 #include "season.h"
 
 namespace espn {
@@ -217,6 +218,7 @@ inline void fill_team_filter(JsonDocument &f) {
   comp["status"]["type"]["state"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
+  c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
 }
 
@@ -583,6 +585,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     std::string us = detail::str_or_empty(team["id"]);
     for (JsonObjectConst c : ne["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       std::string id = detail::str_or_empty(c["id"]);
+      if (!id.empty() && id == us) {
+        const std::string where = detail::str_or_empty(c["homeAway"]);
+        s.home = where == "home" ? 1 : where == "away" ? 0 : -1;
+      }
       if (id.empty() || id == us)
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());
@@ -591,6 +597,74 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   }
   s.valid = true;
   out = s;
+  return true;
+}
+
+// Every game of a day scoreboard for the ticker's other games
+// (score_strip.h), appended to out with league set: live, final and later
+// today. A postponed or canceled game is left out. A game later today gets
+// its status from the main loop, which has the clock.
+template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  ev["status"]["type"]["state"] = true;
+  ev["status"]["type"]["completed"] = true;
+  ev["status"]["type"]["shortDetail"] = true;
+  JsonObject co = ev["competitions"].add<JsonObject>();
+  co["timeValid"] = true;
+  JsonObject c = co["competitors"].add<JsonObject>();
+  c["id"] = true;
+  c["homeAway"] = true;
+  c["team"]["abbreviation"] = true;
+  c["team"]["color"] = true;
+  c["score"] = true;
+  c["curatedRank"]["current"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                              DeserializationOption::NestingLimit(20));
+  if (err)
+    return false;
+  JsonArrayConst events = doc["events"];
+  if (events.isNull())
+    return false;
+  for (JsonObjectConst e : events) {
+    const std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
+    StripGame g;
+    g.league = league;
+    if (state == "in") {
+      g.state = StripState::LIVE;
+      strip_status(detail::str_or_empty(e["status"]["type"]["shortDetail"]), g.status, sizeof g.status);
+    } else if (state == "post") {
+      if (!(e["status"]["type"]["completed"] | false))
+        continue;
+      g.state = StripState::FINAL;
+      snprintf(g.status, sizeof g.status, "%s", detail::str_or_empty(e["status"]["type"]["shortDetail"]).c_str());
+    } else if (state == "pre") {
+      g.state = StripState::LATER;
+    } else {
+      continue;
+    }
+    g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    JsonObjectConst comp = e["competitions"][0];
+    g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
+    for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
+      const int r = t["curatedRank"]["current"] | 99;
+      if (r >= 1 && r < g.rank)
+        g.rank = (uint8_t) r;
+      const bool home = detail::str_or_empty(t["homeAway"]) == "home";
+      const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+      const uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
+      const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      const int16_t pts = (int16_t) detail::score_value(t["score"]);
+      snprintf(home ? g.home : g.away, sizeof g.home, "%s", abbr.c_str());
+      (home ? g.home_id : g.away_id) = id;
+      (home ? g.home_rgb : g.away_rgb) = rgb;
+      (home ? g.home_score : g.away_score) = pts;
+    }
+    if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
+      out.push_back(g);
+  }
   return true;
 }
 
@@ -645,6 +719,741 @@ template<typename TInput> bool parse_rankings(TInput &input, Poll &out) {
     return false;
   out = std::move(p);
   return true;
+}
+
+namespace detail {
+
+// One byte of parse_golf's input, -1 at the end: a string in the host tests,
+// or a stream with read() such as the panel's ContainerReader.
+template<typename T> inline int next_byte(T &in, size_t & /*at*/) { return in.read(); }
+inline int next_byte(std::string &s, size_t &at) { return at < s.size() ? (unsigned char) s[at++] : -1; }
+inline int next_byte(const std::string &s, size_t &at) { return at < s.size() ? (unsigned char) s[at++] : -1; }
+
+// Walks a JSON document as it streams in, so a parse can step through its
+// containers and deserialize one array element at a time. It is also the
+// reader deserializeJson takes for each element. ArduinoJson stops right
+// after an object's closing brace or a string's closing quote, so the walk
+// carries on from there. It accepts and refuses what ArduinoJson does when
+// it reads the whole document through a filter.
+template<typename TInput> class JsonWalk {
+ public:
+  explicit JsonWalk(TInput &in) : in_(in), key_(json_allocator()), sink_(json_allocator()), all_(json_allocator()) {
+    this->all_.set(true);
+  }
+
+  // ArduinoJson's reader interface.
+  int read() {
+    const int c = this->look_();
+    this->held_ = false;
+    return c;
+  }
+  size_t readBytes(char *dst, size_t n) {
+    size_t k = 0;
+    for (int c; k < n && (c = this->read()) >= 0; k++)
+      dst[k] = (char) c;
+    return k;
+  }
+
+  bool failed() const { return this->failed_; }
+
+  // The next character after white space, left unread. -1 at the end.
+  int peek() {
+    int c;
+    while ((c = this->look_()) == ' ' || c == '\t' || c == '\r' || c == '\n')
+      this->held_ = false;
+    return c;
+  }
+
+  // Steps into the object or array that comes next. limit is the nesting
+  // left, counted as ArduinoJson's NestingLimit counts it, and becomes the
+  // limit of the members.
+  bool enter(char open, uint8_t &limit) {
+    if (this->failed_ || limit == 0 || this->peek() != open)
+      return this->fail_();
+    this->held_ = false;
+    limit--;
+    return true;
+  }
+
+  // Reads the next member's key into key[n]. A key that doesn't fit, or
+  // holds a NUL, reads as "" so it matches none. False after the closing
+  // brace and on an error (failed()).
+  bool next_key(bool &first, char *key, size_t n) {
+    if (!this->step_(first, '}'))
+      return false;
+    const int c = this->peek();
+    key[0] = '\0';
+    if (c == '"' || c == '\'') {
+      // ArduinoJson reads a quoted key, so its escapes decode as they do in
+      // a whole-document read. Through value(), so the firmware carries one
+      // copy of ArduinoJson's parser for the walk, not two.
+      if (!this->value(this->key_, this->all_.template as<JsonVariantConst>(), 1))
+        return false;
+      const JsonString k = this->key_.template as<JsonString>();
+      if (k.size() < n && strlen(k.c_str()) == k.size())
+        memcpy(key, k.c_str(), k.size() + 1);
+    } else {
+      // ArduinoJson also takes a key with no quotes, made of letters,
+      // digits and the characters between '_' and 'z'.
+      size_t len = 0;
+      for (int k; (k = this->look_()) > 0 && is_key_char_(k); len++) {
+        if (len + 1 < n)
+          key[len] = (char) k;
+        this->held_ = false;
+      }
+      if (len == 0)
+        return this->fail_();
+      key[len < n ? len : 0] = '\0';
+    }
+    if (this->peek() != ':')
+      return this->fail_();
+    this->held_ = false;
+    return true;
+  }
+
+  // Moves to the array's next element. False after the closing bracket and
+  // on an error.
+  bool next_item(bool &first) { return this->step_(first, ']'); }
+
+  // Skips the value that comes next, with limit as for enter().
+  // A null filter keeps nothing.
+  bool skip(uint8_t limit) { return this->value(this->sink_, JsonVariantConst(), limit); }
+
+  // Deserializes the value that comes next into doc through filter. The
+  // walk reads a number, true, false or null itself and leaves doc empty,
+  // because ArduinoJson reads one character past a number and the walk
+  // would lose it.
+  bool value(JsonDocument &doc, JsonVariantConst filter, uint8_t limit) {
+    int c = this->peek();
+    if (this->failed_)
+      return false;
+    if (c == '{' || c == '[' || c == '"' || c == '\'') {
+      if (deserializeJson(doc, *this, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(limit)))
+        return this->fail_();
+      return true;
+    }
+    doc.clear();
+    if (c == 't' || c == 'f' || c == 'n') {
+      for (const char *word = c == 't' ? "true" : c == 'f' ? "false" : "null"; *word != '\0'; word++) {
+        if (this->look_() != *word)
+          return this->fail_();
+        this->held_ = false;
+      }
+      return true;
+    }
+    // Take the characters a number can have, as ArduinoJson does. A value
+    // the filter skips may have none.
+    char number[64];
+    size_t len = 0;
+    for (; (c = this->look_()) > 0 && is_number_char_(c); len++) {
+      if (len < sizeof(number))
+        number[len] = (char) c;
+      this->held_ = false;
+    }
+    if (!(filter == true))
+      return true;
+    // A value the filter keeps must be a number ArduinoJson reads, in at
+    // most 63 characters.
+    if (len == 0 || len >= sizeof(number) || deserializeJson(doc, number, len))
+      return this->fail_();
+    return true;
+  }
+
+ private:
+  int look_() {
+    if (!this->held_) {
+      const int c = next_byte(this->in_, this->at_);
+      // ArduinoJson ends a document at a NUL too.
+      this->byte_ = c > 0 ? c : -1;
+      this->held_ = true;
+    }
+    return this->byte_;
+  }
+  bool fail_() {
+    this->failed_ = true;
+    return false;
+  }
+  static bool is_number_char_(int c) {
+    return (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.' || c == 'e' || c == 'E';
+  }
+  static bool is_key_char_(int c) { return (c >= '0' && c <= '9') || (c >= '_' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+  // Moves past the comma before the next member or element, or reads the
+  // closing character and returns false.
+  bool step_(bool &first, char close) {
+    if (this->failed_)
+      return false;
+    const int c = this->peek();
+    if (c == close) {
+      this->held_ = false;
+      return false;
+    }
+    if (!first) {
+      if (c != ',')
+        return this->fail_();
+      this->held_ = false;
+    }
+    first = false;
+    return true;
+  }
+
+  TInput &in_;
+  size_t at_{0};
+  int byte_{-1};
+  bool held_{false};
+  bool failed_{false};
+  JsonDocument key_;   // the key next_key() read
+  JsonDocument sink_;  // what a skipped value is read into: always empty
+  JsonDocument all_;   // true: the filter that keeps everything, for a key
+};
+
+// The fields of one golfer that parse_golf reads.
+inline void fill_golf_competitor_filter(JsonObject c) {
+  c["id"] = true;
+  c["order"] = true;
+  c["score"] = true;
+  c["athlete"]["shortName"] = true;
+  c["athlete"]["displayName"] = true;
+  // A team event (the Zurich Classic's pairs) lists teams with the pair's
+  // score: "Smalley/Springer".
+  c["team"]["displayName"] = true;
+  JsonObject ls = c["linescores"].add<JsonObject>();
+  ls["period"] = true;
+  ls["displayValue"] = true;
+  // Only the number of holes counts, so each hole is kept empty.
+  ls["linescores"].add<JsonObject>();
+}
+
+// An event's or its competition's status.
+inline void fill_golf_status_filter(JsonObject s) {
+  s["period"] = true;
+  s["type"]["state"] = true;
+  s["type"]["completed"] = true;
+  s["type"]["detail"] = true;
+  s["type"]["shortDetail"] = true;
+}
+
+// The whole document's filter: everything parse_golf reads. The fuzz seeds
+// cut the fixtures down with it.
+inline void fill_golf_filter(JsonDocument &f) {
+  JsonObject ev = f["events"].add<JsonObject>();
+  ev["id"] = true;
+  ev["name"] = true;
+  ev["date"] = true;
+  ev["endDate"] = true;
+  fill_golf_status_filter(ev["status"].to<JsonObject>());
+  JsonObject comp = ev["competitions"].add<JsonObject>();
+  fill_golf_status_filter(comp["status"].to<JsonObject>());
+  fill_golf_competitor_filter(comp["competitors"].add<JsonObject>());
+}
+
+// One golfer's line for a round, kept until the competition's status says
+// which round is current. The status comes after the competitors.
+struct GolfLine {
+  int period{0};
+  uint8_t thru{0};
+  char today[6]{};
+};
+constexpr uint8_t kGolfLines = 8;  // rounds kept per golfer
+constexpr uint16_t kGolfRoundMin = 10;  // a playoff has fewer golfers, a cut or a round more
+
+// The rounds a golfer has a line for, and has a score in: bit 1 is round 1.
+struct GolfRounds {
+  uint16_t has{0}, scored{0};
+};
+
+struct GolfPending {
+  GolfRow row;
+  GolfRounds played;
+  uint8_t lines{0};
+  GolfLine line[kGolfLines];
+
+  const GolfLine *round(int period) const {
+    for (uint8_t i = 0; i < this->lines; i++)
+      if (this->line[i].period == period)
+        return &this->line[i];
+    return nullptr;
+  }
+};
+
+// One event of a tour's document, read as it streams in.
+struct GolfEvent {
+  GolfBoard b;
+  bool listed{false};    // its first competition lists competitors
+  bool round_in{false};  // the competition's own state is "in"
+  bool followed{false};  // a followed golfer is in its field
+  uint8_t top{0};        // rows kept from the top of the leaderboard
+  uint8_t favs{0};       // followed golfers kept past the top
+  // Golfers on one score, one after another, share a place: the first one's.
+  uint16_t run_first{0}, run_n{0};
+  uint16_t lead_n{0};  // golfers on the leader's score
+  int run_total{0};
+  bool run_weekend{false};  // they have a line for round 3 (a cut golfer doesn't)
+  uint16_t played[kGolfLines + 1]{};  // golfers with a line for each round
+  uint16_t unplayed3{0};  // golfers with rounds 1 and 2 played and an empty line for round 3
+  PsVector<GolfPending> rows;
+  // Every golfer's total after each round, for the places after each round:
+  // one GolfField (1.4 KB), in PSRAM, made by begin_event().
+  PsVector<::espn::golf::GolfField> field;
+  // The rounds each golfer of b.all has lines for, for gone_ once the
+  // field is read.
+  PsVector<GolfRounds> all_played;
+
+  void clear_field() {
+    this->listed = false;
+    this->followed = false;
+    this->b.field = 0;
+    this->top = this->favs = 0;
+    this->run_first = this->run_n = this->lead_n = this->unplayed3 = 0;
+    memset(this->played, 0, sizeof(this->played));
+    this->rows.clear();
+    if (!this->field.empty())
+      this->field[0].clear();
+    this->b.all.clear();
+    this->b.all_names.clear();
+    this->b.all_gone.clear();
+    this->all_played.clear();
+  }
+};
+
+// parse_golf's state between the walk's steps: the filters, the document
+// each value is read into, the event being read and the one picked so far.
+class GolfRead {
+ public:
+  GolfRead(const uint32_t *fav_ids, size_t fav_count)
+      : doc(json_allocator()), all_(json_allocator()), filters_(json_allocator()), fav_ids_(fav_ids), fav_count_(fav_count) {
+    this->all_.set(true);
+    fill_golf_status_filter(this->filters_["status"].to<JsonObject>());
+    fill_golf_competitor_filter(this->filters_["golfer"].to<JsonObject>());
+    // The country and every hole's strokes too (golf_scores.h).
+    ::espn::golf::fill_golf_competitor_filter(this->filters_["golfer"].as<JsonObject>());
+    // Give back the rest of the document's first block, most of its 4 KB.
+    this->filters_.shrinkToFit();
+  }
+
+  JsonDocument doc;
+
+  // A second "events" key replaces the first, as it does in ArduinoJson.
+  void restart(bool list) {
+    this->have_pick_ = false;
+    this->seen_ = list;
+    this->pick_ = GolfEvent();
+  }
+
+  void begin_event() {
+    this->cur_ = GolfEvent();
+    this->cur_.rows.reserve(kGolfRowsMax);
+    this->cur_.field.resize(1);
+    if (this->keep_field_) {
+      this->cur_.b.all.reserve(kGolfAllMax);
+      this->cur_.b.all_names.reserve(kGolfAllMax);
+      this->cur_.all_played.reserve(kGolfAllMax);
+    }
+  }
+
+  // Keep every golfer for the moments (GolfBoard::all), not only the rows.
+  void keep_field(bool on) { this->keep_field_ = on; }
+  // The whole field the moments look at: The Open's 156 with room over.
+  static constexpr size_t kGolfAllMax = 160;
+
+  // The filter for one of the event's own keys. Null for a key the board
+  // doesn't use.
+  JsonVariantConst event_filter(const char *key) const {
+    if (strcmp(key, "id") == 0 || strcmp(key, "name") == 0 || strcmp(key, "date") == 0 ||
+        strcmp(key, "endDate") == 0)
+      return this->all_.as<JsonVariantConst>();
+    if (strcmp(key, "status") == 0)
+      return this->status_filter();
+    return JsonVariantConst();
+  }
+  JsonVariantConst status_filter() const { return this->filters_["status"]; }
+  JsonVariantConst golfer_filter() const { return this->filters_["golfer"]; }
+
+  void event_value(const char *key, JsonVariantConst v) {
+    GolfBoard &b = this->cur_.b;
+    if (strcmp(key, "id") == 0) {
+      const std::string id = str_or_empty(v);
+      char *end = nullptr;
+      const unsigned long long n = strtoull(id.c_str(), &end, 10);
+      b.event_id = (end == id.c_str() || *end != '\0' || n > 0xFFFFFFFFull) ? 0 : (uint32_t) n;
+    } else if (strcmp(key, "name") == 0) {
+      snprintf(b.event, sizeof(b.event), "%s", str_or_empty(v).c_str());
+    } else if (strcmp(key, "date") == 0) {
+      b.start_epoch = parse_iso8601_z(str_or_empty(v));
+    } else if (strcmp(key, "endDate") == 0) {
+      b.end_epoch = parse_iso8601_z(str_or_empty(v));
+    } else {
+      const std::string state = str_or_empty(v["type"]["state"]);
+      b.state = state == "in" ? GolfState::IN : state == "post" ? GolfState::POST : GolfState::PRE;
+    }
+  }
+
+  // A new "competitions" key: whatever an earlier one listed is gone.
+  void clear_competition() {
+    this->cur_.clear_field();
+    this->competition_status(JsonVariantConst());
+  }
+  void clear_field() { this->cur_.clear_field(); }
+
+  // The status of the event's first competition: the round, and whether
+  // it is being played right now. The event stays "in" from the first tee
+  // time to the last putt. The competition's state is "post" overnight and
+  // while play is stopped ("Round 3 - Suspended").
+  void competition_status(JsonVariantConst s) {
+    GolfBoard &b = this->cur_.b;
+    this->cur_.round_in = str_or_empty(s["type"]["state"]) == "in";
+    std::string detail = str_or_empty(s["type"]["shortDetail"]);
+    if (detail.empty())
+      detail = str_or_empty(s["type"]["detail"]);
+    snprintf(b.detail, sizeof(b.detail), "%s", detail.c_str());
+    b.round = (uint8_t) (s["period"] | 0);
+    b.round_done = s["type"]["completed"] | false;
+    b.playoff = strncmp(b.detail, "Playoff", 7) == 0;
+  }
+
+  // One element of the first competition's competitors, null when it is
+  // not an object. Every element counts in the field. The top kGolfTopRows
+  // become rows, and followed golfers past them up to kGolfFavRows more.
+  void golfer(JsonObjectConst gc) {
+    GolfEvent &ev = this->cur_;
+    ev.listed = true;
+    ev.b.field++;
+    GolfPending p;
+    GolfRow &r = p.row;
+    // Every golfer counts in the places after each round, kept or not.
+    ::espn::golf::parse_golf_competitor(gc, r.scores);
+    if (!ev.field.empty())
+      ev.field[0].add(r.scores);
+    r.pos = (uint16_t) (gc["order"] | 0);
+    r.id = (uint32_t) atol(str_or_empty(gc["id"]).c_str());
+    int total = 0;
+    const std::string score = str_or_empty(gc["score"]);
+    const bool scored = golf_score(score.c_str(), total);
+    this->count_(gc, p.played);
+    if (scored) {
+      snprintf(r.score, sizeof(r.score), "%s", score.c_str());
+      this->place_(total, (p.played.has & (1u << 3)) != 0);
+      r.place = ev.run_first;
+      r.tied = ev.run_n > 1;
+    } else {
+      ev.run_n = 0;
+    }
+    const bool is_fav = this->fav_(r.id);
+    ev.followed = ev.followed || is_fav;
+    // The top is full at kGolfTopRows rows even when a document repeats an
+    // order or has none, so a read keeps kGolfRowsMax rows at most.
+    const bool top = r.pos <= kGolfTopRows && ev.top < kGolfTopRows;
+    const bool row = top || (is_fav && ev.favs < kGolfFavRows);
+    const bool keep = this->keep_field_ && ev.b.all.size() < kGolfAllMax;
+    if (!row && !keep)
+      return;
+    r.favorite = is_fav;
+    // The surname, for a narrow panel, is the short name without its initial
+    // ("H. Varner III"), or the full name's last word.
+    const std::string brief = ascii_fold(str_or_empty(gc["athlete"]["shortName"]));
+    const std::string full = ascii_fold(str_or_empty(gc["athlete"]["displayName"]));
+    const size_t sp = brief.find(' '), cut = full.rfind(' ');
+    snprintf(r.name, sizeof(r.name), "%s", brief.c_str());
+    snprintf(r.last, sizeof(r.last), "%s",
+             sp != std::string::npos ? brief.c_str() + sp + 1 : full.c_str() + (cut == std::string::npos ? 0 : cut + 1));
+    if (keep) {
+      ev.b.all.push_back(r.scores);
+      GolfBoard::Name n{};
+      snprintf(n.last, sizeof(n.last), "%s", r.last);
+      ev.b.all_names.push_back(n);
+      ev.all_played.push_back(p.played);
+    }
+    if (!row)
+      return;
+    // A pair in a team event goes by the pair's name, "Smalley/Springer",
+    // and on a single panel by the first name and the second's initial,
+    // "Smalley/S". A side of a team match (the Presidents Cup) is no pair.
+    if (r.name[0] == '\0' && r.last[0] == '\0') {
+      const std::string pair = ascii_fold(str_or_empty(gc["team"]["displayName"]));
+      const size_t slash = pair.find('/');
+      if (slash != std::string::npos) {
+        snprintf(r.name, sizeof(r.name), "%s", pair.c_str());
+        snprintf(r.last, sizeof(r.last), "%s", pair.substr(0, slash + 2).c_str());
+      }
+    }
+    // Neither a golfer nor a pair (a team match, a team game's document read
+    // by mistake): it counts in the field but is never a row.
+    if (r.name[0] == '\0' && r.last[0] == '\0')
+      return;
+    // Each round's score to par and how many holes of it the document
+    // shows. The PGA Tour's document lists the holes, the LPGA's and the DP
+    // World Tour's don't, so their rows have no thru. A later line for the
+    // same round wins, as does a later score that reads as one.
+    for (JsonObjectConst gl : gc["linescores"].as<JsonArrayConst>()) {
+      const int period = gl["period"] | 0;
+      GolfLine *line = const_cast<GolfLine *>(p.round(period));
+      if (line == nullptr) {
+        if (p.lines >= kGolfLines)
+          continue;
+        line = &p.line[p.lines++];
+        line->period = period;
+      }
+      const std::string dv = str_or_empty(gl["displayValue"]);
+      int round_score = 0;
+      if (golf_score(dv.c_str(), round_score))
+        snprintf(line->today, sizeof(line->today), "%s", dv.c_str());
+      const size_t holes = gl["linescores"].as<JsonArrayConst>().size();
+      line->thru = (uint8_t) (holes > 18 ? 18 : holes);
+    }
+    if (top)
+      ev.top++;
+    else
+      ev.favs++;
+    ev.rows.push_back(p);
+  }
+
+  // The event to show: one in progress wins, then the first over, then the
+  // first with a field. An event with no field yet is kept only until one
+  // has: it says when the tour plays next. Of two in the same state, as in
+  // a week with two tournaments, one with a followed golfer wins.
+  void end_event() {
+    const uint8_t rank = this->rank_(this->cur_);
+    if (this->have_pick_ && rank <= this->rank_(this->pick_))
+      return;
+    this->pick_ = std::move(this->cur_);
+    this->have_pick_ = true;
+  }
+
+  // The picked event's board, with each row's line for the current round.
+  // A tour between events reads well with no rows. False when the document
+  // has no list of events at all.
+  bool finish(League league, GolfBoard &out) {
+    if (!this->seen_)
+      return false;
+    GolfEvent &ev = this->pick_;
+    GolfBoard &b = ev.b;
+    b.league = league;
+    b.valid = true;
+    b.round_live = b.state == GolfState::IN && ev.round_in;
+    b.rows.clear();
+    b.rows.reserve(ev.rows.size());
+    // The read handed over the whole field: places after each round count.
+    if (!ev.field.empty())
+      ev.field[0].finish();
+    for (const GolfPending &p : ev.rows) {
+      GolfRow r = p.row;
+      // Only rounds the competition is past: the LPGA and the DP World Tour
+      // send a round being played with its to-par and no holes, which would
+      // count as done.
+      for (int k = 0; k < 3 && !ev.field.empty(); k++) {
+        if (k + 1 >= (int) b.round && b.state != GolfState::POST)
+          break;
+        const uint16_t at = ev.field[0].place_after(r.scores, k + 1).place;
+        r.after[k] = (uint8_t) (at > 255 ? 255 : at);
+      }
+      const GolfLine *line = p.round(b.round);
+      if (line != nullptr) {
+        memcpy(r.today, line->today, sizeof(r.today));
+        r.thru = line->thru;
+      }
+      r.gone = this->gone_(ev, p.played);
+      // A playoff leaves its golfers on one score: the winner is listed
+      // first, and the rest share second.
+      if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
+        const bool won = b.rows.empty();
+        r.place = won ? 1 : 2;
+        r.tied = !won && ev.lead_n > 2;
+      }
+      b.rows.push_back(r);
+    }
+    // The same for the whole field, so a moment's place leaves out who the
+    // board does: in round 3 a missed cut still has a 36-hole total.
+    b.all_gone.clear();
+    if (!ev.rows.empty() && ev.all_played.size() == b.all.size()) {
+      b.all_gone.reserve(b.all.size());
+      for (const GolfRounds &g : ev.all_played)
+        b.all_gone.push_back(this->gone_(ev, g) != GolfGone::NO ? 1 : 0);
+    }
+    out = std::move(b);
+    return true;
+  }
+
+ private:
+  bool fav_(uint32_t id) const {
+    for (size_t i = 0; i < this->fav_count_; i++)
+      if (this->fav_ids_[i] == id)
+        return true;
+    return false;
+  }
+
+  static uint8_t rank_(const GolfEvent &ev) {
+    const uint8_t state = !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    return (uint8_t) (state * 2 + (ev.listed && ev.followed ? 1 : 0));
+  }
+
+  // The rounds this golfer has lines for, counted over the field.
+  void count_(JsonObjectConst gc, GolfRounds &g) {
+    GolfEvent &ev = this->cur_;
+    for (JsonObjectConst gl : gc["linescores"].as<JsonArrayConst>()) {
+      const int k = gl["period"] | 0;
+      if (k < 1 || k > kGolfLines)
+        continue;
+      int n = 0;
+      if (golf_score(gl["displayValue"] | "", n))
+        g.scored |= (uint16_t) (1u << k);
+      if (!(g.has & (1u << k)))
+        ev.played[k]++;
+      g.has |= (uint16_t) (1u << k);
+    }
+    if ((g.scored & 0b1110) == 0b0110 && (g.has & (1u << 3)))
+      ev.unplayed3++;
+  }
+
+  // The golfer just counted has this total: the run they join or start.
+  void place_(int total, bool weekend) {
+    GolfEvent &ev = this->cur_;
+    if (ev.run_n > 0 && total == ev.run_total && weekend == ev.run_weekend) {
+      ev.run_n++;
+      for (GolfPending &p : ev.rows)
+        p.row.tied = p.row.tied || p.row.place == ev.run_first;
+    } else {
+      ev.run_first = ev.b.field;
+      ev.run_n = 1;
+      ev.run_total = total;
+      ev.run_weekend = weekend;
+    }
+    if (ev.run_first == 1)
+      ev.lead_n = ev.run_n;
+  }
+
+  // Whether a golfer is still in the tournament, against the leader's
+  // rounds: ESPN marks neither a missed cut nor a withdrawal. A golfer who
+  // missed the cut has no line for round 3 (the PGA Tour, the LPGA) or, like
+  // dozens of others, an empty one (the DP World Tour). One who withdrew has
+  // a round with no score that the leader played. A round few golfers have
+  // a line for is a playoff, whatever its number.
+  static GolfGone gone_(const GolfEvent &ev, const GolfRounds &mine) {
+    const GolfBoard &b = ev.b;
+    const GolfRounds &lead = ev.rows[0].played;
+    for (int k = 1; k <= kGolfLines && k <= (int) b.round; k++) {
+      const uint16_t bit = (uint16_t) (1u << k);
+      if (ev.played[k] < kGolfRoundMin || !(lead.has & bit) || (mine.scored & bit))
+        continue;
+      if (!(mine.has & bit) && k >= 3)
+        return GolfGone::CUT;
+      if ((lead.scored & bit) && (k < (int) b.round || b.state == GolfState::POST))
+        return k == 3 && ev.unplayed3 >= kGolfRoundMin ? GolfGone::CUT : GolfGone::LEFT;
+    }
+    return GolfGone::NO;
+  }
+
+  JsonDocument all_;      // the filter that keeps everything
+  JsonDocument filters_;  // the status filter and the golfer filter
+  const uint32_t *fav_ids_;
+  size_t fav_count_;
+  GolfEvent cur_, pick_;
+  bool have_pick_{false};
+  bool keep_field_{false};  // keep_field(): every golfer into GolfBoard::all
+  bool seen_{false};  // the document has a list of events
+};
+
+// The first competition of an event: its status, and its competitors one
+// at a time. A later competition is read the same way and dropped, so a bad
+// value in it fails the read as it does for ArduinoJson. limit is the nesting
+// left at the competitions array.
+template<typename TInput> void golf_competitions(JsonWalk<TInput> &w, GolfRead &g, uint8_t limit) {
+  g.clear_competition();
+  if (w.peek() != '[') {
+    w.skip(limit);
+    return;
+  }
+  w.enter('[', limit);
+  char key[16];
+  for (bool first = true, zero = true; w.next_item(first); zero = false) {
+    uint8_t comp = limit;
+    if (w.peek() != '{') {
+      w.skip(limit);
+      continue;
+    }
+    w.enter('{', comp);
+    for (bool kf = true; w.next_key(kf, key, sizeof(key));) {
+      if (strcmp(key, "status") == 0) {
+        if (w.value(g.doc, g.status_filter(), comp) && zero)
+          g.competition_status(g.doc.as<JsonVariantConst>());
+      } else if (strcmp(key, "competitors") != 0) {
+        w.skip(comp);
+      } else {
+        if (zero)
+          g.clear_field();
+        uint8_t list = comp;
+        if (w.peek() != '[') {
+          w.skip(comp);
+          continue;
+        }
+        w.enter('[', list);
+        for (bool cf = true; w.next_item(cf);)
+          if (w.value(g.doc, g.golfer_filter(), list) && zero)
+            g.golfer(g.doc.as<JsonObjectConst>());
+      }
+    }
+  }
+}
+
+}  // namespace detail
+
+// Parses a tour's scoreboard document (golf.h): the event being played, else
+// the one over, else the next one, its state and round, and the leaderboard
+// rows the panel keeps.
+// Those are the top kGolfTopRows, plus the followed golfers (fav_ids, this
+// tour's athlete ids) wherever they stand, up to kGolfFavRows more.
+// Competitors arrive in leaderboard order. The document is 90-600 KB, most
+// of it statistics and hole-by-hole linescores for the whole field, so it
+// is walked as it streams in and each golfer is deserialized on their own.
+// A read holds one golfer's document at a time, a few KB.
+// With keep_field, every golfer of the event also goes into out.all, with
+// a surname each in out.all_names, for the golf moments.
+template<typename TInput>
+bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
+                bool keep_field = false) {
+  detail::JsonWalk<TInput> w(input);
+  detail::GolfRead g(fav_ids, fav_count);
+  g.keep_field(keep_field);
+  char key[16];
+  // ArduinoJson's NestingLimit as the whole-document read had it.
+  uint8_t root = 20;
+  if (!w.enter('{', root))
+    return false;
+  for (bool rf = true; w.next_key(rf, key, sizeof(key));) {
+    if (strcmp(key, "events") != 0) {
+      w.skip(root);
+      continue;
+    }
+    g.restart(w.peek() == '[');
+    if (w.peek() != '[') {
+      w.skip(root);
+      continue;
+    }
+    uint8_t events = root;
+    w.enter('[', events);
+    for (bool ef = true; w.next_item(ef);) {
+      uint8_t ev = events;
+      if (w.peek() != '{') {
+        w.skip(events);
+        continue;
+      }
+      w.enter('{', ev);
+      g.begin_event();
+      for (bool kf = true; w.next_key(kf, key, sizeof(key));) {
+        if (strcmp(key, "competitions") == 0) {
+          detail::golf_competitions(w, g, ev);
+          continue;
+        }
+        JsonVariantConst filter = g.event_filter(key);
+        if (filter.isNull())
+          w.skip(ev);
+        else if (w.value(g.doc, filter, ev))
+          g.event_value(key, g.doc.as<JsonVariantConst>());
+      }
+      g.end_event();
+    }
+  }
+  if (w.failed())
+    return false;
+  return g.finish(league, out);
 }
 
 // Games that have not started yet, in the order ESPN lists them (by date).
@@ -718,6 +1527,9 @@ inline void fill_season_filter(JsonDocument &f) {
 // past a third period, for hockey's record), and the last
 // playoff game's round and result. A playoff game is season type 3, or a
 // soccer type named for the playoffs; preseason (type 1) doesn't count.
+// Volleyball's NCAA tournament counts in the record and is never the playoff
+// game: days after a team's last match ESPN's schedule can still end at the
+// win before it (2026's second round), so its last result can't be trusted.
 // False when the document doesn't parse.
 template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id, SeasonRead &out) {
   JsonDocument filter(detail::json_allocator());
@@ -765,13 +1577,15 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const int type = ev["seasonType"]["type"] | 0;
     const std::string type_name = detail::str_or_empty(ev["seasonType"]["name"]);
     const bool won = us["winner"] | false, lost = them["winner"] | false;
-    if (type == 3 || type_name.find("Playoff") != std::string::npos) {
+    const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
+    const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
+    if (playoff && !starts_with(headline, kVolleyballTitle)) {
       // Soccer lists its results newest first: the latest by date.
       if (at >= last_post) {
         last_post = at;
         out.post = true;
         out.post_won = won;
-        out.set_round(season_round(detail::str_or_empty(comp["notes"][0]["headline"]), type_name));
+        out.set_round(season_round(headline, type_name));
       }
     } else if (type != 1) {
       uint8_t &n = won ? out.wins : lost ? out.losses : out.ties;

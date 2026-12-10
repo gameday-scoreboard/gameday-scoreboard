@@ -15,16 +15,7 @@ esphome:
     - priority: -100.0
       then:
         - lambda: |-
-            id(shared_scroll_speed).add_on_state_callback([](float sp) {
-              const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-              size_t len = cur ? strlen(cur) : 0;
-              uint32_t per = (uint32_t) (280 - sp * 26);
-              uint32_t anim_ms = (uint32_t) (len * per);
-              if (anim_ms < 3000) anim_ms = 3000;
-              lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
-              lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_CLIP);
-              lv_label_set_long_mode(id(tt_game_status_lbl), LV_LABEL_LONG_SCROLL_CIRCULAR);
-            });
+            id(shared_scroll_speed).add_on_state_callback([](float sp) { id(gameday_ctl).ticker_speed(sp); });
 
 # The celebrations (components/gameday/celebrate_fx.h) draw on tt_fx_canvas
 # behind the splash words. The canvas is allocated at the widest layout and
@@ -38,7 +29,7 @@ script:
       - delay: !lambda 'return (uint32_t) (ms > 0 ? ms : 4000);'
       - lambda: |-
           lv_obj_set_hidden(id(tt_splash), true);
-          gameday::celebration_player().stop();
+          gameday::celebration_player().stop_on(id(tt_fx_canvas));
 
   # Favorites: another favorite scored while this game is on ("KC TD,
   # 21-17"). A band over the situation row and the ticker (the ticker alone
@@ -55,7 +46,7 @@ script:
           }
           // A single panel's scores sit just above the ticker, so there the
           // band takes the ticker's row only.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool wide = W >= 128;
           lv_obj_set_pos(id(tt_fav_banner), 0, wide ? 48 : 55);
           lv_obj_set_size(id(tt_fav_banner), W, wide ? 16 : 9);
@@ -88,7 +79,7 @@ script:
           lv_obj_t *lbl = id(tt_down_lbl);
           lv_obj_t *const pair[4] = {id(gd_row_name), id(gd_row_name2), id(gd_row_val2), id(gd_row_more)};
           lv_obj_t *ticker = id(tt_game_status_lbl);
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const gameday::UpdateFields &u = id(gameday_ctl).last_update();
           const ::espn::RowLines &r = u.row;
           auto hide = [](lv_obj_t *o, bool hidden) {
@@ -243,12 +234,38 @@ script:
           // Measure the display and lay the scoreboard out to fit it.
           // Everything is positioned here rather than in the widget config so
           // one page file serves 64x64, 128x64, and wider chains alike.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool wide = W >= 128;
           id(gameday_ctl).set_top25_cols(wide ? 2 : 1);  // gd_top25_card's columns
-          lv_obj_set_size(id(tt_game_container), W, 64);
+          // The golf card: surname rows on a single panel, wide rows (with
+          // today's score and thru) from 128 up.
+          id(gameday_ctl).set_golf_wide(wide);
+          // One big game (panel_shape.h): the board across a screen bigger
+          // than one card, with its logos at 64 px. Two rows of modules (tall)
+          // have the logos in the top half; four modules in a row (strip)
+          // have one at each end. The container's padding starts the card's
+          // rows in the bottom half or the middle, so the clock, the
+          // situation row and the status line keep the places the card gives
+          // them here and in gd_update.
+          const bool big = wide && id(gameday_ctl).big_game();
+          const bool tall = big && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          const bool strip_big = big && !tall;
+          lv_obj_set_size(id(tt_game_container), strip_big ? W + 128 : W, tall ? 128 : 64);
+          lv_obj_set_style_pad_top(id(tt_game_container), tall ? 64 : 0, 0);
+          lv_obj_set_style_pad_left(id(tt_game_container), strip_big ? 64 : 0, 0);
+          // The cache keeps logos at 64 px on that screen (logo_px); the
+          // card's 32 px spots draw them at half size.
+          for (lv_obj_t *img : {id(gd_team_logo_img), id(gd_opp_logo_img)}) {
+            lv_image_set_pivot(img, 0, 0);
+            lv_image_set_scale(img, big ? 256 : 32 * 256 / id(gameday_ctl).logo_px());
+          }
+          // With no game to fill the screen, the cards sit in its middle.
+          for (lv_obj_t *card : {id(tt_no_game_container), id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf),
+                                 id(tt_news), id(tt_season), id(tt_picture)})
+            lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
           lv_obj_set_size(id(tt_splash), W, 64);
+          lv_obj_set_x(id(tt_splash), strip_big ? 64 : 0);
           lv_obj_set_width(id(tt_splash_lbl), W);
           lv_obj_set_width(id(tt_no_game_msg_lbl), W);
           // Centered both ways, so a message that wraps to three lines on a
@@ -292,7 +309,8 @@ script:
             lv_obj_set_width(id(tt_away_score_lbl), colw);
             lv_obj_set_pos(id(tt_home_score_lbl), W / 2, 18);
             lv_obj_set_width(id(tt_home_score_lbl), colw);
-            // Records sit under each logo so they stay visible during the game
+            // Records sit under each logo; gd_update hides them while the
+            // clock runs, when it has this row (records.h records_on_board).
             lv_obj_set_style_text_font(id(tt_away_rec_lbl), id(spleen_8), 0);
             lv_obj_set_style_text_font(id(tt_home_rec_lbl), id(spleen_8), 0);
             lv_obj_set_pos(id(tt_away_rec_lbl), 0, 38);
@@ -331,6 +349,32 @@ script:
             lv_obj_set_pos(id(tt_splash_lbl), 0, 16);
             // The field strip's canvas on the situation row (game_viz.h).
             lv_obj_set_pos(id(tt_viz_canvas), 0, 48);
+            if (big) {
+              // The logos at 64 px: side by side in the top half, or one
+              // at each end of the strip.
+              const int32_t ax = tall ? 0 : -64, ox = tall ? 64 : 128, ly = tall ? -64 : 0;
+              lv_obj_set_pos(id(gd_team_logo_img), ax, ly);
+              lv_obj_set_pos(id(gd_opp_logo_img), ox, ly);
+              for (lv_obj_t *badge : {id(gd_team_badge), id(gd_opp_badge)})
+                lv_obj_set_size(badge, 64, 64);
+              lv_obj_set_pos(id(gd_team_badge), ax, ly);
+              lv_obj_set_pos(id(gd_opp_badge), ox, ly);
+              lv_obj_set_style_text_font(id(gd_team_badge_lbl), id(spleen_16), 0);
+              lv_obj_set_style_text_font(id(gd_opp_badge_lbl), id(spleen_16), 0);
+              // Each score under its logo in the 32 px digits.
+              lv_obj_set_style_text_font(id(tt_away_score_lbl), id(spleen_32), 0);
+              lv_obj_set_style_text_font(id(tt_home_score_lbl), id(spleen_32), 0);
+              lv_obj_set_pos(id(tt_away_score_lbl), 0, 0);
+              lv_obj_set_width(id(tt_away_score_lbl), 64);
+              lv_obj_set_pos(id(tt_home_score_lbl), 64, 0);
+              lv_obj_set_width(id(tt_home_score_lbl), 64);
+              // The abbreviations at the clock's sides, where the card has
+              // the records; gd_update keeps the records hidden.
+              lv_obj_set_pos(id(tt_away_team_lbl), 0, 35);
+              lv_obj_set_width(id(tt_away_team_lbl), 32);
+              lv_obj_set_pos(id(tt_home_team_lbl), 96, 35);
+              lv_obj_set_width(id(tt_home_team_lbl), 32);
+            }
           } else {
             // Single panel: logos side by side, everything stacked beneath
             lv_obj_set_pos(id(gd_team_logo_img), 0, 0);
@@ -420,8 +464,7 @@ script:
       opponent_timeouts: int
       team_record: string
       opponent_record: string
-      team_rank: int
-      opponent_rank: int
+      records: bool
       splash_text: string
       splash_color: int
       celeb_kind: int
@@ -457,6 +500,10 @@ script:
               return;
             }
             lv_obj_set_style_text_color(lbl, lv_color_hex(rgb), 0);
+            // In the big board's 64 px slot an abbreviation of up to four
+            // letters takes the 32 px font, the size of the score under it.
+            if (lv_obj_get_style_width(box, LV_PART_MAIN) >= 64)
+              lv_obj_set_style_text_font(lbl, abbr.size() <= 4 ? id(spleen_32) : id(spleen_16), 0);
             const char *cur = lv_label_get_text(lbl);
             if (cur == nullptr || abbr != cur)
               lv_label_set_text(lbl, abbr.c_str());
@@ -485,46 +532,12 @@ script:
           id: tt_home_rec_lbl
           text: !lambda 'return opponent_record;'
       - lambda: |-
-          // A ranked college side's AP rank: small digits on a black patch over
-          // the logo's outer top corner (the top left of ours, the top right of
-          // the other side's), the same on either panel size, before and during
-          // the game. Unranked sides draw nothing.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
-          const bool wide = W >= 128;
-          lv_obj_t *boxes[2] = {id(gd_team_rank_box), id(gd_opp_rank_box)};
-          lv_obj_t *lbls[2] = {id(gd_team_rank_lbl), id(gd_opp_rank_lbl)};
-          const int ranks[2] = {team_rank, opponent_rank};
-          const lv_font_t *f8 = id(spleen_8)->get_lv_font();
-          for (int i = 0; i < 2; i++) {
-            if (ranks[i] < 1 || ranks[i] > 25) {
-              lv_obj_set_hidden(boxes[i], true);
-              continue;
-            }
-            const std::string rk = std::to_string(ranks[i]);
-            lv_point_t size;
-            lv_text_get_size(&size, rk.c_str(), f8, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            const int tw = size.x - 1;  // Spleen 5x8 leaves its last column blank
-            const int lx = i == 0 ? (wide ? 2 : 0) : (wide ? W - 34 : W - 32);  // the logo's place
-            const int ly = wide ? 4 : 0;
-            lv_obj_set_pos(boxes[i], i == 0 ? lx : lx + 32 - tw - 2, ly);
-            lv_obj_set_size(boxes[i], tw + 2, 9);
-            lv_label_set_text(lbls[i], rk.c_str());
-            lv_obj_set_hidden(boxes[i], false);
-          }
-      - lambda: |-
-          // Update the ticker only when its text changed: rewriting the label
-          // restarts the scroll animation, and pushes arrive every few seconds.
-          // Scale the animation time with the text length so the scroll speed
-          // stays constant (LVGL animates over a fixed TIME, not a fixed speed).
-          const char *cur = lv_label_get_text(id(tt_game_status_lbl));
-          if (cur == nullptr || status_text != cur) {
-            lv_label_set_text(id(tt_game_status_lbl), status_text.c_str());
-            float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : 5.0f;
-            uint32_t per = (uint32_t) (280 - sp * 26);
-            uint32_t anim_ms = (uint32_t) (status_text.length() * per);
-            if (anim_ms < 3000) anim_ms = 3000;
-            lv_obj_set_style_anim_time(id(tt_game_status_lbl), anim_ms, LV_PART_MAIN);
-          }
+          // The ticker: this line, and with other games' scores on, the next
+          // other games after it (score_strip.h). The component writes the
+          // label only when its text changed, at the Scroll Speed's pace
+          // (scroll_speed.h).
+          float sp = id(shared_scroll_speed).has_state() ? id(shared_scroll_speed).state : NAN;
+          id(gameday_ctl).ticker_draw(id(tt_game_status_lbl), status_text, sp);
       - lambda: |-
           // Timeout pips: lit bar = timeout remaining, dim bar = used
           int a = team_timeouts < 0 ? 0 : (team_timeouts > 3 ? 3 : team_timeouts);
@@ -556,8 +569,10 @@ script:
           lv_obj_set_style_text_color(id(tt_away_score_lbl), lv_color_hex(0xFFFFFF), 0);
           lv_obj_set_style_text_color(id(tt_home_score_lbl), lv_color_hex(0xFFFFFF), 0);
           const bool live = game_state == "IN";
-          // On a single panel the names hide during play, so underline the score.
-          const bool under_scores = lv_disp_get_hor_res(lv_disp_get_default()) < 128 && live && !clock_text.empty();
+          // On a single panel the names hide during play, so underline the
+          // score. One big game has the timeouts under its names, so there too.
+          const bool under_scores =
+              id(gameday_ctl).big_game() || (gameday::card_w() < 128 && live && !clock_text.empty());
           auto underline = [](lv_obj_t *lbl, lv_obj_t *bar, bool on) {
             if (!on) {
               lv_obj_set_hidden(bar, true);
@@ -578,7 +593,7 @@ script:
           underline(under_scores ? id(tt_home_score_lbl) : id(tt_home_team_lbl), id(tt_home_poss), live && possession == 2);
       - lambda: |-
           // Toggle between the game layout and the "no game" layout
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           if (clock_card || countdown_card || weather_card || game_state == "NOT_FOUND" || game_state == "BYE" ||
               game_state == "") {
             // The component's words for this screen (the finals rotation's
@@ -649,9 +664,11 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
-          // Records are pre/post-game info; hide them while the game is live
-          // (the layout also hides them entirely on narrow displays).
-          if (W < 128) {
+          // The component says when the records show (records.h): before and
+          // after the game, and at its breaks unless the owner's Team records
+          // during games says always or never. A single panel never has
+          // room, and one big game has the names on their row.
+          if (W < 128 || !records || id(gameday_ctl).big_game()) {
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {
@@ -738,7 +755,7 @@ script:
           // whether to draw it (the owner's switch already applied); the
           // geometry comes from it too, so the host tests cover it. Then the
           // row's text (gd_row_show) gets the room the strip leaves it.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool wide = W >= 128;
           lv_obj_t *cv = id(tt_viz_canvas);
           auto bright = [](uint32_t c) -> lv_color_t {
@@ -855,7 +872,7 @@ script:
             lv_obj_set_hidden(lbl, true);
             return;
           }
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool wide = W >= 128;
           image::Image *big[8] = {id(gd_wx16_cloud), id(gd_wx16_sun),  id(gd_wx16_moon), id(gd_wx16_part),
                                   id(gd_wx16_fog),   id(gd_wx16_rain), id(gd_wx16_snow), id(gd_wx16_storm)};
@@ -899,7 +916,7 @@ script:
           // below). The component lays it out for this width
           // (components/gameday/line_score.h); the Spleen fonts are monospaced,
           // so a character is 6 px in spleen_12 and 5 px in spleen_8.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           // Another game on the board (Live games or two favorites taking
           // turns) starts on its board, not on the card the last one was at.
           // The leaders lambda below reads the turn too.
@@ -1000,7 +1017,7 @@ script:
           // game_leaders.h): each side's logo at half size over its
           // abbreviation down the left and its lines to the right; a single
           // panel gets the abbreviation and one line a side.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           ::espn::LeadersCardText lc = id(gameday_ctl).leaders_card(W);
           if (lc.font == 0 || clock_card || (game_state != "IN" && game_state != "POST")) {
             id(gd_leaders_ready) = false;
@@ -1054,7 +1071,7 @@ script:
             const int text_w = W - lc.text_x;
             for (lv_obj_t *img : {team_img, opp_img}) {
               lv_image_set_pivot(img, 0, 0);
-              lv_image_set_scale(img, 128);
+              lv_image_set_scale(img, 16 * 256 / id(gameday_ctl).logo_px());
               lv_obj_set_hidden(img, false);
             }
             lv_obj_set_pos(team_img, 2, y0);
@@ -1098,7 +1115,7 @@ script:
                 // The celebration the component picked (celebrate.h): the words
                 // where celeb_text_place puts them, the animation on the canvas
                 // behind them for the animated kinds, a solid flash otherwise.
-                const int W = lv_disp_get_hor_res(lv_disp_get_default());
+                const int W = gameday::card_w();
                 const auto kind = (::espn::CelebKind) celeb_kind;
                 const ::espn::CelebTextPlace place = ::espn::celeb_text_place(kind, W, 64);
                 lv_obj_t *lbl = id(tt_splash_lbl);
@@ -1114,10 +1131,8 @@ script:
                 if (::espn::celeb_animated(kind)) {
                   // White words over the sweep, the red lamp and the win's
                   // confetti; the team's color on black for the rest.
-                  const bool white = kind == ::espn::CelebKind::WAVE || kind == ::espn::CelebKind::GOAL_LAMP ||
-                                     kind == ::espn::CelebKind::WIN;
                   lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(0x000000), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(white ? 0xFFFFFF : (uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                   ::espn::CelebPlan plan;
                   plan.kind = kind;
                   plan.color = (uint32_t) splash_color;
@@ -1128,14 +1143,11 @@ script:
                   lv_obj_set_hidden(id(tt_fx_canvas), false);
                   gameday::celebration_player().start(id(tt_fx_canvas), plan);
                 } else {
-                  gameday::celebration_player().stop();
+                  gameday::celebration_player().stop_on(id(tt_fx_canvas));
                   lv_obj_set_hidden(id(tt_fx_canvas), true);
                   // White on the team color, unless the color is too light for it.
-                  uint32_t c = (uint32_t) splash_color;
-                  uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-                  bool light = r * 299 + g * 587 + b * 114 > 160000;
-                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex(c), 0);
-                  lv_obj_set_style_text_color(lbl, lv_color_hex(light ? 0x000000 : 0xFFFFFF), 0);
+                  lv_obj_set_style_bg_color(id(tt_splash), lv_color_hex((uint32_t) splash_color), 0);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(::espn::celeb_words_rgb(kind, (uint32_t) splash_color)), 0);
                 }
                 // Over everything, including the no-game screen should the
                 // board change under a long celebration.
@@ -1175,7 +1187,7 @@ script:
             lv_obj_set_hidden(id(tt_gdcard), true);
             return;
           }
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           const bool two = W >= 128;
           lv_obj_set_size(id(tt_gdcard), W, 64);
           lv_obj_t *lbl[::espn::kGamedayCardLinesMax] = {id(tt_gdcard_l0), id(tt_gdcard_l1), id(tt_gdcard_l2),
@@ -1205,7 +1217,7 @@ script:
           condition:
             lambda: |-
               return id(gameday_ctl).gameday_card() >= 0 &&
-                     lv_display_get_horizontal_resolution(lv_display_get_default()) < 128;
+                     gameday::card_w() < 128;
           then:
             - delay: !lambda 'return ::espn::kGamedayCardWordsMs;'
             - lambda: |-
@@ -1227,7 +1239,7 @@ script:
             return;
           }
           // Two columns of 12 characters (60 px in spleen_8) from 128 px up.
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool two = W >= 128;
           lv_obj_set_size(id(tt_top25), W, 64);
           lv_obj_set_width(id(tt_top25_head_lbl), W);
@@ -1244,6 +1256,25 @@ script:
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
 
+  # The golf card (components/gameday/golf.h): a page of the leaderboard,
+  # or nothing. The component turns the pages and sends "golf" for each.
+  - id: gd_golf_card
+    then:
+      - lambda: |-
+          const char *head = id(gameday_ctl).golf_head();
+          if (head[0] == 0) {
+            lv_obj_set_hidden(id(tt_golf), true);
+            return;
+          }
+          const int32_t W = gameday::card_w();
+          lv_obj_set_size(id(tt_golf), W, 64);
+          lv_obj_set_width(id(tt_golf_head_lbl), W);
+          lv_label_set_text(id(tt_golf_head_lbl), head);
+          lv_obj_set_width(id(tt_golf_lbl), W + 2);
+          lv_label_set_text(id(tt_golf_lbl), id(gameday_ctl).golf_text());
+          lv_obj_move_foreground(id(tt_golf));
+          lv_obj_set_hidden(id(tt_golf), false);
+
   # The news card (components/gameday/news.h): its top line ("DAL NEWS")
   # and one headline under it, or nothing. Sent as "news", like "msg".
   - id: gd_news_card
@@ -1254,7 +1285,7 @@ script:
             lv_obj_set_hidden(id(tt_news), true);
             return;
           }
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           lv_obj_set_size(id(tt_news), W, 64);
           lv_obj_set_width(id(tt_news_head_lbl), W);
           lv_label_set_text(id(tt_news_head_lbl), id(gameday_ctl).news_head().c_str());
@@ -1275,7 +1306,7 @@ script:
             lv_obj_set_hidden(id(tt_season), true);
             return;
           }
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           lv_obj_set_size(id(tt_season), W, 64);
           lv_obj_set_width(id(tt_season_head_lbl), W);
           lv_label_set_text(id(tt_season_head_lbl), head.c_str());
@@ -1294,7 +1325,7 @@ script:
     then:
       - lambda: |-
           const gameday::UpdateFields &u = id(gameday_ctl).last_update();
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool wide = W >= 128;
           const int x0 = (W - (wide ? 128 : 64)) / 2;  // a longer chain centers the card
           image::Image *big[8] = {id(gd_wx16_cloud), id(gd_wx16_sun),  id(gd_wx16_moon), id(gd_wx16_part),
@@ -1381,7 +1412,7 @@ script:
             lv_image_set_src(id(tt_picture_img), id(gd_logo_blank)->get_lv_image_dsc());
             return;
           }
-          const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+          const int32_t W = gameday::card_w();
           const uint16_t w = id(gameday_ctl).picture_width(), h = id(gameday_ctl).picture_height();
           memset(&dsc, 0, sizeof(dsc));
           dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -1427,10 +1458,54 @@ script:
           if (id(gd_clock_date))
             put(id(gd_clock_sub_lbl), ::espn::clock_date_text(t));
 
+  # The other scores list in a bigger screen's second area (other_scores.h):
+  # under the board on two rows of modules, beside it on four in a row. Run
+  # every second; the labels are only set when a row changed.
+  - id: gd_more_draw
+    mode: single
+    then:
+      - lambda: |-
+          int32_t x = 0, y = 0;
+          // One big game takes the whole screen (panel_shape.h).
+          if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y))
+            return;
+          static ::espn::OtherView was;  // what the labels show
+          static bool placed = false;
+          ::espn::OtherView v;
+          memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
+          id(gameday_ctl).other_scores_view(v);
+          if (!placed) {
+            placed = true;
+            lv_obj_set_pos(id(tt_more), x, y);
+            lv_obj_set_hidden(id(tt_more), false);
+          }
+          if (memcmp(&v, &was, sizeof(v)) == 0)
+            return;
+          lv_obj_t *const away[::espn::kOtherRows] = {id(tt_more_a1), id(tt_more_a2), id(tt_more_a3),
+                                                      id(tt_more_a4), id(tt_more_a5), id(tt_more_a6)};
+          lv_obj_t *const home[::espn::kOtherRows] = {id(tt_more_h1), id(tt_more_h2), id(tt_more_h3),
+                                                      id(tt_more_h4), id(tt_more_h5), id(tt_more_h6)};
+          lv_obj_t *const status[::espn::kOtherRows] = {id(tt_more_s1), id(tt_more_s2), id(tt_more_s3),
+                                                        id(tt_more_s4), id(tt_more_s5), id(tt_more_s6)};
+          for (size_t i = 0; i < ::espn::kOtherRows; i++) {
+            const ::espn::OtherRow &r = v.rows[i];
+            if (memcmp(&r, &was.rows[i], sizeof(r)) == 0)
+              continue;
+            // A row past the list's end is zeroed: empty text
+            lv_label_set_text(away[i], r.away);
+            lv_label_set_text(home[i], r.home);
+            lv_label_set_text(status[i], r.status);
+            lv_obj_set_style_text_color(away[i], lv_color_hex(r.away_rgb), 0);
+            lv_obj_set_style_text_color(home[i], lv_color_hex(r.home_rgb), 0);
+            lv_obj_set_style_text_color(status[i], lv_color_hex(r.status_rgb), 0);
+          }
+          memcpy((void *) &was, &v, sizeof(v));
+
 interval:
   - interval: 1s
     then:
       - script.execute: gd_clock_tick
+      - script.execute: gd_more_draw
       # The situation row's next line when this one's time is up.
       - lambda: |-
           const ::espn::RowLines &r = id(gameday_ctl).last_update().row;
@@ -1851,51 +1926,6 @@ lvgl:
                   text_align: CENTER
                   text: ""
                   styles: ["tt_st_status_text"]
-
-              # A ranked college side's AP rank: digits on a black patch over
-              # the logo's outer top corner. gd_update places and shows them.
-              - obj:
-                  id: gd_team_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 0
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_team_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
-              - obj:
-                  id: gd_opp_rank_box
-                  scrollbar_mode: "OFF"
-                  x: 53
-                  y: 0
-                  width: 11
-                  height: 9
-                  radius: 0
-                  pad_all: 0
-                  border_width: 0
-                  bg_opa: COVER
-                  bg_color: 0x000000
-                  hidden: true
-                  widgets:
-                    - label:
-                        id: gd_opp_rank_lbl
-                        x: 1
-                        y: 1
-                        text_font: spleen_8
-                        text_color: 0xFFFFFF
-                        text: ""
 
               # Possession: a gold underline under the side that has the ball
               - obj:
@@ -2522,6 +2552,44 @@ lvgl:
                   text_font: spleen_8
                   text_line_space: 3
 
+        # The golf leaderboard, over the board between games (gd_golf_card):
+        # the tour and round, then five rows in one column the width of the
+        # display.
+        - obj:
+            id: tt_golf
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 64
+            height: 64
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label:
+                  id: tt_golf_head_lbl
+                  x: 0
+                  y: 0
+                  width: 64
+                  text_align: CENTER
+                  long_mode: CLIP
+                  text: ""
+                  text_color: 0xFFB000
+                  text_font: spleen_8
+              - label:
+                  id: tt_golf_lbl
+                  x: 0
+                  y: 10
+                  width: 66
+                  long_mode: CLIP
+                  text: ""
+                  text_color: 0xFFFFFF
+                  text_font: spleen_8
+                  text_line_space: 3
+
         # The news card, over the board between games (gd_news_card): the
         # top line, and the headline in the box under it, rolling when long.
         - obj:
@@ -2639,6 +2707,42 @@ lvgl:
                   src: gd_logo_blank
                   x: 0
                   y: 0
+
+        # The second area of a bigger screen (card_size.h): the other scores
+        # list, six rows of away side, home side and status. gd_more_draw
+        # places and fills it; a screen of one card never shows it.
+        - obj:
+            id: tt_more
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 128
+            height: 64
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label: {id: tt_more_a1, x: 0, y: 2, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h1, x: 42, y: 2, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s1, x: 78, y: 2, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a2, x: 0, y: 12, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h2, x: 42, y: 12, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s2, x: 78, y: 12, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a3, x: 0, y: 22, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h3, x: 42, y: 22, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s3, x: 78, y: 22, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a4, x: 0, y: 32, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h4, x: 42, y: 32, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s4, x: 78, y: 32, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a5, x: 0, y: 42, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h5, x: 42, y: 42, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s5, x: 78, y: 42, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_a6, x: 0, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_h6, x: 42, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
+              - label: {id: tt_more_s6, x: 78, y: 52, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
 
       on_load:
         then:

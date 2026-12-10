@@ -10,6 +10,7 @@
 #include <string>
 
 #include "flights.h"
+#include "flights_looks.h"
 #include "flights_page.h"
 
 using namespace espn;
@@ -80,6 +81,15 @@ static void test_urls() {
   CHECK_STR(receiver_url("http://10.0.0.5/data/aircraft.json"), "http://10.0.0.5/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5:8504"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("10.0.0.5/skyaware/data/aircraft.json"), "http://10.0.0.5/skyaware/data/aircraft.json");
+  // The map's address as the browser has it: tar1090, PiAware's SkyAware, and
+  // tar1090 with a plane picked
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("192.168.1.50/tar1090"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/skyaware/"), "http://192.168.1.50:8080/skyaware/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/?icao=a1b2c3"),
+            "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://10.0.0.5:8504/?icao=a1b2c3#map"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://10.0.0.5//"), "http://10.0.0.5/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url(""), "");
   CHECK_STR(receiver_url("   "), "");
   CHECK_STR(receiver_url("my pi"), "");
@@ -679,7 +689,30 @@ static void test_page() {
   CHECK_STR(fl_err_word(FlErr::NONE), "none");
 }
 
+// The owner's pick is the look; with none picked each look has 24 s in turn,
+// the radar first.
+static void test_look_pick() {
+  for (uint32_t ms : {0u, 23999u, 24000u, 100000u}) {
+    CHECK(fl_look_now(1, ms) == FlLook::RADAR);
+    CHECK(fl_look_now(2, ms) == FlLook::SKY);
+    CHECK(fl_look_now(3, ms) == FlLook::BOARD);
+  }
+  CHECK(fl_look_now(0, 0) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 23999) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 24000) == FlLook::SKY);
+  CHECK(fl_look_now(0, 47999) == FlLook::SKY);
+  CHECK(fl_look_now(0, 48000) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 71999) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 72000) == FlLook::RADAR);
+  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0
+  CHECK(fl_look_now(0, 4294967295u) == FlLook::RADAR);
+  // A pick this firmware doesn't know takes turns
+  CHECK(fl_look_now(4, 24000) == FlLook::SKY);
+  CHECK(fl_look_now(255, 0) == FlLook::RADAR);
+}
+
 int main() {
+  test_look_pick();
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();

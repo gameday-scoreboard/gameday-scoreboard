@@ -26,6 +26,22 @@ namespace espn {
 // RAM can spare.
 template<class T> using RecapList = PsVector<T>;
 
+// Stable insertion sort, in place. Must stay in place of std::stable_sort,
+// which takes a heap buffer in internal RAM on every call. Its merge sort
+// also failed the firmware link in gameday.cpp ("l32r: literal target out of
+// range"). The lists are a day's finals at most, so n squared is cheap here.
+template<class It, class Less> void recap_stable_sort(It first, It last, Less less) {
+  if (first == last)
+    return;
+  for (It i = std::next(first); i != last; ++i) {
+    auto v = std::move(*i);
+    It j = i;
+    for (; j != first && less(v, *std::prev(j)); --j)
+      *j = std::move(*std::prev(j));
+    *j = std::move(v);
+  }
+}
+
 // A day the way ESPN's scoreboard `dates=` parameter counts it for a league:
 // US Eastern, shifted like scan_url() (to 4 AM Eastern), so a West Coast
 // game that ends at 1 AM Eastern lands on the day it started.
@@ -174,7 +190,7 @@ inline std::string recap_matchup(const Pending &p) { return p.away_abbr + " at "
 // ESPN lists them. Games outside college football carry no rank and keep
 // kickoff order.
 inline void recap_sort(RecapList<Final> &finals) {
-  std::stable_sort(finals.begin(), finals.end(), [](const Final &a, const Final &b) {
+  recap_stable_sort(finals.begin(), finals.end(), [](const Final &a, const Final &b) {
     if (a.rank != b.rank)
       return a.rank < b.rank;
     return a.kickoff_epoch < b.kickoff_epoch;
@@ -197,7 +213,7 @@ inline void recap_merge(std::vector<RecapDay> &days, RecapDay fresh) {
   recap_sort(fresh.finals);
   if (fresh.finals.size() > kRecapCap)
     fresh.finals.resize(kRecapCap);
-  std::stable_sort(fresh.later.begin(), fresh.later.end(), pending_before);
+  recap_stable_sort(fresh.later.begin(), fresh.later.end(), pending_before);
   if (fresh.later.size() > kRecapLaterCap)
     fresh.later.resize(kRecapLaterCap);
   auto at = days.begin();
@@ -315,6 +331,9 @@ struct RecapCard {
 
 // Which leagues a mode reads, for recap_cards(): 1 << League per league.
 static const uint16_t kRecapNfl = 1 << (int) League::NFL, kRecapCollege = 1 << (int) League::NCAA;
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "recap_bit holds a bit per League value in 16 bits");
 inline uint16_t recap_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
 
 // How long each card stays up.
@@ -368,7 +387,7 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
       later_left[d.league]--;
     }
   }
-  std::stable_sort(later.begin(), later.end(), [&days](const RecapCard &a, const RecapCard &b) {
+  recap_stable_sort(later.begin(), later.end(), [&days](const RecapCard &a, const RecapCard &b) {
     return days[a.day].later[a.final].kickoff_epoch < days[b.day].later[b.final].kickoff_epoch;
   });
   std::vector<RecapCard> out;
