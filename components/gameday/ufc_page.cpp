@@ -8,9 +8,7 @@
 #include "in_place.h"
 #include "ufc_splash.h"
 
-#include <cctype>
 #include <cstring>
-#include <ctime>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -34,6 +32,30 @@ void GamedayComponent::load_ufc_() {
   if (!d.pref.load(&d.prefs))
     d.prefs = PrefsUfc{};
   d.prefs.pinned = d.prefs.pinned != 0 ? 1 : 0;
+  d.follow_pref = global_preferences->make_preference<::espn::UfcFollow>(fnv1_hash("gameday_ufcfollow_v1"));
+  if (!d.follow_pref.load(&d.follow))
+    d.follow = ::espn::UfcFollow{};
+  ::espn::ufc_follow_check(d.follow);
+  ::espn::ufc_fighters_text(d.follow, d.fighters, sizeof(d.fighters));
+}
+
+// The board moves to the bout now followed at once, from the card in hand,
+// and reads that bout's details if the page doesn't have them.
+void GamedayComponent::set_ufc_follow_(const ::espn::UfcFollow &follow) {
+  UfcData &d = this->ufc_;
+  if (memcmp(&follow, &d.follow, sizeof(follow)) == 0)
+    return;
+  d.follow = follow;
+  d.follow_pref.save(&d.follow);
+  ::espn::ufc_fighters_text(d.follow, d.fighters, sizeof(d.fighters));
+  ESP_LOGI(TAG, "UFC: fight cards %s, fighters %s", ::espn::ufc_cards_key(d.follow.cards),
+           d.fighters[0] != '\0' ? d.fighters : "none");
+  const int pick = d.card.valid ? this->ufc_pick_() : -1;
+  d.shown = pick >= 0 ? d.card.bout[pick].id : 0;
+  if (d.shown != 0 && d.shown != d.info.bout)
+    d.read_ms = 0;
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 void GamedayComponent::set_ufc_pinned(bool pinned) {
@@ -47,7 +69,11 @@ void GamedayComponent::set_ufc_pinned(bool pinned) {
 
 uint32_t GamedayComponent::ufc_held_() const {
   const UfcData &d = this->ufc_;
-  return d.held != 0 && millis() - d.held_ms < ::espn::kUfcHoldMs ? d.held : 0;
+  return d.held != 0 && millis() - d.held_ms < ::espn::ufc_hold_ms(d.card, d.held) ? d.held : 0;
+}
+
+int GamedayComponent::ufc_pick_() const {
+  return ::espn::ufc_pick(this->ufc_.card, this->ufc_held_(), this->ufc_.follow);
 }
 
 // Whether the page is up on a lit screen (only then does it read), and its
@@ -97,7 +123,7 @@ void GamedayComponent::ufc_tick_() {
 }
 
 // Main loop: a scoreboard read is due, as often as the card needs
-// (ufc_every), and not while a failure's wait runs.
+// (ufc_read_every), and not while a failure's wait runs.
 bool GamedayComponent::ufc_due_() {
   if (this->busy_ || this->demo_playing_())
     return false;
@@ -106,11 +132,9 @@ bool GamedayComponent::ufc_due_() {
   if (d.fail.waiting(now))
     return false;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-  uint32_t every = ::espn::ufc_every(d.card, tnow);
-  // The main event just ended: its winner and how it ended are still coming in
-  if (every > ::espn::kUfcCardMs && this->ufc_held_() != 0)
-    every = ::espn::kUfcCardMs;
-  return d.read_ms == 0 || now - d.read_ms >= every;
+  const uint32_t every =
+      ::espn::ufc_read_every(d.card, tnow, this->ufc_held_() != 0, d.info_missed, d.info_wait.waiting(now));
+  return d.read_ms == 0 || now - d.read_ms >= every || ::espn::ufc_clock_came(d.no_clock, tnow);
 }
 
 void GamedayComponent::start_ufc_job_() {
@@ -120,6 +144,11 @@ void GamedayComponent::start_ufc_job_() {
   j.need_ufc = true;
   j.ufc_held = ::espn::ufc_read_held(this->ufc_.card, this->ufc_.shown, this->ufc_held_());
   j.ufc_have = this->ufc_.info.bout;
+  j.ufc_follow = this->ufc_.follow;
+  j.ufc_now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  this->ufc_.no_clock = j.ufc_now == 0;
+  j.ufc_tape[0] = this->ufc_.tape[0];
+  j.ufc_tape[1] = this->ufc_.tape[1];
   this->ufc_.read_ms = millis() == 0 ? 1 : millis();
   j.ufc_info_hold = this->ufc_.info_wait.waiting(this->ufc_.read_ms);
   this->start_worker_();
@@ -149,17 +178,25 @@ void GamedayComponent::apply_ufc_job_() {
   }
   d.fail.ms = 0;
   d.fail.b.clear();
-  // The details and the result keep their own wait: a refusal holds off only
-  // those two
+  // The details, the result and the fighters keep their own wait: a refusal
+  // holds off only those
   if (j.ufc_info_tried) {
     const bool waited = d.info_wait.ms != 0;
-    const bool read = j.ufc_info_ok || (j.ufc_result_ok && j.ufc_info_http == 0);
-    if (d.info_wait.result(now, read, j.ufc_info_http, j.retry_after_ms, random_uint32()))
-      ESP_LOGW(TAG, "UFC: ESPN refused the bout's details (HTTP %d), %u in a row; next try in %us, the card reads go on",
+    if (d.info_wait.result(now, j.ufc_info_read, j.ufc_info_http, j.retry_after_ms, random_uint32()))
+      ESP_LOGW(TAG,
+               "UFC: ESPN refused a bout's or fighter's details (HTTP %d), %u in a row; next try in %us, the card "
+               "reads go on",
                j.ufc_info_http, (unsigned) d.info_wait.b.streak, (unsigned) (d.info_wait.backoff_ms / 1000));
     else if (waited && d.info_wait.ms == 0)
-      ESP_LOGI(TAG, "UFC: the bout's details read again");
+      ESP_LOGI(TAG, "UFC: ESPN sends the details again");
   }
+  // One of them missed or waited: the next read comes in minutes
+  // (ufc_read_every), not when the card next needs one. While a refusal's
+  // wait runs, its own line above says when.
+  if (j.ufc_info_missed && !d.info_missed && !d.info_wait.waiting(now))
+    ESP_LOGI(TAG, "UFC: a bout's or fighter's details are missing, reading again in %us",
+             (unsigned) (::espn::kUfcMissMs / 1000));
+  d.info_missed = j.ufc_info_missed;
   // The bout on the board ended since the last read: it stays a while
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;
@@ -187,18 +224,19 @@ void GamedayComponent::apply_ufc_job_() {
              b.red.winner ? b.red.name : b.blue.winner ? b.blue.name : "nobody");
   }
   // The read picked its bout before this one held a bout that just ended, so
-  // its details can be the next bout's: they don't replace the held bout's
-  const int board = ::espn::ufc_pick(d.card, this->ufc_held_());
+  // its details can be the next bout's: they don't replace the held bout's.
+  // Its result can be another bout's the same way, after a follow change.
+  const int board = this->ufc_pick_();
   const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
   if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
-  if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result))
+  if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result, on_board))
     d.result = j.ufc_result;
   // A bout that ended on the board gets its splash once ESPN has the result,
   // and another if ESPN changes who won or how
   if (board >= 0 && on_board == this->ufc_held_() && ::espn::ufc_splash_due(d.splash, d.card.bout[board], d.result)) {
     const ::espn::UfcBout &b = d.card.bout[board];
-    const ::espn::UfcFighter *w = ::espn::ufc_winner(b);
+    const ::espn::UfcFighter *w = ::espn::ufc_winner(b, d.result.method);
     d.splash.bout = b.id;
     d.splash.start_ms = now;
     d.splash.cards_ms = 0;
@@ -210,6 +248,14 @@ void GamedayComponent::apply_ufc_job_() {
   }
   if (board >= 0)
     ::espn::ufc_splash_cards(d.splash, d.card.bout[board], now - d.splash.start_ms);
+  for (int i = 0; i < 2; i++) {
+    const ::espn::UfcTape &t = j.ufc_tape[i];
+    if (t.id == d.tape[i].id)
+      continue;
+    d.tape[i] = t;
+    ESP_LOGI(TAG, "UFC: fighter %u's tape: %u in tall, reach %u.%u in, age %u", (unsigned) t.id, (unsigned) t.height,
+             (unsigned) (t.reach / 10), (unsigned) (t.reach % 10), (unsigned) t.age);
+  }
   if (new_card) {
     ESP_LOGI(TAG, "UFC: %s, %u bouts", d.card.name[0] != '\0' ? d.card.name : "no card listed", (unsigned) d.card.n);
     if (d.card.dropped != 0)
@@ -223,6 +269,12 @@ void GamedayComponent::apply_ufc_job_() {
     if (pick >= 0)
       ESP_LOGI(TAG, "UFC: on the board, %s vs %s, %s", d.card.bout[pick].red.name, d.card.bout[pick].blue.name,
                ::espn::ufc_state_key(d.card.bout[pick].state));
+  }
+  // The followed fighters changed while this read ran, so it read the tape
+  // and details for a bout that may not be the board's: read again now
+  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0) {
+    d.read_ms = 0;
+    ESP_LOGI(TAG, "UFC: the follow changed during the read, reading again");
   }
   this->rebuild_state_(&this->last_fields_);
 }
@@ -289,8 +341,8 @@ void GamedayComponent::ufc_picture_(const char *url, ::espn::UfcPic &out) {
 void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   const UfcData &d = this->ufc_;
   ::espn::UfcPageIn in;
-  in.msg_title = "UFC";
   char when[24] = "";
+  in.msg_title = "UFC";
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   const bool failing = d.fail.ms != 0;
   if (!d.card.valid || ::espn::ufc_stale(failing, d.ok_ms, millis(), ::espn::ufc_every(d.card, tnow))) {
@@ -298,37 +350,48 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     ::espn::ufc_draw(c, in);
     return;
   }
-  const int pick = ::espn::ufc_pick(d.card, this->ufc_held_());
+  const int pick = this->ufc_pick_();
   if (pick < 0) {
-    in.msg_sub = d.card.event != 0 ? "The bouts aren't listed yet" : "No fight card listed right now";
+    // Each fits a 64x64 panel's three lines of 12
+    if (d.card.event == 0)
+      in.msg_sub = "No fight card listed right now";
+    else if (::espn::ufc_main(d.card) < 0)
+      in.msg_sub = "The bouts aren't listed yet";
+    else if (d.fighters[0] != '\0')
+      in.msg_sub = "No fighter you follow on this card";
+    else
+      in.msg_sub = "Fight cards is off in UFC settings";
     ::espn::ufc_draw(c, in);
     return;
   }
   const ::espn::UfcBout &b = d.card.bout[pick];
+  const ::espn::UfcBoutInfo *info = d.info.bout == b.id ? &d.info : nullptr;
+  if (::espn::ufc_before(d.card, pick, tnow)) {
+    // Days or hours to go: the countdown, and the tape on fight day
+    ::espn::UfcWeekIn wk;
+    wk.card = &d.card;
+    wk.bout = pick;
+    wk.info = info;
+    wk.now = tnow;
+    if (b.red.id != 0 && b.blue.id != 0 && d.tape[0].id == b.red.id && d.tape[1].id == b.blue.id) {
+      wk.red = &d.tape[0];
+      wk.blue = &d.tape[1];
+    }
+    ::espn::ufc_week_draw(c, wk);
+    return;
+  }
   in.card = &d.card;
   in.bout = pick;
-  in.info = d.info.bout == b.id ? &d.info : nullptr;
+  in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
+  in.last = &d.result;
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
       ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
     return;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
-  if (tnow != 0 && b.start > tnow && !::espn::ufc_underway(d.card)) {
-    // Before the card: when its part starts, this week by the hour
-    struct tm lt {};
-    const time_t at = (time_t) b.start;
-    localtime_r(&at, &lt);
-    char raw[24];
-    strftime(raw, sizeof(raw), b.start - tnow < 6 * 86400 ? "%a %l:%M %p" : "%a %b %e", &lt);
-    // strftime's %l and %e pad with a space: upper case, single spaces
-    size_t o = 0;
-    for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(when); i++) {
-      const char ch = (char) toupper((unsigned char) raw[i]);
-      if (ch == ' ' && (o == 0 || when[o - 1] == ' '))
-        continue;
-      when[o++] = ch;
-    }
-    when[o] = '\0';
+  if (tnow != 0 && b.start > tnow) {
+    // Before its part of the card, with the card under way: when that starts
+    ::espn::ufc_when_text(when, sizeof(when), b.start, tnow);
     in.when = when;
   }
   this->ufc_pictures_(b, c.w >= 128, in);

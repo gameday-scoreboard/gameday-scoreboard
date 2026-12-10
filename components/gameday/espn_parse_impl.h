@@ -611,7 +611,9 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   ev["status"]["type"]["state"] = true;
   ev["status"]["type"]["completed"] = true;
   ev["status"]["type"]["shortDetail"] = true;
-  JsonObject c = ev["competitions"].add<JsonObject>()["competitors"].add<JsonObject>();
+  JsonObject co = ev["competitions"].add<JsonObject>();
+  co["timeValid"] = true;
+  JsonObject c = co["competitors"].add<JsonObject>();
   c["id"] = true;
   c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
@@ -645,6 +647,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     }
     g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
     JsonObjectConst comp = e["competitions"][0];
+    g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
     for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
       const int r = t["curatedRank"]["current"] | 99;
       if (r >= 1 && r < g.rank)

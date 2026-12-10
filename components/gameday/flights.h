@@ -631,8 +631,9 @@ inline bool fl_ends_with(const std::string &s, const char *tail) {
 }
 
 // The owner's receiver (the flrx setting): a bare host or IP reads tar1090's
-// aircraft.json; a full http:// address ending in .json is used as is. ""
-// for nothing set or an address with a space in it.
+// aircraft.json; its map's address, copied from the browser, the one under
+// that page; a full http:// address ending in .json is used as is. "" for
+// nothing set or an address with a space in it.
 inline std::string receiver_url(const std::string &addr) {
   size_t a = addr.find_first_not_of(" \t"), b = addr.find_last_not_of(" \t");
   if (a == std::string::npos)
@@ -646,9 +647,11 @@ inline std::string receiver_url(const std::string &addr) {
     s = "http://" + s;
   if (fl_ends_with(s, ".json"))
     return s;
+  s = s.substr(0, s.find_first_of("?#"));  // the plane picked on the map
   while (!s.empty() && s.back() == '/')
     s.pop_back();
-  return s + "/tar1090/data/aircraft.json";
+  const bool page = s.find('/', s.find("://") + 3) != std::string::npos;
+  return s + (page ? "/data/aircraft.json" : "/tar1090/data/aircraft.json");
 }
 
 // adsbdb's route for a callsign; the callsign goes out upper case, letters

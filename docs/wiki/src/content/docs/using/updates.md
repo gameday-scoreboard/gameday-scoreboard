@@ -27,7 +27,7 @@ If the check can't reach the update server, the page says **Could not reach the 
 When a new release is out, the panel says so on its ticker: **Update ready: open the Game Day app**, in front of the usual line.
 
 - It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or later if a game the panel follows is live then.
-- It never shows during a live game, and not while the night schedule has the screen off.
+- It never shows during a live game, including the moment Live games moves from one game to the next, and not while the night schedule has the screen off.
 - It goes away once the update is installed.
 - With **Install updates automatically** on, the panel doesn't show it, since it installs the update overnight by itself.
 
@@ -65,6 +65,6 @@ The **Firmware** line says when this happened: **The update to** a version **did
 
 ## Beta versions
 
-Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases.
+Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases. **Follow beta** on the device page's Device tab switches a panel to them.
 
 A beta carries the number of the release it's building toward, like 2026.11.1-beta.5 before 2026.11.1. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
