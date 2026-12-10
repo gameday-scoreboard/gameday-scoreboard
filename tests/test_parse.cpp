@@ -8516,6 +8516,9 @@ static void test_season() {
   CHECK(r.post && !r.post_won);
   CHECK_EQ(std::string(r.round), std::string("NCAA Sweet 16"));
   CHECK_EQ(recap_body(r, Sport::BASKETBALL, "23-10"), std::string("23-10\nlost NCAA Sweet 16"));
+  // The women's (South Carolina, lost the 2026 title game).
+  CHECK(parse_season_str(slurp("fixtures/schedule_wcbb_sc_2026_post.json"), 2579, r));
+  CHECK_EQ(recap_body(r, Sport::BASKETBALL, "31-3"), std::string("31-3\nlost NCAA National Championship"));
 
   CHECK_EQ(season_url(League::NFL, 6, true), schedule_url(League::NFL, 6));
   CHECK_EQ(season_url(League::MLS, 18267, false), schedule_url(League::MLS, 18267));
@@ -8547,6 +8550,10 @@ static void test_season() {
            std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NCAA Men's Basketball Championship - National Championship", "Postseason"),
            std::string("NCAA National Championship"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Regional 4 in Sacramento - Sweet 16", "Postseason"),
+           std::string("NCAA Sweet 16"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Final Four", "Postseason"),
+           std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NIT - Quarterfinal", "Postseason"), std::string("NIT Quarterfinal"));
   CHECK_EQ(season_round("College Basketball Crown - Semifinals", "Postseason"), std::string("Crown Semifinals"));
   CHECK_EQ(season_round("West 2nd Round - Game 6", "Postseason"), std::string("West 2nd Round"));
