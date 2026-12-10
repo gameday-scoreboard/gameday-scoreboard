@@ -66,7 +66,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
 - 📅 **Playlists**: rename a playlist during its **Plays on** hours and the panel still goes back to what it was playing when they end, where it stayed on that playlist
 - 🏆 **Playlists**: when a playlist's **Plays on** hours end, the panel goes back to the tournament it was playing, like Bowl season, where it went to All favorites
-- 📌 **Playlists**: Live games, or a remote button's team or league, picked during a playlist's **Plays on** hours stays up when they end, where the panel went back to what it was playing before
+- 📌 **Playlists**: Live games, or a remote button's league or button-only team, picked during a playlist's **Plays on** hours stays up when they end, where the panel went back to what it was playing before
 - 🕰️ **After the game** set to **Turn off**: pick the clock or another page during your game and the panel stays on until the final has been up a while, where it went dark 30 minutes after you picked, 10 for baseball
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
