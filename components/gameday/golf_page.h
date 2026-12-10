@@ -910,7 +910,10 @@ inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState 
     if (wide) {
       ::golf::draw_race_flag(c, 71, y + 1, flag);
       golf_text(c, 80, y, name, colours[i]);
-      const int up = (int) rows[i].after[0] - (int) (i + 1);
+      // From the golfer's place, which counts ties as the place after round
+      // 1 does, not the row it is drawn on
+      const int now_place = ps.now[i].place != 0 ? (int) ps.now[i].place : (int) (i + 1);
+      const int up = (int) rows[i].after[0] - now_place;
       char tag[6];
       if (up > 0)
         snprintf(tag, sizeof(tag), "+%d", up);
