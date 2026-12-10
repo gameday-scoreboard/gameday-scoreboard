@@ -31,6 +31,7 @@ You can always get past the schedule. During its hours, any of these turns night
 - picking a team or a mode, or changing your favorites, in the app or on the device page
 - **Panel on** on the device page
 - **Turn on for tonight** next to **Night mode until** on the device page
+- a quick press of the [boot button](/using/buttons-and-resets/), when **Screen at night** is off and the panel is dark
 
 The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. Home Assistant automations don't turn night mode off, so one that runs at night can't wake the panel by mistake.
 
