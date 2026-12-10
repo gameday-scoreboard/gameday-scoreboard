@@ -1026,10 +1026,6 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   bool was_active = this->prefs9_.active != 0;
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
-  std::string applied_name = this->list_name_((uint8_t) this->prefs10_.sched_applied);
-  // The playlist to go back to when the schedule ends (0: every favorite).
-  const int8_t before_was = this->prefs10_.sched_before;
-  std::string before_name = before_was > 0 ? this->list_name_((uint8_t) before_was) : std::string();
   std::vector<std::string> old_names, new_names;
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     old_names.push_back(this->list_name_(n));
@@ -1081,23 +1077,14 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   }
   this->prefs9_.active = active;
   this->pref9_.save(&this->prefs9_);
-  // The playlist a schedule put on follows its name too; gone, the schedule
-  // lets go and what plays stays.
-  p10.sched_applied = 0;
-  for (uint8_t n = 1; n <= p.count && !applied_name.empty(); n++)
-    if (this->list_name_(n) == applied_name)
-      p10.sched_applied = (int8_t) n;
-  if (p10.sched_applied == 0) {
+  // The playlist a schedule put on follows its name too, through a rename;
+  // gone, the schedule lets go and what plays stays. So does the one to go
+  // back to: a deleted one gives way to every favorite, since its old number
+  // could point at another playlist, or past the end of the list.
+  p10.sched_applied = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_applied);
+  p10.sched_before = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_before);
+  if (p10.sched_applied == 0)
     p10.sched_before = p10.sched_sport = 0;
-  } else if (before_was > 0) {
-    // So does the one to go back to: a moved playlist is found by its name,
-    // and a deleted one gives way to every favorite. Its old number could
-    // point at another playlist, or past the end of the list.
-    p10.sched_before = 0;
-    for (uint8_t n = 1; n <= p.count && !before_name.empty(); n++)
-      if (this->list_name_(n) == before_name)
-        p10.sched_before = (int8_t) n;
-  }
   this->prefs10_ = p10;
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
