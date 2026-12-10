@@ -1747,6 +1747,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       // climbing from where they were (from the third row when lower).
       uint32_t ids[::golf::kLeaderRows]{};
       int16_t totals[::golf::kLeaderRows]{};
+      bool gone[::golf::kLeaderRows]{};  // no golfer for the row in this read
       int j = -1, n = 0;
       for (uint8_t i = 0; i < ps.nbefore && n < ::golf::kLeaderRows; i++, n++) {
         ids[n] = ps.before[i].id;
@@ -1760,10 +1761,28 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
         ids[j] = q.id;
       }
       totals[j] = q.total;
+      // Once the leader has climbed, the rows under the crown are this
+      // read's: the golfers after the leader, in its order, with its totals.
+      // The read before can have the old leader on a better score.
+      if (::golf::film_time(Film::kNewLeader, t).phase >= ::golf::kLeaderCrown) {
+        uint8_t k = 0;
+        for (int i = 0; i < n; i++) {
+          if (i == j)
+            continue;
+          while (k < ps.nnow && ps.now[k].id == q.id)
+            k++;
+          gone[i] = k >= ps.nnow;
+          if (!gone[i]) {
+            ids[i] = ps.now[k].id;
+            totals[i] = ps.now[k].total;
+          }
+          k++;
+        }
+      }
       ::golf::draw_new_leader(c, t, j);
       for (int i = 0; i < n; i++) {
         const ::golf::LeaderRow r = ::golf::leader_row(i, j, w, t);
-        if (!r.visible || r.y < 9)
+        if (!r.visible || r.y < 9 || gone[i])
           continue;
         const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ids[i]) : nullptr;
         const char *nm = i == j ? q.name : row != nullptr ? (wide ? row->name : row->last) : "";
