@@ -2134,16 +2134,23 @@ void GamedayComponent::remote_number(uint8_t n) {
   }
   this->remote_show_(::espn::RemoteKind::SCOREBOARD);
 }
+
+bool GamedayComponent::remote_does(uint8_t n) const {
+  const ::espn::RemoteAction a = this->remote_action_(n);
+  if (a.kind == ::espn::RemoteKind::NONE)
+    return false;
+  if (a.kind == ::espn::RemoteKind::FAVORITE || (a.kind == ::espn::RemoteKind::TEAM && !a.solo))
+    return !this->fav_empty_((uint8_t) a.fav_slot);
+  return true;
+}
 #endif
 
 bool GamedayComponent::press_favorite(uint8_t slot) {
-  std::string option = this->favorite_option_(slot);
-  // A button-only team is no favorite of its own: its place counts as empty.
-  if (option == "None" || this->fav_solo_(slot - 1)) {
+  if (this->fav_empty_(slot)) {
     ESP_LOGI(TAG, "Favorite %u is empty", (unsigned) slot);
     return false;
   }
-  ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) slot, option.c_str());
+  ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) slot, this->favorite_option_(slot).c_str());
   this->clear_held_(false);
   // In Live games the button switches to Favorites, on that team.
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES)

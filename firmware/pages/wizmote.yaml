@@ -11,8 +11,9 @@
 #
 # While the night schedule has the panel dim or dark, ON, Brighter, NIGHT and
 # 1-4 turn it off for the rest of the night (night_skip in the gameday
-# component), and NIGHT turns it back on. Dimmer leaves the night alone:
-# the panel is already as dim as the owner set it.
+# component), and NIGHT turns it back on. A 1-4 set to Nothing or an empty
+# place leaves a dark panel dark and the night as it is. Dimmer leaves the
+# night alone: the panel is already as dim as the owner set it.
 #
 # Pairing: the panel listens for a new remote only after the owner asks
 # ("Add a remote" on the device page and in the apps turns on WizMote
@@ -62,14 +63,14 @@ script:
           condition:
             lambda: 'return button >= 16 && button <= 19;'
           then:
-            # A numbered button on a dark panel is somebody asking to see something.
-            - lambda: 'id(gameday_ctl).night_skip("the remote");'
-            - if:
-                condition:
-                  lambda: 'return !id(gameday_ctl).display_on();'
-                then:
-                  - light.turn_on: gd_display
-            - lambda: 'id(gameday_ctl).remote_number(button - 15);'
+            # A numbered button on a dark panel is somebody asking to see
+            # something, unless it is set to Nothing or an empty place.
+            - lambda: |-
+                if (id(gameday_ctl).remote_does(button - 15)) {
+                  id(gameday_ctl).night_skip("the remote");
+                  if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
+                }
+                id(gameday_ctl).remote_number(button - 15);
       - if:
           condition:
             lambda: 'return button == 1;'
