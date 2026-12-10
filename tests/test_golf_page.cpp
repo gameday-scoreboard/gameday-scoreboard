@@ -806,6 +806,48 @@ static void test_page_pick() {
   boards[0].next_epoch = now + 3 * day;
   CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::STARTS);
   failed[0] = false;
+
+  // ESPN's answers of 12/9/2026: the LPGA's is the CME final of 11/22 with
+  // no next event, the DP World Tour's the Mauritius Open, starting the next
+  // day. With both tours on: when the Mauritius Open starts, not "No
+  // tournament this week", also with a followed golfer on the old final.
+  boards[0] = GolfBoard();
+  boards[1] = pick_board(GolfState::POST, false, now - 600, now - 17 * day);
+  boards[2] = pick_board(GolfState::PRE, false, now - 600, now + 4 * day);
+  snprintf(boards[2].event, sizeof(boards[2].event), "%s", "AfrAsia Bank Mauritius Open");
+  boards[2].start_epoch = now + day;
+  p = golf_page_pick(boards, failed, lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  CHECK(p.name != nullptr && strcmp(p.name, "AfrAsia Bank Mauritius Open") == 0);
+  CHECK_EQ(p.start, now + day);
+  boards[1].rows[0].favorite = true;
+  p = golf_page_pick(boards, failed, lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  // Two events to come: the one that starts first, whichever tour it is on
+  boards[0] = pick_board(GolfState::PRE, false, now - 600, now + 6 * day);
+  boards[0].start_epoch = now + 3 * day;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  boards[0].start_epoch = now + 3600;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 0);
+  // The next event after a kept final counts as one to come
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - 5 * day);
+  boards[0].next_epoch = now + 3600;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 0);
+  CHECK(p.name == nullptr);
+  // A tour trying again still beats an event to come
+  boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day);
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 1);
+  boards[0] = boards[1] = boards[2] = GolfBoard();
 }
 
 // The recorded RSM document, round 4 done: parsed by the golf read, drawn

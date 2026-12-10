@@ -126,7 +126,7 @@ The panel learns the field from its first read of a tournament, again when the G
 
 ### Before and between tournaments
 
-Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
+Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With more than one tour on and none playing, it names the tournament that starts first, on whichever tour. With no tournament this week on any of them it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
 
 If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, or a tournament's start time has passed and the panel hasn't read it for an hour, it says **No scores right now, trying again** and keeps trying. That beats another tour's result from last week, so a round under way never shows as no tournament. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
 

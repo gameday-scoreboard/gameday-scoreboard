@@ -250,53 +250,13 @@ inline bool golf_page_behind(const GolfBoard &b, int64_t now) {
   return b.event[0] != '\0' && b.start_epoch != 0 && now >= b.start_epoch;
 }
 
-// boards and failed are kGolfSlots long, by golf_slot(); slots are the
-// page's tours as bits. Of the tours read: a round being played first, then
-// an event in progress, then one over (fresh boards only), then a tour the
-// page is trying again for (golf_page_behind); a tour with a followed
-// golfer on its board before one without; then the tours' order.
-inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
-                                   int64_t now) {
-  GolfPagePick p;
-  if (!clock) {
-    p.show = GolfPageShow::NO_CLOCK;
-    return p;
-  }
-  int best_rank = -1;
-  bool any_failed = false;
-  for (int s = 0; s < kGolfSlots; s++) {
-    if (!(slots & (1u << s)))
-      continue;
-    any_failed = any_failed || failed[s];
-    const GolfBoard &b = boards[s];
-    if (!b.valid)
-      continue;
-    int rank = 0;
-    if (golf_fresh(b, now))
-      rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
-    else if (golf_page_behind(b, now))
-      rank = 1;  // trying again beats another tour's old final
-    rank *= 2;
-    for (const auto &r : b.rows)
-      if (r.favorite) {
-        rank++;
-        break;
-      }
-    if (rank > best_rank) {
-      p.slot = s;
-      best_rank = rank;
-    }
-  }
-  if (p.slot < 0) {
-    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
-    return p;
-  }
-  const GolfBoard &b = boards[p.slot];
-  if (golf_fresh(b, now)) {
-    p.show = GolfPageShow::BOARD;
-  } else if (golf_page_behind(b, now)) {
-    p.show = GolfPageShow::RETRYING;
-  } else if (golf_scored(b) && b.state != GolfState::POST) {
+// The message for a tour with no fresh board and none it is trying again
+// for: an event to come, by name, or the next one after a kept final, with
+// no name; else none this week.
+inline void golf_page_message(const GolfBoard &b, int64_t now, GolfPagePick &p) {
+  p.name = nullptr;
+  p.start = 0;
+  if (golf_scored(b) && b.state != GolfState::POST) {
     p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
   } else if (golf_scored(b)) {
     // A final kept past its four days: the next event, when ESPN named one
@@ -308,6 +268,70 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     p.start = b.start_epoch;
   } else {
     p.show = GolfPageShow::NONE;
+  }
+}
+
+// boards and failed are kGolfSlots long, by golf_slot(); slots are the
+// page's tours as bits. Of the tours read: a round being played first, then
+// an event in progress, then one over (fresh boards only), then a tour the
+// page is trying again for (golf_page_behind), then an event to come, the
+// one that starts first; a tour with a followed golfer on its board before
+// one without; then the tours' order.
+inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
+                                   int64_t now) {
+  GolfPagePick p;
+  if (!clock) {
+    p.show = GolfPageShow::NO_CLOCK;
+    return p;
+  }
+  int best_rank = -1;
+  int64_t best_start = 0;
+  bool any_failed = false;
+  for (int s = 0; s < kGolfSlots; s++) {
+    if (!(slots & (1u << s)))
+      continue;
+    any_failed = any_failed || failed[s];
+    const GolfBoard &b = boards[s];
+    if (!b.valid)
+      continue;
+    int rank = 0;
+    int64_t start = 0;
+    if (golf_fresh(b, now)) {
+      rank = b.state == GolfState::POST ? 3 : b.round_live ? 5 : 4;
+    } else if (golf_page_behind(b, now)) {
+      rank = 2;  // trying again beats another tour's old final
+    } else {
+      // An event to come on one tour beats "No tournament this week" on another
+      GolfPagePick m;
+      golf_page_message(b, now, m);
+      if (m.show == GolfPageShow::STARTS) {
+        rank = 1;
+        start = m.start;
+      }
+    }
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite && rank != 2) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank || (rank == 2 && best_rank == 2 && start < best_start)) {
+      p.slot = s;
+      best_rank = rank;
+      best_start = start;
+    }
+  }
+  if (p.slot < 0) {
+    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
+    return p;
+  }
+  const GolfBoard &b = boards[p.slot];
+  if (golf_fresh(b, now)) {
+    p.show = GolfPageShow::BOARD;
+  } else if (golf_page_behind(b, now)) {
+    p.show = GolfPageShow::RETRYING;
+  } else {
+    golf_page_message(b, now, p);
   }
   return p;
 }
