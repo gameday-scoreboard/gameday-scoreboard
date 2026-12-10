@@ -113,7 +113,7 @@ struct WakeState {
   // so it comes back after that game's final.
   bool held{false};
   // The wake turned the panel on, and since then no game of the owner's was
-  // live and nobody turned it off or picked something else.
+  // live and nobody turned it off or went away (WakeInputs::away).
   bool lit{false};
 };
 
@@ -148,7 +148,7 @@ struct WakeInputs {
   bool owner_live{false};
   uint32_t linger_s{0};  // the league's linger, for a game that ends now
   bool power_on{true};
-  bool away{false};    // another page, or a mode that isn't about the owner's teams
+  bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
 };
 

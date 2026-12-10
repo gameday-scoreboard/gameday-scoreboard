@@ -3936,7 +3936,7 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
   const ::espn::OwnerGames games = this->owner_games_();
   in.owner_live = ::espn::owner_live_wake(games);
   in.power_on = this->power_on_;
-  in.away = games.away || !(this->favorites_mode_() || this->live_mode_());
+  in.away = ::espn::picked_away(this->showing_, this->favorites_mode_() || this->live_mode_());
   in.others = games.others;
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
