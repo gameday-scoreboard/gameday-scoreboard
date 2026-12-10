@@ -23,6 +23,7 @@
 #include "gzip_stream.h"
 #include "logo_lru.h"
 #include "panel_text.h"
+#include "racing_big.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -7839,7 +7840,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   return true;
 }
 
-// ---- The F1 page (racing.h, racing_page.h) ----------------------------------
+// ---- The F1 page (racing.h, racing_page.h, racing_big.h) --------------------
 
 void GamedayComponent::load_f1_() {
   this->f1_pref_ = global_preferences->make_preference<PrefsF1>(fnv1_hash("gameday_f1_v1"));
@@ -7914,7 +7915,9 @@ void GamedayComponent::f1_tick_() {
   if (on) {
     const ::espn::F1Scene was = this->f1_data_.dir.scene;
     const uint32_t played = this->f1_data_.dir.play_ms;
-    ::espn::f1_direct(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.scenes, this->f1_data_.prefs.moments != 0,
+    const uint8_t scenes =
+        this->f1_data_.big ? ::espn::f1_big_scenes(this->f1_data_.race) : this->f1_data_.prefs.scenes;
+    ::espn::f1_direct(this->f1_data_.dir, this->f1_data_.race, scenes, this->f1_data_.prefs.moments != 0,
                       this->f1_follow_(), now == 0 ? 1 : now);
     const ::espn::F1Moment &m = this->f1_data_.dir.playing;
     if (m.kind != ::espn::F1MomentKind::NONE && this->f1_data_.dir.play_ms != played) {
@@ -7974,8 +7977,9 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
       j.f1_event = d.week.event;
       j.f1_comp = d.week.s[s].comp;
       ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
-      j.f1_nids = ::espn::f1_pick_reads(d.race, this->f1_data_.prefs.scenes, this->f1_follow_(), now, j.f1_ids,
-                                        ::espn::kF1StatReads);
+      // A bigger screen shows every car's gap at once, whatever scenes are picked
+      j.f1_nids = ::espn::f1_pick_reads(d.race, d.big ? ::espn::kF1AllScenes : d.prefs.scenes, this->f1_follow_(), now,
+                                        j.f1_ids, ::espn::kF1StatReads);
     }
     this->f1_data_.round_ms = now;
   }
@@ -8181,6 +8185,7 @@ void GamedayComponent::apply_f1_job_() {
 
 ::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
   F1Data &d = this->f1_data_;
+  d.big = ::espn::f1_big(f);
   const uint32_t now = millis() == 0 ? 1 : millis();
   ::espn::F1PageIn in;
   in.race = &d.race;
@@ -8237,7 +8242,7 @@ void GamedayComponent::apply_f1_job_() {
     when[o] = '\0';
     in.next_when = when;
   }
-  return ::espn::f1_draw(f, in, d.ps);
+  return ::espn::f1_page_draw(f, in, d.ps);
 }
 
 #if defined(__GNUC__) && !defined(__clang__)

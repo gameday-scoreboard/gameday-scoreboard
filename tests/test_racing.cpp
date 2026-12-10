@@ -18,6 +18,7 @@
 #include "miniz.h"
 #include "poll_timing.h"
 #include "racing.h"
+#include "racing_big.h"
 #include "racing_page.h"
 
 using namespace espn;
@@ -315,7 +316,7 @@ static void test_parsers() {
 
 // ---- Frames ------------------------------------------------------------------
 
-static uint16_t g_px[128 * 64];
+static uint16_t g_px[128 * 128];
 static int frames_drawn = 0;
 
 // The panel's 5x8 font (firmware/fonts/spleen-5x8.bdf): each ASCII glyph's
@@ -385,13 +386,14 @@ static void check_frame(const F1Frame &f, const char *what) {
   }
 }
 
-// Every scene and moment at both widths, at this point in the race.
+// Every scene and moment at every size, at this point in the race.
 static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms) {
-  static F1PageState ps[2];
-  for (int wide = 0; wide < 2; wide++) {
+  static F1PageState ps[4];
+  static const int kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  for (int z = 0; z < 4; z++) {
     F1Frame f;
-    f.w = wide ? 128 : 64;
-    f.h = 64;
+    f.w = kSizes[z][0];
+    f.h = kSizes[z][1];
     f.px = g_px;
     F1Director d;
     F1PageIn in;
@@ -406,7 +408,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "order"};
     for (uint8_t s = 0; s <= (uint8_t) F1Scene::COUNT; s++) {
       d.scene = (F1Scene) s;
-      f1_draw(f, in, ps[wide]);
+      f1_page_draw(f, in, ps[z]);
       check_frame(f, kNames[s]);
     }
     static const F1MomentKind kKinds[] = {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH};
@@ -419,7 +421,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
         for (int i = 0; i < 3 && i < r.n; i++)
           d.playing.podium[i] = r.car[i].id;
         d.play_ms = now_ms - age;
-        CHECK(f1_draw(f, in, ps[wide]) == F1Screen::MOMENT);
+        CHECK(f1_page_draw(f, in, ps[z]) == F1Screen::MOMENT);
         check_frame(f, "moment");
       }
     d.playing = F1Moment{};
@@ -429,11 +431,11 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     idle.next_what = "SPRINT QUALI";
     idle.next_when = "FRI 12:30 PM";
     idle.next_in_s = 3 * 86400 + 5 * 3600;
-    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::NEXT);
+    CHECK(f1_page_draw(f, idle, ps[z]) == F1Screen::NEXT);
     check_frame(f, "next");
     idle.msg_title = "No race data right now";
     idle.msg_sub = "Trying again";
-    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::MESSAGE);
+    CHECK(f1_page_draw(f, idle, ps[z]) == F1Screen::MESSAGE);
     check_frame(f, "message");
   }
 }
