@@ -207,6 +207,64 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
   }
 }
 
+// A score that drops out of a read and comes back is one the board has
+// celebrated already. Seen on a live game (PHI at BUF, 10/21/2026): 1-0 for
+// two minutes, one read of 0-0 with the clock still moving on, then 1-0, and
+// the goal played twice. So the hold goes by the score, not by how old the
+// read looks. A lower score, or a final gone back to live, that stays this
+// long is a real correction, as in score_log.h and ha_events.h.
+constexpr uint32_t kCelebBackHoldMs = 90 * 1000;
+
+// Call read() once for each read of the board's game, before decide_splash
+// compares prev with cur. When what was taken back is there again, it puts it
+// back on prev too, so the pair shows only what is new: 7-0, 0-0, 10-0 is a
+// field goal. Main loop only.
+struct CelebScoreHold {
+  struct Held {
+    int was{-1};  // what was taken back, -1 for nothing
+    uint32_t since{0};
+    // The value prev should have for this read.
+    int read(int prev, int cur, uint32_t now) {
+      if (this->was >= 0) {
+        if (cur >= this->was) {
+          prev = this->was;
+          this->was = -1;
+          return prev;
+        }
+        // A new score under the old one (a touchdown taken off, then the
+        // field goal), or lower for long enough: the correction is real.
+        if (cur > prev || now - this->since >= kCelebBackHoldMs)
+          this->was = -1;
+      }
+      if (this->was < 0 && cur < prev) {
+        this->was = prev;
+        this->since = now;
+      }
+      return prev;
+    }
+  };
+  Held team, opp, over;
+
+  void read(GameSnapshot &prev, const GameSnapshot &cur, uint32_t now) {
+    if (!celeb_same_game(prev, cur) || prev.team_id != cur.team_id) {
+      *this = CelebScoreHold{};
+      return;
+    }
+    const bool team_back = this->team.was >= 0 && cur.team_score == this->team.was;
+    const bool opp_back = this->opp.was >= 0 && cur.opp_score == this->opp.was;
+    prev.team_score = this->team.read(prev.team_score, cur.team_score, now);
+    prev.opp_score = this->opp.read(prev.opp_score, cur.opp_score, now);
+    // Hockey's hat trick goes by the scorer's count, which came back with the goal.
+    if (team_back)
+      prev.nhl.team_scorer_count = 0;
+    if (opp_back)
+      prev.nhl.opp_scorer_count = 0;
+    auto is_over = [](const GameSnapshot &g) { return g.state == GameState::POST && g.completed ? 1 : 0; };
+    if (this->over.read(is_over(prev), is_over(cur), now) == 1)
+      prev.state = GameState::POST;
+  }
+};
+
 // The three and the big plays are read from the scores and the last play,
 // not from a poll's arrival, and the component redraws the board for many
 // reasons between polls (a failed poll's back-off, a setting change, a card

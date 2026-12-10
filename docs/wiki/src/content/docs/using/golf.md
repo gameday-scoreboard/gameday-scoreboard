@@ -28,6 +28,8 @@ A golfer you follow:
 
 A golfer who isn't playing this week simply isn't on the board. They come back the next time they play.
 
+Some weeks a tour plays two tournaments at once. The board is the one your golfer is playing; with no golfer followed in either, it's the first one ESPN lists.
+
 Golf has no games, so it never joins [Live games](/using/modes/), and a golfer isn't offered in a [playlist](/using/favorites/) or on a remote button. A panel in Live games that follows only golfers follows every league until you pick leagues, as a panel with no favorites does, and a golf tour can't be picked there. A panel in Favorite teams that follows only golfers has no team yet, so it plays every league's live games and shows the **Pick your team in the app** code until you add one.
 
 The search needs the phone or computer you're using to reach ESPN. The panel keeps each golfer's name with their ESPN number, so the golfer shows by name on any phone or computer you open the device page on, and in a [backup](/using/backup/).
@@ -115,7 +117,7 @@ With **Moments** on (the switch on the **Golf page** card, on to start with), a 
 - **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
 - **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over, under their name (on a 64 wide panel, the name is on the top line).
 - **Birdie** by a golfer you follow: the putt rolling in, then **BIRDIE** and their score.
-- **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it.
+- **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it. A tie crowns the golfer who just caught up, and the board under the crown has the latest scores.
 - **Cut line**: once ESPN makes the cut after the second round, the last three golfers through and the best two who missed slide up, the line settles under the last golfer on the number (in gold), **MADE IT** stamps on (**IN** on a 64x64 panel), and the count of golfers playing the weekend.
 - **Back nine**: the leaders turning for home on the last day.
 - **Playoff**: the golfers walking onto the tee, and the winner with the trophy once ESPN names one.
@@ -126,7 +128,7 @@ The panel learns the field from its first read of a tournament, again when the G
 
 ### Before and between tournaments
 
-Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
+Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With more than one tour on and none playing, it names the tournament that starts first, on whichever tour. With no tournament this week on any of them it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
 
 If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, or a tournament's start time has passed and the panel hasn't read it for an hour, it says **No scores right now, trying again** and keeps trying. That beats another tour's result from last week, so a round under way never shows as no tournament. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
 

@@ -250,53 +250,13 @@ inline bool golf_page_behind(const GolfBoard &b, int64_t now) {
   return b.event[0] != '\0' && b.start_epoch != 0 && now >= b.start_epoch;
 }
 
-// boards and failed are kGolfSlots long, by golf_slot(); slots are the
-// page's tours as bits. Of the tours read: a round being played first, then
-// an event in progress, then one over (fresh boards only), then a tour the
-// page is trying again for (golf_page_behind); a tour with a followed
-// golfer on its board before one without; then the tours' order.
-inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
-                                   int64_t now) {
-  GolfPagePick p;
-  if (!clock) {
-    p.show = GolfPageShow::NO_CLOCK;
-    return p;
-  }
-  int best_rank = -1;
-  bool any_failed = false;
-  for (int s = 0; s < kGolfSlots; s++) {
-    if (!(slots & (1u << s)))
-      continue;
-    any_failed = any_failed || failed[s];
-    const GolfBoard &b = boards[s];
-    if (!b.valid)
-      continue;
-    int rank = 0;
-    if (golf_fresh(b, now))
-      rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
-    else if (golf_page_behind(b, now))
-      rank = 1;  // trying again beats another tour's old final
-    rank *= 2;
-    for (const auto &r : b.rows)
-      if (r.favorite) {
-        rank++;
-        break;
-      }
-    if (rank > best_rank) {
-      p.slot = s;
-      best_rank = rank;
-    }
-  }
-  if (p.slot < 0) {
-    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
-    return p;
-  }
-  const GolfBoard &b = boards[p.slot];
-  if (golf_fresh(b, now)) {
-    p.show = GolfPageShow::BOARD;
-  } else if (golf_page_behind(b, now)) {
-    p.show = GolfPageShow::RETRYING;
-  } else if (golf_scored(b) && b.state != GolfState::POST) {
+// The message for a tour with no fresh board and none it is trying again
+// for: an event to come, by name, or the next one after a kept final, with
+// no name; else none this week.
+inline void golf_page_message(const GolfBoard &b, int64_t now, GolfPagePick &p) {
+  p.name = nullptr;
+  p.start = 0;
+  if (golf_scored(b) && b.state != GolfState::POST) {
     p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
   } else if (golf_scored(b)) {
     // A final kept past its four days: the next event, when ESPN named one
@@ -308,6 +268,70 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     p.start = b.start_epoch;
   } else {
     p.show = GolfPageShow::NONE;
+  }
+}
+
+// boards and failed are kGolfSlots long, by golf_slot(); slots are the
+// page's tours as bits. Of the tours read: a round being played first, then
+// an event in progress, then one over (fresh boards only), then a tour the
+// page is trying again for (golf_page_behind), then an event to come, the
+// one that starts first; a tour with a followed golfer on its board before
+// one without; then the tours' order.
+inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
+                                   int64_t now) {
+  GolfPagePick p;
+  if (!clock) {
+    p.show = GolfPageShow::NO_CLOCK;
+    return p;
+  }
+  int best_rank = -1;
+  int64_t best_start = 0;
+  bool any_failed = false;
+  for (int s = 0; s < kGolfSlots; s++) {
+    if (!(slots & (1u << s)))
+      continue;
+    any_failed = any_failed || failed[s];
+    const GolfBoard &b = boards[s];
+    if (!b.valid)
+      continue;
+    int rank = 0;
+    int64_t start = 0;
+    if (golf_fresh(b, now)) {
+      rank = b.state == GolfState::POST ? 3 : b.round_live ? 5 : 4;
+    } else if (golf_page_behind(b, now)) {
+      rank = 2;  // trying again beats another tour's old final
+    } else {
+      // An event to come on one tour beats "No tournament this week" on another
+      GolfPagePick m;
+      golf_page_message(b, now, m);
+      if (m.show == GolfPageShow::STARTS) {
+        rank = 1;
+        start = m.start;
+      }
+    }
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite && rank != 2) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank || (rank == 2 && best_rank == 2 && start < best_start)) {
+      p.slot = s;
+      best_rank = rank;
+      best_start = start;
+    }
+  }
+  if (p.slot < 0) {
+    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
+    return p;
+  }
+  const GolfBoard &b = boards[p.slot];
+  if (golf_fresh(b, now)) {
+    p.show = GolfPageShow::BOARD;
+  } else if (golf_page_behind(b, now)) {
+    p.show = GolfPageShow::RETRYING;
+  } else {
+    golf_page_message(b, now, p);
   }
   return p;
 }
@@ -910,7 +934,10 @@ inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState 
     if (wide) {
       ::golf::draw_race_flag(c, 71, y + 1, flag);
       golf_text(c, 80, y, name, colours[i]);
-      const int up = (int) rows[i].after[0] - (int) (i + 1);
+      // From the golfer's place, which counts ties as the place after round
+      // 1 does, not the row it is drawn on
+      const int now_place = ps.now[i].place != 0 ? (int) ps.now[i].place : (int) (i + 1);
+      const int up = (int) rows[i].after[0] - now_place;
       char tag[6];
       if (up > 0)
         snprintf(tag, sizeof(tag), "+%d", up);
@@ -1723,6 +1750,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       // climbing from where they were (from the third row when lower).
       uint32_t ids[::golf::kLeaderRows]{};
       int16_t totals[::golf::kLeaderRows]{};
+      bool gone[::golf::kLeaderRows]{};  // no golfer for the row in this read
       int j = -1, n = 0;
       for (uint8_t i = 0; i < ps.nbefore && n < ::golf::kLeaderRows; i++, n++) {
         ids[n] = ps.before[i].id;
@@ -1736,10 +1764,28 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
         ids[j] = q.id;
       }
       totals[j] = q.total;
+      // Once the leader has climbed, the rows under the crown are this
+      // read's: the golfers after the leader, in its order, with its totals.
+      // The read before can have the old leader on a better score.
+      if (::golf::film_time(Film::kNewLeader, t).phase >= ::golf::kLeaderCrown) {
+        uint8_t k = 0;
+        for (int i = 0; i < n; i++) {
+          if (i == j)
+            continue;
+          while (k < ps.nnow && ps.now[k].id == q.id)
+            k++;
+          gone[i] = k >= ps.nnow;
+          if (!gone[i]) {
+            ids[i] = ps.now[k].id;
+            totals[i] = ps.now[k].total;
+          }
+          k++;
+        }
+      }
       ::golf::draw_new_leader(c, t, j);
       for (int i = 0; i < n; i++) {
         const ::golf::LeaderRow r = ::golf::leader_row(i, j, w, t);
-        if (!r.visible || r.y < 9)
+        if (!r.visible || r.y < 9 || gone[i])
           continue;
         const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ids[i]) : nullptr;
         const char *nm = i == j ? q.name : row != nullptr ? (wide ? row->name : row->last) : "";

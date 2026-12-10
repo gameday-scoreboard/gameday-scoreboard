@@ -59,6 +59,9 @@ constexpr float kEarthKm = 6371.0088f;
 constexpr float kKmPerNm = 1.852f;
 constexpr float kKmPerMi = 1.609344f;
 
+// Look on the device page's Flights card: 0 the looks take turns, 1 the
+// radar, 2 out the window, 3 the flight board (flights_looks.h).
+constexpr uint8_t kFlLookPicks = 4;
 // The flrad setting's steps, the default second.
 constexpr uint8_t kFlRadiusSteps = 5;
 constexpr uint8_t kFlRadiusDefault = 1;
