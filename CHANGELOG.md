@@ -41,7 +41,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### ✨ New
 
-- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, from the early prelims to the main event, with a flash for each knockdown, and between bouts who is up next and the last result
+- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, from the early prelims to the main event, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), and between bouts who is up next and the last result
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
