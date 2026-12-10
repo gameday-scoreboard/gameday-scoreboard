@@ -301,12 +301,20 @@ static bool app_provisioning() {
 // offline restart only runs on a panel that has connected this boot. The
 // slot keeps the new network, which the next boot tries first again
 // (merge_slot()).
-void SavedNetworks::hotspot_save(const std::string &ssid, const std::string &password) {
-  auto *w = wifi::global_wifi_component;
-  if (w == nullptr)
-    return;
-  w->save_wifi_sta(ssid.c_str(), password.c_str());
-  this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
+// ESPHome's form requires neither field, and a blank name with no BSSID
+// matches any open network in range (WiFiScanResult::matches()), so Save
+// with no network picked could put a new panel on a stranger's Wi-Fi.
+bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &password) {
+  if (!wifi_list::storable(ssid.c_str(), password.c_str()))
+    return false;
+  this->defer([this, ssid, password]() {
+    auto *w = wifi::global_wifi_component;
+    if (w == nullptr)
+      return;
+    w->save_wifi_sta(ssid.c_str(), password.c_str());
+    this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
+  });
+  return true;
 }
 
 // In setup after "Reset Wi-Fi" reapply() does nothing: the setup window

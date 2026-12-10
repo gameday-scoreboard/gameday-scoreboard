@@ -76,6 +76,12 @@ inline bool valid(const NetworkList &list) {
 
 inline void clear(NetworkList &list) { memset(&list, 0, sizeof(list)); }
 
+// A name and password that fit a Network, and a name that is not blank.
+inline bool storable(const char *ssid, const char *password) {
+  return ssid != nullptr && ssid[0] != '\0' && strlen(ssid) < SSID_SIZE &&
+         (password == nullptr || strlen(password) < PASSWORD_SIZE);
+}
+
 // Puts a network at the front, where it is tried first. A network already in
 // the list moves up and takes the password given here (a router's password
 // may have changed since). A new one pushes the rest down, and when the list

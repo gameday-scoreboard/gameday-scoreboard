@@ -62,7 +62,11 @@ struct Panel {
     this->nets->note_connected(this->wifi.get_sta());
   }
   // The hotspot page's Save, as components/gameday/hotspot_save.cpp does it.
-  void hotspot_save(const char *ssid, const char *password) { this->nets->hotspot_save(ssid, password); }
+  bool hotspot_save(const char *ssid, const char *password) {
+    const bool saved = this->nets->hotspot_save(ssid, password);
+    this->run(0);
+    return saved;
+  }
   // The names and passwords ESPHome tries, in order, "a:pa,b:pb".
   std::string live_pw() const {
     std::string out;
@@ -251,6 +255,32 @@ static void test_hotspot_save_that_joins() {
   CHECK(q.live_pw() == "IoT:typo");
 }
 
+// Save on the hotspot page with no network picked, or with more than a
+// network name or password can hold, saves nothing. A blank name with no
+// BSSID matches any open network in range (WiFiScanResult::matches()), so a
+// new panel joined a stranger's Wi-Fi.
+static void test_hotspot_save_needs_a_network() {
+  Panel p;
+  p.boot();
+  CHECK(!p.hotspot_save("", ""));
+  CHECK(!p.hotspot_save("", "pw"));
+  CHECK(p.wifi.live.empty());
+  CHECK(p.wifi.slot.get_ssid().empty() && p.wifi.slot.get_password().empty());
+
+  Panel q;
+  q.wifi.save_wifi_sta("Home", "pw-home");
+  q.boot();
+  const std::string name32(32, 'n'), pw64(64, 'p');
+  CHECK(!q.hotspot_save("", ""));
+  CHECK(!q.hotspot_save((name32 + "n").c_str(), "pw"));
+  CHECK(!q.hotspot_save("Cabin", (pw64 + "p").c_str()));
+  CHECK(q.live_pw() == "Home:pw-home");
+  CHECK(q.wifi.slot.get_ssid().str() == "Home");
+  // The longest of each is saved.
+  CHECK(q.hotspot_save(name32.c_str(), pw64.c_str()));
+  CHECK(q.live_pw() == name32 + ":" + pw64);
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -262,6 +292,7 @@ int main() {
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
   test_hotspot_save_that_joins();
+  test_hotspot_save_needs_a_network();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
