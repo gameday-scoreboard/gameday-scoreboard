@@ -379,6 +379,8 @@
      "expect": {"remote": [{"v": "fav", "gone": false}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}]}},
     {"name": "a remote button set to a sport row, all favorites and nothing", "start": {"favs": ["nfl:6", "nba:6", "", ""]}, "set": [["remote1", "sport:basketball"], ["remote3", "all"], ["remote4", "none"]],
      "expect": {"remote": [{"v": "sport:basketball", "gone": false}, {"v": "fav", "gone": false}, {"v": "all", "gone": false}, {"v": "none", "gone": false}]}},
+    {"name": "a remote button set to the volleyball row", "start": {"favs": ["nfl:6", "wcvb:251", "wcvb:158", ""]}, "set": [["remote1", "sport:volleyball"]],
+     "expect": {"remote": [{"v": "sport:volleyball", "gone": false}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}]}},
     {"name": "a remote button's sport row with no favorites is gone", "start": {"favs": ["nfl:6", "nba:6", "", ""], "remote": [{"v": "sport:hockey"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}]}, "set": [["rotate", "5"]],
      "expect": {"remote": [{"v": "sport:hockey", "gone": true}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}, {"v": "fav", "gone": false}]}},
     {"name": "a remote value the panel can't read is refused", "start": {"remote": [{"v": "all"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}]}, "set": [["remote1", "team:dallas"], ["remote2", "sport:curling"]],

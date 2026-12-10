@@ -25,9 +25,9 @@
 // An import is checked whole before anything changes: a value of the wrong
 // type, or text the panel can't read (a team, a time, an address), refuses
 // the document. What this firmware doesn't know or can't take (a key, a team,
-// a league or a time zone from newer firmware, a number out of its range, a
-// favorite past its 16, a message list address it can't read) is left out
-// and listed, so a backup still restores across versions. The nickname and
+// a league, a time zone or a page's scene from newer firmware, a number out of
+// its range, a favorite past its 16, a message list address it can't read) is
+// left out and listed, so a backup still restores across versions. The nickname and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -485,6 +485,24 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           if (op.named == 0)
             continue;
           break;
+        }
+        if (k == "f1scenes" || k == "golfscenes") {
+          // A scene from newer firmware is left out and listed; the scenes
+          // this one has still restore. A missing word isn't a scene.
+          std::string known;
+          for (size_t at = 0, end = 0; end != std::string::npos; at = end + 1) {
+            end = text.find(',', at);
+            const std::string scene = text.substr(at, end == std::string::npos ? end : end - at);
+            if (scene.empty())
+              return detail::settings_fail(out, k + " isn't a value the panel takes.");
+            if (parse_set(k, scene, op, target.fav_max))
+              known += (known.empty() ? "" : ",") + scene;
+            else
+              out.skipped.push_back(k + "=" + scene);
+          }
+          if (known.empty())
+            continue;
+          text = known;
         }
         if (strncmp(k.c_str(), "remote", 6) == 0 && !parse_set(k, text, op, target.fav_max)) {
           // A team or sport this firmware doesn't know: left out and listed.
