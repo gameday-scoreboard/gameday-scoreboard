@@ -111,6 +111,17 @@ void test_steps() {
   // With no pick, the holiday goes down for a card and comes back after it.
   TCHECK(holiday_step(s, true, true, false, xmas, to) == HolStep::END, "a card over the holiday");
   TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "the holiday after the card");
+  // A pick lasts for its own holiday: a baseball owner's one stretch runs from
+  // Halloween past Christmas. The page is up or down when the day ends.
+  for (int up = 0; up < 2; up++) {
+    HolState o;
+    TCHECK(holiday_step(o, true, true, true, h, to) == HolStep::START, "Halloween, page %d", up);
+    TCHECK(holiday_hand_pick(o), "the Halloween pick, page %d", up);
+    TCHECK(holiday_step(o, true, true, true, h, to) == HolStep::NONE, "stays on Halloween, page %d", up);
+    TCHECK(holiday_step(o, true, true, up != 0, -1, to) == HolStep::NONE, "stays on November 1, page %d", up);
+    TCHECK(holiday_step(o, true, true, true, -1, to) == HolStep::NONE, "stays in November, page %d", up);
+    TCHECK(holiday_step(o, true, true, true, xmas, to) == HolStep::START && to == xmas, "Christmas, page %d", up);
+  }
 }
 
 }  // namespace

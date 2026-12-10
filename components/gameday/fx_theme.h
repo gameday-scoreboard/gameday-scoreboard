@@ -135,8 +135,8 @@ inline int holiday_on(int month, int day) {
 
 // What the holiday effect does, ticked with the effect between games.
 // up: the holiday on the screen now, -1 for none. dropped: somebody picked
-// an effect setting by hand during this stretch between games, so no
-// holiday until the next.
+// an effect setting by hand, so this holiday stays off until the stretch
+// between games ends.
 struct HolState {
   int8_t up{-1};
   bool dropped{false};
@@ -156,9 +156,11 @@ enum class HolStep : uint8_t {
 // today's date.
 inline HolStep holiday_step(HolState &s, bool enabled, bool between, bool ours_up, int today, int &to) {
   to = -1;
+  // A baseball team's stretch runs from Halloween past Christmas, so the
+  // pick also ends with its holiday.
+  if (!between || today < 0)
+    s.dropped = false;
   if (!ours_up) {
-    if (!between)
-      s.dropped = false;
     if (s.up < 0)
       return HolStep::NONE;
     s.up = -1;
