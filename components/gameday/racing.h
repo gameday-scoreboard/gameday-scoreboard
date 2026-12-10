@@ -790,7 +790,7 @@ inline void f1_apply_status(F1Race &r, const F1Status &s, uint32_t now_ms) {
 }
 
 // One round's status and order, the status first so an overtake counts its
-// lap. last_ok_ms is when the last round read, 0 for never. A round after a
+// lap, and the podium of a flag in the round taken from the order. last_ok_ms is when the last round read, 0 for never. A round after a
 // gap (the first since a restart, or the page back after more than
 // kF1StaleMs) compares with a race read long ago or never, so what it would
 // tell already happened: lights out at lap 30, a pass from half an hour ago.
@@ -799,6 +799,11 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
                               uint32_t last_ok_ms, uint32_t follow = 0) {
   f1_apply_status(r, s, now_ms);
   f1_apply_order(r, o, w, now_ms, follow);
+  // The flag's podium from the order read with it, not the one before
+  for (uint8_t k = 0; k < r.nm; k++)
+    if (r.moment[k].kind == F1MomentKind::FINISH && r.moment[k].at_ms == now_ms)
+      for (uint8_t i = 0; i < 3 && i < r.n; i++)
+        r.moment[k].podium[i] = r.car[i].id;
   if (last_ok_ms != 0 && now_ms - last_ok_ms <= kF1StaleMs)
     return 0;
   const uint8_t left = r.nm;
