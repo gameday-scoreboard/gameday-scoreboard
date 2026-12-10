@@ -693,6 +693,7 @@ jobs:
           python3 scripts/crash_report.py --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          python3 scripts/newest_release.py --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/promote.py --selftest
           python3 scripts/not_tested_check.py --selftest
@@ -816,6 +817,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # A run by hand or a rerun on an older tag gets this far too.
+      - name: No newer release is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts --exclude-pre-releases --json tagName |
+            python3 scripts/newest_release.py "$GITHUB_REF_NAME"
       - uses: actions/download-artifact@v8
         with:
           pattern: firmware-*
