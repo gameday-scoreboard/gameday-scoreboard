@@ -1482,7 +1482,7 @@ void GamedayComponent::fx_kept_back_() {
   f.kept_pref = global_preferences->make_preference<::espn::FxKept>(fnv1_hash("gameday_fxkept_v1"));
   ::espn::FxKept saved{};
   if (f.kept_pref.load(&saved)) {
-    saved.effect[::espn::kFxEffectNameMax] = ' ';
+    saved.effect[::espn::kFxEffectNameMax] = '\0';
     if (!::espn::fx_kept_comes_back(saved, this->start_reason_)) {
       ESP_LOGW(TAG, "Effects: not back on %s, the panel restarted from a crash or a freeze", saved.effect);
     } else if (::espn::fx_kept_restore(
