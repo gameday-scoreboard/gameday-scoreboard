@@ -386,11 +386,11 @@ const homeColleges = (state) => {
             <div class="ctl" id="wxUnitRow" hidden><label for="wxUnit">Degrees<small>For the weather card and your next game's forecast.</small></label><select id="wxUnit">
               <option value="0">Auto</option><option value="1">Fahrenheit (°F)</option><option value="2">Celsius (°C)</option>
             </select></div>
-            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
+            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page's Sky and Big picture looks. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
               <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
             </select></div>
             <div class="ctl" id="wxLookRow" hidden><label for="wxLook">Weather look<small>How the Weather page draws the weather. Take turns shows a different look each time the page comes up.</small></label><select id="wxLook">
-              <option value="1">Sky</option><option value="2">Big picture</option><option value="0">Take turns</option>
+              <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>

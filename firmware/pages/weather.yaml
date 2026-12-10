@@ -5,7 +5,7 @@
 # whose read carries the next hours, the sunrise and sunset, feels like, the
 # wind and the humidity too.
 #
-# Two looks, picked with the Weather look setting or taking turns, a
+# Three looks, picked with the Weather look setting or taking turns, a
 # different one each time the page comes up (gameday.cpp weather_page_up).
 # The sky look: the whole screen is the sky as it is outside, the weather
 # moving in it (components/gameday/weather_sky.h), with the temperature,
@@ -17,7 +17,10 @@
 # fact. A 256x64 strip and a 128x128 square keep six columns of the next 12
 # hours. The big picture look: one large drawing of the weather on black
 # (components/gameday/weather_big.h), the same texts beside it and the same
-# line and columns. What it says and where is components/gameday/
+# line and columns. The day ahead look: the next 12 hours as a line colored
+# by how warm it is (components/gameday/weather_day.h), the weather now over
+# it and the big picture small in the corner, the hours under the line in
+# place of the line of facts. What it says and where is components/gameday/
 # weather_page.h's; gd_wxp_draw draws the look and its texts into one canvas
 # on the screen's picture in PSRAM, which Flights shares (components/
 # gameday/screen_picture.h). With no forecast to draw, the page is a message

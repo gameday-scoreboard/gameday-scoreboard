@@ -579,7 +579,7 @@ enum class SetKind : uint8_t {
   WXON,         // on, the weather card between games
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
-  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture (weather.h, kWxLookPicks)
+  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, the way the owner's window faces: 0 any, 1 to 8 for N to NW (flights.h facing_ok)

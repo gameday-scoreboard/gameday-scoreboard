@@ -258,10 +258,17 @@ inline uint16_t tkr_fresh(const StripReads &reads, const StripList &games, const
 
 // The page just came up: a league whose last day is too old to show counts as
 // not read yet, so the page says it is loading and not that reads fail. One
-// that failed within its retry wait still has.
-inline void tkr_start_over(StripReads &reads, const StripList &games, const uint8_t *lg, size_t n, uint32_t now) {
+// that failed within its retry wait still has. cut: the leagues (1 << League)
+// waiting only because Alternate's flip stopped their read; no flip comes with
+// the page up, so they are due now.
+inline void tkr_start_over(StripReads &reads, const StripList &games, const uint8_t *lg, size_t n, uint32_t now,
+                           uint16_t cut = 0) {
   for (auto &r : reads) {
-    if (!strip_listed(lg, n, r.league) || !tkr_stale(reads, games, r.league, now))
+    if (!strip_listed(lg, n, r.league))
+      continue;
+    if (cut & (1u << r.league))
+      r.fail_ms = 0;
+    if (!tkr_stale(reads, games, r.league, now))
       continue;
     r.read_ms = 0;
     if (now - r.fail_ms >= kStripRetryMs)

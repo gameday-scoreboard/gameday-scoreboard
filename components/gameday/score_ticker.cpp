@@ -98,7 +98,8 @@ void GamedayComponent::tkr_look_(bool again) {
     for (auto &g : st.games)
       g.on = false;
     ::espn::strip_show(st.reads, st.games, lg, n, now, (int64_t) this->time_->timestamp_now());
-    ::espn::tkr_start_over(st.reads, st.games, lg, n, now);
+    ::espn::tkr_start_over(st.reads, st.games, lg, n, now, st.cut);
+    st.cut = 0;
   }
   const uint16_t was = p.fresh;
   p.fresh = ::espn::tkr_fresh(st.reads, st.games, lg, n, now);

@@ -190,6 +190,24 @@ static void test_order() {
   CHECK_STR(v[3].away, "JAX");  // final
   CHECK_STR(v[4].away, "LV");   // later, by kickoff
   CHECK_STR(v[5].away, "CAR");
+  // Ties (both live, neither ranked) go by kickoff, then the teams, so the
+  // same games sort the same whatever order they came in.
+  {
+    StripList a, b;
+    a.push_back(game("SEA", "LAR", StripState::LIVE, 3, 0, 21, 22, "1st 2:00", false, 99, 5000));
+    a.push_back(game("BUF", "MIA", StripState::LIVE, 0, 7, 23, 24, "2nd 9:00", false, 99, 4000));
+    a.push_back(game("GB", "DET", StripState::LIVE, 0, 0, 13, 14, "1st 8:00", false, 99, 5000));
+    b.push_back(a[2]);
+    b.push_back(a[0]);
+    b.push_back(a[1]);
+    strip_sort(a);
+    strip_sort(b);
+    CHECK_STR(a[0].away, "BUF");  // the earlier kickoff
+    CHECK_STR(a[1].away, "GB");   // same kickoff: the lower team id
+    CHECK_STR(a[2].away, "SEA");
+    for (size_t i = 0; i < a.size(); i++)
+      CHECK_STR(b[i].away, a[i].away);
+  }
   // Two big days: the list keeps them whole, and the ticker runs at most
   // kStripMax of them, the live ones of both leagues first.
   StripList big;
@@ -416,6 +434,14 @@ static void test_read_due() {
   CHECK(strip_has_gap(true, 10));
   CHECK(strip_has_gap(true, 60));
   CHECK(strip_has_gap(false, 5));
+  // A day read in flight stops for the board's read, and for Favorite teams'
+  // Alternate flip when that comes first, so a 5 s switch isn't held to the
+  // read's end (one 4,858 ms read pushed a 5 s switch to about 6 s).
+  CHECK(strip_stop(4000, UINT32_MAX) == StripStop::NONE);
+  CHECK(strip_stop(4000, 2000) == StripStop::NONE);
+  CHECK(strip_stop(4000, 0) == StripStop::SWITCH);
+  CHECK(strip_stop(0, 0) == StripStop::BOARD);  // the board's read: the next gap, as before
+  CHECK(strip_stop(0, UINT32_MAX) == StripStop::BOARD);
 }
 
 // Day reads done from `from` to `to`, looking every second the way the main

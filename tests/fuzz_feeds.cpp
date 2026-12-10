@@ -352,6 +352,27 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
         fprintf(stderr, "big picture feels like too wide: %s\n", v.feels);
         abort();
       }
+      // The day ahead look: drawn whatever hours the read has, its labels
+      // and the line inside the screen
+      in.look = WxLook::DAY;
+      wx_page_compose(in, f, v);
+      n += wx_view_sum(v, in.w) + v.marks;
+      if (v.screen == WxPageScreen::SKY && v.look == WxLook::DAY) {
+        static uint16_t px[256 * 128];
+        F1Frame fr;
+        fr.w = in.w;
+        fr.h = in.h;
+        fr.px = px;
+        WxsTexts out;
+        wx_page_draw(fr, v, (uint32_t) (now_min & 0xFFFF) * 7u, out);
+        for (uint8_t i = 0; i < out.n; i++)
+          if (out.t[i].y < 0 || out.t[i].y + 8 > fr.h || out.t[i].x < 0 ||
+              out.t[i].x + wxs_text_w(out.t[i].s, out.t[i].font) > fr.w) {
+            fprintf(stderr, "day ahead text off the screen: %s at %d,%d\n", out.t[i].s, out.t[i].x, out.t[i].y);
+            abort();
+          }
+        n += out.n;
+      }
       in.look = WxLook::SKY;
       // Every fact the line takes turns on, not only the one up now
       const WxLine l = wx_line_facts(in, f);

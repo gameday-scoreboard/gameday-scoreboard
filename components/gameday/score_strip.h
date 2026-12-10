@@ -53,6 +53,19 @@ constexpr uint32_t kStripGapMs = 6u * 1000u;
 inline bool strip_has_gap(bool on_timer, int switch_s) {
   return !on_timer || (uint32_t) switch_s * 1000u >= kStripGapMs;
 }
+// Whether the main loop stops a day read in flight, and for what: the
+// board's own read coming due (board_in_ms, strip_quiet_ms_), or Favorite
+// teams' Alternate flip (switch_in_ms, favorites.h alternate_flip_in_ms),
+// which can't run while the read holds the worker. A read stopped for the
+// board is due again at the next gap; one stopped for the flip waits
+// kStripRetryMs like a failed one, since at a short Switch every the next
+// gap ends the same way.
+enum class StripStop : uint8_t { NONE, BOARD, SWITCH };
+inline StripStop strip_stop(uint32_t board_in_ms, uint32_t switch_in_ms) {
+  if (board_in_ms == 0)
+    return StripStop::BOARD;
+  return switch_in_ms == 0 ? StripStop::SWITCH : StripStop::NONE;
+}
 // The ticker fits the whole line (no scroll, so no laps to count): turns
 // come this often instead.
 constexpr uint32_t kStripStillTurnMs = 8u * 1000u;

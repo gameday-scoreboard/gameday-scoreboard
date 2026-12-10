@@ -35,7 +35,9 @@ namespace espn {
 
 // Where the picture goes: an s by s box from (x, y). Nothing is drawn outside
 // it but the tips of the sun's rays and the moon's glow, which reach at most
-// kWxbSpill pixels past its sides and top, never below it.
+// kWxbSpill pixels past its sides and top. In a box this small (the day
+// ahead's 19 on 64x64), the rays' tips reach a row below it too, so text
+// under a small box starts two rows down (host test test_day).
 struct WxbBox {
   int x, y, s;
 };
@@ -204,18 +206,32 @@ inline void wxb_bolt(F1Frame &f, int x, int y, float s, bool flash) {
 
 // ---- The look --------------------------------------------------------------
 
-// The picture for `icon` (wx_icon(); MOON is a clear night), by day or
-// `night`, on black over the whole frame, `ms` after the page came up. It
-// clears the frame's texts: the page adds its own after it.
-inline void wx_big(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
+// The frame black, its texts cleared.
+inline void wxb_clear(F1Frame &f) {
   f.nt = 0;
   if (f.px == nullptr || f.w <= 0 || f.h <= 0)
     return;
   const int stride = f.stride > 0 ? f.stride : f.w;
   for (int y = 0; y < f.h; y++)
     memset(f.px + y * stride, 0, sizeof(uint16_t) * f.w);
+}
 
-  const WxbBox b = wx_big_box(f);
+// The picture for `icon` in the box `b`, over what the frame has, drawing
+// nothing outside it but the spill (WxbBox): the big picture look's, and
+// the day ahead look's small one in its corner (weather_day.h).
+inline void wx_big_in(F1Frame &f, const WxbBox &b, WxIcon icon, bool night, uint32_t ms);
+
+// The picture for `icon` (wx_icon(); MOON is a clear night), by day or
+// `night`, on black over the whole frame, `ms` after the page came up. It
+// clears the frame's texts: the page adds its own after it.
+inline void wx_big(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
+  wxb_clear(f);
+  if (f.px == nullptr || f.w <= 0 || f.h <= 0)
+    return;
+  wx_big_in(f, wx_big_box(f), icon, night, ms);
+}
+
+inline void wx_big_in(F1Frame &f, const WxbBox &b, WxIcon icon, bool night, uint32_t ms) {
   const int s = b.s;
   night = night || icon == WxIcon::MOON;
   auto at = [&](float k) { return wxs_round(k * s); };

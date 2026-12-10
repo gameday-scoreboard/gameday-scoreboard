@@ -340,6 +340,19 @@ static void test_says() {
     tkr_start_over(reads, games, lg, 2, t0 + 60 * min);
     CHECK(reads[2].read_ms == t0);  // not the page's league: the board's ticker times it
     reads = kept;
+    // Alternate's flip stopped the NFL's first read 5 s ago: nothing failed,
+    // and it doesn't sit out the wait. The NBA's did fail.
+    const uint32_t at = t0 + 60 * min;
+    reads[0] = {NFL, 0, at - 5000};
+    reads[1] = {NBA, at - 1000, 0};
+    CHECK(strip_due(reads, lg, 2, games, at, 0) == -1);
+    tkr_start_over(reads, games, lg, 2, at, 1u << NFL);
+    CHECK(says(at) == TkrSays::LOADING && strip_due(reads, lg, 2, games, at, 0) == NFL);
+    reads[0] = {NFL, 0, at - 5000};
+    reads[1] = {NBA, 0, at - 5000};
+    tkr_start_over(reads, games, lg, 2, at, 1u << NFL);
+    CHECK(reads[0].fail_ms == 0 && reads[1].fail_ms == at - 5000 && says(at) == TkrSays::FAILED);
+    reads = kept;
   }
   games.push_back(game(NFL, StripState::LIVE, "PHI", 7, "DAL", 14, "1st 6:43"));
   games.push_back(game(NBA, StripState::FINAL, "LAL", 99, "BOS", 101, "Final"));

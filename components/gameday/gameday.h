@@ -1442,6 +1442,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The same for the ticker's day reads (score_strip.h), which also fit
   // between a live favorite's polls: espn_quiet_ms_() says 0 the whole game.
   uint32_t strip_quiet_ms_() const;
+  // Favorite teams on Alternate: ms to the next flip, UINT32_MAX for none.
+  uint32_t alt_flip_in_ms_() const;
+  // The day read in flight was stopped for Alternate's flip (strip_stop), so
+  // it waits kStripRetryMs. Main loop only: set in loop(), read when the job
+  // is applied, cleared when a day read starts.
+  bool strip_cut_switch_{false};
   std::atomic<uint64_t> wx_bytes_{0};
   std::atomic<uint32_t> wx_requests_{0};
   // The Flights page (flights.h, flights_page.h, pages/flights.yaml): its
@@ -1645,6 +1651,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t look_bout{0};
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
     ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
+    bool info_missed{false};  // the last read missed one of those or held them back (ufc_read_every)
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };
   UfcData &ufc_{psram_object<UfcData>()};
@@ -2193,6 +2200,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool ufc_info_tried{false};  // the details or a fighter's document were asked for
     bool ufc_info_read{false};   // the last of those asked for was read
     int ufc_info_http{0};        // its HTTP status when it failed, 0 for no answer
+    bool ufc_info_missed{false};  // one of those failed, or the hold kept the bout's from being asked for
   };
   void start_job_();
   void start_worker_();
@@ -2242,6 +2250,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A summary read is due: the board's game is at a stage the card reads at,
   // that stage hasn't been read for it, and a failed read's minute is up.
   bool leaders_due_() const;
+  // And it fits before a Live games switch on the plain timer.
+  bool leaders_fit_(uint32_t now) const;
   // The league of the game on the board: the followed live game's, the shown
   // favorite's, else favorite #1's.
   League board_league_() const;
@@ -2731,6 +2741,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t still_ms{0};   // a line that fits doesn't scroll: it turns on this clock
     uint32_t a{0}, b{0};    // the board's game's teams, which the strip leaves out
     bool board{false};      // the board shows a game, so the strip goes after its line
+    uint16_t cut{0};        // leagues waiting kStripRetryMs after a read stopped for the flip, not a failed one
     uint32_t cuts{0};       // day reads stopped for the board's read, since boot
     lv_obj_t *lbl{nullptr};
     float speed{NAN};
@@ -2765,6 +2776,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
+  ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
   bool fav_choose_(int64_t now_epoch);  // true when the shown entry changed
   void fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch);
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
