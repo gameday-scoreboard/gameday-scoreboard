@@ -44,6 +44,8 @@ Lost the page? Hold the button on the controller for about 1.5 seconds and the p
 | Premier League (EPL) | Every team |
 | NWSL | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
+| F1 | One driver, under **Follow** on the **F1** card under Customize instead of in the team chooser. See [F1](/using/f1/) |
+| UFC | Fighters, by name, on the **UFC** card under Customize instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
