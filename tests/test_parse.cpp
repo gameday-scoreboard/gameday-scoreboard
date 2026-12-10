@@ -1332,6 +1332,69 @@ static void test_ha_events_stale() {
   CHECK(wr.update(x, at).empty());  // the old copy went away, the 7 never counted twice
 }
 
+// What comes while a score is being taken back goes out once the 90 s are up.
+static void test_ha_events_after_correction() {
+  // A goal ruled out, then full time: one final, a draw.
+  HaTracker t;
+  t.update(live(2, 1), ha_ctx(0));
+  CHECK(t.update(live(1, 1), ha_ctx(10)).empty());
+  GameSnapshot over = live(1, 1, GameState::POST);
+  CHECK(t.update(over, ha_ctx(70)).empty());
+  auto e = t.update(over, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("draw"));
+  CHECK(t.update(over, ha_ctx(120)).empty());
+
+  // A touchdown overturned, then a field goal.
+  HaTracker f;
+  f.update(live(6, 7), ha_ctx(0));
+  CHECK(f.update(live(0, 7), ha_ctx(10)).empty());
+  CHECK(f.update(live(3, 7), ha_ctx(60)).empty());
+  e = f.update(live(3, 7), ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
+  CHECK(f.update(live(3, 7), ha_ctx(120)).empty());
+
+  // The same, read from the other side when the 90 s are up.
+  HaTracker o;
+  o.update(live(6, 7), ha_ctx(0));
+  o.update(live(0, 7), ha_ctx(10));
+  GameSnapshot theirs = live(7, 3);
+  std::swap(theirs.team_abbr, theirs.opp_abbr);
+  e = o.update(theirs, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].team, std::string("DAL"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+
+  // A basket at the buzzer waved off: the lower score and the final are the
+  // same read.
+  HaTracker b;
+  b.update(live(78, 77), ha_ctx(0));
+  over = live(76, 77, GameState::POST);
+  CHECK(b.update(over, ha_ctx(10)).empty());
+  e = b.update(over, ha_ctx(100));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("loss"));
+  CHECK(b.update(over, ha_ctx(110)).empty());
+
+  // A final already sent, its score corrected later: no second one.
+  HaTracker d;
+  d.update(live(78, 77), ha_ctx(0));
+  CHECK_EQ(kinds(d.update(live(78, 77, GameState::POST), ha_ctx(10))), std::string("final"));
+  CHECK(d.update(over, ha_ctx(20)).empty());
+  CHECK(d.update(over, ha_ctx(110)).empty());
+  CHECK(d.update(over, ha_ctx(120)).empty());
+
+  // Both scores taken back, one after the other: nothing to send.
+  HaTracker two;
+  two.update(live(2, 1), ha_ctx(0));
+  CHECK(two.update(live(1, 1), ha_ctx(10)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(60)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(110)).empty());
+  CHECK_EQ(kinds(two.update(live(2, 0), ha_ctx(120))), std::string("score"));
+}
+
 // The fields Home Assistant and the webhook get, and the sensors' words.
 static void test_ha_fields() {
   HaTracker t;
@@ -12295,6 +12358,7 @@ int main() {
   test_ha_game_events();
   test_ha_pregame();
   test_ha_events_stale();
+  test_ha_events_after_correction();
   test_ha_fields();
   test_line_score();
   test_game_leaders();
