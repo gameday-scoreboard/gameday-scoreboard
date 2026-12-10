@@ -630,6 +630,8 @@ jobs:
           done
           notes="Beta firmware, not for customers. $BETA from $GITHUB_SHA. Panels with Follow beta on read it from install.gameday-scoreboard.com/firmware/<variant>-beta/; this prerelease only stores the files between site deploys."
           if gh release view beta-firmware >/dev/null 2>&1; then
+            # The beta this one replaces, for panels that have seen only that.
+            python3 scripts/version_folders.py previous-beta release "$BETA"
             gh release upload beta-firmware release/*.zip --clobber
             # A file this run didn't make is a board no longer built. Left on,
             # it is an older beta than the rest, and add_beta_channel.sh then
@@ -708,6 +710,7 @@ jobs:
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
+          python3 scripts/version_folders.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data
@@ -857,6 +860,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/add_beta_channel.sh site
+      # A panel installs the file named in the manifest it last read, so the
+      # release before this one has to stay on the site.
+      - name: Give each version its own folder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/version_folders.py site site
+          bash scripts/check_site_firmware.sh site "$GITHUB_REF_NAME"
+          ls -R site/firmware
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
