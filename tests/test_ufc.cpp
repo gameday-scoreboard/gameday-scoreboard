@@ -109,6 +109,12 @@ static void test_words() {
   CHECK_STR(b, "MIZUKI");
   ufc_surname(b, sizeof(b), nullptr, "Jon Jones");
   CHECK_STR(b, "JONES");
+  ufc_surname(b, sizeof(b), nullptr, "Kai Kamaka III");
+  CHECK_STR(b, "KAMAKA III");
+  ufc_surname(b, sizeof(b), nullptr, "Carlos Rodrigues Jr.");
+  CHECK_STR(b, "RODRIGUES JR.");
+  ufc_surname(b, sizeof(b), nullptr, "Kamaka III");
+  CHECK_STR(b, "KAMAKA III");
   ufc_surname(b, sizeof(b), nullptr, nullptr);
   CHECK_STR(b, "");
   ufc_surname(b, 8, "A. Abdurakhimov", nullptr);  // cut to the buffer
@@ -163,6 +169,23 @@ static void test_words() {
   CHECK_STR(b, "GARRY");
   ufc_fit(b, sizeof(b), "ADESANYA", 5);
   CHECK_STR(b, "ADESA");
+  // A JR. or a III comes off first, and is never the name
+  ufc_fit(b, sizeof(b), "RODRIGUES JR.", 13);
+  CHECK_STR(b, "RODRIGUES JR.");
+  ufc_fit(b, sizeof(b), "RODRIGUES JR.", 12);
+  CHECK_STR(b, "RODRIGUES");
+  ufc_fit(b, sizeof(b), "RODRIGUES JR", 11);
+  CHECK_STR(b, "RODRIGUES");
+  ufc_fit(b, sizeof(b), "KAMAKA III", 9);
+  CHECK_STR(b, "KAMAKA");
+  ufc_fit(b, sizeof(b), "MACHADO GARRY JR.", 12);
+  CHECK_STR(b, "GARRY");
+  ufc_fit(b, sizeof(b), "RODRIGUES SR.", 5);
+  CHECK_STR(b, "RODRI");
+  ufc_fit(b, sizeof(b), "DE LA IVANOV", 9);  // only a whole word is one
+  CHECK_STR(b, "IVANOV");
+  ufc_fit(b, sizeof(b), "JR.", 2);
+  CHECK_STR(b, "JR");
 }
 
 static void test_cards() {

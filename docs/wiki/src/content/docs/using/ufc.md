@@ -56,7 +56,7 @@ Both make way for the bout board when the first fighters of the night walk out.
 
 On a two-panel (128x64) board:
 
-- Along the top, both fighters' last names: the red corner on the left in red, the blue corner on the right in blue.
+- Along the top, both fighters' last names: the red corner on the left in red, the blue corner on the right in blue. A name too long for its spot drops a **JR.** or **III** first.
 - In the middle, the round (**R3**) or what's happening, and under it the round clock.
 - At the sides, each fighter's face, with their record under it, like **24-6**. A draw count shows only when a fighter has draws, like **15-10-2**.
 - Under the clock, a dot for each scheduled round: white for rounds done, gold for the one on.

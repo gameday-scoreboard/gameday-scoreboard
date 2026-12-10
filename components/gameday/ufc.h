@@ -34,6 +34,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <strings.h>
 
 #include "espn_parse.h"
 #include "poll_timing.h"
@@ -261,10 +262,26 @@ inline uint32_t ufc_id(JsonVariantConst v) {
 
 inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
 
+// Where the last word of s[0..len) starts, 0 when it is the only one.
+inline size_t ufc_last_word(const char *s, size_t len) {
+  while (len > 0 && s[len - 1] != ' ')
+    len--;
+  return len;
+}
+
+// A last word that isn't a name by itself: "Jr.", "SR", "III".
+inline bool ufc_suffix(const char *word) {
+  for (const char *s : {"JR", "JR.", "SR", "SR.", "II", "III", "IV"})
+    if (strcasecmp(word, s) == 0)
+      return true;
+  return false;
+}
+
 }  // namespace detail
 
 // The surname, as the board names a fighter: what follows the initial in
-// ESPN's shortName ("I. Machado Garry"), else the last word of displayName.
+// ESPN's shortName ("I. Machado Garry"), else the last word of displayName,
+// with the word before it when that is a "Jr." or a "III".
 inline void ufc_surname(char *out, size_t n, const char *short_name, const char *display_name) {
   const char *src = nullptr;
   if (short_name != nullptr) {
@@ -273,8 +290,10 @@ inline void ufc_surname(char *out, size_t n, const char *short_name, const char 
       src = dot + 2;
   }
   if (src == nullptr && display_name != nullptr && display_name[0] != '\0') {
-    const char *sp = strrchr(display_name, ' ');
-    src = sp != nullptr && sp[1] != '\0' ? sp + 1 : display_name;
+    size_t at = detail::ufc_last_word(display_name, strlen(display_name));
+    if (at > 0 && detail::ufc_suffix(display_name + at))
+      at = detail::ufc_last_word(display_name, at - 1);
+    src = display_name[at] != '\0' ? display_name + at : display_name;
   }
   if (src == nullptr)
     src = short_name;
