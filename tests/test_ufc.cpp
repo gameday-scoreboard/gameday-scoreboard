@@ -286,11 +286,20 @@ static void test_cards() {
   CHECK_EQ(ufc_pick(d, d.bout[2].id, kWhole), 2);
   CHECK_EQ(ufc_pick(d, 12345, kWhole), 13);  // a held bout ESPN dropped
   // Three minutes with bouts to come, 15 for the last one of the night
-  CHECK_EQ(ufc_hold_ms(d), 15u * 60 * 1000);
-  CHECK_EQ(ufc_hold_ms(e), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(d, d.bout[13].id), 15u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(e, e.bout[1].id), 3u * 60 * 1000);
   UfcCard one = d;
   one.bout[13].state = UfcState::SCHEDULED;
-  CHECK_EQ(ufc_hold_ms(one), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(one, one.bout[12].id), 3u * 60 * 1000);
+  // An earlier bout keeps its three minutes once the main event is over: the
+  // co-main, ended under 15 minutes before it, isn't held again
+  CHECK_EQ(ufc_hold_ms(d, d.bout[12].id), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(d, 0), 3u * 60 * 1000);
+  // With the main event cancelled the co-main is the night's last
+  UfcCard cut = d;
+  cut.bout[13].state = UfcState::CANCELED;
+  CHECK_EQ(ufc_hold_ms(cut, cut.bout[12].id), 15u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(cut, cut.bout[11].id), 3u * 60 * 1000);
 }
 
 // What the owner follows. ESPN's own card parts (its fightcenter document)
@@ -1118,6 +1127,19 @@ static void test_results() {
   CHECK_EQ(ufc_result_for(after, ufc_pick(after, id, kWhole)), 1);
   CHECK_EQ(ufc_result_for(after, ufc_pick(after, id, follow(UfcCards::MAIN))), -1);
   CHECK_EQ(ufc_result_for(after, ufc_pick(after, id, follow(UfcCards::OFF, "4275043:Park"))), 1);  // their fighter's
+  // Up next, the bout before it, for the LAST line: a panel switched to UFC
+  // between bouts, or one whose last bout was never on its board
+  UfcCard next = after;
+  next.bout[2].state = UfcState::WALKOUT;
+  CHECK_EQ(ufc_pick(next, 0, kWhole), 2);
+  CHECK_EQ(ufc_result_for(next, 2), 1);
+  next.bout[2].state = UfcState::LIVE;  // not while it is on
+  CHECK_EQ(ufc_result_for(next, 2), -1);
+  UfcCard mains = card("card_done.json");  // following the main event: the co-main's
+  mains.bout[13].state = UfcState::PRE_FIGHT;
+  CHECK_EQ(ufc_pick(mains, 0, follow(UfcCards::MAIN)), 13);
+  CHECK_EQ(ufc_result_for(mains, 13), 12);
+  CHECK_EQ(ufc_result_for(mains, -1), -1);
   CHECK_EQ(ufc_read_held(after, id, id), id);  // held: until the hold ends
   CHECK_EQ(ufc_read_held(after, id, 0), 0u);
   CHECK_EQ(ufc_read_held(after, 12345, 0), 0u);
@@ -1305,6 +1327,72 @@ static void test_splash_frames() {
     CHECK_EQ(stale.count(kUfcGold), 0);
     CHECK(stale.px == fair.px);
   }
+  // The board after the splash, and Up next's last result once the main
+  // event walks out: drawn as for a scoreboard with no winner set, so no
+  // name dimmed as the loser and none named as the winner
+  UfcCard fixed = done;
+  fixed.bout[12].red.winner = false;
+  UfcCard walk = done, walk_fixed = fixed;
+  walk.bout[13].state = walk_fixed.bout[13].state = UfcState::WALKOUT;
+  CHECK(ufc_between(walk, walk.bout[13]));
+  for (bool faces : {true, false}) {
+    UfcPageIn st, fa;
+    st.faces = fa.faces = faces;
+    st.result = fa.result = st.last = fa.last = &nc;
+    st.card = &done;
+    fa.card = &fixed;
+    st.bout = fa.bout = 12;
+    Frame sw(128, 64), sn(64, 64), fw(128, 64), fn(64, 64);
+    draw_both(faces ? "nc-board-faces" : "nc-board-flags", st, sw, sn);
+    draw_both("nc-board-fair", fa, fw, fn);
+    CHECK(sw.px == fw.px);
+    CHECK(sn.px == fn.px);
+    st.card = &walk;
+    fa.card = &walk_fixed;
+    st.bout = fa.bout = 13;
+    st.result = fa.result = nullptr;
+    draw_both(faces ? "nc-next-faces" : "nc-next-flags", st, sw, sn);
+    draw_both("nc-next-fair", fa, fw, fn);
+    CHECK(sw.px == fw.px);
+    CHECK(sn.px == fn.px);
+    // Without the result read it still names the scoreboard's winner
+    st.last = nullptr;
+    Frame ow(128, 64), on(64, 64);
+    draw_both("nc-next-unread", st, ow, on);
+    CHECK(ow.px != sw.px);
+  }
+  // Up next's last result says how, from the result read when it is that
+  // bout's (MACHADO GARRY by KO in round 4, the 12/5 co-main)
+  char last[32];
+  const UfcResult ko = result("ko", won.id), other = result("no_contest", done.bout[11].id),
+                  drawn = result("draw", won.id);
+  for (size_t max : {19, 12}) {
+    espn::detail::ufc_last_text(last, sizeof(last), done, 13, max, &ko);
+    CHECK_STR(last, "GARRY KO R4");
+    espn::detail::ufc_last_text(last, sizeof(last), done, 13, max, &nc);
+    CHECK_STR(last, "NC R4");
+    espn::detail::ufc_last_text(last, sizeof(last), done, 13, max, &drawn);
+    CHECK_STR(last, "DRAW R4");
+    espn::detail::ufc_last_text(last, sizeof(last), done, 13, max, nullptr);  // not read
+    CHECK_STR(last, "GARRY R4");
+    espn::detail::ufc_last_text(last, sizeof(last), done, 13, max, &other);  // another bout's
+    CHECK_STR(last, "GARRY R4");
+  }
+  // A long name gives way to the method, then the round goes
+  UfcCard longer = done;
+  snprintf(longer.bout[12].red.name, sizeof(longer.bout[12].red.name), "DANIYALBEKOV");
+  longer.bout[12].round = 3;
+  const UfcResult split = result("split", won.id);
+  espn::detail::ufc_last_text(last, sizeof(last), longer, 13, 19, &split);
+  CHECK_STR(last, "DANIYALBEK SPLIT R3");
+  espn::detail::ufc_last_text(last, sizeof(last), longer, 13, 12, &split);
+  CHECK_STR(last, "DANIYA SPLIT");
+  espn::detail::ufc_last_text(last, sizeof(last), longer, 13, 12, &ko);
+  CHECK_STR(last, "DANIYA KO R3");
+  CHECK_EQ(strlen(last), 12u);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.blue, kUfcBlue, &ko), kUfcDim);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.blue, kUfcBlue, &nc), kUfcBlue);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.red, kUfcRed, &ko), kUfcRed);
   // Until its result is read, and for one the panel has no word for
   char st[24];
   ufc_state_text(st, sizeof(st), done.bout[12], done, nullptr);
@@ -1650,9 +1738,9 @@ static void test_between() {
   CHECK_EQ(ufc_last_final(p, 1), 0);
   espn::detail::ufc_next_text(t, sizeof(t), p, 1);
   CHECK_STR(t, "BOUT 2/14");
-  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 12);
+  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 19);
   CHECK_STR(t, "DANIYALBEKOV R3");
-  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 9);
+  espn::detail::ufc_last_text(t, sizeof(t), p, 1, 12);
   CHECK_STR(t, "DANIYALBE R3");
   UfcCard w = card("card_walkout.json");
   espn::detail::ufc_next_text(t, sizeof(t), w, 1);
@@ -1732,7 +1820,7 @@ static void test_between() {
   CHECK(wide.count(kUfcRed, 28, 11, 99, 22) > 40);
   CHECK(wide.count(kUfcBlue, 28, 30, 99, 41) > 40);
   CHECK(wide.count(kUfcGrey, 0, 56, 127, 63) > 60);  // LAST: MACHADO GARRY's
-  espn::detail::ufc_last_text(t, sizeof(t), m, 13, 12);
+  espn::detail::ufc_last_text(t, sizeof(t), m, 13, 19);
   CHECK_STR(t, "GARRY R4");
   CHECK(narrow.count(kUfcRed, 0, 19, 63, 26) > 20);
   CHECK(narrow.count(kUfcBlue, 0, 28, 63, 35) > 20);
@@ -1756,13 +1844,40 @@ static void test_between() {
   in.bout = 0;
   draw_both("next-first", in, wide, narrow);
 
-  // Every bout of the night as the next one: each line fits
+  // Every bout of the night as the next one, after each way a bout ends:
+  // each line fits
+  const char *const ways[] = {"ko", "sub", "unanimous", "split", "draw", "no_contest", "majority", "dq", "doctor"};
   for (int i = 1; i < m.n; i++) {
-    espn::detail::ufc_last_text(t, sizeof(t), m, i, 12);
-    CHECK(t[0] != '\0' && ufc_text_w("LAST: ", UfcFont::F8) + ufc_text_w(t, UfcFont::F8) <= 128);
-    espn::detail::ufc_last_text(t, sizeof(t), m, i, 9);
-    CHECK(ufc_text_w(t, UfcFont::F8) <= 64);
+    for (const char *way : ways) {
+      const UfcResult r = result(way, m.bout[ufc_last_final(m, i)].id);
+      espn::detail::ufc_last_text(t, sizeof(t), m, i, 19, &r);
+      CHECK(t[0] != '\0' && ufc_text_w("LAST: ", UfcFont::F8) + ufc_text_w(t, UfcFont::F8) <= 128);
+      espn::detail::ufc_last_text(t, sizeof(t), m, i, 12, &r);
+      CHECK(t[0] != '\0' && ufc_text_w(t, UfcFont::F8) <= 64);
+    }
   }
+  // ... and the place on the card over it at 64x64, whole: CO-MAIN EVENT's
+  // T would lose its last column, EARLY PRELIMS ends on a blank one
+  UfcBoutInfo where;
+  in.card = &m;
+  in.bout = 12;
+  in.info = &where;
+  for (int match : {1, 2, 3}) {
+    for (const char *seg : {"MAIN CARD", "PRELIMS", "EARLY PRELIMS"}) {
+      where.match = match;
+      snprintf(where.segment, sizeof(where.segment), "%s", seg);
+      const char *place = espn::detail::ufc_next_place(in, true);
+      Frame room(80, 8);
+      ufc_text_c(room.c, 32, 0, place, kUfcGrey, UfcFont::F8);
+      CHECK(room.count(kUfcGrey) > 0);
+      CHECK_EQ(room.count(kUfcGrey, 64, 0, 79, 7), 0);
+    }
+  }
+  CHECK_STR(espn::detail::ufc_next_place(in, true), "EARLY PRELIMS");
+  where.match = 2;
+  CHECK_STR(espn::detail::ufc_next_place(in, true), "CO-MAIN");
+  CHECK_STR(espn::detail::ufc_next_place(in), "CO-MAIN EVENT");
+  in.info = nullptr;
   // The longest names and records clear each other at 128x64: CUTELABA's
   // 20-13-1 beside a 12 letter name
   m.bout[13].blue = m.bout[8].blue;

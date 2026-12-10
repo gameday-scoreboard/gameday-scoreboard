@@ -33,7 +33,7 @@ A change shows on the panel right away, and both settings stay through restarts 
 Out of the bouts you follow, the panel picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout you follow starts sooner. The last bout of the night stays up.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next bout you follow starts sooner. The last bout of the night stays up.
 - **Between bouts**: the next one you follow. When it's the next to fight, it has its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts. If other bouts come first, the board shows when its part of the card starts, then how many are left before it, like **IN 3 BOUTS**.
 - **Before the card**: the first bout with a fighter you follow, or else the main event, as a countdown, and on fight day its tale of the tape too (see [Before the card](#before-the-card)).
 - **After the card**: the result of the last bout you follow, until ESPN lists the next card a day or so later.
@@ -104,9 +104,9 @@ A fight night has long gaps, so when a bout you follow is the next to fight, the
 - **UP NEXT** on top, with where the bout sits on the card: **MAIN EVENT**, **CO-MAIN EVENT**, **MAIN CARD**, **PRELIMS** or **EARLY PRELIMS**. A title fight says **TITLE FIGHT**.
 - Both fighters' faces, and their names in their corner's color, with their records.
 - How far through the night it is, like **BOUT 5/14**. It changes to **WALKOUTS** when the fighters walk out and **INTROS** when they're introduced.
-- On the bottom line, the last result: the winner and the round it ended in, like **LAST: GARRY R4**. Before the night's first bout it's the weight class.
+- On the bottom line, the last result: the winner, how and the round it ended in, like **LAST: GARRY KO R4**, or **LAST: DRAW R3** and **LAST: NC R1** when nobody won. Until the panel has read how the bout ended it leaves that out, like **LAST: GARRY R4**, and a long name is shortened to make room. Before the night's first bout it's the weight class.
 
-On one 64x64 panel the faces take the room: it shows **UP NEXT** (**NEXT: TITLE** for a title fight), the two faces and names, and the **BOUT 5/14** line. When there's no picture of one of the two fighters, this screen shows no faces or flags, and one panel has room for the records, the place on the card and the last result.
+On one 64x64 panel the faces take the room: it shows **UP NEXT** (**NEXT: TITLE** for a title fight), the two faces and names, and the **BOUT 5/14** line. When there's no picture of one of the two fighters, this screen shows no faces or flags, and one panel has room for the records, the place on the card (**CO-MAIN** for the co-main event) and the last result.
 
 ## What it can't show
 
@@ -119,6 +119,6 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 
 If the panel can't get the card it says **Loading the fight card**, or **No fight data right now, trying again**, and keeps trying. It also says that in place of a bout when its reads have stopped working for about a minute past the next one due, so an old round and clock never stay up looking live. With no card listed it says **No fight card listed right now**, and **The bouts aren't listed yet** when ESPN has the card but no bouts on it. On one 64x64 panel a message that needs four lines moves up to fit the whole of it.
 
-The title fight and the place on the card come from a second read for each bout. If ESPN turns that read away, the panel waits a few minutes before asking again, longer each time it's turned away, while the fighters, the round and the clock keep updating. Until then the bottom line leaves out **CO-MAIN EVENT** or the part of the card, and a title fight shows its weight class without the gold. How a bout ended waits the same way: its board says **FINAL**, and the splash plays only if the result comes while the bout is still up.
+The title fight and the place on the card come from a second read for each bout. If ESPN turns that read away, the panel waits a few minutes before asking again, longer each time it's turned away, while the fighters, the round and the clock keep updating. Until then the board and the Up next screen leave out **CO-MAIN EVENT** or the part of the card, and a title fight shows its weight class without the gold. How a bout ended waits the same way: its board says **FINAL**, and the splash plays only if the result comes while the bout is still up.
 
 The panel reads only while UFC is on screen and the panel is lit.

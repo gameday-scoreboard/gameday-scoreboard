@@ -8108,11 +8108,13 @@ void GamedayComponent::run_ufc_job_() {
   };
   const ::espn::UfcBout &b = j.ufc_card.bout[pick];
   // How it ended, with every card while it is on the board: ESPN corrects a
-  // result in the minutes after the bout
-  if (::espn::ufc_result_for(j.ufc_card, pick) >= 0) {
-    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, b.id);
+  // result in the minutes after the bout. Up next, the bout before it's.
+  const int ended = ::espn::ufc_result_for(j.ufc_card, pick);
+  if (ended >= 0) {
+    const uint32_t id = j.ufc_card.bout[ended].id;
+    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
     j.ufc_result_ok =
-        detail(url, [&j, &b](::espn::WxSource &s) { return ::espn::parse_ufc_result_from(s, b.id, j.ufc_result); });
+        detail(url, [&j, id](::espn::WxSource &s) { return ::espn::parse_ufc_result_from(s, id, j.ufc_result); });
     if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
       return;
   }

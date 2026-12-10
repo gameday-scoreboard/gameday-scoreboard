@@ -69,7 +69,7 @@ void GamedayComponent::set_ufc_pinned(bool pinned) {
 
 uint32_t GamedayComponent::ufc_held_() const {
   const UfcData &d = this->ufc_;
-  return d.held != 0 && millis() - d.held_ms < ::espn::ufc_hold_ms(d.card) ? d.held : 0;
+  return d.held != 0 && millis() - d.held_ms < ::espn::ufc_hold_ms(d.card, d.held) ? d.held : 0;
 }
 
 int GamedayComponent::ufc_pick_() const {
@@ -373,6 +373,7 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.bout = pick;
   in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
+  in.last = &d.result;
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
       ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
     return;
