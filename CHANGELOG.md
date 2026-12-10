@@ -41,7 +41,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### ✨ New
 
-- 🥊 **UFC** under **Showing**: the bout on, both fighters in their corner's color with their records, the round and the clock, the weight class and title fights, from the early prelims to the main event, a splash for each result (KO, submission, decision, draw or no contest), and between bouts who is up next and the last result
+- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, from the early prelims to the main event, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), and between bouts who is up next and the last result
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
@@ -54,9 +54,18 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### 🐛 Fixes
 
+- 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
+- 📝 **Playlists** and **Effect playlists** on the device page keep a new name, hours or choice when you tap a team, Move, Remove or Delete right after it
+- 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
+- 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
+- ⏰ **Game-day wake** turns the panel on for every favorite's games, where a panel that was off could look up only the first one's, and in Live games for your first favorite after you turn it off on another team's game
 - 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 - ⛳ **Golf** films on a 64 wide panel: the eagle film names the golfer on its top line, and a 12 letter name like **THORBJORNSEN** fits whole in the playoff film
+- 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore
 - 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
+- 🏐 **Season recap** no longer says a volleyball team won the NCAA tournament when it was knocked out or is still playing, and women's college basketball and men's college hockey teams get their round, like **lost NCAA Sweet 16**
+- 🏠 **Game events**: Home Assistant and the webhook get the final, or the next score, when it comes right after a score is taken back on review
+- 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
 
 ## v2026.12.0
 

@@ -64,12 +64,12 @@ is the short version.
   that `entities.json` lacks, or the file lists one the page or firmware
   dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
   panel). A change there is an API change for the apps.
-- A struct saved with `make_preference<T>` keeps its size: on ESP32 a blob
-  of another length fails to load, so every setting in it resets at the
-  update. Use its spare bytes, or save the new fields under a new
-  preference key. Each has a `static_assert(sizeof(T) == <number>)` beside
-  it; `python3 scripts/saved_size_lint.py .` (CI runs it) fails for one
-  without.
+- A struct saved with `make_preference<T>` or `nvs_set_blob` keeps its size:
+  on ESP32 a blob of another length fails to load, so every setting in it
+  resets at the update. Use its spare bytes, or save the new fields under a
+  new preference key. Each has a `static_assert(sizeof(T) == <number>)`
+  beside it; `python3 scripts/saved_size_lint.py .` (CI runs it) fails for
+  one without.
 - A panel that restarted from a crash, a watchdog or a brownout keeps the
   report in flash (`components/crash_report`, `GET /gameday/crash`).
   `python3 scripts/crash_report.py <panel>` prints it and decodes the
@@ -182,9 +182,10 @@ over is its own PR, never a side effect of another change.
   check for `nullptr` where the code can carry on without the memory.
 - **Host-tested files** build without ESPHome: everything
   `tests/Makefile` compiles (`espn_parse.cpp`, `sport_*.cpp`,
-  `logo_cache.cpp`) and the headers they and the tests include.
-  `logo_cache.cpp` builds against the small stand-ins in
-  `tests/logo_stubs/`, which have none of ESPHome's containers. These
+  `logo_cache.cpp`, `saved_networks.cpp`) and the headers they and the
+  tests include. `logo_cache.cpp` builds against the small stand-ins in
+  `tests/logo_stubs/` and `saved_networks.cpp` against those in
+  `tests/wifi_stubs/`, which have none of ESPHome's containers. These
   files use `std::array` and `psram.h`, which is the plain heap on the
   host. `StaticVector`, `FixedVector`, `StringRef` and `RAMAllocator` are
   for files only the firmware build compiles, such as `gameday.cpp`.

@@ -2138,12 +2138,24 @@ const homeColleges = (state) => {
     return out.trim();
   };
   const listMax = () => (S && S.listmax) || 16;
+  // A playlist card isn't redrawn while a field in it has the focus, and Safari
+  // leaves the focus there when a button is tapped. Move and Remove let go of
+  // it first, so the next tap finds each playlist in its new place.
+  const leaveField = () => {
+    const a = document.activeElement;
+    if (a && a.matches("input, select")) a.blur();
+  };
   let listSig = "";
   const renderLists = () => {
     const host = $("#listCtls");
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
+      // Every change posts the playlists whole, from the playlists as they are
+      // now: the card isn't redrawn while a field in it has focus, so this row
+      // can be behind the last post.
+      const cur = () => lists()[i] || l;
+      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -2153,10 +2165,11 @@ const homeColleges = (state) => {
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another playlist has that name"); }
-        const next = ls.map((o, k) => (k === i ? Object.assign({}, o, { n }) : o));
-        postLists(next, S.list === i + 1 ? i + 1 : undefined);
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
+        // Done typing: let the card redraw under its new name.
+        name.blur();
+        put({ n }, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -2170,15 +2183,15 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = lists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postLists(next);
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => postLists(ls.filter((_, k) => k !== i)));
+      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -2193,8 +2206,8 @@ const homeColleges = (state) => {
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const f = on ? l.f.filter((x) => x !== fi) : l.f.concat([fi]).sort((a, b) => a - b);
-          postLists(ls.map((o, k) => (k === i ? Object.assign({}, o, { f }) : o)));
+          const was = cur().f;
+          put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
         };
         chips.appendChild(c);
       });
@@ -2225,11 +2238,7 @@ const homeColleges = (state) => {
       }
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
-      // its own Only today's games. Every change posts the playlists whole,
-      // from the playlists as they are now: the card isn't redrawn while a
-      // field in it has focus, so this row can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // its own Only today's games.
       const opts = el("div", "popts");
       const sched = el("div", "psched");
       sched.appendChild(el("span", "plabel", "Plays on"));
@@ -2400,10 +2409,10 @@ const homeColleges = (state) => {
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another effect playlist has that name"); }
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
-        if (n === "None") { name.value = l.n; return toast("That name is taken"); }
+        if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         put({ n });
         // Done typing: let the card redraw under its new name.
         name.blur();
@@ -2426,15 +2435,19 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = fxLists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postFx(next);
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
-      mk("✕", "Delete", () => { if (confirm("Delete the effect playlist " + l.n + "?")) postFx(ls.filter((_, k) => k !== i)); });
+      mk("✕", "Delete", () => {
+        if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
+        leaveField();
+        postFx(fxLists().filter((_, k) => k !== i));
+      });
       row.appendChild(ctl);
       box.appendChild(row);
       if (playing) box.appendChild(el("p", "hint fxplaying", "Playing now"));
@@ -2905,7 +2918,8 @@ const homeColleges = (state) => {
     $("#betaRow").hidden = S.beta === undefined;
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
-    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant) && ents[byName["Firmware"]])
+    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
+        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -3671,7 +3685,7 @@ const homeColleges = (state) => {
       b.onclick = async () => {
         if (def.danger && !confirm(def.label + "?")) return;
         const sent = post(e.id, "press");
-        if (def.name === "Check for Updates") { checkForUpdates(b); return; }
+        if (def.name === "Check for Updates") { checkForUpdates(b, sent); return; }
         toast(def.label);
         if (def.restart === undefined || !(await sent)) return;
         if (def.restart === "") waitForReboot("", "Restarting. This page reconnects when the panel is back.");
@@ -4428,8 +4442,10 @@ const homeColleges = (state) => {
           if (changed || (sawDown && settled)) { location.reload(); return; }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
-          // version failed (a download or checksum error): say so now.
-          if (installing && sawInstalling && settled && !sawDown) {
+          // version failed (a download or checksum error): say so now. One
+          // that failed before the first look was never seen installing, so
+          // 10 seconds with nothing under way counts too.
+          if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
             clearTimeout(timer);
             installing = false;
             restart = "";
@@ -4482,17 +4498,41 @@ const homeColleges = (state) => {
   // ---- check for updates -----------------------------------------------------
   // The device only sends a state event when the result changes, so "no update"
   // after a check would look like nothing happened. Ask for the result directly.
-  const checkForUpdates = async (btn) => {
+  // A check that fails leaves the update entity on its last answer, so how the
+  // check went comes from the state: update_check is "checking", then "failed"
+  // or gone. The panel gives up on one after a minute (auto_update.h).
+  const UNREACHED = "Could not reach the update server. Try again in a minute.";
+  const updateCheck = async () => {
+    const until = Date.now() + 70000;
+    for (let wait = 4000; ; wait = 2000) {
+      await new Promise((r) => setTimeout(r, wait));
+      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
+      const how = r.ok ? (await r.json()).update_check : "checking";
+      if (how !== "checking") return how;
+      if (Date.now() > until) return "failed";
+    }
+  };
+  const checkForUpdates = async (btn, sent) => {
     const uid = byName["Firmware"];
     btn.disabled = true;
     const label = btn.textContent;
     btn.textContent = "Checking";
+    checking = true;
     $("#fw").hidden = false;
     $("#fwText").textContent = "Checking for updates";
     $("#fwSub").textContent = "";
     $("#fwInstall").hidden = true;
-    await new Promise((r) => setTimeout(r, 4000));
+    if (!(await sent)) {  // post() has said so
+      checking = false;
+      if (uid) renderUpdate(ents[uid]);
+      btn.textContent = label;
+      btn.disabled = false;
+      return;
+    }
     try {
+      const how = await updateCheck();
+      checking = false;
+      if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
       const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
       if (r.ok && uid) {
@@ -4502,14 +4542,16 @@ const homeColleges = (state) => {
         // The firmware row shows the result; only shout when there is something to do
         // A panel ahead of the release (a beta, or a build of its own) is offered
         // the older version too; the firmware row says it's ahead.
-        if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
+        if (how === "failed") toast(UNREACHED);
+        else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
-        else if (!st.includes("NO UPDATE")) toast("Could not reach the update server. Try again in a minute.");
+        else if (!st.includes("NO UPDATE")) toast(UNREACHED);
       } else if (uid) {
         renderUpdate(ents[uid]);
         toast("Could not read the update status");
       }
     } catch (_) {
+      checking = false;
       if (uid) renderUpdate(ents[uid]);
       toast("Device did not respond");
     }
@@ -4581,6 +4623,8 @@ const homeColleges = (state) => {
   const notesLink = (u) =>
     /^\d+(\.\d+)+$/.test(String(u.value || "")) ? "https://install.gameday-scoreboard.com/changelog/#v" + u.value : u.release_url;
   let installing = false;
+  let checking = false;  // Check for updates was tapped here and has no result yet
+  let fwUnreached = false;  // the box as last drawn knew the last check failed
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
@@ -4597,6 +4641,12 @@ const homeColleges = (state) => {
     btn.hidden = true;
     fwFailed = (S && S.update_failed) || "";
     fwImportant = !!(S && S.update_important);
+    fwUnreached = !!S && S.update_check === "failed";
+    if (checking && !installing) {
+      $("#fwText").textContent = "Checking for updates";
+      sub.textContent = "";
+      return;
+    }
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
@@ -4625,15 +4675,22 @@ const homeColleges = (state) => {
       }
       renderNotes(sub, latest, u.summary);
       btn.hidden = false;
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const ask = failed ? "Try " + latest + " again? It didn't take last time. The panel will reboot." : "Install " + latest + " now? The panel will reboot.";
         if (!confirm(ask)) return;
         installing = true;
         renderUpdate(u);
-        post(u.id, "install");
         toast("Installing " + latest);
+        if (!(await post(u.id, "install"))) {  // post() has said so
+          installing = false;
+          renderUpdate(ents[u.id] || u);
+          return;
+        }
         waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
       };
+    } else if (fwUnreached) {
+      $("#fwText").textContent = "Firmware " + cur;
+      sub.textContent = UNREACHED;
     } else if (st.includes("NO UPDATE")) {
       $("#fwText").textContent = "You're up to date, " + cur;
       sub.textContent = "";

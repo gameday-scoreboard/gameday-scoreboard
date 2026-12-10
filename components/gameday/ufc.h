@@ -14,6 +14,10 @@
 //   core API, read once per bout shown. The site scoreboard has neither:
 //   only the core document's `types` names a title ("UFC Flyweight Title",
 //   UFC 323's two title fights).
+// - The pictures: each fighter's headshot by athlete id, or the country's
+//   flag, through ESPN's image resizer (ufc_face_url, ufc_flag_url). The
+//   scoreboard doesn't say who has a headshot: ESPN answers 404 for one it
+//   doesn't have.
 //
 // ESPN's live round clock counts down with the fight (about one second a
 // second between reads), so the page counts it down between reads too
@@ -51,6 +55,7 @@ constexpr size_t kUfcRecordMax = 12;     // "20-13-1"
 constexpr size_t kUfcWeightMax = 24;     // "LIGHT HEAVYWEIGHT", "W STRAWWEIGHT"
 constexpr size_t kUfcEventMax = 40;      // "UFC 335: OLIVEIRA VS. LOPES"
 constexpr size_t kUfcSegmentMax = 16;    // "EARLY PRELIMS"
+constexpr uint8_t kUfcPlays = 4;         // knockdowns and submission attempts kept of a bout's last ten plays
 // Scoreboard reads: while a bout is on or its fighters walk out; between
 // bouts on fight night; in the hour before the first bout; once the card is
 // over (ESPN lists it for about a day, then the next card); otherwise.
@@ -66,12 +71,33 @@ constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
 // read that fails doesn't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
 
+// ESPN's play types, as a scoreboard's details[].type.id
+constexpr uint32_t kUfcSubAttempt = 16, kUfcKnockdown = 17;
+
 // ---- Where the reads go ----------------------------------------------------
 
 // The site scoreboard (bout 0), or one bout's competition document on the
 // core API. The site part follows set_site_root, so a bench build can point
 // it at a recorded card. In espn_parse.cpp.
 void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
+
+// A fighter's headshot, 600x436 at ESPN, scaled to fit the board: 51x37 for
+// two panels, 40x29 for one. ESPN's resizer can't cut to the face, so the
+// page draws the middle of its top (ufc_pic). "" for no fighter.
+inline void ufc_face_url(char *out, size_t n, uint32_t athlete, bool wide) {
+  out[0] = '\0';
+  if (athlete != 0)
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/%u.png&w=%d&h=%d",
+             (unsigned) athlete, wide ? 51 : 40, wide ? 37 : 29);
+}
+
+// A country's flag in a 14x14 picture: solid in 12 columns from the third,
+// with a half-transparent edge on the left. "" for no country.
+inline void ufc_flag_url(char *out, size_t n, const char *country) {
+  out[0] = '\0';
+  if (country[0] != '\0')
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=14&h=14", country);
+}
 
 // ---- What a card is --------------------------------------------------------
 
@@ -92,6 +118,7 @@ struct UfcFighter {
   uint32_t id{0};               // ESPN's athlete id, 0 for none named yet
   char name[kUfcNameMax]{};     // the surname, capitals, accents folded: "MACHADO GARRY"
   char record[kUfcRecordMax]{}; // "24-6", draws only when there are any: "15-10-2"
+  char country[4]{};            // ESPN's flag code, "ngr"; empty for none
   bool winner{false};
   uint8_t judge[3]{};           // the judges' totals once a decision is in, else 0
 };
@@ -106,6 +133,10 @@ struct UfcBout {
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
   char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
+  // The knockdowns and submission attempts among ESPN's last ten plays, newest
+  // first, as play ids (ufc_moment.h). A play names no fighter.
+  uint32_t play[kUfcPlays]{};
+  uint8_t knockdowns{0};  // bit i: play[i] is a knockdown
   UfcFighter red, blue;          // ESPN's order 1 and 2, the red and blue corners
 };
 
@@ -261,6 +292,22 @@ inline void ufc_record(char *out, size_t n, const char *summary) {
     out[second - out] = '\0';
 }
 
+// The code in a flag's link: ".../countries/500/ngr.png" is "ngr". Anything
+// but two or three lower case letters is dropped, as it goes into a link.
+inline void ufc_country(char (&out)[4], const char *href) {
+  out[0] = '\0';
+  const char *slash = href != nullptr ? strrchr(href, '/') : nullptr;
+  if (slash == nullptr)
+    return;
+  size_t k = 0;
+  while (slash[1 + k] >= 'a' && slash[1 + k] <= 'z')
+    k++;
+  if (k < 2 || k > 3 || strcmp(slash + 1 + k, ".png") != 0)
+    return;
+  memcpy(out, slash + 1, k);
+  out[k] = '\0';
+}
+
 // ---- The reads -------------------------------------------------------------
 
 // ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
@@ -282,12 +329,15 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   st["period"] = true;
   st["type"]["name"] = true;
   st["type"]["state"] = true;
+  c["details"][0]["id"] = true;
+  c["details"][0]["type"]["id"] = true;
   JsonObject a = c["competitors"][0].to<JsonObject>();
   a["id"] = true;
   a["order"] = true;
   a["winner"] = true;
   a["athlete"]["shortName"] = true;
   a["athlete"]["displayName"] = true;
+  a["athlete"]["flag"]["href"] = true;
   a["records"][0]["summary"] = true;
   a["linescores"][0]["linescores"][0]["value"] = true;
   JsonDocument doc(detail::json_allocator());
@@ -336,6 +386,15 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
       }
       x.clock_s = (uint16_t) (secs > 0 && secs < 3600 ? secs + 0.5f : 0);
       detail::ufc_upper(x.weight, sizeof(x.weight), b["type"]["abbreviation"] | "");
+      uint8_t plays = 0;
+      for (JsonObjectConst p : b["details"].as<JsonArrayConst>()) {
+        const uint32_t type = detail::ufc_id(p["type"]["id"]), id = detail::ufc_id(p["id"]);
+        if (id == 0 || (type != kUfcKnockdown && type != kUfcSubAttempt) || plays == kUfcPlays)
+          continue;
+        if (type == kUfcKnockdown)
+          x.knockdowns |= (uint8_t) (1u << plays);
+        x.play[plays++] = id;
+      }
       // The corners by ESPN's order, which isn't always the list's
       uint8_t k = 0;
       for (JsonObjectConst f : b["competitors"].as<JsonArrayConst>()) {
@@ -347,6 +406,7 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
         ufc_surname(to.name, sizeof(to.name), f["athlete"]["shortName"] | (const char *) nullptr,
                     f["athlete"]["displayName"] | (const char *) nullptr);
         ufc_record(to.record, sizeof(to.record), f["records"][0]["summary"] | "");
+        ufc_country(to.country, f["athlete"]["flag"]["href"] | (const char *) nullptr);
         to.winner = f["winner"] | false;
         // A decision's scores: one entry, the total, with each judge's inside it
         uint8_t q = 0;
