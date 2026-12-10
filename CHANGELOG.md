@@ -85,7 +85,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 🌧️ **Game-day wake**: with **After the game** on **Turn off**, the panel goes off again when the game it turned on for is postponed, where it stayed on until you turned it off
 - 🌙 **Night schedule** in Live games comes back after your game ends when you picked the clock or another page during it, where the panel stayed bright all night
 - 🎆 **Effects** keeps the effect, speed and intensity you picked through a restart or an update, where it went back to **Matrix**, and comes back once the panel is on Wi-Fi, so the setup QR code after **Reset Wi-Fi** and the Wi-Fi messages with the router off are no longer covered
-- 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning
+- 🌙 A quick press of the button lights a panel the **Night schedule** has dark, where it stayed dark and was still off in the morning, and holding the button lights it until about 20 seconds after you let go, so you can see what letting go resets
 - 🎛️ **Remote**: a WiZmote button set to **My volleyball teams** keeps that choice, where it went back to its old one
 - 🌦️ **Favorite teams** keeps the weather, the next game's forecast, **Other games' scores** and **Flights** up to date when a remote button is set to a team that isn't one of your favorites, where they stopped updating
 - ⏰ **Game-day wake** turns the panel on for every favorite's games, where a panel that was off could look up only the first one's, and in Live games for your first favorite after you turn it off on another team's game

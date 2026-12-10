@@ -28,7 +28,7 @@ Holding longer resets the panel, but nothing resets until you let go. Hold it an
 | 20 to 30 seconds | **Let go to erase all**, and how long to hold to cancel | the panel does a factory reset |
 | Past 30 seconds | **Let go to cancel** | nothing is reset |
 
-Holding the button on a panel that is off turns it on, so you can see the countdown.
+Holding the button on a panel that is off turns it on, so you can see the countdown. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the hold lights these screens, and the panel goes dark again about 20 seconds after you let go.
 
 ## Reset Wi-Fi
 
