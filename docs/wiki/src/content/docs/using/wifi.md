@@ -25,7 +25,11 @@ Many people keep smart home devices on a network of their own: an IoT network, I
 | The panel | The internet | UDP port 123 (NTP) | The clock |
 | The panel | Your router | Port 53 (DNS) | Looking up those addresses |
 
-Your phone and Home Assistant start every connection, so the panel never has to reach your main network on its own. The one exception is [Game events](/using/game-events/) sent to a web address on your main network: allow the panel to reach that address and port too.
+Your phone and Home Assistant start every connection, so the panel doesn't have to reach your main network on its own, unless you gave it an address there. Allow the panel to reach that address and port too for:
+
+- [Game events](/using/game-events/) sent to a web address on your main network
+- your own ADS-B receiver for [Flights](/using/flights/#faster-updates)
+- a [message card](/using/messages/) list kept on your main network
 
 Also turn on **mDNS** between the two networks, if your router has it. Routers call it Multicast DNS, mDNS reflector, mDNS repeater or Bonjour gateway. With it on, the app lists the panel under **Found on your network**, Home Assistant discovers it, and `gameday-xxxxxx.local` works from your main network.
 

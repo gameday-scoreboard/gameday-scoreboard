@@ -28,7 +28,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 
 ## What's in the file
 
-- The panel's **Nickname**. A backup loaded onto a second panel gives it the same nickname, so rename that one afterwards.
+- The panel's **Nickname**.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
 - Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
@@ -53,6 +53,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
 - **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
 - **Your pictures**. Add them again from your own files. See [Pictures](/using/pictures/).
+- **Your adsb.lol key** for Flights. Paste it in again. See [Faster updates](/using/flights/#faster-updates).
 
 ## When it won't restore
 

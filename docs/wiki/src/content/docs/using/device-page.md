@@ -7,7 +7,7 @@ sidebar:
 
 Every panel serves its own web page. The quickest way in is the QR code: hold the button on the controller for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
 
-The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for what your browser reaches itself: the team logos and the **On now** list from ESPN, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
+The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
