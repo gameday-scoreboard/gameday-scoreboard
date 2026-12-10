@@ -117,11 +117,15 @@ static_assert(std::is_trivially_copyable<::espn::WakeState>::value, "WakeState i
 // the mark too, or the first boot after it reads the old bytes as the new
 // layout; the size check catches most such changes.
 static_assert(sizeof(::espn::WakeState) == 24, "WakeState changed: change WAKE_MARK and this size");
-static const uint32_t WAKE_MARK = 0x57414B32;
-// The layout before WakeState had held, in the same 24 bytes: read as it is,
-// with held off, so the update that adds it keeps a panel After the game
-// turned off still off.
+static const uint32_t WAKE_MARK = 0x57414B33;
+// The layouts before WakeState had lit, and before that held, in the same 24
+// bytes: read as they are, with the missing ones off, so the update that adds
+// them keeps a panel After the game turned off still off.
+static const uint32_t WAKE_MARK_V2 = 0x57414B32;
 static const uint32_t WAKE_MARK_V1 = 0x57414B31;
+static bool wake_mark_known(uint32_t mark) {
+  return mark == WAKE_MARK || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
+}
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
@@ -773,10 +777,12 @@ void GamedayComponent::setup() {
   if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
     this->night_skip_until_ = night_skip_rtc.until;
   this->defer([this]() { this->night_tick_(); });
-  if (wake_rtc.mark == WAKE_MARK || wake_rtc.mark == WAKE_MARK_V1) {
+  if (wake_mark_known(wake_rtc.mark)) {
     memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
     if (wake_rtc.mark == WAKE_MARK_V1)
       this->wake_state_.held = false;
+    if (wake_rtc.mark != WAKE_MARK)
+      this->wake_state_.lit = false;
     if (this->wake_state_.asleep)
       ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
   }
@@ -3838,7 +3844,7 @@ void GamedayComponent::save_night_skip_() {
 }
 
 bool GamedayComponent::asleep_at_boot() {
-  if (wake_rtc.mark != WAKE_MARK && wake_rtc.mark != WAKE_MARK_V1)
+  if (!wake_mark_known(wake_rtc.mark))
     return false;
   ::espn::WakeState s;
   memcpy(&s, wake_rtc.state, sizeof(s));
@@ -3927,7 +3933,11 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
     return in;
   in.now = (int64_t) this->time_->timestamp_now();
   in.kick = this->owner_next_kick_(in.now);
-  in.owner_live = ::espn::owner_live_wake(this->owner_games_());
+  const ::espn::OwnerGames games = this->owner_games_();
+  in.owner_live = ::espn::owner_live_wake(games);
+  in.power_on = this->power_on_;
+  in.away = games.away || !(this->favorites_mode_() || this->live_mode_());
+  in.others = games.others;
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
   const ::espn::Team *t = this->fallback_team_();
@@ -3965,7 +3975,7 @@ void GamedayComponent::wake_tick_() {
       break;
     case ::espn::WakeStep::SLEEP:
       if (this->power_on_) {
-        ESP_LOGI(TAG, "Game-day wake: the game is over, turning the panel off as After the game asks");
+        ESP_LOGI(TAG, "Game-day wake: the game is over or called off, turning the panel off as After the game asks");
         this->fire_action_("wake_off");
       } else {
         this->wake_state_.asleep = false;  // the owner turned it off already: nothing to undo later
