@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-The firmware is the same, with every league and setting. The prebuilt firmware for the MoonHub75 pinout gets every release. The differences are in the hardware, the install and the support.
+The firmware is the same, with every league and setting. The prebuilt firmware for the Waveshare ESP32-S3-RGB-Matrix and the MoonHub75 pinout gets every release. The differences are in the hardware, the install and the support.
 
 ## You supply the hardware
 
@@ -13,17 +13,17 @@ You supply the board, the panels, the case, the stand and the power supply. Size
 
 ## The same installer
 
-A board on the MoonHub75 pinout installs from the same [installer](https://install.gameday-scoreboard.com/) as a Game Day Scoreboard, which asks for your layout before you install. See [Install the firmware](/diy/install/).
+A Waveshare ESP32-S3-RGB-Matrix or a board on the MoonHub75 pinout installs from the same [installer](https://install.gameday-scoreboard.com/) as a Game Day Scoreboard. On a MoonHub75-pinout board it asks for your layout before you install. See [Install the firmware](/diy/install/).
 
 ## Layout default
 
-The Game Day Scoreboard ships with one 128x64 panel and starts two panels wide. The one-panel DIY build starts as one 64x64 panel, and that's also where Factory Reset returns it. If you installed the 128x64 choice and then reset, pick the 128x64 layout again on the device page.
+The Game Day Scoreboard ships with one 128x64 panel and starts as 128x64, and so does the Waveshare build. The one-panel MoonHub75 build starts as one 64x64 panel, and that's also where Factory Reset returns it. If you installed the 128x64 choice and then reset, pick the 128x64 layout again on the device page.
 
 ## The boot button
 
-On a Game Day Scoreboard the button is on the controller. On your board it's whatever you wired to GPIO0, usually the BOOT button. It does the same things: a click turns the panel on or off, a 1.5 second hold shows the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
+On a Game Day Scoreboard the button is on the controller. On your board it's whatever you wired to GPIO0, usually the BOOT button. On the Waveshare board a button wired to IO45 works the same (see [Boards](/diy/boards/#waveshare-esp32-s3-rgb-matrix)). It does the same things: a click turns the panel on or off, a 1.5 second hold shows a QR code for the device page with the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
 
-Nothing resets until you let go of the button. Hold it and the screen counts down from 5 seconds. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Let go to cancel".
+Nothing resets until you let go of the button. Past 5 seconds the screen counts down to the Wi-Fi reset. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Let go to cancel".
 
 ## No factory check
 

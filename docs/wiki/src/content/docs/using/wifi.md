@@ -25,7 +25,11 @@ Many people keep smart home devices on a network of their own: an IoT network, I
 | The panel | The internet | UDP port 123 (NTP) | The clock |
 | The panel | Your router | Port 53 (DNS) | Looking up those addresses |
 
-Your phone and Home Assistant start every connection, so the panel never has to reach your main network on its own. The one exception is [Game events](/using/game-events/) sent to a web address on your main network: allow the panel to reach that address and port too.
+Your phone and Home Assistant start every connection, so the panel doesn't have to reach your main network on its own, unless you gave it an address there. Allow the panel to reach that address and port too for:
+
+- [Game events](/using/game-events/) sent to a web address on your main network
+- your own ADS-B receiver for [Flights](/using/flights/#faster-updates)
+- a [message card](/using/messages/) list kept on your main network
 
 Also turn on **mDNS** between the two networks, if your router has it. Routers call it Multicast DNS, mDNS reflector, mDNS repeater or Bonjour gateway. With it on, the app lists the panel under **Found on your network**, Home Assistant discovers it, and `gameday-xxxxxx.local` works from your main network.
 
@@ -107,8 +111,8 @@ The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the
 
 ## The panel's address
 
-Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. The panel shows the address when it joins Wi-Fi, and again when you hold the boot button for about 1.5 seconds. The device page shows it under **Panel** on the Device tab, as **Address** and **Name**.
+Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the boot button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Setup** on the Device tab; that's off unless you turn it on. The device page shows it under **Panel** on the Device tab, as **Address** and **Name**.
 
-Some phones can't open `.local` addresses. Use the panel's IP address instead, a number like `192.168.1.50`. The panel shows it with the address on a boot button hold, and the ticker gives it until you pick a team.
+Some phones can't open `.local` addresses. Use the panel's IP address instead, a number like `192.168.1.50`. The panel shows it with the address on a boot button hold. Until you pick a team, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
 The panel treats your home network as trusted. Anyone on your Wi-Fi can open its device page and change its settings, and it isn't designed to be reached from the internet, so don't forward a port to it.
