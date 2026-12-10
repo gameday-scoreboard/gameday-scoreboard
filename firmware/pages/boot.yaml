@@ -127,6 +127,11 @@ globals:
   - id: boot_hold_stage
     type: int
     initial_value: '0'
+  # A held button has lit a screen the night schedule has dark. It goes dark
+  # again with the address screen (boot_show_address).
+  - id: boot_night_lit
+    type: bool
+    initial_value: 'false'
   # millis() at the last moment the panel was seen on its saved network this
   # boot, 0 if it has never been on it. Read by boot_refresh and boot_hide to
   # work out whether Wi-Fi is lost; nothing latches that as a flag, because a
@@ -865,6 +870,14 @@ script:
       # panel already showing the board; boot_hide stops it.
       - delay: 20s
       - script.execute: boot_hide
+      # The countdown has the screen from stage 2, and letting go starts this
+      # script again.
+      - if:
+          condition:
+            lambda: 'return id(boot_night_lit) && id(boot_hold_stage) < 2;'
+          then:
+            - lambda: 'id(boot_night_lit) = false;'
+            - script.execute: gd_guard
 
   # Boot button held down, timed from the press. Nothing is erased while the
   # button is down: the hold picks what happens and letting go does it
@@ -885,8 +898,12 @@ script:
           if (held < 5000) {
             if (held >= 1500 && id(boot_hold_stage) < 1) {
               id(boot_hold_stage) = 1;
-              // A panel switched off with a click would show none of this.
+              // A panel dark for the night or switched off with a click would
+              // show none of this.
+              const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
+              if (night_dark) id(boot_night_lit) = true;
               if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
+              if (night_dark) id(gd_guard).execute();
               // In front of whatever else is up (a banner, the heat mark), or
               // the countdown would run where nobody can read it.
               lv_obj_move_foreground(id(boot_overlay));
