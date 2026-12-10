@@ -724,6 +724,7 @@ void GamedayComponent::setup() {
   this->load_f1_();
   this->load_golf_page_();
   this->load_ufc_();
+  this->load_tkr_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -866,6 +867,7 @@ void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<Lea
   const ::espn::Team *fallback_before = this->fallback_team_();
   this->fx_between_end_("the favorites changed");
   this->rebuild_favorites_(true);
+  this->strip_remark_();
   // Every tour on reads again, so a golfer followed or dropped is on the next
   // turn, not at the next read (up to 6 hours away after a final).
   if (this->golf_ != nullptr)
@@ -2910,6 +2912,7 @@ void GamedayComponent::loop() {
   this->f1_tick_();
   this->golf_page_tick_();
   this->ufc_tick_();
+  this->tkr_tick_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -2931,8 +2934,9 @@ void GamedayComponent::loop() {
   this->strip_tick_();
   if (this->busy_) {
     // A day read for the ticker's other games never holds up the board's own
-    // read, or Alternate's flip in Favorite teams.
-    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_) {
+    // read, or Alternate's flip in Favorite teams. With the Score ticker page
+    // up, the days are what's on the screen.
+    if (!this->job_done_ && this->job_.need_strip && !this->job_moot_ && !this->strip_.page.on) {
       ::espn::StripStop stop = ::espn::strip_stop(this->strip_quiet_ms_(), this->alt_flip_in_ms_());
       if (stop != ::espn::StripStop::NONE) {
         this->strip_cut_switch_ = stop == ::espn::StripStop::SWITCH;
@@ -2973,10 +2977,14 @@ void GamedayComponent::loop() {
           this->msg_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_top25)
           this->top25_fail_ms_[this->job_.top25_slot] = this->gave_up_ms_;
-        if (this->job_.need_strip)
-          for (auto &r : this->strip_.reads)
-            if (r.league == this->job_.strip_league)
-              r.fail_ms = this->gave_up_ms_;
+        if (this->job_.need_strip) {
+          uint8_t lg[::espn::kStripKept];
+          const size_t n = this->strip_leagues_(lg);
+          ::espn::StripRead *r =
+              ::espn::strip_read_entry(this->strip_.reads, lg, n, this->job_.strip_league, this->gave_up_ms_);
+          if (r != nullptr)
+            r->fail_ms = this->gave_up_ms_;
+        }
         if (this->job_.need_golf)
           this->golf_card_().fail_ms[this->job_.golf_slot] = this->gave_up_ms_;
         if (this->job_.need_news)
@@ -3073,9 +3081,13 @@ void GamedayComponent::loop() {
   }
   // A followed league's day for the ticker's other games, the same way, and
   // only with kStripGapMs to go before the board's next read, and not with
-  // Alternate's flip due (it would be stopped at once).
-  if (!paused && !side_wait && network::is_connected() && this->strip_quiet_ms_() >= ::espn::kStripGapMs &&
-      this->alt_flip_in_ms_() != 0 && (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+  // Alternate's flip due (it would be stopped at once). The Score ticker page
+  // is only ever one somebody picked: no board reads or flips to wait for.
+  if ((this->strip_.page.on ? paused && !this->backing_off_()
+                            : !paused && !side_wait && this->strip_quiet_ms_() >= ::espn::kStripGapMs &&
+                                  this->alt_flip_in_ms_() != 0) &&
+      network::is_connected() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const int lg = this->strip_due_();
     if (lg >= 0) {
       this->start_strip_job_((uint8_t) lg);
@@ -3306,6 +3318,7 @@ void GamedayComponent::select_timezone(const std::string &option) {
     this->save_prefs_();
     this->sync_prefs_();
     this->apply_timezone_();
+    this->strip_remark_();
     // The forecast's days are the time zone's days.
     this->wx_reread_ = this->wx_forecast_.valid;
     if (this->timezone_select_ != nullptr)
@@ -3327,6 +3340,11 @@ void GamedayComponent::refresh_now() {
   this->force_schedule_ = true;
   this->end_backoff_wait_();
   this->schedule_next_(0);
+  if (this->strip_.page.on) {
+    uint8_t lg[::espn::kStripKept];
+    const size_t n = this->strip_leagues_(lg);
+    ::espn::strip_refresh(this->strip_.reads, lg, n, millis());
+  }
 }
 
 void GamedayComponent::set_flag_(uint8_t f, bool on) {
@@ -10215,7 +10233,7 @@ void GamedayComponent::apply_top25_job_() {
 void GamedayComponent::set_ticker_scores(bool on) {
   if (on == this->ticker_scores())
     return;
-  if (!on) {
+  if (!on && !this->strip_.page.on) {
     // Off: the lists go, and the next time it's on every league reads afresh.
     ::espn::reset_in_place(this->strip_.games);
     this->strip_.reads = {};
@@ -10229,8 +10247,11 @@ void GamedayComponent::set_ticker_scores(bool on) {
 // The board's league, then each favorite's, at most kStripLeagues. A
 // leaderboard (golf) has no games to show. None while Live games switches too
 // fast for a day read to fit (strip_has_gap): the ticker then runs only the
-// board's own line, not scores nothing reads again.
-size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripLeagues]) const {
+// board's own line, not scores nothing reads again. With the Score ticker
+// page up, all of that page's leagues instead.
+size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
+  if (this->strip_.page.on)
+    return ::espn::tkr_league_list(this->strip_.page.mask, this->strip_.page.favs, out);
   if (this->live_mode_() && !this->live_fallback_) {
     const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
     const bool held = on_fav && this->prefs4_.collide == 0;
@@ -10254,9 +10275,10 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripLeagues]) cons
 }
 
 int GamedayComponent::strip_due_() const {
-  if (!this->ticker_scores() || !this->strip_.board || !this->clock_set_())
+  const Strip::Page &page = this->strip_.page;
+  if (!this->clock_set_() || (page.on ? page.refused.waiting(millis()) : !this->ticker_scores() || !this->strip_.board))
     return -1;
-  uint8_t lg[::espn::kStripLeagues];
+  uint8_t lg[::espn::kStripKept];
   const size_t n = this->strip_leagues_(lg);
   return ::espn::strip_due(this->strip_.reads, lg, n, this->strip_.games, millis(),
                            (int64_t) this->time_->timestamp_now());
@@ -10268,6 +10290,7 @@ void GamedayComponent::start_strip_job_(uint8_t league) {
   this->job_.need_strip = true;
   this->job_.strip_league = league;
   this->strip_cut_switch_ = false;
+  this->strip_.cut &= (uint16_t) ~(1u << league);
   this->start_worker_();
 }
 
@@ -10291,7 +10314,7 @@ void GamedayComponent::run_strip_job_() {
 
 void GamedayComponent::apply_strip_job_() {
   Job &j = this->job_;
-  uint8_t lg[::espn::kStripLeagues];
+  uint8_t lg[::espn::kStripKept];
   const size_t n = this->strip_leagues_(lg);
   const char *name = ::espn::league_key((League) j.strip_league);
   const uint32_t now = millis() == 0 ? 1 : millis();
@@ -10300,9 +10323,14 @@ void GamedayComponent::apply_strip_job_() {
     if (this->strip_cut_switch_) {
       // Stopped for Alternate's flip: tried again after kStripRetryMs, as a
       // failed read, since the next gap at a short Switch every ends the same.
-      ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
-      if (r != nullptr)
+      // If the Score ticker page came up meanwhile, it is due now.
+      ::espn::StripRead *r =
+          this->strip_.page.on ? nullptr
+                               : ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
+      if (r != nullptr) {
         r->fail_ms = now;
+        this->strip_.cut |= (uint16_t) (1u << j.strip_league);
+      }
       ESP_LOGI(TAG, "Scores: %s day read stopped after %u ms for the switch, again in %u s (%u so far)", name,
                (unsigned) j.strip_ms, (unsigned) (::espn::kStripRetryMs / 1000), (unsigned) this->strip_.cuts);
       return;
@@ -10318,30 +10346,55 @@ void GamedayComponent::apply_strip_job_() {
   if (!j.strip_ok) {
     r->fail_ms = now;
     ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
+    this->tkr_day_(j.strip_league, false);
     return;
   }
   r->fail_ms = 0;
   r->read_ms = now;
   ::espn::StripList &v = this->strip_.games;
   ::espn::strip_drop_old(this->strip_.reads, v, j.strip_league);
+  this->strip_mark_(j.strip_games);
   size_t live = 0;
-  for (auto &g : j.strip_games) {
-    for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
-      g.fav = this->fav_counts_(i) && this->fav_league_(i) == g.league &&
-              (this->fav_id_(i) == g.away_id || this->fav_id_(i) == g.home_id);
-    if (g.state == ::espn::StripState::LATER) {
-      struct tm k = ESPTime::from_epoch_local((time_t) g.kickoff).to_c_tm();
-      char b[12];
-      strftime(b, sizeof b, "%I:%M %p", &k);
-      snprintf(g.status, sizeof g.status, "%s", b[0] == '0' ? b + 1 : b);
-    }
+  for (const auto &g : j.strip_games)
     live += g.state == ::espn::StripState::LIVE ? 1 : 0;
-  }
   const size_t games = j.strip_games.size();
   ::espn::strip_add_day(v, j.strip_games);
   ESP_LOGI(TAG, "Scores: %s day, %u game(s), %u live (%u bytes in %u ms); %u kept", name,
            (unsigned) games, (unsigned) live, (unsigned) j.strip_bytes, (unsigned) j.strip_ms,
            (unsigned) v.size());
+  this->tkr_day_(j.strip_league, true);
+  this->ticker_put_();
+}
+
+void GamedayComponent::strip_mark_(::espn::StripList &v) const {
+  for (auto &g : v) {
+    g.fav = false;
+    for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
+      g.fav = this->fav_counts_(i) && this->fav_league_(i) == g.league &&
+              (this->fav_id_(i) == g.away_id || this->fav_id_(i) == g.home_id);
+    if (g.tbd) {
+      snprintf(g.status, sizeof g.status, "TBD");
+    } else if (g.state == ::espn::StripState::LATER) {
+      struct tm k = ESPTime::from_epoch_local((time_t) g.kickoff).to_c_tm();
+      char b[12];
+      strftime(b, sizeof b, "%I:%M %p", &k);
+      snprintf(g.status, sizeof g.status, "%s", b[0] == '0' ? b + 1 : b);
+    }
+  }
+}
+
+// The games in memory take the change now, not at their next day read (up to
+// 15 minutes away), and the Score ticker page starts over from the first. Its
+// leagues may have changed too: the next tkr_tick_ sees to that.
+void GamedayComponent::strip_remark_() {
+  if (this->strip_.games.empty())
+    return;
+  this->strip_mark_(this->strip_.games);
+  ::espn::strip_sort(this->strip_.games);
+  if (this->strip_.page.on) {
+    this->strip_.page.crawl.cur.clear();
+    this->tkr_look_(false);
+  }
   this->ticker_put_();
 }
 
@@ -10389,10 +10442,12 @@ void GamedayComponent::ticker_put_() {
   if (lbl == nullptr)
     return;
   Strip &st = this->strip_;
-  const bool on = this->ticker_scores() && st.board && !this->recap_on_ && !this->demo_playing_();
-  uint8_t lg[::espn::kStripLeagues];
+  // The Score ticker page has the list to itself while it is up.
+  const bool on = this->ticker_scores() && st.board && !this->recap_on_ && !this->demo_playing_() && !st.page.on;
+  uint8_t lg[::espn::kStripKept];
   const size_t n = on ? this->strip_leagues_(lg) : 0;
-  ::espn::strip_show(st.reads, st.games, lg, n, millis(), (int64_t) this->time_->timestamp_now());
+  if (!st.page.on)
+    ::espn::strip_show(st.reads, st.games, lg, n, millis(), (int64_t) this->time_->timestamp_now());
   const char *text = st.own.c_str();
   bool rc = false;
   if (on) {
@@ -10416,7 +10471,7 @@ void GamedayComponent::ticker_put_() {
 // it turns on a clock.
 void GamedayComponent::strip_tick_() {
   lv_obj_t *lbl = this->strip_.lbl;
-  if (lbl == nullptr || !this->ticker_scores() || !this->strip_.board ||
+  if (lbl == nullptr || this->strip_.page.on || !this->ticker_scores() || !this->strip_.board ||
       ::espn::strip_others(this->strip_.games, this->strip_.a, this->strip_.b) <= ::espn::kStripPerPass)
     return;
   lv_anim_t *a = lv_anim_get(lbl, nullptr);

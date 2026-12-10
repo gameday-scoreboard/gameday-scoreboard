@@ -675,13 +675,25 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
   await expect(page.locator('.sw[data-set="play"]')).toHaveClass(/\bon\b/);
 });
 
+test("Showing Score ticker says which games it runs, only while it is up", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const hint = page.locator("#tkrCtls");
+  await expect(hint).toBeHidden();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Score ticker");
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Score ticker" } });
+  await expect(hint).toContainText("today's games in your favorites' leagues");
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(hint).toBeHidden();
+});
+
 test("Showing Effects reveals the effect controls, and they post", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -4122,7 +4134,7 @@ test("the board names the page the panel shows instead of its game message", asy
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
   const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
-    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"]];
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"], ["Score ticker", "Showing the score ticker"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(view).toHaveText(words);

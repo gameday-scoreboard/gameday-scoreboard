@@ -208,8 +208,8 @@ static void test_order() {
     for (size_t i = 0; i < a.size(); i++)
       CHECK_STR(b[i].away, a[i].away);
   }
-  // Two big days: each league keeps its own best, so neither crowds out the
-  // other, and the ticker runs at most kStripMax of them.
+  // Two big days: the list keeps them whole, and the ticker runs at most
+  // kStripMax of them, the live ones of both leagues first.
   StripList big;
   for (uint8_t lg : {1, 2}) {
     StripList day;
@@ -220,7 +220,7 @@ static void test_order() {
     }
     strip_add_day(big, day);
   }
-  CHECK(big.size() == 2 * kStripMax);
+  CHECK(big.size() == 80);
   CHECK(std::count_if(big.begin(), big.end(), [](const StripGame &g) {
           return g.league == 1 && g.state == StripState::LIVE;
         }) == 10);
@@ -373,6 +373,43 @@ static std::string font_rows(int code) {
 static void test_hash_glyph() {
   CHECK_STR(font_rows('#'), "00 50 F8 50 50 F8 50 00 ");
   CHECK_STR(font_rows(0xFF03), font_rows('#'));
+}
+
+// ESPN has no start time yet for three of these six: the date it gives them
+// is midnight Eastern, the first hour of their day.
+static void test_no_start_time() {
+  StripList day, v;
+  CHECK(read_day("scoreboard_ncaa_tbd.json", League::NCAA, day));
+  CHECK(day.size() == 6);
+  strip_add_day(v, day);
+  for (size_t i = 0; i < v.size(); i++)
+    CHECK(v[i].tbd == (i >= 3));  // after the timed ones
+  CHECK_STR(v[2].away, "USC");    // 7:30 PM Eastern, the last with a time
+  const int64_t ten_am = 1792850400;  // Oct 24, 2026, 10:00 AM Eastern: two hours to the first kickoff
+  CHECK(!strip_busy_day(v, (uint8_t) League::NCAA, ten_am));
+  CHECK(strip_busy_day(v, (uint8_t) League::NCAA, ten_am + 2 * 3600 - 60));
+}
+
+static void test_refresh() {
+  const uint8_t lg[] = {0, 2};
+  const uint32_t now = 500000;
+  StripReads reads;
+  StripList none;
+  reads[0] = {0, now - 5000, 0};
+  reads[1] = {2, 0, now - 5000};  // failed 5 s ago
+  reads[2] = {4, now - 5000, 0};  // not on the list
+  CHECK(strip_due(reads, lg, 2, none, now, 0) == -1);
+  strip_refresh(reads, lg, 2, now);
+  CHECK(strip_due(reads, lg, 2, none, now, 0) == 0);
+  CHECK(reads[0].read_ms == now - 5000 && reads[2].fail_ms == 0);
+  reads[0] = {0, now + 900, 0};  // it came in: the other is next
+  CHECK(strip_due(reads, lg, 2, none, now + 900, 0) == 2);
+  // In the first minute after a start, and at the very tick it would be 0
+  for (uint32_t t : {20000u, kStripRetryMs}) {
+    reads[0] = {0, t - 1000, 0};
+    strip_refresh(reads, lg, 1, t);
+    CHECK(strip_due(reads, lg, 1, none, t, 0) == 0);
+  }
 }
 
 static void test_read_due() {
@@ -561,6 +598,8 @@ int main() {
   test_turns();
   test_line();
   test_hash_glyph();
+  test_no_start_time();
+  test_refresh();
   test_read_due();
   test_reads_across_turns();
   printf("%d checks, %d failed\n", checks, failures);

@@ -101,9 +101,9 @@ A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **
 
 **Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
 
-## On the Golf, F1, UFC, Weather and Flights pages
+## On the Golf, F1, UFC, Score ticker, Weather and Flights pages
 
-These show in place of the page, under its name, like **GOLF**, **UFC**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
+These show in place of the page, under its name, like **GOLF**, **UFC**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The Score ticker's have no name over them. The panel keeps trying on its own.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -122,6 +122,9 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **The bouts aren't listed yet** | ESPN has the next card but no bouts on it. | Nothing. They show once ESPN has them. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
 | **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card under Customize. |
+| **Loading scores** | The Score ticker page is reading the day's games for the first time. | Wait. See [Score ticker](/using/score-ticker/#when-theres-nothing-to-show). |
+| **No games today** | None of the leagues the Score ticker page shows has a game today. | Nothing, or add leagues. See [Which games](/using/score-ticker/#which-games). |
+| **No scores right now, trying again**, with no **GOLF** over it | The Score ticker page can't read the day's games. | Check the internet connection. The scores come back once a read works. |
 | **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |

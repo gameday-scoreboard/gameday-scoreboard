@@ -37,13 +37,14 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Switch every goes down to 5 seconds, UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each race's own circuit and reads every gap every 10 seconds, and the device page can send support a problem report.
+Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score ticker runs every game of the day across the screen, F1 draws each race's own circuit, and the device page can send support a problem report.
 
 ### ✨ New
 
 - 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), between bouts who is up next and the last result, a countdown in the days before and the tale of the tape on fight day. Follow the main event, the main card or the whole card, and fighters by name, on the **UFC** card under Customize
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots. On a 256x64 or 128x128 screen a full-screen track with a line about your driver takes turns with a timing tower: the top ten, their gaps and the closest battle
+- 📜 **Score ticker** under **Showing**: every game of the day in the leagues you follow, scrolling across the whole panel in team colors, your favorites first
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
 - ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
 - ✈️ **Flights** has three looks: a radar scope with every plane where it is, the plane crossing the sky out your window, and an airport flight board in the airline's colors. **Look** on the Flights card picks one, or lets them take turns
