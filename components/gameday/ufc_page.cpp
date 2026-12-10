@@ -121,6 +121,7 @@ void GamedayComponent::start_ufc_job_() {
   j.ufc_held = ::espn::ufc_read_held(this->ufc_.card, this->ufc_.shown, this->ufc_held_());
   j.ufc_have = this->ufc_.info.bout;
   this->ufc_.read_ms = millis() == 0 ? 1 : millis();
+  j.ufc_info_hold = this->ufc_.info_wait.waiting(this->ufc_.read_ms);
   this->start_worker_();
 }
 
@@ -148,6 +149,17 @@ void GamedayComponent::apply_ufc_job_() {
   }
   d.fail.ms = 0;
   d.fail.b.clear();
+  // The details and the result keep their own wait: a refusal holds off only
+  // those two
+  if (j.ufc_info_tried) {
+    const bool waited = d.info_wait.ms != 0;
+    const bool read = j.ufc_info_ok || (j.ufc_result_ok && j.ufc_info_http == 0);
+    if (d.info_wait.result(now, read, j.ufc_info_http, j.retry_after_ms, random_uint32()))
+      ESP_LOGW(TAG, "UFC: ESPN refused the bout's details (HTTP %d), %u in a row; next try in %us, the card reads go on",
+               j.ufc_info_http, (unsigned) d.info_wait.b.streak, (unsigned) (d.info_wait.backoff_ms / 1000));
+    else if (waited && d.info_wait.ms == 0)
+      ESP_LOGI(TAG, "UFC: the bout's details read again");
+  }
   // The bout on the board ended since the last read: it stays a while
   const int was = ::espn::ufc_find(d.card, d.shown);
   const ::espn::UfcState before = was >= 0 ? d.card.bout[was].state : ::espn::UfcState::FINAL;

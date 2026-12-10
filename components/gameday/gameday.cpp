@@ -7539,7 +7539,7 @@ void GamedayComponent::apply_fl_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
+bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const {
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
@@ -7550,7 +7550,7 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
   this->fl_radius_text_(radius, sizeof(radius));
   in.radius = radius;
   in.metric = this->fl_metric_();
-  in.wide = wide;
+  in.wide = f.w >= 128;
   in.list_turn = ((now - this->fl_on_ms_) / ::espn::kFlTurnMs) % 2 == 1;
   // The read's planes moved on to now (a copy: the read stays as it came),
   // nearest first, within the distance as it is set now.
@@ -7579,6 +7579,19 @@ void GamedayComponent::flights_view(::espn::FlView &v, bool wide) const {
     }
   }
   ::espn::fl_compose(in, sky, card, route, v);
+  if (v.screen == ::espn::FlScreen::MESSAGE || card < 0)
+    return false;
+  ::espn::FlScene s;
+  s.sky = &sky;
+  s.card = (uint8_t) card;
+  s.route = route;
+  s.cpa = ::espn::plane_cpa(sky.p[card]);
+  s.radius_km = this->fl_radius_km_();
+  s.radius = radius;
+  s.metric = in.metric;
+  s.ms = now - this->fl_on_ms_;
+  ::espn::fl_radar(f, s);
+  return true;
 }
 
 // ---- The F1 page (racing.h, racing_page.h) ----------------------------------
@@ -7789,7 +7802,8 @@ void GamedayComponent::run_f1_job_() {
 // Worker task. The UFC page's read: the card, then the document of the bout
 // the board will show when the page doesn't have it yet (its title and its
 // place on the card). That one failing leaves the board without them until
-// the next read tries again.
+// the next read tries again, or after ESPN refused it until its wait is over
+// (ufc_info_hold, UfcInfoWait).
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
   auto one = [this](const char *url, int *http, auto parse) -> bool {
@@ -7815,22 +7829,26 @@ void GamedayComponent::run_ufc_job_() {
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
   // How it ended, with every card while it is on the board: ESPN corrects a
-  // result in the minutes after the bout
+  // result in the minutes after the bout. The same API as the details, so a
+  // refusal of either holds off both.
   const int over = ::espn::ufc_result_for(j.ufc_card, pick);
-  if (over >= 0) {
+  if (over >= 0 && !j.ufc_info_hold) {
     const uint32_t id = j.ufc_card.bout[over].id;
     ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
-    j.ufc_result_ok = one(url, nullptr, [&j, id](::espn::WxSource &s) {
+    j.ufc_info_tried = true;
+    j.ufc_result_ok = one(url, &j.ufc_info_http, [&j, id](::espn::WxSource &s) {
       return ::espn::parse_ufc_result_from(s, id, j.ufc_result);
     });
-    if (this->job_moot_)
+    if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
       return;
+    j.ufc_info_http = 0;
   }
-  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have)
+  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
     return;
   const uint32_t bout = j.ufc_card.bout[pick].id;
   ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, bout);
-  j.ufc_info_ok = one(url, nullptr, [&j, bout](::espn::WxSource &s) {
+  j.ufc_info_tried = true;
+  j.ufc_info_ok = one(url, &j.ufc_info_http, [&j, bout](::espn::WxSource &s) {
     return ::espn::parse_ufc_bout_from(s, bout, j.ufc_info);
   });
 }
@@ -9011,8 +9029,10 @@ std::string GamedayComponent::ages_json_() const {
   const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
   const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
   const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
-  char buf[100];
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1);
+  const uint32_t ufc_ok = this->ufc_.ok_ms;
+  const int32_t ufc = ufc_ok != 0 ? (int32_t) ((now - ufc_ok) / 1000) : -1;
+  char buf[128];  // ages_json's widest is 121 characters
+  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1, ufc);
   return buf;
 }
 

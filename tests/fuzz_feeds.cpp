@@ -1,11 +1,14 @@
 // Fuzz target: one input goes through every reader the panel runs outside
 // ESPN's game documents: F1 (the weekend, the running order, the status and
 // a driver's statistics, racing.h), the weather (the town lookup, the
-// forecast and a kickoff hour, weather.h) and flights (the planes around
-// home and a callsign's route, flights.h). Each is read through WxSource, as
-// gameday.cpp reads the reply, and what it reads goes on to what the panel
-// builds from it: the F1 race and every scene and moment of its page, the
-// weather page and card, the flights page. Each page draws at both widths
+// forecast and a kickoff hour, weather.h), flights (the planes around home
+// and a callsign's route, flights.h) and UFC (the card, a bout's details,
+// ufc.h, and how it ended, ufc_result.h). Each is read through WxSource, as gameday.cpp reads the reply, and
+// what it reads goes on to what the panel builds from it: the F1 race and
+// every scene and moment of its page, the weather page and card, the flights
+// page, every bout of the UFC card on its board and through its result's
+// splash, and the UFC page's messages.
+// Each page draws at both widths
 // into a buffer of exactly its size, so a pixel or a letter past the edge is
 // a sanitizer report. See fuzz_main.cpp and the fuzz targets in the Makefile.
 #include <cstdint>
@@ -19,6 +22,10 @@
 #include "flights_page.h"
 #include "racing.h"
 #include "racing_page.h"
+#include "ufc.h"
+#include "ufc_page.h"
+#include "ufc_result.h"
+#include "ufc_splash.h"
 #include "weather.h"
 #include "weather_page.h"
 
@@ -447,6 +454,112 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
   return n;
 }
 
+// ---- UFC -------------------------------------------------------------------
+
+// The bout id a details document names, so parse_ufc_bout_from reads the
+// fuzzed document as the board's bout (it refuses any other's): its "id",
+// read the way ufc.h reads one.
+uint32_t ufc_doc_id(const uint8_t *data, size_t size) {
+  JsonDocument filter;
+  filter["id"] = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, (const char *) data, size, DeserializationOption::Filter(filter),
+                      DeserializationOption::NestingLimit(10)))
+    return 0;
+  return espn::detail::ufc_id(doc["id"]);
+}
+
+// A result's splash from start to end, then its line on the board
+size_t ufc_splash(UfcCanvas &c, const UfcBout &b, const UfcResult &r) {
+  UfcSplash s;
+  s.bout = b.id;
+  memcpy(s.red_before, b.red.record, sizeof(s.red_before));
+  memcpy(s.blue_before, b.blue.record, sizeof(s.blue_before));
+  size_t n = ufc_splash_due(UfcSplash{}, b, r);
+  ufc_splash_cards(s, b, 0);
+  for (uint32_t ms : {0u, 500u, 2000u, 8000u, 14000u})
+    n += ufc_splash_draw(c, b, r, s, ms);
+  UfcCard one;
+  one.valid = true;
+  one.n = 1;
+  one.bout[0] = b;
+  one.bout[0].state = UfcState::FINAL;
+  UfcPageIn in;
+  in.card = &one;
+  in.bout = 0;
+  in.result = &r;
+  ufc_draw(c, in);
+  return n;
+}
+
+// Every bout of the card on the board at both widths, in a buffer of exactly
+// the panel's size, at the clocks around its start: with the details read
+// for it, with the details of another bout, and with none. Then the page's
+// messages, and what picks the bout and the reads.
+size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool info_ok, uint8_t knobs, int64_t now) {
+  size_t n = 0;
+  if (info_ok)
+    check_text(info.segment, "a bout's card part");
+  if (card_ok) {
+    if (card.n > kUfcBouts) {
+      fprintf(stderr, "the card kept %u bouts, room for %u\n", (unsigned) card.n, (unsigned) kUfcBouts);
+      abort();
+    }
+    check_text(card.name, "the card's name");
+    n += (size_t) (ufc_main(card) + 1) + (size_t) (ufc_pick(card, 0) + 1) + ufc_underway(card) + ufc_every(card, now);
+    if (card.n > 0)
+      n += (size_t) (ufc_pick(card, card.bout[knobs % card.n].id) + 1);
+  }
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> px((size_t) w * 64);
+    UfcCanvas c{px.data(), w, 64, 0};
+    for (uint8_t i = 0; card_ok && i < card.n; i++) {
+      const UfcBout &b = card.bout[i];
+      check_text(b.weight, "a bout's weight class");
+      check_text(b.red.name, "a fighter's name");
+      check_text(b.blue.name, "a fighter's name");
+      check_text(b.red.record, "a fighter's record");
+      check_text(b.blue.record, "a fighter's record");
+      UfcBoutInfo own = info;
+      own.bout = b.id;
+      const UfcBoutInfo *infos[] = {info_ok ? &own : nullptr, info_ok ? &info : nullptr, nullptr};
+      for (const UfcBoutInfo *in_info : infos) {
+        UfcPageIn in;
+        in.card = &card;
+        in.bout = i;
+        in.info = in_info;
+        in.clock_s = ufc_clock_left(b, 1000, 1000 + (uint32_t) (knobs % 8) * 15000);
+        in.when = (knobs & 1) ? "SAT 10:00 PM" : nullptr;
+        ufc_draw(c, in);
+        char t[48];
+        ufc_state_text(t, sizeof(t), b, card, in.when);
+        n += strlen(t) + strlen(ufc_place_text(card, i, in_info));
+        ufc_big_text(t, sizeof(t), b, in.clock_s);
+        n += strlen(t);
+      }
+    }
+    // The splash of every kind of result, on each of its screens
+    for (uint8_t i = 0; card_ok && i < card.n; i++) {
+      const UfcBout &b = card.bout[i];
+      UfcResult r;
+      r.bout = b.id;
+      r.method = (UfcMethod) ((knobs + i) % ((unsigned) UfcMethod::OTHER + 1));
+      memcpy(r.how, card.name, sizeof(r.how) < sizeof(card.name) ? sizeof(r.how) - 1 : sizeof(card.name) - 1);
+      n += ufc_splash(c, b, r);
+    }
+    // The messages, and the canvas's own title when the card has a name
+    UfcPageIn msg;
+    msg.msg_title = "UFC";
+    msg.msg_sub = card_ok && card.name[0] != '\0' ? card.name : "No fight data right now, trying again";
+    ufc_draw(c, msg);
+    msg.msg_sub = card_ok && card.n > 0 ? card.bout[0].weight : "";
+    ufc_draw(c, msg);
+    for (uint16_t p : px)
+      n += p != 0;
+  }
+  return n;
+}
+
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
@@ -520,6 +633,47 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     route_ok = parse_route_from(s, route);
   }
   sink = sink + fl_run(sky, sky_ok, route, route_ok, home_lat, home_lon, radius_km, knobs);
+
+  // UFC: the card and a bout's details
+  UfcCard card;
+  UfcBoutInfo info;
+  bool card_ok, info_ok;
+  {
+    ChunkSource s(data, size, chunk);
+    card_ok = parse_ufc_card_from(s, card);
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    info_ok = parse_ufc_bout_from(s, ufc_doc_id(data, size), info);
+  }
+  if (card_ok || info_ok)
+    sink = sink + ufc_run(card, card_ok, info, info_ok, knobs, now);
+
+  // And how a bout ended, on the splash of one that went to the judges
+  UfcResult result;
+  bool result_ok;
+  {
+    ChunkSource s(data, size, chunk);
+    result_ok = parse_ufc_result_from(s, 7, result);
+  }
+  if (result_ok) {
+    check_text(result.how, "how a bout ended");
+    UfcBout b;
+    b.id = 7;
+    b.state = UfcState::FINAL;
+    b.round = 1 + knobs % 5;
+    b.clock_s = 300;
+    strcpy(b.red.name, "MACHADO GARRY");
+    strcpy(b.red.record, "15-10-2");
+    b.red.winner = (knobs & 8) != 0;
+    for (int i = 0; i < 3; i++)
+      b.red.judge[i] = b.blue.judge[i] = 48;
+    for (int w : {64, 128}) {
+      std::vector<uint16_t> px((size_t) w * 64);
+      UfcCanvas c{px.data(), w, 64, 0};
+      sink = sink + ufc_splash(c, b, result);
+    }
+  }
   (void) sink;
   return 0;
 }
