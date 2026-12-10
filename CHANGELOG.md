@@ -48,7 +48,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
 - ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
 - ✈️ **Flights** has three looks: a radar scope with every plane where it is, the plane crossing the sky out your window, and an airport flight board in the airline's colors. **Look** on the Flights card picks one, or lets them take turns
-- 🌤️ The **Weather** page is the sky outside, sun, clouds, rain, snow or a storm moving across the whole screen, with the temperature, what it feels like, and a line that takes turns: the chance of rain and the wind, the high and low, the next hours, the humidity and the sunset. **Bottom line** under Weather keeps it on the one you pick
+- 🌤️ The **Weather** page is the sky outside, sun, clouds, rain, snow or a storm moving across the whole screen, with the temperature, what it feels like, and a line that takes turns: the chance of rain and the wind, the high and low, the next hours, the humidity and the sunset. **Bottom line** under Weather keeps it on the one you pick, and **Weather look** swaps the sky for one big picture of the weather, or lets the two take turns
 - 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 - 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
 - ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
@@ -86,6 +86,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore
 - 🌦️ **Weather** under **Showing**: when the panel can't read your games right after a restart, it tries again in a minute instead of hours later, so your live score is on the page
 - 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
+- 🕒 **Weather** and **Flights** on the device page no longer say for a moment that the last read was 71583 minutes ago, when a read came in just as the page asked
 - 🪝 **Game events**: after you change the webhook address, the card no longer shows how the old address answered
 - 🏐 **Season recap** no longer says a volleyball team won the NCAA tournament when it was knocked out or is still playing, and women's college basketball and men's college hockey teams get their round, like **lost NCAA Sweet 16**
 - 🏠 **Game events**: Home Assistant and the webhook get the final, or the next score, when it comes right after a score is taken back on review

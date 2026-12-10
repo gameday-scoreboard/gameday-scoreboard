@@ -46,11 +46,11 @@ constexpr int kWxbSpill = 2;
 inline int wx_big_line_top(const F1Frame &f) { return f.h - 9; }
 
 // The mockup's boxes (the Weather page's big picture look, sheets 1 and 2),
-// made a little smaller where its picture ran into the line of facts: each
-// ends a row or more above it. A
-// 256x64 strip is a 128x64 page with the six hour columns on its right half,
-// as on the sky look; on the square the bottom 35 rows are the hour columns
-// and the line.
+// made smaller where its picture ran into the line of facts: each ends a row
+// or more above it. A 256x64 strip is a 128x64 page with the six hour
+// columns on its right half, as on the sky look. The square's is 52 rather
+// than the mockup's 76, so its temperature and words fit above the bottom
+// 35 rows, the hour columns and the line.
 inline WxbBox wx_big_box(const F1Frame &f) {
   if (f.h >= 128)
     return {38, 0, 52};
@@ -59,7 +59,8 @@ inline WxbBox wx_big_box(const F1Frame &f) {
   return {1, 0, 54};
 }
 
-// Moving things: the clouds bob a pixel up and down, the sun's rays go round
+// Moving things: the clouds bob a pixel up and down (some clouds' sways side
+// to side, as the mockup's does), the sun's rays go round
 // once a minute, flakes and drops fall in pixels a second of a 64 pixel box
 // (faster in a bigger one), the fog sways.
 constexpr uint32_t kWxbBobMs = 6000, kWxbRayMs = 64000, kWxbSwayMs = 7000;
@@ -233,7 +234,7 @@ inline void wx_big(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
       }
       return;
     case WxIcon::PART: {
-      // The mockup's: the sun up and to the right, a cloud bobbing over it.
+      // The mockup's: the sun up and to the right, a cloud swaying over it.
       const int sx = b.x + at(0.62f), sy = b.y + at(0.36f), sr = at(0.2f);
       if (night)
         wxb_moon(f, sx, sy, at(0.22f));

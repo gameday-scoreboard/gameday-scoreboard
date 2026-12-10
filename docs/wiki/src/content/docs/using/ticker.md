@@ -75,7 +75,7 @@ Each time the line comes around, the next three games take their place, so a bus
 - The team names are in each team's color. A live game's clock is yellow, a final is gray, and a game later today shows its start time in blue.
 - At the final, the winner's score is bright and the loser's is dim.
 - Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.
-- The game on the board is left out, since its score is already there.
+- The game on the board is left out, since its score is already there. Its own line reads the same as with the switch off, a college team's rank included: `#8 ORE, #19 ILL | PHI 7 ARI 14 1st 6:43`.
 - The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
 
 For every game of the day across the whole panel, see [Score ticker](/using/score-ticker/).

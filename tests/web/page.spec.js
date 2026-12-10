@@ -2298,6 +2298,18 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
   await line.selectOption("0");
   await expectSet(request, { wxline: "0" });
+  // Weather look: the sky to start, the big picture, or the two in turns.
+  const look = page.locator("#wxLook");
+  await expect(look).toHaveValue("1");
+  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Take turns"]);
+  await look.selectOption("2");
+  await expectSet(request, { wxlook: "2" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(2);
+  await look.selectOption("0");
+  await expectSet(request, { wxlook: "0" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
+  await look.selectOption("1");
+  await expectSet(request, { wxlook: "1" });
 
   // A town Open-Meteo doesn't know; Enter posts it too.
   await page.locator("#town").fill("Nowhere");
@@ -2340,14 +2352,15 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
-test("between games: firmware from before the degrees and bottom line settings leaves their rows out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null });
+test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
   await page.goto("/");
   await tab(page, "display");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
   await expect(page.locator("#wxBox")).toBeVisible();
   await expect(page.locator("#wxUnitRow")).toBeHidden();
   await expect(page.locator("#wxLineRow")).toBeHidden();
+  await expect(page.locator("#wxLookRow")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {

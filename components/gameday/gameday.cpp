@@ -7029,11 +7029,19 @@ void GamedayComponent::wxp_tick_() {
     const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
     on = page != nullptr && strcmp(page, "Weather") == 0;
   }
+  // Another page: the next time Weather loads, it's the next look's turn,
+  // the screen lit or not
+  if (!on)
+    this->wxp_turned_ = false;
   on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == this->wxp_on_)
     return;
   this->wxp_on_ = on;
   ESP_LOGI(TAG, on ? "Weather page: up" : "Weather page: down");
+  if (on)
+    this->weather_page_up();  // loaded while the screen was dark, or lit again on it
+  else
+    this->wxp_turned_ = false;
   this->rebuild_state_(&this->last_fields_);
 }
 
@@ -7045,6 +7053,7 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   in.failing = this->wx_fail_ms_ != 0;
   in.fahrenheit = this->wx_fahrenheit_();
   in.hold = (::espn::WxHold) this->wx_page_.line;
+  in.look = ::espn::wx_look_now(::espn::wx_look_from_stored(this->wx_page_.look), this->wx_page_.turn);
   in.w = (int16_t) w;
   in.h = (int16_t) h;
   if (this->clock_set_() && this->time_ != nullptr) {
@@ -7282,6 +7291,33 @@ void GamedayComponent::set_wx_line(::espn::WxHold hold) {
     ESP_LOGI(TAG, "Weather page: the bottom line takes turns");
   else
     ESP_LOGI(TAG, "Weather page: the bottom line stays on fact %u", (unsigned) hold);
+  this->wx_page_pref_.save(&this->wx_page_);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);  // the page draws it at its next frame
+}
+
+// Taking turns, the next look, once each time the page comes up: from the
+// page's on_load before its first frame (a pick under Showing, After the
+// game, a restart on it), or the screen lighting again on it (wxp_tick_).
+// Saved, so a restart moves on too: a few writes a day at most, which
+// ESPHome makes at its next flash sync.
+void GamedayComponent::weather_page_up() {
+  if (this->wxp_turned_ || ::espn::wx_look_from_stored(this->wx_page_.look) != ::espn::kWxLookTurns)
+    return;
+  this->wxp_turned_ = true;
+  this->wx_page_.turn = (uint8_t) ((this->wx_page_.turn + 1) % ::espn::kWxLooks);
+  this->wx_page_pref_.save(&this->wx_page_);
+  ESP_LOGI(TAG, "Weather page: its turn for the %s look",
+           ::espn::wx_look_now(::espn::kWxLookTurns, this->wx_page_.turn) == ::espn::WxLook::BIG ? "big picture"
+                                                                                             : "sky");
+}
+
+void GamedayComponent::set_wx_look(uint8_t pick) {
+  if (pick >= ::espn::kWxLookPicks || pick + 1 == this->wx_page_.look)
+    return;
+  this->wx_page_.look = (uint8_t) (pick + 1);
+  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture"};
+  ESP_LOGI(TAG, "Weather page: look %s", kLooks[pick]);
   this->wx_page_pref_.save(&this->wx_page_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);  // the page draws it at its next frame
@@ -7566,10 +7602,13 @@ void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
 }
 
 uint32_t GamedayComponent::fl_wait_s_() const {
-  if (this->fl_fail_ms_ == 0)
+  // Copied before the clock is read, as in ages_json_, which calls this on
+  // the web server task.
+  const uint32_t fail_ms = this->fl_fail_ms_, backoff_ms = this->fl_backoff_ms_;
+  if (fail_ms == 0)
     return 0;
-  const uint32_t since = millis() - this->fl_fail_ms_;
-  return since < this->fl_backoff_ms_ ? (this->fl_backoff_ms_ - since) / 1000 : 0;
+  const uint32_t since = millis() - fail_ms;
+  return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
 }
 
 int GamedayComponent::fl_card_index_() const {
@@ -8905,6 +8944,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxpage"] = this->wxp_on_;
   doc["wxunit"] = this->wx_.unit;
   doc["wxline"] = this->wx_page_.line;
+  doc["wxlook"] = ::espn::wx_look_from_stored(this->wx_page_.look);
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -9341,14 +9381,17 @@ void GamedayComponent::wifi_tick_() {
 }
 
 std::string GamedayComponent::ages_json_() const {
+  // On the web server task, while the main loop can record a read. Each time
+  // is copied once, and before the clock is read: one recorded after the
+  // clock would be ahead of it, and its age would wrap to 4,294,967 s.
+  const uint32_t wx_ms = this->wx_read_ms_;
+  const uint32_t fl_ms = this->fl_read_ms_;
+  const uint32_t f1_ms = this->f1_data_.round_ok_ms;
+  const uint32_t ufc_ms = this->ufc_.ok_ms;
   const uint32_t now = millis();
-  const int32_t wx = this->wx_read_ms_ != 0 ? (int32_t) ((now - this->wx_read_ms_) / 1000) : -1;
-  const int32_t fl = this->fl_read_ms_ != 0 ? (int32_t) ((now - this->fl_read_ms_) / 1000) : -1;
-  const int32_t f1 = this->f1_data_.round_ok_ms != 0 ? (int32_t) ((now - this->f1_data_.round_ok_ms) / 1000) : -1;
-  const uint32_t ufc_ok = this->ufc_.ok_ms;
-  const int32_t ufc = ufc_ok != 0 ? (int32_t) ((now - ufc_ok) / 1000) : -1;
   char buf[128];  // ages_json's widest is 121 characters
-  ::espn::ages_json(buf, sizeof(buf), wx, fl, this->fl_wait_s_(), f1, ufc);
+  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), ::espn::read_age_s(fl_ms, now),
+                    this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now), ::espn::read_age_s(ufc_ms, now));
   return buf;
 }
 
@@ -12269,6 +12312,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::WXLINE:
         this->set_wx_line((::espn::WxHold) op.value);
+        break;
+      case ::espn::SetKind::WXLOOK:
+        this->set_wx_look((uint8_t) op.value);
         break;
       case ::espn::SetKind::LEADERBOARDS: {
         for (const auto &bad : op.refused)

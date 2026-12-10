@@ -162,6 +162,12 @@ inline size_t strip_others(const StripList &v, uint32_t a, uint32_t b) {
 // short well before this) and one pass of three games.
 constexpr size_t kStripLine = 1024;
 
+// How the line writes a '#' of its own ("#19 ILL"). LVGL's recolor takes
+// every '#' as a color command and its escape doesn't work (9.6.0,
+// lv_text_is_cmd tests LV_TEXT_CMD_STATE_WAIT twice), so the 5x8 font has the
+// same glyph again at U+FF03 (firmware/fonts/spleen-5x8.bdf).
+constexpr const char *kStripHash = "\xEF\xBC\x83";
+
 // Text appended into a fixed buffer, kept NUL-terminated; what doesn't fit
 // is dropped. The ticker reuses one buffer, so drawing allocates nothing.
 struct StripBuf {
@@ -182,6 +188,15 @@ struct StripBuf {
     for (; *t != '\0'; t++)
       this->ch(*t);
   }
+  // Words for a recolored label: each '#' as kStripHash.
+  void words(const char *t) {
+    for (; *t != '\0'; t++) {
+      if (*t == '#')
+        this->add(kStripHash);
+      else
+        this->ch(*t);
+    }
+  }
   void cut(size_t n) {
     if (n < len) {
       len = n;
@@ -195,9 +210,7 @@ inline void strip_put(StripBuf &out, uint32_t rgb, const char *text) {
   char cmd[10];
   snprintf(cmd, sizeof cmd, "#%06x ", (unsigned) (rgb & 0xFFFFFF));
   out.add(cmd);
-  for (const char *p = text; *p != '\0'; p++)
-    if (*p != '#')  // LVGL's recolor has no escape for '#'
-      out.ch(*p);
+  out.words(text);
   out.ch('#');
 }
 }  // namespace detail
@@ -255,14 +268,11 @@ inline size_t strip_pass(const StripList &v, uint32_t a, uint32_t b, uint32_t tu
   return put;
 }
 
-// The ticker's whole line: the board's own text (its '#' dropped, since the
-// label draws recolor commands), then this pass of other games. The own
-// text keeps the label's own color. False, with the own text alone, when
-// no other game goes in.
+// The ticker's whole line: the board's own text, in the label's own color,
+// then this pass of other games. False when no other game goes in: the
+// caller then draws the own text as it came, without recolor.
 inline bool strip_line(const char *own, const StripList &v, uint32_t a, uint32_t b, uint32_t turn, StripBuf &out) {
-  for (const char *p = own; *p != '\0'; p++)
-    if (*p != '#')
-      out.ch(*p);
+  out.words(own);
   const size_t mark = out.len;
   if (mark > 0)
     out.add(" | ");

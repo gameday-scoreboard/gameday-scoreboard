@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -49,6 +50,31 @@ static std::string pass_text(const StripList &v, uint32_t a, uint32_t h, uint32_
   StripBuf out(b, sizeof b);
   strip_pass(v, a, h, turn, out);
   return b;
+}
+
+// What LVGL 9.6.0 draws of a recolored label: lv_text_is_cmd's states
+// (src/misc/lv_text.c), where every '#' opens or closes a color and the
+// color's digits and the space after them draw nothing.
+static std::string lvgl_draws(const std::string &s) {
+  enum { WAIT, PAR, IN } st = WAIT;
+  std::string out;
+  for (char c : s) {
+    bool cmd = false;
+    if (c == '#' && st == WAIT) {
+      st = PAR;
+    } else if (c == '#' && st == IN) {
+      st = WAIT;
+      cmd = true;
+    }
+    if (st == PAR) {
+      if (c == ' ')
+        st = IN;
+      cmd = true;
+    }
+    if (!cmd)
+      out += c;
+  }
+  return out;
 }
 
 static std::string slurp(const std::string &path) {
@@ -197,9 +223,9 @@ static void test_game_text() {
   CHECK(game_text(tie).find("707070") == std::string::npos);
   StripGame later = game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM");
   CHECK_STR(game_text(later), "#00338d CAR# @ #e31837 MIN# #70b0ff 4:25 PM#");
-  // A '#' in a name can't break the recolor.
+  // A '#' in a name can't break the recolor: it goes in as U+FF03.
   StripGame hash = game("A#B", "C", StripState::LATER, 0, 0, 1, 2, "1 PM");
-  CHECK_STR(game_text(hash), "#00338d AB# @ #e31837 C# #70b0ff 1 PM#");
+  CHECK_STR(game_text(hash), "#00338d A\xEF\xBC\x83" "B# @ #e31837 C# #70b0ff 1 PM#");
 }
 
 static void test_turns() {
@@ -248,10 +274,17 @@ static void test_line() {
   const std::string pass = game_text(v[0]);
   char b[kStripLine];
   {
-    // The board's own text keeps the label's color, and loses its '#'.
+    // The board's own text keeps the label's color. A rank's '#' is written
+    // as U+FF03, which LVGL draws where a plain '#' would open a color.
     StripBuf out(b, sizeof b);
-    CHECK(strip_line("KC ball #1", v, 3, 4, 0, out));
-    CHECK_STR(b, "KC ball 1 | " + pass);
+    CHECK(strip_line("#8 ORE 6-1 | #19 ILL 7-0", v, 3, 4, 0, out));
+    CHECK_STR(b, "\xEF\xBC\x83" "8 ORE 6-1 | \xEF\xBC\x83" "19 ILL 7-0 | " + pass);
+    CHECK_STR(lvgl_draws(b),
+              "\xEF\xBC\x83" "8 ORE 6-1 | \xEF\xBC\x83" "19 ILL 7-0 | PHI 7 ARI 14 1st 6:43");
+    // One column of the scroll's pace each, like the '#' of the plain line.
+    CHECK(strip_visible_len(b) == strlen("#8 ORE 6-1 | #19 ILL 7-0 | PHI 7 ARI 14 1st 6:43"));
+    // The plain '#' is what LVGL swallows, with the rank after it.
+    CHECK_STR(lvgl_draws("#19 ILL 7-0"), "ILL 7-0");
   }
   {
     StripBuf out(b, sizeof b);
@@ -298,6 +331,30 @@ static void test_line() {
   }
   CHECK(strip_visible_len("Caf\xC3\xA9") == 4);
   CHECK(strip_visible_len("#12") == 2);  // not a command: the '#' draws nothing
+}
+
+// The 5x8 font's rows for one code point, as the file has them.
+static std::string font_rows(int code) {
+  std::ifstream f("../firmware/fonts/spleen-5x8.bdf");
+  std::string line, rows;
+  bool mine = false, bits = false;
+  while (std::getline(f, line)) {
+    if (line.rfind("ENCODING ", 0) == 0)
+      mine = atoi(line.c_str() + 9) == code;
+    else if (line == "BITMAP")
+      bits = true;
+    else if (line == "ENDCHAR")
+      bits = false;
+    else if (mine && bits)
+      rows += line + " ";
+  }
+  return rows;
+}
+
+// A rank looks the same with the scores on as with them off.
+static void test_hash_glyph() {
+  CHECK_STR(font_rows('#'), "00 50 F8 50 50 F8 50 00 ");
+  CHECK_STR(font_rows(0xFF03), font_rows('#'));
 }
 
 static void test_read_due() {
@@ -477,6 +534,7 @@ int main() {
   test_game_text();
   test_turns();
   test_line();
+  test_hash_glyph();
   test_read_due();
   test_reads_across_turns();
   printf("%d checks, %d failed\n", checks, failures);
