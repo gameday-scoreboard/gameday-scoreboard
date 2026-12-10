@@ -545,6 +545,64 @@ static void test_movers() {
   CHECK(s.lit(0, 56, 63, 63) > 0);
 }
 
+// The ticker under the movers says three things about the board: the
+// leader's holes, the best round today in the top ten and how many of them
+// are under par. Worked out by hand from rsm_board(true): Hojgaard leads
+// through 6 and shot -6 today, and all seven in the top ten are under par.
+// Over three turns of the board each is on screen whole, at 64 and 128 wide:
+// still, when it fits, and when it doesn't, both its start at the left edge
+// and its end at the right.
+static void test_movers_ticker() {
+  GolfBoard b = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  const char *parts[3] = {"LEADER THRU 6", "BEST ROUND IN THE TOP 7 HOJGAARD -6", "7 OF THE TOP 7 UNDER PAR"};
+  for (int w : {128, 64}) {
+    GolfPageState ps;
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageIn in = page_in(b, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    // Each part's strip drawn alone at x
+    auto strip = [&](int k, int x) {
+      Pic ref(w, 64);
+      GolfCanvas rc = ref.canvas();
+      golf_text(rc, x, 56, parts[k], kGolfWhite);
+      return ref;
+    };
+    auto same = [&](const Pic &ref) {
+      for (int y = 56; y < 64; y++)
+        for (int x = 0; x < w; x++)
+          if (p.at(x, y) != ref.at(x, y))
+            return false;
+      return true;
+    };
+    bool start[3] = {false, false, false}, end[3] = {false, false, false};
+    for (uint32_t ms = 1000; ms <= 1000 + 3 * 23000; ms += 100) {
+      in.now_ms = ms;
+      golf_draw(c, in, ps);
+      if (p.lit(0, 56, w - 1, 63) == 0)
+        continue;
+      for (int k = 0; k < 3; k++) {
+        const int tw = golf_text_w(parts[k]);
+        if (tw <= w) {
+          for (int x = 0; x <= w - tw && !start[k]; x++)
+            start[k] = end[k] = same(strip(k, x));
+        } else {
+          start[k] = start[k] || same(strip(k, 0));
+          end[k] = end[k] || same(strip(k, w - tw));
+        }
+      }
+    }
+    for (int k = 0; k < 3; k++) {
+      checks++;
+      if (!start[k] || !end[k]) {
+        failures++;
+        printf("FAIL %s:%d: %d wide, \"%s\" never whole (start %d, end %d)\n", __FILE__, __LINE__, w, parts[k],
+               start[k], end[k]);
+      }
+    }
+  }
+}
+
 // Your golfer: Penge's round 4 at the RSM from the recorded competitors,
 // on the Seaside Course's pars, through 18.
 static void test_golfer() {
@@ -2479,6 +2537,7 @@ int main(int argc, char **argv) {
   test_race_change();
   test_flags_and_climb();
   test_movers();
+  test_movers_ticker();
   test_golfer();
   test_message();
   test_starts_day();
