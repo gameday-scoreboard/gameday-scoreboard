@@ -13,7 +13,6 @@ Build from the YAML when your board has its own pins, when you want to change so
 | --- | --- |
 | `firmware/gameday-waveshare.yaml` | The release build for the Waveshare ESP32-S3-RGB-Matrix, the board in a Game Day Scoreboard. It names the build and picks the pin map. |
 | `firmware/gameday.yaml` | The release build for the MoonHub75 pinout. |
-| `firmware/gameday-2panel.yaml` | `gameday.yaml` starting two panels wide. The installer offers it for a 128x64 display. |
 | `firmware/controllers/` | One pin map per board: `waveshare.yaml` and `moonhub75.yaml`. |
 | `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
@@ -24,7 +23,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 The components in `components/` are:
 
 - `gameday`: ESPN fetching, parsing and game logic, in C++.
-- `panel_layout`: the panel size, applied at boot from a saved choice, so one binary serves every size.
+- `panel_layout`: the panel size, from one 64x64 panel to four, applied at boot from a saved choice, so one binary serves every size.
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
@@ -79,7 +78,7 @@ esphome compile firmware/gameday.yaml
 
 That's the MoonHub75 build. For the Waveshare ESP32-S3-RGB-Matrix, compile `firmware/gameday-waveshare.yaml` instead.
 
-Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. For a 128x64 display on the MoonHub75 pinout, compile `firmware/gameday-2panel.yaml`. It has its own build folder, so switching between the two keeps both caches.
+Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. Both builds drive every panel size; setup on the device page asks which one.
 
 ## Flash over USB
 

@@ -22,7 +22,7 @@ case "$1" in
   *)
     site=$1
     dir="$site/firmware"
-    variants="moonhub75 moonhub75-2panel waveshare"
+    variants="moonhub75 waveshare"
     beta_mode=0
     want=${2#v}
     ;;

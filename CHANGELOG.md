@@ -50,7 +50,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
 - ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
 - ⛳ **Golf** page: your golfer's scorecard colors each hole, red for a birdie, blue for a bogey, gold for an eagle and purple for worse, and names the par of the hole they're on
-- 🖼️ Setup on a panel you built starts with **Which panels does it drive?**: pick **128x64**, **64x64**, **256x64** or **128x128** and the panel restarts at that size, and a factory reset asks again
+- 🖼️ Setup on a panel you built starts with **Which panels does it drive?**: pick **128x64**, **64x64**, **256x64** or **128x128** and the panel restarts at that size, and a factory reset asks again. The installer no longer asks a MoonHub75 board for its panels
 - 🩺 The problem report shows the panel's **Log detail** setting (**Log Level** in Home Assistant), so a report with no warnings tells you whether the panel was quiet or set to keep errors only
 
 ### 🐛 Fixes

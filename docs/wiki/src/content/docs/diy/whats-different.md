@@ -13,7 +13,7 @@ You supply the board, the panels, the case, the stand and the power supply. Size
 
 ## The same installer
 
-A Waveshare ESP32-S3-RGB-Matrix or a board on the MoonHub75 pinout installs from the same [installer](https://install.gameday-scoreboard.com/) as a Game Day Scoreboard. On a MoonHub75-pinout board it asks for your layout before you install. See [Install the firmware](/diy/install/).
+A Waveshare ESP32-S3-RGB-Matrix or a board on the MoonHub75 pinout installs from the same [installer](https://install.gameday-scoreboard.com/) as a Game Day Scoreboard. Setup on the device page asks which panels it drives. See [Install the firmware](/diy/install/).
 
 ## Layout default
 
