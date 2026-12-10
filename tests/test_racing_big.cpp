@@ -1,5 +1,5 @@
 // Host tests for the F1 page on a bigger screen (components/gameday/
-// racing_big.h): the big track, the running order, the words and the
+// racing_big.h): the big track, the timing tower, the running order, the words and the
 // messages at 128x128 and 256x64. The Qatar race replayed at those sizes is
 // in test_racing.cpp. Build with `make` in tests/.
 //
@@ -83,6 +83,11 @@ struct Page {
     in.now_ms = 31000;
   }
   F1Screen draw() { return f1_page_draw(f, in, ps); }
+  // This look from now, as if its turn had just come
+  void look(F1Look l) {
+    ps.look = (uint8_t) l;
+    ps.look_ms = in.now_ms;
+  }
   const F1Text *text(const char *s) const {
     for (uint8_t i = 0; i < f.nt; i++)
       if (strcmp(f.t[i].s, s) == 0)
@@ -260,7 +265,6 @@ static void test_line_without_gaps() {
   }
 }
 
-// Four in a row: 10 s across the ribbon's 146 px, the leader at x 250.
 // A lapped car has no gap to the leader, so none to the car ahead: the line
 // says the laps it is down, never as a gap to the car ahead.
 static void test_line_lapped() {
@@ -295,6 +299,7 @@ static void test_line_lapped() {
   }
 }
 
+// Four in a row: 10 s across the ribbon's 146 px, the leader at x 250.
 static void test_ribbon() {
   Page p(256, 64, 5);
   gaps(p.r, {2000, 3500, 10000, 12000});
@@ -360,6 +365,22 @@ static void test_circuits() {
       for (int k = 0; k < 40; k++) {
         p.in.follow = k % 20;
         p.in.now_ms = 1000 + k * 2200;
+        // The tower: its map between its rules, over its battle
+        p.look(F1Look::TOWER);
+        p.draw();
+        CHECK(p.tidy());
+        bool boxed = true;
+        if (s[1] == 128) {
+          for (int x = 56; x < 128; x++)
+            boxed = boxed && p.px[78 * 128 + x] == 0;
+          for (int y = 12; y < 80; y++)
+            boxed = boxed && p.px[y * 128 + 57] == 0;
+        } else {
+          for (int y = 0; y < 64; y++)
+            boxed = boxed && p.px[y * 256 + 118] == 0 && p.px[y * 256 + 183] == 0;
+        }
+        CHECK(boxed);
+        p.look(F1Look::TRACK);
         p.draw();
         drawn++;
         CHECK(p.tidy());
@@ -376,6 +397,75 @@ static void test_circuits() {
       }
     }
   CHECK_EQ(drawn, 2 * 27 * 40);
+}
+
+// The looks take turns, the big track first, and neither leaves anything of
+// its map on the other's.
+static void test_turns() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 12);
+    gaps(p.r, {840, 4200, 6900, 11500, 14000, 21300, 30200, 33800, 41000, 44500, 47900});
+    p.in.now_ms = 50000;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P1"));
+    p.in.now_ms = 50000 + 23999;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P1"));
+    p.in.now_ms = 50000 + 24000;
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1"));
+    for (const F1Glide &g : p.ps.car)
+      CHECK(g.nt <= 1);  // the trails start over on the new map
+    p.in.now_ms = 50000 + 48000;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P1"));
+  }
+}
+
+static void test_tower() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 12);
+    p.look(F1Look::TOWER);
+    gaps(p.r, {840, 4200, 6900, 11500, 14000, 21300, 30200, 99949, 104000, 110000, 120000});
+    CHECK(p.draw() == F1Screen::SCENE);
+    CHECK(p.tidy());
+    // The top ten, the leader with no gap, one decimal until 100 s
+    CHECK(p.has("C00") && p.has("C09") && !p.has("C10"));
+    CHECK(p.has("0.8") && p.has("4.2") && p.has("99.9") && p.has("104"));
+    CHECK(!p.has("0.0"));
+    // The battle: second on first, inside a second
+    CHECK(p.has("BATTLE FOR P1"));
+    CHECK_EQ(p.rgb("0.84"), kF1Green);
+    // From twelfth, the followed driver takes the last row with their own place
+    p.in.follow = 11;
+    p.draw();
+    CHECK(p.tidy());
+    CHECK_EQ(p.rgb("C11"), kF1Yellow);
+    CHECK(p.has("12") && p.has("120") && !p.has("C09") && p.has("C08"));
+    // In the top ten they are marked where they run
+    p.in.follow = 4;
+    p.draw();
+    CHECK_EQ(p.rgb("C04"), kF1Yellow);
+    CHECK(p.has("C09") && !p.has("C11"));
+    // Out: the word, in place of the gap
+    p.r.car[6].out = true;
+    p.draw();
+    CHECK_EQ(p.rgb("OUT"), kF1Red);
+    CHECK(!p.has("21.3"));
+    CHECK(p.tidy());
+  }
+}
+
+// Nobody close, no gaps read, and a short field: still a whole screen.
+static void test_tower_without_gaps() {
+  for (auto &s : kSizes)
+    for (uint8_t n : {(uint8_t) 1, (uint8_t) 3, (uint8_t) 20}) {
+      Page p(s[0], s[1], n);
+      p.look(F1Look::TOWER);
+      CHECK(p.draw() == F1Screen::SCENE);
+      CHECK(p.tidy());
+      CHECK(p.has("C00") && p.has("NO BATTLE"));
+    }
 }
 
 // A car right behind another keeps its whole dot: the trail of the car ahead
@@ -417,6 +507,7 @@ static void test_tags() {
   uint8_t was = 0;
   for (int k = 0; k < 440; k++) {  // a lap at the page's 200 ms
     p.in.now_ms = 1000 + k * 200;
+    p.look(F1Look::TRACK);
     p.draw();
     CHECK(p.has("C00") && p.has("C01"));
     hops += k > 0 && p.ps.tag[1] != was;
@@ -447,6 +538,48 @@ static void test_tags() {
   CHECK(q.f.t[0].x != tx || q.f.t[0].y != ty);
 }
 
+// The arrow after the battle's gap: only once the car behind has taken 0.05 s
+// a lap off it, and clear of the gap's digits.
+static void test_battle_arrow() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 5);
+    p.look(F1Look::TOWER);
+    // The battle's own pixels in the gap's rows: text isn't in px
+    auto arrow = [&p](const char *gap) {
+      const F1Text *t = p.text(gap);
+      if (t == nullptr)
+        return -1;
+      int n = 0;
+      const int end = t->x + f1_text_w(t->s, t->font);
+      for (int y = t->y; y < t->y + f1_cell_h(t->font); y++)
+        for (int x = t->x; x < p.f.w; x++)
+          if (p.px[y * p.f.w + x] == f1_565(t->rgb))
+            n += x >= end ? 1 : 1000;
+      return n;
+    };
+    gaps(p.r, {1840, 9000, 15000, 21000});
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1"));
+    CHECK_EQ(arrow("1.84"), 0);
+    // A lap on, 0.04 s closer: not yet
+    p.r.lap = 11;
+    p.r.car[1].gap_ms = 1800;
+    p.draw();
+    CHECK_EQ(arrow("1.80"), 0);
+    // Two laps on, 0.10 s closer: columns of 11, 9, 7, 5, 3 and 1
+    p.r.lap = 12;
+    p.r.car[1].gap_ms = 1740;
+    p.draw();
+    CHECK_EQ(arrow("1.74"), 36);
+    CHECK(p.tidy());
+    // Dropping back: gone
+    p.r.lap = 13;
+    p.r.car[1].gap_ms = 2300;
+    p.draw();
+    CHECK_EQ(arrow("2.30"), 0);
+  }
+}
+
 static void test_caution() {
   for (auto &s : kSizes) {
     Page p(s[0], s[1], 4);
@@ -454,6 +587,10 @@ static void test_caution() {
     const int last = s[0] * s[1] - 1;
     CHECK(p.px[0] == 0 && p.px[last] == 0);
     p.r.flag = F1Flag::SC;
+    p.draw();
+    CHECK(p.has("SC"));
+    CHECK(p.px[0] == f1_565(kF1Yellow) && p.px[last] == f1_565(kF1Yellow));
+    p.look(F1Look::TOWER);
     p.draw();
     CHECK(p.has("SC"));
     CHECK(p.px[0] == f1_565(kF1Yellow) && p.px[last] == f1_565(kF1Yellow));
@@ -497,8 +634,12 @@ int main() {
   test_ribbon();
   test_order();
   test_circuits();
+  test_turns();
+  test_tower();
+  test_tower_without_gaps();
   test_trails();
   test_tags();
+  test_battle_arrow();
   test_caution();
   test_words();
   printf("test_racing_big: %d checks, %d failures\n", checks, failures);

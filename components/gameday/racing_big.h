@@ -5,11 +5,12 @@
 // and two modules go on to f1_draw (racing_page.h), whose scenes take turns.
 //
 // A bigger screen has room for the whole race at once, so the owner's scenes
-// don't take turns there. While a race runs it is the big track: the circuit
-// with every car, and a line about the followed driver (the leader when
-// nobody is followed); on four in a row the gap ribbon is beside it. The
-// rest of the weekend it is the running order, the next session, the moments
-// and the messages, each laid out for the screen.
+// don't take turns there. While a race runs, two looks do: the big track, the
+// circuit with every car and a line about the followed driver (the leader
+// when nobody is followed), with the gap ribbon beside it on four in a row;
+// and the timing tower, the top ten with their gaps, a smaller map and the
+// closest battle. The rest of the weekend it is the running order, the next
+// session, the moments and the messages, each laid out for the screen.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -26,6 +27,21 @@ namespace espn {
 // nothing (the running order) once its flag is out.
 inline uint8_t f1_big_scenes(const F1Race &r) {
   return r.flag == F1Flag::CHECKER ? 0 : (uint8_t) (1 << (uint8_t) F1Scene::TRACK);
+}
+
+enum class F1Look : uint8_t { TRACK, TOWER, COUNT };
+// How long each look stays up, as the Flights page's do.
+constexpr uint32_t kF1LookMs = 24000;
+
+// The look for this frame: the big track first, then each in turn.
+inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms) {
+  if (ps.look_ms == 0) {
+    ps.look_ms = now_ms;
+  } else if (now_ms - ps.look_ms >= kF1LookMs) {
+    ps.look = (uint8_t) ((ps.look + 1) % (uint8_t) F1Look::COUNT);
+    ps.look_ms = now_ms;
+  }
+  return (F1Look) ps.look;
 }
 
 namespace detail {
@@ -49,12 +65,18 @@ inline void f1_gp_short(char *out, size_t n, const char *name, int most) {
     out[0] = '\0';
 }
 
-// The lap (or the session) and the flag from (x, y), the Grand Prix at the right.
-inline void f1_big_header(F1Frame &f, const F1PageIn &in, int x, int y) {
-  char t[32];
+// The lap (or the session) and the flag from (x, y); returns the x after them.
+inline int f1_big_lap(F1Frame &f, const F1PageIn &in, int x, int y) {
+  char t[24];
   f1_lap_text(t, sizeof(t), *in.race, in.session);
   f1_text(f, x, y, t, kF1White);
-  x = f1_flag_box(f, x + f1_text_w(t, F1Font::F8) + 2, y, in.race->flag);
+  return f1_flag_box(f, x + f1_text_w(t, F1Font::F8) + 2, y, in.race->flag);
+}
+
+// The lap and the flag, and the Grand Prix at the right.
+inline void f1_big_header(F1Frame &f, const F1PageIn &in, int x, int y) {
+  char t[32];
+  x = f1_big_lap(f, in, x, y);
   if (in.weekend == nullptr)
     return;
   f1_gp_short(t, sizeof(t), in.weekend->name, (f.w - 1 - x - 4) / f1_cell_w(F1Font::F8));
@@ -153,7 +175,6 @@ inline void f1_big_line(F1Frame &f, const F1PageIn &in, F1PageState &ps, int x, 
     f1_text(f, gx, y, "OUT", kF1Red, F1Font::F12, ga);
     return;
   }
-  f1_big_trend(r, me, ps);
   int32_t gap;
   if (me == 0) {
     if (r.n > 1 && f1_rel_gap(r, 0, 1, gap)) {
@@ -222,21 +243,107 @@ inline void f1_big_ribbon(F1Frame &f, const F1PageIn &in, int x0, int x1, int y)
   }
 }
 
+// The circuit in this look's box. The cars' trails are places on the panel,
+// so they start over when the box moves.
+inline void f1_big_fit(F1PageState &ps, const F1Outline &o, int x, int y, int w, int h) {
+  if (ps.fit.bx != x)  // no two looks' boxes start at the same x
+    for (F1Glide &g : ps.car)
+      g.nt = 0;
+  ps.fit.fit(o, x, y, w, h);
+}
+
 inline void f1_big_track(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   F1Named named[2];
   if (f.h >= 128) {
-    ps.fit.fit(in.outline, 6, 12, 116, 87);
+    f1_big_fit(ps, in.outline, 6, 12, 116, 87);
     f1_track_map(f, in, ps, true, named);
     f1_big_header(f, in, 2, 2);  // clear of a caution's border
     f1_big_tags(f, in, ps, named, 11, 101);
     f1_line(f, 0, 103, f.w - 1, 103, kF1Dim);
     f1_big_line(f, in, ps, 1, 106);
   } else {
-    ps.fit.fit(in.outline, 3, 3, 90, 58);
+    f1_big_fit(ps, in.outline, 3, 3, 90, 58);
     f1_track_map(f, in, ps, false, named);
     f1_big_header(f, in, 100, 2);
     f1_big_ribbon(f, in, 100, 254, 30);
     f1_big_line(f, in, ps, 100, 47);
+  }
+  f1_caution(f, *in.race);
+}
+
+// One car of the timing tower from x: its place, its team's colour, its code,
+// and its gap to the leader in at most four characters, "0.8", "41.0", "104".
+inline void f1_big_tower_row(F1Frame &f, const F1PageIn &in, uint8_t i, int x, int y) {
+  const F1Race &r = *in.race;
+  const F1Car &c = r.car[i];
+  char t[16];
+  snprintf(t, sizeof(t), "%u", (unsigned) (i + 1));
+  f1_text(f, x + 11, y, t, kF1Grey, F1Font::F8, F1Align::RIGHT);
+  f1_rect(f, x + 12, y, x + 13, y + 6, c.rgb);
+  f1_text(f, x + 15, y, c.code, (int) i == in.follow ? kF1Yellow : kF1White);
+  const int32_t gap = f1_gap(r, i);
+  const uint8_t down = f1_laps_down(r, i);
+  t[0] = '\0';
+  if (c.out)
+    snprintf(t, sizeof(t), "OUT");
+  else if (gap > 0)
+    snprintf(t, sizeof(t), gap < 99950 ? "%.1f" : "%.0f", gap / 1000.0);
+  else if (down > 0)
+    snprintf(t, sizeof(t), "+%uL", (unsigned) down);
+  f1_text(f, x + 54, y, t, c.out ? kF1Red : kF1Grey, F1Font::F8, F1Align::RIGHT);
+}
+
+// The closest pair in the top ten from (x, y), 66 px wide: the chaser left,
+// the car ahead right, and their gap, green within a second. An arrow after
+// it says the chaser has been closing.
+inline void f1_big_battle(F1Frame &f, const F1PageIn &in, F1PageState &ps, int x, int y) {
+  const F1Race &r = *in.race;
+  const int w = 66, bw = (w - 4) / 2;
+  const F1Battle b = f1_battle(in, ps, *in.race);
+  if (b.a < 0) {
+    f1_text(f, x + w / 2, y + 18, "NO BATTLE", kF1Grey, F1Font::F8, F1Align::CENTER);
+    return;
+  }
+  char t[24];
+  snprintf(t, sizeof(t), "BATTLE FOR P%u", (unsigned) (b.a + 1));
+  f1_text(f, x, y, t, kF1Grey);
+  f1_block(f, x, y + 10, &r.car[b.a + 1], bw, 14, F1Font::F12);
+  f1_block(f, x + bw + 4, y + 10, &r.car[b.a], bw, 14, F1Font::F12);
+  const uint32_t rgb = b.gap < 1000 ? kF1Green : kF1White;
+  const bool closing = b.per_lap <= -50;
+  f1_gap_text(t, sizeof(t), b.gap, 4);
+  const int cx = x + w / 2 - (closing ? 6 : 0);
+  f1_text(f, cx, y + 26, t, rgb, F1Font::F16, F1Align::CENTER);
+  if (closing)
+    for (int k = 0; k < 6; k++)
+      f1_line(f, cx + 20 + k, y + 29 + k, cx + 20 + k, y + 39 - k, rgb);
+}
+
+inline void f1_big_tower(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
+  const bool square = f.h >= 128;
+  F1Named named[2];
+  if (square)
+    f1_big_fit(ps, in.outline, 60, 13, 65, 62);
+  else
+    f1_big_fit(ps, in.outline, 121, 4, 60, 56);
+  f1_track_map(f, in, ps, false, named);
+  // The top ten; the followed driver takes the last row from further back
+  for (uint8_t k = 0; k < 10 && k < in.race->n; k++) {
+    const uint8_t i = k == 9 && in.follow > 9 ? (uint8_t) in.follow : k;
+    if (square)
+      f1_big_tower_row(f, in, i, 0, 12 + k * 11);
+    else
+      f1_big_tower_row(f, in, i, k / 5 * 58, 12 + k % 5 * 10);
+  }
+  if (square) {
+    f1_big_header(f, in, 2, 2);
+    f1_line(f, 55, 11, 55, f.h - 1, kF1Dim);
+    f1_big_battle(f, in, ps, 59, 82);
+  } else {
+    f1_big_lap(f, in, 2, 2);
+    f1_line(f, 116, 0, 116, f.h - 1, kF1Dim);
+    f1_line(f, 185, 0, 185, f.h - 1, kF1Dim);
+    f1_big_battle(f, in, ps, 189, 4);
   }
   f1_caution(f, *in.race);
 }
@@ -417,12 +524,17 @@ inline F1Screen f1_page_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     detail::f1_big_next(f, in);
     return F1Screen::NEXT;
   }
+  // Every frame, whatever is up, so each lap's first gap is the one kept
+  detail::f1_big_trend(*in.race, in.follow, ps);
   if (in.dir->playing.kind != F1MomentKind::NONE) {
     detail::f1_big_moment(f, in);
     return F1Screen::MOMENT;
   }
   if (in.dir->scene == F1Scene::TRACK) {
-    detail::f1_big_track(f, in, ps);
+    if (f1_big_look(ps, in.now_ms) == F1Look::TOWER)
+      detail::f1_big_tower(f, in, ps);
+    else
+      detail::f1_big_track(f, in, ps);
     return F1Screen::SCENE;
   }
   detail::f1_big_order(f, in);
