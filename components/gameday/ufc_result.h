@@ -107,9 +107,14 @@ inline int ufc_result_for(const UfcCard &c, int pick) {
 }
 
 // A read's result replaces the one in hand, unless it is the same bout with
-// no method in it.
-inline bool ufc_take_result(const UfcResult &have, const UfcResult &read) {
-  return read.bout != have.bout || read.method != UfcMethod::NONE;
+// no method in it, or the one in hand is the board's bout (`on_board`) and
+// the read's isn't. A read picks its bout when it starts, so a follow choice
+// changed and changed back while it runs can bring another bout's result,
+// and the board's KO would read FINAL until the next read.
+inline bool ufc_take_result(const UfcResult &have, const UfcResult &read, uint32_t on_board) {
+  if (read.bout == have.bout)
+    return read.method != UfcMethod::NONE;
+  return read.bout == on_board || have.bout != on_board;
 }
 
 // The bout a read passes to ufc_pick as held: the one on the board at the

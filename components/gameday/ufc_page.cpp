@@ -216,12 +216,13 @@ void GamedayComponent::apply_ufc_job_() {
              b.red.winner ? b.red.name : b.blue.winner ? b.blue.name : "nobody");
   }
   // The read picked its bout before this one held a bout that just ended, so
-  // its details can be the next bout's: they don't replace the held bout's
+  // its details can be the next bout's: they don't replace the held bout's.
+  // Its result can be another bout's the same way, after a follow change.
   const int board = this->ufc_pick_();
   const uint32_t on_board = board >= 0 ? d.card.bout[board].id : 0;
   if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
-  if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result))
+  if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result, on_board))
     d.result = j.ufc_result;
   // A bout that ended on the board gets its splash once ESPN has the result,
   // and another if ESPN changes who won or how

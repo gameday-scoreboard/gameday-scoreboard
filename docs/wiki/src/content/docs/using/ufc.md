@@ -24,7 +24,7 @@ The **UFC** card on the device page's Customize tab has two settings. **UFC sett
 - **Whole card**: every bout, from the early prelims on.
 - **Off**: only the fighters you follow.
 
-**Fighters** are the ones you follow by name. Type three letters or more in **Search fighters** and tap a fighter to follow them; tap again, or press **✕** by their name, to stop. Their bout shows wherever it is on the card, whatever **Fight cards** is set to. You can follow up to 8. Two fighters can have the same name, so the search shows their pictures where ESPN has them.
+**Fighters** are the ones you follow by name. Type three letters or more in **Search fighters** and tap a fighter to follow them; tap again, or press **✕** by their name, to stop. Their bout shows wherever it is on the card, whatever **Fight cards** is set to. You can follow up to 8. Two fighters can have the same name, so the search shows their pictures where ESPN has them. ESPN sends 25 fighters at most, so for a common name like `silva` the search says to type more of the name.
 
 A change shows on the panel right away, and both settings stay through restarts and updates.
 

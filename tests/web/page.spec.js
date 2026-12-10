@@ -3055,8 +3055,14 @@ test("the picker has a tab per league and adds a team from another sport", async
 test("a golf tab finds golfers by name with ESPN's search and follows one", async ({ page, request }) => {
   await reset(request);
   const asked = [];
+  const sports = [];
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get("query"));
+    const url = new URL(route.request().url());
+    sports.push(url.searchParams.get("sport"));
+    asked.push(url.searchParams.get("query"));
+    // A full page from ESPN, some of them on a tour the panel doesn't follow
+    if (url.searchParams.get("query") === "smith") return route.fulfill({ json: { items: Array.from({ length: 25 }, (_, i) =>
+      ({ id: String(7000 + i), displayName: "Golfer Smith " + i, sport: "golf", league: i < 20 ? "pga" : "ntw" })) } });
     return route.fulfill({ json: { items: [
       { id: "9478", displayName: "Scottie Scheffler", sport: "golf", league: "pga" },
       { id: "3116147", displayName: "Ian Werner Scheffler", sport: "soccer", league: "club.friendly" },
@@ -3080,6 +3086,15 @@ test("a golf tab finds golfers by name with ESPN's search and follows one", asyn
   await expect(page.locator("#tiles .tile")).toContainText("Scottie Scheffler");
   await expect(page.locator("#tiles .tile")).toContainText("PGA Tour");
   expect(asked).toEqual(["schef"]);
+  await expect(page.locator("#tiles .hint")).toHaveCount(0);
+  await page.locator("#q").fill("smith");
+  await expect(page.locator("#tiles .tile")).toHaveCount(20);
+  await expect(page.locator("#tiles .hint")).toHaveText("More golfers match than ESPN sends at once. Type more of the name to find others.");
+  await page.locator("#q").fill("schef");
+  await expect(page.locator("#tiles .tile")).toHaveCount(1);
+  // ESPN is asked for golfers only
+  expect(sports.length).toBe(asked.length);
+  expect(sports.every((s) => s === "golf")).toBe(true);
   await page.locator("#tiles .tile").click();
   // The name goes with the follow, and the panel reports it back.
   await expectSet(request, { favs: "nfl:6,nfl:34,ncaa:145,pga:9478:Scottie Scheffler" });
@@ -5194,10 +5209,15 @@ for (const [ufc, ufcRead, want] of [
 test("ufc settings: fight cards, and fighters found by name", async ({ page, request }) => {
   await reset(request);
   const asked = [];
+  const sports = [];
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
-    const q = new URL(route.request().url()).searchParams.get("query");
+    const url = new URL(route.request().url());
+    const q = url.searchParams.get("query");
+    sports.push(url.searchParams.get("sport"));
     asked.push(q);
     if (q === "down") return route.fulfill({ status: 503 });
+    if (q === "silva") return route.fulfill({ json: { items: Array.from({ length: 25 }, (_, i) =>
+      ({ id: String(5000 + i), displayName: "Fighter Silva " + i, sport: "mma" })) } });
     // Two fighters share this name; the footballer is left out.
     return route.fulfill({ json: { items: q === "nobody" ? [] : [
       { id: "3895544", displayName: "Bruno Silva", sport: "mma" },
@@ -5226,6 +5246,17 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
   await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "false");
   await q.fill("nobody");
   await expect(page.locator("#ufcFound")).toHaveText("No fighter matches");
+  // A full page from ESPN: the 25 show, and it says to type more
+  await q.fill("silva");
+  await expect(tiles).toHaveCount(25);
+  await expect(page.locator("#ufcFound .hint")).toHaveText("More fighters match than ESPN sends at once. Type more of the name to find others.");
+  await q.fill("bruno");
+  await expect(tiles).toHaveCount(2);
+  await expect(page.locator("#ufcFound .hint")).toHaveCount(0);
+  // ESPN is asked for fighters only, so a common name isn't crowded out by
+  // 25 players from other sports
+  expect(sports.length).toBe(asked.length);
+  expect(sports.every((s) => s === "mma")).toBe(true);
   await q.fill("down");
   await expect(page.locator("#ufcFound")).toHaveText("Couldn't reach ESPN's search. Try again in a moment.");
 

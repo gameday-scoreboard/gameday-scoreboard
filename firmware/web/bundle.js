@@ -1896,8 +1896,11 @@ const homeColleges = (state) => {
     setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
     toast((on ? "Stopped following " : "Following ") + name);
   };
-  // ESPN's search covers every sport; its fighters have sport "mma". Two can
-  // share a name, so a tile has the fighter's picture where ESPN has one.
+  // ESPN's search covers every sport unless asked for one; its fighters have
+  // sport "mma". Two can share a name, so a tile has the fighter's picture
+  // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
+  // type more of the name, since the one wanted may be past it.
+  const SEARCH_MAX = 25;
   let ufcFound = [];
   let ufcNote = "";
   let ufcSeq = 0;
@@ -1931,13 +1934,15 @@ const homeColleges = (state) => {
     if (q.length < 3) return ufcShow("");
     ufcShow("Searching ESPN...");
     ufcTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+      fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((j) => {
           if (seq !== ufcSeq) return;
-          const found = (j.items || []).filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
             .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
-          ufcShow(found.length ? "" : "No fighter matches", found);
+          ufcShow(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
+            : found.length ? "" : "No fighter matches", found);
         })
         .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
     }, 300);
@@ -4113,13 +4118,15 @@ const homeColleges = (state) => {
     }
     tiles.appendChild(el("p", "hint", "Searching ESPN..."));
     golfSearchTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+      fetch(ESPN_COMMON + "search?type=player&sport=golf&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((j) => {
           if (seq !== golfSearchSeq) return;
-          const found = (j.items || []).filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
           tiles.innerHTML = "";
-          if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
+          if (items.length >= SEARCH_MAX) tiles.appendChild(el("p", "hint", "More golfers match than ESPN sends at once. Type more of the name to find others."));
+          else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
           for (const it of found) tiles.appendChild(golferTile(it.league + ":" + Number(it.id), it.displayName, it.league));
         })
         .catch(() => {

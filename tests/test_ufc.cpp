@@ -783,9 +783,23 @@ static void test_results() {
   StrSource s1(live);
   CHECK(parse_ufc_result_from(s1, 7, none));
   CHECK(none.method == UfcMethod::NONE);
-  CHECK(!ufc_take_result(r, none));  // the same bout: the KO in hand stays
+  CHECK(!ufc_take_result(r, none, 7));  // the same bout: the KO in hand stays
   none.bout = 8;
-  CHECK(ufc_take_result(r, none));
+  CHECK(ufc_take_result(r, none, 8));  // the board moved on to bout 8: take its
+  CHECK(ufc_take_result(r, none, 0));  // nothing on the board: take
+  // A finished card, KO on the board (bout 7). The follow choice changed to
+  // bout 8 and back while a read ran, so the read brought bout 8's decision:
+  // the board keeps its KO, not FINAL
+  UfcResult other = result("unanimous", 8);
+  CHECK(!ufc_take_result(r, other, 7));
+  CHECK(ufc_take_result(r, other, 8));  // bout 8 is on the board now: take
+  UfcResult fresh;                      // none in hand yet
+  CHECK(ufc_take_result(fresh, r, 7));
+  CHECK(ufc_take_result(fresh, other, 7));  // in hand is nobody's: take any
+  UfcResult corrected = result("sub", 7);  // ESPN corrected the board's own
+  CHECK(ufc_take_result(r, corrected, 7));
+  // In hand is another bout's (the race above on old firmware): the board's own replaces it
+  CHECK(ufc_take_result(other, r, 7));
   std::string doc = slurp("fixtures/ufc/status_ko.json");
   for (const std::string &bad : {doc.substr(0, doc.size() / 2), std::string(), std::string("{\"error\":{\"code\":404}}")}) {
     StrSource s(bad);
