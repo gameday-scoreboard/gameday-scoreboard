@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/)'s Display tab,
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
 
 Setting a town turns the **Weather** switch in the **Between games** list on. Turn the switch off to keep the town and hide the card; clear the box and press **Look up** to forget the town.
 
@@ -47,6 +47,8 @@ A line along the bottom is always there, so nothing else moves:
 - Otherwise, from 9 PM to midnight, tomorrow's high and low, like **Tomorrow 81 / 63**.
 - Otherwise, the next sunrise or sunset, like **Sunset 5:22 PM**.
 
+When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying.
+
 At night a clear sky shows a moon, and the page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
 While you picked **Weather** under **Showing**, the panel still checks your games now and then for that bottom line: as often as a panel that's off does for **Game-day wake**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
@@ -65,7 +67,7 @@ For a kickoff after sunset at a US stadium, a clear sky shows a moon instead of 
 
 The forecast is ESPN's when ESPN has one for the game, which it usually does for NFL, college football and baseball games a few days out. That's the same forecast the ticker already shows ("54F Clear at Ryan Field"). When ESPN has none, which is most soccer games and games further out, the panel asks Open-Meteo for the hour of kickoff at the stadium's city, as soon as the game is 15 days away or closer. Then the ticker shows that forecast too.
 
-This works without a town set and whether the weather card is on or off. The panel keeps the forecasts of the last four games it read, so with Favorite teams turning its cards, each game's forecast is read at most once every three hours (a game moved to another time or stadium is read again). Like the weather card's, these reads only start while the next ESPN read is at least 25 seconds away, so they never hold up the scores.
+This works without a town set and whether the weather card is on or off. The panel keeps the forecasts of the last 16 games it read, one for each favorite you can add, so with Favorite teams turning its cards, each game's forecast is read at most once every three hours (a game moved to another time or stadium is read again). Like the weather card's, these reads only start while the next ESPN read is at least 25 seconds away, so they never hold up the scores.
 
 ## How often it reads
 

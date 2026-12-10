@@ -25,9 +25,9 @@
 // An import is checked whole before anything changes: a value of the wrong
 // type, or text the panel can't read (a team, a time, an address), refuses
 // the document. What this firmware doesn't know or can't take (a key, a team,
-// a league or a time zone from newer firmware, a number out of its range, a
-// favorite past its 16, a message list address it can't read) is left out
-// and listed, so a backup still restores across versions. The nickname and
+// a league, a time zone or a page's scene from newer firmware, a number out of
+// its range, a favorite past its 16, a message list address it can't read) is
+// left out and listed, so a backup still restores across versions. The nickname and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -70,14 +70,15 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments"};
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
+                                      "serpentine"};
   static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "flrad", "flface"};
+                                     "wakelead", "celebrate", "wxunit", "flrad", "flface", "fllook"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards"};
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -141,13 +142,13 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "lockon",     "release",
                                       "collide",  "today",    "jump",     "banner",      "favtake",    "live",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "fllook",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists"};
+                                      "fxlists",  "big",      "serpentine"};
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -299,6 +300,8 @@ struct SettingsTarget {
   int max_panels{0};  // the most it drives
   int rows{1};        // rows of modules now
   int max_rows{1};    // the most it drives
+  int big{0};         // what a bigger screen shows now (panel_shape.h kBigGame)
+  bool serpentine{false};  // two rows wired with one upside down
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -309,7 +312,7 @@ struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
   int brightness{-1};      // -1: leave it
   int scroll{-1};
-  bool restart{false};  // the panel count changes, so the panel restarts
+  bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
   std::vector<std::string> skipped;  // "key" or "key=value" this firmware left out
   std::vector<std::string> kept;     // "nick", "panels": another panel's, this one keeps its own
   std::string error;  // why the document was refused; nothing was applied
@@ -374,12 +377,25 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
       case SettingType::BOOL: {
         if (!v.is<bool>())
           return detail::settings_fail(out, k + " should be true or false.");
-        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta)) {
+        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta) ||
+            (k == "serpentine" && target.max_panels == 0)) {
           out.skipped.push_back(k);
           continue;
         }
         if (k == "best" && v.as<bool>() && !backup_after_best_default_on(doc["version"]))
           continue;  // the old default, not a choice: the panel keeps its own
+        // How this panel's rows are cabled, like its shape: another panel's
+        // backup leaves it, and a change restarts a screen with two rows.
+        if (k == "serpentine") {
+          const bool other = v.as<bool>() != target.serpentine;
+          if (!same_panel) {
+            if (other)
+              out.kept.push_back(k);
+            continue;
+          }
+          if (other && target.rows > 1)
+            out.restart = true;
+        }
         parse_set(k, v.as<bool>() ? "1" : "0", op, target.fav_max);
         break;
       }
@@ -443,10 +459,16 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
-            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0)) {
+            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "big" && panel_shape::big_parse(text.c_str()) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;
         }
+        // Only a screen bigger than one card draws the choice, so only it
+        // restarts.
+        if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
+            panel_shape::big_parse(text.c_str()) != target.big)
+          out.restart = true;
         if (k == "nick" && !same_panel) {
           parse_set(k, text, op, target.fav_max);
           if (op.text != target.nick)
@@ -463,6 +485,24 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           if (op.named == 0)
             continue;
           break;
+        }
+        if (k == "f1scenes" || k == "golfscenes") {
+          // A scene from newer firmware is left out and listed; the scenes
+          // this one has still restore. A missing word isn't a scene.
+          std::string known;
+          for (size_t at = 0, end = 0; end != std::string::npos; at = end + 1) {
+            end = text.find(',', at);
+            const std::string scene = text.substr(at, end == std::string::npos ? end : end - at);
+            if (scene.empty())
+              return detail::settings_fail(out, k + " isn't a value the panel takes.");
+            if (parse_set(k, scene, op, target.fav_max))
+              known += (known.empty() ? "" : ",") + scene;
+            else
+              out.skipped.push_back(k + "=" + scene);
+          }
+          if (known.empty())
+            continue;
+          text = known;
         }
         if (strncmp(k.c_str(), "remote", 6) == 0 && !parse_set(k, text, op, target.fav_max)) {
           // A team or sport this firmware doesn't know: left out and listed.

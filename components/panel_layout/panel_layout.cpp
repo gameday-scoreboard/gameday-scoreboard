@@ -28,14 +28,65 @@ template<typename Tag, typename Tag::type M> struct Rob {
 };
 template struct Rob<ConfigTag, &hub75::HUB75Display::config_>;
 
-// One row is a plain chain. Two rows use the grid layout the build names:
-// which corner the chain starts in and whether the second row hangs upside
-// down (serpentine, the short cable) or the same way up (zigzag).
-static void set_layout(hub75::HUB75Display *display, uint16_t cols, uint16_t rows, Hub75PanelLayout grid) {
+// The zigzag twin of a serpentine layout: the same start corner, every row
+// the same way up (esp-hub75's hub75_types.h pairs them).
+static Hub75PanelLayout zigzag(Hub75PanelLayout serpentine) {
+  switch (serpentine) {
+    case Hub75PanelLayout::TOP_RIGHT_DOWN:
+      return Hub75PanelLayout::TOP_RIGHT_DOWN_ZIGZAG;
+    case Hub75PanelLayout::BOTTOM_LEFT_UP:
+      return Hub75PanelLayout::BOTTOM_LEFT_UP_ZIGZAG;
+    case Hub75PanelLayout::BOTTOM_RIGHT_UP:
+      return Hub75PanelLayout::BOTTOM_RIGHT_UP_ZIGZAG;
+    default:
+      return Hub75PanelLayout::TOP_LEFT_DOWN_ZIGZAG;
+  }
+}
+
+// One row is a plain chain. Two rows take the build's serpentine layout, the
+// bottom row upside down (the short cable), or its zigzag twin, every row the
+// same way up (the long cable back to the start side). The data enters the
+// top row first either way.
+static void set_layout(hub75::HUB75Display *display, uint16_t cols, uint16_t rows, Hub75PanelLayout layout) {
   Hub75Config &config = display->*get(ConfigTag());
   config.layout_cols = cols;
   config.layout_rows = rows;
-  config.layout = rows > 1 ? grid : Hub75PanelLayout::HORIZONTAL;
+  config.layout = layout;
+}
+
+static const char *layout_name(Hub75PanelLayout layout) {
+  switch (layout) {
+    case Hub75PanelLayout::HORIZONTAL:
+      return "HORIZONTAL";
+    case Hub75PanelLayout::TOP_LEFT_DOWN:
+      return "TOP_LEFT_DOWN";
+    case Hub75PanelLayout::TOP_RIGHT_DOWN:
+      return "TOP_RIGHT_DOWN";
+    case Hub75PanelLayout::BOTTOM_LEFT_UP:
+      return "BOTTOM_LEFT_UP";
+    case Hub75PanelLayout::BOTTOM_RIGHT_UP:
+      return "BOTTOM_RIGHT_UP";
+    case Hub75PanelLayout::TOP_LEFT_DOWN_ZIGZAG:
+      return "TOP_LEFT_DOWN_ZIGZAG";
+    case Hub75PanelLayout::TOP_RIGHT_DOWN_ZIGZAG:
+      return "TOP_RIGHT_DOWN_ZIGZAG";
+    case Hub75PanelLayout::BOTTOM_LEFT_UP_ZIGZAG:
+      return "BOTTOM_LEFT_UP_ZIGZAG";
+    case Hub75PanelLayout::BOTTOM_RIGHT_UP_ZIGZAG:
+      return "BOTTOM_RIGHT_UP_ZIGZAG";
+  }
+  return "?";
+}
+
+bool PanelLayout::store_(ESPPreferenceObject &pref, uint8_t value) {
+  if (pref.save(&value) && global_preferences->sync())
+    return true;
+  // sync() reports a failure when any pending save fails, often another
+  // setting's from the same request, and drops them all either way (ESPHome
+  // 2026.11.2 esp32/preferences.cpp clears s_pending_save after its loop), so
+  // a load now reads what flash holds.
+  uint8_t stored = value ^ 1;
+  return pref.load(&stored) && stored == value;
 }
 
 void PanelLayout::setup() {
@@ -59,8 +110,19 @@ void PanelLayout::setup() {
   }
   this->cols_ = cols;
   this->rows_ = rows;
+  this->big_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_big_v1"));
+  uint8_t big = panel_shape::kBigGame;
+  if (this->big_pref_.load(&big) && big < panel_shape::kBigCount)
+    this->big_ = big;
+  this->serpentine_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_serp_v1"));
+  uint8_t serpentine = 0;
+  if (this->serpentine_pref_.load(&serpentine))
+    this->serpentine_ = serpentine == 1;
+  this->layout_ = this->rows_ <= 1     ? Hub75PanelLayout::HORIZONTAL
+                  : this->serpentine_ ? this->grid_start_
+                                      : zigzag(this->grid_start_);
   if (this->display_ != nullptr)
-    set_layout(this->display_, this->cols_, this->rows_, this->grid_layout_);
+    set_layout(this->display_, this->cols_, this->rows_, this->layout_);
 }
 
 void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
@@ -79,9 +141,45 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
   App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }
 
+void PanelLayout::set_big(uint8_t big) {
+  if (big >= panel_shape::kBigCount || big == this->big_)
+    return;
+  // One card draws the same either way: saved for the day the screen grows.
+  const bool drawn = this->bigger();
+  ESP_LOGI(TAG, "Bigger screen shows %s -> %s%s", panel_shape::big_word(this->big_), panel_shape::big_word(big),
+           drawn ? ", restarting" : "");
+  // Keep the old choice when ours didn't stick: a restart would come back on
+  // the old layout.
+  if (!this->store_(this->big_pref_, big)) {
+    ESP_LOGW(TAG, "Couldn't save what a bigger screen shows, keeping %s", panel_shape::big_word(this->big_));
+    return;
+  }
+  this->big_ = big;
+  if (drawn)
+    App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
+}
+
+void PanelLayout::set_serpentine(bool on) {
+  if (on == this->serpentine_)
+    return;
+  // One row has no second row to turn over: saved for the day it gets one.
+  const bool drawn = this->rows_ > 1;
+  ESP_LOGI(TAG, "Serpentine %s%s", on ? "on" : "off", drawn ? ", restarting" : "");
+  if (!this->store_(this->serpentine_pref_, on ? 1 : 0)) {
+    ESP_LOGW(TAG, "Couldn't save serpentine, keeping it %s", this->serpentine_ ? "on" : "off");
+    return;
+  }
+  this->serpentine_ = on;
+  if (drawn)
+    App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
+}
+
 void PanelLayout::dump_config() {
-  ESP_LOGCONFIG(TAG, "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)", this->cols_, this->rows_,
-                this->max_cols_, this->max_rows_);
+  ESP_LOGCONFIG(TAG,
+                "Panel layout:\n  Modules: %u wide, %u rows (max %u wide, %u rows)\n  Bigger screen shows: %s\n"
+                "  Serpentine: %s\n  Driver layout: %s",
+                this->cols_, this->rows_, this->max_cols_, this->max_rows_, panel_shape::big_word(this->big_),
+                YESNO(this->serpentine_), layout_name(this->layout_));
 }
 
 }  // namespace panel_layout

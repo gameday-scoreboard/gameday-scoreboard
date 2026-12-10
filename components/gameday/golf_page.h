@@ -16,10 +16,12 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 #include "golf.h"
 #include "golf_coursemap.h"
@@ -113,6 +115,26 @@ inline void golf_upper(char *out, size_t n, const char *s, size_t max) {
   size_t o = 0;
   for (; s != nullptr && *s != '\0' && o < max && o + 1 < n; s++)
     out[o++] = (*s >= 'a' && *s <= 'z') ? (char) (*s - 'a' + 'A') : *s;
+  out[o] = '\0';
+}
+
+// The line under an event to come: "STARTS THU DEC 10". The day is ESPN's,
+// not the panel's: ESPN dates an event at midnight Eastern (04:00Z or
+// 05:00Z), which west of Eastern is still the evening before. Four hours
+// before it is the same calendar day in UTC in summer and in winter.
+inline void golf_starts_text(char *out, size_t n, int64_t start) {
+  struct tm lt {};
+  const time_t at = (time_t) (start - 4 * 3600);
+  gmtime_r(&at, &lt);
+  char raw[24];
+  strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
+  size_t o = 0;
+  for (size_t i = 0; raw[i] != '\0' && o + 1 < n; i++) {
+    const char ch = (char) toupper((unsigned char) raw[i]);
+    if (ch == ' ' && (o == 0 || out[o - 1] == ' '))
+      continue;  // %e pads with a space
+    out[o++] = ch;
+  }
   out[o] = '\0';
 }
 
@@ -228,53 +250,13 @@ inline bool golf_page_behind(const GolfBoard &b, int64_t now) {
   return b.event[0] != '\0' && b.start_epoch != 0 && now >= b.start_epoch;
 }
 
-// boards and failed are kGolfSlots long, by golf_slot(); slots are the
-// page's tours as bits. Of the tours read: a round being played first, then
-// an event in progress, then one over (fresh boards only), then a tour the
-// page is trying again for (golf_page_behind); a tour with a followed
-// golfer on its board before one without; then the tours' order.
-inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
-                                   int64_t now) {
-  GolfPagePick p;
-  if (!clock) {
-    p.show = GolfPageShow::NO_CLOCK;
-    return p;
-  }
-  int best_rank = -1;
-  bool any_failed = false;
-  for (int s = 0; s < kGolfSlots; s++) {
-    if (!(slots & (1u << s)))
-      continue;
-    any_failed = any_failed || failed[s];
-    const GolfBoard &b = boards[s];
-    if (!b.valid)
-      continue;
-    int rank = 0;
-    if (golf_fresh(b, now))
-      rank = b.state == GolfState::POST ? 2 : b.round_live ? 4 : 3;
-    else if (golf_page_behind(b, now))
-      rank = 1;  // trying again beats another tour's old final
-    rank *= 2;
-    for (const auto &r : b.rows)
-      if (r.favorite) {
-        rank++;
-        break;
-      }
-    if (rank > best_rank) {
-      p.slot = s;
-      best_rank = rank;
-    }
-  }
-  if (p.slot < 0) {
-    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
-    return p;
-  }
-  const GolfBoard &b = boards[p.slot];
-  if (golf_fresh(b, now)) {
-    p.show = GolfPageShow::BOARD;
-  } else if (golf_page_behind(b, now)) {
-    p.show = GolfPageShow::RETRYING;
-  } else if (golf_scored(b) && b.state != GolfState::POST) {
+// The message for a tour with no fresh board and none it is trying again
+// for: an event to come, by name, or the next one after a kept final, with
+// no name; else none this week.
+inline void golf_page_message(const GolfBoard &b, int64_t now, GolfPagePick &p) {
+  p.name = nullptr;
+  p.start = 0;
+  if (golf_scored(b) && b.state != GolfState::POST) {
     p.show = GolfPageShow::NONE;  // its last day long gone, and ESPN never sent the final
   } else if (golf_scored(b)) {
     // A final kept past its four days: the next event, when ESPN named one
@@ -286,6 +268,70 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
     p.start = b.start_epoch;
   } else {
     p.show = GolfPageShow::NONE;
+  }
+}
+
+// boards and failed are kGolfSlots long, by golf_slot(); slots are the
+// page's tours as bits. Of the tours read: a round being played first, then
+// an event in progress, then one over (fresh boards only), then a tour the
+// page is trying again for (golf_page_behind), then an event to come, the
+// one that starts first; a tour with a followed golfer on its board before
+// one without; then the tours' order.
+inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
+                                   int64_t now) {
+  GolfPagePick p;
+  if (!clock) {
+    p.show = GolfPageShow::NO_CLOCK;
+    return p;
+  }
+  int best_rank = -1;
+  int64_t best_start = 0;
+  bool any_failed = false;
+  for (int s = 0; s < kGolfSlots; s++) {
+    if (!(slots & (1u << s)))
+      continue;
+    any_failed = any_failed || failed[s];
+    const GolfBoard &b = boards[s];
+    if (!b.valid)
+      continue;
+    int rank = 0;
+    int64_t start = 0;
+    if (golf_fresh(b, now)) {
+      rank = b.state == GolfState::POST ? 3 : b.round_live ? 5 : 4;
+    } else if (golf_page_behind(b, now)) {
+      rank = 2;  // trying again beats another tour's old final
+    } else {
+      // An event to come on one tour beats "No tournament this week" on another
+      GolfPagePick m;
+      golf_page_message(b, now, m);
+      if (m.show == GolfPageShow::STARTS) {
+        rank = 1;
+        start = m.start;
+      }
+    }
+    rank *= 2;
+    for (const auto &r : b.rows)
+      if (r.favorite && rank != 2) {
+        rank++;
+        break;
+      }
+    if (rank > best_rank || (rank == 2 && best_rank == 2 && start < best_start)) {
+      p.slot = s;
+      best_rank = rank;
+      best_start = start;
+    }
+  }
+  if (p.slot < 0) {
+    p.show = any_failed ? GolfPageShow::RETRYING : GolfPageShow::LOADING;
+    return p;
+  }
+  const GolfBoard &b = boards[p.slot];
+  if (golf_fresh(b, now)) {
+    p.show = GolfPageShow::BOARD;
+  } else if (golf_page_behind(b, now)) {
+    p.show = GolfPageShow::RETRYING;
+  } else {
+    golf_page_message(b, now, p);
   }
   return p;
 }
@@ -322,6 +368,9 @@ struct GolfFilmCue {
   char top[4][14]{};
   int8_t cut{::espn::golf::kNoCut};
   uint8_t made{0};
+  // The cut line's five rows: surname and 36 hole total, an empty name for none
+  char cut_name[::espn::golf::kCutRows][14]{};
+  int16_t cut_total[::espn::golf::kCutRows]{};
   char event[24]{};
   League league{League::PGA};  // the tour whose read found it: it plays only over that tour's board
 };
@@ -403,6 +452,13 @@ inline const char *golf_playoff_winner(const GolfBoard &b, bool seen) {
   if (b.state != GolfState::POST || !(b.playoff || seen) || b.all.empty())
     return nullptr;
   return b.all[0].id.data();
+}
+
+// The cut for the moments: the score ESPN made after the second round, or
+// none while it is only projected, not sent or made after another round, so
+// the cut line plays once the cut is made.
+inline int8_t golf_moments_cut(const GolfBoard &b) {
+  return b.cut.made && b.cut.round == kGolfCutRound ? b.cut.score : ::espn::golf::kNoCut;
 }
 
 // Before a read's moments are found: a read of another event, by ESPN's
@@ -499,6 +555,12 @@ inline bool golf_film_cue(const ::espn::golf::GolfMoment &m, const GolfBoard &b,
   q.thru = m.thru;
   q.cut = m.cut;
   q.made = m.made;
+  if (m.kind == K::kCutLine) {
+    for (int i = 0; i < ::espn::golf::kCutRows; i++) {
+      name_of(m.rows[i], q.cut_name[i], sizeof(q.cut_name[i]));
+      q.cut_total[i] = m.row_total[i];
+    }
+  }
   return q.film != Film::kCount && (q.id != 0 || q.film == Film::kCutLine || q.film == Film::kBackNine);
 }
 
@@ -1655,6 +1717,18 @@ inline void golf_film_row(GolfCanvas &c, int x, int y, const char *place, const 
   golf_text_r(c, c.w - 1, y, tot, golf_score_rgb(total));
 }
 
+// A cut line row: the surname from the left edge, the total on the right,
+// dim with the name when the golfer is under the line.
+inline void golf_cut_row(GolfCanvas &c, int y, const char *name, int total, uint32_t rgb, bool in, bool wide) {
+  char nm[16], tot[8];
+  golf_par_text(tot, sizeof(tot), total);
+  const int room = (c.w - 1 - golf_text_w(tot) - 3 - 1) / golf_cell_w(GolfFont::F8);
+  const int most = wide ? 12 : 6;
+  golf_upper(nm, sizeof(nm), name, (size_t) (room < 1 ? 1 : room < most ? room : most));
+  golf_text(c, 1, y, nm, rgb);
+  golf_text_r(c, c.w - 1, y, tot, in ? golf_score_rgb(total) : kGolfDim);
+}
+
 // One frame of the film playing, t seconds in.
 inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
   using ::golf::Film;
@@ -1700,9 +1774,20 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       }
       break;
     }
-    case Film::kCutLine:
+    case Film::kCutLine: {
       ::golf::draw_cut_line(c, t);
+      // The rows slide up from under the bottom edge. Above the line is
+      // white, the golfer on the number gold; below it dim.
+      for (int i = 0; i < ::espn::golf::kCutRows; i++) {
+        if (q.cut_name[i][0] == ' ')
+          continue;
+        const int y = ::golf::cut_row_y(i, t);
+        const bool in = ::golf::cut_row_in(i, t);
+        const uint32_t rgb = !in ? kGolfDim : i == ::golf::kCutLineSlot - 1 ? kGolfGold : kGolfWhite;
+        golf_cut_row(c, y, q.cut_name[i], q.cut_total[i], rgb, in, wide);
+      }
       break;
+    }
     case Film::kPlayoff: {
       uint32_t shirts[::golf::kPlayoffMax]{};
       const int n = q.ntop < ::golf::kPlayoffMax ? q.ntop : ::golf::kPlayoffMax;
@@ -1721,7 +1806,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
           ::golf::FilmText spot = ::golf::playoff_name_spot(i, n, w, h);
           if (!wide)
             spot.x = (int16_t) (w / 2);
-          char nm[12];
+          char nm[13];  // 12 letters fill 64 wide
           golf_upper(nm, sizeof(nm), q.top[i], wide ? 128 / n / 5 : 12);
           golf_film_text(c, spot, nm, shirts[i], t);
         }
@@ -1848,11 +1933,37 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
   return ps.scene;
 }
 
+// Your golfer's par for each hole of round `round` (1 to 4): for a played
+// hole, its strokes less ESPN's to-par for it, which is right on whichever
+// course the round was played. A hole still to play, or one ESPN scored only
+// as "OTHER" (4 or more over), takes the field's par for it, but only in a
+// week played on one course: on two, the field's par may be the other
+// course's, so the hole stays 0 and a round with such a hole stays plain.
+inline ::golf::CoursePars golf_card_pars(const GolfBoard &b, const ::espn::golf::GolfCompetitor &g, int round) {
+  ::golf::CoursePars pars{};
+  if (round < 1 || round > ::golf::kRounds)
+    return pars;
+  bool missing = false;
+  for (int h = 0; h < ::golf::kHoles; h++) {
+    pars[h] = ::espn::golf::hole_par(g, round - 1, h);
+    missing = missing || pars[h] == 0;
+  }
+  const bool one_course = b.event_id != 0 && b.course_event == b.event_id && b.courses == 1;
+  if (!missing || !one_course)
+    return pars;
+  uint8_t field[::golf::kHoles];
+  detail::golf_course_pars(b, field);
+  for (int h = 0; h < ::golf::kHoles; h++)
+    if (pars[h] == 0)
+      pars[h] = field[h];
+  return pars;
+}
+
 // What the read has past each row (golf.h GolfRow::scores and after) into
 // `in`: each row's country, rounds and places after each round into
 // `extra` (kGolfRowsMax of them), and your golfer's round hole by hole into
-// `card`. Call with in.board and in.follow set. No course pars yet, so the
-// card's holes are plain cells with their strokes, today from ESPN.
+// `card`. Call with in.board and in.follow set. The card's cells take their
+// colours from golf_card_pars().
 inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &card) {
   in.extra = extra;
   in.nextra = 0;
@@ -1876,7 +1987,7 @@ inline void golf_page_feed(GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &
   const GolfRow *you = detail::golf_your_golfer(in);
   if (you == nullptr || you->scores.current_round == 0)
     return;
-  card = ::golf::card_round(you->scores, ::golf::CoursePars{});
+  card = ::golf::card_round(you->scores, golf_card_pars(*in.board, you->scores, you->scores.current_round));
   if (card.round == 0 || card.thru == 0)
     return;
   in.card = &card;

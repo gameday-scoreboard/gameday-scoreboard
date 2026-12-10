@@ -15,7 +15,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 | `firmware/gameday.yaml` | The release build for the MoonHub75 pinout. |
 | `firmware/gameday-2panel.yaml` | `gameday.yaml` starting two panels wide. The installer offers it for a 128x64 display. |
 | `firmware/controllers/` | One pin map per board: `waveshare.yaml` and `moonhub75.yaml`. |
-| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel layout, the pages and settings. Don't build it directly. |
+| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
 | `firmware/web/` | The device page. |
 | `components/` | The firmware's own ESPHome components. |
@@ -24,7 +24,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 The components in `components/` are:
 
 - `gameday`: ESPN fetching, parsing and game logic, in C++.
-- `panel_layout`: the panel size, applied at boot from a saved choice, so one binary serves every layout.
+- `panel_layout`: the panel size, applied at boot from a saved choice, so one binary serves every size.
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.

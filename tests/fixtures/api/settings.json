@@ -26,6 +26,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "spark": true,
@@ -71,6 +72,7 @@
   "wxunit": 0,
   "flrad": 1,
   "flface": 0,
+  "fllook": 0,
   "flrx": "",
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
@@ -151,6 +153,8 @@
       ]
     }
   ],
+  "big": "game",
+  "serpentine": false,
   "panels": 2,
   "brightness": 128,
   "speed": 10

@@ -5,6 +5,8 @@
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
+#include "ufc.h"
+#include "ufc_result.h"
 #include "weather.h"
 
 #include <atomic>
@@ -25,6 +27,10 @@ static std::atomic<const char *> core_root{"https://sports.core.api.espn.com/v2/
 
 void set_core_root(const char *root) { core_root.store(root, std::memory_order_relaxed); }
 
+const char *current_site_root() { return site_root.load(std::memory_order_relaxed); }
+
+const char *current_core_root() { return core_root.load(std::memory_order_relaxed); }
+
 std::string rankings_url(League league) {
   return std::string(core_root.load(std::memory_order_relaxed)) + top25_path(league);
 }
@@ -36,6 +42,19 @@ static std::string site_base(League league) {
 }
 
 std::string golf_url(League league) { return site_base(league) + "/scoreboard"; }
+
+void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout) {
+  if (bout == 0)
+    snprintf(out, n, "%smma/ufc/scoreboard", site_root.load(std::memory_order_relaxed));
+  else
+    snprintf(out, n, "%smma/leagues/ufc/events/%u/competitions/%u", core_root.load(std::memory_order_relaxed),
+             (unsigned) event, (unsigned) bout);
+}
+
+void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout) {
+  snprintf(out, n, "%smma/leagues/ufc/events/%u/competitions/%u/status", core_root.load(std::memory_order_relaxed),
+           (unsigned) event, (unsigned) bout);
+}
 
 std::string golf_leaderboard_url(League league, uint32_t event_id) {
   return std::string(site_root.load(std::memory_order_relaxed)) + "golf/leaderboard?league=" + league_path(league) +
@@ -296,7 +315,7 @@ bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, siz
                      bool keep_field) {
   return parse_golf(in, league, fav_ids, fav_count, out, keep_field);
 }
-bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses) {
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses, GolfBoardCut &cut) {
   golf::GolfTournament t;
   host_id = 0;
   courses = 0;
@@ -304,6 +323,9 @@ bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses
     return false;
   host_id = golf::host_course_id(t);
   courses = t.n_courses;
+  cut.round = t.cut.round;
+  cut.made = t.cut.made();
+  cut.score = cut.made ? t.cut.score : 0;
   return true;
 }
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
@@ -333,6 +355,9 @@ bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { retur
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
+bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
+bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
 
 uint32_t parse_color(const std::string &hex) {
   if (hex.size() != 6)

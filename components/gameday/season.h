@@ -79,14 +79,27 @@ struct SeasonRead {
 // Card", "College Football Playoff Quarterfinal at the Rose Bowl Presented
 // by Prudential" is "CFP Quarterfinal", "Eastern Conference Playoffs -
 // Semifinals" is "East Semifinals", "NCAA Men's Basketball Championship -
-// Midwest Region - Sweet 16" is "NCAA Sweet 16". "" when neither says more
-// than "Postseason".
+// Midwest Region - Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey
+// Championship - Worcester Regional Final" is "NCAA Regional Final". "" when
+// neither says more than "Postseason".
 inline std::string season_round(const std::string &headline, const std::string &type_name) {
   std::string s = headline.empty() ? type_name : headline;
-  // The tournament's name and region left off: its round alone.
-  static const char kNcaa[] = "NCAA Men's Basketball Championship - ";
-  if (s.compare(0, sizeof(kNcaa) - 1, kNcaa) == 0)
-    s = "NCAA " + s.substr(s.rfind(" - ") + 3);
+  // An NCAA tournament's name and region left off: its round alone. Hockey's
+  // final is "NCAA Men's Hockey National Championship", with no dash.
+  if (s.compare(0, 5, "NCAA ") == 0) {
+    size_t from = 5;
+    if (s.find(" Championship - ") != std::string::npos) {
+      from = s.rfind(" - ") + 3;
+      const size_t city = s.find(" Regional ", from);
+      if (city != std::string::npos)
+        from = city + 1;
+    } else {
+      const size_t title = s.find(" National Championship");
+      if (title != std::string::npos)
+        from = title + 1;
+    }
+    s.erase(5, from - 5);
+  }
   auto cut = [&s](const char *at) {
     size_t p = s.find(at);
     if (p != std::string::npos)

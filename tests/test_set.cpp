@@ -73,9 +73,12 @@ struct Settings {
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
+  bool scores{false};  // other games' scores on the ticker, off out of the box
+  bool serpentine{false};  // two rows with one upside down, off out of the box
   int celebrate{2};  // celebrate.h CelebLevel
   bool walk{false};  // the setup screen is up (walk.h)
   int records{0};    // records.h RecordsLive, At breaks
+  int big{0};        // panel_shape.h kBigGame
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
   bool field{true}, winbar{true}, spark{true}, bigplays{true};
@@ -96,6 +99,12 @@ struct Settings {
   std::vector<List> lists;
   int list{0};
   int sport{0};  // the sport row playing, 1 + Sport; 0 = none
+  // The tournament row playing (tourney.h), 1 up, 0 = none, and the rows
+  // offered now as bits: the firmware works those out from the date.
+  int tourney{0};
+  uint8_t tourney_rows{0};
+  // Button-only teams (playlists.h, Prefs11 solo): a bit per place in favs.
+  uint16_t solo{0};
   RemoteTarget remote[4];  // the WizMote's buttons (Prefs11)
   uint16_t live_mask{0};
   std::string msg, msgurl, nick, hook;
@@ -105,7 +114,7 @@ struct Settings {
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
-  int flrad{kFlRadiusDefault}, flface{0};
+  int flrad{kFlRadiusDefault}, flface{0}, fllook{0};
   std::string flrx, flkey;
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
@@ -209,6 +218,21 @@ void load(Settings &s, JsonObjectConst o) {
     s.list = o["list"].as<int>();
   if (o["sport"].is<const char *>())
     s.sport = sport_row_from_key(o["sport"].as<const char *>());
+  // As the state has them: tourneys [{"k": "bowls", ...}], tourney "bowls".
+  if (o["tourneys"].is<JsonArrayConst>()) {
+    s.tourney_rows = 0;
+    for (JsonObjectConst t : o["tourneys"].as<JsonArrayConst>())
+      if (uint8_t n = tourney_by_key(t["k"] | ""))
+        s.tourney_rows |= (uint8_t) (1u << (n - 1));
+  }
+  if (o["tourney"].is<const char *>())
+    s.tourney = tourney_by_key(o["tourney"].as<const char *>());
+  // A case's start marks button-only teams by their place in favs: "favbtn": [4].
+  if (o["favbtn"].is<JsonArrayConst>()) {
+    s.solo = 0;
+    for (JsonVariantConst i : o["favbtn"].as<JsonArrayConst>())
+      s.solo |= (uint16_t) (1u << i.as<int>());
+  }
   if (o["remote"].is<JsonArrayConst>()) {
     int b = 0;
     for (JsonObjectConst r : o["remote"].as<JsonArrayConst>())
@@ -241,6 +265,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("flrad", s.flrad);
   num("flface", s.flface);
+  num("fllook", s.fllook);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -281,6 +306,8 @@ void load(Settings &s, JsonObjectConst o) {
   flag("banner", s.banner);
   flag("favtake", s.favtake);
   flag("leaders", s.leaders);
+  flag("scores", s.scores);
+  flag("serpentine", s.serpentine);
   flag("field", s.field);
   flag("winbar", s.winbar);
   flag("spark", s.spark);
@@ -331,6 +358,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.wake.after = (uint8_t) after_parse(o["after"].as<const char *>());
   if (o["records"].is<const char *>())
     s.records = records_live_parse(o["records"].as<const char *>());
+  if (o["big"].is<const char *>())
+    s.big = panel_shape::big_parse(o["big"].as<const char *>());
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
@@ -435,6 +464,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (keep_list >= 0 && keep_list <= (int) s.lists.size()) {
         s.list = keep_list;
         s.sport = 0;
+        s.tourney = 0;
       }
       break;
     }
@@ -459,6 +489,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (!with_lists && !sport_pick && op.value <= (int) s.lists.size()) {
         s.list = op.value;
         s.sport = 0;
+        s.tourney = 0;
         s.mode = (int) Mode::FAVORITES;
       }
       break;
@@ -468,9 +499,33 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (op.value != 0 ? sport_row_has(rows(s), (uint8_t) op.value) : keep_list < 0 && s.sport != 0) {
         s.list = 0;
         s.sport = op.value;
+        s.tourney = 0;
         s.mode = (int) Mode::FAVORITES;
       }
       break;
+    case SetKind::TOURNEY:
+      // set_tourney_row_ plays a row offered now in Favorite teams, in place
+      // of a playlist or sport row; one not offered now is refused. none
+      // stops the one playing unless list= says what plays.
+      if (op.value != 0 ? ((s.tourney_rows >> (op.value - 1)) & 1u) != 0 : keep_list < 0 && s.tourney != 0) {
+        s.list = 0;
+        s.sport = 0;
+        s.tourney = op.value;
+        s.mode = (int) Mode::FAVORITES;
+      }
+      break;
+    case SetKind::KEEPFAV:
+      // keep_favorite_: a button-only team becomes a full favorite; any other
+      // team changes nothing.
+      for (int i = 0; i < kFavMax; i++)
+        if (((s.solo >> i) & 1u) && s.favs[i] == op.team) {
+          s.solo &= (uint16_t) ~(1u << i);
+          break;
+        }
+      break;
+    case SetKind::HOMETEAMS:
+    case SetKind::OFFER:
+      break;  // walk_set_: the setup screen's Where's home, no setting
     case SetKind::TZ: s.tz = op.value; break;
     case SetKind::TZ_AUTO: s.tz_auto = op.on; break;
     case SetKind::DOWN: s.down = op.on; break;
@@ -485,6 +540,8 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::BANNER: s.banner = op.on; break;
     case SetKind::FAVTAKE: s.favtake = op.on; break;
     case SetKind::LEADERS: s.leaders = op.on; break;
+    case SetKind::SCORES: s.scores = op.on; break;
+    case SetKind::SERPENTINE: s.serpentine = op.on; break;
     case SetKind::FIELD: s.field = op.on; break;
     case SetKind::WINBAR: s.winbar = op.on; break;
     case SetKind::SPARK: s.spark = op.on; break;
@@ -557,6 +614,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     }
     case SetKind::FL_RADIUS: s.flrad = op.value; break;
     case SetKind::FL_FACE: s.flface = op.value; break;
+    case SetKind::FL_LOOK: s.fllook = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
@@ -573,6 +631,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
     case SetKind::RECORDS: s.records = op.value; break;
+    case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -672,6 +731,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     if (sport_row_has(rows(s), row))
       sports.add(kSportKeys[row - 1]);
   doc["sport"] = sport_row_has(rows(s), (uint8_t) s.sport) ? kSportKeys[s.sport - 1] : "";
+  doc["tourney"] = tourney_key((uint8_t) s.tourney);
+  // The places in favs whose team is button-only (the state's favs[].btn).
+  JsonArray favbtn = doc["favbtn"].to<JsonArray>();
+  for (int i = 0; i < fav_n; i++)
+    if (s.favs[i].id != 0 && ((s.solo >> i) & 1u))
+      favbtn.add(i);
   doc["today"] = s.today;
   std::vector<uint8_t> fav_leagues;
   bool team = false;  // a golfer is a favorite, not a team
@@ -700,6 +765,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["banner"] = s.banner;
   doc["favtake"] = s.favtake;
   doc["leaders"] = s.leaders;
+  doc["scores"] = s.scores;
+  doc["serpentine"] = s.serpentine;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
   doc["records"] = records_live_word((RecordsLive) s.records);
@@ -720,6 +787,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["cddate"] = countdown_date_text(s.cdymd);
   doc["panels"] = s.panels;
   doc["rows"] = s.rows;
+  doc["big"] = panel_shape::big_word((uint8_t) s.big);
   doc["msg"] = s.msg;
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
@@ -732,6 +800,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
+  doc["fllook"] = s.fllook;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
   {
@@ -805,7 +874,8 @@ void test_fixture_cases() {
     int keep_list = -1;
     for (const auto &op : ops) {
       with_lists = with_lists || op.kind == SetKind::LISTS;
-      sport_pick = sport_pick || (op.kind == SetKind::SPORT && op.value != 0);
+      // A tournament row picked takes the place of a list the same way.
+      sport_pick = sport_pick || ((op.kind == SetKind::SPORT || op.kind == SetKind::TOURNEY) && op.value != 0);
       if (op.kind == SetKind::LIST)
         keep_list = op.value;
     }
@@ -821,6 +891,36 @@ void test_fixture_cases() {
     }
   }
   SCHECK(n >= 50, "only %d cases read from fixtures/set_cases.json", n);
+}
+
+// Every key the firmware takes has a "key=" line in fuzz_set.dict, so the
+// fuzzer reaches its parser, and a row in set_cases.json, so the page's mock
+// is checked against it. A key added to kSetKeys without them fails here.
+void test_every_key_covered() {
+  std::string dict = slurp("fuzz_set.dict");
+  SCHECK(!dict.empty(), "fuzz_set.dict is missing or empty");
+  std::vector<std::string> lines;
+  std::stringstream in(dict);
+  for (std::string line; std::getline(in, line);) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    lines.push_back(line);
+  }
+  JsonDocument fx;
+  DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
+  SCHECK(!err, "fixtures/set_cases.json: %s", err.c_str());
+  for (const char *key : kSetKeys) {
+    const std::string want = "\"" + std::string(key) + "=\"";
+    bool in_dict = false;
+    for (const auto &line : lines)
+      in_dict = in_dict || line == want;
+    SCHECK(in_dict, "kSetKeys has %s but fuzz_set.dict has no %s line", key, want.c_str());
+    bool row = false;
+    for (JsonObjectConst c : fx["cases"].as<JsonArrayConst>())
+      for (JsonArrayConst p : c["set"].as<JsonArrayConst>())
+        row = row || strcmp(p[0] | "", key) == 0;
+    SCHECK(row, "kSetKeys has %s but fixtures/set_cases.json has no case that sets it", key);
+  }
 }
 
 void test_cards() {
@@ -988,6 +1088,21 @@ void test_parse_set() {
   SCHECK(parse_set("records", "breaks", op, kFavMax) && op.value == (int) RecordsLive::BREAKS, "records breaks");
   SCHECK(!parse_set("records", "1", op, kFavMax), "records takes a word, not a number");
   SCHECK(!parse_set("records", "", op, kFavMax), "records refuses an empty value");
+  SCHECK(parse_set("big", "scores", op, kFavMax) && op.kind == SetKind::BIG && op.value == 1, "big scores");
+  SCHECK(parse_set("big", "game", op, kFavMax) && op.value == 0, "big game");
+  SCHECK(!parse_set("big", "", op, kFavMax), "big refuses an empty value");
+  SCHECK(!parse_set("big", "games", op, kFavMax), "big refuses a longer word");
+  SCHECK(!parse_set("big", "gam", op, kFavMax), "big refuses a cut-off word");
+  SCHECK(!parse_set("big", "1", op, kFavMax), "big takes a word, not a number");
+  SCHECK(parse_set("serpentine", "1", op, kFavMax) && op.kind == SetKind::SERPENTINE && op.on, "serpentine on");
+  SCHECK(parse_set("serpentine", "0", op, kFavMax) && op.kind == SetKind::SERPENTINE && !op.on, "serpentine off");
+  // One big game needs a screen bigger than the card: two rows of two, or four in a row.
+  SCHECK(panel_shape::big_game(2, 2, panel_shape::kBigGame), "two rows of two show one big game");
+  SCHECK(panel_shape::big_game(4, 1, panel_shape::kBigGame), "four in a row show one big game");
+  SCHECK(!panel_shape::big_game(2, 1, panel_shape::kBigGame), "two in a row have no room for one big game");
+  SCHECK(!panel_shape::big_game(1, 1, panel_shape::kBigGame), "one module has no room for one big game");
+  SCHECK(!panel_shape::big_game(2, 2, panel_shape::kBigScores), "scores keeps the card on two rows");
+  SCHECK(!panel_shape::big_game(4, 1, panel_shape::kBigScores), "scores keeps the card on four in a row");
 
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
@@ -1022,7 +1137,7 @@ void test_parse_set() {
                  parse_set(key, "none", op, kFavMax) || parse_set(key, "next:1", op, kFavMax) ||
                  parse_set(key, "clock", op, kFavMax) || parse_set(key, "golf:", op, kFavMax) ||
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
-                 parse_set(key, "breaks", op, kFavMax) ||
+                 parse_set(key, "breaks", op, kFavMax) || parse_set(key, "game", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
@@ -1648,7 +1763,11 @@ void test_remote() {
   SCHECK(remote_parse("sport:hockey", t) && t.kind == (uint8_t) RemoteKind::SPORT && t.sport == (uint8_t) Sport::HOCKEY &&
              remote_text(t) == "sport:hockey",
          "a sport row");
+  SCHECK(remote_parse("sport:volleyball", t) && t.kind == (uint8_t) RemoteKind::SPORT &&
+             t.sport == (uint8_t) Sport::VOLLEYBALL && remote_text(t) == "sport:volleyball",
+         "the volleyball row, the last sport with games");
   SCHECK(!remote_parse("sport:Hockey", t) && !remote_parse("sport:curling", t), "an unknown sport is refused");
+  SCHECK(!remote_parse("sport:golf", t) && !remote_parse("sport:", t), "golf has no row, and a sport has to be named");
   SCHECK(remote_parse("all", t) && remote_text(t) == "all" && remote_parse("none", t) && remote_text(t) == "none", "all, none");
   SCHECK(remote_parse("live", t) && t.kind == (uint8_t) RemoteKind::LIVE && remote_text(t) == "live", "live");
   SCHECK(!remote_parse("Live", t) && !remote_parse("live:nfl", t), "live takes no leagues");
@@ -1874,6 +1993,73 @@ void test_walk() {
   walk_open(w, 0xFFFFF000u);
   SCHECK(!walk_tick(w, 0x1000u), "millis wrapping is no give-up");
 
+  // Where's home's offer, as walk_set_ and walk_loop_ keep it: six home
+  // teams from Use my location, then the owner goes on without adding them.
+  // hometeams= brings Where's home back with the town and the count only.
+  {
+    uint8_t offer = 0;
+    bool sliding = false;
+    auto after = [&]() {  // walk_offer_drop_, after each post and each loop
+      if (!walk_offer_stays(w, sliding))
+        offer = 0;
+    };
+    walk_close(w);
+    walk_open(w, 0);
+    walk_show(w, WalkView::HOME, 1000);  // town= and hometeams=6&offer=...
+    offer = 6;
+    after();
+    SCHECK(offer == 6, "the offer shows on Where's home");
+    walk_post(w, 2000);
+    walk_open(w, 3000);
+    after();
+    SCHECK(offer == 6, "and stays while the walkthrough is still on Where's home");
+    // The panel's name (Back to Where is this scoreboard?), then Where's home again.
+    walk_show(w, WalkView::NAME, 4000);
+    after();
+    walk_show(w, WalkView::HOME, 5000);  // hometeams=6, no offer=
+    after();
+    SCHECK(w.view == WalkView::HOME && offer == 0, "left for the name: Where's home again shows no old offer");
+    // A brightness move over it: back to Where's home 3 s later, without it.
+    offer = 6;
+    walk_show(w, WalkView::BRIGHT, 6000);
+    after();
+    SCHECK(offer == 0, "a brightness move takes the offer off");
+    SCHECK(walk_tick(w, 6000 + kWalkBrightMs) && w.view == WalkView::HOME && offer == 0,
+           "and Where's home comes back without it");
+    // A Celebrations sample, a pick that steps aside, the screen giving up.
+    offer = 6;
+    walk_show(w, WalkView::SAMPLE, 10000, kWalkSampleMs);
+    after();
+    SCHECK(offer == 0, "a sample takes it off");
+    walk_show(w, WalkView::HOME, 11000);
+    offer = 6;
+    walk_show(w, WalkView::ASIDE, 12000);
+    after();
+    SCHECK(offer == 0, "a pick of what the panel runs takes it off");
+    walk_show(w, WalkView::HOME, 13000);
+    offer = 6;
+    SCHECK(walk_tick(w, 13000 + kWalkGiveUpMs) && !w.open, "the screen gives up");
+    after();
+    SCHECK(offer == 0, "and the offer goes with it");
+    // An offer posted while the screen isn't on Where's home (no town yet).
+    walk_open(w, 0);
+    offer = 6;
+    after();
+    SCHECK(offer == 0, "an offer with Where's home not up isn't kept for later");
+    // Add all: the teams slide into the row from the offer, so it stays
+    // until the slide is over (walk_loop_ then spends it).
+    walk_show(w, WalkView::HOME, 1000);
+    offer = 6;
+    walk_show(w, WalkView::TEAMS, 2000);  // favs=... adds the six
+    sliding = true;
+    after();
+    SCHECK(offer == 6, "adding them keeps the offer for the slide");
+    sliding = false;
+    after();
+    SCHECK(offer == 0, "and it's spent once the slide is over");
+    walk_close(w);
+  }
+
   // The slider's words: 1 is 0%, 255 is 100%, as the device page says them.
   SCHECK(walk_bright_pct(1) == 0 && walk_bright_pct(255) == 100 && walk_bright_pct(128) == 50 &&
              walk_bright_pct(103) == 40 && walk_bright_pct(0) == 0 && walk_bright_pct(300) == 100,
@@ -2051,6 +2237,7 @@ int run_set_tests(int &total_checks) {
   test_no_team();
   test_live_scan_changed();
   test_fixture_cases();
+  test_every_key_covered();
   total_checks += checks;
   return failures;
 }

@@ -186,6 +186,10 @@ const homeColleges = (state) => {
           <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
           <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
         </div>
+        <div id="ufcCtls" hidden>
+          <p class="hint">UFC stays up, through restarts too, until you pick another page. It shows the bout on, else the one up next, else the main event.</p>
+          <p class="hint" id="ufcNow" hidden></p>
+        </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
           <button class="linkbtn" id="wxpTown">Change your town</button>
@@ -315,6 +319,7 @@ const homeColleges = (state) => {
             <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
             <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
             <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
+            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           </div>
         </div>
       </div>
@@ -445,6 +450,9 @@ const homeColleges = (state) => {
           <div class="ctl"><label for="flFace">Facing<small>Pick the way your window faces to show the plane you can see.</small></label><select id="flFace">
             <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
             <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
+          </select></div>
+          <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
+            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
           </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -845,7 +853,7 @@ const homeColleges = (state) => {
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
     mode: Number, rotate: Number, lockon: Number, release: Number, collide: Number,
-    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", opp: (v) => v === "1",
+    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
@@ -864,7 +872,7 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
@@ -942,6 +950,7 @@ const homeColleges = (state) => {
             D.fl.wait_s = ages.fl_wait_s;
           }
           if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
+          if (D.ufc && ages.ufc_read_s !== undefined) D.ufc.read_s = ages.ufc_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];
@@ -1158,7 +1167,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1690,6 +1699,7 @@ const homeColleges = (state) => {
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
   const flFace = $("#flFace");
+  const flLook = $("#flLook");
   const flRx = $("#flRx");
   const flKey = $("#flKey");
   let flUnit = "";
@@ -1697,6 +1707,7 @@ const homeColleges = (state) => {
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
   flFace.onchange = () => setGD({ flface: flFace.value });
+  flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
@@ -1772,6 +1783,7 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flFace) flFace.value = String(S.flface);
+    if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
     if (document.activeElement !== flRx) flRx.value = S.flrx || "";
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
@@ -1827,6 +1839,27 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
     $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+  };
+  // ---- the UFC page (components/gameday/ufc.h) ------------------------
+  // What the page is doing, under Showing.
+  const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
+                      break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
+  const ufcStatus = (u) => {
+    if (!u.on) return "Not reading: UFC isn't on screen";
+    if (u.fails > 0)
+      return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
+    if (u.read_s < 0) return "Loading the fight card";
+    if (!u.card) return "No fight card listed right now";
+    if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
+    const bout = (u.red || "TBA") + " vs " + (u.blue || "TBA") + (u.title ? ", title fight" : "");
+    const clock = Math.floor(u.clock / 60) + ":" + String(u.clock % 60).padStart(2, "0");
+    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left" : UFC_STATE[u.state] || u.state;
+    return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
+  };
+  const renderUfc = () => {
+    const u = S.ufc;
+    $("#ufcNow").hidden = !u;  // firmware from before the UFC page
+    if (u) $("#ufcNow").textContent = ufcStatus(u);
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
@@ -2106,12 +2139,24 @@ const homeColleges = (state) => {
     return out.trim();
   };
   const listMax = () => (S && S.listmax) || 16;
+  // A playlist card isn't redrawn while a field in it has the focus, and Safari
+  // leaves the focus there when a button is tapped. Move and Remove let go of
+  // it first, so the next tap finds each playlist in its new place.
+  const leaveField = () => {
+    const a = document.activeElement;
+    if (a && a.matches("input, select")) a.blur();
+  };
   let listSig = "";
   const renderLists = () => {
     const host = $("#listCtls");
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
+      // Every change posts the playlists whole, from the playlists as they are
+      // now: the card isn't redrawn while a field in it has focus, so this row
+      // can be behind the last post.
+      const cur = () => lists()[i] || l;
+      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -2121,10 +2166,11 @@ const homeColleges = (state) => {
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another playlist has that name"); }
-        const next = ls.map((o, k) => (k === i ? Object.assign({}, o, { n }) : o));
-        postLists(next, S.list === i + 1 ? i + 1 : undefined);
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
+        // Done typing: let the card redraw under its new name.
+        name.blur();
+        put({ n }, S.list === i + 1 ? i + 1 : undefined);
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -2138,15 +2184,15 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = lists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postLists(next);
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => postLists(ls.filter((_, k) => k !== i)));
+      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -2161,8 +2207,8 @@ const homeColleges = (state) => {
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const f = on ? l.f.filter((x) => x !== fi) : l.f.concat([fi]).sort((a, b) => a - b);
-          postLists(ls.map((o, k) => (k === i ? Object.assign({}, o, { f }) : o)));
+          const was = cur().f;
+          put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
         };
         chips.appendChild(c);
       });
@@ -2193,11 +2239,7 @@ const homeColleges = (state) => {
       }
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
-      // its own Only today's games. Every change posts the playlists whole,
-      // from the playlists as they are now: the card isn't redrawn while a
-      // field in it has focus, so this row can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // its own Only today's games.
       const opts = el("div", "popts");
       const sched = el("div", "psched");
       sched.appendChild(el("span", "plabel", "Plays on"));
@@ -2368,10 +2410,10 @@ const homeColleges = (state) => {
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === l.n) { name.value = l.n; return; }
-        if (ls.some((o, k) => k !== i && o.n === n)) { name.value = l.n; return toast("Another effect playlist has that name"); }
+        if (!n || n === cur().n) { name.value = cur().n; return; }
+        if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
-        if (n === "None") { name.value = l.n; return toast("That name is taken"); }
+        if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         put({ n });
         // Done typing: let the card redraw under its new name.
         name.blur();
@@ -2394,15 +2436,19 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= ls.length) return;
-        const next = ls.slice();
-        next[i] = ls[j];
-        next[j] = ls[i];
+        leaveField();
+        const next = fxLists().slice();
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
         postFx(next);
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
-      mk("✕", "Delete", () => { if (confirm("Delete the effect playlist " + l.n + "?")) postFx(ls.filter((_, k) => k !== i)); });
+      mk("✕", "Delete", () => {
+        if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
+        leaveField();
+        postFx(fxLists().filter((_, k) => k !== i));
+      });
       row.appendChild(ctl);
       box.appendChild(row);
       if (playing) box.appendChild(el("p", "hint fxplaying", "Playing now"));
@@ -2864,6 +2910,7 @@ const homeColleges = (state) => {
     renderWeather();
     renderFlights();
     renderF1();
+    renderUfc();
     renderGolfPage();
     renderWeatherPage();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
@@ -2872,7 +2919,8 @@ const homeColleges = (state) => {
     $("#betaRow").hidden = S.beta === undefined;
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
-    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant) && ents[byName["Firmware"]])
+    if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
+        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -2950,9 +2998,20 @@ const homeColleges = (state) => {
   // The boxes take the panel's text when it changes there, never while
   // someone is typing in them.
   const msgSeen = { msg: null, msgurl: null, msgevery: null };
+  // Save: no redraw touches the boxes until the panel has answered, and what
+  // it has then counts as seen. So a save it never got leaves what was typed,
+  // to send again.
+  const saveBoxes = async (seen, params) => {
+    seen.saving = (seen.saving || 0) + 1;
+    const ok = await setGD(params);
+    seen.saving--;
+    for (const k of Object.keys(params)) seen[k] = boxText(k);
+    return ok;
+  };
+  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
   const fillField = (input, key) => {
-    const v = String(S[key] || (key === "msgevery" ? 0 : ""));
-    if (v === msgSeen[key] || document.activeElement === input) return;
+    const v = boxText(key);
+    if (v === msgSeen[key] || msgSeen.saving || document.activeElement === input) return;
     msgSeen[key] = v;
     // Home Assistant or a backup can set minutes the list doesn't offer
     // (3, 7): shown as their own choice, in order, not as a blank.
@@ -3001,16 +3060,16 @@ const homeColleges = (state) => {
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: $("#msgText").value, msgurl: url, msgevery: $("#msgEvery").value });
-    toast(url || $("#msgText").value.trim() ? "Message card saved" : "Message card off");
+    $("#msgUrl").value = url;
+    const msg = $("#msgText").value;
+    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+      .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
     $("#msgText").value = "";
     $("#msgUrl").value = "";
     msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: "", msgurl: "" });
-    toast("Message card off");
+    setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
   // ---- game-day wake and after the game (components/gameday/wake.h) ----------
@@ -3200,8 +3259,8 @@ const homeColleges = (state) => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = String(S.hook || "");
-    if (hook !== evSeen.hook && document.activeElement !== $("#evHook")) {
+    const hook = boxText("hook");
+    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
       evSeen.hook = hook;
       $("#evHook").value = hook;
     }
@@ -3232,9 +3291,8 @@ const homeColleges = (state) => {
     const url = $("#evHook").value.trim();
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    evSeen.hook = null;
-    setGD({ hook: url });
-    toast(url ? "Events go to that address too" : "Webhook off");
+    $("#evHook").value = url;
+    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     doAction("event_test");
@@ -3287,8 +3345,7 @@ const homeColleges = (state) => {
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     nickSeen = null;
-    setGD({ nick });
-    toast(nick ? "Nickname saved" : "Nickname cleared");
+    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
 
   // ---- panel picker ------------------------------------------------------------
@@ -3420,6 +3477,7 @@ const homeColleges = (state) => {
       $("#flCtls").hidden = v !== "Flights";
       $("#f1Ctls").hidden = v !== "F1";
       $("#golfpCtls").hidden = v !== "Golf";
+      $("#ufcCtls").hidden = v !== "UFC";
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
@@ -3637,7 +3695,7 @@ const homeColleges = (state) => {
       b.onclick = async () => {
         if (def.danger && !confirm(def.label + "?")) return;
         const sent = post(e.id, "press");
-        if (def.name === "Check for Updates") { checkForUpdates(b); return; }
+        if (def.name === "Check for Updates") { checkForUpdates(b, sent); return; }
         toast(def.label);
         if (def.restart === undefined || !(await sent)) return;
         if (def.restart === "") waitForReboot("", "Restarting. This page reconnects when the panel is back.");
@@ -4394,8 +4452,10 @@ const homeColleges = (state) => {
           if (changed || (sawDown && settled)) { location.reload(); return; }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
-          // version failed (a download or checksum error): say so now.
-          if (installing && sawInstalling && settled && !sawDown) {
+          // version failed (a download or checksum error): say so now. One
+          // that failed before the first look was never seen installing, so
+          // 10 seconds with nothing under way counts too.
+          if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
             clearTimeout(timer);
             installing = false;
             restart = "";
@@ -4448,17 +4508,41 @@ const homeColleges = (state) => {
   // ---- check for updates -----------------------------------------------------
   // The device only sends a state event when the result changes, so "no update"
   // after a check would look like nothing happened. Ask for the result directly.
-  const checkForUpdates = async (btn) => {
+  // A check that fails leaves the update entity on its last answer, so how the
+  // check went comes from the state: update_check is "checking", then "failed"
+  // or gone. The panel gives up on one after a minute (auto_update.h).
+  const UNREACHED = "Could not reach the update server. Try again in a minute.";
+  const updateCheck = async () => {
+    const until = Date.now() + 70000;
+    for (let wait = 4000; ; wait = 2000) {
+      await new Promise((r) => setTimeout(r, wait));
+      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
+      const how = r.ok ? (await r.json()).update_check : "checking";
+      if (how !== "checking") return how;
+      if (Date.now() > until) return "failed";
+    }
+  };
+  const checkForUpdates = async (btn, sent) => {
     const uid = byName["Firmware"];
     btn.disabled = true;
     const label = btn.textContent;
     btn.textContent = "Checking";
+    checking = true;
     $("#fw").hidden = false;
     $("#fwText").textContent = "Checking for updates";
     $("#fwSub").textContent = "";
     $("#fwInstall").hidden = true;
-    await new Promise((r) => setTimeout(r, 4000));
+    if (!(await sent)) {  // post() has said so
+      checking = false;
+      if (uid) renderUpdate(ents[uid]);
+      btn.textContent = label;
+      btn.disabled = false;
+      return;
+    }
     try {
+      const how = await updateCheck();
+      checking = false;
+      if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
       const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
       if (r.ok && uid) {
@@ -4468,14 +4552,16 @@ const homeColleges = (state) => {
         // The firmware row shows the result; only shout when there is something to do
         // A panel ahead of the release (a beta, or a build of its own) is offered
         // the older version too; the firmware row says it's ahead.
-        if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
+        if (how === "failed") toast(UNREACHED);
+        else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
-        else if (!st.includes("NO UPDATE")) toast("Could not reach the update server. Try again in a minute.");
+        else if (!st.includes("NO UPDATE")) toast(UNREACHED);
       } else if (uid) {
         renderUpdate(ents[uid]);
         toast("Could not read the update status");
       }
     } catch (_) {
+      checking = false;
       if (uid) renderUpdate(ents[uid]);
       toast("Device did not respond");
     }
@@ -4547,6 +4633,8 @@ const homeColleges = (state) => {
   const notesLink = (u) =>
     /^\d+(\.\d+)+$/.test(String(u.value || "")) ? "https://install.gameday-scoreboard.com/changelog/#v" + u.value : u.release_url;
   let installing = false;
+  let checking = false;  // Check for updates was tapped here and has no result yet
+  let fwUnreached = false;  // the box as last drawn knew the last check failed
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
@@ -4563,6 +4651,12 @@ const homeColleges = (state) => {
     btn.hidden = true;
     fwFailed = (S && S.update_failed) || "";
     fwImportant = !!(S && S.update_important);
+    fwUnreached = !!S && S.update_check === "failed";
+    if (checking && !installing) {
+      $("#fwText").textContent = "Checking for updates";
+      sub.textContent = "";
+      return;
+    }
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
@@ -4591,15 +4685,22 @@ const homeColleges = (state) => {
       }
       renderNotes(sub, latest, u.summary);
       btn.hidden = false;
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const ask = failed ? "Try " + latest + " again? It didn't take last time. The panel will reboot." : "Install " + latest + " now? The panel will reboot.";
         if (!confirm(ask)) return;
         installing = true;
         renderUpdate(u);
-        post(u.id, "install");
         toast("Installing " + latest);
+        if (!(await post(u.id, "install"))) {  // post() has said so
+          installing = false;
+          renderUpdate(ents[u.id] || u);
+          return;
+        }
         waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
       };
+    } else if (fwUnreached) {
+      $("#fwText").textContent = "Firmware " + cur;
+      sub.textContent = UNREACHED;
     } else if (st.includes("NO UPDATE")) {
       $("#fwText").textContent = "You're up to date, " + cur;
       sub.textContent = "";
@@ -4904,7 +5005,7 @@ const homeColleges = (state) => {
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
   const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
   const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
-  let wiz = null;          // the open walkthrough: {path, i, setup, applied, before, kind}
+  let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
   const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
@@ -4916,18 +5017,33 @@ const homeColleges = (state) => {
     if (cardOn("clock") && !cardOn("next")) return "clock";
     return "teams";
   };
-  // A second setup picked in the same run first puts back what the first one
-  // set and the second doesn't, as it was when the walkthrough opened.
+  // What Game days only and Clock and scores turned on in an earlier run, as
+  // the setting that undoes it: left on, the panel goes dark between games, or
+  // shows a clock for the countdown, whatever is picked now. The Clock card
+  // stays on, as on a new panel.
+  const setupLeft = () => Object.assign({}, S.wake && S.after === "off" ? { wake: 0, after: "scoreboard" } : null,
+    cardOn("clock") && !cardOn("next") ? { cards: "next:1" } : null);
+  // A setup other than the one the panel ran undoes those. A second one picked
+  // in the same run also puts back what the first one set and it doesn't, as
+  // it was when the walkthrough opened.
   const applySetup = (k) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = wiz.applied && SETUPS.find((s) => s.k === wiz.applied);
-    if (from && from.k !== k) for (const key of Object.keys(from.set)) if (!(key in to.set)) params[key] = wiz.before[key];
+    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
+    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    wiz.setup = wiz.applied = k;
-    setGD(params);
+    const w = wiz;
+    const was = w.applied;
+    w.setup = w.applied = k;
+    // One the panel never got isn't applied, so Next sends it again.
+    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
   };
+  // onPick can return its post's answer: one the panel never got puts the mark
+  // back on the last choice it has.
   const wizSeg = (label, opts, cur, onPick) => {
+    let had = cur;
     const box = el("div", "wizq");
     box.appendChild(el("div", "wizql", label));
     const seg = el("div", "wizseg");
@@ -4938,9 +5054,12 @@ const homeColleges = (state) => {
       b.setAttribute("role", "radio");
       b.dataset.v = v;
       b.setAttribute("aria-checked", String(v === cur));
-      b.onclick = () => {
-        for (const o of seg.children) o.setAttribute("aria-checked", String(o === b));
-        onPick(v);
+      b.onclick = async () => {
+        const mark = (x) => { for (const o of seg.children) o.setAttribute("aria-checked", String(o.dataset.v === x)); };
+        mark(v);
+        const ok = await onPick(v);
+        if (ok) had = v;
+        else if (ok === false && b.getAttribute("aria-checked") === "true") mark(had);
       };
       seg.appendChild(b);
     }
@@ -5400,6 +5519,19 @@ const homeColleges = (state) => {
       build: (body) => {
         const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
         const chips = el("div", "chips wizlg");
+        const w = wiz;
+        let had = [w.kind, w.watch];  // the last answer the panel got
+        const watch = async (kind, list) => {
+          w.kind = kind;
+          w.watch = list;
+          const ok = await setGD({ live: list.join(",") });
+          if (ok) had = [kind, list];
+          else if (w.watch === list && wiz === w) {
+            [w.kind, w.watch] = had;
+            drawChips();
+          }
+          return ok;
+        };
         const drawChips = () => {
           chips.innerHTML = "";
           const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
@@ -5413,18 +5545,15 @@ const homeColleges = (state) => {
               const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
               if (!next.length) return toast("Pick at least one league");
               setOn(b, !cur.includes(lg), "aria-pressed");
-              wiz.watch = next;
-              setGD({ live: next.join(",") });
+              watch(wiz.kind, next);
             };
             chips.appendChild(b);
           }
         };
         body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
-          wiz.kind = v;
-          const list = v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE));
-          wiz.watch = list;
-          setGD({ live: list.join(",") });
+          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
           drawChips();
+          return sent;
         }));
         body.appendChild(chips);
         body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
@@ -5436,7 +5565,7 @@ const homeColleges = (state) => {
       build: (body) => {
         body.appendChild(brightnessRow());
         body.appendChild(wizSeg("Dim the panel overnight?", [["0", "No"], ["1", "Yes"]], S.night ? "1" : "0", (v) => {
-          if ((v === "1") !== !!S.night) setGD({ night: v });
+          if ((v === "1") !== !!S.night) return setGD({ night: v });
         }));
         const set = el("div", "wiznight");
         set.id = "wizNightSet";
@@ -5455,7 +5584,7 @@ const homeColleges = (state) => {
               input.value = S[key];
               return;
             }
-            setGD({ [key]: input.value });
+            setGD({ [key]: input.value }).then((ok) => { if (!ok) input.value = S[key]; });
           };
           row.append(l, input);
           return row;
@@ -5602,6 +5731,7 @@ const homeColleges = (state) => {
       // kind and watch: What you watch's answer and the leagues it kept. The
       // state can't say: a panel with no team picked lists every league.
       path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
+      was: setupNow(), left: setupLeft(),
       before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
         cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
     };

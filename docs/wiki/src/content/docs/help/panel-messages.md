@@ -47,6 +47,18 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 
 After **Can't join**, a new panel goes back to **Scan to set up**.
 
+## While you run setup
+
+These show while setup is open on the device page or in the app, once the panel is on Wi-Fi. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **SETTING UP** (**SETUP** on a 64x64 panel) and **Your choices show up here** | Setup is open, and the panel shows each choice as you make it. | Make your choices. The panel goes back to its own screen when you close setup, or 2 minutes after the last choice. |
+| **Looking it up** under your town | You answered **Where's home?** and the panel is finding the town and its weather. | Wait a few seconds. |
+| **Town not found** (**Not found** on a 64x64 panel) under your town | The panel couldn't find the town you typed. The page says **No place found**. | Type the town and state, like `Portland, Maine`, or a ZIP code. |
+| **BETWEEN GAMES** (**BETWEEN** on a 64x64 panel) and **Dark until your next game** (**Dark until next game** on a 64x64 panel) | You picked **Nothing, dark until a game** or **Game days only**: the panel stays dark between games. | Nothing. It stays lit until **You're all set**, then comes back on before your next game. |
+| **ALL SET** with your teams' logos, then **YOU'RE ALL SET** (**ALL SET** on a 64x64 panel) and your next game | You tapped **You're all set**. Setup is done. | Nothing. The panel goes to its own screen after about 7 seconds. |
+
 ## When the Wi-Fi is the problem
 
 | The panel says | What it means | What to do |
@@ -88,6 +100,30 @@ Your own [message card](/using/messages/) also steps aside while three reads fro
 A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
 **Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
+
+## On the Golf, F1, Weather and Flights pages
+
+These show in place of the page, under its name, like **GOLF**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
+
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **Loading the leaderboard** | The Golf page is reading the leaderboard for the first time. | Wait. See [Golf](/using/golf/#before-and-between-tournaments). |
+| **No tournament this week** | None of the page's tours has a tournament this week. | Nothing. |
+| **No scores right now, trying again** | The Golf page can't read the leaderboard. The last one it has is over an hour old during a round, or a tournament has started and the panel hasn't read it for an hour. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#before-and-between-tournaments). |
+| **Waiting for the clock** | After a power cut, the Golf page waits for the time from the internet. | Wait. |
+| **Loading the race weekend** | The F1 page is reading the race weekend for the first time. | Wait. See [F1](/using/f1/#what-it-cant-show). |
+| **No race data right now, trying again** | The F1 page can't read the race weekend. | Check the internet connection. |
+| **No race on the calendar** | F1 is between seasons. | Nothing. |
+| **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
+| **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
+| **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
+| **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
+| **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
+| **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [The Weather page](/using/weather/#what-the-page-shows). |
+| **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
+| **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. |
+| **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
+| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
 
 ## When you hold the button
 

@@ -1,0 +1,407 @@
+// Host tests for other games' scores on the ticker (score_strip.h and
+// parse_strip_day): a day scoreboard read into the list, its order, the
+// recolor text LVGL draws, the turns and the read timing.
+// Build with `make` in tests/.
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "espn_parse.h"
+#include "espn_parse_impl.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+#define CHECK_STR(a, b)                                                     \
+  do {                                                                      \
+    checks++;                                                               \
+    std::string av = (a), bv = (b);                                         \
+    if (av != bv) {                                                         \
+      failures++;                                                           \
+      printf("FAIL %s:%d: %s\n  [%s]\n  [%s]\n", __FILE__, __LINE__, #a, av.c_str(), bv.c_str()); \
+    }                                                                       \
+  } while (0)
+
+// The builders write into a buffer, as the ticker's draw does; these read
+// it back for the checks.
+static std::string game_text(const StripGame &g) {
+  char b[kStripLine];
+  StripBuf out(b, sizeof b);
+  strip_game(g, out);
+  return b;
+}
+static std::string pass_text(const StripList &v, uint32_t a, uint32_t h, uint32_t turn) {
+  char b[kStripLine];
+  StripBuf out(b, sizeof b);
+  strip_pass(v, a, h, turn, out);
+  return b;
+}
+
+static std::string slurp(const std::string &path) {
+  std::ifstream f("fixtures/" + path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static bool read_day(const char *file, League league, StripList &out) {
+  std::string doc = slurp(file);
+  return parse_strip_day(doc, (uint8_t) league, out);
+}
+
+static const StripGame *find(const StripList &v, const char *away) {
+  for (const auto &g : v)
+    if (strcmp(g.away, away) == 0)
+      return &g;
+  return nullptr;
+}
+
+// A college Saturday mid-afternoon: three live, the rest later today.
+static void test_parse_college_saturday() {
+  StripList v;
+  CHECK(read_day("day_ncaa_20261017.json", League::NCAA, v));
+  CHECK(v.size() == 8);
+  const StripGame *fla = find(v, "FLA");
+  CHECK(fla != nullptr);
+  if (fla != nullptr) {
+    CHECK(fla->state == StripState::LIVE);
+    CHECK_STR(fla->status, "Half");
+    CHECK_STR(fla->home, "TEX");
+    CHECK(fla->away_score == 10 && fla->home_score == 17);
+    CHECK(fla->rank == 7);
+    CHECK(fla->away_id == 57 && fla->home_id == 251);
+    CHECK(fla->league == (uint8_t) League::NCAA);
+  }
+  const StripGame *cit = find(v, "CIT");
+  CHECK(cit != nullptr && strcmp(cit->status, "2nd 14:29") == 0);
+  const StripGame *msst = find(v, "MSST");
+  CHECK(msst != nullptr && strcmp(msst->status, "End 2nd") == 0);
+  const StripGame *aub = find(v, "AUB");
+  CHECK(aub != nullptr && aub->state == StripState::LATER && aub->kickoff > 0 && aub->status[0] == '\0');
+  // Vanderbilt's black is lifted to white on the panel; Texas A&M's dark
+  // maroon is lifted, keeping its hue.
+  const StripGame *ark = find(v, "ARK");
+  CHECK(ark != nullptr && ark->home_rgb == 0xFFFFFF);
+  CHECK(strip_rgb("500000") == 0xC00000);
+  CHECK(strip_rgb("") == 0xFFFFFF);
+  CHECK(strip_rgb("ff8200") == 0xFF8200);
+}
+
+// An NFL day of finals, and a baseball and a soccer day for their wording.
+static void test_parse_other_days() {
+  StripList v;
+  CHECK(read_day("day_nfl_20260104.json", League::NFL, v));
+  CHECK(v.size() == 14);
+  bool all_final = true;
+  for (const auto &g : v)
+    all_final = all_final && g.state == StripState::FINAL && strncmp(g.status, "Final", 5) == 0;
+  CHECK(all_final);
+  StripList b;
+  CHECK(read_day("day_mlb_20261012.json", League::MLB, b));
+  bool inning = false;
+  for (const auto &g : b)
+    inning = inning || (g.state == StripState::LIVE && (strncmp(g.status, "Top ", 4) == 0 ||
+                                                       strncmp(g.status, "Bot ", 4) == 0 ||
+                                                       strncmp(g.status, "Mid ", 4) == 0 ||
+                                                       strncmp(g.status, "End ", 4) == 0));
+  CHECK(inning);
+  StripList s;
+  CHECK(read_day("day_bra_20261012.json", League::EPL, s));
+  CHECK(!s.empty());
+  // Not a scoreboard at all.
+  StripList bad;
+  std::string junk = "{\"leagues\":[]}";
+  CHECK(!parse_strip_day(junk, 0, bad));
+  std::string cut = slurp("day_ncaa_20261017.json").substr(0, 5000);
+  CHECK(!parse_strip_day(cut, 1, bad));
+}
+
+static StripGame game(const char *away, const char *home, StripState st, int as, int hs, uint32_t aid, uint32_t hid,
+                      const char *status, bool fav = false, uint8_t rank = 99, int64_t kick = 0) {
+  StripGame g;
+  snprintf(g.away, sizeof g.away, "%s", away);
+  snprintf(g.home, sizeof g.home, "%s", home);
+  g.state = st;
+  g.away_score = (int16_t) as;
+  g.home_score = (int16_t) hs;
+  g.away_id = aid;
+  g.home_id = hid;
+  g.away_rgb = 0x00338D;
+  g.home_rgb = 0xE31837;
+  snprintf(g.status, sizeof g.status, "%s", status);
+  g.fav = fav;
+  g.rank = rank;
+  g.kickoff = kick;
+  return g;
+}
+
+static void test_order() {
+  StripList v;
+  v.push_back(game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM", false, 99, 2000));
+  v.push_back(game("LV", "DEN", StripState::LATER, 0, 0, 3, 4, "3:05 PM", false, 99, 1000));
+  v.push_back(game("JAX", "CHI", StripState::FINAL, 20, 23, 5, 6, "Final"));
+  v.push_back(game("TEN", "HOU", StripState::LIVE, 7, 3, 7, 8, "2nd 4:10"));
+  v.push_back(game("DAL", "NYG", StripState::LATER, 0, 0, 9, 10, "7:20 PM", true, 99, 3000));
+  v.push_back(game("OSU", "MICH", StripState::LIVE, 7, 3, 11, 12, "2nd 4:10", false, 2));
+  strip_sort(v);
+  CHECK_STR(v[0].away, "DAL");  // a favorite's game first, even later today
+  CHECK_STR(v[1].away, "OSU");  // live, ranked first
+  CHECK_STR(v[2].away, "TEN");
+  CHECK_STR(v[3].away, "JAX");  // final
+  CHECK_STR(v[4].away, "LV");   // later, by kickoff
+  CHECK_STR(v[5].away, "CAR");
+  StripList big;
+  for (uint32_t i = 0; i < 40; i++)
+    big.push_back(game("A", "B", StripState::FINAL, 1, 0, 100 + 2 * i, 101 + 2 * i, "Final"));
+  strip_sort(big);
+  CHECK(big.size() == kStripMax);
+}
+
+static void test_game_text() {
+  StripGame live = game("PHI", "ARI", StripState::LIVE, 7, 14, 1, 2, "1st 6:43");
+  CHECK_STR(game_text(live), "#00338d PHI# #ffffff 7# #e31837 ARI# #ffffff 14# #ffd000 1st 6:43#");
+  // A final: the loser's score dimmed, either side.
+  StripGame fin = game("JAX", "CHI", StripState::FINAL, 20, 23, 1, 2, "Final");
+  CHECK_STR(game_text(fin), "#00338d JAX# #707070 20# #e31837 CHI# #ffffff 23# #909090 Final#");
+  StripGame fin2 = game("JAX", "CHI", StripState::FINAL, 30, 23, 1, 2, "Final/OT");
+  CHECK_STR(game_text(fin2), "#00338d JAX# #ffffff 30# #e31837 CHI# #707070 23# #909090 Final/OT#");
+  // A tie (soccer) dims neither side.
+  StripGame tie = game("MIA", "NYC", StripState::FINAL, 1, 1, 1, 2, "FT");
+  CHECK(game_text(tie).find("707070") == std::string::npos);
+  StripGame later = game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM");
+  CHECK_STR(game_text(later), "#00338d CAR# @ #e31837 MIN# #70b0ff 4:25 PM#");
+  // A '#' in a name can't break the recolor.
+  StripGame hash = game("A#B", "C", StripState::LATER, 0, 0, 1, 2, "1 PM");
+  CHECK_STR(game_text(hash), "#00338d AB# @ #e31837 C# #70b0ff 1 PM#");
+}
+
+static void test_turns() {
+  StripList v;
+  const char *names[] = {"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7"};
+  for (uint32_t i = 0; i < 7; i++)
+    v.push_back(game(names[i], "H", StripState::FINAL, 1, 0, 10 + 2 * i, 11 + 2 * i, "Final"));
+  // The board's game (G2, either way round) never shows on its own ticker.
+  CHECK(strip_others(v, 15, 14) == 6);
+  auto shown = [&](uint32_t turn) {
+    std::string p = pass_text(v, 15, 14, turn), out;
+    for (const char *n : names)
+      if (p.find(std::string(" ") + n + "#") != std::string::npos)
+        out += n;
+    return out;
+  };
+  CHECK_STR(shown(0), "G0G1G3");
+  CHECK_STR(shown(1), "G4G5G6");
+  CHECK_STR(shown(2), "G0G1G3");
+  // Seven others: every game comes round, three a pass, wrapping.
+  v.push_back(game("G7", "H", StripState::FINAL, 1, 0, 50, 51, "Final"));
+  CHECK_STR(shown(1), "G4G5G6");
+  CHECK_STR(shown(2), "G0G1G7");  // G7, then wrapping to G0 and G1
+  // Three a pass, joined with a middle dot.
+  std::string p = pass_text(v, 15, 14, 0);
+  size_t dots = 0;
+  for (size_t at = p.find("\xC2\xB7"); at != std::string::npos; at = p.find("\xC2\xB7", at + 1))
+    dots++;
+  CHECK(dots == 2);
+  // One other game: it alone, every pass. None: nothing.
+  StripList one;
+  one.push_back(game("MTL", "NYR", StripState::LIVE, 1, 2, 1, 2, "3rd 6:39"));
+  one.push_back(game("VAN", "UTA", StripState::LIVE, 0, 0, 3, 4, "1st 2:00"));
+  CHECK(pass_text(one, 3, 4, 0) == pass_text(one, 3, 4, 5));
+  CHECK(pass_text(one, 3, 4, 0).find("MTL") != std::string::npos);
+  StripList none;
+  none.push_back(game("KC", "LAR", StripState::LIVE, 0, 0, 3, 4, "1st 2:00"));
+  CHECK(pass_text(none, 4, 3, 0).empty());
+  CHECK(pass_text(StripList(), 4, 3, 0).empty());
+}
+
+static void test_line() {
+  StripList v;
+  v.push_back(game("PHI", "ARI", StripState::LIVE, 7, 14, 1, 2, "1st 6:43"));
+  v.push_back(game("KC", "DEN", StripState::LIVE, 0, 0, 3, 4, "1st 9:00"));  // the board's own
+  const std::string pass = game_text(v[0]);
+  char b[kStripLine];
+  {
+    // The board's own text keeps the label's color, and loses its '#'.
+    StripBuf out(b, sizeof b);
+    CHECK(strip_line("KC ball #1", v, 3, 4, 0, out));
+    CHECK_STR(b, "KC ball 1 | " + pass);
+  }
+  {
+    StripBuf out(b, sizeof b);
+    CHECK(strip_line("", v, 3, 4, 0, out));
+    CHECK_STR(b, pass);
+  }
+  {
+    // No other game: the own text alone, with no separator.
+    StripList mine;
+    mine.push_back(v[1]);
+    StripBuf out(b, sizeof b);
+    CHECK(!strip_line("KC ball", mine, 3, 4, 0, out));
+    CHECK_STR(b, "KC ball");
+  }
+  {
+    // The scroll's pace counts what is drawn: "KC 7 | PHI 7 ARI 14 1st 6:43".
+    StripBuf out(b, sizeof b);
+    strip_line("KC 7", v, 3, 4, 0, out);
+    CHECK(strip_visible_len(b) == strlen("KC 7 | PHI 7 ARI 14 1st 6:43"));
+  }
+  {
+    // A long own line: a game that doesn't fit whole is left off, never cut
+    // inside a color command, and the buffer stays terminated.
+    std::string own(kStripLine - 20, 'x');
+    StripBuf out(b, sizeof b);
+    CHECK(!strip_line(own.c_str(), v, 3, 4, 0, out));
+    CHECK_STR(b, own);
+    std::string longer(kStripLine + 50, 'y');
+    StripBuf out2(b, sizeof b);
+    CHECK(!strip_line(longer.c_str(), v, 3, 4, 0, out2));
+    CHECK(strlen(b) == kStripLine - 1);
+  }
+  {
+    // Room for one game of three: that one, whole.
+    StripList three;
+    three.push_back(game("PHI", "ARI", StripState::LIVE, 7, 14, 1, 2, "1st 6:43"));
+    three.push_back(game("MIA", "NYJ", StripState::LIVE, 0, 3, 5, 6, "2nd 1:00"));
+    three.push_back(game("SEA", "LAR", StripState::LIVE, 0, 0, 7, 8, "Half"));
+    const std::string first = game_text(three[0]);
+    char small[80];
+    StripBuf out(small, sizeof small);
+    CHECK(strip_line("KC", three, 3, 4, 0, out));
+    CHECK_STR(small, "KC | " + first);
+  }
+  CHECK(strip_visible_len("Caf\xC3\xA9") == 4);
+  CHECK(strip_visible_len("#12") == 2);  // not a command: the '#' draws nothing
+}
+
+static void test_read_due() {
+  CHECK(strip_read_due(5000, 0, 0, false));
+  CHECK(!strip_read_due(5000 + kStripLiveMs - 1, 5000, 0, true));
+  CHECK(strip_read_due(5000 + kStripLiveMs, 5000, 0, true));
+  CHECK(!strip_read_due(5000 + kStripLiveMs, 5000, 0, false));
+  CHECK(strip_read_due(5000 + kStripIdleMs, 5000, 0, false));
+  CHECK(!strip_read_due(9000, 5000, 8000, false));
+  CHECK(strip_read_due(8000 + kStripRetryMs, 5000, 8000, false));
+  StripList v;
+  v.push_back(game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM", false, 99, 10000));
+  v[0].league = 0;
+  CHECK(!strip_busy_day(v, 0, 10000 - 3600));
+  CHECK(strip_busy_day(v, 0, 10000 - 60));
+  CHECK(!strip_busy_day(v, 1, 10000 - 60));  // another league's game
+  v[0].state = StripState::LIVE;
+  CHECK(strip_busy_day(v, 0, 0));
+}
+
+// Day reads done from `from` to `to`, looking every second the way the main
+// loop does, with the board's league changing every `turn_s` seconds through
+// `boards`. `favs` are the favorites' leagues; the board's comes first on the
+// list. Each read brings one final, so no day is busy.
+static int day_reads(StripReads &reads, StripList &games, const std::vector<uint8_t> &boards,
+                     const std::vector<uint8_t> &favs, int turn_s, int from, int to, bool ok = true) {
+  int count = 0;
+  for (int t = from; t < to; t++) {
+    uint8_t lg[kStripLeagues];
+    size_t n = 0;
+    lg[n++] = boards[(size_t) (t / turn_s) % boards.size()];
+    for (uint8_t f : favs)
+      if (n < kStripLeagues && std::find(lg, lg + n, f) == lg + n)
+        lg[n++] = f;
+    const uint32_t now = (uint32_t) t * 1000u;
+    const int due = strip_due(reads, lg, n, games, now, 1000000 + t);
+    if (due < 0)
+      continue;
+    count++;
+    StripRead *r = strip_read_entry(reads, lg, n, (uint8_t) due);
+    CHECK(r != nullptr);
+    if (r == nullptr)
+      return count;
+    if (!ok) {
+      r->fail_ms = now;
+      continue;
+    }
+    r->fail_ms = 0;
+    r->read_ms = now;
+    strip_drop_old(reads, games, lg, n, (uint8_t) due);
+    games.push_back(game("AAA", "BBB", StripState::FINAL, 1, 2, 1, 2, "Final"));
+    games.back().league = (uint8_t) due;
+  }
+  return count;
+}
+
+static size_t league_games(const StripList &v, uint8_t league) {
+  return (size_t) std::count_if(v.begin(), v.end(), [&](const StripGame &g) { return g.league == league; });
+}
+
+// ticker.md: each league's day is read every 15 minutes with no game on,
+// whichever favorite's card is up.
+static void test_reads_across_turns() {
+  const uint8_t NFL = 0, NBA = 3, NHL = 5, MLS = 6;
+  {
+    // Two leagues, a card every 10 seconds, an hour: 4 reads of each.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA}, {NFL, NBA}, 10, 1, 3601);
+    printf("two leagues, an hour of 10 s turns: %d day reads\n", n);
+    CHECK(n == 8);
+    CHECK(league_games(games, NFL) == 1 && league_games(games, NBA) == 1);
+  }
+  {
+    // Four leagues, the most that are read.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA, NHL, MLS}, {NFL, NBA, NHL, MLS}, 20, 1, 3601);
+    printf("four leagues, an hour of 20 s turns: %d day reads\n", n);
+    CHECK(n == 16);
+  }
+  {
+    // A failed read keeps its one-minute wait across turns: 10 minutes, two leagues.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA}, {NFL, NBA}, 10, 1, 601, false);
+    printf("two leagues, ten minutes of failed reads: %d tries\n", n);
+    CHECK(n == 20);
+  }
+  {
+    // The board moves to a league nobody follows and back (Live games). A
+    // league that left the list lost its games, so it is read again at once.
+    StripReads reads;
+    StripList games;
+    CHECK(day_reads(reads, games, {NBA}, {NFL}, 10, 1, 11) == 2);
+    CHECK(day_reads(reads, games, {NHL}, {NFL}, 10, 11, 21) == 1);
+    CHECK(league_games(games, NBA) == 0);
+    CHECK(day_reads(reads, games, {NBA}, {NFL}, 10, 21, 31) == 1);
+    CHECK(league_games(games, NBA) == 1 && league_games(games, NFL) == 1);
+  }
+  {
+    // A read that comes in for a league since unfollowed has nowhere to go.
+    StripReads reads;
+    const uint8_t lg[] = {NFL};
+    CHECK(strip_read_entry(reads, lg, 1, NBA) == nullptr);
+  }
+}
+
+int main() {
+  test_parse_college_saturday();
+  test_parse_other_days();
+  test_order();
+  test_game_text();
+  test_turns();
+  test_line();
+  test_read_due();
+  test_reads_across_turns();
+  printf("%d checks, %d failed\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}
