@@ -488,7 +488,7 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
 }
 
 struct F1Stat {
-  int32_t gap_ms{-1};  // gapToLeader, -1 when ESPN has none (the leader, a lapped car)
+  int32_t gap_ms{-1};  // gapToLeader (behindTime after the session), -1 when ESPN has none (the leader, a lapped car)
   uint8_t place{0};
   uint8_t laps{0};  // lapsCompleted
   uint8_t pits{0};  // pitsTaken
@@ -506,6 +506,9 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
   if (err || !doc["splits"]["categories"].is<JsonArrayConst>())
     return false;
   F1Stat s;
+  // Once a session is over ESPN drops gapToLeader and gives the same gap
+  // as behindTime (Abu Dhabi 2026, the race and qualifying).
+  int32_t behind_ms = -1;
   JsonArrayConst cats = doc["splits"]["categories"];
   for (JsonObjectConst cat : cats)
     for (JsonObjectConst x : cat["stats"].as<JsonArrayConst>()) {
@@ -515,6 +518,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
         continue;
       if (!strcmp(name, "gapToLeader") && v < 24.0 * 3600 * 1000)
         s.gap_ms = (int32_t) v;
+      else if (!strcmp(name, "behindTime") && v < 24.0 * 3600 * 1000)
+        behind_ms = (int32_t) v;
       else if (!strcmp(name, "place") && v < 100)
         s.place = (uint8_t) v;
       else if (!strcmp(name, "lapsCompleted") && v < 250)
@@ -522,6 +527,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
       else if (!strcmp(name, "pitsTaken") && v < 100)
         s.pits = (uint8_t) v;
     }
+  if (s.gap_ms < 0)
+    s.gap_ms = behind_ms;
   out = s;
   return true;
 }
@@ -577,6 +584,9 @@ struct F1Race {
   uint32_t lap_ms{0};
   uint32_t lap_len_ms{kF1LapDefaultMs};
   uint32_t read_ms{0};  // the last round that read the order
+  // The last round began with the cars known, so it could pick their
+  // statistics. The first round after f1_begin can't: it reads no gaps.
+  bool picked{false};
   // Moments not yet played, oldest first
   F1Moment moment[kF1Moments]{};
   uint8_t nm{0};
@@ -797,6 +807,7 @@ inline void f1_apply_status(F1Race &r, const F1Status &s, uint32_t now_ms) {
 // It keeps the race and leaves those moments out. Returns how many.
 inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, const F1Weekend *w, uint32_t now_ms,
                               uint32_t last_ok_ms, uint32_t follow = 0) {
+  r.picked = r.n > 0;
   f1_apply_status(r, s, now_ms);
   f1_apply_order(r, o, w, now_ms, follow);
   if (last_ok_ms != 0 && now_ms - last_ok_ms <= kF1StaleMs)
@@ -1042,10 +1053,11 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
 }
 
 // Whether session s is over and its result read: the weekend and the
-// session's own status both say "post", and a round has read it.
+// session's own status both say "post", and a round that could ask for the
+// drivers' statistics has read it.
 inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
   return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
-         r.state == F1State::POST && round_ok_ms != 0;
+         r.state == F1State::POST && r.picked && round_ok_ms != 0;
 }
 
 // How long after one round starts the next is due.
