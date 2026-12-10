@@ -453,6 +453,28 @@ static void test_flags_and_climb() {
   CHECK(p.lit(80, 9, 127, 63) > 0);  // names and climbs
   // Hojgaard climbed 16 places since round 1: "+16" in green at the right
   CHECK(p.count(kGolfUp) > 0);
+  // Places climbed count ties, from rsm_extra's places after round 1 to
+  // the board's: Hojgaard 17th to 1st, then four tied 2nd from 3rd, 9th,
+  // 22nd and 30th, on rows 2 to 5
+  {
+    const char *tags[5] = {"+16", "+1", "+7", "+20", "+28"};
+    for (int i = 0; i < 5; i++) {
+      const int y = (int) std::lround(::golf::climb_y(i + 1));
+      Pic ref(128, 64);
+      GolfCanvas rc = ref.canvas();
+      golf_text_r(rc, 128, y, tags[i], kGolfUp);
+      const uint16_t v = ::golf::race_565(kGolfUp);
+      bool same = true;
+      for (int yy = y; yy < y + 8; yy++)
+        for (int x = 128 - golf_text_w(tags[i]); x < 128; x++)
+          same = same && (p.at(x, yy) == v) == (ref.at(x, yy) == v);
+      checks++;
+      if (!same) {
+        failures++;
+        printf("FAIL %s:%d: climb row %d doesn't read %s\n", __FILE__, __LINE__, i + 1, tags[i]);
+      }
+    }
+  }
   // Round 3 isn't the fourth round: no climb, the movers follow the race
   GolfBoard r3 = rsm_board(true, 500);
   r3.round = 3;
@@ -521,6 +543,64 @@ static void test_movers() {
   golf_draw(sc, in, ps);
   save(s, "movers_64");
   CHECK(s.lit(0, 56, 63, 63) > 0);
+}
+
+// The ticker under the movers says three things about the board: the
+// leader's holes, the best round today in the top ten and how many of them
+// are under par. Worked out by hand from rsm_board(true): Hojgaard leads
+// through 6 and shot -6 today, and all seven in the top ten are under par.
+// Over three turns of the board each is on screen whole, at 64 and 128 wide:
+// still, when it fits, and when it doesn't, both its start at the left edge
+// and its end at the right.
+static void test_movers_ticker() {
+  GolfBoard b = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  const char *parts[3] = {"LEADER THRU 6", "BEST ROUND IN THE TOP 7 HOJGAARD -6", "7 OF THE TOP 7 UNDER PAR"};
+  for (int w : {128, 64}) {
+    GolfPageState ps;
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageIn in = page_in(b, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    // Each part's strip drawn alone at x
+    auto strip = [&](int k, int x) {
+      Pic ref(w, 64);
+      GolfCanvas rc = ref.canvas();
+      golf_text(rc, x, 56, parts[k], kGolfWhite);
+      return ref;
+    };
+    auto same = [&](const Pic &ref) {
+      for (int y = 56; y < 64; y++)
+        for (int x = 0; x < w; x++)
+          if (p.at(x, y) != ref.at(x, y))
+            return false;
+      return true;
+    };
+    bool start[3] = {false, false, false}, end[3] = {false, false, false};
+    for (uint32_t ms = 1000; ms <= 1000 + 3 * 23000; ms += 100) {
+      in.now_ms = ms;
+      golf_draw(c, in, ps);
+      if (p.lit(0, 56, w - 1, 63) == 0)
+        continue;
+      for (int k = 0; k < 3; k++) {
+        const int tw = golf_text_w(parts[k]);
+        if (tw <= w) {
+          for (int x = 0; x <= w - tw && !start[k]; x++)
+            start[k] = end[k] = same(strip(k, x));
+        } else {
+          start[k] = start[k] || same(strip(k, 0));
+          end[k] = end[k] || same(strip(k, w - tw));
+        }
+      }
+    }
+    for (int k = 0; k < 3; k++) {
+      checks++;
+      if (!start[k] || !end[k]) {
+        failures++;
+        printf("FAIL %s:%d: %d wide, \"%s\" never whole (start %d, end %d)\n", __FILE__, __LINE__, w, parts[k],
+               start[k], end[k]);
+      }
+    }
+  }
 }
 
 // Your golfer: Penge's round 4 at the RSM from the recorded competitors,
@@ -806,6 +886,48 @@ static void test_page_pick() {
   boards[0].next_epoch = now + 3 * day;
   CHECK(golf_page_pick(boards, failed, pga, true, now).show == GolfPageShow::STARTS);
   failed[0] = false;
+
+  // ESPN's answers of 12/9/2026: the LPGA's is the CME final of 11/22 with
+  // no next event, the DP World Tour's the Mauritius Open, starting the next
+  // day. With both tours on: when the Mauritius Open starts, not "No
+  // tournament this week", also with a followed golfer on the old final.
+  boards[0] = GolfBoard();
+  boards[1] = pick_board(GolfState::POST, false, now - 600, now - 17 * day);
+  boards[2] = pick_board(GolfState::PRE, false, now - 600, now + 4 * day);
+  snprintf(boards[2].event, sizeof(boards[2].event), "%s", "AfrAsia Bank Mauritius Open");
+  boards[2].start_epoch = now + day;
+  p = golf_page_pick(boards, failed, lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  CHECK(p.name != nullptr && strcmp(p.name, "AfrAsia Bank Mauritius Open") == 0);
+  CHECK_EQ(p.start, now + day);
+  boards[1].rows[0].favorite = true;
+  p = golf_page_pick(boards, failed, lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  // Two events to come: the one that starts first, whichever tour it is on
+  boards[0] = pick_board(GolfState::PRE, false, now - 600, now + 6 * day);
+  boards[0].start_epoch = now + 3 * day;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 2);
+  boards[0].start_epoch = now + 3600;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 0);
+  // The next event after a kept final counts as one to come
+  boards[0] = pick_board(GolfState::POST, false, now - 600, now - 5 * day);
+  boards[0].next_epoch = now + 3600;
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::STARTS);
+  CHECK_EQ(p.slot, 0);
+  CHECK(p.name == nullptr);
+  // A tour trying again still beats an event to come
+  boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day);
+  p = golf_page_pick(boards, failed, pga | lpga | eur, true, now);
+  CHECK(p.show == GolfPageShow::RETRYING);
+  CHECK_EQ(p.slot, 1);
+  boards[0] = boards[1] = boards[2] = GolfBoard();
 }
 
 // The recorded RSM document, round 4 done: parsed by the golf read, drawn
@@ -1106,6 +1228,78 @@ static void test_course() {
           4);
     CHECK(p.lit(0, 0, w - 1, 7) > 0);  // the header
     save(p, w == 128 ? "course_tiles_128" : "course_tiles_64");
+  }
+
+  // A par learned after the map was painted: once Li finishes the 12th
+  // (a par 3) and the 15th (a par 5), their tiles are painted again from
+  // those pars with the same seed, and the rest are left as they were
+  for (int w : {128, 64}) {
+    GolfBoard lb = b;
+    GolfRow *lr = nullptr;
+    for (GolfRow &r : lb.rows)
+      if (r.id == LI)
+        lr = &r;
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    GolfPageIn in = page_in(lb, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+    in.map_bg = bg;
+    for (int f = 0; f < 7; f++) {
+      in.now_ms = 1000 + 100 * f;
+      golf_draw(c, in, ps);
+    }
+    CHECK_EQ(ps.map_painted, ::golf::kMapHoles + 1);
+    std::vector<uint16_t> before(bg, bg + w * 64);
+    set_par(lr->scores, 4, 12, 3);
+    set_par(lr->scores, 4, 15, 5);
+    for (int f = 7; f < 10; f++) {
+      in.now_ms = 1000 + 100 * f;
+      golf_draw(c, in, ps);
+    }
+    const ::golf::TileLayout l = ::golf::tile_layout(w, 64);
+    const uint32_t key = espn::detail::golf_map_key(lb, w);
+    auto tile_is = [&](int hole, int par, const uint16_t *px) {
+      static uint16_t ref[128 * 64];
+      memset(ref, 0, sizeof(ref));
+      ::golf::MapCanvas mc;
+      mc.px = ref;
+      mc.w = w;
+      mc.h = 64;
+      const ::golf::MapPx o = ::golf::tile_origin(l, hole - 1);
+      ::golf::paint_tile_gen(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, ::golf::gen_hole((uint8_t) hole, par, 0, key));
+      for (int y = o.y; y < o.y + l.tile_h - 1; y++)
+        for (int x = o.x; x < o.x + l.tile_w - 1; x++)
+          if (px[y * w + x] != ref[y * w + x])
+            return false;
+      return true;
+    };
+    CHECK(tile_is(12, 4, before.data()));  // painted as a par 4 while not known
+    CHECK(!tile_is(12, 3, before.data()));
+    CHECK(tile_is(12, 3, bg));
+    CHECK(tile_is(15, 5, bg));
+    CHECK(tile_is(7, 5, bg));  // known from the start, unchanged
+    CHECK(tile_is(1, 4, bg));
+  }
+
+  // A one-course week: a hole's par from an earlier round when nobody has
+  // played it in this one. Not with two courses, or before the course read.
+  {
+    GolfBoard cb = b;
+    for (GolfRow &r : cb.rows)
+      if (r.id == PENGE)
+        set_par(r.scores, 3, 16, 3);
+    uint8_t cp[::golf::kHoles];
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 0);  // no course read
+    cb.event_id = 401703518;
+    cb.course_event = cb.event_id;
+    cb.courses = 1;
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 3);
+    CHECK_EQ(cp[6], 5);  // this round's still
+    cb.courses = 2;
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 0);
   }
 
   // Nobody out on a hole: the board instead
@@ -1614,6 +1808,78 @@ static void test_film_names_64() {
   // columns. Cut to 11 letters it would start at x 5.
   CHECK(p.count_in(shirt, 0, spot.y, 3, spot.y + 7) > 0);
   CHECK(p.count_in(shirt, 60, spot.y, 63, spot.y + 7) > 0);
+}
+
+// The new leader film's board under the crown is this read's: the old
+// leader dropped from -12 to -9 and the golfer at -11 leads, so no row reads
+// -12 once the crown is on, and the rows are in this read's order.
+static bool total_drawn(const Pic &p, int y, int total, uint32_t rgb) {
+  char tot[8];
+  golf_par_text(tot, sizeof(tot), total);
+  Pic ref(p.w, p.h);
+  GolfCanvas rc = ref.canvas();
+  golf_text_r(rc, p.w - 1, y, tot, rgb);
+  // The text's own pixels, whatever is behind them
+  const uint16_t v = ::golf::race_565(rgb);
+  for (int yy = y; yy < y + 8 && yy < p.h; yy++)
+    for (int x = p.w - 1 - golf_text_w(tot); x < p.w; x++)
+      if ((p.at(x, yy) == v) != (ref.at(x, yy) == v))
+        return false;
+  return true;
+}
+
+static void test_leader_film_board() {
+  GolfBoard b;
+  b.valid = true;
+  b.state = GolfState::IN;
+  b.rows.push_back(row(1, 1, false, GREYSERMAN, "Greyserman", "-11", "-1", 12));
+  b.rows.push_back(row(2, 2, false, LI, "Li", "-10", "E", 12));
+  b.rows.push_back(row(3, 3, false, HOJGAARD, "Hojgaard", "-9", "+2", 12));
+  for (int w : {128, 64}) {
+    GolfPageIn in;
+    in.board = &b;
+    GolfPageState ps;
+    const uint32_t ids[3] = {HOJGAARD, GREYSERMAN, LI};
+    const int16_t was[3] = {-12, -11, -10};
+    for (int i = 0; i < 3; i++) {
+      ps.before[i].id = ids[i];
+      ps.before[i].total = was[i];
+      ps.now[i].id = b.rows[i].id;
+    }
+    ps.now[0].total = -11;
+    ps.now[1].total = -10;
+    ps.now[2].total = -9;
+    ps.nbefore = ps.nnow = 3;
+    GolfFilmCue &q = ps.film;
+    q.film = ::golf::Film::kNewLeader;
+    q.id = GREYSERMAN;
+    snprintf(q.name, sizeof(q.name), "Greyserman");
+    q.total = -11;
+    q.margin = 1;
+    q.thru = 12;
+    const ::golf::FilmSpec &spec = ::golf::film_spec(::golf::Film::kNewLeader);
+    const int rh = w >= 128 ? 12 : 10;
+    // At the opening the board is the read before: Hojgaard -12 on top
+    {
+      Pic p(w, 64);
+      GolfCanvas c = p.canvas();
+      ::espn::detail::golf_film(c, in, ps, 0.2f);
+      CHECK(total_drawn(p, 10, -12, golf_score_rgb(-12)));
+    }
+    // Under the crown: 2 Li -10, 3 Hojgaard -9
+    const float end = ::golf::film_duration(::golf::Film::kNewLeader);
+    for (float t : {spec.start[::golf::kLeaderCrown] + 0.5f, end - 0.1f}) {
+      Pic p(w, 64);
+      GolfCanvas c = p.canvas();
+      ::espn::detail::golf_film(c, in, ps, t);
+      char name[48];
+      snprintf(name, sizeof(name), "film-leader-board-%d-%d", w, (int) (t * 10));
+      save(p, name);
+      CHECK(total_drawn(p, 10, -11, golf_score_rgb(-11)));
+      CHECK(total_drawn(p, 10 + rh, -10, golf_score_rgb(-10)));
+      CHECK(total_drawn(p, 10 + 2 * rh, -9, golf_score_rgb(-9)));
+    }
+  }
 }
 
 // An eagle by a golfer whose total isn't known: after a weather delay they
@@ -2271,6 +2537,7 @@ int main(int argc, char **argv) {
   test_race_change();
   test_flags_and_climb();
   test_movers();
+  test_movers_ticker();
   test_golfer();
   test_message();
   test_starts_day();
@@ -2282,6 +2549,7 @@ int main(int argc, char **argv) {
   test_holecam();
   test_films();
   test_eagle_no_total();
+  test_leader_film_board();
   test_film_names_64();
   test_missed_cut_place();
   test_cut_line();

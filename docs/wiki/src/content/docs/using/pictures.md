@@ -49,7 +49,7 @@ When a message card on **Whenever no game is on** holds the board, a picture you
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Pictures** in the **Between games** list on the [device page](/using/device-page/#between-games).
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of the **Pictures** card on the [device page](/using/device-page/#customize)'s Customize tab.
 
 ## Room on the panel
 

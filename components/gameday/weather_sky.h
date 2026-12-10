@@ -241,6 +241,15 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
   static constexpr float kPuffs[5][3] = {
       {0.18f, 0.68f, 0.17f}, {0.38f, 0.46f, 0.24f}, {0.62f, 0.40f, 0.21f}, {0.82f, 0.66f, 0.17f}, {0.5f, 0.66f, 0.2f}};
   const int base = y + (int) wxs_round(w * 0.62f);
+  // The cloud's shade comes in sevenths from top to low, so its colors are
+  // mixed once here rather than for every pixel. On a Waveshare panel a
+  // cloudy 256x64 frame took 47 ms on average with the mix in the loop.
+  uint32_t shade[7];
+  uint16_t shade565[7];
+  for (int s = 0; s < 7; s++) {
+    shade[s] = wxs_mix(top, low, s / 6.0f);
+    shade565[s] = f1_565(shade[s]);
+  }
   for (int i = x - 1; i <= x + w + 1; i++) {
     if (i < 0 || i >= f.w)
       continue;
@@ -261,8 +270,12 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
       float a = opacity;
       if (fade > 0)
         a *= (fade - j) / 16.0f < 0 ? 0 : (fade - j) / 16.0f > 1 ? 1 : (fade - j) / 16.0f;
-      if (a > 0)
-        wxs_blend(f, i, j, wxs_mix(top, low, wxs_round(k * 6) / 6.0f), a);
+      const int s = wxs_round(k * 6), si = s < 0 ? 0 : s > 6 ? 6 : s;
+      // Solid: the blend would give the shade itself, so it's written as is
+      if (a >= 1)
+        f.px[j * (f.stride > 0 ? f.stride : f.w) + i] = shade565[si];
+      else if (a > 0)
+        wxs_blend(f, i, j, shade[si], a);
     }
   }
 }
@@ -280,16 +293,24 @@ inline void wxs_drift(F1Frame &f, uint32_t ms, uint32_t px, float x0, float y, i
 // lies on it in the snow.
 inline void wxs_ground(F1Frame &f, int rows, uint8_t lit, bool snow) {
   const float l = lit / 255.0f;
+  const uint32_t hills = snow ? 0x5C7096 : 0x0A3A30, edge = snow ? 0x96AACD : 0x105C22,
+                 deep = snow ? 0x0E162C : 0x031408;
+  // The hills behind and the ground from 3 rows under its edge down are one
+  // color each, so they're mixed once rather than for every pixel.
+  const uint16_t hills565 = f1_565(wxs_mix(0x000000, hills, l)), deep565 = f1_565(wxs_mix(0x000000, deep, l));
+  const int stride = f.stride > 0 ? f.stride : f.w;
   for (int x = 0; x < f.w; x++) {
     const float back = f.h - rows - 3 - 2.5f * sinf(x / 13.0f) - 1.5f * sinf(x / 5.5f + 1);
     const float front = f.h - rows + 1.2f * sinf(x / 17.0f + 2);
     for (int y = back < 0 ? 0 : (int) back; y < f.h; y++) {
-      uint32_t c;
-      if (snow)
-        c = y < front ? 0x5C7096 : wxs_mix(0x96AACD, 0x0E162C, (y - front) / 3);
+      const float d = (y - front) / 3;
+      uint16_t &px = f.px[y * stride + x];
+      if (y < front)
+        px = hills565;
+      else if (d >= 1)
+        px = deep565;
       else
-        c = y < front ? 0x0A3A30 : wxs_mix(0x105C22, 0x031408, (y - front) / 3);
-      f1_px(f, x, y, wxs_mix(0x000000, c, l));
+        px = f1_565(wxs_mix(0x000000, wxs_mix(edge, deep, d), l));
     }
   }
 }
@@ -424,10 +445,12 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
     // A deck of paler cloud along the top, then the two main ones where the
     // sun would be.
     const uint32_t far_top = wxs_mix(s.top, s.c[1], 0.5f), far_low = wxs_mix(s.low, s.c[1], 0.5f);
-    const int n = f.w / 32, span = (n + 1) * 32;
+    // A deck cloud is 46 wide, so each comes round at x = -64, wholly off the
+    // left edge, rather than popping in part way across it.
+    const int n = f.w / 32, span = (n + 2) * 32;
     const float go = wxs_along(ms, kWxsDeckPx, span);
-    for (int i = 0; i <= n; i++) {
-      const int x = (int) wxs_round(fmodf(i * 32 + go, (float) span)) - 32;
+    for (int i = 0; i <= n + 1; i++) {
+      const int x = (int) wxs_round(fmodf(i * 32 + go, (float) span)) - 64;
       wxs_cloud(f, x, -7 + 4 * (i % 2), 46, far_top, far_low, 0.85f, 24);
     }
     wxs_drift(f, ms, kWxsCloudPx, l.x - 30 * k, 3, (int) wxs_round(36 * k), s.top, s.low, 1.0f);

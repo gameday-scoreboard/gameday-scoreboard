@@ -23,8 +23,10 @@ substitutions:
   # actually driven (one, two or four in a row, or two rows of two) comes
   # from the saved "Panel size" choice, applied by panel_layout at boot.
   display_layout_cols: "4"
-  # Panels driven before anyone picks: 1 for a DIY 64x64, 2 on boards that ship
-  # with a 128x64. Also what Factory Reset returns to.
+  # Panels driven on a fresh install: 1 for a DIY 64x64, 2 on boards that ship
+  # with a 128x64. Factory Reset returns to it, except on a ready-made unit,
+  # which returns to the size the bench wrote (components/panel_layout/
+  # panel_shape.h, boot_shape).
   default_panel_cols: "1"
   display_scan_wiring: STANDARD_TWO_SCAN
 
@@ -213,15 +215,17 @@ esphome:
               ESP_LOGI("clock", "Back on the Clock, as Showing was before the restart");
               id(page_manager).show_page("page_time_date");
             }
-            // The Golf and UFC pages (pages/golf.yaml, pages/ufc.yaml): their
-            // canvases to the component, which keeps each pick in the page's
-            // preference. Here and not in an on_boot of their own: each one
-            // takes 36 bytes of internal RAM (its trigger, automation and
-            // action), and the build sits at its static RAM cap
-            // (firmware/budget.json). One callback for both, and one flag
-            // for the page put back after a restart.
+            // The Golf, UFC and Score ticker pages (pages/golf.yaml,
+            // pages/ufc.yaml, pages/score_ticker.yaml): their canvases, or
+            // the page itself, to the component, which keeps each pick in
+            // the page's preference. Here and not in an on_boot of their
+            // own: each one takes 36 bytes of internal RAM (its trigger,
+            // automation and action), and the build sits at its static RAM
+            // cap (firmware/budget.json). One callback for all three, and
+            // one flag for the page put back after a restart.
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
+            id(gameday_ctl).set_tkr_page(id(gd_tkr_page)->obj);
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               if (::espn::golf_page_flags().own_change) {
@@ -230,6 +234,7 @@ esphome:
               }
               id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
               id(gameday_ctl).set_ufc_pinned(page != nullptr && strcmp(page, "UFC") == 0);
+              id(gameday_ctl).set_tkr_pinned(page != nullptr && strcmp(page, "Score ticker") == 0);
             });
             if (id(gameday_ctl).golf_pinned()) {
               ESP_LOGI("golf", "Back on Golf after a restart");
@@ -239,6 +244,10 @@ esphome:
               ESP_LOGI("ufc", "Back on UFC after a restart");
               ::espn::golf_page_flags().own_change = true;
               id(page_manager).show_page("gd_ufc_page");
+            } else if (id(gameday_ctl).tkr_pinned()) {
+              ESP_LOGI("ticker", "Back on Score ticker after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_tkr_page");
             }
 
 external_components:
@@ -284,6 +293,8 @@ packages:
   golf_page: !include pages/golf.yaml
   # A fight card: the bout on, its round and clock, the fighters' records
   ufc_page: !include pages/ufc.yaml
+  # Every game of the day crawling across the screen (the Score ticker page)
+  score_ticker: !include pages/score_ticker.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)
   qc: !include pages/qc.yaml
   # Dims a hot panel and caps one on a weak power brick, and says why
@@ -312,6 +323,11 @@ font:
       - '¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿'
       - 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
       - 'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ'
+    # The '#' of a rank in the ticker's colored line (score_strip.h,
+    # kStripHash). Only the ticker writes it, and the ticker is always 5x8.
+    extras:
+      - file: fonts/spleen-5x8.bdf
+        glyphs: '＃'
   - id: !extend spleen_12
     glyphs: *panel_glyphs
   - id: !extend spleen_16
@@ -447,7 +463,12 @@ wifi:
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
         // The network that just worked is the first one tried next boot.
+        // It also ends setup after "Reset Wi-Fi", which lit the panel past
+        // the night schedule (pages/guard.yaml), so the night has it again.
+        const bool was_setup = id(gd_networks).in_setup();
         id(gd_networks).note_connected(wifi::global_wifi_component->get_sta());
+        if (was_setup)
+          id(gd_guard).execute();
         ESP_LOGI("wifi", "Connected. Internal heap free: %u bytes",
                  (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   # Wi-Fi is gone. Turn Bluetooth back on so the Game Day app can find the
@@ -1141,9 +1162,10 @@ output:
   - platform: template
     id: display_out
     type: float
-    # Every step of a fade lands here. QC and the FCC screen light the panel
-    # past the night schedule, and QC with the light off too (pages/qc.yaml,
-    # pages/regulatory.yaml).
+    # Every step of a fade lands here. QC, the FCC screen, a held button and
+    # setup after "Reset Wi-Fi" light the panel past the night schedule, and
+    # QC with the light off too (pages/qc.yaml, pages/regulatory.yaml,
+    # pages/boot.yaml, pages/guard.yaml).
     # Lit again after dark, the screen is repainted here, once the driver
     # takes frames again (gd_repaint). A repaint in the light's on_turn_on
     # came before this write and was dropped: the panel woke on the frame it
@@ -1160,7 +1182,7 @@ output:
           }
           long v = lroundf(state * 255.0f);
           const uint8_t want = (uint8_t) (v < 1 ? 1 : v > 255 ? 255 : v);
-          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active));
+          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_networks).in_setup());
           id(matrix).set_brightness(level);
           if (dark && level > 0) {
             dark = false;
@@ -1271,10 +1293,20 @@ button:
       - delay: 500ms
       - lambda: |-
           App.safe_reboot();
-  - platform: factory_reset
+  # ESPHome's factory_reset button, plus the one thing it keeps: the size a
+  # ready-made unit was built as at the bench, so it comes back laid out for
+  # its panels (components/panel_layout). Same name, icon and class as
+  # ESPHome's, so Home Assistant, the apps and the device page see the same
+  # button.
+  - platform: template
     name: "Factory Reset"
     id: factory_reset_btn
+    icon: mdi:restart-alert
+    device_class: restart
     entity_category: config
+    on_press:
+      - lambda: |-
+          id(gd_panels).factory_reset();
 
 text_sensor:
   - platform: template

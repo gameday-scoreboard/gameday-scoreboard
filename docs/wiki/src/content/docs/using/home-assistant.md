@@ -24,7 +24,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
 | **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
-| **Select Page** | The Scoreboard or the Clock page, with **Page Next** and **Page Previous** buttons. |
+| **Select Page** | The page the panel shows, the same as **Showing** on the device page: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
 | **Firmware** | The firmware update, so Home Assistant shows when a new release is out. |
@@ -33,11 +33,11 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Reset Wi-Fi**, **Factory Reset** | The resets. See [The boot button and resets](/using/buttons-and-resets/). |
 | **WizMote Auto-Discovery**, **WizMote MAC Address**, **WizMote Status**, **Clear WizMote Pairing** | Pairing a WiZmote. Auto-Discovery listens for a new remote for 30 seconds, then turns itself off. See [WiZmote remote](/using/remote/). |
 | **IP**, **ESPN Data** | The panel's IP address, and how much it has downloaded from ESPN since it started. |
-| **Log Level** | How much the panel writes to its log: INFO normally, DEBUG while troubleshooting. Back to INFO at every restart. See [Diagnostics](/using/device-page/#diagnostics). |
+| **Log Level** | How much the panel writes to its log: INFO normally, DEBUG while troubleshooting, or WARN, ERROR or NONE for less. Back to INFO at every restart. See [Diagnostics](/using/device-page/#diagnostics). |
+| **Message** | A banner over the board. See [Messages](#messages). |
+| **Microphone Enabled** | Turns the controller's microphone on or off. The scoreboard doesn't use it. |
 
-The **Team** entity is gone, along with My team.
-
-A few diagnostic sensors, the Wi-Fi signal and the free memory readings, are there but turned off until you turn them on in Home Assistant.
+A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readings (**Free Heap (PSRAM)**, **Free Heap (internal)** and **Largest Free Block (internal)**), are there but turned off until you turn them on in Home Assistant.
 
 Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Set them on the device page or in the app.
 
@@ -47,15 +47,15 @@ With favorites in more than one sport, the select also lists **All football**, *
 
 While a tournament is on, the select also lists its row by name beside the sport rows: **Bowl season**, **NFL playoffs** or **NCAA volleyball**. See [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
 
-The controller's chip temperature, the reading the panel uses to dim itself when it runs hot, is on the device page under Diagnostics rather than in Home Assistant, where it wrote a row to the database every 30 seconds. **Chip Temperature**, **Effect FPS**, **Effect Render Time** and **Effect Output Time** entities left over from an older firmware show as unavailable; delete them in Home Assistant.
+The controller's chip temperature, the reading behind the panel's **Running warm** mark, is on the device page under Diagnostics rather than in Home Assistant, where it wrote a row to the database every 30 seconds. **Chip Temperature**, **Effect FPS**, **Effect Render Time** and **Effect Output Time** entities left over from an older firmware show as unavailable; delete them in Home Assistant.
 
-**Select Page** gets a third option, **Effects**, which fills the panel with a moving pattern in place of the scoreboard, with **Effect** and **Effect Palette** selects and **Effect Speed** and **Effect Intensity** numbers (0 to 255) to set it. The panel starts on the Scoreboard after every restart and puts the Scoreboard back itself when it has something to show you, so an automation that wants the pattern back after that selects Effects again. See [Effects](/using/effects/).
+**Effects** under **Select Page** fills the panel with a moving pattern in place of the scoreboard, with **Effect** and **Effect Palette** selects and **Effect Speed** and **Effect Intensity** numbers (0 to 255) to set it. Effects stays up through a restart, with its effect, speed and intensity, except one from a crash or a freeze. The panel puts the Scoreboard back itself when it has something to show you, like a Wi-Fi problem or a banner, so an automation that wants the pattern back after that selects Effects again. See [Effects](/using/effects/).
 
 An **Effect playlist** select plays one of your [effect playlists](/using/effects/#effect-playlists) by name, putting the panel on Effects, and **None** stops the one playing. It shows **None** again when the playlist stops because an effect setting was changed by hand or the panel left Effects. It is separate from the **Playlist** select, which picks a playlist of teams.
 
 **Select Page** also has **Smart board**, and four text entities, **Smart board row 1** to **Smart board row 4**, fill it: set one with **Text: Set value**, from a template that reads any entity's state or attribute, with color tags like `[red]`. Picked under **Select Page**, the Smart board stays up through restarts until something picks another page. See [Smart board](/using/smart-board/).
 
-The game entities below, Game Status and Last Play come from the Scoreboard. While **Select Page** is on the Clock, Effects or the Smart board, the panel sends them nothing, and each keeps its last state until the Scoreboard is back.
+The game entities below, Game Status and Last Play come from the Scoreboard. While **Select Page** is on any other page, the panel sends them nothing, and each keeps its last state until the Scoreboard is back.
 
 **Game Live** is on while the game in Game Status is being played. **Team Score** and **Opponent Score** are that game's two scores: Team is the side on the left of the board, your team in Favorite teams. They change only when a score does, and are unknown when there is no game or it hasn't started.
 
@@ -138,7 +138,7 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 
 - Flash the room lights or play a sound when Game Status changes during your team's game.
 - Turn the panel on before kickoff and off at bedtime with the panel's light, or turn its brightness down at night.
-- Switch **Team** or **Mode** for the evening's game.
+- Switch **Mode** or **Playlist** for the evening's game.
 - Install updates on your own schedule with the **Firmware** entity.
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.

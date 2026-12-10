@@ -442,6 +442,31 @@ void test_left_out() {
              find(in, SetKind::GOLF_SCENES) == nullptr && skipped(in, "f1scenes=newscene") &&
              skipped(in, "golfscenes=one") && skipped(in, "golfscenes=two"),
          "a backup with only unknown scenes: '%s'", in.error.c_str());
+  // UFC: a Fight cards choice from newer firmware, and fighters past the
+  // panel's 8 or that it can't read, are left out and listed.
+  in = import(R"({"schema":1,"rotate":30,"ufccards":"title"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_CARDS) == nullptr &&
+             skipped(in, "ufccards=title") && in.skipped.size() == 1,
+         "ufccards=title: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"1:A,2:B,3:C,2:B,4:D,5:E,6:F,7:G,8:H,9:I"})");
+  const SetOp *fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && fighters != nullptr &&
+             fighters->text == "1:A,2:B,3:C,4:D,5:E,6:F,7:G,8:H" && skipped(in, "ufcfighters=9:I") &&
+             in.skipped.size() == 1,
+         "a ninth fighter: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"4285679:Israel Adesanya,x9:Newer,"})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text == "4285679:Israel Adesanya" &&
+             skipped(in, "ufcfighters=x9:Newer") && in.skipped.size() == 1,
+         "a fighter it can't read: '%s'", in.error.c_str());
+  // None it can read: the panel keeps its own. None at all: it follows nobody.
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"x9:Newer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_FIGHTERS) == nullptr,
+         "only a fighter it can't read: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"ufcfighters":""})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text.empty(), "no fighters didn't restore");
+  refused(R"({"schema":1,"ufccards":1})", "ufccards as a number");
   // Text that isn't a list of scenes still refuses the document.
   refused(R"({"schema":1,"f1scenes":""})", "no scenes");
   refused(R"({"schema":1,"f1scenes":"track,"})", "a scene missing after the comma");
@@ -736,6 +761,27 @@ void test_playlists() {
          "a Live games backup's sport row would switch the mode");
   in = import(R"({"schema":1,"mode":4,"sport":"hockey"})");
   SCHECK(in.error.empty() && find(in, SetKind::SPORT) != nullptr, "a Favorite teams backup lost its sport row");
+  // Saved during a schedule's hours, the backup has what the owner picked, not
+  // the playlist the schedule put on. Modes: 4 Favorite teams, 5 Live games.
+  auto during = [](const char *state, uint32_t sched) {
+    JsonDocument s, o;
+    deserializeJson(s, state);
+    settings_from_state(s.as<JsonObjectConst>(), 0, -1, -1, o, sched);
+    return std::to_string(o["mode"] | -1) + "," + std::to_string(o["list"] | -1) + "," + std::string(o["sport"] | "-");
+  };
+  const char *on = R"({"mode":4,"list":1,"sched":1,"sport":""})";
+  std::string got = during(on, sched_backup(1, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "5,0,-", "Live games before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {0, 2, 0}));
+  SCHECK(got == std::string("4,0,") + kSportKeys[1], "a sport row before the hours: saved %s", got.c_str());
+  got = during(R"({"mode":5,"list":1,"sched":1,"sport":""})", sched_backup(1, 1, true, 5, 4, {2, 0, 0}));
+  SCHECK(got == "5,2,-", "Live games picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":2,"sched":1,"sport":""})", sched_backup(1, 2, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":1,"sched":0,"sport":""})", sched_backup(0, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,1,none", "no schedule on: saved %s", got.c_str());
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");
@@ -875,6 +921,11 @@ void test_fullest_fits() {
       e["w"] = 3600;
     }
   }
+  std::string fighters;  // and eight fighters
+  for (int i = 0; i < kUfcFightersMax; i++)
+    fighters += (i ? "," : "") + std::to_string(4000000000u + i) + ":" + name;
+  state["ufccards"] = "maincard";
+  state["ufcfighters"] = fighters;
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');

@@ -143,6 +143,7 @@
     {
      "athletesInvolved": [
       {
+       "id": true,
        "shortName": true
       }
      ],
@@ -173,6 +174,7 @@
      "shortLinkText": true
     }
    ],
+   "neutralSite": true,
    "notes": [
     {
      "headline": true

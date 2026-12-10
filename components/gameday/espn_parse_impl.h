@@ -73,6 +73,7 @@ inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
   ev["status"]["type"]["shortDetail"] = true;
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  comp["neutralSite"] = true;
   comp["situation"]["lastPlay"]["id"] = true;
   comp["situation"]["lastPlay"]["text"] = true;
   comp["situation"]["lastPlay"]["scoreValue"] = true;
@@ -312,6 +313,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   if (comp.isNull())
     return false;
   s.time_tbd = time_tbd(comp);
+  s.neutral_site = comp["neutralSite"] | false;
   JsonObjectConst sit = comp["situation"];
   s.last_play = str_or_empty(sit["lastPlay"]["text"]);
   // A string of digits, "-89356481" in college football; 0 when it has none.
@@ -611,7 +613,9 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   ev["status"]["type"]["state"] = true;
   ev["status"]["type"]["completed"] = true;
   ev["status"]["type"]["shortDetail"] = true;
-  JsonObject c = ev["competitions"].add<JsonObject>()["competitors"].add<JsonObject>();
+  JsonObject co = ev["competitions"].add<JsonObject>();
+  co["timeValid"] = true;
+  JsonObject c = co["competitors"].add<JsonObject>();
   c["id"] = true;
   c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
@@ -645,6 +649,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     }
     g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
     JsonObjectConst comp = e["competitions"][0];
+    g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
     for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
       const int r = t["curatedRank"]["current"] | 99;
       if (r >= 1 && r < g.rank)
@@ -977,6 +982,7 @@ struct GolfEvent {
   GolfBoard b;
   bool listed{false};    // its first competition lists competitors
   bool round_in{false};  // the competition's own state is "in"
+  bool followed{false};  // a followed golfer is in its field
   uint8_t top{0};        // rows kept from the top of the leaderboard
   uint8_t favs{0};       // followed golfers kept past the top
   // Golfers on one score, one after another, share a place: the first one's.
@@ -996,6 +1002,7 @@ struct GolfEvent {
 
   void clear_field() {
     this->listed = false;
+    this->followed = false;
     this->b.field = 0;
     this->top = this->favs = 0;
     this->run_first = this->run_n = this->lead_n = this->unplayed3 = 0;
@@ -1133,6 +1140,7 @@ class GolfRead {
       ev.run_n = 0;
     }
     const bool is_fav = this->fav_(r.id);
+    ev.followed = ev.followed || is_fav;
     // The top is full at kGolfTopRows rows even when a document repeats an
     // order or has none, so a read keeps kGolfRowsMax rows at most.
     const bool top = r.pos <= kGolfTopRows && ev.top < kGolfTopRows;
@@ -1202,7 +1210,8 @@ class GolfRead {
 
   // The event to show: one in progress wins, then the first over, then the
   // first with a field. An event with no field yet is kept only until one
-  // has: it says when the tour plays next.
+  // has: it says when the tour plays next. Of two in the same state, as in
+  // a week with two tournaments, one with a followed golfer wins.
   void end_event() {
     const uint8_t rank = this->rank_(this->cur_);
     if (this->have_pick_ && rank <= this->rank_(this->pick_))
@@ -1274,7 +1283,8 @@ class GolfRead {
   }
 
   static uint8_t rank_(const GolfEvent &ev) {
-    return !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    const uint8_t state = !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    return (uint8_t) (state * 2 + (ev.listed && ev.followed ? 1 : 0));
   }
 
   // The rounds this golfer has lines for, counted over the field.

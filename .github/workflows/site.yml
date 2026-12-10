@@ -97,7 +97,7 @@ jobs:
           ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           RUN=""
           CHECK=""
-          for v in moonhub75 moonhub75-2panel waveshare; do
+          for v in moonhub75 waveshare; do
             CHECK="$CHECK $v"
             if echo "$ASSETS" | grep -qx "firmware-$v.zip"; then
               echo "$v firmware from the $TAG release asset firmware-$v.zip"
@@ -120,6 +120,9 @@ jobs:
           fi
           # Releases up to v2026.10.0 carry the ESPHome project name.
           ./scripts/set_manifest_name.sh site/firmware
+          # Each version's files in their own folder, the version before included.
+          python3 scripts/version_folders.py site site
+          VARIANTS="$CHECK" bash scripts/check_site_firmware.sh site "$TAG"
           sed -i "s/__VERSION__/${TAG}/g" site/index.html
           # Support's FAQPage JSON-LD, sitemap.xml and robots.txt.
           python3 scripts/site_seo.py build site

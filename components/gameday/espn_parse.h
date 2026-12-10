@@ -60,6 +60,7 @@ struct Baseball {
 struct SoccerGoal {
   std::string clock;  // "52'", "45'+3'"
   std::string name;
+  uint32_t player{0};  // ESPN's athlete id, 0 when the goal came without one
   bool ours{false};  // counts for our side; an own goal counts for the side it helped
   bool own_goal{false}, penalty{false};
 };
@@ -246,6 +247,9 @@ struct GameSnapshot {
   // Other sports. Football leaves these at their defaults.
   Sport sport{Sport::FOOTBALL};
   bool team_home{false};
+  // ESPN's neutralSite: a bowl, a tournament game. Neither side is at home,
+  // whatever homeAway says.
+  bool neutral_site{false};
   Baseball mlb;
   Soccer soc;
   Basketball nba;  // every basketball league

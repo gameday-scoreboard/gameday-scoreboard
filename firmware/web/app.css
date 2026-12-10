@@ -340,6 +340,12 @@ button { font: inherit; color: inherit; }
 .panelpick svg { width: 100%; max-width: 150px; height: auto; }
 .panelpick svg rect { fill: var(--pick); stroke: var(--pick-line); stroke-width: 2; }
 .panelpick.on svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick svg line { stroke: var(--pick-line); stroke-width: 2; }
+.panelpick[aria-checked=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.panelpick[aria-checked=true] svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick[aria-checked=true] svg line { stroke: var(--gold); }
+.wizsizes { margin-top: 12px; }
+.wizsizes + p.hint { margin: 10px 0 0; }
 
 .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 22px; }
 /* Help shape Game Day: the link at the bottom and its box */

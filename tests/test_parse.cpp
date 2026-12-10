@@ -308,6 +308,22 @@ static void test_event_live() {
   CHECK(sea.team_winner);
   CHECK_EQ(sea.game_name, std::string("Super Bowl LX"));
 
+  CHECK(!chi.neutral_site);
+
+  // A bowl at a neutral site, where ESPN lists our team as the away side:
+  // the countdown and the clock's Next line say "vs", not "at".
+  GameSnapshot uva;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 258, uva, "401874417"));
+  CHECK(uva.state == GameState::PRE);
+  CHECK(!uva.team_home);
+  CHECK(uva.neutral_site);
+  CHECK_EQ(matchup_line(uva.team_abbr, uva.opp_abbr, uva.team_home, uva.neutral_site), std::string("UVA vs NU"));
+  GameSnapshot nu;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 77, nu, "401874417"));
+  CHECK(nu.team_home);
+  CHECK(nu.neutral_site);
+  CHECK_EQ(matchup_line(nu.team_abbr, nu.opp_abbr, nu.team_home, nu.neutral_site), std::string("NU vs UVA"));
+
   // Records and season leaders for the pre-game ticker, from both sides of one game
   GameSnapshot dal;
   CHECK(parse_event_str(slurp("fixtures/event_nfl_pre_dal.json"), Sport::FOOTBALL, 6, dal, "401873007"));
@@ -731,6 +747,74 @@ static void test_best_game() {
   CHECK(rotate_due(m5, sw, true, true, true, false, false));
   CHECK(!rotate_due(m5, 10 * sw, true, true, false, false, false));  // or Switch every when longer
   CHECK(rotate_due(10 * sw, 10 * sw, true, true, false, false, false));
+  // Switch every 5 s: the plain timer at 5 s; a favorite held still waits 5 minutes.
+  CHECK(!rotate_due(4999, 5000, false, false, false, false, false));
+  CHECK(rotate_due(5000, 5000, false, false, false, false, false));
+  CHECK(!rotate_due(5000, 5000, true, true, false, false, false));
+  CHECK(rotate_due(m5, 5000, true, true, false, false, false));
+
+  // Under a minute, a switch picks from the last scan's games while that
+  // scan is under a minute old: the leagues are read once a minute at most.
+  const uint32_t t0 = 100000;
+  CHECK(rotate_list_fresh(t0 + 5000, t0, 5, true));
+  CHECK(rotate_list_fresh(t0 + 59999, t0, 45, true));
+  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));  // a minute old: read the leagues again
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));   // a minute or more: a scan, as before
+  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));     // no scan kept yet
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));   // the owner changed the leagues or the mode
+  CHECK(rotate_list_fresh(5000, 0xFFFFFFFFu - 1000, 5, true));  // millis() wrapped: still 6 s old
+  // Which switches come on the plain timer: a random pick, and Alternate with
+  // a favorite up, Pick the best game on or off.
+  CHECK(rotate_on_timer(false, false, false));
+  CHECK(rotate_on_timer(false, true, false));
+  CHECK(rotate_on_timer(false, true, true));
+  CHECK(!rotate_on_timer(false, false, true));
+  CHECK(!rotate_on_timer(true, true, false));
+  // The next read waits no longer than what's left of Switch every; a game's
+  // read is every 10 s (IN_INTERVAL in gameday.cpp).
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, false), 5000u);
+  CHECK_EQ(rotate_wait_ms(10000, 3000, 5000, false, false, false), 2000u);
+  CHECK_EQ(rotate_wait_ms(10000, 7000, 5000, false, false, false), 0u);      // overdue: read now
+  CHECK_EQ(rotate_wait_ms(10000, 10000, 15000, false, false, false), 5000u);  // 15 s: at 15, not at 20
+  CHECK_EQ(rotate_wait_ms(10000, 0, 60000, false, false, false), 10000u);     // the game's own read comes first
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, true, true), 5000u);         // Alternate over Pick the best game
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, true, true, false), 10000u);        // Stick: at least 5 minutes anyway
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, true), 10000u);       // Pick the best game: at a break
+  // A switch that will read every league starts early by the last such
+  // read's time, at most half the switch; one from a fresh list is on time.
+  CHECK_EQ(rotate_lead_ms(t0 + 30000, t0, 30, true, 4000), 0u);       // list 30 s old then: from the list
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 4000), 4000u);    // a minute old then: read them, 4 s early
+  CHECK_EQ(rotate_lead_ms(t0 + 90000, t0, 45, true, 4300), 4300u);
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 5, true, 4000), 2500u);     // at most half of 5 s
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, 0, 15, true, 3000), 3000u);      // no list kept: reads them
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, t0, 15, false, 3000), 3000u);    // the owner changed what it follows
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 60, true, 4000), 0u);       // a minute or more: as before
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 0), 0u);          // no read timed yet
+
+  // From a switch until the new game's first read lands, Live games still
+  // follows a live game (updates.md: no update or "Update ready" during one).
+  // At 5 s that gap opens every 5 s; a read that never lands lets go at 30 s.
+  CHECK(pick_awaits_read(true, false, t0, t0));               // the switch's own moment
+  CHECK(pick_awaits_read(true, false, t0, t0 + 1200));        // the first read still in flight
+  CHECK(pick_awaits_read(true, false, t0, t0 + 29999));
+  CHECK(!pick_awaits_read(true, false, t0, t0 + 30000));      // no read in 30 s: not known to be on
+  CHECK(!pick_awaits_read(true, true, t0, t0 + 1200));        // read in: the game's own state says
+  CHECK(!pick_awaits_read(false, false, t0, t0 + 1200));      // nothing live, or the owner's team
+  CHECK(!pick_awaits_read(true, false, 0, t0));               // no pick made
+  CHECK(pick_awaits_read(true, false, 0xFFFFFFFFu - 500, 1000));  // millis() wrapped: 1.5 s after
+
+  // Game leaders at halftime: the read and the card's 10 s turn must fit
+  // before a switch on the plain timer, or the read waits for a longer visit.
+  CHECK(!leaders_fit(true, 0, 5000, false));          // 5 s: never
+  CHECK(!leaders_fit(true, 4000, 5000, false));       // the read used to start at the switch, holding it up
+  CHECK(!leaders_fit(true, 0, 10000, false));         // 10 s: never
+  CHECK(!leaders_fit(true, 10000, 15000, false));     // 15 s: the next read after the switch's is at 10 s
+  CHECK(leaders_fit(true, 10000, 30000, false));      // 30 s: 20 s left at that read
+  CHECK(leaders_fit(true, 1000, 60000, false));       // 1 minute just after a switch
+  CHECK(!leaders_fit(true, 50000, 60000, false));     // 10 s before it: on the next visit
+  CHECK(!leaders_fit(true, 70000, 60000, false));     // overdue
+  CHECK(leaders_fit(false, 4000, 5000, false));       // Pick the best game or Stick: at a break, as before
+  CHECK(leaders_fit(true, 4000, 5000, true));         // the only game on: the switch keeps it
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
@@ -2191,6 +2275,38 @@ static void test_favorites() {
   // alternate with the shown entry not locked jumps to a locked one at once
   c = pick_favorite(two, T + 1, r, 2, T, -1);
   CHECK_EQ(c.index, 0);
+  // The next flip, for a ticker day read that must stop for it: due when
+  // pick_favorite moves on, none without another locked game or with one
+  // picked with the remote, or on Stick.
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 299), 1000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), 0u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T), 300000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, false, T, T + 300), UINT32_MAX);  // one game locked: it stays
+  CHECK_EQ(alternate_flip_in_ms(r, true, true, T, T + 300), UINT32_MAX);    // the remote's pick holds
+  r.alternate = false;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), UINT32_MAX);   // Stick: no flip
+  r.alternate = true;
+  // Switch every 5 s: a minute of one-second looks alternates twelve times,
+  // each game up for 5 seconds.
+  r.rotate_s = 5;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 1), 4000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 5), 0u);
+  {
+    int at = 0, turns = 0;
+    int64_t since = T;
+    for (int64_t t = T + 1; t <= T + 60; t++) {
+      c = pick_favorite(two, t, r, at, since, -1);
+      if (c.index == at)
+        continue;
+      CHECK_EQ((int) (t - since), 5);
+      CHECK_EQ(c.index, 1 - at);
+      at = c.index;
+      since = t;
+      turns++;
+    }
+    CHECK_EQ(turns, 12);
+  }
+  r.rotate_s = 5 * 60;
   r.alternate = false;
 
   // pin: a pinned locked entry beats priority; a pinned idle entry only seeds the playlist
@@ -2534,6 +2650,44 @@ static void test_rotate_minutes() {
   CHECK(espn::clamp_rotate_minutes(-5) == 1);
   CHECK(espn::clamp_rotate_minutes(1) == 1);
   CHECK(espn::clamp_rotate_minutes(45) == 30);
+
+  // Under a minute: the five steps the apps' minus walks down to.
+  for (int s : {5, 10, 15, 30, 45})
+    CHECK(espn::rotate_seconds_valid(s));
+  for (int s : {0, 1, 4, 6, 20, 59, 60, 255})
+    CHECK(!espn::rotate_seconds_valid(s));
+  // Saved seconds win over the minutes; 0 (none saved, or an older panel's
+  // blank blob) and anything off the steps leave the minutes in charge.
+  CHECK(espn::rotate_switch_s(1, 5) == 5);
+  CHECK(espn::rotate_switch_s(1, 45) == 45);
+  CHECK(espn::rotate_switch_s(1, 0) == 60);
+  CHECK(espn::rotate_switch_s(7, 0) == 420);
+  CHECK(espn::rotate_switch_s(30, 0) == 1800);
+  CHECK(espn::rotate_switch_s(3, 7) == 180);
+  CHECK(espn::rotate_switch_s(0, 0) == 60);  // a minutes byte out of range reads as the shortest
+  // Saved seconds stand only beside the 1 minute they were saved with.
+  CHECK(espn::rotate_saved_seconds(15, 1) == 15);
+  CHECK(espn::rotate_saved_seconds(15, 5) == 0);  // older firmware set 5 minutes since
+  CHECK(espn::rotate_switch_s(5, espn::rotate_saved_seconds(15, 5)) == 300);
+  CHECK(espn::rotate_saved_seconds(7, 1) == 0);   // not a step
+  CHECK(espn::rotate_saved_seconds(0, 1) == 0);
+  // A request onto the nearest step, worked out by hand.
+  CHECK(espn::snap_rotate_seconds(-5) == 5);
+  CHECK(espn::snap_rotate_seconds(0) == 5);
+  CHECK(espn::snap_rotate_seconds(7) == 5);
+  CHECK(espn::snap_rotate_seconds(8) == 10);
+  CHECK(espn::snap_rotate_seconds(12) == 10);
+  CHECK(espn::snap_rotate_seconds(13) == 15);
+  CHECK(espn::snap_rotate_seconds(22) == 15);
+  CHECK(espn::snap_rotate_seconds(23) == 30);
+  CHECK(espn::snap_rotate_seconds(45) == 45);
+  CHECK(espn::snap_rotate_seconds(52) == 45);
+  CHECK(espn::snap_rotate_seconds(53) == 60);
+  CHECK(espn::snap_rotate_seconds(60) == 60);
+  CHECK(espn::snap_rotate_seconds(89) == 60);
+  CHECK(espn::snap_rotate_seconds(90) == 120);
+  CHECK(espn::snap_rotate_seconds(1800) == 1800);
+  CHECK(espn::snap_rotate_seconds(999999) == 1800);
 }
 
 // The root "id" of a recorded single-event document, so the event id check
@@ -4868,6 +5022,14 @@ static void test_postseason() {
   CHECK(duke.team_winner);
   CHECK_EQ(duke.short_detail, std::string("Final/OT"));
   CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | #17 UVA 10-3"));
+  // Played at a neutral site, with Duke as ESPN's away side; the FCS game
+  // on campus the same day is not neutral.
+  CHECK(duke.neutral_site);
+  CHECK(!duke.team_home);
+  GameSnapshot ndsu;
+  CHECK(parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_conf_titles.json"), "401836198", 2449, ndsu));
+  CHECK(!ndsu.neutral_site);
+  CHECK(ndsu.team_home);
 
   // NFL wild card and the Super Bowl
   GameSnapshot chi;
@@ -6834,6 +6996,19 @@ static void test_health_json() {
   CHECK_EQ(doc["espn_ago"].as<int>(), 30);
 }
 
+static void test_read_age() {
+  CHECK_EQ(read_age_s(0, 0), -1);
+  CHECK_EQ(read_age_s(0, 90000), -1);
+  CHECK_EQ(read_age_s(5000, 5000), 0);  // recorded this very millisecond
+  CHECK_EQ(read_age_s(5000, 5999), 0);
+  CHECK_EQ(read_age_s(5000, 6000), 1);
+  CHECK_EQ(read_age_s(1, 3600001), 3600);
+  // millis() starts over at 4,294,967,296: 296 ms before it to 9,704 after
+  CHECK_EQ(read_age_s(4294967000u, 9704), 10);
+  // 30 days, past what a signed difference holds
+  CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
+}
+
 static void test_heat_guard() {
   HeatGuard g;
   CHECK(!g.feed(NAN));
@@ -7318,6 +7493,43 @@ static void test_golf_weeks() {
   CHECK(parse_golf(json, League::PGA, nullptr, 0, none));
   CHECK(none.valid && !golf_fresh(none, tue));
   CHECK_EQ(read_ms(none, tue), kGolfIdleReadMs);
+  // The same empty answer in the middle of a round, ESPN having a bad
+  // moment: the board in play stays, scores as old as the last good read,
+  // and the next read comes at the round's pace, not six hours on.
+  {
+    GolfBoard on;
+    CHECK(read("pga_20261123_playoff.json", on));
+    const int64_t at = parse_iso8601_z("2026-11-23T19:40Z");
+    GolfBoard kept_on;
+    golf_take(kept_on, std::move(on), at);
+    const size_t rows = kept_on.rows.size();
+    GolfBoard blank;
+    std::string empty_week = R"({"leagues":[],"events":[]})";
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, blank));
+    golf_take(kept_on, std::move(blank), at + 300);
+    CHECK(kept_on.state == GolfState::IN);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA PLAYOFF"));
+    CHECK_EQ(kept_on.rows.size(), rows);
+    CHECK_EQ(kept_on.read_epoch, at);  // what was read last
+    CHECK(golf_fresh(kept_on, at + 300));
+    CHECK(!golf_fresh(kept_on, at + kGolfOldSecs + 1));  // its scores still age
+    CHECK(golf_read_ms(kept_on) <= kGolfBreakReadMs);
+    // The next good read takes over.
+    GolfBoard after;
+    CHECK(read("pga_20261123_final.json", after));
+    golf_take(kept_on, std::move(after), at + 600);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA FINAL"));
+    // Days past the event's end, an empty answer is the week being over.
+    GolfBoard old_on;
+    CHECK(read("pga_20261123_playoff.json", old_on));
+    const int64_t late = old_on.end_epoch + kGolfStaleSecs + 1;
+    GolfBoard old_kept;
+    golf_take(old_kept, std::move(old_on), late - 600);
+    GolfBoard old_blank;
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, old_blank));
+    golf_take(old_kept, std::move(old_blank), late);
+    CHECK(old_kept.rows.empty() && old_kept.state != GolfState::IN);
+  }
   json = R"({"code":404,"message":"not found"})";
   CHECK(!parse_golf(json, League::PGA, nullptr, 0, none));
   json = R"({"events":null})";
@@ -7529,6 +7741,24 @@ static void test_golf_stream() {
   CHECK_EQ(lb.rows[0].id, 2u);
   CHECK_EQ(std::string(lb.rows[0].today), std::string("-3"));
   CHECK_EQ((int) lb.rows[0].thru, 4);
+  // Two events in progress in one week, as ESPN listed the Australian Open
+  // and the Nedbank Golf Challenge on 12/4/2026: with no followed golfer the
+  // first is the board, with one in the second that one is, and a followed
+  // golfer in a final doesn't win over an event in progress.
+  const uint32_t late_fav[] = {3};
+  GolfBoard fb;
+  CHECK(parse_golf(json, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
+  CHECK(!fb.rows.empty() && fb.rows[0].favorite);
+  const uint32_t done_fav[] = {1};
+  CHECK(parse_golf(json, League::PGA, done_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  const uint32_t live_fav[] = {2};
+  CHECK(parse_golf(json, League::PGA, live_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  GolfStream fav_in{json};
+  CHECK(parse_golf(fav_in, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
   // A broken event after the one picked still fails the read.
   std::string broken = json;
   broken.replace(broken.find("\"C. Late\""), 9, "\"C. Late");
@@ -7814,6 +8044,12 @@ static void test_countdown() {
   CHECK_EQ(matchup_line("DAL", "PHI", false), std::string("DAL at PHI"));
   CHECK_EQ(matchup_line("", "PHI", false), std::string("at PHI"));
   CHECK_EQ(matchup_line("DAL", "", true), std::string("Next game"));
+  // A neutral site says "vs" whichever side ESPN calls home.
+  CHECK_EQ(matchup_line("ASU", "SMU", false, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "SMU", true, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("", "SMU", false, true), std::string("vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "", false, true), std::string("Next game"));
+  CHECK_EQ(matchup_line("DAL", "PHI", false, false), std::string("DAL at PHI"));
 
   uint32_t ymd = 1;
   CHECK(parse_countdown_date("2026-12-25", ymd) && ymd == 20261225u);
@@ -8272,6 +8508,107 @@ static void test_wake() {
     in.clock_valid = true;
   }
 
+  {
+    // Turn off, and the game the panel woke for is called off at its start:
+    // the next one is tomorrow's. Minute by minute from the wake, 15 minutes
+    // before the start; the minute the panel goes off, -1 for never.
+    auto off_at = [&](auto &&change) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      int off = -1;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        change(m);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP) {
+          CHECK_EQ(off, -1);  // once
+          off = m;
+          on = false;
+        }
+        in.away = in.others = false;
+      }
+      in.power_on = true;
+      in.kick = kick;
+      return off;
+    };
+    CHECK_EQ(off_at([&](int) {}), 45);
+    // Start not listed again at all
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 ? kick : 0; }), 45);
+    // Never started, never called off: three hours after the start, then the wait
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 + 180 ? kick : 0; }), 15 + 180 + 30);
+    // A read that lost the game for five minutes doesn't count
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 5 || (m >= 10 && m < 100) ? kick : 0; }), 130);
+    // Live games on somebody else's game: the start can't be seen until it's over
+    CHECK_EQ(off_at([&](int m) { in.others = m >= 5 && m < 120; }), 150);
+    // Another page picked, then the Scoreboard again: the owner is using it
+    CHECK_EQ(off_at([&](int m) { in.away = m == 20; }), -1);
+    // The panel was on before the game came near: the wake didn't light it
+    CHECK_EQ(off_at([&](int) { in.power_on = true; }), -1);
+    // The owner turned it off and on again before the start
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 5; }), -1);
+    // and after it
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 20; }), -1);
+    // Any other After the game leaves the panel on
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int) {}), -1);
+    p.after = (uint8_t) After::OFF;
+  }
+  {
+    // Turn off, and the Clock picked an hour into a game of the owner's that
+    // ends at 2:30: the panel goes off 30 minutes after that final, not 30
+    // minutes after the pick. Minute by minute, as the panel asks.
+    auto off_at = [&](bool live_games) {
+      WakeState s;
+      in.kick = kick + 3 * 86400;
+      for (int m = 0; m < 6 * 60; m++) {
+        OwnerGames o;
+        o.away = m >= 60;
+        o.others = live_games;
+        o.board = m < 150;                // read once a minute, so current
+        o.followed = o.board && !o.away;  // a picked page follows nothing
+        o.scan_board = live_games;        // and scans nothing: the last one had the game on
+        at(kick + m * 60, owner_live_wake(o));
+        if (wake_step(p, s, in) == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(false), 180);
+    CHECK_EQ(off_at(true), 180);
+    in.kick = kick;
+  }
+  {
+    // Live games on somebody else's game with the owner's on too, then the
+    // Clock: nothing reads that game's final, so the pick never counts as it.
+    OwnerGames o;
+    o.others = true;
+    o.scan_other = true;
+    CHECK(owner_live_wake(o));
+    CHECK(owner_live_night(o));
+    o.away = true;
+    CHECK(owner_live_wake(o));
+    CHECK(!owner_live_night(o));  // the night setting comes back
+  }
+  {
+    // The night schedule with the Clock picked in Live games: bright while the
+    // game on the board is on, and back to the night setting at its final.
+    OwnerGames o;
+    o.others = true;
+    o.away = true;
+    o.scan_board = true;
+    o.board = true;
+    CHECK(owner_live_night(o));
+    o.board = false;
+    CHECK(!owner_live_night(o));
+    o.away = false;  // on the Scoreboard the next scan is seconds away
+    CHECK(owner_live_night(o));
+  }
+
   // Clock: between games only, never over a live game, a final still up or
   // a game about to start.
   p.after = (uint8_t) After::CLOCK;
@@ -8428,6 +8765,13 @@ static void test_offseason() {
   // A game with no time yet shows TBD, not ESPN's midnight placeholder.
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", true), std::string("Next: at PHI Mar 26 TBD"));
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, "\n", true), std::string("Next: at PHI\nMar 26 TBD"));
+  // A neutral site (a bowl, a tournament) says "vs", home or away.
+  CHECK_EQ(next_line("ASU", "SMU", false, mar26, oct15, " ", false, true),
+           std::string("Next: ASU vs SMU Mar 26 7:05 PM"));
+  CHECK_EQ(next_line("ASU", "SMU", true, mar26, oct15, "\n", false, true),
+           std::string("Next: ASU vs SMU\nMar 26 7:05 PM"));
+  CHECK_EQ(next_line("", "SMU", false, mar26, oct15, " ", true, true), std::string("Next: vs SMU Mar 26 TBD"));
+  CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", false, false), std::string("Next: at PHI Mar 26 7:05 PM"));
 
   // The clock itself: 12-hour, no seconds, no leading zero.
   CHECK_EQ(clock_time_text(mk(2026, 287, 4, 0, 5, 9, 15)), std::string("12:05 AM"));
@@ -8783,7 +9127,8 @@ static void test_weather() {
   CHECK_EQ(url_encode("S\xC3\xA3o"), std::string("S%C3%A3o"));
   CHECK_EQ(forecast_url(32.95457f, -97.01501f, "America/Chicago"),
            std::string("https://api.open-meteo.com/v1/forecast?latitude=32.9546&longitude=-97.0150"
-                       "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,"
+                       "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,"
+                       "wind_speed_10m&daily=weather_code,temperature_2m_max,"
                        "temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,"
                        "precipitation_probability,is_day&temperature_unit=fahrenheit&timezone=America%2FChicago"
                        "&forecast_days=4&forecast_hours=15"));
@@ -12401,6 +12746,7 @@ int main() {
   test_update_mark();
   test_boot_log();
   test_health_json();
+  test_read_age();
   test_heat_guard();
   test_power_log();
   test_power_dip();
