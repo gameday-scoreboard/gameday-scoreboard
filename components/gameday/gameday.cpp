@@ -4535,12 +4535,8 @@ bool GamedayComponent::standby_read_due_() const {
   // still is.
   const bool live = this->board_live_();
   if (watch) {
-    // The Weather page counts from the last game read that came in, so one
-    // put up (or back after a restart) with nothing read lately reads at
-    // once; at most one try a minute while reads fail.
-    const uint32_t now = millis(), every = ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead);
-    return (this->standby_ms_ == 0 || now - this->standby_ms_ >= 60u * 1000u) &&
-           (this->game_read_ms_ == 0 || now - this->game_read_ms_ >= every);
+    return ::espn::weather_watch_due(millis(), this->standby_ms_, this->game_read_ms_, this->game_read_failed_,
+                                     ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead));
   }
   const uint32_t every = ::espn::standby_every_ms(night_dark, this->wake_.on, epoch, kick, this->wake_.lead);
   // A live game has its own read a minute (away_watch_due_).
@@ -5596,8 +5592,15 @@ void GamedayComponent::apply_job_() {
   // The once-a-minute read while away (job_away_) keeps the board current,
   // but doesn't make a game the owner left count as on for night mode or
   // the automatic update (followed_game_live_).
-  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_)
+  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
     this->game_read_ms_ = millis();
+    // A job that read no game (a cup's team read, the season list, the
+    // leaders, a day of finals, golf) says nothing about the last one that did.
+    if (j.need_scan)
+      this->game_read_failed_ = !j.scan_ok;
+    else if (j.comp > 0 ? j.polled : !(j.need_upcoming || j.need_leaders || j.need_recap || j.need_golf))
+      this->game_read_failed_ = !j.game_ok && !j.no_event;
+  }
   if (j.need_msg) {
     this->apply_msg_job_();  // whatever the board follows, the card is the same
     return;
@@ -7085,6 +7088,8 @@ uint32_t GamedayComponent::espn_quiet_ms_() const {
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   uint32_t quiet = UINT32_MAX;
   for (const auto &e : this->fav_) {
+    if (this->fav_off_(e))
+      continue;  // not read (start_fav_job_), so never waited for
     quiet = std::min(quiet, ::espn::wx_fav_read_in_ms(!e.sched.valid || e.stale, e.fetched_ms, now, RETRY_INTERVAL,
                                                       SCHEDULE_INTERVAL));
     // A cup read waiting, or a favorite under way (or due to be): its polls
@@ -7116,6 +7121,8 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
   uint32_t quiet = UINT32_MAX;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
+    if (this->fav_off_(e))
+      continue;
     quiet = std::min(quiet, ::espn::wx_fav_read_in_ms(!e.sched.valid || e.stale, e.fetched_ms, now, RETRY_INTERVAL,
                                                       SCHEDULE_INTERVAL));
     if (e.comp_next > 0 && e.comp_next < (int) e.comps.size())
@@ -7673,7 +7680,9 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.radius = radius;
   s.metric = in.metric;
   s.ms = now - this->fl_on_ms_;
-  ::espn::fl_radar(f, s);
+  if (this->clock_set_())
+    s.hour = (int8_t) this->time_->now().hour;
+  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
   return true;
 }
 
@@ -9370,16 +9379,16 @@ void GamedayComponent::hook_tick_() {
     if (!this->hook_task_done_)
       return;
     this->hook_running_ = false;
-    this->hook_status_ = this->hook_task_status_;
+    const int status = this->hook_task_status_;
+    ::espn::hook_take_result(this->hook_task_url_, this->hook_url_, status, this->hook_status_, this->hook_sent_);
     unsigned stack_left = (unsigned) this->hook_task_stack_.load();
-    if (this->hook_status_ >= 200 && this->hook_status_ < 300) {
-      this->hook_sent_++;
-      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", this->hook_status_, stack_left);
-    } else if (this->hook_status_ == 0) {
+    if (status >= 200 && status < 300) {
+      ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
+    } else if (status == 0) {
       ESP_LOGW(TAG, "Webhook: no answer from %s (%u bytes of the post's stack unused)", this->hook_task_url_.c_str(),
                stack_left);
     } else {
-      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", this->hook_status_,
+      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
                this->hook_task_url_.c_str(), stack_left);
     }
     std::string().swap(this->hook_task_body_);

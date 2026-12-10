@@ -47,7 +47,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
-#include "flights_radar.h"
+#include "flights_looks.h"
 #include "flights_page.h"
 #include "racing_page.h"
 #include "golf_page.h"
@@ -643,7 +643,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // action, which fires each time this changes).
   bool flights_between() const { return this->wake_fl_; }
   // What the Flights page draws now. With a plane to show: the look
-  // (flights_radar.h) into f, from the last read's planes moved on to where
+  // (flights_looks.h) into f, from the last read's planes moved on to where
   // they are now, and true. With none: the message into v (flights_page.h)
   // and false, f as it was. Main loop only.
   bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
@@ -1867,6 +1867,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t away_ms_{0};
   uint32_t away_read_ms_{0};
   bool job_away_{false};
+  bool game_read_failed_{false};  // the read at game_read_ms_, for the Weather page's retry (weather_watch_due)
   bool board_live_() const;      // the game the board follows was live at its last read
   bool away_watch_due_() const;  // away, that game live, and a minute since the last read
   void back_on_board_(const char *from);  // keep the board, or start over (board_resumes)

@@ -61,6 +61,19 @@ struct Panel {
     this->wifi.on_air = this->wifi.radio.get_ssid().str();
     this->nets->note_connected(this->wifi.get_sta());
   }
+  // The hotspot page's Save, as components/gameday/hotspot_save.cpp does it.
+  bool hotspot_save(const char *ssid, const char *password) {
+    const bool saved = this->nets->hotspot_save(ssid, password);
+    this->run(0);
+    return saved;
+  }
+  // The names and passwords ESPHome tries, in order, "a:pa,b:pb".
+  std::string live_pw() const {
+    std::string out;
+    for (size_t i = 0; i < this->wifi.live.size(); i++)
+      out += (i ? "," : "") + this->wifi.live[i].get_ssid().str() + ":" + this->wifi.live[i].get_password().str();
+    return out;
+  }
   // The names ESPHome tries, in order, "a,b,c".
   std::string live() const {
     std::string out;
@@ -201,6 +214,73 @@ static void test_forget_the_only_one_then_add() {
   CHECK(p.live() == "Home,iPhone");
 }
 
+// The router is down, and the panel's offline restart has run, so it hasn't
+// been on Wi-Fi this boot. On the hotspot page the owner saves Home with a
+// typo in the password. A minute later the saved password is back in
+// memory, so the panel rejoins once the router is back.
+static void test_hotspot_typo_in_an_outage() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();
+  p.hotspot_save("Home", "typo");
+  CHECK(p.live_pw() == "Home:typo");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live_pw() == "Home:pw-home");
+  p.join();
+  CHECK(p.saved() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+}
+
+// A network saved on the hotspot page that joins stays joined, and one
+// saved in setup after "Reset Wi-Fi" stays the only one tried: the setup
+// window, not this minute, decides when the panel gives up on it.
+static void test_hotspot_save_that_joins() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.hotspot_save("Cabin", "pw-cabin");
+  p.join();
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.wifi.on_air == "Cabin");
+  CHECK(p.wifi.disconnects == 0);
+  CHECK(p.saved() == "Cabin,Home");
+
+  Panel q;
+  q.reset_from_home();
+  q.hotspot_save("IoT", "typo");
+  q.run(SavedNetworks::PENDING_MS);
+  CHECK(q.nets->in_setup());
+  CHECK(q.live_pw() == "IoT:typo");
+}
+
+// Save on the hotspot page with no network picked, or with more than a
+// network name or password can hold, saves nothing. A blank name with no
+// BSSID matches any open network in range (WiFiScanResult::matches()), so a
+// new panel joined a stranger's Wi-Fi.
+static void test_hotspot_save_needs_a_network() {
+  Panel p;
+  p.boot();
+  CHECK(!p.hotspot_save("", ""));
+  CHECK(!p.hotspot_save("", "pw"));
+  CHECK(p.wifi.live.empty());
+  CHECK(p.wifi.slot.get_ssid().empty() && p.wifi.slot.get_password().empty());
+
+  Panel q;
+  q.wifi.save_wifi_sta("Home", "pw-home");
+  q.boot();
+  const std::string name32(32, 'n'), pw64(64, 'p');
+  CHECK(!q.hotspot_save("", ""));
+  CHECK(!q.hotspot_save((name32 + "n").c_str(), "pw"));
+  CHECK(!q.hotspot_save("Cabin", (pw64 + "p").c_str()));
+  CHECK(q.live_pw() == "Home:pw-home");
+  CHECK(q.wifi.slot.get_ssid().str() == "Home");
+  // The longest of each is saved.
+  CHECK(q.hotspot_save(name32.c_str(), pw64.c_str()));
+  CHECK(q.live_pw() == name32 + ":" + pw64);
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -210,6 +290,9 @@ int main() {
   test_add_after_setup();
   test_join_after_app_gave_up();
   test_forget_the_only_one_then_add();
+  test_hotspot_typo_in_an_outage();
+  test_hotspot_save_that_joins();
+  test_hotspot_save_needs_a_network();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

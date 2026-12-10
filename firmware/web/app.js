@@ -4990,7 +4990,7 @@ const homeColleges = (state) => {
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
   const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
   const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
-  let wiz = null;          // the open walkthrough: {path, i, setup, applied, before, kind}
+  let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
   const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
@@ -5002,18 +5002,33 @@ const homeColleges = (state) => {
     if (cardOn("clock") && !cardOn("next")) return "clock";
     return "teams";
   };
-  // A second setup picked in the same run first puts back what the first one
-  // set and the second doesn't, as it was when the walkthrough opened.
+  // What Game days only and Clock and scores turned on in an earlier run, as
+  // the setting that undoes it: left on, the panel goes dark between games, or
+  // shows a clock for the countdown, whatever is picked now. The Clock card
+  // stays on, as on a new panel.
+  const setupLeft = () => Object.assign({}, S.wake && S.after === "off" ? { wake: 0, after: "scoreboard" } : null,
+    cardOn("clock") && !cardOn("next") ? { cards: "next:1" } : null);
+  // A setup other than the one the panel ran undoes those. A second one picked
+  // in the same run also puts back what the first one set and it doesn't, as
+  // it was when the walkthrough opened.
   const applySetup = (k) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = wiz.applied && SETUPS.find((s) => s.k === wiz.applied);
-    if (from && from.k !== k) for (const key of Object.keys(from.set)) if (!(key in to.set)) params[key] = wiz.before[key];
+    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
+    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    wiz.setup = wiz.applied = k;
-    setGD(params);
+    const w = wiz;
+    const was = w.applied;
+    w.setup = w.applied = k;
+    // One the panel never got isn't applied, so Next sends it again.
+    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
   };
+  // onPick can return its post's answer: one the panel never got puts the mark
+  // back on the last choice it has.
   const wizSeg = (label, opts, cur, onPick) => {
+    let had = cur;
     const box = el("div", "wizq");
     box.appendChild(el("div", "wizql", label));
     const seg = el("div", "wizseg");
@@ -5024,9 +5039,12 @@ const homeColleges = (state) => {
       b.setAttribute("role", "radio");
       b.dataset.v = v;
       b.setAttribute("aria-checked", String(v === cur));
-      b.onclick = () => {
-        for (const o of seg.children) o.setAttribute("aria-checked", String(o === b));
-        onPick(v);
+      b.onclick = async () => {
+        const mark = (x) => { for (const o of seg.children) o.setAttribute("aria-checked", String(o.dataset.v === x)); };
+        mark(v);
+        const ok = await onPick(v);
+        if (ok) had = v;
+        else if (ok === false && b.getAttribute("aria-checked") === "true") mark(had);
       };
       seg.appendChild(b);
     }
@@ -5486,6 +5504,19 @@ const homeColleges = (state) => {
       build: (body) => {
         const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
         const chips = el("div", "chips wizlg");
+        const w = wiz;
+        let had = [w.kind, w.watch];  // the last answer the panel got
+        const watch = async (kind, list) => {
+          w.kind = kind;
+          w.watch = list;
+          const ok = await setGD({ live: list.join(",") });
+          if (ok) had = [kind, list];
+          else if (w.watch === list && wiz === w) {
+            [w.kind, w.watch] = had;
+            drawChips();
+          }
+          return ok;
+        };
         const drawChips = () => {
           chips.innerHTML = "";
           const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
@@ -5499,18 +5530,15 @@ const homeColleges = (state) => {
               const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
               if (!next.length) return toast("Pick at least one league");
               setOn(b, !cur.includes(lg), "aria-pressed");
-              wiz.watch = next;
-              setGD({ live: next.join(",") });
+              watch(wiz.kind, next);
             };
             chips.appendChild(b);
           }
         };
         body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
-          wiz.kind = v;
-          const list = v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE));
-          wiz.watch = list;
-          setGD({ live: list.join(",") });
+          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
           drawChips();
+          return sent;
         }));
         body.appendChild(chips);
         body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
@@ -5522,7 +5550,7 @@ const homeColleges = (state) => {
       build: (body) => {
         body.appendChild(brightnessRow());
         body.appendChild(wizSeg("Dim the panel overnight?", [["0", "No"], ["1", "Yes"]], S.night ? "1" : "0", (v) => {
-          if ((v === "1") !== !!S.night) setGD({ night: v });
+          if ((v === "1") !== !!S.night) return setGD({ night: v });
         }));
         const set = el("div", "wiznight");
         set.id = "wizNightSet";
@@ -5541,7 +5569,7 @@ const homeColleges = (state) => {
               input.value = S[key];
               return;
             }
-            setGD({ [key]: input.value });
+            setGD({ [key]: input.value }).then((ok) => { if (!ok) input.value = S[key]; });
           };
           row.append(l, input);
           return row;
@@ -5688,6 +5716,7 @@ const homeColleges = (state) => {
       // kind and watch: What you watch's answer and the leagues it kept. The
       // state can't say: a panel with no team picked lists every league.
       path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
+      was: setupNow(), left: setupLeft(),
       before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
         cards: "clock:" + (cardOn("clock") ? 1 : 0) + ",next:" + (cardOn("next") ? 1 : 0) },
     };
