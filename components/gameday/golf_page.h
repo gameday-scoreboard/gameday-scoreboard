@@ -418,6 +418,10 @@ struct GolfPageState {
   // hole they're on, for how far along it their dot is.
   uint32_t map_key{0};
   uint8_t map_painted{0};
+  // The par each made-up tile was painted with, 0 for one drawn as a par 4
+  // before its par was known; such a tile is painted again once it is.
+  uint8_t map_pars[::golf::kMapHoles]{};
+  bool map_guessed{false};
   int16_t map_w{0};
   struct OnHole {
     uint32_t id;
@@ -1192,7 +1196,10 @@ inline int golf_on_hole(const ::espn::golf::GolfCompetitor &g) {
 
 // The course's par for each hole, as ESPN scored the holes of the round
 // being played (every golfer's on the board, the first that has it), or 0.
+// In a week on one course, a hole nobody has played yet this round takes
+// its par from an earlier round.
 inline void golf_course_pars(const GolfBoard &b, uint8_t *pars) {
+  const bool one_course = b.event_id != 0 && b.course_event == b.event_id && b.courses == 1;
   for (int h = 0; h < ::golf::kHoles; h++) {
     pars[h] = 0;
     for (const GolfRow &r : b.rows) {
@@ -1205,6 +1212,10 @@ inline void golf_course_pars(const GolfBoard &b, uint8_t *pars) {
         break;
       }
     }
+    for (int k = 1; one_course && pars[h] == 0 && k < (int) b.round && k <= ::golf::kRounds; k++)
+      for (const GolfRow &r : b.rows)
+        if (pars[h] == 0)
+          pars[h] = ::espn::golf::hole_par(r.scores, k - 1, h);
   }
 }
 
@@ -1250,10 +1261,11 @@ inline bool golf_paint_map(const GolfPageIn &in, GolfPageState &ps, int w, int h
     ps.map_key = key;
     ps.map_w = (int16_t) w;
     ps.map_painted = 0;
+    ps.map_guessed = false;
     for (int i = 0; i < w * h; i++)
       in.map_bg[i] = 0;
   }
-  if (ps.map_painted > ::golf::kMapHoles)
+  if (ps.map_painted > ::golf::kMapHoles && !ps.map_guessed)
     return true;
   ::golf::MapCanvas mc;
   mc.px = in.map_bg;
@@ -1268,16 +1280,38 @@ inline bool golf_paint_map(const GolfPageIn &in, GolfPageState &ps, int w, int h
   const ::golf::TileLayout l = ::golf::tile_layout(w, h);
   uint8_t pars[::golf::kHoles];
   golf_course_pars(b, pars);
-  for (int k = 0; k < 3 && ps.map_painted < ::golf::kMapHoles; k++, ps.map_painted++) {
-    const int i = ps.map_painted;
+  auto paint = [&](int i) {
     const ::golf::MapPx o = ::golf::tile_origin(l, i);
     const ::golf::PackedHole *ph = course != nullptr ? ::golf::course_hole(*course, i + 1) : nullptr;
+    ps.map_pars[i] = pars[i];
     if (ph != nullptr) {
       ::golf::paint_tile_packed(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, *course, *ph);
+      ps.map_pars[i] = ph->par != 0 ? ph->par : 4;
     } else {
       const ::golf::GenHole g = ::golf::gen_hole((uint8_t) (i + 1), pars[i] != 0 ? pars[i] : 4, 0, key);
       ::golf::paint_tile_gen(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, g);
     }
+  };
+  if (ps.map_painted > ::golf::kMapHoles) {
+    // The map is whole: paint again, three a frame, the tiles whose par
+    // has been learned since
+    int n = 0;
+    ps.map_guessed = false;
+    for (int i = 0; i < ::golf::kMapHoles; i++) {
+      if (ps.map_pars[i] != 0)
+        continue;
+      if (pars[i] != 0 && n < 3) {
+        paint(i);
+        n++;
+      } else {
+        ps.map_guessed = true;
+      }
+    }
+    return true;
+  }
+  for (int k = 0; k < 3 && ps.map_painted < ::golf::kMapHoles; k++, ps.map_painted++) {
+    paint(ps.map_painted);
+    ps.map_guessed = ps.map_guessed || ps.map_pars[ps.map_painted] == 0;
   }
   if (ps.map_painted >= ::golf::kMapHoles)
     ps.map_painted = ::golf::kMapHoles + 1;
