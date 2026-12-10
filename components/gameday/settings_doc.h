@@ -131,8 +131,11 @@ inline std::string fav_ref_text(JsonObjectConst t) {
 // automatic): the state's live list is what the panel scans now, every league
 // while no favorite is picked. brightness and scroll (Scroll Speed) are -1 in a build without
 // those numbers. Keys the state leaves out (autoupd and beta in some builds)
-// are left out here too.
-inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out) {
+// are left out here too. sched is sched_backup's number: during a schedule's
+// hours the state's mode and playlist are the schedule's, and a restore would
+// make them the owner's.
+inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out,
+                                uint32_t sched = 0) {
   out.clear();
   out["schema"] = kSettingsSchema;
   if (s["version"].is<const char *>())
@@ -260,8 +263,16 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "sport") == 0) {
       // The sport row playing, or none: list then says what plays. Only in
       // Favorite teams: on a restore the row would switch the mode to it.
-      if (s["sport"].is<const char *>() && (s["mode"] | (int) Mode::FAVORITES) == (int) Mode::FAVORITES)
-        out["sport"] = *s["sport"].as<const char *>() != '\0' ? s["sport"].as<const char *>() : "none";
+      const uint8_t row = (uint8_t) (sched >> 16);
+      const char *sport = sched == 0                       ? s["sport"].as<const char *>()
+                          : row >= 1 && row <= kSportCount ? kSportKeys[row - 1]
+                                                           : "";
+      if (sport != nullptr && (out["mode"] | (int) Mode::FAVORITES) == (int) Mode::FAVORITES)
+        out["sport"] = *sport != '\0' ? sport : "none";
+    } else if (sched != 0 && strcmp(k, "mode") == 0) {
+      out["mode"] = (uint8_t) sched;
+    } else if (sched != 0 && strcmp(k, "list") == 0) {
+      out["list"] = (uint8_t) (sched >> 8);
     } else if (!s[k].isNull()) {
       out[k] = s[k];
     }

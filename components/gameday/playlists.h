@@ -562,6 +562,16 @@ inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourn
   return back;
 }
 
+// The mode, playlist and sport row a backup keeps while a schedule's playlist
+// is on, in one number so the web server takes it in a single read: what the
+// hours go back to, or the owner's pick during them (other, schedule_step)
+// with what Favorite teams goes back to. 0 when the panel's own are the owner's.
+inline uint32_t sched_backup(int applied, int active, bool other, uint8_t mode, uint8_t mode_before, SchedBack back) {
+  if (applied == 0 || active != applied)
+    return 0;
+  return 1u << 24 | (uint32_t) back.sport << 16 | (uint32_t) back.list << 8 | (other ? mode : mode_before);
+}
+
 // ---- Button-only teams -----------------------------------------------------
 
 // A remote button set to a team that isn't a favorite adds it to the
