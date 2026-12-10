@@ -46,7 +46,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "fllook",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -578,6 +578,7 @@ enum class SetKind : uint8_t {
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, the way the owner's window faces: 0 any, 1 to 8 for N to NW (flights.h facing_ok)
+  FL_LOOK,      // value, the Flights page's look: 0 they take turns, 1 radar, 2 out the window, 3 flight board (flights_looks.h)
   FL_RX,        // text, the owner's own ADS-B receiver (flights.h receiver_url); "" for none
   FL_KEY,       // text, the owner's adsb.lol key; "" for none
   CARDS,        // mask: the between-games cards named, value: those turned on (cards.h); refused: ids left out
@@ -984,6 +985,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "flface") {
     op.kind = SetKind::FL_FACE;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value <= 8;
+  }
+  if (k == "fllook") {
+    op.kind = SetKind::FL_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlLookPicks;
   }
   if (k == "flrx" || k == "flkey") {
     op.kind = k == "flrx" ? SetKind::FL_RX : SetKind::FL_KEY;

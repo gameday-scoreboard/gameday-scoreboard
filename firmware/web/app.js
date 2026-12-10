@@ -451,6 +451,9 @@ const homeColleges = (state) => {
             <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
             <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
           </select></div>
+          <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
+            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
+          </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
@@ -869,7 +872,7 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
@@ -1696,6 +1699,7 @@ const homeColleges = (state) => {
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
   const flFace = $("#flFace");
+  const flLook = $("#flLook");
   const flRx = $("#flRx");
   const flKey = $("#flKey");
   let flUnit = "";
@@ -1703,6 +1707,7 @@ const homeColleges = (state) => {
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
   flFace.onchange = () => setGD({ flface: flFace.value });
+  flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
@@ -1778,6 +1783,7 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flFace) flFace.value = String(S.flface);
+    if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
     if (document.activeElement !== flRx) flRx.value = S.flrx || "";
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
