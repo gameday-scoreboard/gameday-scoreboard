@@ -641,6 +641,7 @@ inline bool ufc_take_info(uint32_t read_for, uint32_t have, uint32_t on_board) {
 // backoff (poll_timing.h: 2.5 to 5 minutes for the first, doubling up to an
 // hour, longer when ESPN says Retry-After). A details read that got no
 // answer or didn't parse tries again on the next scoreboard read, as before.
+// The fighters' documents (ufc_week.h) are read with them and share the wait.
 struct UfcInfoWait {
   uint32_t ms{0};          // millis() of the last refusal, 0 = none since a details read worked
   uint32_t backoff_ms{0};  // the wait it started

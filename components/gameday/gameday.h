@@ -53,6 +53,7 @@
 #include "golf_page.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
+#include "ufc_week.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
@@ -1579,6 +1580,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     char fighters[::espn::kUfcFightersText]{};
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     ::espn::UfcResult result;  // how a bout ended, the last one read
     ::espn::UfcSplash splash;  // and the last splash played
     PrefsUfc prefs{};
@@ -1587,6 +1589,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
+    bool no_clock{false};  // the last read started before the clock was set
     uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
     // and of the last that worked: the round clock counts from it. The web
     // server task reads it too, for /gameday/state's ages (ages_json_): one
@@ -1601,7 +1604,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t look{0};
     uint32_t look_bout{0};
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
-    ::espn::UfcInfoWait info_wait;  // the bout details' own wait after ESPN refused them
+    ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };
   UfcData &ufc_{psram_object<UfcData>()};
@@ -2136,11 +2139,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;
+    // On fight day before the card, its two fighters' documents as well.
+    // ufc_tape starts as the ones the page has, and only others are read.
+    int64_t ufc_now{0};  // epoch seconds when the job started, 0 with no clock
+    ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
     bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
-    bool ufc_info_tried{false};  // the details were asked for
-    int ufc_info_http{0};        // their HTTP status when they failed, 0 for no answer
+    bool ufc_info_tried{false};  // the details or a fighter's document were asked for
+    bool ufc_info_read{false};   // the last of those asked for was read
+    int ufc_info_http{0};        // its HTTP status when it failed, 0 for no answer
   };
   void start_job_();
   void start_worker_();

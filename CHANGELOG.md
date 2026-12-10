@@ -41,7 +41,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### ✨ New
 
-- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), and between bouts who is up next and the last result. Follow the main event, the main card or the whole card, and fighters by name, on the **UFC** card under Customize
+- 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), between bouts who is up next and the last result, a countdown in the days before and the tale of the tape on fight day. Follow the main event, the main card or the whole card, and fighters by name, on the **UFC** card under Customize
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
 - 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
@@ -77,6 +77,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - ⏰ **Game-day wake** turns the panel on for every favorite's games, where a panel that was off could look up only the first one's, and in Live games for your first favorite after you turn it off on another team's game
 - 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
 - ⛳ **Golf** films on a 64 wide panel: the eagle film names the golfer on its top line, and a 12 letter name like **THORBJORNSEN** fits whole in the playoff film
+- ⛳ **Search golfers** finds golfers with a common name like Kim or Smith, where players from other sports filled the list, and says to type more of the name when more match than it can show
 - ⚽ **Big plays** in soccer: a late winner right after VAR took off a late goal gets its **LATE GOAL!**, where the board only changed the score
 - 📡 **Live games** with nothing on and a first favorite whose season is over: the ticker no longer says **no update** while ESPN is answering
 - 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore

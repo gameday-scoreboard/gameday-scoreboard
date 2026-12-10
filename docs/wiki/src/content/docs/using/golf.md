@@ -17,7 +17,7 @@ You don't need to follow any golfer for this. The card stays greyed out, with **
 
 ## Follow a golfer
 
-On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop.
+On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
 
 A golfer you follow:
 

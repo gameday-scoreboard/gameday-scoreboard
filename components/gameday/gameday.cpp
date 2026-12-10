@@ -177,14 +177,15 @@ static const uint32_t WIFI_SAMPLE_INTERVAL = 10 * 1000;
 // next kickoff instead of re-reading every 2 minutes, but never longer than
 // this, so a moved kickoff or the next day's slate is still picked up.
 static const uint32_t NO_GAMES_RESCAN = 3 * 60 * MINUTE;
-// How long the loop waits on a worker task before writing it off. A job chains
-// at most two requests (schedule then game, or the NFL then the NCAA
-// scoreboard). http_request in gameday-common.yaml allows each one 20s, with a
-// 30s watchdog_timeout as the hard ceiling, so two requests can legitimately
-// spend 60s on the network alone. Add the TLS handshakes and the streamed
-// parse of a Saturday NCAA scoreboard and the old 60s deadline was under the
-// worst honest case, not over it. 2 x watchdog_timeout for the network plus
-// 60s for handshakes and parsing leaves only a genuinely wedged worker here.
+// How long the loop waits on a worker task before writing it off. Most jobs
+// chain at most two requests (schedule then game, or the NFL then the NCAA
+// scoreboard); loop() gives the ones that chain more 60s for each.
+// http_request in gameday-common.yaml allows each one 20s, with a 30s
+// watchdog_timeout as the hard ceiling, so two requests can legitimately spend
+// 60s on the network alone. Add the TLS handshakes and the streamed parse of a
+// Saturday NCAA scoreboard and the old 60s deadline was under the worst honest
+// case, not over it. 2 x watchdog_timeout for the network plus 60s for
+// handshakes and parsing leaves only a genuinely wedged worker here.
 static const uint32_t WORKER_DEADLINE = 120 * 1000;
 // A season read (up to 1.9 MB) gives up this long after it starts, well
 // inside WORKER_DEADLINE, so a slow link fails the read instead of the loop
@@ -2897,9 +2898,9 @@ void GamedayComponent::loop() {
       // An F1 round reads the order, the status and each picked driver.
       if (this->job_.need_f1 == 2)
         deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
-      // A UFC read can be the card, a bout's result and its details.
+      // A UFC round reads the card, the bout and, on fight day, both fighters.
       if (this->job_.need_ufc)
-        deadline = WORKER_DEADLINE / 2 * 3;
+        deadline = WORKER_DEADLINE / 2 * 4;
       if (this->busy_since_ms_ != 0 && (millis() - this->busy_since_ms_) >= deadline) {
         ESP_LOGW(TAG, "Fetch task did not finish in %us, giving up on it", (unsigned) (deadline / 1000));
         this->busy_ = false;
@@ -7879,8 +7880,9 @@ void GamedayComponent::run_f1_job_() {
 
 // Worker task. The UFC page's read: the card, then how the bout on the board
 // ended once it is over, then that bout's document when the page doesn't have
-// it yet (its title and its place on the card). Either of those failing
-// leaves the board without it until the next read tries again, or after ESPN
+// it yet (its title and its place on the card), then on fight day before the
+// card its fighters' heights, reaches and ages. Any of those failing leaves
+// the page without them until the next read tries again, or after ESPN
 // refused one until the wait is over (ufc_info_hold, UfcInfoWait).
 void GamedayComponent::run_ufc_job_() {
   Job &j = this->job_;
@@ -7906,29 +7908,46 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
-  // How it ended, with every card while it is on the board: ESPN corrects a
-  // result in the minutes after the bout. The same API as the details, so a
-  // refusal of either holds off both.
-  const int over = ::espn::ufc_result_for(j.ufc_card, pick);
-  if (over >= 0 && !j.ufc_info_hold) {
-    const uint32_t id = j.ufc_card.bout[over].id;
-    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+  if (pick < 0 || j.ufc_info_hold)
+    return;
+  // These share the core API and one wait after a refusal: the last of them
+  // asked for decides it, and a refusal ends the round
+  auto detail = [&j, &one](const char *u, auto parse) -> bool {
     j.ufc_info_tried = true;
-    j.ufc_result_ok = one(url, &j.ufc_info_http, [&j, id](::espn::WxSource &s) {
-      return ::espn::parse_ufc_result_from(s, id, j.ufc_result);
-    });
+    j.ufc_info_http = 0;
+    j.ufc_info_read = one(u, &j.ufc_info_http, parse);
+    return j.ufc_info_read;
+  };
+  const ::espn::UfcBout &b = j.ufc_card.bout[pick];
+  // How it ended, with every card while it is on the board: ESPN corrects a
+  // result in the minutes after the bout
+  if (::espn::ufc_result_for(j.ufc_card, pick) >= 0) {
+    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, b.id);
+    j.ufc_result_ok =
+        detail(url, [&j, &b](::espn::WxSource &s) { return ::espn::parse_ufc_result_from(s, b.id, j.ufc_result); });
     if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
       return;
-    j.ufc_info_http = 0;
   }
-  if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
+  if (b.id != j.ufc_have) {
+    ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, b.id);
+    j.ufc_info_ok =
+        detail(url, [&j, &b](::espn::WxSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
+    if (::espn::is_throttle_status(j.ufc_info_http))
+      return;
+  }
+  // The tale of the tape, on fight day before the card
+  if (!::espn::ufc_before(j.ufc_card, pick, j.ufc_now) || !::espn::ufc_fight_day(b.start, j.ufc_now))
     return;
-  const uint32_t bout = j.ufc_card.bout[pick].id;
-  ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, bout);
-  j.ufc_info_tried = true;
-  j.ufc_info_ok = one(url, &j.ufc_info_http, [&j, bout](::espn::WxSource &s) {
-    return ::espn::parse_ufc_bout_from(s, bout, j.ufc_info);
-  });
+  const uint32_t ids[2] = {b.red.id, b.blue.id};
+  for (int i = 0; i < 2 && !this->job_moot_; i++) {
+    if (ids[i] == 0 || j.ufc_tape[i].id == ids[i])
+      continue;
+    ::espn::ufc_fighter_url(url, sizeof(url), ids[i]);
+    ::espn::UfcTape &to = j.ufc_tape[i];
+    const uint32_t id = ids[i];
+    if (!detail(url, [&to, id](::espn::WxSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
+      return;
+  }
 }
 
 void GamedayComponent::apply_f1_job_() {
