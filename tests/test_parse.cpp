@@ -2353,6 +2353,29 @@ static void test_schedule_due() {
   CHECK(schedule_due(true, false, before_wrap + 1000u + kSix, before_wrap, kSix));
 }
 
+// Live games with nothing live and a first favorite whose season is over:
+// the team read names no next game, and stays good for six hours.
+static void test_team_step() {
+  Schedule none;
+  CHECK(parse_team_str(R"({"team":{"id":"8","color":"9d2235","nextEvent":[]}})", none));
+  CHECK(none.valid);
+  CHECK_EQ(none.event_id, "");
+  const uint32_t read = 1000;
+  // "Still no live games" comes back here 15 minutes after the team read:
+  // no read of a game without an id.
+  const uint32_t scan = read + 15u * 60u * 1000u;
+  CHECK(team_step(none, schedule_due(none.valid, false, scan, read, kSix)) == TeamStep::WAIT);
+  // Six hours on, or at Refresh Now, the team is read again.
+  CHECK(team_step(none, schedule_due(none.valid, false, read + kSix, read, kSix)) == TeamStep::TEAM);
+  CHECK(team_step(none, schedule_due(none.valid, true, scan, read, kSix)) == TeamStep::TEAM);
+  // Never read: the team first.
+  CHECK(team_step(Schedule{}, schedule_due(false, false, scan, 0, kSix)) == TeamStep::TEAM);
+  // A team with a next game has that game polled.
+  Schedule next = none;
+  next.event_id = "401872999";
+  CHECK(team_step(next, schedule_due(next.valid, false, scan, read, kSix)) == TeamStep::GAME);
+}
+
 // Live games keeps the game it followed across a restart (startup.h,
 // LiveCache): the ids from recorded team documents, ages from the clock.
 static void test_live_cache() {
@@ -12252,6 +12275,7 @@ int main() {
   test_followed_favorite();
   test_schedule_league();
   test_schedule_due();
+  test_team_step();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
