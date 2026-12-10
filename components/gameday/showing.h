@@ -103,6 +103,14 @@ inline uint32_t weather_watch_every_ms(bool owner_live, int64_t now, int64_t kic
   return standby_every_ms(false, true, now, kick, lead_min);
 }
 
+// Whether that read is due: `every` (weather_watch_every_ms) after the last
+// one, read_ms, so a page put up or back after a restart with nothing read
+// lately reads at once. One that failed is tried again a minute after the
+// last try, tried_ms, however long `every` is. 0 is never, for both times.
+inline bool weather_watch_due(uint32_t now, uint32_t tried_ms, uint32_t read_ms, bool failed, uint32_t every) {
+  return (tried_ms == 0 || now - tried_ms >= 60u * 1000u) && (failed || read_ms == 0 || now - read_ms >= every);
+}
+
 // The second line under "Looking for" while the first scoreboard loads: at
 // start-up, after a team change, and back on the Scoreboard from a picked
 // page. live_word is the Live games league ("NFL ", "college ", "" for

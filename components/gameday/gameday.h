@@ -1867,6 +1867,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t away_ms_{0};
   uint32_t away_read_ms_{0};
   bool job_away_{false};
+  bool game_read_failed_{false};  // the read at game_read_ms_, for the Weather page's retry (weather_watch_due)
   bool board_live_() const;      // the game the board follows was live at its last read
   bool away_watch_due_() const;  // away, that game live, and a minute since the last read
   void back_on_board_(const char *from);  // keep the board, or start over (board_resumes)

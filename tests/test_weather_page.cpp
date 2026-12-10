@@ -391,6 +391,22 @@ static void test_showing_and_after() {
   CHECK_EQ(weather_watch_every_ms(false, now, 0, 15), 6u * 3600u * 1000u);
   CHECK_EQ(weather_watch_every_ms(false, now, now + 3 * 3600, 15), 3600u * 1000u);
   CHECK_EQ(weather_watch_every_ms(false, now, now + 10 * 60, 15), 60u * 1000u);
+  // When that read is due, on millis(). No start known: every 6 hours.
+  const uint32_t sec = 1000, hour = 3600 * sec, every = weather_watch_every_ms(false, now, 0, 15);
+  // Just restarted, nothing read: at once.
+  CHECK(weather_watch_due(8 * sec, 0, 0, false, every));
+  // The first read failed at 10 s: the next try is a minute after the last one.
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every));
+  // A start later today: the same minute, not an hour.
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15)));
+  // A good read waits the 6 hours, from when it came in.
+  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every));
+  // Across millis()'s wrap.
+  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
+  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
 }
 
 int main() {

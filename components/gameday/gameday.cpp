@@ -4535,12 +4535,8 @@ bool GamedayComponent::standby_read_due_() const {
   // still is.
   const bool live = this->board_live_();
   if (watch) {
-    // The Weather page counts from the last game read that came in, so one
-    // put up (or back after a restart) with nothing read lately reads at
-    // once; at most one try a minute while reads fail.
-    const uint32_t now = millis(), every = ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead);
-    return (this->standby_ms_ == 0 || now - this->standby_ms_ >= 60u * 1000u) &&
-           (this->game_read_ms_ == 0 || now - this->game_read_ms_ >= every);
+    return ::espn::weather_watch_due(millis(), this->standby_ms_, this->game_read_ms_, this->game_read_failed_,
+                                     ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead));
   }
   const uint32_t every = ::espn::standby_every_ms(night_dark, this->wake_.on, epoch, kick, this->wake_.lead);
   // A live game has its own read a minute (away_watch_due_).
@@ -5596,8 +5592,15 @@ void GamedayComponent::apply_job_() {
   // The once-a-minute read while away (job_away_) keeps the board current,
   // but doesn't make a game the owner left count as on for night mode or
   // the automatic update (followed_game_live_).
-  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_)
+  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
     this->game_read_ms_ = millis();
+    // A job that read no game (a cup's team read, the season list, the
+    // leaders, a day of finals, golf) says nothing about the last one that did.
+    if (j.need_scan)
+      this->game_read_failed_ = !j.scan_ok;
+    else if (j.comp > 0 ? j.polled : !(j.need_upcoming || j.need_leaders || j.need_recap || j.need_golf))
+      this->game_read_failed_ = !j.game_ok && !j.no_event;
+  }
   if (j.need_msg) {
     this->apply_msg_job_();  // whatever the board follows, the card is the same
     return;
