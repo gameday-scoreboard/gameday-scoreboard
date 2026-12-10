@@ -3654,20 +3654,29 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
   return false;
 }
 
-// A game of a favorite is in progress. Favorites only follows those, and
-// Live games' fallback shows favorite #1, so a game on the board there is
-// theirs. Live games follows anyone's: theirs if one side is the owner's, on
-// the board or in the last scan.
-bool GamedayComponent::owner_game_live_() const {
-  if (!this->live_mode_() || this->live_fallback_)
-    return this->followed_game_live_();
-  for (const auto &side : this->scan_live_sides_)
-    if (this->owner_team_(side.league, side.id))
-      return true;
+// Whether a game of a favorite is in progress, for owner_live_night and
+// owner_live_wake (wake.h). Favorites only follows those, and Live games'
+// fallback shows favorite #1, so a game on the board there is theirs. Live
+// games follows anyone's: theirs if one side is the owner's, on the board or
+// in the last scan.
+::espn::OwnerGames GamedayComponent::owner_games_() const {
+  ::espn::OwnerGames o;
+  o.away = this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_();
+  o.others = this->live_mode_() && !this->live_fallback_;
+  o.followed = this->followed_game_live_();
+  o.board = this->board_live_();
+  if (!o.others)
+    return o;
   const GameSnapshot &g = this->game_;
   const uint8_t league = this->schedule_.league;
-  return g.valid && g.state == GameState::IN &&
-         (this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id));
+  o.board = o.board && (this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id));
+  for (const auto &side : this->scan_live_sides_) {
+    if (!this->owner_team_(side.league, side.id))
+      continue;
+    const bool on_board = g.valid && side.league == league && (side.id == g.team_id || side.id == g.opp_id);
+    (on_board ? o.scan_board : o.scan_other) = true;
+  }
+  return o;
 }
 
 void GamedayComponent::night_tick_() {
@@ -3678,7 +3687,7 @@ void GamedayComponent::night_tick_() {
   // Only asked inside the hours, where it matters
   const bool owner_live = this->night_.on && valid &&
                           ::espn::night_window(this->night_.start, this->night_.end, minute) &&
-                          this->owner_game_live_();
+                          ::espn::owner_live_night(this->owner_games_());
   // A skip lasts to the end of the night it was made in; outside the hours,
   // or with the schedule off, it is over (night_skip_over).
   if (this->night_skip_until_ != 0 && valid &&
@@ -3833,7 +3842,7 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
     return in;
   in.now = (int64_t) this->time_->timestamp_now();
   in.kick = this->owner_next_kick_(in.now);
-  in.owner_live = this->owner_game_live_();
+  in.owner_live = ::espn::owner_live_wake(this->owner_games_());
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
   const ::espn::Team *t = this->fallback_team_();
@@ -7307,6 +7316,8 @@ void GamedayComponent::load_fl_() {
     this->fl_.rad = ::espn::kFlRadiusDefault;
   if (this->fl_.face > 8)
     this->fl_.face = 0;
+  if (this->fl_.look >= ::espn::kFlLookPicks)
+    this->fl_.look = 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7341,8 +7352,9 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
-  ESP_LOGI(TAG, "Flights: within %s, facing %s", radius,
-           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f));
+  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
+  ESP_LOGI(TAG, "Flights: within %s, facing %s, look %s", radius,
+           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f), kLooks[this->fl_.look]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -7650,7 +7662,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.ms = now - this->fl_on_ms_;
   if (this->clock_set_())
     s.hour = (int8_t) this->time_->now().hour;
-  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
+  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms), f, s);
   return true;
 }
 
@@ -8764,6 +8776,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // page says it.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
+  doc["fllook"] = this->fl_.look;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -12050,6 +12063,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_FACE:
         fl.face = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_LOOK:
+        fl.look = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));
