@@ -1519,6 +1519,9 @@ inline void fill_season_filter(JsonDocument &f) {
 // past a third period, for hockey's record), and the last
 // playoff game's round and result. A playoff game is season type 3, or a
 // soccer type named for the playoffs; preseason (type 1) doesn't count.
+// Volleyball's NCAA tournament counts in the record and is never the playoff
+// game: days after a team's last match ESPN's schedule can still end at the
+// win before it (2026's second round), so its last result can't be trusted.
 // False when the document doesn't parse.
 template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id, SeasonRead &out) {
   JsonDocument filter(detail::json_allocator());
@@ -1566,13 +1569,15 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const int type = ev["seasonType"]["type"] | 0;
     const std::string type_name = detail::str_or_empty(ev["seasonType"]["name"]);
     const bool won = us["winner"] | false, lost = them["winner"] | false;
-    if (type == 3 || type_name.find("Playoff") != std::string::npos) {
+    const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
+    const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
+    if (playoff && !starts_with(headline, kVolleyballTitle)) {
       // Soccer lists its results newest first: the latest by date.
       if (at >= last_post) {
         last_post = at;
         out.post = true;
         out.post_won = won;
-        out.set_round(season_round(detail::str_or_empty(comp["notes"][0]["headline"]), type_name));
+        out.set_round(season_round(headline, type_name));
       }
     } else if (type != 1) {
       uint8_t &n = won ? out.wins : lost ? out.losses : out.ties;
