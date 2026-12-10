@@ -75,6 +75,53 @@ static void test_download_decode_drops_the_decoder() {
   CHECK(c.bytes_downloaded() == 7);
 }
 
+// A picture asked for at its own size isn't scaled to a logo's
+static void test_own_size() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {200, "PNG logo"};
+  http.replies[url(2)] = {200, "PNG face"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  c.get(url(1));
+  c.get(url(2), true);
+  run_task(c);
+  CHECK(c.loop());
+  auto *logo = static_cast<runtime_image::RuntimeImage *>(c.get(url(1)));
+  auto *face = static_cast<runtime_image::RuntimeImage *>(c.get(url(2), true));
+  CHECK(logo != nullptr && logo->fixed_width == 32 && logo->fixed_height == 32);
+  CHECK(face != nullptr && face->fixed_width == 0 && face->fixed_height == 0);
+}
+
+// A picture ESPN doesn't have is missing from its first answer on, also while
+// it is asked for again, until it loads. One still on its way isn't.
+static void test_missing() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {404, "x"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  CHECK(!c.missing(""));
+  CHECK(!c.missing(url(1)));  // never asked for
+  c.get(url(1), true);
+  CHECK(!c.missing(url(1)));  // on its way
+  run_task(c);
+  tick(c, 10);
+  CHECK(c.missing(url(1)));
+  // Past the first wait, 30 s at most, it is asked for again
+  fake_clock::now_ms += 60000;
+  CHECK(c.get(url(1), true) == nullptr);
+  CHECK(c.waiting(url(1)));
+  CHECK(c.missing(url(1)));
+  http.replies[url(1)] = {200, "PNG face"};
+  run_task(c);
+  tick(c, 10);
+  CHECK(!c.missing(url(1)));
+  CHECK(c.get(url(1), true) != nullptr);
+}
+
 static void test_full_cache_holds_no_decoders() {
   reset_fakes();
   http_request::HttpRequestComponent http;
@@ -438,6 +485,8 @@ static void test_missing_dark_logo_uses_the_plain_one() {
 
 int main() {
   test_download_decode_drops_the_decoder();
+  test_own_size();
+  test_missing();
   test_full_cache_holds_no_decoders();
   test_bad_png_fails_and_frees();
   test_failed_task_start_is_retried();

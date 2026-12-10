@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 """Writes components/gameday/pixel_font.h: the printable ASCII glyphs of the
-panel's Spleen 5x8 and 6x12 fonts as bits, for a page that paints its text
-into a canvas (the golf page) instead of putting labels over it.
+panel's Spleen 5x8, 6x12 and 8x16 fonts as bits, for a page that paints its
+text into a canvas (the golf and UFC pages) instead of putting labels over it.
 
-    python3 scripts/build_pixel_font.py firmware/fonts/spleen-5x8.bdf spleen-6x12.bdf
+    python3 scripts/build_pixel_font.py firmware/fonts/spleen-5x8.bdf spleen-6x12.bdf spleen-8x16.bdf
 
-The 5x8 font is the repo's own (firmware/fonts/spleen-5x8.bdf); the 6x12 is
-Spleen 2.1.0's, https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-6x12.bdf,
-the one ESPHome builds the panel's spleen_12 from.
+The 5x8 font is the repo's own (firmware/fonts/spleen-5x8.bdf); the 6x12 and
+8x16 are Spleen 2.1.0's,
+https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-6x12.bdf and
+.../spleen-8x16.bdf, the ones ESPHome builds the panel's spleen_12 and
+spleen_16 from.
 """
 import sys
 from pathlib import Path
@@ -54,18 +56,19 @@ def table(name, rows_per, gl):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         raise SystemExit(__doc__)
     f8 = glyphs(sys.argv[1], 5, 8)
     f12 = glyphs(sys.argv[2], 6, 12)
+    f16 = glyphs(sys.argv[3], 8, 16)
     head = """// SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // Written by scripts/build_pixel_font.py; don't edit by hand.
 //
-// The printable ASCII glyphs (32 to 126) of the panel's Spleen 5x8 and 6x12
-// fonts as bits, one byte a row with the left pixel in bit 7, for a page
-// that paints its text into its canvas (golf_page.h) instead of putting
-// labels over it. Spleen: Copyright (c) 2018-2024, Frederic Cambus, BSD
+// The printable ASCII glyphs (32 to 126) of the panel's Spleen 5x8, 6x12 and
+// 8x16 fonts as bits, one byte a row with the left pixel in bit 7, for a page
+// that paints its text into its canvas (golf_page.h, ufc_page.h) instead of
+// putting labels over it. Spleen: Copyright (c) 2018-2024, Frederic Cambus, BSD
 // 2-Clause (firmware/fonts/spleen-5x8.bdf carries the full licence).
 #pragma once
 
@@ -76,7 +79,7 @@ namespace espn {
 constexpr char kPixelFontFirst = 32;
 constexpr char kPixelFontLast = 126;
 """
-    body = table("kSpleen5x8", 8, f8) + "\n\n" + table("kSpleen6x12", 12, f12)
+    body = table("kSpleen5x8", 8, f8) + "\n\n" + table("kSpleen6x12", 12, f12) + "\n\n" + table("kSpleen8x16", 16, f16)
     out = Path(__file__).resolve().parent.parent / "components" / "gameday" / "pixel_font.h"
     out.write_text(head + "\n" + body + "\n\n}  // namespace espn\n")
     print(f"wrote {out}")

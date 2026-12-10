@@ -156,6 +156,10 @@ inline std::string list_mark_text(uint8_t mark) {
   return out;
 }
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "a playlist's sports hold a bit per League value in 16 bits");
+
 // A playlist's sports: whole leagues beside its teams, '@lg:<key>' tokens
 // like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), a bit per League. A
 // playlist with one plays as Live games over those leagues, and its own
@@ -394,6 +398,19 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
   return "";
 }
 
+// Where playlist n (1-based, 0 for none) is once the playlists were posted
+// again: found by its name, or by its new one. 0 when it is gone.
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n) {
+  if (n < 1 || (size_t) n > before.size())
+    return 0;
+  const std::string to = list_renamed(before, after, before[n - 1]);
+  const std::string &name = to.empty() ? before[n - 1] : to;
+  for (size_t k = after.size(); k > 0; k--)
+    if (after[k - 1] == name)
+      return (int) k;
+  return 0;
+}
+
 // "Football=nfl:6,ncaa:251;Hoops=nba:6" -> playlists in order. "" clears
 // them all. A playlist with no name after cleaning is left out; unknown
 // teams and repeats in one playlist drop out. At most kListMax playlists,
@@ -520,6 +537,26 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// What played before a schedule: a playlist, a sport row or a tournament row
+// (tourney.h), each 1 up; all 0 is every favorite.
+struct SchedBack {
+  uint8_t list{0};
+  uint8_t sport{0};
+  uint8_t tourney{0};
+};
+// What plays when the hours end, given the sport and tournament rows Playing
+// offers now, a bit each. A row it no longer offers gives way to every favorite.
+inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourney_rows) {
+  if (back.sport != 0) {
+    back.list = 0;
+    if (!sport_row_has(sport_rows, back.sport))
+      back.sport = 0;
+  }
+  if (back.tourney < 1 || back.tourney > 8 || ((tourney_rows >> (back.tourney - 1)) & 1u) == 0)
+    back.tourney = 0;
+  return back;
 }
 
 // ---- Button-only teams -----------------------------------------------------

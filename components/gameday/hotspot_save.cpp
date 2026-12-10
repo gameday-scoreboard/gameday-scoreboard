@@ -17,6 +17,10 @@
 
 #include "hotspot_page.h"
 
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/saved_networks.h"
+#endif
+
 namespace esphome {
 namespace gameday {
 
@@ -35,12 +39,39 @@ bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
   return strncmp(uri, PATH, sizeof(PATH) - 1) == 0 && (uri[sizeof(PATH) - 1] == '\0' || uri[sizeof(PATH) - 1] == '?');
 }
 
+// The answer to a Save with no network picked, or a name or password too
+// long to keep: nothing was saved, and the button goes back to the list.
+static const char NOT_SAVED_PAGE[] =
+    "<!doctype html><html lang=en><head><meta charset=utf-8>"
+    "<meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Game Day</title><style>"
+    "body{margin:0;padding:28px 18px;background:#0b0f14;color:#e8ecf1;font:17px/1.45 system-ui,sans-serif;"
+    "text-align:center}h1{font-size:26px;margin:8px 0 12px}p{color:#b0b8c4;margin:0 auto 14px;max-width:340px}"
+    "a.go{display:block;margin:26px auto;max-width:340px;padding:18px 12px;border-radius:14px;"
+    "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
+    "</style></head><body><h1>Not saved</h1><p>Pick your Wi-Fi from the list, check its password, and tap Save "
+    "again.</p><a class=go href=\"/\">Back to the list</a></body></html>";
+
 // Saved the way ESPHome's own page saves it (captive_portal.cpp), on the
-// main loop; the reply is the page with the button to the panel.
+// main loop, and through the saved networks when the build has them, which
+// refuse a blank name and put the others back if it doesn't connect; the
+// reply is the page with the button to the panel.
 void GamedayComponent::handle_hotspot_save_(AsyncWebServerRequest *request) {
   const std::string ssid = request->arg("ssid"), psk = request->arg("psk");
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  auto *nets = saved_networks::global_saved_networks;
+  const bool saved = nets != nullptr && nets->hotspot_save(ssid, psk);
+#else
+  // IEEE 802.11's limits, as the saved networks check them.
+  const bool saved = !ssid.empty() && ssid.size() <= 32 && psk.size() <= 64;
+  if (saved)
+    this->defer([ssid, psk]() { wifi::global_wifi_component->save_wifi_sta(ssid, psk); });
+#endif
+  if (!saved) {
+    ESP_LOGW(TAG, "Hotspot page: Save with no network picked, or a name or password too long; nothing saved");
+    request->send(200, "text/html", NOT_SAVED_PAGE);
+    return;
+  }
   ESP_LOGI(TAG, "Hotspot page: saved '%s', answering with the button to the panel's page", ssid.c_str());
-  this->defer([ssid, psk]() { wifi::global_wifi_component->save_wifi_sta(ssid, psk); });
   request->send(200, "text/html", ::espn::hotspot_saved_page(ssid, this->hostname()).c_str());
 }
 

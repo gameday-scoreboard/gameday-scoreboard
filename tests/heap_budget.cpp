@@ -26,6 +26,8 @@
 #include "golf_scores.h"
 #include "golf_status.h"
 #include "racing.h"
+#include "ufc.h"
+#include "ufc_result.h"
 #include "weather.h"
 
 using namespace espn;
@@ -316,6 +318,30 @@ int main() {
     measure("f1_stat", [&] {
       F1Stat x;
       return parse_f1_stat(json, x);
+    });
+  }
+  // The UFC page's reads (ufc.h): the card during the 12/5/2026 main event
+  // (fixtures/ufc/README.md), every 20 s while a bout is on, and the bout on
+  // the board's own document, once per bout.
+  {
+    std::string json = slurp("fixtures/ufc/card_main_r3.json");
+    measure("ufc_card", [&] {
+      UfcCard c;
+      return parse_ufc_card(json, c) && c.n == 14;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/ufc/bout_title_401831049.json");
+    measure("ufc_bout", [&] {
+      UfcBoutInfo i;
+      return parse_ufc_bout(json, 401831049, i) && i.title;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/ufc/status_ko.json");
+    measure("ufc_result", [&] {
+      UfcResult r;
+      return parse_ufc_result(json, 401933596, r) && r.method == UfcMethod::KO;
     });
   }
   // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM

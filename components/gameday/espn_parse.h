@@ -60,6 +60,7 @@ struct Baseball {
 struct SoccerGoal {
   std::string clock;  // "52'", "45'+3'"
   std::string name;
+  uint32_t player{0};  // ESPN's athlete id, 0 when the goal came without one
   bool ours{false};  // counts for our side; an own goal counts for the side it helped
   bool own_goal{false}, penalty{false};
 };
@@ -481,10 +482,11 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
 // every golfer also goes into out.all, for the golf moments.
 bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
                      bool keep_field = false);
-// The event's leaderboard (golf_leaderboard_url), read for its courses only
-// (golf_course.h): the host course's ESPN id, 0 with none, and how many
-// courses there are. False when the document doesn't parse or has no event.
-bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses);
+// The event's leaderboard (golf_leaderboard_url), read for its courses and
+// its cut only (golf_course.h): the host course's ESPN id, 0 with none, how
+// many courses there are and the cut (tries left as it was). False when the
+// document doesn't parse or has no event.
+bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses, GolfBoardCut &cut);
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
                           GameSnapshot &out);
 // The team's next game that is not over yet in a day's scoreboard
@@ -547,8 +549,12 @@ std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed,
 // touching the network. Pass a string literal: only the pointer is kept,
 // and the worker task reads it while the main loop may set it.
 void set_site_root(const char *root);
-// The same for the core API, which only the Top 25 card reads (rankings.h).
+// The same for the core API, which the Top 25 card (rankings.h) and the F1
+// page (racing.h) read.
 void set_core_root(const char *root);
+// The roots in use, each ending in a slash.
+const char *current_site_root();
+const char *current_core_root();
 // The league's AP poll, this week's.
 std::string rankings_url(League league);
 // A golf tour's scoreboard: its current tournament's leaderboard (golf.h).
@@ -725,6 +731,17 @@ void add_last_play(std::string &out, std::string play);
 // subtraction keeps the age right across the millis() wrap.
 inline bool schedule_due(bool have_schedule, bool force, uint32_t now, uint32_t fetched_ms, uint32_t interval) {
   return force || !have_schedule || (now - fetched_ms) >= interval;
+}
+
+// What a one-team cycle reads: the team endpoint when it is due
+// (schedule_due), else the game it named. A team out of season has no next
+// game, so there is nothing to read until the team endpoint is due again:
+// an event URL with no id is a 404.
+enum class TeamStep : uint8_t { TEAM, GAME, WAIT };
+inline TeamStep team_step(const Schedule &s, bool need_team) {
+  if (need_team)
+    return TeamStep::TEAM;
+  return s.event_id.empty() ? TeamStep::WAIT : TeamStep::GAME;
 }
 
 // ESPN's team endpoint names a team's next game as soon as the current one

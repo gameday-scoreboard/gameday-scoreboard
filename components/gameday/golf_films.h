@@ -734,6 +734,9 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       break;
     }
     case Film::kEagle: {
+      // 64 wide has no room for the name by the score: it goes on the top
+      // line, there from the start, so the film always says whose eagle.
+      if (!wide) out.add(I::kName, 1, 0, A::kLeft, F::k8, kTextGolfer);
       if (ft.phase >= kEagleLand)
         out.add(I::kTitle, 2 + eagle_shake(t), eagle_word_y(t), A::kLeft, wide ? F::k16 : F::k12, kTextGold,
                 kAllLetters, false, true);

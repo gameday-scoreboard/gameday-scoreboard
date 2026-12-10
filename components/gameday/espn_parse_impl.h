@@ -14,6 +14,7 @@
 #include "badge.h"
 #include "message.h"
 #include "news.h"
+#include "score_strip.h"
 #include "season.h"
 
 namespace espn {
@@ -599,6 +600,71 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   return true;
 }
 
+// Every game of a day scoreboard for the ticker's other games
+// (score_strip.h), appended to out with league set: live, final and later
+// today. A postponed or canceled game is left out. A game later today gets
+// its status from the main loop, which has the clock.
+template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  ev["status"]["type"]["state"] = true;
+  ev["status"]["type"]["completed"] = true;
+  ev["status"]["type"]["shortDetail"] = true;
+  JsonObject c = ev["competitions"].add<JsonObject>()["competitors"].add<JsonObject>();
+  c["id"] = true;
+  c["homeAway"] = true;
+  c["team"]["abbreviation"] = true;
+  c["team"]["color"] = true;
+  c["score"] = true;
+  c["curatedRank"]["current"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                              DeserializationOption::NestingLimit(20));
+  if (err)
+    return false;
+  JsonArrayConst events = doc["events"];
+  if (events.isNull())
+    return false;
+  for (JsonObjectConst e : events) {
+    const std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
+    StripGame g;
+    g.league = league;
+    if (state == "in") {
+      g.state = StripState::LIVE;
+      strip_status(detail::str_or_empty(e["status"]["type"]["shortDetail"]), g.status, sizeof g.status);
+    } else if (state == "post") {
+      if (!(e["status"]["type"]["completed"] | false))
+        continue;
+      g.state = StripState::FINAL;
+      snprintf(g.status, sizeof g.status, "%s", detail::str_or_empty(e["status"]["type"]["shortDetail"]).c_str());
+    } else if (state == "pre") {
+      g.state = StripState::LATER;
+    } else {
+      continue;
+    }
+    g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    JsonObjectConst comp = e["competitions"][0];
+    for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
+      const int r = t["curatedRank"]["current"] | 99;
+      if (r >= 1 && r < g.rank)
+        g.rank = (uint8_t) r;
+      const bool home = detail::str_or_empty(t["homeAway"]) == "home";
+      const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+      const uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
+      const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      const int16_t pts = (int16_t) detail::score_value(t["score"]);
+      snprintf(home ? g.home : g.away, sizeof g.home, "%s", abbr.c_str());
+      (home ? g.home_id : g.away_id) = id;
+      (home ? g.home_rgb : g.away_rgb) = rgb;
+      (home ? g.home_score : g.away_score) = pts;
+    }
+    if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
+      out.push_back(g);
+  }
+  return true;
+}
+
 // Parses an AP poll from ESPN's core API (rankings.h): the ranks to
 // kTop25Max, every team of a tie at the last one, at most kTop25RowsMax
 // rows. The rest of the document (the season's types and weeks, the teams
@@ -911,6 +977,7 @@ struct GolfEvent {
   GolfBoard b;
   bool listed{false};    // its first competition lists competitors
   bool round_in{false};  // the competition's own state is "in"
+  bool followed{false};  // a followed golfer is in its field
   uint8_t top{0};        // rows kept from the top of the leaderboard
   uint8_t favs{0};       // followed golfers kept past the top
   // Golfers on one score, one after another, share a place: the first one's.
@@ -930,6 +997,7 @@ struct GolfEvent {
 
   void clear_field() {
     this->listed = false;
+    this->followed = false;
     this->b.field = 0;
     this->top = this->favs = 0;
     this->run_first = this->run_n = this->lead_n = this->unplayed3 = 0;
@@ -1067,6 +1135,7 @@ class GolfRead {
       ev.run_n = 0;
     }
     const bool is_fav = this->fav_(r.id);
+    ev.followed = ev.followed || is_fav;
     // The top is full at kGolfTopRows rows even when a document repeats an
     // order or has none, so a read keeps kGolfRowsMax rows at most.
     const bool top = r.pos <= kGolfTopRows && ev.top < kGolfTopRows;
@@ -1136,7 +1205,8 @@ class GolfRead {
 
   // The event to show: one in progress wins, then the first over, then the
   // first with a field. An event with no field yet is kept only until one
-  // has: it says when the tour plays next.
+  // has: it says when the tour plays next. Of two in the same state, as in
+  // a week with two tournaments, one with a followed golfer wins.
   void end_event() {
     const uint8_t rank = this->rank_(this->cur_);
     if (this->have_pick_ && rank <= this->rank_(this->pick_))
@@ -1208,7 +1278,8 @@ class GolfRead {
   }
 
   static uint8_t rank_(const GolfEvent &ev) {
-    return !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    const uint8_t state = !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    return (uint8_t) (state * 2 + (ev.listed && ev.followed ? 1 : 0));
   }
 
   // The rounds this golfer has lines for, counted over the field.
@@ -1453,6 +1524,9 @@ inline void fill_season_filter(JsonDocument &f) {
 // past a third period, for hockey's record), and the last
 // playoff game's round and result. A playoff game is season type 3, or a
 // soccer type named for the playoffs; preseason (type 1) doesn't count.
+// Volleyball's NCAA tournament counts in the record and is never the playoff
+// game: days after a team's last match ESPN's schedule can still end at the
+// win before it (2026's second round), so its last result can't be trusted.
 // False when the document doesn't parse.
 template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id, SeasonRead &out) {
   JsonDocument filter(detail::json_allocator());
@@ -1500,13 +1574,15 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const int type = ev["seasonType"]["type"] | 0;
     const std::string type_name = detail::str_or_empty(ev["seasonType"]["name"]);
     const bool won = us["winner"] | false, lost = them["winner"] | false;
-    if (type == 3 || type_name.find("Playoff") != std::string::npos) {
+    const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
+    const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
+    if (playoff && !starts_with(headline, kVolleyballTitle)) {
       // Soccer lists its results newest first: the latest by date.
       if (at >= last_post) {
         last_post = at;
         out.post = true;
         out.post_won = won;
-        out.set_round(season_round(detail::str_or_empty(comp["notes"][0]["headline"]), type_name));
+        out.set_round(season_round(headline, type_name));
       }
     } else if (type != 1) {
       uint8_t &n = won ? out.wins : lost ? out.losses : out.ties;

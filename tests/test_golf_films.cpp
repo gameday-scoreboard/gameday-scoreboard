@@ -829,6 +829,10 @@ static void test_text() {
   CHECK_EQ(t.find(FilmTextId::kTitle)->y, 9);
   CHECK(film_texts(Film::kEagle, 1.0f, 128, 64).n == 0);
   CHECK_EQ(film_texts(Film::kEagle, 3.0f, 64, 64).find(FilmTextId::kScore)->y, 56);
+  // 64 wide: the name on the top line from the start
+  CHECK(film_texts(Film::kEagle, 0.0f, 64, 64).find(FilmTextId::kName) != nullptr);
+  CHECK_EQ(film_texts(Film::kEagle, 0.0f, 64, 64).find(FilmTextId::kName)->y, 0);
+  CHECK_EQ(film_texts(Film::kEagle, 3.0f, 64, 64).find(FilmTextId::kName)->x, 1);
   // The back nine's title, half slid in.
   CHECK_EQ(film_texts(Film::kBackNine, 0.3f, 128, 64).find(FilmTextId::kTitle)->x, 96);
   CHECK_EQ(film_texts(Film::kPlayoff, 5.0f, 128, 64).find(FilmTextId::kTitle)->y, 10);

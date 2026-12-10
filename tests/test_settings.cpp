@@ -424,6 +424,55 @@ void test_left_out() {
   lb = find(in, SetKind::LEADERBOARDS);
   SCHECK(lb != nullptr && lb->value == 0 && lb->named == leaderboard_sport_mask(Sport::GOLF), "golf: didn't turn golf off");
 
+  // The F1 and golf pages' scenes: one this firmware lacks is left out and
+  // listed, and the scenes it has and the rest of the backup restore.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"track,newscene,battle","golfscenes":"newscene,golfer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr, "an unknown scene refused the backup: '%s'",
+         in.error.c_str());
+  const SetOp *scenes = find(in, SetKind::F1_SCENES);
+  SCHECK(skipped(in, "f1scenes=newscene") && scenes != nullptr && scenes->mask == 0x05,
+         "f1scenes wasn't kept to the track map and the battle cam");
+  scenes = find(in, SetKind::GOLF_SCENES);
+  SCHECK(skipped(in, "golfscenes=newscene") && scenes != nullptr && scenes->mask == 0x02,
+         "golfscenes wasn't kept to your golfer");
+  SCHECK(in.skipped.size() == 2, "%d left out, expected the two unknown scenes", (int) in.skipped.size());
+  // Only unknown scenes: the panel keeps its own.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"newscene","golfscenes":"one,two"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::F1_SCENES) == nullptr &&
+             find(in, SetKind::GOLF_SCENES) == nullptr && skipped(in, "f1scenes=newscene") &&
+             skipped(in, "golfscenes=one") && skipped(in, "golfscenes=two"),
+         "a backup with only unknown scenes: '%s'", in.error.c_str());
+  // UFC: a Fight cards choice from newer firmware, and fighters past the
+  // panel's 8 or that it can't read, are left out and listed.
+  in = import(R"({"schema":1,"rotate":30,"ufccards":"title"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_CARDS) == nullptr &&
+             skipped(in, "ufccards=title") && in.skipped.size() == 1,
+         "ufccards=title: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"1:A,2:B,3:C,2:B,4:D,5:E,6:F,7:G,8:H,9:I"})");
+  const SetOp *fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && fighters != nullptr &&
+             fighters->text == "1:A,2:B,3:C,4:D,5:E,6:F,7:G,8:H" && skipped(in, "ufcfighters=9:I") &&
+             in.skipped.size() == 1,
+         "a ninth fighter: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"4285679:Israel Adesanya,x9:Newer,"})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text == "4285679:Israel Adesanya" &&
+             skipped(in, "ufcfighters=x9:Newer") && in.skipped.size() == 1,
+         "a fighter it can't read: '%s'", in.error.c_str());
+  // None it can read: the panel keeps its own. None at all: it follows nobody.
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"x9:Newer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_FIGHTERS) == nullptr,
+         "only a fighter it can't read: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"ufcfighters":""})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text.empty(), "no fighters didn't restore");
+  refused(R"({"schema":1,"ufccards":1})", "ufccards as a number");
+  // Text that isn't a list of scenes still refuses the document.
+  refused(R"({"schema":1,"f1scenes":""})", "no scenes");
+  refused(R"({"schema":1,"f1scenes":"track,"})", "a scene missing after the comma");
+  refused(R"({"schema":1,"golfscenes":"newscene,,board"})", "a scene missing between commas");
+  refused(R"({"schema":1,"golfscenes":"board,newscene,board"})", "a scene twice");
+
   // A golfer comes back with the name the backup carries after the id.
   in = import(R"({"schema":1,"favs":["nfl:6","pga:9478:Scottie Scheffler","pga:46046"]})");
   const SetOp *favs = find(in, SetKind::FAVS);
@@ -552,6 +601,60 @@ void test_other_panel() {
            "%s: not left out", bad);
   }
   refused(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":"2"})", "rows as text");
+
+  // What a screen two rows tall shows: "game" or "scores". A change restarts
+  // a screen that has two rows; one row keeps it for later and carries on.
+  // A word from newer firmware is left out and listed.
+  SettingsTarget square = full_target();
+  square.rows = 2;
+  in = import(R"({"schema":1,"big":"scores"})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 1,
+         "big scores on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"game"})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 0,
+         "big game where it is game already: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"scores"})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr, "big scores on one card: %s, restart %d",
+         in.error.c_str(), in.restart);
+  SettingsTarget strip = full_target();
+  strip.panels = 4;
+  in = import(R"({"schema":1,"big":"scores"})", strip);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr, "big scores on four in a row: %s, restart %d",
+         in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"wall","down":false})", square);
+  SCHECK(in.error.empty() && skipped(in, "big=wall") && find(in, SetKind::BIG) == nullptr && !in.restart,
+         "big with a word this firmware has no layout for: %s", in.error.c_str());
+  refused(R"({"schema":1,"big":1})", "big as a number");
+
+  // Serpentine is how this panel's rows are cabled, so it comes back like the
+  // shape: from this panel's own file only, and a change restarts a screen of
+  // two rows. Another panel's (or a file with no name) is kept out and listed
+  // when it differs.
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::SERPENTINE) != nullptr &&
+             find(in, SetKind::SERPENTINE)->on && in.kept.empty(),
+         "own serpentine on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine on one row: %s, restart %d", in.error.c_str(), in.restart);
+  SettingsTarget square_serp = square;
+  square_serp.serpentine = true;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square_serp);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine where it is on already: restart %d", in.restart);
+  in = import(R"({"schema":1,"name":"gameday-ffffff","serpentine":true,"down":false})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) == nullptr && in.kept.size() == 1 &&
+             in.kept[0] == "serpentine" && find(in, SetKind::DOWN) != nullptr,
+         "another panel's serpentine: %zu kept, restart %d", in.kept.size(), in.restart);
+  in = import(R"({"schema":1,"serpentine":false})", square);
+  SCHECK(in.error.empty() && in.kept.empty() && find(in, SetKind::SERPENTINE) == nullptr,
+         "a file with no name and the same serpentine: %zu kept", in.kept.size());
+  refused(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":1})", "serpentine as a number");
+  SettingsTarget no_layout = full_target();
+  no_layout.panels = no_layout.max_panels = 0;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", no_layout);
+  SCHECK(in.error.empty() && skipped(in, "serpentine") && find(in, SetKind::SERPENTINE) == nullptr,
+         "serpentine on a build with no panel layout: %s", in.error.c_str());
   // A build that drives one row leaves a square's backup out.
   SettingsTarget row = full_target();
   row.max_rows = 1;
@@ -797,6 +900,11 @@ void test_fullest_fits() {
       e["w"] = 3600;
     }
   }
+  std::string fighters;  // and eight fighters
+  for (int i = 0; i < kUfcFightersMax; i++)
+    fighters += (i ? "," : "") + std::to_string(4000000000u + i) + ":" + name;
+  state["ufccards"] = "maincard";
+  state["ufcfighters"] = fighters;
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');

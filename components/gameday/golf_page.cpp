@@ -127,6 +127,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   r.count = (uint16_t) b.all.size();
   r.round = b.round;
   r.round_complete = b.round_done;
+  r.cut = ::espn::golf_moments_cut(b);
   r.gone = b.all_gone.size() == b.all.size() ? b.all_gone.data() : nullptr;
   r.playoff = b.playoff;
   r.winner_id = ::espn::golf_playoff_winner(b, st->playoff_done);
@@ -269,19 +270,7 @@ void GamedayComponent::golf_page_frame_() {
         ::espn::golf_upper(title, sizeof(title), pick.name, 40);
         in.msg_title = title;
       }
-      struct tm lt {};
-      const time_t at = (time_t) pick.start;
-      localtime_r(&at, &lt);
-      char raw[24];
-      strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
-      size_t o = 0;
-      for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(sub); i++) {
-        const char ch = (char) toupper((unsigned char) raw[i]);
-        if (ch == ' ' && (o == 0 || sub[o - 1] == ' '))
-          continue;  // %e pads with a space
-        sub[o++] = ch;
-      }
-      sub[o] = '\0';
+      ::espn::golf_starts_text(sub, sizeof(sub), pick.start);
       in.msg_sub = sub;
     } else {
       in.msg_sub = pick.show == Show::NO_CLOCK   ? "Waiting for the clock"

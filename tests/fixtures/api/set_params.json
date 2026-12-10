@@ -36,6 +36,7 @@
   "jump",
   "banner",
   "leaders",
+  "scores",
   "night",
   "nightstart",
   "nightend",
@@ -54,6 +55,7 @@
   "wxunit",
   "flrad",
   "flface",
+  "fllook",
   "flrx",
   "flkey",
   "f1scenes",
@@ -61,6 +63,8 @@
   "f1driver",
   "golfscenes",
   "golfmoments",
+  "ufccards",
+  "ufcfighters",
   "cards",
   "leaderboards",
   "wake",
@@ -83,5 +87,7 @@
   "celebnow",
   "walk",
   "hometeams",
-  "offer"
+  "offer",
+  "big",
+  "serpentine"
 ]

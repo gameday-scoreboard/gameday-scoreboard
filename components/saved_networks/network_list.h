@@ -76,6 +76,12 @@ inline bool valid(const NetworkList &list) {
 
 inline void clear(NetworkList &list) { memset(&list, 0, sizeof(list)); }
 
+// A name and password that fit a Network, and a name that is not blank.
+inline bool storable(const char *ssid, const char *password) {
+  return ssid != nullptr && ssid[0] != '\0' && strlen(ssid) < SSID_SIZE &&
+         (password == nullptr || strlen(password) < PASSWORD_SIZE);
+}
+
 // Puts a network at the front, where it is tried first. A network already in
 // the list moves up and takes the password given here (a router's password
 // may have changed since). A new one pushes the rest down, and when the list
@@ -195,11 +201,15 @@ inline bool merge_slot(NetworkList &list, const char *ssid, const char *password
 // since boot that the list has not seen in the slot yet, and leaves firmware
 // rolled back to one network with one that was not forgotten.
 // Returns nullptr when nothing was removed, and when the list is now empty:
-// the slot then keeps its network, so the panel always has one to join and
-// adds it back once it connects (Factory Reset is what clears everything).
+// the slot then keeps its network, so the panel always has one to join
+// (Factory Reset is what clears everything). slot_hash goes to 0 then, so
+// the next boot reads that network back into the list; otherwise a network
+// added before that boot would be the only one tried.
 // *removed says whether the network was there.
 inline const Network *forget(NetworkList &list, const char *ssid, bool *removed) {
   *removed = remove(list, ssid);
+  if (*removed && list.count == 0)
+    list.slot_hash = 0;
   if (!*removed || list.count == 0)
     return nullptr;
   list.slot_hash = slot_hash(list.nets[0].ssid, list.nets[0].password);

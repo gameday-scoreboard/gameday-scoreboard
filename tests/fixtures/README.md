@@ -71,6 +71,9 @@ ESPN's, and aren't checked.
 | `schedule_nhl_ana_inseason.json` | `.../hockey/nhl/teams/25/schedule` in season: 14 finals (6-7-1, one overtime loss) and 70 games ahead (recorded 2026-11-03) |
 | `schedule_nhl_ana_2026.json` | `.../hockey/nhl/teams/25/schedule?season=2026&seasontype=2`: 82 finals, 15 in overtime and 8 in a shootout, 43-33-6 (recorded 2026-11-03) |
 | `schedule_mcbb_ala_2026_post.json` | `.../basketball/mens-college-basketball/teams/333/schedule?season=2026&seasontype=3`: three NCAA tournament games, "Midwest Region - Sweet 16" last (recorded 2026-11-03) |
+| `schedule_wcbb_sc_2026_post.json` | `.../basketball/womens-college-basketball/teams/2579/schedule?season=2026&seasontype=3`: six NCAA tournament games, the title game lost last (recorded 2026-12-09) |
+| `schedule_mchk_wis_2026_post.json` | `.../hockey/mens-college-hockey/teams/275/schedule?season=2026`, cut to the four NCAA tournament games: "Worcester Regional Final" won, then the final, "NCAA Men's Hockey National Championship", lost (recorded 2026-12-09) |
+| `schedule_wcvb_mia_2026.json` | `.../volleyball/womens-college-volleyball/teams/2390/schedule`: 29 regular-season finals (18-11) and an NCAA first round win, season type 3; the second round loss on 12/4 isn't in it (recorded 2026-12-09) |
 | `plays_nba_20261107.json` | `.../basketball/nba/summary?event=<id>` for three 11/7 finals (SA @ POR, HOU @ PHX, ORL @ GS), the play-by-play cut to what the panel's live read carries for each play: `[wallclock (Unix s), type.text, text (scoring plays only), scoreValue, team.id, homeScore, awayScore]`, and each team's id, abbreviation and color. 17 dunks and 9 alley-oops; the big plays test replays it at 10 s reads (recorded 2026-11-08) |
 | `golf_competitors.json` | `.../golf/<tour>/scoreboard`, one golfer or two from each of five events, cut to `id`, `athlete.displayName`, `athlete.flag.href`, `score`, and per round `period`, `displayValue` and each hole's `period` and `value`; each event keeps its `id`, `name` and `competitions[0].status`. The 2026 RSM Classic final (Marco Penge, round 1 from the 10th tee), the World Wide Technology Championship in round 2 (Ben James from the 10th tee through 9, Beau Hossler even through 13), the 2026 Masters final (Xander Schauffele from the 1st tee all week; Bryson DeChambeau missed the cut, so round 3 is `"-"` with no holes and there is no round 4), the LPGA CME Group Tour Championship final (Jeeno Thitikul: to-par per round, no holes) and the DP World Australian Open before round 1 (Peter Lonard: no `displayValue`). The last event, id 0, holds two edited copies of Penge, one with `linescores: []` and one with no flag; no recorded golfer had either (the RSM recorded 2026-11-23, the Masters fetched 2026-12-03 from `scoreboard?dates=20260412`, the others by 2026-12-02) |
 | `golf_competitor_rsm_raw.json` | one entry of `competitors` from `.../golf/pga/scoreboard` at the 2026 RSM Classic final: Michael Thorbjornsen, the biggest of the 147 golfers (7,705 B as ESPN sent him, statistics and all, before the trim). `test_golf_scores` and the `golf_competitor` heap case read it through the golfer filter (recorded 2026-11-23) |
@@ -276,6 +279,18 @@ later-today cards:
 | --- | --- |
 | `day_nba_20261015.json` | `.../basketball/nba/scoreboard?dates=20261015`, two games to come: TOR @ NY (no TV listed) and OKC @ HOU (NBA TV) |
 
+A past day for each league the live games scan and the team-day read had
+no day for, recorded 2026-12-08 with `?dates=` (`test_league_days`). Every
+game in them is a final:
+
+| File | Source |
+| --- | --- |
+| `day_wnba_20260830.json` | `.../basketball/wnba/scoreboard?dates=20260830`, four finals: 401857186 MIN @ ATL 81-89 first, 401857189 CON @ DAL 71-97 last |
+| `day_mls_20261028.json` | `.../soccer/usa.1/scoreboard?dates=20261028`, fourteen finals at "FT", four of them draws (PHI @ NSH 0-0), by kickoff, with games at the same time not in event id order (761917 COL @ SJ before 761916 HOU @ SEA) |
+| `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
+| `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
+| `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
+
 Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
 `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
 Each whole document is about 275 KB, so these keep events[0]'s id, name,
@@ -363,3 +378,14 @@ recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
 seconds after an update, before the log object carried `level`. The device
 page tests (tests/web/report.spec.js) read it through mock_device.py and
 check the form shows it and sends it as it is.
+
+`networks/` holds the starting inputs for `fuzz_networks.cpp`, the saved
+Wi-Fi list's fuzz target, written by hand on 2026-12-08. The first byte
+picks the start: even starts from an empty list, odd reads the next 496
+bytes as the list in flash. Steps follow, each an op byte, a name and a
+password (`fuzz_networks.cpp`, `step()`, has the encoding). `steps.in` fills
+the list past five with joins and adds, switches, boots with a new password
+in ESPHome's slot, forgets the network it is on and reboots through a
+damaged byte. `flash.in` starts from a two-network list in flash. An input
+the fuzzer stops on goes here too, as a regression case, named after what
+it found.

@@ -6,6 +6,8 @@
   "setup": true,
   "panels": 2,
   "rows": 1,
+  "big": "game",
+  "serpentine": false,
   "mode": 4,
   "rotate": 1,
   "lockon": 15,
@@ -127,6 +129,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "records": "breaks",
@@ -213,6 +216,7 @@
   },
   "flrad": 1,
   "flface": 0,
+  "fllook": 0,
   "flrx": "",
   "flkey_set": false,
   "f1scenes": "track,ribbon,battle,driver",
@@ -223,6 +227,22 @@
   "golfpage": {
     "on": false,
     "scene": ""
+  },
+  "ufccards": "main",
+  "ufcfighters": "4285679:Israel Adesanya",
+  "ufc": {
+    "on": false,
+    "card": "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV",
+    "bouts": 14,
+    "red": "ADESANYA",
+    "blue": "KOPYLOV",
+    "state": "live",
+    "round": 3,
+    "clock": 137,
+    "title": false,
+    "ahead": 0,
+    "read_s": 6,
+    "fails": 0
   },
   "f1": {
     "on": true,
@@ -268,6 +288,7 @@
   "wake_now": "",
   "autoupd": false,
   "beta": false,
+  "update_check": "failed",
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
@@ -451,6 +472,7 @@
     "wx_read_s": 312,
     "fl_read_s": -1,
     "fl_wait_s": 0,
-    "f1_read_s": 4
+    "f1_read_s": 4,
+    "ufc_read_s": 45
   }
 }
