@@ -449,8 +449,9 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
     return true;
   }
   if (v.compare(0, 6, "sport:") == 0) {
-    for (uint8_t s = 0; s < 5; s++)
-      if (v.substr(6) == remote_sport_key(s)) {
+    // A leaderboard sport's key is "", which a bare "sport:" would match.
+    for (uint8_t s = 0; s < kSportCount; s++)
+      if (v.size() > 6 && v.substr(6) == remote_sport_key(s)) {
         t.kind = (uint8_t) RemoteKind::SPORT;
         t.sport = s;
         return true;
