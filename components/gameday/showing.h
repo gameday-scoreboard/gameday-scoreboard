@@ -75,6 +75,24 @@ inline uint32_t standby_every_ms(bool night_dark, bool wake_on, int64_t now, int
   return 6u * 3600u * 1000u;
 }
 
+// Whether a dark screen reads now: every_ms is standby_every_ms's wait and
+// waited_ms the time since its last read. owed: a read that can name the
+// owner's next start is still to come. Each read is one request, so without
+// it the next favorite, or the card after Live games' scan, would wait out
+// the whole six hours and lose its turn to the first one again.
+static const uint32_t kStandbyOwedMs = 60u * 1000u;
+inline bool standby_read_due(uint32_t every_ms, uint32_t waited_ms, bool owed) {
+  return every_ms != 0 && (waited_ms >= every_ms || (owed && waited_ms >= kStandbyOwedMs));
+}
+
+// Live games, dark: a scan that found only other teams' games leaves the
+// board on the owner's team, whose card has the start that lights the screen.
+// board_live: the board follows a game that is still on, which stays.
+// part: leagues of this scan are still to be read.
+inline bool dark_scan_shows_team(bool dark, bool has_team, bool board_live, bool owner_live, bool part) {
+  return dark && has_team && !board_live && !owner_live && !part;
+}
+
 // A picked Weather page's reads of the owner's games, for its bottom row's
 // score: every minute while one is live, else as a dark screen with Wake on
 // reads them (standby_every_ms), so a game shows within a minute or so of

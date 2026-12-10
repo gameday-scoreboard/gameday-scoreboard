@@ -1856,6 +1856,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
   void standby_tick_();
   bool standby_read_due_() const;
+  bool standby_owed_(int64_t now_epoch) const;
   // Away from the Scoreboard, a dark screen or a picked page (showing.h,
   // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
   // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
@@ -2620,6 +2621,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // While a favorite has the board, the others that are live get a slower
   // poll of their own for the action and the score banner. -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
+  bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
+  // Its team read is due. released: count it as missing its next game.
+  bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};
