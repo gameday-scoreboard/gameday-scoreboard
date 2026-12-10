@@ -648,7 +648,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // they are now, and true. With none: the message into v (flights_page.h)
   // and false, f as it was. Main loop only.
   bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
-  // What the F1 page draws now (racing_page.h), into f: the scene Director
+  // What the F1 page draws now (racing_big.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
   // What the golf page draws now (golf_page.h), into its canvas: the scene
@@ -1489,6 +1489,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // shows F1 keeps them out of internal RAM
     PrefsF1 prefs{};
     bool on{false};          // the F1 page is up on a lit screen
+    bool big{false};         // that screen is a bigger one (f1_big), known from its first frame
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
     uint32_t week_ok_ms{0};  // and of the last that worked

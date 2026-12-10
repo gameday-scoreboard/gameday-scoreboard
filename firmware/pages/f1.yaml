@@ -1,16 +1,18 @@
 # F1: a Grand Prix weekend as a page under "Showing" after Weather. The
 # component reads the weekend and, during a session, a round of timing every
 # 10 s, only while this page is up on a lit screen (components/gameday/
-# gameday.cpp, f1_due_). What each frame holds is components/gameday/
-# racing_page.h's: the scenes (track map, gap ribbon, battle cam, your
-# driver) the owner picked, taken in turn by Director, the moments (lights
-# out, an overtake, the chequered flag and podium), the running order when no
-# scene fits, and the next session between them.
+# gameday.cpp, f1_due_). What each frame holds on one or two modules is
+# components/gameday/racing_page.h's: the scenes (track map, gap ribbon,
+# battle cam, your driver) the owner picked, taken in turn by Director, the
+# moments (lights out, an overtake, the chequered flag and podium), the
+# running order when no scene fits, and the next session between them. On
+# two rows of two, or four in a row, it is racing_big.h's: the big track in
+# place of the scenes, and the rest laid out for the screen.
 #
 # A frame is pixels on one canvas (the track, the dots, the blocks) and up to
-# kF1Texts lines of text on labels over it, in the panel's Spleen fonts, made
-# by gd_f1_draw the first time the page shows. The canvas is allocated two
-# panels wide; a single panel draws its left half.
+# kF1Texts lines of text on labels over it, in the panel's Spleen fonts.
+# gd_f1_draw makes both the first time the page shows, the size of the
+# screen, in PSRAM.
 #
 # Picked under Showing, F1 stays up through restarts and power cuts
 # (gd_f1_pinned) until somebody picks something else there, as Flights does.
@@ -62,11 +64,6 @@ script:
     mode: single
     then:
       - lambda: |-
-          const int32_t W = gameday::card_w();
-          lv_obj_t *cv = id(gd_f1_canvas);
-          lv_draw_buf_t *buf = lv_canvas_get_draw_buf(cv);
-          if (buf == nullptr || buf->data == nullptr)
-            return;
           // What each label shows now, so only what changed is set again
           struct Was {
             int16_t x, y;
@@ -74,21 +71,36 @@ script:
             uint32_t rgb;
             bool shown;
           };
-          // The frame, the labels and their last state in PSRAM, made once
-          // (static internal RAM has no room for 1 KB of it). The labels are
-          // made here rather than in the page's widgets, which would keep 24
-          // pointers in internal RAM and grow setup() on every panel.
+          // The canvas, its pixels, the frame, the labels and their last
+          // state, made once and kept in PSRAM (static internal RAM has no
+          // room for them). None are in the page's widgets, which would keep
+          // a pointer each in internal RAM and grow setup() on every panel.
           struct Keep {
             ::espn::F1Frame frame;
+            lv_draw_buf_t buf;
+            lv_obj_t *canvas;
             Was was[::espn::kF1Texts];
             lv_obj_t *label[::espn::kF1Texts];
           };
           static Keep *keep = nullptr;
           if (keep == nullptr) {
             keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
-            // Over the canvas, on the page's own screen
+            lv_display_t *disp = lv_display_get_default();
+            const int32_t W = lv_display_get_horizontal_resolution(disp);
+            const int32_t H = lv_display_get_vertical_resolution(disp);
+            const uint32_t size = LV_DRAW_BUF_SIZE(W, H, LV_COLOR_FORMAT_RGB565);
+            lv_draw_buf_init(&keep->buf, W, H, LV_COLOR_FORMAT_RGB565, 0, ::espn::psram_alloc(size), size);
+            lv_draw_buf_set_flag(&keep->buf, LV_IMAGE_FLAGS_MODIFIABLE);
+            lv_obj_t *page = id(gd_f1_page)->obj;
+            keep->canvas = lv_canvas_create(page);
+            lv_canvas_set_draw_buf(keep->canvas, &keep->buf);
+            lv_obj_set_pos(keep->canvas, 0, 0);
+            keep->frame.px = (uint16_t *) keep->buf.data;
+            keep->frame.stride = (int) (keep->buf.header.stride / 2);
+            keep->frame.w = (int) W;
+            keep->frame.h = (int) H;
             for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
-              lv_obj_t *l = lv_label_create(lv_obj_get_parent(cv));
+              lv_obj_t *l = lv_label_create(page);
               lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
               lv_label_set_text(l, "");
               lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
@@ -98,12 +110,8 @@ script:
           ::espn::F1Frame &f = keep->frame;
           Was *const was = keep->was;
           lv_obj_t *const *const labels = keep->label;
-          f.px = (uint16_t *) buf->data;
-          f.stride = (int) (buf->header.stride / 2);
-          f.w = W < (int32_t) buf->header.w ? (int) W : (int) buf->header.w;
-          f.h = 64;
           id(gameday_ctl).f1_draw(f);
-          lv_obj_invalidate(cv);
+          lv_obj_invalidate(keep->canvas);
 
           // The texts: each label keeps its last place, font, spacing,
           // colour and words, and only what changed is set again.
@@ -164,14 +172,6 @@ lvgl:
       on_load:
         then:
           - script.execute: gd_f1_draw
-      widgets:
-        # The pixels: two panels wide, a single panel uses its left half
-        - canvas:
-            id: gd_f1_canvas
-            x: 0
-            y: 0
-            width: 128
-            height: 64
 
 lvgl_page_manager:
   pages:

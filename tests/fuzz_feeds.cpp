@@ -21,6 +21,7 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "racing.h"
+#include "racing_big.h"
 #include "racing_page.h"
 #include "ufc.h"
 #include "ufc_page.h"
@@ -65,9 +66,9 @@ template<size_t N> void check_text(const char (&s)[N], const char *what) {
 struct Canvas {
   std::vector<uint16_t> px;
   F1Frame f;
-  explicit Canvas(int w) : px((size_t) w * 64) {
+  Canvas(int w, int h) : px((size_t) w * h) {
     this->f.w = w;
-    this->f.h = 64;
+    this->f.h = h;
     this->f.px = this->px.data();
   }
 };
@@ -103,12 +104,13 @@ void f1_when(char *out, size_t n, int64_t at, int64_t now) {
   out[o] = '\0';
 }
 
-// Every screen of the F1 page at both widths: each scene, each moment the
+// Every screen of the F1 page at every size: each scene, each moment the
 // race queued and each kind at a few ages, between sessions, and a message.
 size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, int64_t now) {
   size_t n = 0;
-  for (int wide = 0; wide < 2; wide++) {
-    Canvas c(wide ? 128 : 64);
+  static const int kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  for (const auto &size : kSizes) {
+    Canvas c(size[0], size[1]);
     F1PageState ps;
     F1Director d;
     F1PageIn in;
@@ -123,12 +125,12 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
     in.session = s >= 0 ? f1_session_word(w.s[s]) : "RACE";
     for (uint8_t sc = 0; sc <= (uint8_t) F1Scene::COUNT; sc++) {
       d.scene = (F1Scene) sc;
-      n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+      n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
     }
     // The track map again a moment later, so the cars glide on a frame.
     d.scene = F1Scene::TRACK;
     in.now_ms = now_ms + 700;
-    n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+    n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
     in.now_ms = now_ms;
     std::vector<F1Moment> moments(r.moment, r.moment + r.nm);
     for (F1MomentKind k : {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH}) {
@@ -145,7 +147,7 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
       for (uint32_t age : {0u, 6000u}) {
         d.playing = m;
         d.play_ms = now_ms - age;
-        n += (size_t) f1_draw(c.f, in, ps) + f1_frame_sum(c.f);
+        n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
       }
     d.playing = F1Moment{};
     // Between sessions: each session still to come, then the next Grand Prix.
@@ -163,12 +165,12 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
         idle.next_what = "RACE WEEKEND";
       }
       idle.next_when = when;
-      n += (size_t) f1_draw(c.f, idle, ps) + f1_frame_sum(c.f);
+      n += (size_t) f1_page_draw(c.f, idle, ps) + f1_frame_sum(c.f);
     }
     F1PageIn msg;
     msg.msg_title = s >= 0 ? f1_session_word(w.s[s]) : "F1";
     msg.msg_sub = "Waiting for timing";
-    n += (size_t) f1_draw(c.f, msg, ps) + f1_frame_sum(c.f);
+    n += (size_t) f1_page_draw(c.f, msg, ps) + f1_frame_sum(c.f);
   }
   return n;
 }

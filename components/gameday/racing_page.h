@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "racing.h"
@@ -33,7 +34,7 @@ namespace espn {
 
 // ---- The frame -------------------------------------------------------------
 
-constexpr uint8_t kF1Texts = 24;  // the running order's six rows take 19
+constexpr uint8_t kF1Texts = 40;  // the running order's twelve rows on a bigger screen take 39
 // Spleen 5x8, 6x12, 8x16 and 16x32: the page's spleen_8, _12, _16, _32.
 enum class F1Font : uint8_t { F8, F12, F16, F32 };
 inline int f1_cell_w(F1Font f) { return f == F1Font::F8 ? 5 : f == F1Font::F12 ? 6 : f == F1Font::F16 ? 8 : 16; }
@@ -54,6 +55,9 @@ struct F1Frame {
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
 };
+
+// A bigger screen than one or two modules: two rows of two, or four in a row.
+inline bool f1_big(const F1Frame &f) { return f.w >= 256 || f.h >= 128; }
 
 inline uint16_t f1_565(uint32_t rgb) {
   return (uint16_t) (((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
@@ -293,7 +297,7 @@ struct F1TrackFit {
   const void *src{nullptr};
   int bx{0}, by{0}, bw{0}, bh{0};
   float x[kF1TrackPts + 1]{}, y[kF1TrackPts + 1]{}, cum[kF1TrackPts + 1]{};
-  int8_t rx[kF1TrackPts + 1]{}, ry[kF1TrackPts + 1]{};  // each point on its pixel
+  int16_t rx[kF1TrackPts + 1]{}, ry[kF1TrackPts + 1]{};  // each point on its pixel
   uint8_t n{0};  // points, the first repeated at the end
   float len{0};
   // The loop turns from +x toward +y (clockwise on the panel, where y runs
@@ -328,8 +332,8 @@ struct F1TrackFit {
       x[i] = ox + (o.pt[k][0] - minx) * s;
       y[i] = oy + (o.pt[k][1] - miny) * s;
       cum[i] = i == 0 ? 0 : cum[i - 1] + std::sqrt((x[i] - x[i - 1]) * (x[i] - x[i - 1]) + (y[i] - y[i - 1]) * (y[i] - y[i - 1]));
-      rx[i] = (int8_t) std::lround(x[i]);
-      ry[i] = (int8_t) std::lround(y[i]);
+      rx[i] = (int16_t) std::lround(x[i]);
+      ry[i] = (int16_t) std::lround(y[i]);
     }
     n = (uint8_t) (m + 1);
     len = cum[m];
@@ -396,7 +400,7 @@ constexpr uint8_t kF1Trail = 4;
 struct F1Glide {
   uint32_t id{0};
   float frac{-1};  // where the dot is drawn, -1 before the first frame
-  int8_t tx[kF1Trail]{}, ty[kF1Trail]{};
+  int16_t tx[kF1Trail]{}, ty[kF1Trail]{};
   uint8_t nt{0};
   // Beside the car ahead: 0 on the racing line, 1 off it to the outside of
   // the circuit, -1 to the inside. Kept until the two are clear apart.
@@ -430,6 +434,12 @@ struct F1PageState {
   uint32_t bat_a{0}, bat_b{0};
   int32_t bat_gap0{-1};
   uint8_t bat_lap0{0};
+  // The big track's line (racing_big.h): the car ahead and the driver it is
+  // about, their gap when this lap began, and whether the last one closed it
+  uint32_t line_a{0}, line_b{0};
+  int32_t line_gap{0};
+  uint8_t line_lap{0};
+  bool line_closing{false};
 };
 
 // The page select moved to or from F1 because the panel did it (the boot's
@@ -550,20 +560,33 @@ inline void f1_beside(const F1TrackFit &fit, F1Glide &g, int x, int y, const int
   }
 }
 
-inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
+// Where the two cars the text names were drawn; on is false for one that
+// isn't on the map (nobody followed, or out).
+struct F1Named {
+  bool on{false};
+  int16_t x{0}, y{0};
+};
+
+// The circuit where ps.fit has it, and every car on it. `thick` draws the
+// line two pixels wide. `named` gets the followed driver, then the leader
+// (one who is both is the leader).
+inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool thick, F1Named (&named)[2]) {
   const F1Race &r = *in.race;
-  const bool wide = f.w >= 128;
-  char t[24];
-  if (wide)
-    ps.fit.fit(in.outline, 1, 1, 62, 62);
-  else
-    ps.fit.fit(in.outline, 1, 10, 62, 53);
   // The circuit
-  for (uint8_t i = 1; i < ps.fit.n; i++)
-    f1_line(f, ps.fit.rx[i - 1], ps.fit.ry[i - 1], ps.fit.rx[i], ps.fit.ry[i], kF1TrackRgb);
+  for (uint8_t i = 1; i < ps.fit.n; i++) {
+    const int x0 = ps.fit.rx[i - 1], y0 = ps.fit.ry[i - 1], x1 = ps.fit.rx[i], y1 = ps.fit.ry[i];
+    f1_line(f, x0, y0, x1, y1, kF1TrackRgb);
+    if (thick) {
+      const bool flat = std::abs(x1 - x0) > std::abs(y1 - y0);  // the second pixel under it, else beside it
+      f1_line(f, x0 + !flat, y0 + flat, x1 + !flat, y1 + flat, kF1TrackRgb);
+    }
+  }
   int sx, sy;
   ps.fit.at(0, sx, sy);
-  f1_px(f, sx, sy, kF1Grey);
+  if (f1_big(f))
+    f1_rect(f, sx - 1, sy - 2, sx, sy + 2, kF1White);
+  else
+    f1_px(f, sx, sy, kF1Grey);
   // The leader's place on its lap
   float lead = 0;
   if (r.state == F1State::IN && r.lap_ms != 0 && r.lap_len_ms > 0) {
@@ -635,7 +658,6 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   // Backmarkers first, so the leader is drawn on top. The cars the text
   // names (the leader, the followed driver) wait until the rest are down,
   // so no other dot covers their outline.
-  int8_t named_x[2]{}, named_y[2]{};
   int named_i[2] = {-1, -1};
   for (int i = (int) r.n - 1; i >= 0; i--) {
     const F1Car &c = r.car[i];
@@ -647,18 +669,19 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     for (uint8_t k = 0; k < g.nt; k++)
       f1_px(f, g.tx[k], g.ty[k], f1_dim(c.rgb, 110 - 25 * k));
     if (step && (g.nt == 0 || g.tx[0] != x || g.ty[0] != y)) {
-      memmove(g.tx + 1, g.tx, kF1Trail - 1);
-      memmove(g.ty + 1, g.ty, kF1Trail - 1);
-      g.tx[0] = (int8_t) x;
-      g.ty[0] = (int8_t) y;
+      memmove(g.tx + 1, g.tx, sizeof(g.tx[0]) * (kF1Trail - 1));
+      memmove(g.ty + 1, g.ty, sizeof(g.ty[0]) * (kF1Trail - 1));
+      g.tx[0] = (int16_t) x;
+      g.ty[0] = (int16_t) y;
       if (g.nt < kF1Trail)
         g.nt++;
     }
     const int k = i == 0 ? 1 : (i == in.follow ? 0 : -1);
     if (k >= 0) {
       named_i[k] = i;
-      named_x[k] = (int8_t) x;
-      named_y[k] = (int8_t) y;
+      named[k].on = true;
+      named[k].x = (int16_t) x;
+      named[k].y = (int16_t) y;
       continue;
     }
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, c.rgb);
@@ -669,10 +692,22 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   for (int k = 0; k < 2; k++) {
     if (named_i[k] < 0)
       continue;
-    const int x = named_x[k], y = named_y[k];
+    const int x = named[k].x, y = named[k].y;
     f1_box(f, x - 2, y - 2, x + 2, y + 2, k == 1 ? kF1Gold : kF1White);
     f1_rect(f, x - 1, y - 1, x + 1, y + 1, r.car[named_i[k]].rgb);
   }
+}
+
+inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
+  const F1Race &r = *in.race;
+  const bool wide = f.w >= 128;
+  char t[24];
+  if (wide)
+    ps.fit.fit(in.outline, 1, 1, 62, 62);
+  else
+    ps.fit.fit(in.outline, 1, 10, 62, 53);
+  F1Named named[2];
+  f1_track_map(f, in, ps, false, named);
   f1_lap_text(t, sizeof(t), r, in.session);
   if (wide) {
     const int x0 = 68;
@@ -711,6 +746,25 @@ inline void f1_track_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   f1_caution(f, r);
 }
 
+// The gap ribbon's scale in seconds: the furthest gap on the lead lap,
+// rounded up. nogap counts the cars still racing that have no gap to show.
+inline int f1_gap_span(const F1Race &r, uint8_t &nogap) {
+  int32_t far = 0;
+  nogap = 0;
+  for (uint8_t i = 1; i < r.n; i++) {
+    const int32_t g = f1_gap(r, i);
+    if (g > far)
+      far = g;
+    if (g < 0 && !r.car[i].out && f1_laps_down(r, i) == 0)
+      nogap++;
+  }
+  static const int kSpans[] = {10, 20, 30, 45, 60, 90, 120, 150};
+  for (int s : kSpans)
+    if (s * 1000 >= far)
+      return s;
+  return 150;
+}
+
 inline void f1_ribbon_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const F1Race &r = *in.race;
   const bool wide = f.w >= 128;
@@ -720,23 +774,8 @@ inline void f1_ribbon_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const int fx = f1_flag_box(f, f1_text_w(t, F1Font::F8) + 3, 0, r.flag);
   if (wide)
     f1_text(f, fx + 1, 0, "GAP", kF1Grey);
-  // The scale: the furthest gap on the lead lap, rounded up
-  int32_t far = 0;
   uint8_t nogap = 0;
-  for (uint8_t i = 1; i < r.n; i++) {
-    const int32_t g = f1_gap(r, i);
-    if (g > far)
-      far = g;
-    if (g < 0 && !r.car[i].out && f1_laps_down(r, i) == 0)
-      nogap++;
-  }
-  static const int kSpans[] = {10, 20, 30, 45, 60, 90, 120, 150};
-  int span = 150;
-  for (int s : kSpans)
-    if (s * 1000 >= far) {
-      span = s;
-      break;
-    }
+  const int span = f1_gap_span(r, nogap);
   const int x0 = wide ? 4 : 2, x1 = wide ? 123 : 61, base = 40;
   f1_line(f, x0, base + 2, x1, base + 2, kF1Dim);
   const int tick = span <= 20 ? 5 : span <= 60 ? 10 : 30;
@@ -1125,7 +1164,8 @@ inline void f1_moment_screen(F1Frame &f, const F1PageIn &in) {
 inline int f1_wrap(F1Frame &f, int y, const char *words, F1Font font, uint32_t rgb, int max_lines) {
   char buf[48];
   snprintf(buf, sizeof(buf), "%s", words);
-  const int per = f.w / f1_cell_w(font);
+  const int fit = f.w / f1_cell_w(font), most = (int) sizeof(F1Text::s) - 1;
+  const int per = fit < most ? fit : most;
   if ((int) strlen(buf) > per * max_lines || (max_lines == 1 && (int) strlen(buf) > per)) {
     char *gp = strstr(buf, "GRAND PRIX");
     if (gp != nullptr)
