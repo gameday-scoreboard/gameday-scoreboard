@@ -266,7 +266,7 @@ build/test_weather_page: test_weather_page.cpp $(PARSER_OBJS) $(wildcard ../comp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_page.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
-# The shape a panel starts in: the built-as fill and Factory Reset (panel_shape.h).
+# The shape a panel starts in: the bench's built-as byte and Factory Reset (panel_shape.h).
 build/test_panel_shape: test_panel_shape.cpp ../components/panel_layout/panel_shape.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_panel_shape.cpp -o $@ $(LDFLAGS)

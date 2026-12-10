@@ -40,11 +40,13 @@ class PanelLayout : public Component {
   // up. A change is saved and restarts a screen that has two rows.
   bool serpentine() const { return this->serpentine_; }
   void set_serpentine(bool on);
-  // The shape the panel was built as (panel_shape.h boot_shape), what Factory
-  // Reset comes back to. Panel size changes the setting, not this.
+  // The shape a ready-made unit was built as, written at the bench
+  // (panel_shape.h shape_byte), what Factory Reset comes back to. False on a
+  // panel built at home. Panel size changes the setting, not this.
+  bool has_built() const { return this->has_built_; }
   uint8_t built_cols() const { return this->built_.cols; }
   uint8_t built_rows() const { return this->built_.rows; }
-  // Erases every setting and restarts, keeping the built-as shape. The
+  // Erases every setting and restarts, keeping the bench's built-as byte. The
   // Factory Reset button and the boot button's long hold run it.
   void factory_reset();
 
@@ -61,7 +63,10 @@ class PanelLayout : public Component {
   uint8_t rows_{1};
   uint8_t big_{panel_shape::kBigGame};
   bool serpentine_{false};
-  panel_shape::Shape built_{1, 1};
+  bool has_built_{false};
+  panel_shape::Shape built_{0, 0};
+  bool built_byte_present_{false};  // the bench's byte, kept through Factory Reset as read
+  uint8_t built_byte_{0};
   Hub75PanelLayout grid_start_{Hub75PanelLayout::TOP_RIGHT_DOWN};  // two rows, serpentine: the bottom row turned over
   Hub75PanelLayout layout_{Hub75PanelLayout::HORIZONTAL};          // what setup() gave the driver
   ESPPreferenceObject pref_;       // modules wide

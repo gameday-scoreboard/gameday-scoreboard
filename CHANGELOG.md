@@ -54,7 +54,6 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### 🐛 Fixes
 
-- 🖼️ **Factory reset** brings the panel back at the size it was built as, where it went back to its firmware's starting size and a 64x64 panel could come back drawn as 128x64
 - 🧭 Run setup again on the device page and pick a different setup, and what **Game days only** or **Clock and scores** set before is undone, where the panel could still go dark between games
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again
 - 💬 Messages on the device page, like **Device did not respond**, show in front of setup and the team chooser, where on a phone they were hidden behind it

@@ -28,44 +28,41 @@ inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
   return false;
 }
 
-// The shape a panel was built as, kept apart from its settings so Factory
+// The shape a ready-made unit was built as, written at the bench
+// (scripts/factory_flash.py) and kept apart from its settings so Factory
 // Reset can come back to it: one byte, modules wide in the high four bits
-// and rows in the low four (0x21 is one 128x64 panel). 0 is none.
+// and rows in the low four (0x21 is one 128x64 panel). 0 is none. Only the
+// bench writes it: a panel built at home has none, and the firmware never
+// fills one in, so a Factory Reset there comes back at the build's default.
 inline uint8_t shape_byte(int cols, int rows) { return (uint8_t) (((cols & 0x0F) << 4) | (rows & 0x0F)); }
 inline Shape shape_of_byte(uint8_t b) { return Shape{(uint8_t) (b >> 4), (uint8_t) (b & 0x0F)}; }
 
 // What a panel starts in, worked out at boot from what flash holds:
-//  - its saved shape (the Panel size setting), when it has one this build drives;
-//  - the built-as byte, when it holds a shape this build drives;
-//  - the build's default, one row of default_cols modules.
-// No built-as shape yet means the panel was just installed or updated from
-// firmware without one: it is filled once, from the saved shape (so an update
-// never changes the picture) or else the default. No saved shape means a
-// fresh install or a Factory Reset: the panel starts in its built-as shape
-// and saves that as its setting.
+//  - its saved shape (the Panel size setting), when it has one this build
+//    drives, so an update never changes the picture;
+//  - else the built-as shape, when the byte holds one this build drives;
+//  - else the build's default, one row of default_cols modules.
+// No saved shape means a fresh install or a Factory Reset: the shape the
+// panel starts in is saved as its setting.
 struct BootShape {
   Shape shape;      // what the panel drives this boot
   bool save_shape;  // shape goes into the saved setting
-  Shape built;      // the built-as shape
-  bool save_built;  // built goes into the built-as byte
+  bool has_built;   // the byte holds a built-as shape this build drives
+  Shape built;      // that shape, when has_built
 };
 
 inline BootShape boot_shape(bool has_saved, Shape saved, bool has_built, uint8_t built_byte, int default_cols,
                             int max_cols, int max_rows) {
   const bool saved_ok = has_saved && shape_ok(saved.cols, saved.rows, max_cols, max_rows);
   const Shape stored_built = shape_of_byte(built_byte);
-  const bool built_ok = has_built && shape_ok(stored_built.cols, stored_built.rows, max_cols, max_rows);
   BootShape out{};
-  if (built_ok) {
+  out.has_built = has_built && shape_ok(stored_built.cols, stored_built.rows, max_cols, max_rows);
+  if (out.has_built)
     out.built = stored_built;
-  } else {
-    out.built = saved_ok ? saved : Shape{(uint8_t) default_cols, 1};
-    out.save_built = true;
-  }
   if (saved_ok) {
     out.shape = saved;
   } else {
-    out.shape = out.built;
+    out.shape = out.has_built ? stored_built : Shape{(uint8_t) default_cols, 1};
     out.save_shape = true;
   }
   return out;
