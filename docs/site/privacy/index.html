@@ -38,18 +38,20 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="sub">Effective 2026-12-08.</p>
+  <p class="sub">Effective 2026-12-09.</p>
 
   <div class="card">
     <h2>The short version</h2>
-    <p>There's no account and nothing tracking you. The app and the panel talk to each other over your home network. The panel talks to ESPN for scores, to GitHub for firmware updates, and to a weather service for game-day forecasts, plus, if you turn them on, the weather and a flight tracker for your town. The only time something you wrote reaches us is when you send us an idea or a problem report, and then it's only what you typed and chose to include.</p>
+    <p>There's no account and nothing tracking you. The app and the panel talk to each other over your home network. The panel talks to ESPN for scores, to GitHub for firmware updates, to public time servers for its clock, and to a weather service for game-day forecasts, plus, if you turn them on, the weather and a flight tracker for your town. The only time something you wrote reaches us is when you send us an idea or a problem report, and then it's only what you typed and chose to include.</p>
   </div>
 
   <div class="card">
     <h2>What the panel does</h2>
-    <p>The panel asks ESPN's public site for your team's schedule, scores and headlines, and downloads team logos from ESPN's image servers. It checks this site for firmware updates every six hours. None of that carries any information about you, only the team you picked and a request for the current schedule.</p>
-    <p>When ESPN has no forecast for an outdoor game coming up, the panel asks Open-Meteo for the weather at kickoff, sending the stadium's city and the hour of the game, nothing about you. If you set a town for the weather, the panel sends that town (or ZIP code) and your time zone to Open-Meteo, which answers with its forecast. If you turn on flights, the panel asks adsb.lol for the planes around your town, sending the town's location rounded to about a kilometer, and asks adsbdb for a plane's route by its flight number. Your street address never goes out. A message list from a web address and game events go only to the addresses you type in.</p>
-    <p>The panel's own web page, opened in your browser, asks ESPN for today's games and team logos and GitHub for release notes, so those sites see your browser's address the way any website does. Nothing about you goes with it.</p>
+    <p>The panel asks ESPN's public servers for schedules, scores and headlines, and downloads team logos and other pictures from ESPN's image servers. When it joins a Wi-Fi network, it also asks ESPN for one tiny page, to tell whether that network wants a sign-in first. It checks this site for firmware updates every six hours and downloads them from here. It sets its clock from the public time servers at pool.ntp.org, about every 15 minutes. None of that says who you are. ESPN sees which teams, leagues and games the panel asks about, this site sees which board the firmware is for, and the time servers are only asked for the time.</p>
+    <p>When ESPN has no forecast for an outdoor game coming up, the panel asks Open-Meteo for the weather at kickoff, sending the stadium's city, its location and the hour of the game, nothing about you. If you set a town for the weather, the panel sends that town (or ZIP code) to Open-Meteo to find it. While the weather is on, it then asks for the forecast about every half hour, sending the town's location and your time zone.</p>
+    <p>While Flights is on the screen, the panel asks adsb.lol for the planes around your town once a minute, or every 30 seconds with an adsb.lol key. It sends the town's location rounded to about a kilometer, how far out to look, and your key if you added one. It asks adsbdb for a plane's route by its flight number. Both also see the panel's firmware version. If you add your own flight receiver, the panel reads that instead, and asks adsb.lol only when the receiver doesn't answer.</p>
+    <p>If you type in a web address for a message list, the panel reads the list from there. If you type one in for game events, the panel sends it what happens in the games it follows, with the panel's name.</p>
+    <p>The panel's own web page, opened in your browser, asks ESPN for today's games and team logos and GitHub for release notes, so those sites see your browser's address the way any website does. If you search for a golfer to follow, what you type goes to ESPN. Nothing else about you goes with it.</p>
     <p>The panel's web page also asks our ideas server whether the Help shape Game Day box is open, and sends your idea there only when you press Send. Its Report a problem form sends a <a href="#problem-reports">problem report</a> to our support system, also only when you press Send.</p>
   </div>
 
@@ -96,7 +98,7 @@
   <div class="card">
     <h2>What we don't do</h2>
     <p>No accounts. No analytics. No advertising. The panel never sends a crash on its own: its last crash reaches us only in a problem report you send. We never sell or share what you send us: your idea, your report, your email and your panel details stay with us and the services named on this page that handle them for us.</p>
-    <p>Like any website, ESPN, GitHub (which hosts this site and the firmware updates), Open-Meteo, adsb.lol and adsbdb see the IP address a request comes from, and so do our ideas server, our support system and the Beta Lab. Apart from the scrambled forms above, we don't keep it.</p>
+    <p>Like any website, ESPN, GitHub (which hosts this site and the firmware updates), the time servers, Open-Meteo, adsb.lol and adsbdb see the IP address a request comes from, and so do our ideas server, our support system and the Beta Lab. Apart from the scrambled forms above, we don't keep it.</p>
   </div>
 
   <div class="card">
