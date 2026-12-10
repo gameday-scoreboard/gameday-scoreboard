@@ -303,7 +303,7 @@ INITIAL = {
     # The Flights page (flights.h): distance step, facing, receiver, whether
     # an adsb.lol key is set (the key itself is never sent), and fl, what the
     # page is doing: rebuilt by state_doc() from these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "flrx": "", "flkey_set": False,
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
            "place": "", "radius": ""},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
@@ -1323,6 +1323,9 @@ def apply_set(kv):
         elif k == "flface":
             if whole_int(v) and 0 <= int(v) <= 8:
                 STATE["flface"] = int(v)
+        elif k == "fllook":
+            if whole_int(v) and 0 <= int(v) <= 3:
+                STATE["fllook"] = int(v)
         elif k == "flrx":
             if fl_text_ok(v):
                 STATE["flrx"] = v
@@ -1766,7 +1769,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

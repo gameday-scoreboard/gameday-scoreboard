@@ -114,7 +114,7 @@ struct Settings {
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
-  int flrad{kFlRadiusDefault}, flface{0};
+  int flrad{kFlRadiusDefault}, flface{0}, fllook{0};
   std::string flrx, flkey;
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
@@ -266,6 +266,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("flrad", s.flrad);
   num("flface", s.flface);
+  num("fllook", s.fllook);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -618,6 +619,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     }
     case SetKind::FL_RADIUS: s.flrad = op.value; break;
     case SetKind::FL_FACE: s.flface = op.value; break;
+    case SetKind::FL_LOOK: s.fllook = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
@@ -805,6 +807,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
+  doc["fllook"] = s.fllook;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
   {

@@ -4740,7 +4740,7 @@ const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 
 const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, read_s: -1, wait_s: 0, err: "none", place: "", radius: "" }, o);
 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
-  await reset(request, { flrad: null, flface: null, flrx: null, flkey_set: null, fl: null });
+  await reset(request, { flrad: null, flface: null, fllook: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
   await tab(page, "customize");
   await expect(page.locator("#hostname")).not.toBeEmpty();
@@ -4804,6 +4804,12 @@ test("flights: Within and Facing post, in the weather's units, and the card says
   await facing.selectOption({ label: "Southwest" });
   await expectSet(request, { flface: "6" });
   await expect.poll(async () => (await deviceState(request)).flface).toBe(6);
+  const look = card.getByRole("combobox", { name: /^Look/ });
+  await expect(look).toHaveValue("0");
+  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
+  await look.selectOption({ label: "Flight board" });
+  await expectSet(request, { fllook: "3" });
+  await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
 
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
