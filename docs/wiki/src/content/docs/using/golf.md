@@ -36,7 +36,7 @@ The search needs the phone or computer you're using to reach ESPN. The panel kee
 
 The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, five seconds a page, and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
 
-While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon.
+While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon. If ESPN answers with no tournament at all while one is being played, the panel keeps the leaderboard it has and reads again at the same pace.
 
 Between tournaments, the last final stays up for four days. After that the card takes no turns until the next tournament has scores: ESPN lists the field before an event with everyone level, in no order, and that isn't a leaderboard. The panel checks every few hours, and every half hour from 12 hours before the event's date.
 
