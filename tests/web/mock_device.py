@@ -2405,4 +2405,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(0 if selftest() else 1)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    # Python queues 5 connections by default, and Windows resets the ones past that.
+    ThreadingHTTPServer.request_queue_size = 128
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

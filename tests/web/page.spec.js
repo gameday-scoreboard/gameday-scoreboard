@@ -4884,6 +4884,55 @@ test("flights: with no town the card points to Weather", async ({ page, request 
   await expect(page.locator(".lsheet").getByRole("button", { name: "Add Weather" })).toBeVisible();
 });
 
+test("a town typed and not looked up yet outlasts a setting changed beside it and a failed look up", async ({ page, request }) => {
+  await reset(request, { wxon: true, town: "Coppell" });
+  await page.goto("/");
+  await tab(page, "display");
+  const town = page.locator("#town");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(town).toHaveValue("Coppell");
+  await town.fill("Dallas");
+  await choose(page.locator("#wxUnit"), "2");
+  await expectSet(request, { wxunit: "2" });
+  await expect(town).toHaveValue("Dallas");
+
+  await reset(request, { wxon: true, town: "Coppell" }, ["set"]);
+  await page.locator("#townGo").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(town).toHaveValue("Dallas");
+  await reset(request, { wxon: true, town: "Coppell" });
+  await page.locator("#townGo").click();
+  await expectSet(request, { town: "Dallas" });
+
+  // A town set somewhere else still shows
+  await request.post("/gameday/set?town=Frisco");
+  await push(request);
+  await expect(town).toHaveValue("Frisco");
+});
+
+test("flights: a receiver address typed and not saved yet outlasts a setting changed beside it and a failed save", async ({ page, request }) => {
+  await reset(request, flTown);
+  await page.goto("/");
+  await tab(page, "customize");
+  const rx = page.locator("#flRx");
+  await rx.fill("192.168.1.50");
+  await choose(page.locator("#flFace"), "3");
+  await expectSet(request, { flface: "3" });
+  await expect(rx).toHaveValue("192.168.1.50");
+
+  await reset(request, flTown, ["set"]);
+  await page.locator("#flRxSave").click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(rx).toHaveValue("192.168.1.50");
+  await reset(request, flTown);
+  await page.locator("#flRxSave").click();
+  await expectSet(request, { flrx: "192.168.1.50" });
+
+  await request.post("/gameday/set?flrx=192.168.1.60");
+  await push(request);
+  await expect(rx).toHaveValue("192.168.1.60");
+});
+
 test("flights: the receiver address saves and clears, and one with a space stays here", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
