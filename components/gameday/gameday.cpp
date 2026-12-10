@@ -993,10 +993,8 @@ void GamedayComponent::schedule_tick_() {
   int want = ::espn::scheduled_list(this->prefs10_.opt, this->prefs9_.count, now.day_of_week - 1,
                                     now.hour * 60 + now.minute);
   bool locked = this->favorites_mode_() && this->fav_locked_;
-  // Live games or a remote button's team or league is up, not a playlist.
-  const bool other = this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0;
   Prefs10 &p = this->prefs10_;
-  ::espn::SchedStep st = ::espn::schedule_step(want, p.sched_applied, this->prefs9_.active, locked, other);
+  ::espn::SchedStep st = ::espn::schedule_step(want, p.sched_applied, this->prefs9_.active, locked, this->sched_other_());
   if (st.start) {
     if (p.sched_applied == 0) {
       p.sched_before = this->prefs9_.active;
@@ -8784,6 +8782,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   }
   doc["list"] = this->prefs9_.active;
   doc["sched"] = this->prefs10_.sched_applied;  // the playlist a schedule put on, 0 = none
+  {
+    const Prefs10 &p = this->prefs10_;
+    this->sched_backup_ = ::espn::sched_backup(
+        p.sched_applied, this->prefs9_.active, this->sched_other_(), this->prefs2_.mode,
+        ::espn::read_mode(p.sched_mode) >= 0 ? p.sched_mode : (uint8_t) Mode::FAVORITES,
+        ::espn::schedule_back({(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(),
+                              this->tourney_rows_()));
+  }
   // The four WizMote buttons: what each is set to (remote_text) and whether
   // that is gone, so the button does its default for now.
   JsonArray remote = doc["remote"].to<JsonArray>();
@@ -12517,7 +12523,8 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
         this->scroll_number_ != nullptr && this->scroll_number_->has_state() ? (int) this->scroll_number_->state : -1;
     // The live mask isn't in the state (its live list is what the panel scans
     // now); one 16-bit read, so the web server can take it as it is.
-    ::espn::settings_from_state(in.as<JsonObjectConst>(), this->prefs7_.live_mask, brightness, scroll, out);
+    ::espn::settings_from_state(in.as<JsonObjectConst>(), this->prefs7_.live_mask, brightness, scroll, out,
+                                this->sched_backup_);
     PsString body;  // a few KB with 16 favorites and their playlists
     serializeJson(out, body);
     request->send(200, "application/json", body.c_str());

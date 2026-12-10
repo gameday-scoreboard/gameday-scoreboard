@@ -1720,6 +1720,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref10_;
   Prefs10 prefs10_{};
+  // Live games or a remote button's team or league is up, not a playlist.
+  bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
+  // What a backup keeps during a schedule's hours (playlists.h sched_backup).
+  // The main loop writes it with the state document, the web server reads it.
+  std::atomic<uint32_t> sched_backup_{0};
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
   ESPPreferenceObject lb_pref_;
   uint32_t leaderboards_{0};
