@@ -64,12 +64,12 @@ is the short version.
   that `entities.json` lacks, or the file lists one the page or firmware
   dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
   panel). A change there is an API change for the apps.
-- A struct saved with `make_preference<T>` keeps its size: on ESP32 a blob
-  of another length fails to load, so every setting in it resets at the
-  update. Use its spare bytes, or save the new fields under a new
-  preference key. Each has a `static_assert(sizeof(T) == <number>)` beside
-  it; `python3 scripts/saved_size_lint.py .` (CI runs it) fails for one
-  without.
+- A struct saved with `make_preference<T>` or `nvs_set_blob` keeps its size:
+  on ESP32 a blob of another length fails to load, so every setting in it
+  resets at the update. Use its spare bytes, or save the new fields under a
+  new preference key. Each has a `static_assert(sizeof(T) == <number>)`
+  beside it; `python3 scripts/saved_size_lint.py .` (CI runs it) fails for
+  one without.
 - A panel that restarted from a crash, a watchdog or a brownout keeps the
   report in flash (`components/crash_report`, `GET /gameday/crash`).
   `python3 scripts/crash_report.py <panel>` prints it and decodes the
