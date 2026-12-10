@@ -3499,10 +3499,11 @@ const homeColleges = (state) => {
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
-      b.onclick = () => {
+      b.onclick = async () => {
         if (b.dataset.cols === cur) return;
-        document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = true));
-        setGD({ panels: b.dataset.cols });
+        const wait = (on) => document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = on));
+        wait(true);
+        if (!(await setGD({ panels: b.dataset.cols }))) return wait(false);
         const as = "Restarting as " + (b.dataset.cols === "2" ? "128x64" : "64x64");
         toast(as);
         waitForReboot("", as + ". This page reconnects when the panel is back.");

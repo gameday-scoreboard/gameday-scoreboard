@@ -3295,6 +3295,29 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await expect(page.locator('#panels .panelpick[data-cols="2"]')).toBeDisabled();
 });
 
+test("a panel size the panel never got doesn't say it's restarting, and can be picked again", async ({ page, request }) => {
+  await reset(request, { panels: 2 }, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await toastLog(page);
+  const one = page.locator('#panels .panelpick[data-cols="1"]');
+  await one.click();
+  // One tap is enough while it waits for the answer
+  await expect(one).toBeDisabled();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#panels .panelpick:disabled")).toHaveCount(0);
+  await expect(page.locator('#panels .panelpick[data-cols="2"]')).toHaveAttribute("aria-pressed", "true");
+
+  await reset(request, { panels: 2 });
+  await one.click();
+  await expectSet(request, { panels: "1" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
+  await expect(page.locator("#gone")).toHaveText(/^Restarting as 64x64/);
+});
+
 // A 128x64 owner sees no 64x64 wording anywhere until the Panel size row is
 // opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);

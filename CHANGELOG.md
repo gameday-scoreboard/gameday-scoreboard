@@ -66,6 +66,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - 💬 Messages on the device page, like **Device did not respond**, show in front of setup and the team chooser, where on a phone they were hidden behind it
 - ↩️ A dropdown, number box or slider on the device page goes back to what the panel has when a change doesn't get through, so picking it again sends it
 - 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
+- 📐 A **Panel size** change that doesn't get through no longer says the panel is restarting, and you can pick the size again
 - 🔄 **Live games**: **Update ready** no longer comes onto the ticker, and an automatic update no longer installs, in the moment the panel moves from one live game to the next
 - 📶 The device page says **Reset Wi-Fi** keeps the saved networks, where it said the panel forgets its network
 - 📶 A network typed on the panel's hotspot page or sent over USB shows **Joining** and its name, and **Can't join** when the name or password is wrong, instead of **Power cut?** or **Lost Wi-Fi**
