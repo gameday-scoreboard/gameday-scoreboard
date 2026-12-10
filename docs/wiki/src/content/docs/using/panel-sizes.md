@@ -43,7 +43,7 @@ The Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only ch
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
-Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) puts the layout back to the one the firmware starts on: 128x64 for the Game Day Scoreboard and the two-panel DIY build, 64x64 for the one-panel DIY build.
+Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) puts the layout back to the one the firmware starts on: 128x64 for the Game Day Scoreboard and the Waveshare DIY build, 64x64 for the MoonHub75 DIY build. A MoonHub75 board installed with the 128x64 choice starts at 128x64 until its first update, then resets to 64x64 like the others; see [Panels and power](/diy/panels/#change-the-layout).
 
 ## Wrong size?
 

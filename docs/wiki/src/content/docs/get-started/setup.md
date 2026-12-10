@@ -25,7 +25,7 @@ Open the [Game Day app](/get-started/the-app/). It finds the new panel over Blue
 
 Setting it up on your phone's hotspot? An iPhone's Personal Hotspot only shows up while its settings screen is open, so open **Settings > Personal Hotspot** on that iPhone and leave it open while you pick from the list. If it's still missing, tap the round arrow above the list. The panel looks again, which takes about 10 seconds. A hotspot you just turned on can take a minute to show, so tap it again if you need to.
 
-:::note[Coming in the next app and panel updates]
+:::note[Coming in the next app update]
 In the iPhone and Android apps the list refreshes by itself. While it's on screen the app asks the panel to look again every 30 seconds, so a hotspot you just turned on shows up within about a minute with no tap. Networks already on the list keep their place, new ones are added under them, and the network you picked stays picked. The round arrow still looks again right away.
 :::
 
@@ -77,9 +77,9 @@ On Wi-Fi that's slow to let the panel in, the panel can still finish joining a f
 
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
 
-After those 30 seconds a new panel goes back to **Scan to set up**. Before, it said it was waiting for that network after a power cut, and later that Wi-Fi was lost.
+After those 30 seconds a new panel goes back to **Scan to set up**.
 
-About a second after the panel joins your Wi-Fi, it ends the Bluetooth connection with the app and turns Bluetooth off, and the app carries on over Wi-Fi. Before, a panel could restart a few seconds after joining while the app was still connected, and the app then said it couldn't reach the panel.
+About a second after the panel joins your Wi-Fi, it ends the Bluetooth connection with the app and turns Bluetooth off, and the app carries on over Wi-Fi.
 
 ## Without the app: use the panel's hotspot
 
@@ -109,9 +109,9 @@ Some bar, hotel and dorm Wi-Fi lets the panel join and then wants a sign-in on a
 
 The moment the panel joins the Wi-Fi you just gave it, it says so: **Connected** in big letters over your network's name, with gold confetti, for about 4 seconds. That's your sign that setup worked.
 
-If you set the panel up from the app, it then says **Next: Pick a team in the Game Day app**. The app is already open on your phone, so there's no QR code and no address.
+If you set the panel up from the app and it has no team yet, it then says **Next: Pick a team in the Game Day app**. The app is already open on your phone, so there's no QR code and no address. A panel that already has a team goes straight to the board.
 
-If you set it up on the hotspot page, it shows a QR code with **Scan to pick a team**: beside the words on the 128x64 panel, taking turns with them on a single 64x64 panel. Point your phone's camera at it to open the panel's device page, where you pick your team and change settings. See [The device page](/using/device-page/).
+If you set it up on the hotspot page, it shows a QR code with **Scan to pick a team**, with or without a team: beside the words on the 128x64 panel, taking turns with them on a single 64x64 panel. Point your phone's camera at it to open the panel's device page, where you pick your team and change settings. See [The device page](/using/device-page/).
 
 The panel shows this for 45 seconds, or until you pick a team. You don't have to pick a team: a panel with none shows live games from every league. A panel with no team asks once and never brings setup back over the board, even after a restart. Pick a team any time later in the app or on the device page.
 
@@ -140,10 +140,10 @@ While setup is open, the panel answers each choice on its own screen, so you can
 
 - At first it says **SETTING UP** (**SETUP** on a single 64x64 panel) in gold, and **Your choices show up here**.
 - The name you give it under **Where is this scoreboard?** shows under **This panel is** (**This is** on 64x64) in the biggest letters that fit, like **Living room**: as soon as you tap one, or when you tap **Next** after typing one. A long name takes two lines. On a 64x64 panel, a name too long for two lines of big letters takes up to four lines of smaller ones, without **This is**. It stays until your next choice.
-- **Where's home?** shows your town in big letters as you typed it, like **Coppell, TX**, its weather now in blue, like **54° Cloudy**, and how many home teams **Add all** offers in green, like **5 home teams nearby**: the same number as the button, so the panel and the page agree. A town with no home teams near it says **No home teams nearby** in grey. On a 64x64 panel the town drops its state (**Coppell**), a long one takes two lines, and the count takes two lines (**5 home teams**, then **nearby**) when there's room. The weather comes in a few seconds after the town is found, even while a game is live, whether the Weather card is on or not. Until the town and its weather come in, the weather line says **Looking it up**; a town the panel can't find says **Town not found** (**Not found** on 64x64), and the page says **No place found**. It stays until your next choice; adding the teams shows them in the row of logos.
+- **Where's home?** shows your town in big letters as you typed it, like **Coppell, TX**, its weather now in blue, like **54° Cloudy**, and how many home teams **Add all** offers in green, like **5 home teams nearby**: the same number as the button, so the panel and the page agree. A town with no home teams near it says **No home teams nearby** in grey. On a 64x64 panel the town drops its state (**Coppell**), a long one takes two lines, and the count takes two lines (**5 home teams**, then **nearby**) when there's room. The weather comes in a few seconds after the town is found, even while a game is live, whether the Weather card is on or not. Until the town and its weather come in, the weather line says **Looking it up**; a town the panel can't find says **Town not found** (**Not found** on 64x64), and the page says **Couldn't find** and the town. It stays until your next choice; adding the teams shows them in the row of logos.
 - With **Use my location** in the app, **Where's home?** shows your home teams' logos too, dim, under the town: they're offered, not added yet, and the last line says **Add all 5 on your phone** (**Add all 5?** on 64x64). Tap **Add all** and they slide into the row under **YOUR TEAMS**, lighting up as they go. **No thanks** takes them off the screen, and so does going on to another step without adding them: if you come back to **Where's home?**, it shows your town and the count without the dim logos.
-- Each team you add, one at a time or with **Add all**, joins a row of logos under **YOUR TEAMS** (**TEAMS** on 64x64). The newest has a gold line under it and its name in green below, like **FC Dallas added** (**+FC Dallas** on 64x64); several added at once say how many, like **5 teams added** (**+5 teams**). A team you take off leaves the row. The logos get smaller as the row grows; on a 64x64 panel with a long list, the oldest teams drop off the screen to make room.
-- Moving the **Brightness** slider shows **BRIGHTNESS** (**BRIGHT** on 64x64), the level as a number like **40%** and a white bar that follows your finger. 3 seconds after you stop, the panel goes back to what it showed before.
+- Each team you add, one at a time or with **Add all**, joins a row of logos under **YOUR TEAMS** (**TEAMS** on 64x64). The newest has a gold line under it and its name in green below, like **FC Dallas added** (**+FC Dallas** on 64x64); several added at once say how many, like **5 teams added** (**+5 teams**). A team you take off leaves the row and says so in grey, like **FC Dallas taken off** (**-FC Dallas** on 64x64), and with every team taken off the panel says **No teams yet**. The logos get smaller as the row grows; on a 64x64 panel with a long list, the oldest teams drop off the screen to make room.
+- Moving the **Brightness** slider shows **BRIGHTNESS** (**BRIGHT** on 64x64), the level as a number like **40%**, a white bar that follows your finger and **slide on your phone** (**slide** on 64x64). 3 seconds after you stop, the panel goes back to what it showed before.
 - **What's this panel for?** and **Between games** step the setup screen aside, so the panel shows what it will really look like.
 - **Nothing, dark until a game** (or **Game days only**) is the one that doesn't: the panel says **BETWEEN GAMES** (**BETWEEN** on 64x64), **Dark until your next game** (**Dark until next game** on 64x64), with your next game's logo and start, like **Sun 3:25 PM**. It stays lit until **You're all set**.
 - Each tap under **Celebrations** on **Big moments** plays a sample on the panel, for up to 4 seconds: exactly what a score of your first team plays, in its colors, like **TOUCHDOWN!** with fireworks for a football team or the quick flash. With no team picked yet, it's the panel's own **GAME DAY!**. **Nothing** shows **No celebrations** for 2 seconds.
@@ -165,7 +165,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 ### Quick start
 
 1. **Where is this scoreboard?**, as above.
-2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
+2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. If the panel can't find it, the page says **Couldn't find** the town and asks for the city and state, or a ZIP code. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
 
    Under it, the teams near you:
    - **Home teams** shows the pro teams of the nearest metro area, like **Home teams, Dallas-Fort Worth**, all ticked. Tap a logo to untick it, then **Add all** adds the ticked ones to your teams, leagues in season first, since your teams' order is the order they take the panel.
