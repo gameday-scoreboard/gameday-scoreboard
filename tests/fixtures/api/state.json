@@ -11,6 +11,7 @@
   "built": "128x64",
   "mode": 4,
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,
@@ -188,6 +189,7 @@
   "wxon": true,
   "wxpage": false,
   "wxunit": 0,
+  "wxline": 0,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},

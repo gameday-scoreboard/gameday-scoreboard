@@ -34,6 +34,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <strings.h>
 
 #include "espn_parse.h"
 #include "poll_timing.h"
@@ -68,6 +69,9 @@ constexpr uint32_t kUfcIdleMs = 30 * 60 * 1000;
 constexpr int64_t kUfcNearS = 60 * 60;
 // A finished bout stays on the board this long, unless the next one starts
 constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
+// The same for the night's last bout. ESPN took four minutes to correct a
+// 12/5/2026 result (ufc_result.h).
+constexpr uint32_t kUfcLastHoldMs = 15 * 60 * 1000;
 // The round clock stops counting this long after the read it came from, so a
 // read that fails doesn't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
@@ -258,10 +262,26 @@ inline uint32_t ufc_id(JsonVariantConst v) {
 
 inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
 
+// Where the last word of s[0..len) starts, 0 when it is the only one.
+inline size_t ufc_last_word(const char *s, size_t len) {
+  while (len > 0 && s[len - 1] != ' ')
+    len--;
+  return len;
+}
+
+// A last word that isn't a name by itself: "Jr.", "SR", "III".
+inline bool ufc_suffix(const char *word) {
+  for (const char *s : {"JR", "JR.", "SR", "SR.", "II", "III", "IV"})
+    if (strcasecmp(word, s) == 0)
+      return true;
+  return false;
+}
+
 }  // namespace detail
 
 // The surname, as the board names a fighter: what follows the initial in
-// ESPN's shortName ("I. Machado Garry"), else the last word of displayName.
+// ESPN's shortName ("I. Machado Garry"), else the last word of displayName,
+// with the word before it when that is a "Jr." or a "III".
 inline void ufc_surname(char *out, size_t n, const char *short_name, const char *display_name) {
   const char *src = nullptr;
   if (short_name != nullptr) {
@@ -270,8 +290,10 @@ inline void ufc_surname(char *out, size_t n, const char *short_name, const char 
       src = dot + 2;
   }
   if (src == nullptr && display_name != nullptr && display_name[0] != '\0') {
-    const char *sp = strrchr(display_name, ' ');
-    src = sp != nullptr && sp[1] != '\0' ? sp + 1 : display_name;
+    size_t at = detail::ufc_last_word(display_name, strlen(display_name));
+    if (at > 0 && detail::ufc_suffix(display_name + at))
+      at = detail::ufc_last_word(display_name, at - 1);
+    src = display_name[at] != '\0' ? display_name + at : display_name;
   }
   if (src == nullptr)
     src = short_name;
@@ -555,7 +577,7 @@ inline bool ufc_between(const UfcCard &c, const UfcBout &b) {
 }
 
 // The bout the board shows, of the ones the owner follows: the one on, else
-// `held` (a bout that just ended, kept kUfcHoldMs by the caller; 0 for none)
+// `held` (a bout that just ended, kept ufc_hold_ms by the caller; 0 for none)
 // while it is still listed, else the one walking out, else during the card
 // the next to fight, else before it the first with a fighter they follow,
 // else the last of them (the main event, before the card and once it is
@@ -600,6 +622,11 @@ inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
     return left ? kUfcCardMs : kUfcDoneMs;
   return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
 }
+
+// How long a bout that just ended is held on the board. The night's last one
+// has nothing waiting behind it, so it is held, and read every kUfcCardMs,
+// until ESPN has settled its result.
+inline uint32_t ufc_hold_ms(const UfcCard &c) { return ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs; }
 
 // Seconds left in the round now, counted down from the read at read_ms
 // while the round is on

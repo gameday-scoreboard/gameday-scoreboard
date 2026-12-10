@@ -723,6 +723,13 @@ inline bool wx_card_ready(bool on, const std::string &town, bool lookup_answered
 // The wxunit setting: auto (the town's country, else the time zone), F or C.
 constexpr uint8_t kWxUnitAuto = 0, kWxUnitF = 1, kWxUnitC = 2;
 
+// The wxline setting, the Weather page's bottom line (weather_page.h): the
+// facts take turns, or the line stays on one. Saved by number.
+enum class WxHold : uint8_t { TURNS, HILO, RAIN_WIND, HOURS, HUMIDITY, SUN };
+constexpr uint8_t kWxHolds = 6;
+// A saved number this firmware doesn't know takes turns.
+inline WxHold wx_hold_from_stored(uint8_t v) { return v < kWxHolds ? (WxHold) v : WxHold::TURNS; }
+
 // Places that read Fahrenheit: the US and its territories, and a few others.
 inline bool wx_country_f(const std::string &cc) {
   static const char *kF[] = {"US", "PR", "GU", "VI", "AS", "MP", "UM", "LR", "BS", "BZ", "KY", "PW", "FM", "MH"};

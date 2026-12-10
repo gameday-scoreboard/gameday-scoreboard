@@ -90,14 +90,14 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | --- | --- |
 | **Take over** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. |
 | **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. |
-| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every set number of minutes. |
+| **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every **Switch every**, from 5 seconds to 30 minutes. |
 
 ### Live games
 
 | Setting | What it does |
 | --- | --- |
-| **Switch every** | Moves to another game in progress after this many minutes, 1 to 30. A new panel starts at 1. |
-| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every** minutes; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
+| **Switch every** | Moves to another game in progress after this long: 5, 10, 15, 30 or 45 seconds, or 1 to 30 minutes. A new panel starts at 1 minute. |
+| **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
 ### Choosing teams
@@ -208,7 +208,7 @@ The cards, in the order they take turns:
 
 Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town). A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or men's college basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).
 
-The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast.
+The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast. **Bottom line** picks whether the [Weather page](/using/weather/#the-line-along-the-bottom)'s bottom line takes turns or stays on one thing.
 
 ## Customize
 

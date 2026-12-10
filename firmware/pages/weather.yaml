@@ -11,8 +11,9 @@
 # dark color, and one line of facts on the ground that takes turns every
 # 5 s: the chance of rain and the wind, the high and low, the next hours,
 # the humidity, the sunset. Rain on the way and a live game of the owner's
-# are turns too. A 256x64 strip and a 128x128 square keep six columns of
-# the next 12 hours. What it says and where is components/gameday/
+# are turns too, unless the owner's Bottom line setting holds the line on one
+# fact. A 256x64 strip and a 128x128 square keep six columns of the next 12
+# hours. What it says and where is components/gameday/
 # weather_page.h's; gd_wxp_draw draws the sky and its texts into one canvas
 # on the screen's picture in PSRAM, which Flights shares (components/
 # gameday/screen_picture.h). With no forecast to draw, the page is a message

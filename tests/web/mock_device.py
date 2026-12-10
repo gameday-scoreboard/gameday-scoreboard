@@ -268,7 +268,7 @@ def team(lg, tid):
 
 INITIAL = {
     "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game", "serpentine": False, "built": "128x64",
-    "mode": 4, "rotate": 1, "lockon": 15, "release": 30, "collide": 0,
+    "mode": 4, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
     # Tournament rows (tourney.h): the ones offered now, {"k", "n"}, and the one
@@ -293,7 +293,7 @@ INITIAL = {
     "hook": "", "pregame": 15,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -576,6 +576,26 @@ def whole_int(v):
 
 def clamp(v, lo, hi):
     return min(LIMITS[hi], max(LIMITS[lo], v))
+
+
+# Switch every's steps under a minute (startup.h kRotateSecondSteps).
+ROTATE_SECOND_STEPS = tuple(int(n) for n in re.findall(r"\d+", re.search(
+    r"kRotateSecondSteps\[\] = \{(.*?)\};", (REPO / "components/gameday/startup.h").read_text(encoding="utf-8")).group(1)))
+
+
+def snap_rotate_seconds(v):
+    # startup.h snap_rotate_seconds: the nearest step under a minute, whole minutes from there
+    if v >= 60:
+        return clamp(v // 60 + (1 if v % 60 >= 30 else 0), "kRotateMinMinutes", "kRotateMaxMinutes") * 60
+    if v > ROTATE_SECOND_STEPS[-1] and 60 - v <= v - ROTATE_SECOND_STEPS[-1]:
+        return 60
+    return min(reversed(ROTATE_SECOND_STEPS), key=lambda s: abs(v - s))
+
+
+def set_rotate_seconds(v):
+    # set_rotate_seconds: under a minute the minutes read 1, for firmware without the seconds
+    STATE["rotsec"] = v
+    STATE["rotate"] = v // 60 if v >= 60 else LIMITS["kRotateMinMinutes"]
 
 
 # message.h's emoji(): left out of a message rather than drawn as '?'.
@@ -1147,6 +1167,10 @@ def apply_set(kv):
         elif k == "rotate":
             if whole_int(v):
                 STATE["rotate"] = clamp(int(v), "kRotateMinMinutes", "kRotateMaxMinutes")
+                STATE["rotsec"] = STATE["rotate"] * 60
+        elif k == "rotsec":
+            if whole_int(v):
+                set_rotate_seconds(snap_rotate_seconds(int(v)))
         elif k == "lockon":
             if whole_int(v):
                 STATE["lockon"] = clamp(int(v), "kLockonMinMinutes", "kLockonMaxMinutes")
@@ -1317,6 +1341,9 @@ def apply_set(kv):
             if v in ("0", "1", "2"):
                 STATE["wxunit"] = int(v)
                 wx_units()
+        elif k == "wxline":
+            if whole_int(v) and 0 <= int(v) <= 5:
+                STATE["wxline"] = int(v)
         elif k == "flrad":
             if whole_int(v) and 0 <= int(v) < len(FL_RADIUS_MI):
                 STATE["flrad"] = int(v)
@@ -1768,13 +1795,13 @@ def import_settings(doc):
                 return fail(k + " should be a whole number.")
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
-                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2),
+                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
             # Out of range is left out and listed (newer firmware may take more).
-            if lo is not None and not lo <= v <= hi:
+            if (lo is not None and not lo <= v <= hi) or (k == "rotsec" and snap_rotate_seconds(v) != v):
                 skipped.append(f"{k}={v}")
                 continue
             if k == "panels":

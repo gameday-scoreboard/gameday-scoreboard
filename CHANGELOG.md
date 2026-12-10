@@ -37,16 +37,17 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report.
+Switch every goes down to 5 seconds, UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each race's own circuit and reads every gap every 10 seconds, and the device page can send support a problem report.
 
 ### ✨ New
 
 - 🥊 **UFC** under **Showing**: the bout on, both fighters' faces with their names in their corner's color, the round and the clock, the weight class and title fights, with a flash for each knockdown, a splash for each result (KO, submission, decision, draw or no contest), between bouts who is up next and the last result, a countdown in the days before and the tale of the tape on fight day. Follow the main event, the main card or the whole card, and fighters by name, on the **UFC** card under Customize
 - ⚽ The NWSL on the soccer board: follow any of its 16 clubs from the new **NWSL** tab, with the same match ticker, Up next fixtures and season recap as MLS
-- 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots
+- 🏁 **F1**: the track map draws the real circuit of each Grand Prix, run the way the cars run, with its start/finish line where the race starts, and a car right on top of the one ahead steps just off the line so the two show as two dots. On a 256x64 or 128x128 screen the track fills the screen, with a line about your driver and the car ahead
 - 📰 **Other games' scores** on the Ticker card: after the game's own line, the ticker runs the day's other games in the leagues you follow, three at a time, in team colors (off to start)
+- ⏱️ **Switch every** goes below a minute, to 45, 30, 15, 10 or 5 seconds, for a quicker turn through the live games or your favorites on **Alternate**
 - ✈️ **Flights** has three looks: a radar scope with every plane where it is, the plane crossing the sky out your window, and an airport flight board in the airline's colors. **Look** on the Flights card picks one, or lets them take turns
-- 🌤️ The **Weather** page is the sky outside, sun, clouds, rain, snow or a storm moving across the whole screen, with the temperature, what it feels like, and a line that takes turns: the chance of rain and the wind, the high and low, the next hours, the humidity and the sunset
+- 🌤️ The **Weather** page is the sky outside, sun, clouds, rain, snow or a storm moving across the whole screen, with the temperature, what it feels like, and a line that takes turns: the chance of rain and the wind, the high and low, the next hours, the humidity and the sunset. **Bottom line** under Weather keeps it on the one you pick
 - 🆘 **Report a problem** under **Help** on the device page's **Device** tab sends what happened and the panel's details to Game Day support, and shows you everything it sends before you press **Send**
 - 💬 The start-up and Wi-Fi screens are reworded to say what to do next, like **Scan to set up**, **Lost Wi-Fi** with your network's name, and **Let go to reset Wi-Fi** when you hold the button
 - ⛳ **Golf** page films: the cut line plays once ESPN makes the cut after the second round
@@ -90,6 +91,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - ⚽ **Big plays** in soccer: two teammates with the same last name who score one each no longer get a **BRACE!**
 - ⛅ With five or more outdoor favorites, the next game's forecast comes up with its card, and is read every three hours instead of on every turn
 - 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
+- 🎄 **Holiday effects**: an effect you pick on the holiday stays until your next game is near, where the holiday's came back after the next message card
 - 🌧️ **Weather** page: rain, snow and storms start at the hour the forecast has them, where **Rain after 4 PM**, **Rain now** and the chance of rain ran an hour late
 - ✈️ **Flights**: an **ADS-B receiver** address copied from the browser, like **http://192.168.1.50/tar1090/**, works
 - 📶 Setup from the app on slow Wi-Fi: a panel that finishes joining just after **Can't join** keeps that network, where it forgot it at the next restart

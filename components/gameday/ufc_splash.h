@@ -40,14 +40,7 @@ namespace detail {
 inline void ufc_word(UfcCanvas &c, int y, const char *s, uint32_t rgb, bool big) {
   const int len = (int) strlen(s);
   if (big && len * 16 <= c.w) {
-    int x = c.w / 2 - len * 8;
-    for (; *s != '\0'; s++, x += 16) {
-      const uint8_t *rows = kSpleen8x16[*s - kPixelFontFirst];
-      for (int r = 0; r < 16; r++)
-        for (int k = 0; k < 8; k++)
-          if (rows[r] & (0x80 >> k))
-            ufc_fill(c, x + k * 2, y + r * 2, x + k * 2 + 1, y + r * 2 + 1, rgb);
-    }
+    ufc_text_big(c, c.w / 2, y, s, rgb);
     return;
   }
   ufc_text_c(c, c.w / 2, y + (big ? 8 : 0), s, rgb, len * 8 <= c.w ? UfcFont::F16 : UfcFont::F12);
@@ -55,9 +48,8 @@ inline void ufc_word(UfcCanvas &c, int y, const char *s, uint32_t rgb, bool big)
 
 // The winner in gold, or both fighters when nobody won: on one line, or two
 // on a single panel. `y` is the top of a 16 pixel row.
-inline void ufc_splash_names(UfcCanvas &c, int y, const UfcBout &b) {
+inline void ufc_splash_names(UfcCanvas &c, int y, const UfcBout &b, const UfcFighter *w) {
   char line[48];
-  const UfcFighter *w = ufc_winner(b);
   if (w != nullptr) {
     ufc_fit(line, sizeof(line), ufc_name_or_tba(*w), (size_t) (c.w / 5));
   } else {
@@ -94,7 +86,8 @@ inline size_t ufc_wrap(const char *s, size_t max) {
 }
 
 // How, the round and the time; on a single panel the winner's record too
-inline void ufc_splash_how(UfcCanvas &c, const UfcBout &b, const UfcResult &r, const UfcSplash &s) {
+inline void ufc_splash_how(UfcCanvas &c, const UfcBout &b, const UfcResult &r, const UfcSplash &s,
+                           const UfcFighter *w) {
   char when[16] = "", line[48];
   const int cx = c.w / 2;
   if (b.round > 0) {
@@ -121,7 +114,6 @@ inline void ufc_splash_how(UfcCanvas &c, const UfcBout &b, const UfcResult &r, c
     return;
   }
   ufc_text_c(c, cx, 46, when, kUfcWhite, UfcFont::F8);
-  const UfcFighter *w = ufc_winner(b);
   const char *before = w == nullptr ? "" : w == &b.red ? s.red_before : s.blue_before;
   char after[kUfcRecordMax + 2];
   ufc_record_won(after, sizeof(after), before);
@@ -132,8 +124,8 @@ inline void ufc_splash_how(UfcCanvas &c, const UfcBout &b, const UfcResult &r, c
 }
 
 // The judges' three cards, the winner's total first (red's when nobody won)
-inline void ufc_splash_judges(UfcCanvas &c, const UfcBout &b) {
-  const bool blue = ufc_winner(b) == &b.blue;
+inline void ufc_splash_judges(UfcCanvas &c, const UfcBout &b, const UfcFighter *w) {
+  const bool blue = w == &b.blue;
   const UfcFighter &a = blue ? b.blue : b.red, &z = blue ? b.red : b.blue;
   const bool wide = c.w >= 128;
   for (int i = 0; i < 3; i++) {
@@ -162,12 +154,13 @@ inline bool ufc_splash_draw(UfcCanvas &c, const UfcBout &b, const UfcResult &r, 
   }
   const bool wide = c.w >= 128;
   const bool judges = s.cards_ms != 0 && ms >= s.cards_ms;
+  const UfcFighter *w = ufc_winner(b, r.method);  // null when nobody won
   detail::ufc_word(c, 0, word, rgb, wide);
-  detail::ufc_splash_names(c, wide ? (judges ? 31 : 33) : 18, b);
+  detail::ufc_splash_names(c, wide ? (judges ? 31 : 33) : 18, b, w);
   if (judges)
-    detail::ufc_splash_judges(c, b);
+    detail::ufc_splash_judges(c, b, w);
   else
-    detail::ufc_splash_how(c, b, r, s);
+    detail::ufc_splash_how(c, b, r, s, w);
   return true;
 }
 

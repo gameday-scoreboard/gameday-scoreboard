@@ -544,6 +544,109 @@ static void test_rain_and_live() {
   CHECK_STR(r[0], "Hi 82  Lo 67");
 }
 
+// The line held on one fact: the same words whatever the time of the turn, a
+// live game or rain on the way, at every size.
+static void test_held() {
+  WxForecast f;
+  std::string json = slurp("fixtures/wx_forecast_sky_coppell.json");
+  CHECK(parse_forecast(json, f));
+  const int32_t now = wx_days_from_civil(2026, 12, 9) * 1440 + 19 * 60 + 30;
+  GameSnapshot g;
+  g.valid = true;
+  g.state = GameState::IN;
+  g.team_abbr = "DAL";
+  g.opp_abbr = "PHI";
+  g.team_score = 21;
+  g.opp_score = 17;
+  auto held = [&](const WxForecast &fc, int32_t at_min, WxHold hold, int w, int h, bool fahr = true) {
+    WxPageIn in = page_in(at_min, w, h);
+    in.fahrenheit = fahr;
+    in.hold = hold;
+    uint32_t rgb = 0;
+    const std::string s = line_at(in, fc, 0, nullptr, &rgb);
+    CHECK(wx_letters(s.c_str()) <= wx_line_max(w));
+    CHECK_EQ(rgb, kWxsLight);
+    // Two minutes of turns, with and without a live game
+    for (uint8_t live = 0; live < 2; live++) {
+      in.n_live = live;
+      in.live[0] = &g;
+      for (int64_t e = 0; e < 120; e += kWxFactTurnS)
+        CHECK_STR(line_at(in, fc, e), s);
+    }
+    return s;
+  };
+  struct Want {
+    WxHold hold;
+    const char *wide, *small;
+  };
+  const Want want[] = {
+      {WxHold::HILO, "Hi 62  Lo 43", "Hi 62 Lo 43"},
+      {WxHold::RAIN_WIND, "Rain 0%  Wind 7 mph", "0% 7 mph"},
+      {WxHold::HOURS, "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0", "9 PM 47\xC2\xB0"},
+      {WxHold::HUMIDITY, "Humidity 44%", "Humidity 44%"},
+      {WxHold::SUN, "Sunrise 7:20 AM", "Sunrise 7:20"},
+  };
+  CHECK_EQ(sizeof(want) / sizeof(want[0]), (size_t) kWxHolds - 1);
+  for (const Want &x : want) {
+    CHECK_STR(held(f, now, x.hold, 128, 64), x.wide);
+    // The bigger screens too, the next hours beside their columns
+    CHECK_STR(held(f, now, x.hold, 256, 64), x.wide);
+    CHECK_STR(held(f, now, x.hold, 128, 128), x.wide);
+    CHECK_STR(held(f, now, x.hold, 64, 64), x.small);
+  }
+  // After 9 PM the high and low are tomorrow's, as in its turn
+  CHECK_STR(held(coppell(), at(21, 0), WxHold::HILO, 128, 64), "Tomorrow 48 / 36");
+
+  // Storms on the way (60% from 3 PM) don't take the held line: it stays the
+  // chance and the wind, and fits 64 wide at its longest
+  WxForecast s;
+  json = slurp("fixtures/wx_forecast_hourly_storms.json");
+  CHECK(parse_forecast(json, s));
+  s.wind10 = 322;
+  CHECK_STR(held(s, at(5, 0), WxHold::RAIN_WIND, 128, 64), "Rain 60%  Wind 20 mph");
+  CHECK_STR(held(s, at(5, 0), WxHold::RAIN_WIND, 64, 64), "60% 20 mph");
+  CHECK_STR(held(s, at(5, 0), WxHold::RAIN_WIND, 64, 64, false), "60% 32 km/h");
+  CHECK_STR(held(s, at(5, 0), WxHold::HILO, 64, 64), "Hi 56 Lo 40");
+  WxForecast gale = s;
+  gale.hours[0].pop = 100;
+  gale.wind10 = 1609;
+  CHECK_STR(held(gale, at(3, 20), WxHold::RAIN_WIND, 64, 64), "100% 100 mph");
+  CHECK_STR(held(gale, at(3, 20), WxHold::RAIN_WIND, 64, 64, false), "100% 161km/h");
+  // Only one of the two in the read: its own words
+  WxForecast part = s;
+  part.wind10 = kWxNoFact;
+  CHECK_STR(held(part, at(5, 0), WxHold::RAIN_WIND, 64, 64), "Rain 60%");
+  part = s;
+  part.n_hours = 0;
+  CHECK_STR(held(part, at(5, 0), WxHold::RAIN_WIND, 64, 64), "Wind 20 mph");
+
+  // A fact the read hasn't: the high and low, never bare ground
+  WxForecast bare = f;
+  bare.humidity = bare.wind10 = kWxNoFact;
+  bare.n_hours = 0;
+  for (size_t i = 0; i < kWxSunDays; i++)
+    bare.sunrise[i] = bare.sunset[i] = kWxNoSun;
+  for (const Want &x : want)
+    CHECK_STR(held(bare, now, x.hold, 128, 64), "Hi 62  Lo 43");
+
+  // Under a message a held line stays empty through a live game
+  WxPageIn m = page_in(now);
+  m.fresh = false;
+  m.n_live = 1;
+  m.live[0] = &g;
+  CHECK_STR(line_at(m, f, 0), "DAL 21 PHI 17");
+  m.hold = WxHold::HUMIDITY;
+  CHECK_STR(line_at(m, f, 0), "");
+
+  // The saved number: 0, a panel from before the setting, and one this
+  // firmware doesn't know take turns
+  CHECK(wx_hold_from_stored(0) == WxHold::TURNS);
+  CHECK(wx_hold_from_stored(1) == WxHold::HILO);
+  CHECK(wx_hold_from_stored(5) == WxHold::SUN);
+  CHECK(wx_hold_from_stored(6) == WxHold::TURNS);
+  CHECK(wx_hold_from_stored(255) == WxHold::TURNS);
+}
+
 // The texts' places on each screen: inside it, off the ground (but the line
 // and the columns), clear of each other and of the storm's bolt, at the
 // hottest and coldest temperatures in F and C.
@@ -776,6 +879,7 @@ int main() {
   test_page();
   test_sky_facts();
   test_rain_and_live();
+  test_held();
   test_layout();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);

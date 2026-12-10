@@ -10,6 +10,7 @@
     "ncaa:2294"
   ],
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,
@@ -70,6 +71,7 @@
   "town": "75019",
   "wxon": true,
   "wxunit": 0,
+  "wxline": 0,
   "flrad": 1,
   "flface": 0,
   "fllook": 0,

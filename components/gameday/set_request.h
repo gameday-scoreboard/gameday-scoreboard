@@ -38,7 +38,7 @@
 namespace espn {
 
 // In the order the firmware applies them, whatever order the request uses.
-constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "fav3",
+constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
                                     "favs",   "today",    "live",   "autoupd", "count",   "match",
@@ -47,7 +47,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "fllook",  "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "flrad",   "flface",  "fllook",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -522,6 +522,7 @@ inline std::string remote_text(const RemoteTarget &t) {
 enum class SetKind : uint8_t {
   MODE,      // value, read_mode's
   ROTATE,    // value, minutes
+  ROTSEC,    // value, seconds on Switch every's steps (startup.h snap_rotate_seconds)
   FAV_SLOT,  // slot (1-4), team (id 0 clears the slot)
   TZ,        // value, index into kTimezones
   TZ_AUTO,   // on
@@ -577,6 +578,7 @@ enum class SetKind : uint8_t {
   TOWN,         // text, the weather card's town (weather.h); "" clears it and turns the card off
   WXON,         // on, the weather card between games
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
+  WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, the way the owner's window faces: 0 any, 1 to 8 for N to NW (flights.h facing_ok)
@@ -670,6 +672,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     if (!parse_whole_int(v, op.value))
       return false;
     op.value = clamp_rotate_minutes(op.value);
+    return true;
+  }
+  if (k == "rotsec") {
+    op.kind = SetKind::ROTSEC;
+    if (!parse_whole_int(v, op.value))
+      return false;
+    op.value = snap_rotate_seconds(op.value);
     return true;
   }
   if (k == "lockon") {
@@ -993,6 +1002,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::WXUNIT;
     op.value = v == "0" ? kWxUnitAuto : v == "1" ? kWxUnitF : v == "2" ? kWxUnitC : -1;
     return op.value >= 0;
+  }
+  if (k == "wxline") {
+    op.kind = SetKind::WXLINE;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxHolds;
   }
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;

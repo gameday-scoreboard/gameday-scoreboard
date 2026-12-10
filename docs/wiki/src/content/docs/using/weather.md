@@ -62,13 +62,29 @@ When rain, snow or storms have a 50% chance or more in the next 12 hours, the ch
 
 The wind is in mph when the page shows °F and in km/h with °C. A turn the forecast has nothing for is skipped.
 
+### Keep the line on one thing
+
+If you'd rather not wait for the one you want, **Bottom line** under **Weather** on the device page (below **Degrees**) holds the line still. **Takes turns** is what a new panel starts with. The others stay on one:
+
+| Bottom line | What stays up |
+|---|---|
+| **Stay on high and low** | **Hi 74  Lo 53**, and tomorrow's from 9 PM to midnight |
+| **Stay on rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
+| **Stay on the next hours** | **12PM 68° 2PM 73° 4PM 74°**, or one hour on a 64x64 panel |
+| **Stay on humidity** | **Humidity 48%** |
+| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first |
+
+The numbers keep up with the forecast, but nothing else takes the line: a live score doesn't show on the Weather page, and neither does rain on the way. Pick **Takes turns** to get both back. If the forecast doesn't have the one you picked, like a sunset in the far north in winter, the line shows the high and low.
+
+The change shows on the panel right away and stays through restarts and updates.
+
 ### Bigger screens
 
-Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band; two rows of two puts them on the ground under it. With the columns always there, the line skips its next hours turn.
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band; two rows of two puts them on the ground under it. With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**.
 
 ### Messages
 
-When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom.
+When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
@@ -100,4 +116,4 @@ If a read fails, the panel tries again a little later, waiting longer each time 
 
 The panel asks [Open-Meteo](https://open-meteo.com/), a free weather service, for your town's place and forecast. It needs no account or key. Your town and the panel's time zone go to Open-Meteo for the forecast, the time zone so that its days are your days; nothing else about you or the panel does. For the kickoff forecast the panel sends the stadium's city, like "Green Bay, WI", and the hour of kickoff.
 
-The town, the switch and **Degrees** are kept in a [settings backup](/using/backup/).
+The town, the switch, **Degrees** and **Bottom line** are kept in a [settings backup](/using/backup/).
