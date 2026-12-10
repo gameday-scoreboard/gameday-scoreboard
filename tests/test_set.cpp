@@ -1664,20 +1664,31 @@ void test_list_options() {
   SCHECK(dm.second == 10 * 60 && !list_scheduled(sun, dm.first, dm.second), "10 AM CST, not yet");
 
   // The tick's steps (schedule_step)
-  SchedStep st = schedule_step(2, 0, 0, false);
+  SchedStep st = schedule_step(2, 0, 0, false, false);
   SCHECK(st.start && st.list == 2 && !st.restore, "a schedule starts");
-  st = schedule_step(2, 2, 2, false);
+  st = schedule_step(2, 2, 2, false, false);
   SCHECK(!st.start && !st.restore, "under way: nothing");
-  st = schedule_step(2, 0, 0, true);
+  st = schedule_step(2, 0, 0, true, false);
   SCHECK(!st.start && !st.restore, "a locked game finishes first");
-  st = schedule_step(0, 2, 2, false);
+  st = schedule_step(0, 2, 2, false, false);
   SCHECK(st.restore && !st.start, "over: back to what played");
-  st = schedule_step(0, 2, 1, false);
+  st = schedule_step(0, 2, 1, false, false);
   SCHECK(!st.restore && !st.start, "over, but the owner picked another list: it stays");
-  st = schedule_step(3, 2, 2, false);
+  st = schedule_step(3, 2, 2, false, false);
   SCHECK(st.start && st.list == 3, "a higher list's schedule takes over");
-  st = schedule_step(0, 2, 2, true);
+  st = schedule_step(0, 2, 2, true, false);
   SCHECK(!st.restore, "over, but locked: wait");
+  st = schedule_step(0, 2, 2, false, true);
+  SCHECK(!st.restore && !st.start, "over, but the owner picked Live games or a remote button: it stays");
+  SCHECK(st.settle, "and Favorite teams is back on what it played before");
+  st = schedule_step(0, 2, 1, false, true);
+  SCHECK(!st.restore && !st.settle, "another list, then Live games: both stay");
+  st = schedule_step(0, 2, 2, false, false);
+  SCHECK(st.restore && !st.settle, "nothing picked: back to what played, on the panel too");
+  st = schedule_step(2, 2, 2, false, true);
+  SCHECK(!st.start && !st.restore && !st.settle, "Live games picked during the hours: the schedule doesn't take it back");
+  st = schedule_step(2, 0, 0, false, true);
+  SCHECK(st.start && st.list == 2, "a start still switches from Live games");
 
   // What plays after the hours (schedule_back). Rows: football is sport row
   // 1, bit 0; tournament row 3 is bit 2.
