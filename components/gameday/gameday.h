@@ -799,6 +799,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
+  // What Favorite teams plays next (a playlist, a sport row or a tournament
+  // row, 1 up; all 0 every favorite), with the board left as it is.
+  void save_playing_(uint8_t n, uint8_t row, uint8_t tourney);
   // Plays playlist n, sport row or tournament row tourney (one of them, or
   // none for every favorite). owner_pick as for restart_board_: false when a
   // schedule or the end of a tournament row changes it.
