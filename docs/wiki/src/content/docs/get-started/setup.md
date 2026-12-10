@@ -128,7 +128,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 - **Quick start**, about 1 minute: the panel's name, where home is and what the panel is for.
 - **Make it yours**, about 3 minutes: the panel's name, then a few questions about what you watch and what the panel does between games.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen: tap the choice again.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again.
 
 ### What the panel shows during setup
 
