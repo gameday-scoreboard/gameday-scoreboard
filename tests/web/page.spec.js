@@ -3911,6 +3911,10 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   await expect(cards.nth(-2)).toHaveClass(/dangercard/);
   await expect(cards.nth(-2).locator("h2")).toHaveCount(0);
   await expect(cards.nth(-2).locator("button")).toHaveText(["Reboot", "Reset Wi-Fi", "Factory reset"]);
+  // Reset Wi-Fi keeps the saved networks (reset_wifi in gameday-common.yaml); only a factory reset clears them.
+  await expect(cards.nth(-2).locator(".hint")).toHaveText(
+    "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
+      "Factory reset erases every setting and the saved networks.");
   await expect(page.locator("#fccShow")).toBeHidden();
   await page.getByText("FCC information", { exact: true }).click();
   await page.locator("#fccShow").click();
