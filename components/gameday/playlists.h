@@ -348,13 +348,15 @@ inline bool list_today(const ListOpt &o, bool global) {
 // none), the one the schedule last put on (applied, 0 none) and the list
 // playing. A game the panel is locked on finishes first (locked: nothing
 // yet). A start remembers what played before; an end puts it back, unless
-// the owner picked another list meanwhile, which then stays.
+// the owner picked something else meanwhile, which then stays: another list,
+// or Live games or a remote button's team or league (other).
 struct SchedStep {
   bool start{false};    // play `list` and remember `active` as before
   bool restore{false};  // play `before` again
+  bool settle{false};   // leave the panel on the owner's pick; `before` is what Favorite teams plays next
   int list{0};
 };
-inline SchedStep schedule_step(int want, int applied, int active, bool locked) {
+inline SchedStep schedule_step(int want, int applied, int active, bool locked, bool other) {
   SchedStep st;
   if (want == applied || locked)
     return st;
@@ -362,7 +364,8 @@ inline SchedStep schedule_step(int want, int applied, int active, bool locked) {
     st.start = true;
     st.list = want;
   } else if (active == applied) {
-    st.restore = true;
+    st.restore = !other;
+    st.settle = other;
   }
   return st;
 }

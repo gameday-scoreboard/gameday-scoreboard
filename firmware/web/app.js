@@ -260,7 +260,7 @@ const homeColleges = (state) => {
           </select></div>
           <div class="stepper"><label for="collide">Two games at once</label><select id="collide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
-          </select><input type="number" id="favrotate" min="1" max="30" step="1" aria-label="Alternate every, in minutes" hidden><span id="favrotateUnit" hidden>min</span></div>
+          </select><select id="favrotate" aria-label="Alternate every" hidden></select></div>
           </div>
         </div>
       </div>
@@ -269,8 +269,8 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Follows a live game, then moves to the next one.</p>
           <div class="livectls">
-          <div class="stepper"><label for="rotate">Switch every</label><input type="number" id="rotate" min="1" max="30" step="1"><span>min</span></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every minutes. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
+          <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
+          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
           <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
@@ -320,7 +320,7 @@ const homeColleges = (state) => {
             <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
             <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
             <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
-            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
+            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time. Not while Live games switches every 5 s.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           </div>
         </div>
       </div>
@@ -866,7 +866,7 @@ const homeColleges = (state) => {
   const held = {};       // key -> {v: the value as the state document has it, ack: when the post was answered}
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
-    mode: Number, rotate: Number, lockon: Number, release: Number, collide: Number,
+    mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
     down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
@@ -1287,12 +1287,16 @@ const homeColleges = (state) => {
       toast(b.firstChild.textContent);  // the name, not its line underneath
     };
   });
-  const rotateInput = $("#rotate");
-  rotateInput.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(rotateInput.value)) || 1));
-    rotateInput.value = v;
-    setGD({ rotate: v });
+  // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
+  const ROTATE_STEPS = [5, 10, 15, 30, 45].concat(Array.from({ length: 30 }, (_, i) => (i + 1) * 60));
+  const rotateLabel = (s) => (s < 60 ? s + " s" : s / 60 + " min");
+  const rotateSecs = () => Number(S.rotsec) || (Number(S.rotate) || 1) * 60;
+  const fillRotate = (sel) => {
+    sel.innerHTML = ROTATE_STEPS.map((s) => '<option value="' + s + '">' + rotateLabel(s) + "</option>").join("");
   };
+  const rotateInput = $("#rotate");
+  fillRotate(rotateInput);
+  rotateInput.onchange = () => setGD({ rotsec: rotateInput.value });
   // Favorite teams mode settings (mode 4).
   const lockonInput = $("#lockon");
   lockonInput.onchange = () => {
@@ -1318,7 +1322,6 @@ const homeColleges = (state) => {
   const showFavRotate = () => {
     const alt = collideSelect.value === "1";
     favRotate.hidden = !alt;
-    $("#favrotateUnit").hidden = !alt;
   };
   collideSelect.onchange = () => {
     showFavRotate();
@@ -1327,11 +1330,8 @@ const homeColleges = (state) => {
   // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
-  favRotate.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(favRotate.value)) || 1));
-    favRotate.value = v;
-    setGD({ rotate: v });
-  };
+  fillRotate(favRotate);
+  favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
   const liveKeys = () => {
     const m = String(S.mode || 0);
@@ -1351,7 +1351,7 @@ const homeColleges = (state) => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
   };
-  const everyMin = (m) => (Number(m) > 1 ? m + " minutes" : "minute");
+  const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
     const auto = liveAuto();
     // With nothing live the device shows the first favorite's card, or with
@@ -1362,7 +1362,7 @@ const homeColleges = (state) => {
       : S.fallback ? "Nothing live right now. Showing your team until a game starts."
         : S.recap ? "Nothing live right now. Showing recent finals."
           : S.best ? "Showing the best game on. It moves only at a break in play."
-            : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
+            : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
     $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
@@ -1408,8 +1408,8 @@ const homeColleges = (state) => {
     const favs = !live;
     $("#livebar").hidden = !live;
     $("#favbar").hidden = !favs;
-    if (document.activeElement !== rotateInput) rotateInput.value = S.rotate;
-    if (document.activeElement !== favRotate) favRotate.value = S.rotate;
+    if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
+    if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
@@ -1901,8 +1901,11 @@ const homeColleges = (state) => {
     setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
     toast((on ? "Stopped following " : "Following ") + name);
   };
-  // ESPN's search covers every sport; its fighters have sport "mma". Two can
-  // share a name, so a tile has the fighter's picture where ESPN has one.
+  // ESPN's search covers every sport unless asked for one; its fighters have
+  // sport "mma". Two can share a name, so a tile has the fighter's picture
+  // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
+  // type more of the name, since the one wanted may be past it.
+  const SEARCH_MAX = 25;
   let ufcFound = [];
   let ufcNote = "";
   let ufcSeq = 0;
@@ -1936,13 +1939,15 @@ const homeColleges = (state) => {
     if (q.length < 3) return ufcShow("");
     ufcShow("Searching ESPN...");
     ufcTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+      fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((j) => {
           if (seq !== ufcSeq) return;
-          const found = (j.items || []).filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
             .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
-          ufcShow(found.length ? "" : "No fighter matches", found);
+          ufcShow(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
+            : found.length ? "" : "No fighter matches", found);
         })
         .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
     }, 300);
@@ -4132,13 +4137,15 @@ const homeColleges = (state) => {
     }
     tiles.appendChild(el("p", "hint", "Searching ESPN..."));
     golfSearchTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+      fetch(ESPN_COMMON + "search?type=player&sport=golf&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((j) => {
           if (seq !== golfSearchSeq) return;
-          const found = (j.items || []).filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
+          const items = j.items || [];
+          const found = items.filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
           tiles.innerHTML = "";
-          if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
+          if (items.length >= SEARCH_MAX) tiles.appendChild(el("p", "hint", "More golfers match than ESPN sends at once. Type more of the name to find others."));
+          else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
           for (const it of found) tiles.appendChild(golferTile(it.league + ":" + Number(it.id), it.displayName, it.league));
         })
         .catch(() => {

@@ -1,6 +1,7 @@
 # libFuzzer dictionary for fuzz_set: the set keys and values it treats specially.
 "mode="
 "rotate="
+"rotsec="
 "fav1="
 "fav2="
 "fav3="

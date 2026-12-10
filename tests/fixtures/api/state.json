@@ -11,6 +11,7 @@
   "built": "128x64",
   "mode": 4,
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,
