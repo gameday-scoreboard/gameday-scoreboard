@@ -207,9 +207,19 @@ static void test_line() {
     p.draw();
     CHECK_EQ(p.rgb("+1.35"), kF1White);
     CHECK(p.has("behind C01"));
+    // Two laps at once (the page was away): 0.2 s over both says nothing of
+    // the last one
+    p.r.lap = 14;
+    p.r.car[2].gap_ms = 3150;
+    p.draw();
+    CHECK(p.has("+1.15") && p.has("behind C01"));
+    p.r.lap = 15;
+    p.r.car[2].gap_ms = 3050;
+    p.draw();
+    CHECK(p.has("+1.05") && p.has("closing on C01"));
     // Another driver followed starts over, however much smaller the gap is
     p.in.follow = 1;
-    p.r.lap = 13;
+    p.r.lap = 16;
     p.r.car[1].gap_ms = 300;
     p.draw();
     CHECK(p.has("P2 C01") && p.has("+0.30") && p.has("behind C00"));
@@ -251,6 +261,40 @@ static void test_line_without_gaps() {
 }
 
 // Four in a row: 10 s across the ribbon's 146 px, the leader at x 250.
+// A lapped car has no gap to the leader, so none to the car ahead: the line
+// says the laps it is down, never as a gap to the car ahead.
+static void test_line_lapped() {
+  for (auto &s : kSizes) {
+    auto number = [](const Page &p) {
+      for (uint8_t i = 0; i < p.f.nt; i++)
+        if (p.f.t[i].font == F1Font::F12 && p.f.t[i].s[0] == '+')
+          return true;
+      return false;
+    };
+    // The car ahead on the lead lap
+    Page p(s[0], s[1], 5);
+    gaps(p.r, {2000, 80000, -1, -1});
+    p.r.car[3].laps = 8;
+    p.r.car[4].laps = 7;
+    p.in.follow = 3;
+    p.draw();
+    CHECK(p.has("P4 C03") && p.has("1 lap down"));
+    CHECK(!number(p) && !p.has("behind C02") && p.tidy());
+    // The car ahead lapped too
+    p.in.follow = 4;
+    p.draw();
+    CHECK(p.has("P5 C04") && p.has("2 laps down"));
+    CHECK(!number(p) && !p.has("behind C03") && p.tidy());
+    p.r.car[4].laps = 8;
+    p.draw();
+    CHECK(p.has("1 lap down") && !number(p));
+    // On the lead lap, with a lapped car behind
+    p.in.follow = 2;
+    p.draw();
+    CHECK(p.has("P3 C02") && p.has("+78.0") && p.has("behind C01") && p.tidy());
+  }
+}
+
 static void test_ribbon() {
   Page p(256, 64, 5);
   gaps(p.r, {2000, 3500, 10000, 12000});
@@ -428,6 +472,14 @@ static void test_words() {
     for (uint8_t i = 1; i < p.f.nt; i++)
       all += (i > 1 ? " " : "") + std::string(p.f.t[i].s);
     CHECK_STR(all, "No race data right now, trying again");
+    // The one Grand Prix whose name is cut in its field, and one that fits
+    p.in = F1PageIn{};
+    p.in.next_title = "BARCELONA-CATALUNYA GRAND P";
+    p.draw();
+    CHECK(p.has(s[1] == 128 ? "BARCELONA" : "BARCELONA-CATALUNYA GP") && p.tidy());
+    p.in.next_title = "SAUDI ARABIAN GRAND PRIX";
+    p.draw();
+    CHECK(s[1] == 128 ? p.has("SAUDI ARABIAN") && p.has("GRAND PRIX") : p.has("SAUDI ARABIAN GRAND PRIX"));
     // Nothing read yet: the next session's screen, even with no words for it
     p.in = F1PageIn{};
     CHECK(p.draw() == F1Screen::NEXT);
@@ -441,6 +493,7 @@ int main() {
   test_director();
   test_line();
   test_line_without_gaps();
+  test_line_lapped();
   test_ribbon();
   test_order();
   test_circuits();

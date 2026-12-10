@@ -108,7 +108,8 @@ inline void f1_big_tags(F1Frame &f, const F1PageIn &in, F1PageState &ps, const F
 }
 
 // The followed driver's gap to the car ahead, as each lap began: closing
-// when the last lap took at least 0.1 s off it.
+// when the last lap took at least 0.1 s off it. After laps with no gap, or
+// with the page away, the next one starts over.
 inline void f1_big_trend(const F1Race &r, int me, F1PageState &ps) {
   int32_t gap;
   if (me < 1 || !f1_rel_gap(r, me - 1, me, gap))
@@ -121,15 +122,16 @@ inline void f1_big_trend(const F1Race &r, int me, F1PageState &ps) {
   } else if (ps.line_lap == r.lap) {
     return;
   } else {
-    ps.line_closing = ps.line_gap - gap >= 100;
+    ps.line_closing = r.lap == ps.line_lap + 1 && ps.line_gap - gap >= 100;
   }
   ps.line_gap = gap;
   ps.line_lap = r.lap;
 }
 
 // The line about the followed driver, or the leader: place and code at
-// (x, y), the gap to the car ahead, and words on who that is. The square has
-// the gap at the right and the words under it with the car behind; four in a
+// (x, y), the gap to the car ahead, and words on who that is. A lapped car has
+// no gap from ESPN, so its words are the laps it is down. The square has the
+// gap at the right and the words under it with the car behind; four in a
 // row has it all on one line.
 inline void f1_big_line(F1Frame &f, const F1PageIn &in, F1PageState &ps, int x, int y) {
   const F1Race &r = *in.race;
@@ -170,11 +172,11 @@ inline void f1_big_line(F1Frame &f, const F1PageIn &in, F1PageState &ps, int x, 
     f1_gap_text(g, sizeof(g), gap, 4);
     snprintf(t, sizeof(t), "+%s", g);
     f1_text(f, gx, y, t, closing ? kF1Green : kF1White, F1Font::F12, ga);
-  } else if (down > 0) {
-    snprintf(t, sizeof(t), "+%uL", (unsigned) down);
-    f1_text(f, gx, y, t, kF1White, F1Font::F12, ga);
   }
-  snprintf(t, sizeof(t), closing ? "closing on %s" : "behind %s", r.car[me - 1].code);
+  if (!known && down > 0)
+    snprintf(t, sizeof(t), down == 1 ? "%u lap down" : "%u laps down", (unsigned) down);
+  else
+    snprintf(t, sizeof(t), closing ? "closing on %s" : "behind %s", r.car[me - 1].code);
   f1_text(f, wx, wy, t, kF1Grey, F1Font::F8, wa);
   if (square && me + 1 < r.n && !r.car[me + 1].out && f1_rel_gap(r, me, me + 1, gap)) {
     f1_gap_text(g, sizeof(g), gap, 3);
@@ -373,7 +375,14 @@ inline void f1_big_next(F1Frame &f, const F1PageIn &in) {
   const int mid = f.w / 2;
   char t[24];
   f1_text(f, mid, square ? 8 : 0, "NEXT", kF1Grey, F1Font::F8, F1Align::CENTER);
-  int y = f1_wrap(f, square ? 22 : 9, in.next_title, F1Font::F16, kF1White, square ? 2 : 1);
+  // A name too long for its field lost the end of GRAND PRIX
+  const char *title = in.next_title;
+  char gp[kF1NameMax + 4];
+  if (strstr(title, " GRAND") != nullptr && strstr(title, "GRAND PRIX") == nullptr) {
+    f1_gp_short(gp, sizeof(gp), title, square ? f.w / f1_cell_w(F1Font::F16) : (int) sizeof(F1Text::s) - 1);
+    title = gp;
+  }
+  int y = f1_wrap(f, square ? 22 : 9, title, F1Font::F16, kF1White, square ? 2 : 1);
   if (square)
     y += 6;
   f1_text(f, mid, y, in.next_what, kF1Yellow, F1Font::F12, F1Align::CENTER);
