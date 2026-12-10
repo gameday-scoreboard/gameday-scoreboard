@@ -47,7 +47,7 @@ The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot a
 
 If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
-A new password for a saved network, saved on the hotspot's setup page, doesn't replace the one that worked until the panel joins with it, in case it was mistyped. If the panel restarts before that, it tries the new password first for a minute, then goes back to the old one.
+A new password for a saved network, saved on the hotspot's setup page, doesn't replace the one that worked until the panel joins with it, in case it was mistyped. The panel tries it for a minute, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new password first for a minute again, then goes back to the old one.
 
 When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 

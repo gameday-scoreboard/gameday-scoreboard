@@ -295,6 +295,34 @@ static bool app_provisioning() {
 #endif
 }
 
+// save_wifi_sta() narrows the live list to the network saved. During an
+// outage that was the only one tried until a restart, so a typo there kept
+// the panel off the network that works once the router came back: the
+// offline restart only runs on a panel that has connected this boot. The
+// slot keeps the new network, which the next boot tries first again
+// (merge_slot()).
+void SavedNetworks::hotspot_save(const std::string &ssid, const std::string &password) {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr)
+    return;
+  w->save_wifi_sta(ssid.c_str(), password.c_str());
+  this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
+}
+
+// In setup after "Reset Wi-Fi" reapply() does nothing: the setup window
+// decides when the panel goes back to its saved networks.
+void SavedNetworks::hotspot_timeout_() {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr || w->is_connected() || this->switching_)
+    return;
+  if (app_provisioning()) {
+    this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
+    return;
+  }
+  ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
+  this->reapply();
+}
+
 AddResult SavedNetworks::add(const std::string &ssid, const std::string &password) {
   const auto now = this->connected_ssid_();
   // Its password is the one that works.
