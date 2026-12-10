@@ -143,6 +143,7 @@
     {
      "athletesInvolved": [
       {
+       "id": true,
        "shortName": true
       }
      ],
