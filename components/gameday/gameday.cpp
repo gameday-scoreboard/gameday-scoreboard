@@ -1580,7 +1580,7 @@ void GamedayComponent::fx_theme_tick_() {
   }
   int to = -1;
   const bool ours = this->fx_ours_ && this->fx_page_is_("Effects");
-  switch (::espn::holiday_step(this->fx_hol_, this->wake_.noholiday == 0, ours, today, to)) {
+  switch (::espn::holiday_step(this->fx_hol_, this->wake_.noholiday == 0, this->wake_fx_, ours, today, to)) {
     case ::espn::HolStep::START: {
       // What the owner had, to put back after
       auto e = f->effect->active_index(), p = f->palette->active_index();
