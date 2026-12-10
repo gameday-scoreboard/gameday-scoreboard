@@ -269,7 +269,9 @@ On Android, **Showing** on the Board offers **Golf**, after **F1**, once the pan
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and under **Showing** a line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**. The demo panel has a fight card to try.
+On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and under **Showing** a line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**. **UFC settings under Customize** opens the settings. The demo panel has a fight card to try.
+
+**Customize** has a **UFC** card after **Golf page**, like the device page's. **Fight cards** is how much of every card shows: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on in **Settings**; tap a fighter to follow them, and tap again to stop. The card and the link show once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow).
 :::
 
 :::note[Coming in the next app update]
