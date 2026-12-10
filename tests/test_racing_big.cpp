@@ -538,6 +538,48 @@ static void test_tags() {
   CHECK(q.f.t[0].x != tx || q.f.t[0].y != ty);
 }
 
+// The arrow after the battle's gap: only once the car behind has taken 0.05 s
+// a lap off it, and clear of the gap's digits.
+static void test_battle_arrow() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 5);
+    p.look(F1Look::TOWER);
+    // The battle's own pixels in the gap's rows: text isn't in px
+    auto arrow = [&p](const char *gap) {
+      const F1Text *t = p.text(gap);
+      if (t == nullptr)
+        return -1;
+      int n = 0;
+      const int end = t->x + f1_text_w(t->s, t->font);
+      for (int y = t->y; y < t->y + f1_cell_h(t->font); y++)
+        for (int x = t->x; x < p.f.w; x++)
+          if (p.px[y * p.f.w + x] == f1_565(t->rgb))
+            n += x >= end ? 1 : 1000;
+      return n;
+    };
+    gaps(p.r, {1840, 9000, 15000, 21000});
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1"));
+    CHECK_EQ(arrow("1.84"), 0);
+    // A lap on, 0.04 s closer: not yet
+    p.r.lap = 11;
+    p.r.car[1].gap_ms = 1800;
+    p.draw();
+    CHECK_EQ(arrow("1.80"), 0);
+    // Two laps on, 0.10 s closer: columns of 11, 9, 7, 5, 3 and 1
+    p.r.lap = 12;
+    p.r.car[1].gap_ms = 1740;
+    p.draw();
+    CHECK_EQ(arrow("1.74"), 36);
+    CHECK(p.tidy());
+    // Dropping back: gone
+    p.r.lap = 13;
+    p.r.car[1].gap_ms = 2300;
+    p.draw();
+    CHECK_EQ(arrow("2.30"), 0);
+  }
+}
+
 static void test_caution() {
   for (auto &s : kSizes) {
     Page p(s[0], s[1], 4);
@@ -597,6 +639,7 @@ int main() {
   test_tower_without_gaps();
   test_trails();
   test_tags();
+  test_battle_arrow();
   test_caution();
   test_words();
   printf("test_racing_big: %d checks, %d failures\n", checks, failures);
