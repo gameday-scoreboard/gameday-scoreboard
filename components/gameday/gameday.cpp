@@ -2720,6 +2720,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     // Same game on the board: render the new poll with its splash.
     this->prev_ = this->game_;
     this->game_ = e.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     ::espn::Splash splash = ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(), false);
     this->emit_(splash);
   } else if (!switched && this->fav_shown_ < 0) {
@@ -5994,6 +5995,7 @@ void GamedayComponent::apply_job_() {
   this->stories_.read(j.game, millis());
   this->prev_ = this->game_;
   this->game_ = j.game;
+  this->celeb_hold_.read(this->prev_, this->game_, millis());
   this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;
@@ -6082,6 +6084,7 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
     else
       this->prev_ = this->game_;
     this->game_ = j.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     this->mark_good_poll_();
     if (this->game_.state == GameState::POST) {
       if (this->post_since_ms_ == 0)
