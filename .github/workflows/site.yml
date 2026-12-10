@@ -85,6 +85,7 @@ jobs:
       - name: Assemble site from docs/site and the latest release's firmware
         env:
           GH_TOKEN: ${{ github.token }}
+          FROM_BETA: ${{ inputs.from_beta }}
         run: |
           set -euo pipefail
           TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
@@ -112,7 +113,11 @@ jobs:
             fi
           done
           VARIANTS="$CHECK" bash scripts/check_site_firmware.sh site "$TAG"
-          bash scripts/add_beta_channel.sh site
+          if [ "$FROM_BETA" = true ]; then
+            bash scripts/add_beta_channel.sh --required site
+          else
+            bash scripts/add_beta_channel.sh site
+          fi
           # Releases up to v2026.10.0 carry the ESPHome project name.
           ./scripts/set_manifest_name.sh site/firmware
           sed -i "s/__VERSION__/${TAG}/g" site/index.html
@@ -134,14 +139,16 @@ jobs:
       - name: The beta channel is live
         run: |
           set -uo pipefail
-          m=site/firmware/moonhub75-beta/manifest.json
-          if [ ! -f "$m" ]; then echo "No beta channel in this deploy."; exit 0; fi
-          want=$(jq -r .version "$m")
-          got=""
-          for i in $(seq 1 30); do
-            got=$(curl -fsS "https://install.gameday-scoreboard.com/firmware/moonhub75-beta/manifest.json?run=$GITHUB_RUN_ID-$i" | jq -r .version)
-            if [ "$got" = "$want" ]; then echo "Live: beta $got"; exit 0; fi
-            sleep 20
+          for v in moonhub75 waveshare; do
+            m=site/firmware/$v-beta/manifest.json
+            if [ ! -f "$m" ]; then echo "No $v beta in this deploy."; continue; fi
+            want=$(jq -r .version "$m")
+            for i in $(seq 1 30); do
+              # GitHub runs this with bash -e, so a failed request must not end the wait.
+              got=$(curl -fsS "https://install.gameday-scoreboard.com/firmware/$v-beta/manifest.json?run=$GITHUB_RUN_ID-$i" | jq -r .version) || got=""
+              if [ "$got" = "$want" ]; then echo "Live: $v beta $got"; continue 2; fi
+              sleep 20
+            done
+            echo "::error::install.gameday-scoreboard.com still serves $v beta '$got' 10 minutes after deploying $want"
+            exit 1
           done
-          echo "::error::install.gameday-scoreboard.com still serves beta '$got' 10 minutes after deploying $want"
-          exit 1
