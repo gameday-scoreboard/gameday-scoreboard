@@ -20,7 +20,7 @@ The **Firmware** line under it says what it found:
 | **You're ahead of the latest release** | The panel runs something newer than the published release, like a test build. Nothing to install. |
 | **Not checked yet** | The panel hasn't heard from the update server since it started. Tap **Check for updates**. |
 
-If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.**
+If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
 ## Update ready on the ticker
 
@@ -42,7 +42,7 @@ A release that fixes something broken, like scores that stopped after an ESPN ch
 
 While it installs, the box says **Installing** and the version, with **Keep the panel powered. It reboots when done and this page reconnects.** Leave the panel plugged in until it's back. The page reloads by itself once the panel answers on the new version.
 
-If the power goes out or the download fails partway through, the panel keeps running the firmware it had. A new version only starts once it's fully downloaded and checked. If the download fails and the panel stays on, the box says **The update didn't install. Try again.**
+If the power goes out or the download fails partway through, the panel keeps running the firmware it had. A new version only starts once it's fully downloaded and checked. If the download fails and the panel stays on, the page says **The update didn't install. Try again.** and the box shows **Install** again.
 
 You can install an update at any time, during a game too. Your team, favorites and settings stay as they were.
 

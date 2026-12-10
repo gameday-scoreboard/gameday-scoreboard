@@ -54,6 +54,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### 🐛 Fixes
 
+- 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
 - 📝 **Playlists** and **Effect playlists** on the device page keep a new name, hours or choice when you tap a team, Move, Remove or Delete right after it
 - 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
 - 🏎️ **F1**: every car's gap is read every 10 seconds, where a car outside the top few could show a gap half a minute old, and when ESPN turns the panel's reads away it waits a few minutes before asking again. A gap in small text like **+4.588** has a pixel between its characters so the **+** no longer runs into the number, and on the track map the leader has a gold outline and the driver you follow a white one, as on the gap ribbon, so two teammates side by side in the same colour can be told apart
