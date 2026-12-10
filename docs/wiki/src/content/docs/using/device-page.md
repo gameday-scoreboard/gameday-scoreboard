@@ -11,6 +11,8 @@ The page is plain HTML built into the firmware, so there is nothing to install a
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
+If a change doesn't get through, the page says **Device did not respond**. A message, list address or webhook address you typed stays in its box, so press **Save** again.
+
 The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page also fits a phone's screen now, where iPhone Safari used to draw it as a zoomed-out desktop page.
 
 ## The header

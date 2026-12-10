@@ -2997,9 +2997,20 @@ const homeColleges = (state) => {
   // The boxes take the panel's text when it changes there, never while
   // someone is typing in them.
   const msgSeen = { msg: null, msgurl: null, msgevery: null };
+  // Save: no redraw touches the boxes until the panel has answered, and what
+  // it has then counts as seen. So a save it never got leaves what was typed,
+  // to send again.
+  const saveBoxes = async (seen, params) => {
+    seen.saving = (seen.saving || 0) + 1;
+    const ok = await setGD(params);
+    seen.saving--;
+    for (const k of Object.keys(params)) seen[k] = boxText(k);
+    return ok;
+  };
+  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
   const fillField = (input, key) => {
-    const v = String(S[key] || (key === "msgevery" ? 0 : ""));
-    if (v === msgSeen[key] || document.activeElement === input) return;
+    const v = boxText(key);
+    if (v === msgSeen[key] || msgSeen.saving || document.activeElement === input) return;
     msgSeen[key] = v;
     // Home Assistant or a backup can set minutes the list doesn't offer
     // (3, 7): shown as their own choice, in order, not as a blank.
@@ -3048,16 +3059,16 @@ const homeColleges = (state) => {
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: $("#msgText").value, msgurl: url, msgevery: $("#msgEvery").value });
-    toast(url || $("#msgText").value.trim() ? "Message card saved" : "Message card off");
+    $("#msgUrl").value = url;
+    const msg = $("#msgText").value;
+    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+      .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
     $("#msgText").value = "";
     $("#msgUrl").value = "";
     msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: "", msgurl: "" });
-    toast("Message card off");
+    setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
   // ---- game-day wake and after the game (components/gameday/wake.h) ----------
@@ -3247,8 +3258,8 @@ const homeColleges = (state) => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = String(S.hook || "");
-    if (hook !== evSeen.hook && document.activeElement !== $("#evHook")) {
+    const hook = boxText("hook");
+    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
       evSeen.hook = hook;
       $("#evHook").value = hook;
     }
@@ -3279,9 +3290,8 @@ const homeColleges = (state) => {
     const url = $("#evHook").value.trim();
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    evSeen.hook = null;
-    setGD({ hook: url });
-    toast(url ? "Events go to that address too" : "Webhook off");
+    $("#evHook").value = url;
+    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     doAction("event_test");
@@ -3334,8 +3344,7 @@ const homeColleges = (state) => {
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     nickSeen = null;
-    setGD({ nick });
-    toast(nick ? "Nickname saved" : "Nickname cleared");
+    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
 
   // ---- panel picker ------------------------------------------------------------
