@@ -409,6 +409,14 @@ wifi:
   use_psram: true
   # Named per panel in on_boot.
   ap: {}
+  # The restarts are the panel's own: once a minute into an outage
+  # (gd_offline_count) and at the end of setup after "Reset Wi-Fi"
+  # (gd_setup_window). ESPHome up to 2026.10 skipped its own 15-minute
+  # restart when an ap: block was present; from 2026.11 it holds only while
+  # a phone is on the hotspot (wifi_component.cpp, 2026.11.2), so it
+  # restarted a panel every 15 minutes through an outage and cut off an
+  # owner setting it up from the app over Bluetooth.
+  reboot_timeout: 0s
   # Bluetooth (improv_ble) is only needed to hand the panel Wi-Fi
   # credentials, but Bluedroid's buffers keep starving internal RAM for the
   # ESPN/update HTTPS fetches even after moving BT and TLS to PSRAM (v1.3.4),
@@ -577,9 +585,8 @@ script:
             - lambda: 'ESP_LOGW("ble", "A Bluetooth link is still open, leaving Bluetooth on");'
 
   # A panel that has a saved network but cannot get back on it is stuck in a
-  # way nothing else recovers from. ESPHome's own reboot_timeout is disabled
-  # while an ap: block is present (wifi_component.cpp guards it with
-  # !has_ap()), so restart from here one minute into an outage. Not armed on a
+  # way nothing else recovers from. ESPHome's own reboot_timeout is off
+  # (wifi: above), so restart from here one minute into an outage. Not armed on a
   # panel with no network to fail to reach: a fresh unit, or one in setup
   # after "Reset Wi-Fi", is legitimately sitting in setup mode
   # (gd_setup_window below ends that one).

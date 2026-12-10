@@ -77,6 +77,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 📶 **Wi-Fi networks**: forget the only network, then add another, and the one the panel is on stays on the list ahead of it, where the next restart dropped it for good
 - 📶 A wrong password saved on the panel's hotspot page while your router is down is tried for a minute, then the panel goes back to your saved networks and rejoins once the router is back, where it stayed off Wi-Fi for about 15 minutes
 - 📶 **Save** on the panel's hotspot page with no network picked says **Not saved** and changes nothing, where it said **Saved** and a new panel could join a neighbor's open Wi-Fi
+- 🔁 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, where it also restarted every 15 minutes, even while you were setting it up from the app
 
 ## v2026.12.0
 
