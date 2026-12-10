@@ -155,6 +155,32 @@ inline bool update_failed_here(const UpdateMark &m, const std::string &latest) {
   return m.failed[0] != '\0' && !latest.empty() && strncmp(latest.c_str(), m.failed, kUpdateVersionLen) == 0;
 }
 
+// "Check for updates", tapped. ESPHome's update entity keeps the last answer
+// it got when a check fails (http_request_update.cpp, 2026.11.2), so after one
+// good check a failed one still reads "no update". The result goes out beside
+// it, as update_check in /gameday/state.
+enum class UpdateCheck : uint8_t { DONE, RUNNING, FAILED };
+// A check that ends without a word (no memory for its task) is given up on.
+static const uint32_t kUpdateCheckWaitMs = 60 * 1000;
+
+// `error` is the updater's error flag, cleared when the check started.
+inline UpdateCheck update_check_next(UpdateCheck c, bool error, uint32_t waited_ms) {
+  if (c == UpdateCheck::RUNNING && (error || waited_ms >= kUpdateCheckWaitMs))
+    return UpdateCheck::FAILED;
+  return c;
+}
+
+// The updater published: an answer from the server ends the check, and takes
+// back a failed one. `answered` is false for an install or a forgotten release.
+inline UpdateCheck update_check_published(UpdateCheck c, bool error, bool answered) {
+  return answered && !error ? UpdateCheck::DONE : c;
+}
+
+// nullptr when there is nothing to say.
+inline const char *update_check_word(UpdateCheck c) {
+  return c == UpdateCheck::RUNNING ? "checking" : c == UpdateCheck::FAILED ? "failed" : nullptr;
+}
+
 enum class AutoUpdateStep : uint8_t {
   IDLE,       // off, outside the window, before the panel's minute, or done for tonight
   CHECK,      // read the manifest now, then come back

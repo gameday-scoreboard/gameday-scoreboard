@@ -6512,6 +6512,25 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, in.now);
 }
 
+static void test_update_check() {
+  // Running until the updater says something or a minute is up.
+  UpdateCheck c = UpdateCheck::RUNNING;
+  CHECK(update_check_next(c, false, 59999) == UpdateCheck::RUNNING);
+  CHECK(update_check_next(c, true, 0) == UpdateCheck::FAILED);
+  CHECK(update_check_next(c, false, 60000) == UpdateCheck::FAILED);
+  // An error from an install or the panel's own check is no failed tap.
+  CHECK(update_check_next(UpdateCheck::DONE, true, 0) == UpdateCheck::DONE);
+  // An answer ends it, and a later one takes back a failed check.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, true) == UpdateCheck::DONE);
+  CHECK(update_check_published(UpdateCheck::FAILED, false, true) == UpdateCheck::DONE);
+  // Follow beta forgetting a release, and a failed install's "available", aren't answers.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, false) == UpdateCheck::RUNNING);
+  CHECK(update_check_published(UpdateCheck::FAILED, true, true) == UpdateCheck::FAILED);
+  CHECK(update_check_word(UpdateCheck::DONE) == nullptr);
+  CHECK(std::string(update_check_word(UpdateCheck::RUNNING)) == "checking");
+  CHECK(std::string(update_check_word(UpdateCheck::FAILED)) == "failed");
+}
+
 static void test_update_mark() {
   UpdateMark m{};
   CHECK(update_mark_boot(m, "2026.10.0", false) == UpdateOutcome::NONE);
@@ -12329,6 +12348,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_check();
   test_update_mark();
   test_boot_log();
   test_health_json();

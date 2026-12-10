@@ -623,6 +623,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool follow_beta() const { return false; }
 #endif
   void set_follow_beta(bool on);
+  // The "Check for Updates" button.
+  void check_for_update();
   // The banner (message.h): text over everything for secs seconds (0 is
   // the default), from the device page, the app or Home Assistant. "" takes
   // it down. say_text() is what firmware/pages/message.yaml draws.
@@ -2443,6 +2445,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_channel_();
   void forget_update_();
   void check_channel_result_();
+  ::espn::UpdateCheck update_check_{::espn::UpdateCheck::DONE};  // auto_update.h; main loop only
+  uint32_t update_check_ms_{0};                                  // when it started
+  void set_update_check_(::espn::UpdateCheck c);
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;
