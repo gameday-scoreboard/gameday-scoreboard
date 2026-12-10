@@ -51,9 +51,7 @@ In the Game Day app, **Remote** pairs the same way as the device page. With no r
 
 The brightness buttons move the same **Brightness** setting as the device page and the app.
 
-During the [night schedule](/using/brightness-and-clock/)'s hours the panel stays at its night setting: the brightness buttons change the daytime brightness for the morning, and a screen that's off for the night stays off, whatever you press, until the hours end or a game of yours goes live. To light it up at night, turn **Night schedule** off under **Screen** on the device page's Display tab.
-
-During the night schedule's hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
+During the [night schedule](/using/brightness-and-clock/)'s hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
 
 ## The numbered buttons
 
@@ -65,7 +63,7 @@ Buttons 1 to 4 are the first four teams in your favorites list, in order. While 
 
 To change what a button does, reorder your favorites on the device page or in the app. See [Favorite teams](/using/favorites/).
 
-**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist no longer moves the buttons.
+**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
 The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
@@ -98,7 +96,7 @@ It stays on through a restart, and ends when you pick a mode, a playlist or anot
 
 ### A team on a button only
 
-Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake.
+Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake. Until you press its button the panel doesn't read its games, and the weather, the ticker's other scores and Flights update as they do without it.
 
 Press the button and the panel switches to Favorite teams and shows only that team: its game while it's on, its next or last game otherwise. Your other favorites don't take the panel over meanwhile. It stays on that team through a restart, and ends the same way as a league's live games.
 

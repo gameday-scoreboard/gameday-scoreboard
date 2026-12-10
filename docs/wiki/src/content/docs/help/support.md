@@ -9,7 +9,7 @@ Try [Troubleshooting](/help/troubleshooting/) and [What the panel is telling you
 
 ## Report a problem from the device page
 
-The quickest way: open the panel's device page, go to the **Device** tab, and tap **Report a problem** under **Help**. Type your email and what happened, and tap **Send**. The report carries the panel's version, board, memory, Wi-Fi signal, last crash and recent warnings for you, and you see all of it under **What gets sent** before it goes. We reply by email within one business day. See [Help on the device page](/using/device-page/#help).
+The quickest way: open the panel's device page, go to the **Device** tab, and tap **Report a problem** under **Help**. Type your email and what happened, and tap **Send**. The report carries the panel's version, board, memory, Wi-Fi signal, last crash and recent warnings for you, and you see all of it under **What gets sent** before it goes. Untick **Include recent log** to leave the recent warnings out. Nothing is sent until you tap **Send**, and closing the form sends nothing. We reply by email within one business day. See [Help on the device page](/using/device-page/#help).
 
 ## Email support
 
@@ -20,7 +20,7 @@ Include what you can of this:
 - **What happened.** What the panel or the app was doing, and what it said on the screen.
 - **The firmware version.** It's on the device page's Device tab, under **Diagnostics**, next to **Firmware**.
 - **The controller.** The Game Day Scoreboard controller, or the board you built it on.
-- **The panel size.** What **Panel size** on the device page's Device tab shows: **128x64** or **64x64**.
+- **The panel size.** What **Panel size** on the device page's Device tab shows, like **128x64**.
 
 A photo of the panel showing the problem helps too.
 
@@ -32,7 +32,7 @@ Include the same details as above: what happened, the firmware version, the boar
 
 If the panel restarted by itself, it keeps a crash report until it's cleared, even across an unplug. Open `http://<your panel's address>/gameday/crash` in a browser, like `http://gameday-2f6a70.local/gameday/crash`, and paste what it shows into your email or issue. A `count` of 0 means it hasn't restarted unexpectedly.
 
-For anything else, `http://<your panel's address>/gameday/report` gathers what we'd ask for in one page: the firmware version, the board, the panel size, how long it has been running, its memory, the Wi-Fi signal and recent drops, the mode and favorites, the crash report, and the panel's recent warnings and errors, with the log level they were kept at. That's the `level` number in the log part: 3 is INFO, the usual, 5 is DEBUG, 1 is ERROR and 0 is NONE. **Log detail** under Diagnostics (**Log Level** in Home Assistant) set to ERROR or NONE keeps no warnings, so an empty log with a 1 or 0 doesn't mean the panel was quiet. Only warnings and errors from the scoreboard's own parts and its Wi-Fi, update and web connections are kept, never the everyday lines that mention your weather town or your banner text, and your Wi-Fi network names, IP and MAC addresses and any links other than ESPN's are taken out of them. The page never includes your location, the panel's nickname, your message card or your webhook. Read it over, then save it and attach it to your email or issue. The panel only shows this page when you open it; it never sends it anywhere.
+For anything else, `http://<your panel's address>/gameday/report` gathers what we'd ask for in one page: the firmware version, the board, the panel size, how long it has been running, its memory, the Wi-Fi signal and recent drops, the mode and favorites, the crash report, and the panel's recent warnings and errors, with the log level they were kept at. That's the `level` number in the log part: 3 is INFO, the usual, 5 is DEBUG, 1 is ERROR and 0 is NONE. **Log detail** under Diagnostics (**Log Level** in Home Assistant) set to ERROR or NONE keeps no warnings, so an empty log with a 1 or 0 doesn't mean the panel was quiet. Only warnings and errors from the scoreboard's own parts and its Wi-Fi, update and web connections are kept, never the everyday lines that mention your weather town or your banner text, and your Wi-Fi network names, IP and MAC addresses and any links other than ESPN's are taken out of them. The page never includes your location, the panel's nickname, your message card or your webhook. Read it over, then save it and attach it to your email or issue. The panel only shows this page when you open it and never sends it anywhere itself. **Report a problem** on the device page sends this same report from your browser, and only when you tap **Send**.
 
 Built from source? `python3 scripts/crash_report.py <panel address>` in the firmware repo prints the same report and turns its addresses into file and line numbers, using the matching release's firmware or `--elf` for your own build.
 

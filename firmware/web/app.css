@@ -340,6 +340,12 @@ button { font: inherit; color: inherit; }
 .panelpick svg { width: 100%; max-width: 150px; height: auto; }
 .panelpick svg rect { fill: var(--pick); stroke: var(--pick-line); stroke-width: 2; }
 .panelpick.on svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick svg line { stroke: var(--pick-line); stroke-width: 2; }
+.panelpick[aria-checked=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.panelpick[aria-checked=true] svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick[aria-checked=true] svg line { stroke: var(--gold); }
+.wizsizes { margin-top: 12px; }
+.wizsizes + p.hint { margin: 10px 0 0; }
 
 .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 22px; }
 /* Help shape Game Day: the link at the bottom and its box */
@@ -634,7 +640,8 @@ button { font: inherit; color: inherit; }
 .tabbar button[aria-selected=true] svg { fill: var(--accent-soft); }
 .tabbar svg .dots { fill: currentColor; stroke: none; }
 body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-.toast { bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 6; }
+/* Over every sheet: setup, the team chooser and the add sheet (12) */
+.toast { bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 13; }
 .pane > :first-child { margin-top: 6px; }
 @media (max-width: 560px) {
   .wrap { padding: 0 12px; }
