@@ -3074,9 +3074,10 @@ void GamedayComponent::loop() {
     return;
   }
   // A followed league's day for the ticker's other games, the same way, and
-  // only with kStripGapMs to go before the board's next read.
+  // only with kStripGapMs to go before the board's next read, and not with
+  // Alternate's flip due (it would be stopped at once).
   if (!paused && !side_wait && network::is_connected() && this->strip_quiet_ms_() >= ::espn::kStripGapMs &&
-      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+      this->alt_flip_in_ms_() != 0 && (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const int lg = this->strip_due_();
     if (lg >= 0) {
       this->start_strip_job_((uint8_t) lg);
@@ -3533,8 +3534,11 @@ bool GamedayComponent::leaders_fit_(uint32_t now) const {
     return true;
   bool on_fav = this->take_over_() && this->live_fav_ >= 0;
   bool held = on_fav && this->prefs4_.collide == 0;
+  const bool stays = this->rot_.list.size() < 2 &&
+                     ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
+                                               this->rot_.list_gen == this->generation_);
   return ::espn::leaders_fit(::espn::rotate_on_timer(held, on_fav, this->best_game()), now - this->live_started_ms_,
-                             this->rotate_switch_ms_(held, on_fav));
+                             this->rotate_switch_ms_(held, on_fav), stays);
 }
 
 League GamedayComponent::board_league_() const {

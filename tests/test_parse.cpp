@@ -789,15 +789,16 @@ static void test_best_game() {
 
   // Game leaders at halftime: the read and the card's 10 s turn must fit
   // before a switch on the plain timer, or the read waits for a longer visit.
-  CHECK(!leaders_fit(true, 0, 5000));          // 5 s: never
-  CHECK(!leaders_fit(true, 4000, 5000));       // the read used to start at the switch, holding it up
-  CHECK(!leaders_fit(true, 0, 10000));         // 10 s: never
-  CHECK(!leaders_fit(true, 10000, 15000));     // 15 s: the next read after the switch's is at 10 s
-  CHECK(leaders_fit(true, 10000, 30000));      // 30 s: 20 s left at that read
-  CHECK(leaders_fit(true, 1000, 60000));       // 1 minute just after a switch
-  CHECK(!leaders_fit(true, 50000, 60000));     // 10 s before it: on the next visit
-  CHECK(!leaders_fit(true, 70000, 60000));     // overdue
-  CHECK(leaders_fit(false, 4000, 5000));       // Pick the best game or Stick: at a break, as before
+  CHECK(!leaders_fit(true, 0, 5000, false));          // 5 s: never
+  CHECK(!leaders_fit(true, 4000, 5000, false));       // the read used to start at the switch, holding it up
+  CHECK(!leaders_fit(true, 0, 10000, false));         // 10 s: never
+  CHECK(!leaders_fit(true, 10000, 15000, false));     // 15 s: the next read after the switch's is at 10 s
+  CHECK(leaders_fit(true, 10000, 30000, false));      // 30 s: 20 s left at that read
+  CHECK(leaders_fit(true, 1000, 60000, false));       // 1 minute just after a switch
+  CHECK(!leaders_fit(true, 50000, 60000, false));     // 10 s before it: on the next visit
+  CHECK(!leaders_fit(true, 70000, 60000, false));     // overdue
+  CHECK(leaders_fit(false, 4000, 5000, false));       // Pick the best game or Stick: at a break, as before
+  CHECK(leaders_fit(true, 4000, 5000, true));         // the only game on: the switch keeps it
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
