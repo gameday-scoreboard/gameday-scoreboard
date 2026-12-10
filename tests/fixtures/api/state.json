@@ -470,6 +470,7 @@
     "wx_read_s": 312,
     "fl_read_s": -1,
     "fl_wait_s": 0,
-    "f1_read_s": 4
+    "f1_read_s": 4,
+    "ufc_read_s": 45
   }
 }

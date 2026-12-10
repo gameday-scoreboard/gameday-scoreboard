@@ -255,8 +255,8 @@ std::string full_health_json() {
 // cause in the last day, the newest one over.
 // The ages object, spliced the way ages_json_ does.
 std::string full_ages_json() {
-  char buf[80];
-  espn::ages_json(buf, sizeof(buf), 312, 20, 0, 4);
+  char buf[128];
+  espn::ages_json(buf, sizeof(buf), 312, 20, 0, 4, 45);
   return buf;
 }
 

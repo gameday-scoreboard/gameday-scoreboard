@@ -967,6 +967,7 @@ const homeColleges = (state) => {
             D.fl.wait_s = ages.fl_wait_s;
           }
           if (D.f1 && ages.f1_read_s !== undefined) D.f1.read_s = ages.f1_read_s;
+          if (D.ufc && ages.ufc_read_s !== undefined) D.ufc.read_s = ages.ufc_read_s;
         }
         for (const k of Object.keys(held)) {
           const h = held[k];

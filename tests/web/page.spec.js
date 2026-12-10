@@ -4886,6 +4886,24 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
   expect((await deviceState(request)).ufc.on).toBe(false);
 });
 
+// The panel's cached document keeps the read_s of its last rebuild: 0 right
+// after a good read, or the age when the last failure rebuilt it. The live
+// ages win, so the age counts up between reads. One page load per case.
+const NO_AGES = { wx_read_s: -1, fl_read_s: -1, fl_wait_s: 0, f1_read_s: -1 };
+for (const [ufc, ufcRead, want] of [
+  [ufcDoc({ on: true, read_s: 0, ...KOPYLOV, state: "live", round: 2, clock: 240 }), 45,
+    KOPYLOV.card + ": ADESANYA vs KOPYLOV, round 2, 4:00 left, read 45 s ago"],
+  [ufcDoc({ on: true, fails: 2, read_s: 81, ...KOPYLOV, state: "live", round: 2, clock: 240 }), 121,
+    "No fight data right now, trying again, last read 121 s ago"],
+]) {
+  test(`ufc page: the live age wins, "${want}"`, async ({ page, request }) => {
+    await reset(request, { ufc, ages: { ...NO_AGES, ufc_read_s: ufcRead } });
+    await request.post("/select/Select%20Page/set?option=UFC");
+    await page.goto("/");
+    await expect(page.locator("#ufcNow")).toHaveText(want);
+  });
+}
+
 test("ufc settings: fight cards, and fighters found by name", async ({ page, request }) => {
   await reset(request);
   const asked = [];

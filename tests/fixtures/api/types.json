@@ -11,6 +11,7 @@
     "ages.f1_read_s": "int",
     "ages.fl_wait_s": "int",
     "ages.wx_read_s": "int",
+    "ages.ufc_read_s": "int",
     "autoupd": "bool",
     "banner": "bool",
     "best": "bool",

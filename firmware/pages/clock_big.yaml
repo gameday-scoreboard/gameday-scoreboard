@@ -1,0 +1,104 @@
+# The Clock page on a screen bigger than 128x64 (four modules in a row, or
+# two rows of two; components/panel_layout/panel_shape.h). The page itself
+# comes from hub75-studio (packages/pages/clock.yaml): two 8 px lines in the
+# middle of the screen, which is what a 64x64 and a 128x64 panel keep. A
+# bigger screen hides those and shows this box instead:
+#   128x128: the day, the time in 32 px digits with a small AM or PM, the date
+#   256x64:  the time in 64 px digits, with AM or PM, the day and the date
+#            in a column to its right
+font:
+  # The strip's time. Digits and the colon only: each glyph is 256 bytes.
+  - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-32x64.bdf"
+    id: spleen_64
+    size: 64
+    glyphs: "0123456789:"
+
+lvgl:
+  pages:
+    - id: !extend page_time_date
+      widgets:
+        # Outside the page's flex column, so the labels keep the places
+        # the interval below gives them.
+        - obj:
+            id: ckb_box
+            scrollbar_mode: "OFF"
+            ignore_layout: true
+            x: 0
+            y: 0
+            width: 100%
+            height: 100%
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
+            widgets:
+              - label: {id: ckb_time, x: 0, y: 0, text_font: spleen_32, text: ""}
+              - label: {id: ckb_ampm, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
+              - label: {id: ckb_day, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
+              - label: {id: ckb_date, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
+
+interval:
+  # Once a second, so the minute turns within a second of the clock's and
+  # the first time shows as soon as the clock is set. The labels are written
+  # only when the minute changes.
+  - interval: 1s
+    then:
+      - lambda: |-
+          lv_display_t *disp = lv_display_get_default();
+          const int32_t W = lv_display_get_horizontal_resolution(disp);
+          const int32_t H = lv_display_get_vertical_resolution(disp);
+          if (W <= 128 && H <= 64)
+            return;  // one card: the page's own two lines
+          const auto now = id(ha_time).now();
+          if (!now.is_valid())
+            return;  // the clock isn't set yet: the page's own lines say so
+          static int32_t drawn = -1;
+          const int32_t minute = now.day_of_year * 1440 + now.hour * 60 + now.minute;
+          if (minute == drawn)
+            return;
+          drawn = minute;
+
+          static const char *const kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
+                                              "Thursday", "Friday", "Saturday"};
+          static const char *const kMonths[] = {"January", "February", "March", "April", "May", "June", "July",
+                                                "August", "September", "October", "November", "December"};
+          const bool strip = H <= 64;
+          const int h12 = now.hour % 12 == 0 ? 12 : now.hour % 12;
+          char time[8], date[16];
+          snprintf(time, sizeof(time), "%d:%02d", h12, (int) now.minute);
+          // The strip's column is ten 8 px characters wide: "Sep 30", where
+          // the square has room for "September 30".
+          snprintf(date, sizeof(date), strip ? "%.3s %d" : "%s %d", kMonths[(now.month + 11) % 12],
+                   (int) now.day_of_month);
+          lv_label_set_text(id(ckb_time), time);
+          lv_label_set_text(id(ckb_ampm), now.hour < 12 ? "AM" : "PM");
+          lv_label_set_text(id(ckb_day), kDays[(now.day_of_week + 6) % 7]);
+          lv_label_set_text(id(ckb_date), date);
+
+          const int32_t chars = (int32_t) strlen(time);
+          if (strip) {
+            // "12:59" is 160 px in the 64 px digits; the column is 80.
+            lv_obj_set_style_text_font(id(ckb_time), id(spleen_64), 0);
+            const int32_t tw = chars * 32, col = 80, gap = 8;
+            const int32_t x0 = (W - (tw + gap + col)) / 2;
+            lv_obj_set_pos(id(ckb_time), x0, (H - 64) / 2);
+            const int32_t cx = x0 + tw + gap, cy = (H - 64) / 2;
+            lv_obj_set_pos(id(ckb_ampm), cx, cy + 6);
+            lv_obj_set_pos(id(ckb_day), cx, cy + 24);
+            lv_obj_set_pos(id(ckb_date), cx, cy + 42);
+          } else {
+            // Day, time and date down the middle. AM or PM sits on the time's
+            // baseline, 13 px lower than the 32 px digits start.
+            lv_obj_set_style_text_font(id(ckb_time), id(spleen_32), 0);
+            const int32_t tw = chars * 16, gap = 4, aw = 16;
+            const int32_t x0 = (W - (tw + gap + aw)) / 2, y0 = (H - 88) / 2;
+            lv_obj_set_pos(id(ckb_day), (W - (int32_t) strlen(kDays[(now.day_of_week + 6) % 7]) * 8) / 2, y0);
+            lv_obj_set_pos(id(ckb_time), x0, y0 + 28);
+            lv_obj_set_pos(id(ckb_ampm), x0 + tw + gap, y0 + 28 + 13);
+            lv_obj_set_pos(id(ckb_date), (W - (int32_t) strlen(date) * 8) / 2, y0 + 72);
+          }
+          lv_obj_set_hidden(id(lbl_time), true);
+          lv_obj_set_hidden(id(lbl_date), true);
+          lv_obj_set_hidden(id(ckb_box), false);
