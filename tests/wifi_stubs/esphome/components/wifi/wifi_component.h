@@ -2,7 +2,8 @@
 // test_saved_networks.cpp. It keeps the live list and the one saved slot the
 // way the real one does: set_sta() replaces the list with one network and
 // selects it, and save_wifi_sta() writes the slot and then does the same. The
-// radio is the test's: on_air is the network it is on, and
+// radio is the test's: on_air is the network it is on, radio is the network
+// and password the driver was last told to join (esp_wifi_get_config()), and
 // esp_wifi_disconnect() takes it off and counts.
 #pragma once
 
@@ -67,6 +68,7 @@ class WiFiComponent {
   std::vector<WiFiAP> live;  // the networks ESPHome tries
   WiFiAP slot;               // the one it saves
   std::string on_air;        // the network the radio is on, blank for none
+  WiFiAP radio;              // what the driver was last told to join
   int disconnects{0};
 
   bool has_sta() const { return !this->live.empty(); }
