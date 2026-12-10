@@ -982,8 +982,10 @@ void GamedayComponent::schedule_tick_() {
   int want = ::espn::scheduled_list(this->prefs10_.opt, this->prefs9_.count, now.day_of_week - 1,
                                     now.hour * 60 + now.minute);
   bool locked = this->favorites_mode_() && this->fav_locked_;
+  // Live games or a remote button's team or league is up, not a playlist.
+  const bool other = this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0;
   Prefs10 &p = this->prefs10_;
-  ::espn::SchedStep st = ::espn::schedule_step(want, p.sched_applied, this->prefs9_.active, locked);
+  ::espn::SchedStep st = ::espn::schedule_step(want, p.sched_applied, this->prefs9_.active, locked, other);
   if (st.start) {
     if (p.sched_applied == 0) {
       p.sched_before = this->prefs9_.active;
@@ -1008,7 +1010,10 @@ void GamedayComponent::schedule_tick_() {
     this->pref10_.save(&p);
     this->sync_prefs_();
     if (!st.restore) {
-      this->rebuild_state_(&this->last_fields_);  // the owner picked another list meanwhile: it stays
+      // The owner picked something else meanwhile: it stays.
+      if (st.settle)
+        this->save_playing_(back.list, back.sport, back.tourney);
+      this->rebuild_state_(&this->last_fields_);
       return;
     }
     ESP_LOGI(TAG, "Schedule: over, back to %s",
@@ -1193,13 +1198,19 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
 
 // sport=none in a post that also set a mode other than Favorite teams: the
 // row stops and the post's mode stays (sport_stop_keeps_mode).
-void GamedayComponent::stop_sport_row_() {
-  this->prefs9_.active = 0;
-  this->prefs9_.sport = 0;
+void GamedayComponent::stop_sport_row_() { this->save_playing_(0, 0, 0); }
+
+void GamedayComponent::save_playing_(uint8_t n, uint8_t row, uint8_t tourney) {
+  this->prefs9_.active = n;
+  this->prefs9_.sport = row;
   this->pref9_.save(&this->prefs9_);
-  this->save_tourney_(0);
+  this->save_tourney_(tourney);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Playlist: every favorite");
+  ESP_LOGI(TAG, "Playlist: %s",
+           tourney != 0 ? ::espn::kTourneys[tourney - 1].name
+           : row != 0   ? ::espn::kSportRowNames[row - 1]
+           : n == 0     ? "every favorite"
+                        : this->list_name_(n).c_str());
   this->publish_playlist_select_();
 }
 
