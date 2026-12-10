@@ -6954,10 +6954,10 @@ void GamedayComponent::clock_next_line_(UpdateFields &f, const GameSnapshot &g) 
   struct tm kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
   struct tm now = this->time_->now().to_c_tm();
   std::string ours = panel_text(g.team_abbr), opp = panel_text(g.opp_abbr);
-  f.next_line = ::espn::next_line(ours, opp, g.team_home, kick, now, "\n", g.time_tbd);
+  f.next_line = ::espn::next_line(ours, opp, g.team_home, kick, now, "\n", g.time_tbd, g.neutral_site);
   // The ticker carries it on both layouts, since a single panel has no
   // room for it under the time.
-  f.status_text = ::espn::next_line(ours, opp, g.team_home, kick, now, " ", g.time_tbd);
+  f.status_text = ::espn::next_line(ours, opp, g.team_home, kick, now, " ", g.time_tbd, g.neutral_site);
 }
 
 // The countdown card (countdown.h). Never over a game in progress, a locked
@@ -7029,7 +7029,8 @@ void GamedayComponent::countdown_fields_(UpdateFields &f) {
   }
   if (c == ::espn::CountdownCard::NEXT) {
     f.countdown_at = f.countdown_end = g.kickoff_epoch;
-    f.next_line = ::espn::matchup_line(panel_text(g.team_abbr), panel_text(g.opp_abbr), g.team_home);
+    f.next_line = ::espn::matchup_line(panel_text(g.team_abbr), panel_text(g.opp_abbr), g.team_home,
+                                         g.neutral_site);
     color = g.team_color;
   } else {
     f.countdown_at = this->custom_start_();

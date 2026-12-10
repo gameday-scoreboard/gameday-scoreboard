@@ -73,6 +73,7 @@ inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
   ev["status"]["type"]["shortDetail"] = true;
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  comp["neutralSite"] = true;
   comp["situation"]["lastPlay"]["id"] = true;
   comp["situation"]["lastPlay"]["text"] = true;
   comp["situation"]["lastPlay"]["scoreValue"] = true;
@@ -312,6 +313,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   if (comp.isNull())
     return false;
   s.time_tbd = time_tbd(comp);
+  s.neutral_site = comp["neutralSite"] | false;
   JsonObjectConst sit = comp["situation"];
   s.last_play = str_or_empty(sit["lastPlay"]["text"]);
   // A string of digits, "-89356481" in college football; 0 when it has none.
