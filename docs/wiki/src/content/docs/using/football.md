@@ -57,25 +57,21 @@ On a single 64x64 panel, the logos sit side by side with the scores under them. 
 
 ## Scoring splashes
 
-When the score changes, the panel fills the screen with a splash for 4 seconds, in the scoring team's color. Your team's splashes say:
+When the score changes, the panel fills the screen with a splash in the scoring team's color. Your team's splashes say:
 
 | Score | Splash |
 | --- | --- |
-| Touchdown (6 to 8 points at once) | TOUCHDOWN, with fireworks |
+| Touchdown (6 to 8 points at once) | TOUCHDOWN |
 | Field goal | FIELD GOAL |
 | Extra point | EXTRA POINT |
 | Two points (a conversion or a safety) | 2-POINT |
 | Any other score | SCORE |
 
-A touchdown gets fireworks on black with the words in your team's color. The smaller scores flash the screen in your team's color with white words.
+The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
 
-The other side's scores show the same way in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
-
-With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. **Subtle** keeps every score to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice, for 3 seconds. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
 The panel compares each score with the one before, about every 10 seconds, so a touchdown and the extra point that land in the same update show as one TOUCHDOWN.
-
-When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
 
 ## Big plays
 

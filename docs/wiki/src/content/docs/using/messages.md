@@ -10,7 +10,7 @@ The panel can show your words as well as scores, in two ways:
 - A **banner** goes over whatever is on the panel for a few seconds, then the board comes back. "Happy birthday, Sam!" or "Pizza's here!"
 - A **message card** stays set. Between games it takes turns with the scoreboard, and it steps aside the moment a game you follow goes live. Tonight's specials, a list of names, a welcome.
 
-Nothing shows until you set a message, so a panel you never set one on looks the same as before.
+Nothing shows until you set a message.
 
 The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly.
 
@@ -49,7 +49,7 @@ The card makes way for the panel's own trouble line. When three reads from ESPN 
 
 **Clear** empties the text and the address, and the card stops.
 
-**Message card** in the **Between games** list on the [device page](/using/device-page/#between-games) turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on.
+**Show between games** at the top of the **Message card** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **Between games** list on the [device page](/using/device-page/#between-games) names it under **Also taking turns**.
 
 ### A list from a web address
 

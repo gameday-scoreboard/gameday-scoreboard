@@ -17,7 +17,7 @@ You don't need to follow any golfer for this. The card stays greyed out, with **
 
 ## Follow a golfer
 
-On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop.
+On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
 
 A golfer you follow:
 
@@ -38,7 +38,7 @@ The search needs the phone or computer you're using to reach ESPN. The panel kee
 
 The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, five seconds a page, and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
 
-While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon.
+While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon. If ESPN answers with no tournament at all while one is being played, the panel keeps the leaderboard it has and reads again at the same pace.
 
 Between tournaments, the last final stays up for four days. After that the card takes no turns until the next tournament has scores: ESPN lists the field before an event with everyone level, in no order, and that isn't a leaderboard. The panel checks every few hours, and every half hour from 12 hours before the event's date.
 
@@ -81,7 +81,7 @@ Some things the board shows only as ESPN has them:
 
 ## The Golf page
 
-**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow. It's the last page under **Showing**, after F1.
+**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow.
 
 ### Turning it on
 
