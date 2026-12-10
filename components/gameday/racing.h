@@ -262,12 +262,13 @@ inline const char *f1_session_word(const F1Session &s) {
 }
 
 // ESPN's session type: abbreviation "Race", "Qual", "FP1" to "FP3", and on
-// sprint weekends "SS" or "SQ" (the sprint's qualifying) and "Sprint".
+// sprint weekends "SS" or "SQ" (the sprint's qualifying) and "SR" (the
+// sprint, with no text; Miami 2026 and every 2027 sprint).
 inline F1Kind f1_kind(const char *abbr, const char *text) {
   auto has = [](const char *s, const char *w) { return s != nullptr && strstr(s, w) != nullptr; };
   if (has(abbr, "Qual") || has(text, "Qual") || has(text, "Shootout") || (abbr && (!strcmp(abbr, "SS") || !strcmp(abbr, "SQ"))))
     return F1Kind::QUALI;
-  if (has(abbr, "Sprint") || has(text, "Sprint"))
+  if (has(abbr, "Sprint") || has(text, "Sprint") || (abbr && !strcmp(abbr, "SR")))
     return F1Kind::SPRINT;
   if (has(abbr, "Race") || has(text, "Race"))
     return F1Kind::RACE;

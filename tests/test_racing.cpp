@@ -57,6 +57,8 @@ static std::string slurp(const char *path) {
 
 // 2026-11-29 16:30 UTC: lap 20 or so of the Qatar race.
 static const int64_t kRaceNow = 1795969800;
+// 2026-05-02 16:30 UTC: the Miami sprint running.
+static const int64_t kMiamiSprintNow = 1777739400;
 
 static void test_names() {
   char c[4];
@@ -97,7 +99,7 @@ static void test_names() {
   CHECK(f1_kind("Qual", "Qualifying") == F1Kind::QUALI);
   CHECK(f1_kind("Race", "Race") == F1Kind::RACE);
   CHECK(f1_kind("SQ", "Sprint Qualifying") == F1Kind::QUALI);
-  CHECK(f1_kind("Sprint", "Sprint Race") == F1Kind::SPRINT);
+  CHECK(f1_kind("SR", "") == F1Kind::SPRINT);  // ESPN's word for the sprint, with no text
   CHECK(f1_kind("", "") == F1Kind::OTHER);
   CHECK(f1_flag("GREEN") == F1Flag::GREEN);
   CHECK(f1_flag("CHECKER") == F1Flag::CHECKER);
@@ -156,6 +158,23 @@ static void test_parsers() {
   CHECK_EQ(f1_active(w, kRaceNow), 4);
   CHECK_EQ(f1_next_session(w, kRaceNow), -1);
   CHECK_EQ(f1_weekend_every(w, kRaceNow), kF1WeekendNearMs);
+
+  // A sprint weekend (Miami 2026): ESPN lists the sprint's qualifying as
+  // "SS" and the sprint as "SR", with no text
+  {
+    F1Weekend m;
+    std::string md = slurp("fixtures/f1/weekend_miami_sprint.json");
+    StrSource ms(md);
+    CHECK(parse_f1_weekend_from(ms, kMiamiSprintNow, m));
+    CHECK_EQ((int) m.ns, 5);
+    CHECK(m.s[1].kind == F1Kind::QUALI);
+    CHECK_STR(f1_session_word(m.s[1]), "SPRINT QUALI");
+    CHECK_EQ(m.s[2].comp, 401839055u);
+    CHECK(m.s[2].kind == F1Kind::SPRINT);
+    CHECK_STR(f1_session_word(m.s[2]), "SPRINT");
+    CHECK(m.s[3].kind == F1Kind::QUALI);
+    CHECK(m.s[4].kind == F1Kind::RACE);
+  }
 
   // Not a scoreboard: false, the output untouched
   F1Weekend w2;

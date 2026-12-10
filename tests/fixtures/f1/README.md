@@ -6,6 +6,10 @@ weekend, for `test_racing.cpp`.
 - `weekend_qatar_race.json`: the site scoreboard for `racing/f1`
   (`site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard`) at
   2026-11-29 16:41 UTC, with the race running.
+- `weekend_miami_sprint.json`: the site scoreboard for the 2026 Miami
+  sprint weekend (`?dates=20260501-20260503`), read on 2026-12-09 and
+  trimmed with `scripts/espn_fixture_trim.py`. ESPN lists the sprint as
+  `{"id": "6", "abbreviation": "SR"}` with no `text`.
 - `order_qatar_pre.json`, `order_qatar_mid.json`: the race's competition
   document on the core API
   (`sports.core.api.espn.com/v2/sports/racing/leagues/f1/events/600057450/competitions/401839142`),
