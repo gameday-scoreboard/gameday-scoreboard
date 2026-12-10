@@ -51,7 +51,7 @@ In the Game Day app, **Remote** pairs the same way as the device page. With no r
 
 The brightness buttons move the same **Brightness** setting as the device page and the app.
 
-During the [night schedule](/using/brightness-and-clock/)'s hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
+During the [night schedule](/using/brightness-and-clock/)'s hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons, except one set to **Nothing** or an empty slot, turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
 
 ## The numbered buttons
 
