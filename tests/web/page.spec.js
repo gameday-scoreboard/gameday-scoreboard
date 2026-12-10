@@ -4676,12 +4676,12 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
-// A dropdown keeps the focus once a choice is made, and a number box after Enter.
+// A dropdown keeps the focus once a choice is made.
 for (const { id, on, card, state, was, pick, sent } of [
   { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
   { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
   { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
-  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1 }, was: "1", pick: "5", sent: { rotate: "5" } },
+  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
 ]) {
   test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
@@ -4690,11 +4690,7 @@ for (const { id, on, card, state, was, pick, sent } of [
     if (card) await unfold(page, card);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
-    const enter = async () => {
-      if (id !== "#rotate") return choose(box, pick);
-      await box.fill(pick);
-      await box.press("Enter");
-    };
+    const enter = () => choose(box, pick);
     await toastLog(page);
     await enter();
     await expect(page.locator("#toast")).toHaveText(FAILED);

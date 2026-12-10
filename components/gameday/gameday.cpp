@@ -5716,10 +5716,12 @@ void GamedayComponent::apply_job_() {
   if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
     this->game_read_ms_ = millis();
     // A job that read no game (a cup's team read, the season list, the
-    // leaders, a day of finals, golf) says nothing about the last one that did.
-    if (j.need_scan)
-      this->game_read_failed_ = !j.scan_ok;
-    else if (j.comp > 0 ? j.polled : !(j.need_upcoming || j.need_leaders || j.need_recap || j.need_golf))
+    // leaders, a day of finals, golf, a switch from the kept list) says
+    // nothing about the last one that did.
+    if (j.need_scan) {
+      if (!j.scan_cached)
+        this->game_read_failed_ = !j.scan_ok;
+    } else if (j.comp > 0 ? j.polled : !(j.need_upcoming || j.need_leaders || j.need_recap || j.need_golf))
       this->game_read_failed_ = !j.game_ok && !j.no_event;
   }
   if (j.need_msg) {
