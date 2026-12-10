@@ -54,6 +54,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 
 ### 🐛 Fixes
 
+- ↩️ A dropdown, number box or slider on the device page goes back to what the panel has when a change doesn't get through, so picking it again sends it
 - 💾 A message card, webhook or nickname the panel never got no longer says it's saved, and the message or address you typed stays to send again
 - 🧭 Run setup again on the device page and pick a different setup, and what **Game days only** or **Clock and scores** set before is undone, where the panel could still go dark between games
 - 🧭 Setup on the device page: a choice the panel never got no longer stays marked as if it had, and **Next** sends what the panel is for again

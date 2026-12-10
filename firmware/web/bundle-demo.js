@@ -1043,6 +1043,7 @@ const homeColleges = (state) => {
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
     for (const k of Object.keys(hold)) {
@@ -1062,7 +1063,16 @@ const homeColleges = (state) => {
         if (ok) held[k].ack = Date.now();
         else delete held[k];
       }
-      if (!ok) { overlay(); renderAll(); }
+      if (!ok) {
+        // A redraw skips the box with the focus, and a dropdown keeps it after
+        // a choice (a number box after Enter). So the box this came from gives
+        // it up for the redraw, or it would keep what the panel never got.
+        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        if (box) box.blur();
+        overlay();
+        renderAll();
+        if (box && box.isConnected) box.focus({ preventScroll: true });
+      }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
@@ -3122,8 +3132,8 @@ const homeColleges = (state) => {
   };
   $("#wakeLead").onchange = () => {
     wakeSeen.lead = null;
-    setGD({ wakelead: $("#wakeLead").value });
-    toast("Turns on " + $("#wakeLead").selectedOptions[0].textContent);
+    const words = "Turns on " + $("#wakeLead").selectedOptions[0].textContent;
+    setGD({ wakelead: $("#wakeLead").value }).then((ok) => { if (ok) toast(words); });
   };
   $("#afterGame").onchange = () => {
     wakeSeen.after = null;
@@ -3289,8 +3299,8 @@ const homeColleges = (state) => {
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
     evSeen.pregame = null;
-    setGD({ pregame: v });
-    toast(v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start");
+    const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
+    setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
@@ -3541,12 +3551,17 @@ const homeColleges = (state) => {
       window.addEventListener("pointercancel", end);
     };
     r.oninput = () => show(r.value);
-    r.onchange = () => onSet(r.value);
+    let known = r.value;  // what the panel last said
+    const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+    r.onchange = async () => {
+      const v = r.value;
+      if (!(await onSet(v)) && r.value === v) set(known);
+    };
     row.appendChild(label);
     if (iconName) row.insertAdjacentHTML("beforeend", icon(iconName));
     row.appendChild(r);
     row.appendChild(val);
-    return { row, set(v) { if (!dragging) { r.value = v; show(v); } } };
+    return { row, set(v) { known = v; set(v); } };
   };
 
   // The panel's light: on/off as a round button, brightness 1 to 255 as a
@@ -3760,12 +3775,17 @@ const homeColleges = (state) => {
         window.addEventListener("pointercancel", end);
       };
       r.oninput = () => show(r.value);
-      r.onchange = () => post(e.id, "set", { value: r.value });
+      let known = r.value;  // what the panel last said
+      const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+      r.onchange = async () => {
+        const v = r.value;
+        if (!(await post(e.id, "set", { value: v })) && r.value === v) set(known);
+      };
       if (def.icon) row.insertAdjacentHTML("beforeend", icon(def.icon));
       row.appendChild(r);
       row.appendChild(val);
       host.appendChild(row);
-      return { update(ev) { if (!dragging) { r.value = ev.value; show(ev.value); } } };
+      return { update(ev) { known = ev.value; set(known); } };
     }
     if (domain === "text") {
       const t = el("input");
@@ -3783,10 +3803,14 @@ const homeColleges = (state) => {
       const s = el("select");
       s.id = label.htmlFor = id;
       (e.option || []).forEach((o) => s.appendChild(el("option", null, o)));
-      s.onchange = () => post(e.id, "set", { option: s.value });
+      let known = s.value;  // what the panel last said
+      s.onchange = async () => {
+        const v = s.value;
+        if (!(await post(e.id, "set", { option: v })) && s.value === v) s.value = known;
+      };
       row.appendChild(s);
       host.appendChild(row);
-      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = ev.value; } };
+      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = known = ev.value; } };
     }
     return { update() {} };
   };
