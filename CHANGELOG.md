@@ -63,6 +63,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
 - 🏐 **Season recap** no longer says a volleyball team won the NCAA tournament when it was knocked out or is still playing, and women's college basketball and men's college hockey teams get their round, like **lost NCAA Sweet 16**
 - 🏠 **Game events**: Home Assistant and the webhook get the final, or the next score, when it comes right after a score is taken back on review
+- 📶 **Wi-Fi networks**: after **Reset Wi-Fi** and a new setup, **Forget**, **Add network** and switching to a saved network work straight away, not only once the panel restarts
 
 ## v2026.12.0
 

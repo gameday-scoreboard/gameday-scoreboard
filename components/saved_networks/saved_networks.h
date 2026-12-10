@@ -29,6 +29,7 @@
 // in memory, the state the rest of the firmware already reads as "reset". So
 // that one boot is in setup and any later one, after an unplug or after the
 // 15 minutes in gameday-common.yaml run out, is back on the saved networks.
+// Joining a network ends setup mode without a restart (note_connected()).
 //
 // A new password for a saved network, from a setup that restarted before it
 // connected, is tried first that boot but not saved over the one that
@@ -147,8 +148,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // "Reset Wi-Fi": the next boot starts in setup mode. Call it right before
   // restarting; the flag is in flash when this returns.
   void start_setup();
-  // This boot started in setup mode after "Reset Wi-Fi" and has networks to
-  // go back to. Only false for a panel that never had one.
+  // This boot started in setup mode after "Reset Wi-Fi", with networks to go
+  // back to, and has not joined one yet.
   bool in_setup() const { return this->in_setup_; }
   // The saved networks in the order they are tried. Safe from the HTTP task.
   std::vector<Entry> list();
@@ -216,7 +217,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::mutex mutex_;
   ESPPreferenceObject pref_;
   ESPPreferenceObject setup_pref_;
-  bool in_setup_{false};
+  // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
+  std::atomic<bool> in_setup_{false};
   // What the last scan found, one entry per name, strongest first, under
   // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
   std::array<Nearby, MAX_SCANNED> scanned_{};
