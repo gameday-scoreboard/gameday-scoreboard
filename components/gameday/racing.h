@@ -71,6 +71,10 @@ constexpr int64_t kF1NearS = 15 * 60;
 // isn't missed, and go on this long after it ends (the podium, the result).
 constexpr int64_t kF1LeadS = 3 * 60;
 constexpr int64_t kF1AfterS = 60 * 60;
+// ESPN's season calendar ends a Grand Prix's weekend this long after lights
+// out: Las Vegas 2026 at 07:00Z for a 04:00Z race, Qatar 19:00Z for 16:00Z,
+// Abu Dhabi 16:00Z for 13:00Z, and every 2027 race the same.
+constexpr int64_t kF1CalendarAfterRaceS = 3 * 3600;
 // A round older than this isn't drawn as live: the page says it is waiting.
 constexpr uint32_t kF1StaleMs = 120 * 1000;
 // Once a session is over, its result is read again this often.
@@ -136,7 +140,8 @@ struct F1Weekend {
   F1Name names[kF1Cars]{};
   uint8_t nn{0};
   // The season calendar's next Grand Prix after this weekend: its name and
-  // when its weekend ends (the calendar's end date, race day), 0 for none.
+  // its race's start (the calendar's end date less kF1CalendarAfterRaceS),
+  // 0 for none.
   char next_name[kF1NameMax]{};
   int64_t next_race{0};
 };
@@ -400,12 +405,12 @@ template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1We
   // after this weekend's race (the event's end date is its race's start).
   JsonArrayConst calendar = doc["leagues"][0]["calendar"];
   for (JsonObjectConst x : calendar) {
-    const int64_t race = detail::f1_time(x["endDate"] | (const char *) nullptr);
+    const int64_t cal_end = detail::f1_time(x["endDate"] | (const char *) nullptr);
     const int64_t first = detail::f1_time(x["startDate"] | (const char *) nullptr);
-    if (race <= now || (end != 0 && first <= end))
+    if (cal_end <= now || (end != 0 && first <= end))
       continue;
     f1_gp_name(w.next_name, sizeof(w.next_name), x["label"] | "");
-    w.next_race = race;
+    w.next_race = cal_end - kF1CalendarAfterRaceS;
     break;
   }
   w.valid = true;
