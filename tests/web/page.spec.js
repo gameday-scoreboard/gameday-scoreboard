@@ -374,15 +374,19 @@ test("mode pills post the mode and swap the settings bar", async ({ page, reques
 
   // Switch every is on the Teams tab.
   await tab(page, "teams");
-  await page.locator("#rotate").fill("45");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "30" }); // the page clamps to 1..30
-  await expect(page.locator("#rotate")).toHaveValue("30");
-  // A decimal goes as a whole number: the panel refuses anything else.
-  await page.locator("#rotate").fill("7.6");
-  await page.locator("#rotate").press("Enter");
-  await expectSet(request, { rotate: "8" });
-  await expect(page.locator("#rotate")).toHaveValue("8");
+  // Its steps: 5 to 45 seconds, then 1 to 30 minutes, posted in seconds.
+  await expect(page.locator("#rotate option")).toHaveCount(35);
+  await expect(page.locator("#rotate option").first()).toHaveText("5 s");
+  await expect(page.locator("#rotate option").nth(5)).toHaveText("1 min");
+  await expect(page.locator("#rotate option").last()).toHaveText("30 min");
+  await expect(page.locator("#rotate")).toHaveValue("60");
+  await page.locator("#rotate").selectOption("5");
+  await expectSet(request, { rotsec: "5" });
+  await expect(page.locator("#rotate")).toHaveValue("5");
+  expect((await deviceState(request)).rotate).toBe(1); // older apps read a minute
+  await page.locator("#rotate").selectOption("1800");
+  await expectSet(request, { rotsec: "1800" });
+  expect((await deviceState(request)).rotate).toBe(30);
 
   await tab(page, "board");
   await page.locator('#modes button[data-mode="4"]').click();
@@ -428,9 +432,9 @@ test("favorite teams mode shows each favorite and posts its settings", async ({ 
   await page.locator("#collide").selectOption("1");
   await expectSet(request, { collide: "1" });
   await expect(page.locator("#favrotate")).toBeVisible();
-  await page.locator("#favrotate").fill("5");
-  await page.locator("#favrotate").press("Enter");
-  await expectSet(request, { rotate: "5" });
+  await page.locator("#favrotate").selectOption("15");
+  await expectSet(request, { rotsec: "15" });
+  await expect(page.locator("#favrotate")).toHaveValue("15");
 });
 
 test("the team picker searches the team list and adds a favorite", async ({ page, request }) => {
@@ -1970,10 +1974,13 @@ test("Pick the best game switch posts and changes what the Live games bar says",
   await expect(name).toHaveText("Showing a random live game. A new one every minute, or when it ends.");
   await expect(page.locator("#liveLg")).toBeHidden();
   expect((await deviceState(request)).best).toBe(false);
-  // Off, the line names Switch every's minutes.
-  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5 });
+  // Off, the line names Switch every.
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 5, rotsec: 300 });
   await page.reload();
   await expect(name).toHaveText("Showing a random live game. A new one every 5 minutes, or when it ends.");
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, rotate: 1, rotsec: 15 });
+  await page.reload();
+  await expect(name).toHaveText("Showing a random live game. A new one every 15 seconds, or when it ends.");
 });
 
 test("Favorites take over switch posts, shows the two-favorites rule, and the bar names the favorite", async ({ page, request }) => {
@@ -2269,6 +2276,32 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
   await page.locator("#wxUnit").selectOption("1");
   await expectSet(request, { wxunit: "1" });
+  // Bottom line: takes turns to start, or stays on one of the five facts.
+  const line = page.locator("#wxLine");
+  await expect(line).toHaveValue("0");
+  await expect(line.locator("option")).toHaveText(["Takes turns", "Stay on high and low", "Stay on rain and wind",
+    "Stay on the next hours", "Stay on humidity", "Stay on sunset"]);
+  await line.selectOption("4");
+  await expectSet(request, { wxline: "4" });
+  await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
+  await line.selectOption("0");
+  await expectSet(request, { wxline: "0" });
+  // Weather look: the sky to start, the big picture, the day ahead, or the
+  // three in turns.
+  const look = page.locator("#wxLook");
+  await expect(look).toHaveValue("1");
+  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  await look.selectOption("2");
+  await expectSet(request, { wxlook: "2" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(2);
+  await look.selectOption("3");
+  await expectSet(request, { wxlook: "3" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(3);
+  await look.selectOption("0");
+  await expectSet(request, { wxlook: "0" });
+  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
+  await look.selectOption("1");
+  await expectSet(request, { wxlook: "1" });
 
   // A town Open-Meteo doesn't know; Enter posts it too.
   await page.locator("#town").fill("Nowhere");
@@ -2311,13 +2344,15 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
-test("between games: firmware from before the degrees setting leaves its row out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null });
+test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
   await page.goto("/");
   await tab(page, "display");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
   await expect(page.locator("#wxBox")).toBeVisible();
   await expect(page.locator("#wxUnitRow")).toBeHidden();
+  await expect(page.locator("#wxLineRow")).toBeHidden();
+  await expect(page.locator("#wxLookRow")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
@@ -4684,12 +4719,12 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
-// A dropdown keeps the focus once a choice is made, and a number box after Enter.
+// A dropdown keeps the focus once a choice is made.
 for (const { id, on, card, state, was, pick, sent } of [
   { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
   { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
   { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
-  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1 }, was: "1", pick: "5", sent: { rotate: "5" } },
+  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
 ]) {
   test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
@@ -4698,11 +4733,7 @@ for (const { id, on, card, state, was, pick, sent } of [
     if (card) await unfold(page, card);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
-    const enter = async () => {
-      if (id !== "#rotate") return choose(box, pick);
-      await box.fill(pick);
-      await box.press("Enter");
-    };
+    const enter = () => choose(box, pick);
     await toastLog(page);
     await enter();
     await expect(page.locator("#toast")).toHaveText(FAILED);

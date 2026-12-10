@@ -124,7 +124,7 @@ static void save_ppm(const char *dir, const char *name, const F1Frame &f) {
 
 // ---- The outlines ----------------------------------------------------------
 
-// The mockup's outline for each sky (wxsky.py, SKIES; some clouds is the clear
+// The mockup's outline for each sky (some clouds is the clear
 // sky's), and the night skies' own.
 static void test_outlines() {
   CHECK(wx_sky_outline(WxIcon::SUN, false) == 0x041642);   // (4, 22, 66)
@@ -204,7 +204,7 @@ static void test_every_pixel() {
         }
 }
 
-// The ground is 11 rows at 64 tall and 38 on the square, as the card's
+// The ground is 11 rows at 64 tall and 38 on the square, as the page's
 // layouts have it; the hills never reach more than 7 rows above it.
 static void test_ground() {
   for (const Size &s : kSizes) {
@@ -303,6 +303,7 @@ static void test_weather_in_the_sky() {
       wx_sky(f, WxIcon::CLOUD, night, 500);
       CHECK(count(f, is_drop) == 0);
       wx_sky(f, WxIcon::SNOW, night, 500);
+      CHECK(count(f, is_drop) == 0);
     }
     wx_sky(f, WxIcon::SNOW, false, 500);
     CHECK(count(f, is_flake) > area / 95 / 3);
@@ -321,8 +322,8 @@ static void test_weather_in_the_sky() {
       wx_sky(f, WxIcon::STORM, false, ms);
       CHECK(count(f, is_bolt) == 0);
     }
-    // The bolt is clear of the text where the mockup puts it (wxsky.py,
-    // page()): feels like, 6x12, at x 2 row 25 on a 64x64 panel ("Feels 74°",
+    // The bolt is clear of the text where the design mockup puts it
+    // (feels like, 6x12): at x 2 row 25 on a 64x64 panel ("Feels 74°",
     // 9 letters), x 3 row 28 on 64 tall ("Feels like 74°", 14), x 4 row 54 on
     // the square.
     {
@@ -399,7 +400,7 @@ static void test_moving() {
         wx_sky(f, kIcons[i], night, 11000);
         CHECK_AT(!same(f, a), kNames[i]);
       }
-  // Over 4 seconds of a clear day the sun's glow changes.
+  // Over 2 seconds of a clear day the sun's glow changes.
   F1Frame f = frame(kSizes[1], 0);
   wx_sky(f, WxIcon::SUN, false, 0);
   memcpy(a, g_px, sizeof(a));

@@ -69,7 +69,7 @@ void GamedayComponent::set_ufc_pinned(bool pinned) {
 
 uint32_t GamedayComponent::ufc_held_() const {
   const UfcData &d = this->ufc_;
-  return d.held != 0 && millis() - d.held_ms < ::espn::kUfcHoldMs ? d.held : 0;
+  return d.held != 0 && millis() - d.held_ms < ::espn::ufc_hold_ms(d.card, d.held) ? d.held : 0;
 }
 
 int GamedayComponent::ufc_pick_() const {
@@ -235,7 +235,7 @@ void GamedayComponent::apply_ufc_job_() {
   // and another if ESPN changes who won or how
   if (board >= 0 && on_board == this->ufc_held_() && ::espn::ufc_splash_due(d.splash, d.card.bout[board], d.result)) {
     const ::espn::UfcBout &b = d.card.bout[board];
-    const ::espn::UfcFighter *w = ::espn::ufc_winner(b);
+    const ::espn::UfcFighter *w = ::espn::ufc_winner(b, d.result.method);
     d.splash.bout = b.id;
     d.splash.start_ms = now;
     d.splash.cards_ms = 0;
@@ -383,6 +383,7 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.bout = pick;
   in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
+  in.last = &d.result;
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
       ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
     return;

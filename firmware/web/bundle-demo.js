@@ -265,7 +265,7 @@ const homeColleges = (state) => {
           </select></div>
           <div class="stepper"><label for="collide">Two games at once</label><select id="collide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
-          </select><input type="number" id="favrotate" min="1" max="30" step="1" aria-label="Alternate every, in minutes" hidden><span id="favrotateUnit" hidden>min</span></div>
+          </select><select id="favrotate" aria-label="Alternate every" hidden></select></div>
           </div>
         </div>
       </div>
@@ -274,8 +274,8 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Follows a live game, then moves to the next one.</p>
           <div class="livectls">
-          <div class="stepper"><label for="rotate">Switch every</label><input type="number" id="rotate" min="1" max="30" step="1"><span>min</span></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every minutes. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
+          <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
+          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
           <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
@@ -325,7 +325,7 @@ const homeColleges = (state) => {
             <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
             <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
             <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
-            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
+            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time. Not while Live games switches every 5 s.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           </div>
         </div>
       </div>
@@ -382,6 +382,12 @@ const homeColleges = (state) => {
             <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
             <div class="ctl" id="wxUnitRow" hidden><label for="wxUnit">Degrees<small>For the weather card and your next game's forecast.</small></label><select id="wxUnit">
               <option value="0">Auto</option><option value="1">Fahrenheit (°F)</option><option value="2">Celsius (°C)</option>
+            </select></div>
+            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page's Sky and Big picture looks. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
+              <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
+            </select></div>
+            <div class="ctl" id="wxLookRow" hidden><label for="wxLook">Weather look<small>How the Weather page draws the weather. Take turns shows a different look each time the page comes up.</small></label><select id="wxLook">
+              <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
@@ -871,7 +877,7 @@ const homeColleges = (state) => {
   const held = {};       // key -> {v: the value as the state document has it, ack: when the post was answered}
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
-    mode: Number, rotate: Number, lockon: Number, release: Number, collide: Number,
+    mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
     down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
@@ -884,7 +890,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number,
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -1292,12 +1298,16 @@ const homeColleges = (state) => {
       toast(b.firstChild.textContent);  // the name, not its line underneath
     };
   });
-  const rotateInput = $("#rotate");
-  rotateInput.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(rotateInput.value)) || 1));
-    rotateInput.value = v;
-    setGD({ rotate: v });
+  // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
+  const ROTATE_STEPS = [5, 10, 15, 30, 45].concat(Array.from({ length: 30 }, (_, i) => (i + 1) * 60));
+  const rotateLabel = (s) => (s < 60 ? s + " s" : s / 60 + " min");
+  const rotateSecs = () => Number(S.rotsec) || (Number(S.rotate) || 1) * 60;
+  const fillRotate = (sel) => {
+    sel.innerHTML = ROTATE_STEPS.map((s) => '<option value="' + s + '">' + rotateLabel(s) + "</option>").join("");
   };
+  const rotateInput = $("#rotate");
+  fillRotate(rotateInput);
+  rotateInput.onchange = () => setGD({ rotsec: rotateInput.value });
   // Favorite teams mode settings (mode 4).
   const lockonInput = $("#lockon");
   lockonInput.onchange = () => {
@@ -1323,7 +1333,6 @@ const homeColleges = (state) => {
   const showFavRotate = () => {
     const alt = collideSelect.value === "1";
     favRotate.hidden = !alt;
-    $("#favrotateUnit").hidden = !alt;
   };
   collideSelect.onchange = () => {
     showFavRotate();
@@ -1332,11 +1341,8 @@ const homeColleges = (state) => {
   // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
-  favRotate.onchange = () => {
-    const v = Math.min(30, Math.max(1, Math.round(Number(favRotate.value)) || 1));
-    favRotate.value = v;
-    setGD({ rotate: v });
-  };
+  fillRotate(favRotate);
+  favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
   const liveKeys = () => {
     const m = String(S.mode || 0);
@@ -1356,7 +1362,7 @@ const homeColleges = (state) => {
     setGD({ live: "" });
     toast("Leagues follow your favorites");
   };
-  const everyMin = (m) => (Number(m) > 1 ? m + " minutes" : "minute");
+  const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
     const auto = liveAuto();
     // With nothing live the device shows the first favorite's card, or with
@@ -1367,7 +1373,7 @@ const homeColleges = (state) => {
       : S.fallback ? "Nothing live right now. Showing your team until a game starts."
         : S.recap ? "Nothing live right now. Showing recent finals."
           : S.best ? "Showing the best game on. It moves only at a break in play."
-            : "Showing a random live game. A new one every " + everyMin(S.rotate) + ", or when it ends.";
+            : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
     $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
@@ -1413,8 +1419,8 @@ const homeColleges = (state) => {
     const favs = !live;
     $("#livebar").hidden = !live;
     $("#favbar").hidden = !favs;
-    if (document.activeElement !== rotateInput) rotateInput.value = S.rotate;
-    if (document.activeElement !== favRotate) favRotate.value = S.rotate;
+    if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
+    if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
     if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
     // Firmware without the setting sends no celebrate key: it celebrates in full.
@@ -1684,6 +1690,10 @@ const homeColleges = (state) => {
   // Degrees: auto follows the town's country, else the time zone.
   const wxUnit = $("#wxUnit");
   wxUnit.onchange = () => setGD({ wxunit: wxUnit.value });
+  const wxLine = $("#wxLine");
+  wxLine.onchange = () => setGD({ wxline: wxLine.value });
+  const wxLook = $("#wxLook");
+  wxLook.onchange = () => setGD({ wxlook: wxLook.value });
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
@@ -1698,6 +1708,10 @@ const homeColleges = (state) => {
       const shown = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
       wxUnit.options[0].textContent = shown ? `Auto (°${shown} now)` : "Auto";
     }
+    $("#wxLineRow").hidden = S.wxline === undefined;  // firmware from before the setting
+    if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
+    $("#wxLookRow").hidden = S.wxlook === undefined;  // firmware from before the setting
+    if (S.wxlook !== undefined && document.activeElement !== wxLook) wxLook.value = String(S.wxlook);
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");

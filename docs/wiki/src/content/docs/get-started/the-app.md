@@ -123,6 +123,10 @@ On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
 - **Live games**: the leagues it follows and **Switch every**, and on iPhone **Pick the best game** and **Favorites take over**. Choosing leagues here doesn't change the panel's mode. See [Modes](/using/modes/).
 
+:::note[Coming in the next app update]
+**Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
+:::
+
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
 
 ### Settings
@@ -164,6 +168,10 @@ On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel si
 
 :::note[Coming in the next app update]
 In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 :::
 
 :::note[Coming in the next app update]
@@ -232,6 +240,12 @@ On Android, the **Weather** section also has the device page's **Degrees**: **Au
 The iPhone app gets **Degrees** in its **Weather** section and the kickoff forecast on the Board too, so both are in both apps.
 :::
 
+:::note[Coming in the next app update]
+On iPhone and Android, the **Weather** section also has the device page's **Bottom line**, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). It shows once the panel runs firmware with the setting.
+
+**Weather look**, under **Bottom line** in both apps, picks how the Weather page draws the weather: **Sky**, **Big picture**, **Day ahead** or **Take turns** (see [Pick a look](/using/weather/#pick-a-look)). It shows once the panel runs firmware with the setting.
+:::
+
 On iPhone and Android, **Display** has the device page's **Game-day wake** and **After the game**, under the night schedule in **Screen** on iPhone and under ticker speed in the **Screen** card on Android: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on **Turn off** or **Show the clock**, and the line under **After the game** says what the panel will do. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). They show once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
@@ -276,6 +290,10 @@ On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the pa
 
 :::note[Coming in the next app update]
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window** or **Flight board** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]

@@ -23,7 +23,7 @@ The **Flights** card on the device page's Customize tab has these settings:
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window** or **Flight board**. See [What the panel shows](#what-the-panel-shows).
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
-The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**.
+The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
 
 ## What the panel shows
 

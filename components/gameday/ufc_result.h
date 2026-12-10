@@ -101,9 +101,14 @@ bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
 void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
 // The bout whose result the read gets after the card: the board's (`pick`,
-// from ufc_pick) once it is final. -1 for none.
+// from ufc_pick) once it is final, or while the board is up next the last
+// one fought, for its LAST line. -1 for none.
 inline int ufc_result_for(const UfcCard &c, int pick) {
-  return pick >= 0 && pick < c.n && c.bout[pick].state == UfcState::FINAL ? pick : -1;
+  if (pick < 0 || pick >= c.n)
+    return -1;
+  if (c.bout[pick].state == UfcState::FINAL)
+    return pick;
+  return ufc_between(c, c.bout[pick]) ? ufc_last_final(c, pick) : -1;
 }
 
 // A read's result replaces the one in hand, unless it is the same bout with
@@ -145,8 +150,10 @@ struct UfcSplash {
   char red_before[kUfcRecordMax]{}, blue_before[kUfcRecordMax]{};
 };
 
-inline const UfcFighter *ufc_winner(const UfcBout &b) {
-  return b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
+// The winner, none for a draw or a no contest: the scoreboard's winner can
+// stay set after the result document has been corrected to one
+inline const UfcFighter *ufc_winner(const UfcBout &b, UfcMethod m) {
+  return ufc_no_winner(m) ? nullptr : b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
 }
 
 // All three judges' totals are in for both fighters
@@ -163,7 +170,7 @@ inline bool ufc_judged(const UfcBout &b) {
 inline bool ufc_splash_due(const UfcSplash &s, const UfcBout &b, const UfcResult &r) {
   if (b.state != UfcState::FINAL || r.bout != b.id || ufc_method_word(r.method)[0] == '\0')
     return false;
-  const UfcFighter *w = ufc_winner(b);
+  const UfcFighter *w = ufc_winner(b, r.method);
   if (w == nullptr && !ufc_no_winner(r.method))
     return false;
   return s.bout != b.id || s.method != r.method || s.winner != (w != nullptr ? w->id : 0);
