@@ -1616,6 +1616,78 @@ static void test_film_names_64() {
   CHECK(p.count_in(shirt, 60, spot.y, 63, spot.y + 7) > 0);
 }
 
+// The new leader film's board under the crown is this read's: the old
+// leader dropped from -12 to -9 and the golfer at -11 leads, so no row reads
+// -12 once the crown is on, and the rows are in this read's order.
+static bool total_drawn(const Pic &p, int y, int total, uint32_t rgb) {
+  char tot[8];
+  golf_par_text(tot, sizeof(tot), total);
+  Pic ref(p.w, p.h);
+  GolfCanvas rc = ref.canvas();
+  golf_text_r(rc, p.w - 1, y, tot, rgb);
+  // The text's own pixels, whatever is behind them
+  const uint16_t v = ::golf::race_565(rgb);
+  for (int yy = y; yy < y + 8 && yy < p.h; yy++)
+    for (int x = p.w - 1 - golf_text_w(tot); x < p.w; x++)
+      if ((p.at(x, yy) == v) != (ref.at(x, yy) == v))
+        return false;
+  return true;
+}
+
+static void test_leader_film_board() {
+  GolfBoard b;
+  b.valid = true;
+  b.state = GolfState::IN;
+  b.rows.push_back(row(1, 1, false, GREYSERMAN, "Greyserman", "-11", "-1", 12));
+  b.rows.push_back(row(2, 2, false, LI, "Li", "-10", "E", 12));
+  b.rows.push_back(row(3, 3, false, HOJGAARD, "Hojgaard", "-9", "+2", 12));
+  for (int w : {128, 64}) {
+    GolfPageIn in;
+    in.board = &b;
+    GolfPageState ps;
+    const uint32_t ids[3] = {HOJGAARD, GREYSERMAN, LI};
+    const int16_t was[3] = {-12, -11, -10};
+    for (int i = 0; i < 3; i++) {
+      ps.before[i].id = ids[i];
+      ps.before[i].total = was[i];
+      ps.now[i].id = b.rows[i].id;
+    }
+    ps.now[0].total = -11;
+    ps.now[1].total = -10;
+    ps.now[2].total = -9;
+    ps.nbefore = ps.nnow = 3;
+    GolfFilmCue &q = ps.film;
+    q.film = ::golf::Film::kNewLeader;
+    q.id = GREYSERMAN;
+    snprintf(q.name, sizeof(q.name), "Greyserman");
+    q.total = -11;
+    q.margin = 1;
+    q.thru = 12;
+    const ::golf::FilmSpec &spec = ::golf::film_spec(::golf::Film::kNewLeader);
+    const int rh = w >= 128 ? 12 : 10;
+    // At the opening the board is the read before: Hojgaard -12 on top
+    {
+      Pic p(w, 64);
+      GolfCanvas c = p.canvas();
+      ::espn::detail::golf_film(c, in, ps, 0.2f);
+      CHECK(total_drawn(p, 10, -12, golf_score_rgb(-12)));
+    }
+    // Under the crown: 2 Li -10, 3 Hojgaard -9
+    const float end = ::golf::film_duration(::golf::Film::kNewLeader);
+    for (float t : {spec.start[::golf::kLeaderCrown] + 0.5f, end - 0.1f}) {
+      Pic p(w, 64);
+      GolfCanvas c = p.canvas();
+      ::espn::detail::golf_film(c, in, ps, t);
+      char name[48];
+      snprintf(name, sizeof(name), "film-leader-board-%d-%d", w, (int) (t * 10));
+      save(p, name);
+      CHECK(total_drawn(p, 10, -11, golf_score_rgb(-11)));
+      CHECK(total_drawn(p, 10 + rh, -10, golf_score_rgb(-10)));
+      CHECK(total_drawn(p, 10 + 2 * rh, -9, golf_score_rgb(-9)));
+    }
+  }
+}
+
 // An eagle by a golfer whose total isn't known: after a weather delay they
 // are still finishing round 1 while the read is in round 2. The film draws
 // no score, as the birdie film does, rather than INT16_MIN's "-32766".
@@ -2282,6 +2354,7 @@ int main(int argc, char **argv) {
   test_holecam();
   test_films();
   test_eagle_no_total();
+  test_leader_film_board();
   test_film_names_64();
   test_missed_cut_place();
   test_cut_line();
