@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -151,10 +152,37 @@ static void test_parsers() {
   CHECK_STR(code_of(5912).c_str(), "CAM");
   CHECK_STR(code_of(4472).c_str(), "PER");
   CHECK_STR(code_of(5855).c_str(), "LIN");
-  // The calendar's next Grand Prix after this weekend: Abu Dhabi, its
-  // weekend ending 2026-12-06T16:00Z
+  // The calendar's next Grand Prix after this weekend: Abu Dhabi. The
+  // calendar ends its weekend at 2026-12-06T16:00Z, 3 hours after lights out
+  // (13:00Z, the race session's date in ESPN's Abu Dhabi scoreboard), and
+  // the race day is lights out's: Sunday December 6 in Tokyo, where 16:00Z is
+  // already Monday 1 AM
   CHECK_STR(w.next_name, "ABU DHABI GRAND PRIX");
-  CHECK_EQ(w.next_race, (int64_t) 1796572800);
+  CHECK_EQ(w.next_race, (int64_t) 1796562000);
+  {
+    const char *tz = getenv("TZ");
+    const std::string was = tz != nullptr ? tz : "";
+    setenv("TZ", "JST-9", 1);
+    tzset();
+    const time_t at = (time_t) w.next_race;
+    struct tm lt {};
+    localtime_r(&at, &lt);
+    CHECK_EQ(lt.tm_wday, 0);
+    CHECK_EQ(lt.tm_mday, 6);
+    if (tz != nullptr)
+      setenv("TZ", was.c_str(), 1);
+    else
+      unsetenv("TZ");
+    tzset();
+  }
+  // Still the next Grand Prix while its race runs: listed until the
+  // calendar's own end
+  {
+    F1Weekend w3;
+    StrSource s4(doc);
+    CHECK(parse_f1_weekend_from(s4, 1796569200, w3));  // 2026-12-06T15:00Z
+    CHECK_STR(w3.next_name, "ABU DHABI GRAND PRIX");
+  }
   CHECK_EQ(f1_active(w, kRaceNow), 4);
   CHECK_EQ(f1_next_session(w, kRaceNow), -1);
   CHECK_EQ(f1_weekend_every(w, kRaceNow), kF1WeekendNearMs);
