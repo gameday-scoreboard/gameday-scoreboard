@@ -272,6 +272,7 @@ inline void tkr_start_over(StripReads &reads, const StripList &games, const uint
 // A lap's list: the fresh leagues' games, in the shared list's order (strip_sort).
 inline void tkr_take(StripList &out, const StripList &games, uint16_t fresh) {
   out.clear();
+  out.reserve(games.size());
   for (const auto &g : games)
     if (fresh & (1u << g.league))
       out.push_back(g);

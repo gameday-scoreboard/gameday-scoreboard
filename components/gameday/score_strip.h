@@ -71,6 +71,7 @@ struct StripGame {
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   bool fav{false};   // a favorite plays in it
   bool on{true};     // its league is on the ticker now (strip_show)
+  bool tbd{false};   // later today, with no start time yet: kickoff is ESPN's midnight Eastern placeholder
   uint32_t away_id{0}, home_id{0};
   uint32_t away_rgb{0xFFFFFF}, home_rgb{0xFFFFFF};  // lifted for the panel (strip_rgb)
   int16_t away_score{0}, home_score{0};
@@ -114,7 +115,7 @@ inline void strip_status(const std::string &d, char *out, size_t n) {
 }
 
 // Favorites first, then live, final and later today; ranked games first
-// within live and final, later games by kickoff. Games level on all that
+// within live and final, later games by kickoff, TBD last. Games level on all that
 // keep one order from read to read: by league, start and teams.
 inline bool strip_before(const StripGame &a, const StripGame &b) {
   if (a.fav != b.fav)
@@ -123,6 +124,8 @@ inline bool strip_before(const StripGame &a, const StripGame &b) {
     return a.state < b.state;
   if (a.state != StripState::LATER && a.rank != b.rank)
     return a.rank < b.rank;
+  if (a.tbd != b.tbd)
+    return b.tbd;
   if (a.state == StripState::LATER && a.kickoff != b.kickoff)
     return a.kickoff < b.kickoff;
   if (a.league != b.league)
@@ -320,7 +323,7 @@ inline bool strip_busy_day(const StripList &v, uint8_t league, int64_t now_epoch
       continue;
     if (g.state == StripState::LIVE)
       return true;
-    if (g.state == StripState::LATER && g.kickoff > 0 && g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
+    if (g.state == StripState::LATER && !g.tbd && g.kickoff > 0 && g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
       return true;
   }
   return false;
@@ -351,6 +354,16 @@ inline int strip_due(const StripReads &reads, const uint8_t *lg, size_t n, const
       return lg[i];
   }
   return -1;
+}
+
+// Somebody asked for fresh scores: every one of the `n` leagues read before is
+// due now, as after a failed read's wait. read_ms stays, so the Score ticker
+// page keeps its cards up while the reads run.
+inline void strip_refresh(StripReads &reads, const uint8_t *lg, size_t n, uint32_t now) {
+  const uint32_t due = now - kStripRetryMs;
+  for (auto &r : reads)
+    if (strip_listed(lg, n, r.league) && (r.read_ms != 0 || r.fail_ms != 0))
+      r.fail_ms = due == 0 ? UINT32_MAX : due;
 }
 
 // Where `league`'s read is noted: its own entry, else a free one, else that

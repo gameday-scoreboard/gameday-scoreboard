@@ -21,7 +21,7 @@ Each game has the away team over the home team, in their team colors, with the g
 | --- | --- | --- |
 | On now | The period and clock in gold, like **4th 1:52**, **Half** or **Top 5th** | White |
 | Over | **Final** in gray | The winner's in white, the loser's dimmed |
-| Later today | Its start time in blue, in the panel's timezone | None yet |
+| Later today | Its start time in blue, in the panel's timezone, or **TBD** when it has none yet | None yet |
 
 ## Which games
 
@@ -39,7 +39,7 @@ A college Saturday can have more than 60 games, so a full trip around takes a fe
 
 ## How current the scores are
 
-The panel reads each league's games every 2 minutes while one is on or about to start, and every 15 minutes otherwise. For a score as it happens, go back to the **Scoreboard**.
+The panel reads each league's games every 2 minutes while one is on or about to start, and every 15 minutes otherwise. **Refresh scores** on the device page reads them all again right away. For a score as it happens, go back to the **Scoreboard**.
 
 If the reads stop working, a league with a game on comes off the screen after 6 minutes, and any other after 20, so an old score never stays up as if it were current.
 

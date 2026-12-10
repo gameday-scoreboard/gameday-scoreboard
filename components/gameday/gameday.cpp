@@ -3313,6 +3313,11 @@ void GamedayComponent::refresh_now() {
   this->force_schedule_ = true;
   this->end_backoff_wait_();
   this->schedule_next_(0);
+  if (this->strip_.page.on) {
+    uint8_t lg[::espn::kStripKept];
+    const size_t n = this->strip_leagues_(lg);
+    ::espn::strip_refresh(this->strip_.reads, lg, n, millis());
+  }
 }
 
 void GamedayComponent::set_flag_(uint8_t f, bool on) {
@@ -10289,7 +10294,9 @@ void GamedayComponent::strip_mark_(::espn::StripList &v) const {
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
       g.fav = this->fav_counts_(i) && this->fav_league_(i) == g.league &&
               (this->fav_id_(i) == g.away_id || this->fav_id_(i) == g.home_id);
-    if (g.state == ::espn::StripState::LATER) {
+    if (g.tbd) {
+      snprintf(g.status, sizeof g.status, "TBD");
+    } else if (g.state == ::espn::StripState::LATER) {
       struct tm k = ESPTime::from_epoch_local((time_t) g.kickoff).to_c_tm();
       char b[12];
       strftime(b, sizeof b, "%I:%M %p", &k);
@@ -10299,15 +10306,16 @@ void GamedayComponent::strip_mark_(::espn::StripList &v) const {
 }
 
 // The games in memory take the change now, not at their next day read (up to
-// 15 minutes away), and the Score ticker page starts over from the first.
+// 15 minutes away), and the Score ticker page starts over from the first. Its
+// leagues may have changed too: the next tkr_tick_ sees to that.
 void GamedayComponent::strip_remark_() {
   if (this->strip_.games.empty())
     return;
   this->strip_mark_(this->strip_.games);
   ::espn::strip_sort(this->strip_.games);
   if (this->strip_.page.on) {
-    this->tkr_mask_();
-    this->tkr_look_(true);
+    this->strip_.page.crawl.cur.clear();
+    this->tkr_look_(false);
   }
   this->ticker_put_();
 }
