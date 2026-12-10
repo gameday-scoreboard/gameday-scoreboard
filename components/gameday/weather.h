@@ -71,14 +71,16 @@ struct WxDay {
 // since the component keeps two forecasts (its own and the read's) in
 // internal RAM.
 struct WxHourly {
-  int16_t t10{0};     // tenths of a degree F
+  int16_t t10{0};     // tenths of a degree F, as the hour starts
   uint8_t code{255};  // WMO weather code; 255 for an hour the reply left out
-  int8_t pop{-1};     // the chance of rain, snow or storms, 0 to 100; -1 unknown
+  int8_t pop{-1};     // the chance of rain, snow or storms in the hour from then on, 0 to 100; -1 unknown
   bool night{false};
 };
 // The hours read: the one under way and the 14 after it, so a forecast read
-// up to 2 hours ago still covers the page's next 12 hours.
+// up to 2 hours ago still covers the page's next 12 hours. The last one has
+// no chance: that is in the entry after it (parse_forecast).
 constexpr size_t kWxHours = 15;
+constexpr uint8_t kWxWetCode = 51;  // WMO codes from here up are rain, snow or storms
 constexpr size_t kWxSunDays = 4;
 constexpr int16_t kWxNoSun = -1;
 
@@ -362,8 +364,16 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
       continue;
     h.code = detail::wx_code(hcode[i]);
     h.t10 = (int16_t) t10;
-    const int pop = hpop[i] | -1;
-    h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
+    // Open-Meteo stamps a chance, and a rain, snow or storm code, with the end
+    // of the hour it is for ("preceding hour" in its docs), so this hour's are
+    // in the next entry. A dry sky's code is the one at its own time.
+    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == f.hour0 + (int32_t) i + 1) {
+      const int pop = hpop[i + 1] | -1;
+      h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
+      const uint8_t next = detail::wx_code(hcode[i + 1]);
+      if (next != 255 && h.code != 255 && (next >= kWxWetCode || h.code >= kWxWetCode))
+        h.code = next;
+    }
     h.night = hday[i].is<int>() && hday[i].as<int>() == 0;
   }
   f.valid = true;
