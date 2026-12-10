@@ -977,6 +977,7 @@ struct GolfEvent {
   GolfBoard b;
   bool listed{false};    // its first competition lists competitors
   bool round_in{false};  // the competition's own state is "in"
+  bool followed{false};  // a followed golfer is in its field
   uint8_t top{0};        // rows kept from the top of the leaderboard
   uint8_t favs{0};       // followed golfers kept past the top
   // Golfers on one score, one after another, share a place: the first one's.
@@ -996,6 +997,7 @@ struct GolfEvent {
 
   void clear_field() {
     this->listed = false;
+    this->followed = false;
     this->b.field = 0;
     this->top = this->favs = 0;
     this->run_first = this->run_n = this->lead_n = this->unplayed3 = 0;
@@ -1133,6 +1135,7 @@ class GolfRead {
       ev.run_n = 0;
     }
     const bool is_fav = this->fav_(r.id);
+    ev.followed = ev.followed || is_fav;
     // The top is full at kGolfTopRows rows even when a document repeats an
     // order or has none, so a read keeps kGolfRowsMax rows at most.
     const bool top = r.pos <= kGolfTopRows && ev.top < kGolfTopRows;
@@ -1202,7 +1205,8 @@ class GolfRead {
 
   // The event to show: one in progress wins, then the first over, then the
   // first with a field. An event with no field yet is kept only until one
-  // has: it says when the tour plays next.
+  // has: it says when the tour plays next. Of two in the same state, as in
+  // a week with two tournaments, one with a followed golfer wins.
   void end_event() {
     const uint8_t rank = this->rank_(this->cur_);
     if (this->have_pick_ && rank <= this->rank_(this->pick_))
@@ -1274,7 +1278,8 @@ class GolfRead {
   }
 
   static uint8_t rank_(const GolfEvent &ev) {
-    return !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    const uint8_t state = !ev.listed ? 0 : ev.b.state == GolfState::IN ? 3 : ev.b.state == GolfState::POST ? 2 : 1;
+    return (uint8_t) (state * 2 + (ev.listed && ev.followed ? 1 : 0));
   }
 
   // The rounds this golfer has lines for, counted over the field.

@@ -19,6 +19,10 @@ Recorded on fight night, UFC Fight Night: Adesanya vs Kopylov (event
 - `card_live_r1.json` (15:22): bout 2 in round 1, 3:32 left.
 - `card_break.json` (15:26): bout 2 `STATUS_END_OF_ROUND` after round 1.
 - `card_end.json` (15:40): bout 2 `STATUS_END_OF_FIGHT`, before the result.
+- `card_before_knockdown.json` (16:41) and `card_knockdown.json` (16:42):
+  bout 5 (Rodrigues vs Letho Duclos) in round 1. The second is the first
+  read with its knockdown, play 27421, in `details`. A play there has an id
+  and a type and names no fighter.
 - `card_main_r3.json` (21:28): the main event (Adesanya vs Kopylov, five
   rounds) in round 3, 2:17 left; the co-main final in round 4 at 3:48.
 - `card_done.json` (21:46): every bout final.
@@ -49,6 +53,19 @@ as ESPN sent them:
 - `bout_main_401938020.json`, `bout_comain_401933596.json`,
   `bout_prelim_401937586.json`: the 12/5 main event (`matchNumber` 1), the
   co-main (2) and the first prelim (14, "Prelims"), none a title fight.
+
+The `status_*.json` files are single bouts' status documents on the core
+API (the address above with `/status`), as ESPN sent them, one for each way
+a bout ends. From the 12/5 card, read 2026-12-08: `ko` (401933596, punches),
+`sub` (401933601, triangle choke), `unanimous` (401938020) and `split`
+(401933598). That card had no other kind, so the rest are from past cards,
+read 2026-12-09: `draw` (401867662, Padilla vs Mederos, 2026-04-11),
+`no_contest` (401800640, Aspinall vs Gane, 2025-10-25), `majority`
+(401830936, Klein vs Rebecki, 2025-10-25), `dq` (401640423, Severino vs
+Lima, 2024-03-23) and `doctor` (401698646, Rongzhu vs Padilla, 2024-09-07).
+
+- `card_results.json`: those five past bouts as the site scoreboard has
+  them, put together by hand under one made-up event.
 
 Values the tests expect were read from these files with Python's `json`
 module (names, records, rounds, clocks, states, `matchNumber`, `types`),

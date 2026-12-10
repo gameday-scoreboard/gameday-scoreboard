@@ -424,6 +424,55 @@ void test_left_out() {
   lb = find(in, SetKind::LEADERBOARDS);
   SCHECK(lb != nullptr && lb->value == 0 && lb->named == leaderboard_sport_mask(Sport::GOLF), "golf: didn't turn golf off");
 
+  // The F1 and golf pages' scenes: one this firmware lacks is left out and
+  // listed, and the scenes it has and the rest of the backup restore.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"track,newscene,battle","golfscenes":"newscene,golfer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr, "an unknown scene refused the backup: '%s'",
+         in.error.c_str());
+  const SetOp *scenes = find(in, SetKind::F1_SCENES);
+  SCHECK(skipped(in, "f1scenes=newscene") && scenes != nullptr && scenes->mask == 0x05,
+         "f1scenes wasn't kept to the track map and the battle cam");
+  scenes = find(in, SetKind::GOLF_SCENES);
+  SCHECK(skipped(in, "golfscenes=newscene") && scenes != nullptr && scenes->mask == 0x02,
+         "golfscenes wasn't kept to your golfer");
+  SCHECK(in.skipped.size() == 2, "%d left out, expected the two unknown scenes", (int) in.skipped.size());
+  // Only unknown scenes: the panel keeps its own.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"newscene","golfscenes":"one,two"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::F1_SCENES) == nullptr &&
+             find(in, SetKind::GOLF_SCENES) == nullptr && skipped(in, "f1scenes=newscene") &&
+             skipped(in, "golfscenes=one") && skipped(in, "golfscenes=two"),
+         "a backup with only unknown scenes: '%s'", in.error.c_str());
+  // UFC: a Fight cards choice from newer firmware, and fighters past the
+  // panel's 8 or that it can't read, are left out and listed.
+  in = import(R"({"schema":1,"rotate":30,"ufccards":"title"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_CARDS) == nullptr &&
+             skipped(in, "ufccards=title") && in.skipped.size() == 1,
+         "ufccards=title: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"1:A,2:B,3:C,2:B,4:D,5:E,6:F,7:G,8:H,9:I"})");
+  const SetOp *fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && fighters != nullptr &&
+             fighters->text == "1:A,2:B,3:C,4:D,5:E,6:F,7:G,8:H" && skipped(in, "ufcfighters=9:I") &&
+             in.skipped.size() == 1,
+         "a ninth fighter: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"4285679:Israel Adesanya,x9:Newer,"})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text == "4285679:Israel Adesanya" &&
+             skipped(in, "ufcfighters=x9:Newer") && in.skipped.size() == 1,
+         "a fighter it can't read: '%s'", in.error.c_str());
+  // None it can read: the panel keeps its own. None at all: it follows nobody.
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"x9:Newer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_FIGHTERS) == nullptr,
+         "only a fighter it can't read: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"ufcfighters":""})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text.empty(), "no fighters didn't restore");
+  refused(R"({"schema":1,"ufccards":1})", "ufccards as a number");
+  // Text that isn't a list of scenes still refuses the document.
+  refused(R"({"schema":1,"f1scenes":""})", "no scenes");
+  refused(R"({"schema":1,"f1scenes":"track,"})", "a scene missing after the comma");
+  refused(R"({"schema":1,"golfscenes":"newscene,,board"})", "a scene missing between commas");
+  refused(R"({"schema":1,"golfscenes":"board,newscene,board"})", "a scene twice");
+
   // A golfer comes back with the name the backup carries after the id.
   in = import(R"({"schema":1,"favs":["nfl:6","pga:9478:Scottie Scheffler","pga:46046"]})");
   const SetOp *favs = find(in, SetKind::FAVS);
@@ -851,6 +900,11 @@ void test_fullest_fits() {
       e["w"] = 3600;
     }
   }
+  std::string fighters;  // and eight fighters
+  for (int i = 0; i < kUfcFightersMax; i++)
+    fighters += (i ? "," : "") + std::to_string(4000000000u + i) + ":" + name;
+  state["ufccards"] = "maincard";
+  state["ufcfighters"] = fighters;
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');

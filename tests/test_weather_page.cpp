@@ -114,7 +114,7 @@ static void test_parse_hours() {
          "\"2026-11-24\",\"2026-11-25\"],\"weather_code\":[0,3,61],\"temperature_2m_max\":[60,61,62],"
          "\"temperature_2m_min\":[40,41,42]},\"hourly\":{\"time\":[\"2026-11-23T10:00\",\"2026-11-23T11:00\","
          "\"2026-11-23T13:00\"],\"temperature_2m\":[50,null,52],\"weather_code\":[1,2,3],"
-         "\"precipitation_probability\":[null,5,500],\"is_day\":[1,1,1]}}";
+         "\"precipitation_probability\":[5,null,500],\"is_day\":[1,1,1]}}";
   WxForecast gaps;
   CHECK(parse_forecast(json, gaps));
   CHECK_EQ((int) gaps.n_hours, 3);
@@ -123,6 +123,32 @@ static void test_parse_hours() {
   CHECK(wx_hour_at(gaps, at(11, 0) / 60) == nullptr);  // no temperature
   CHECK(wx_hour_at(gaps, at(12, 0) / 60) == nullptr);  // the reply skipped 12
   CHECK_EQ((int) gaps.hours[2].code, 255);             // 1 PM sits where 12 should
+
+  // Open-Meteo stamps a chance and a rain code with the end of the hour they
+  // are for: 80% and rain in the 1 AM entry is rain from midnight to 1 AM
+  json = "{\"current\":{\"temperature_2m\":50,\"weather_code\":3,\"is_day\":0},\"daily\":{\"time\":[\"2026-11-23\","
+         "\"2026-11-24\",\"2026-11-25\"],\"weather_code\":[3,61,3],\"temperature_2m_max\":[60,61,62],"
+         "\"temperature_2m_min\":[40,41,42]},\"hourly\":{\"time\":[\"2026-11-23T22:00\",\"2026-11-23T23:00\","
+         "\"2026-11-24T00:00\",\"2026-11-24T01:00\",\"2026-11-24T02:00\",\"2026-11-24T03:00\"],"
+         "\"temperature_2m\":[50,49,48,47,46,45],\"weather_code\":[2,3,3,61,0,1],"
+         "\"precipitation_probability\":[0,5,10,80,20,0],\"is_day\":[0,0,0,0,0,0]}}";
+  WxForecast wet;
+  CHECK(parse_forecast(json, wet));
+  const int pops[] = {5, 10, 80, 20, 0, -1};  // -1: 3 to 4 AM is in the entry after the last
+  const int codes[] = {2, 3, 61, 0, 0, 1};    // a dry sky is the one at its own time
+  for (int i = 0; i < 6; i++) {
+    CHECK_EQ((int) wet.hours[i].pop, pops[i]);
+    CHECK_EQ((int) wet.hours[i].code, codes[i]);
+  }
+  CHECK_EQ((int) wet.hours[2].t10, 480);  // the temperature is at its time
+  char line[48];
+  uint32_t line_rgb = 0;
+  const int32_t ten_pm = at(22, 0) / 60;
+  CHECK(wx_rain_text(line, sizeof(line), line_rgb, wet, ten_pm, true));
+  CHECK_STR(line, "Rain after 12 AM");
+  CHECK(wx_rain_text(line, sizeof(line), line_rgb, wet, ten_pm + 2, true));  // 12:10 AM
+  CHECK_STR(line, "Rain now");
+  CHECK(!wx_rain_text(line, sizeof(line), line_rgb, wet, ten_pm + 3, true));  // 1:10 AM, over
 
   // fuzz_feeds' find: a first hour in the year 8681, whose minutes since
   // 1970 overflowed an int32_t. A date no panel is at reads as none, so the
@@ -395,14 +421,15 @@ static void test_rain_and_live() {
   WxForecast s;
   std::string json = slurp("fixtures/wx_forecast_hourly_storms.json");
   CHECK(parse_forecast(json, s));
-  // Storms at 4 PM: inside the next 12 hours from 5 AM on, not at 3:20, when
-  // the 30% shower at 11 AM is the chance of rain
+  // Storms in the 4 and 5 PM entries, so from 3 to 5 PM: inside the next 12
+  // hours from 5 AM on, not at 3:20, when the 30% shower from 10 to 11 AM is
+  // the chance of rain
   WxPageIn in = page_in(at(3, 20));
   CHECK_STR(line_at(in, s, 0), "Rain 30%");
   in = page_in(at(5, 0));
   uint32_t rgb = 0;
   WxFact fact;
-  CHECK_STR(line_at(in, s, 0, &fact, &rgb), "Storms after 4 PM");
+  CHECK_STR(line_at(in, s, 0, &fact, &rgb), "Storms after 3 PM");
   CHECK(fact == WxFact::RAIN);
   CHECK_EQ(rgb, kWxRgbStorm);
   // ... and the high and low and the next hours still come up
@@ -410,14 +437,14 @@ static void test_rain_and_live() {
   CHECK_EQ(r.size(), (size_t) 4);
   CHECK(has(r, "Hi 56  Lo 40") && has(r, "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0") &&
         has(r, "Sunrise 7:05 AM"));
-  CHECK(has(round_of(page_in(at(10, 15), 64, 64), s), "Storms 4 PM"));
+  CHECK(has(round_of(page_in(at(10, 15), 64, 64), s), "Storms 3 PM"));
   CHECK(has(round_of(page_in(at(16, 40)), s), "Storms now"));
   // With the wind in the read, rain on the way gives the wind a turn of its
   // own, as a 64x64 panel does
   WxForecast windy = s;
   windy.wind10 = 322;
   r = round_of(page_in(at(5, 0)), windy);
-  CHECK(r.front() == "Storms after 4 PM");
+  CHECK(r.front() == "Storms after 3 PM");
   CHECK(has(r, "Wind 20 mph"));
 
   // A 60% chance of rain all day (the bench's forecast): the line still
@@ -451,7 +478,7 @@ static void test_rain_and_live() {
   live.live[0] = &a;
   r = round_of(live, s);
   CHECK_EQ(r.size(), (size_t) 8);
-  CHECK_STR(r[0], "Storms after 4 PM");
+  CHECK_STR(r[0], "Storms after 3 PM");
   CHECK_STR(r[1], "DAL 21 PHI 17  4:12 - 3rd");
   CHECK_STR(r[2], "Hi 56  Lo 40");
   CHECK_STR(r[3], "DAL 21 PHI 17  4:12 - 3rd");
@@ -623,14 +650,16 @@ static void test_layout() {
     } else if (wh[1] == 128) {
       CHECK(out.t[0].x == 4 && out.t[0].y == 22);
       CHECK(out.t[2].font == WxsFont::F12 && out.t[2].y == 69);
-      CHECK_EQ((int) out.n, 4 + 16);  // 7 and 9 PM are past the read: no chance of rain under them
+      // 7 and 9 PM are past the read, and 5 PM, its last hour, has its chance
+      // in the entry after it: no chance of rain under those three
+      CHECK_EQ((int) out.n, 4 + 15);
       CHECK_EQ((int) out.t[3].y, 93);  // the first column's hour, on the ground
       CHECK_EQ((int) out.t[out.n - 1].y, 119);
     } else {
       CHECK(out.t[0].x == 3 && out.t[0].y == -2);
       CHECK_STR(out.t[1].s, "Feels like 57\xC2\xB0");
       CHECK(out.t[1].y == 28 && out.t[2].y == 42);
-      CHECK_EQ((int) out.n, wh[0] == 256 ? 4 + 16 : 4);
+      CHECK_EQ((int) out.n, wh[0] == 256 ? 4 + 15 : 4);
       CHECK_EQ((int) out.t[out.n - 1].y, 55);
     }
     // The degree ring is white right after the digits
@@ -673,9 +702,75 @@ static void test_showing_and_after() {
   CHECK_EQ(weather_watch_every_ms(false, now, 0, 15), 6u * 3600u * 1000u);
   CHECK_EQ(weather_watch_every_ms(false, now, now + 3 * 3600, 15), 3600u * 1000u);
   CHECK_EQ(weather_watch_every_ms(false, now, now + 10 * 60, 15), 60u * 1000u);
+  // When that read is due, on millis(). No start known: every 6 hours.
+  const uint32_t sec = 1000, hour = 3600 * sec, every = weather_watch_every_ms(false, now, 0, 15);
+  // Just restarted, nothing read: at once.
+  CHECK(weather_watch_due(8 * sec, 0, 0, false, every));
+  // The first read failed at 10 s: the next try is a minute after the last one.
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every));
+  // A start later today: the same minute, not an hour.
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15)));
+  // A good read waits the 6 hours, from when it came in.
+  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every));
+  // Across millis()'s wrap.
+  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
+  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
+}
+
+// Reads to Open-Meteo over `hours` of Favorite teams turning `games` cards, 20
+// seconds each, every game in a town of its own.
+static int kick_reads(int games, int hours) {
+  static WxKicks kicks;
+  kicks = WxKicks{};
+  int reads = 0;
+  for (int t = 1; t <= hours * 3600; t++) {
+    const int g = (t / 20) % games;
+    const std::string event = std::to_string(401800000 + g), place = "Town " + std::to_string(g);
+    const int64_t kickoff = 1797000000 + g * 3600;
+    const uint32_t now = (uint32_t) t * 1000u;
+    switch (kicks.due(event, kickoff, place, now)) {
+      case 3:
+        kicks.put_venue(place, true, 30.0f + g, -90.0f);
+        reads++;
+        break;
+      case 4:
+        kicks.put_slot(event, kickoff, place, WxHour{true, 700, 0, false}, now);
+        reads++;
+        break;
+      default:
+        break;
+    }
+  }
+  return reads;
+}
+
+// weather.md: each game's forecast is read at most once every three hours.
+static void test_kick_reads() {
+  // A lookup and an hour for each game, however many favorites there are.
+  for (int games : {1, 4, 5, 6, 16}) {
+    const int n = kick_reads(games, 1);
+    printf("%d outdoor favorites, an hour of turns: %d reads\n", games, n);
+    CHECK_EQ(n, 2 * games);
+  }
+  // Seven hours: the lookup once, the hour three times.
+  CHECK_EQ(kick_reads(6, 7), 6 * 4);
+  // A place Open-Meteo doesn't know isn't asked for again.
+  WxKicks k;
+  k.put_venue("Nowhere", false, 0, 0);
+  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000), 0);
+  // A game moved to another hour or place reads again; the old read stays its own.
+  k.put_venue("Town", true, 1, 2);
+  k.put_slot("1", 100, "Town", WxHour{true, 700, 0, false}, 5000);
+  CHECK_EQ((int) k.due("1", 100, "Town", 6000), 0);
+  CHECK_EQ((int) k.due("1", 200, "Town", 6000), 4);
+  CHECK_EQ((int) k.due("1", 100, "City", 6000), 3);
 }
 
 int main() {
+  test_kick_reads();
   test_parse_hours();
   test_text();
   test_page();

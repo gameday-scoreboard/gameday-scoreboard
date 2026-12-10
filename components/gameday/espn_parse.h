@@ -60,6 +60,7 @@ struct Baseball {
 struct SoccerGoal {
   std::string clock;  // "52'", "45'+3'"
   std::string name;
+  uint32_t player{0};  // ESPN's athlete id, 0 when the goal came without one
   bool ours{false};  // counts for our side; an own goal counts for the side it helped
   bool own_goal{false}, penalty{false};
 };
@@ -730,6 +731,17 @@ void add_last_play(std::string &out, std::string play);
 // subtraction keeps the age right across the millis() wrap.
 inline bool schedule_due(bool have_schedule, bool force, uint32_t now, uint32_t fetched_ms, uint32_t interval) {
   return force || !have_schedule || (now - fetched_ms) >= interval;
+}
+
+// What a one-team cycle reads: the team endpoint when it is due
+// (schedule_due), else the game it named. A team out of season has no next
+// game, so there is nothing to read until the team endpoint is due again:
+// an event URL with no id is a 404.
+enum class TeamStep : uint8_t { TEAM, GAME, WAIT };
+inline TeamStep team_step(const Schedule &s, bool need_team) {
+  if (need_team)
+    return TeamStep::TEAM;
+  return s.event_id.empty() ? TeamStep::WAIT : TeamStep::GAME;
 }
 
 // ESPN's team endpoint names a team's next game as soon as the current one

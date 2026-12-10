@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #ifdef ESP_PLATFORM
@@ -44,5 +45,6 @@ template<class T> struct PsramAllocator {
 };
 
 template<class T> using PsVector = std::vector<T, PsramAllocator<T>>;
+using PsString = std::basic_string<char, std::char_traits<char>, PsramAllocator<char>>;
 
 }  // namespace espn

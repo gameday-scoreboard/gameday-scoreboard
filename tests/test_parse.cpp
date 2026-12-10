@@ -1332,6 +1332,69 @@ static void test_ha_events_stale() {
   CHECK(wr.update(x, at).empty());  // the old copy went away, the 7 never counted twice
 }
 
+// What comes while a score is being taken back goes out once the 90 s are up.
+static void test_ha_events_after_correction() {
+  // A goal ruled out, then full time: one final, a draw.
+  HaTracker t;
+  t.update(live(2, 1), ha_ctx(0));
+  CHECK(t.update(live(1, 1), ha_ctx(10)).empty());
+  GameSnapshot over = live(1, 1, GameState::POST);
+  CHECK(t.update(over, ha_ctx(70)).empty());
+  auto e = t.update(over, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("draw"));
+  CHECK(t.update(over, ha_ctx(120)).empty());
+
+  // A touchdown overturned, then a field goal.
+  HaTracker f;
+  f.update(live(6, 7), ha_ctx(0));
+  CHECK(f.update(live(0, 7), ha_ctx(10)).empty());
+  CHECK(f.update(live(3, 7), ha_ctx(60)).empty());
+  e = f.update(live(3, 7), ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
+  CHECK(f.update(live(3, 7), ha_ctx(120)).empty());
+
+  // The same, read from the other side when the 90 s are up.
+  HaTracker o;
+  o.update(live(6, 7), ha_ctx(0));
+  o.update(live(0, 7), ha_ctx(10));
+  GameSnapshot theirs = live(7, 3);
+  std::swap(theirs.team_abbr, theirs.opp_abbr);
+  e = o.update(theirs, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].team, std::string("DAL"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+
+  // A basket at the buzzer waved off: the lower score and the final are the
+  // same read.
+  HaTracker b;
+  b.update(live(78, 77), ha_ctx(0));
+  over = live(76, 77, GameState::POST);
+  CHECK(b.update(over, ha_ctx(10)).empty());
+  e = b.update(over, ha_ctx(100));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("loss"));
+  CHECK(b.update(over, ha_ctx(110)).empty());
+
+  // A final already sent, its score corrected later: no second one.
+  HaTracker d;
+  d.update(live(78, 77), ha_ctx(0));
+  CHECK_EQ(kinds(d.update(live(78, 77, GameState::POST), ha_ctx(10))), std::string("final"));
+  CHECK(d.update(over, ha_ctx(20)).empty());
+  CHECK(d.update(over, ha_ctx(110)).empty());
+  CHECK(d.update(over, ha_ctx(120)).empty());
+
+  // Both scores taken back, one after the other: nothing to send.
+  HaTracker two;
+  two.update(live(2, 1), ha_ctx(0));
+  CHECK(two.update(live(1, 1), ha_ctx(10)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(60)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(110)).empty());
+  CHECK_EQ(kinds(two.update(live(2, 0), ha_ctx(120))), std::string("score"));
+}
+
 // The fields Home Assistant and the webhook get, and the sensors' words.
 static void test_ha_fields() {
   HaTracker t;
@@ -1390,6 +1453,31 @@ static void test_ha_fields() {
   CHECK_EQ(ha_period_text(g), std::string("End of 1st"));
 
   // The webhook's address and the reminder's lead.
+  {
+    const std::string wrong = "http://192.0.2.1/x", right = "http://192.168.1.20:1880/gameday";
+    // A test post to the wrong address times out after the right one was
+    // saved: still "Nothing posted yet".
+    int status = -1;
+    uint32_t sent = 0;
+    hook_take_result(wrong, right, 0, status, sent);
+    CHECK_EQ(status, -1);
+    // Nor does a good answer from the old address pass for the new one's.
+    hook_take_result(wrong, right, 200, status, sent);
+    CHECK_EQ(status, -1);
+    CHECK_EQ(sent, 0u);
+    // Turned off with a post on its way.
+    hook_take_result(wrong, "", 200, status, sent);
+    CHECK_EQ(status, -1);
+    // The address's own posts: delivered, an error, no answer.
+    hook_take_result(right, right, 204, status, sent);
+    CHECK_EQ(status, 204);
+    CHECK_EQ(sent, 1u);
+    hook_take_result(right, right, 500, status, sent);
+    CHECK_EQ(status, 500);
+    hook_take_result(right, right, 0, status, sent);
+    CHECK_EQ(status, 0);
+    CHECK_EQ(sent, 1u);
+  }
   CHECK(hook_url_ok(""));
   CHECK(hook_url_ok("http://192.168.1.20:1880/gameday"));
   CHECK(hook_url_ok("http://homeassistant.local:8123/api/webhook/gameday-abc"));
@@ -2288,6 +2376,29 @@ static void test_schedule_due() {
   uint32_t before_wrap = 0xFFFFFFFFu - 1000u;
   CHECK(!schedule_due(true, false, 2000, before_wrap, kSix));  // ~3 s old
   CHECK(schedule_due(true, false, before_wrap + 1000u + kSix, before_wrap, kSix));
+}
+
+// Live games with nothing live and a first favorite whose season is over:
+// the team read names no next game, and stays good for six hours.
+static void test_team_step() {
+  Schedule none;
+  CHECK(parse_team_str(R"({"team":{"id":"8","color":"9d2235","nextEvent":[]}})", none));
+  CHECK(none.valid);
+  CHECK_EQ(none.event_id, "");
+  const uint32_t read = 1000;
+  // "Still no live games" comes back here 15 minutes after the team read:
+  // no read of a game without an id.
+  const uint32_t scan = read + 15u * 60u * 1000u;
+  CHECK(team_step(none, schedule_due(none.valid, false, scan, read, kSix)) == TeamStep::WAIT);
+  // Six hours on, or at Refresh Now, the team is read again.
+  CHECK(team_step(none, schedule_due(none.valid, false, read + kSix, read, kSix)) == TeamStep::TEAM);
+  CHECK(team_step(none, schedule_due(none.valid, true, scan, read, kSix)) == TeamStep::TEAM);
+  // Never read: the team first.
+  CHECK(team_step(Schedule{}, schedule_due(false, false, scan, 0, kSix)) == TeamStep::TEAM);
+  // A team with a next game has that game polled.
+  Schedule next = none;
+  next.event_id = "401872999";
+  CHECK(team_step(next, schedule_due(next.valid, false, scan, read, kSix)) == TeamStep::GAME);
 }
 
 // Live games keeps the game it followed across a restart (startup.h,
@@ -6449,6 +6560,25 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, in.now);
 }
 
+static void test_update_check() {
+  // Running until the updater says something or a minute is up.
+  UpdateCheck c = UpdateCheck::RUNNING;
+  CHECK(update_check_next(c, false, 59999) == UpdateCheck::RUNNING);
+  CHECK(update_check_next(c, true, 0) == UpdateCheck::FAILED);
+  CHECK(update_check_next(c, false, 60000) == UpdateCheck::FAILED);
+  // An error from an install or the panel's own check is no failed tap.
+  CHECK(update_check_next(UpdateCheck::DONE, true, 0) == UpdateCheck::DONE);
+  // An answer ends it, and a later one takes back a failed check.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, true) == UpdateCheck::DONE);
+  CHECK(update_check_published(UpdateCheck::FAILED, false, true) == UpdateCheck::DONE);
+  // Follow beta forgetting a release, and a failed install's "available", aren't answers.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, false) == UpdateCheck::RUNNING);
+  CHECK(update_check_published(UpdateCheck::FAILED, true, true) == UpdateCheck::FAILED);
+  CHECK(update_check_word(UpdateCheck::DONE) == nullptr);
+  CHECK(std::string(update_check_word(UpdateCheck::RUNNING)) == "checking");
+  CHECK(std::string(update_check_word(UpdateCheck::FAILED)) == "failed");
+}
+
 static void test_update_mark() {
   UpdateMark m{};
   CHECK(update_mark_boot(m, "2026.10.0", false) == UpdateOutcome::NONE);
@@ -7188,6 +7318,43 @@ static void test_golf_weeks() {
   CHECK(parse_golf(json, League::PGA, nullptr, 0, none));
   CHECK(none.valid && !golf_fresh(none, tue));
   CHECK_EQ(read_ms(none, tue), kGolfIdleReadMs);
+  // The same empty answer in the middle of a round, ESPN having a bad
+  // moment: the board in play stays, scores as old as the last good read,
+  // and the next read comes at the round's pace, not six hours on.
+  {
+    GolfBoard on;
+    CHECK(read("pga_20261123_playoff.json", on));
+    const int64_t at = parse_iso8601_z("2026-11-23T19:40Z");
+    GolfBoard kept_on;
+    golf_take(kept_on, std::move(on), at);
+    const size_t rows = kept_on.rows.size();
+    GolfBoard blank;
+    std::string empty_week = R"({"leagues":[],"events":[]})";
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, blank));
+    golf_take(kept_on, std::move(blank), at + 300);
+    CHECK(kept_on.state == GolfState::IN);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA PLAYOFF"));
+    CHECK_EQ(kept_on.rows.size(), rows);
+    CHECK_EQ(kept_on.read_epoch, at);  // what was read last
+    CHECK(golf_fresh(kept_on, at + 300));
+    CHECK(!golf_fresh(kept_on, at + kGolfOldSecs + 1));  // its scores still age
+    CHECK(golf_read_ms(kept_on) <= kGolfBreakReadMs);
+    // The next good read takes over.
+    GolfBoard after;
+    CHECK(read("pga_20261123_final.json", after));
+    golf_take(kept_on, std::move(after), at + 600);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA FINAL"));
+    // Days past the event's end, an empty answer is the week being over.
+    GolfBoard old_on;
+    CHECK(read("pga_20261123_playoff.json", old_on));
+    const int64_t late = old_on.end_epoch + kGolfStaleSecs + 1;
+    GolfBoard old_kept;
+    golf_take(old_kept, std::move(old_on), late - 600);
+    GolfBoard old_blank;
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, old_blank));
+    golf_take(old_kept, std::move(old_blank), late);
+    CHECK(old_kept.rows.empty() && old_kept.state != GolfState::IN);
+  }
   json = R"({"code":404,"message":"not found"})";
   CHECK(!parse_golf(json, League::PGA, nullptr, 0, none));
   json = R"({"events":null})";
@@ -7399,6 +7566,24 @@ static void test_golf_stream() {
   CHECK_EQ(lb.rows[0].id, 2u);
   CHECK_EQ(std::string(lb.rows[0].today), std::string("-3"));
   CHECK_EQ((int) lb.rows[0].thru, 4);
+  // Two events in progress in one week, as ESPN listed the Australian Open
+  // and the Nedbank Golf Challenge on 12/4/2026: with no followed golfer the
+  // first is the board, with one in the second that one is, and a followed
+  // golfer in a final doesn't win over an event in progress.
+  const uint32_t late_fav[] = {3};
+  GolfBoard fb;
+  CHECK(parse_golf(json, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
+  CHECK(!fb.rows.empty() && fb.rows[0].favorite);
+  const uint32_t done_fav[] = {1};
+  CHECK(parse_golf(json, League::PGA, done_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  const uint32_t live_fav[] = {2};
+  CHECK(parse_golf(json, League::PGA, live_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  GolfStream fav_in{json};
+  CHECK(parse_golf(fav_in, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
   // A broken event after the one picked still fails the read.
   std::string broken = json;
   broken.replace(broken.find("\"C. Late\""), 9, "\"C. Late");
@@ -8140,6 +8325,57 @@ static void test_wake() {
     at(kick - 15 * 60);
     CHECK(wake_step(p, s, in) == WakeStep::NONE);
     in.clock_valid = true;
+  }
+
+  {
+    // Turn off, and the Clock picked an hour into a game of the owner's that
+    // ends at 2:30: the panel goes off 30 minutes after that final, not 30
+    // minutes after the pick. Minute by minute, as the panel asks.
+    auto off_at = [&](bool live_games) {
+      WakeState s;
+      in.kick = kick + 3 * 86400;
+      for (int m = 0; m < 6 * 60; m++) {
+        OwnerGames o;
+        o.away = m >= 60;
+        o.others = live_games;
+        o.board = m < 150;                // read once a minute, so current
+        o.followed = o.board && !o.away;  // a picked page follows nothing
+        o.scan_board = live_games;        // and scans nothing: the last one had the game on
+        at(kick + m * 60, owner_live_wake(o));
+        if (wake_step(p, s, in) == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(false), 180);
+    CHECK_EQ(off_at(true), 180);
+    in.kick = kick;
+  }
+  {
+    // Live games on somebody else's game with the owner's on too, then the
+    // Clock: nothing reads that game's final, so the pick never counts as it.
+    OwnerGames o;
+    o.others = true;
+    o.scan_other = true;
+    CHECK(owner_live_wake(o));
+    CHECK(owner_live_night(o));
+    o.away = true;
+    CHECK(owner_live_wake(o));
+    CHECK(!owner_live_night(o));  // the night setting comes back
+  }
+  {
+    // The night schedule with the Clock picked in Live games: bright while the
+    // game on the board is on, and back to the night setting at its final.
+    OwnerGames o;
+    o.others = true;
+    o.away = true;
+    o.scan_board = true;
+    o.board = true;
+    CHECK(owner_live_night(o));
+    o.board = false;
+    CHECK(!owner_live_night(o));
+    o.away = false;  // on the Scoreboard the next scan is seconds away
+    CHECK(owner_live_night(o));
   }
 
   // Clock: between games only, never over a live game, a final still up or
@@ -12190,6 +12426,7 @@ int main() {
   test_followed_favorite();
   test_schedule_league();
   test_schedule_due();
+  test_team_step();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
@@ -12267,6 +12504,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_check();
   test_update_mark();
   test_boot_log();
   test_health_json();
@@ -12296,6 +12534,7 @@ int main() {
   test_ha_game_events();
   test_ha_pregame();
   test_ha_events_stale();
+  test_ha_events_after_correction();
   test_ha_fields();
   test_line_score();
   test_game_leaders();
