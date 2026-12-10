@@ -174,6 +174,14 @@ struct FakePanel {
       }
     }
   }
+  // Reboot or an update install: the firmware's last look on the way down
+  void shutdown(bool busy = false) {
+    FxKept now = fx_kept(effect, speed, intensity);
+    if (fx_keep_flush(keeper, now, busy)) {
+      *flash = now;
+      writes++;
+    }
+  }
   bool is(const char *e, int s, int i) const { return strcmp(effect, e) == 0 && speed == s && intensity == i; }
 };
 
@@ -254,6 +262,56 @@ void test_kept() {
     p.run(5000);
     FakePanel q(flash, Restart::POWER);
     TCHECK(p.writes == 1 && q.is("Matrix", 0, 255), "0 and 255: %d %d", q.speed, q.intensity);
+  }
+  // Picked, then Reboot inside the 2 s: kept on the way down.
+  {
+    flash = fx_kept("Plasma Ball", 200, 90);
+    FakePanel p(flash, Restart::RESTART);
+    p.pick("Rain");
+    p.run(500);
+    TCHECK(p.writes == 0, "still waiting at the restart");
+    p.shutdown();
+    FakePanel q(flash, Restart::RESTART);
+    TCHECK(p.writes == 1 && q.is("Rain", 200, 90), "after: %s %d %d", q.effect, q.speed, q.intensity);
+  }
+  // Picked and Reboot at once, before the first look.
+  {
+    flash = fx_kept("Plasma Ball", 200, 90);
+    FakePanel p(flash, Restart::UPDATE);
+    p.set_intensity(15);
+    p.shutdown();
+    FakePanel q(flash, Restart::UPDATE);
+    TCHECK(q.is("Plasma Ball", 200, 15), "after: %s %d %d", q.effect, q.speed, q.intensity);
+  }
+  // Already saved, or nothing changed: no write on the way down.
+  {
+    flash = fx_kept("Plasma Ball", 200, 90);
+    FakePanel p(flash, Restart::RESTART);
+    p.shutdown();
+    TCHECK(p.writes == 0, "nothing changed, %d writes", p.writes);
+    p.pick("Rain");
+    p.run(5000);
+    p.shutdown();
+    TCHECK(p.writes == 1 && strcmp(flash.effect, "Rain") == 0, "saved once, %d writes", p.writes);
+  }
+  // A playlist or a holiday has the controls at the restart: not the owner's.
+  {
+    flash = fx_kept("Plasma Ball", 200, 90);
+    FakePanel p(flash, Restart::RESTART);
+    p.pick("Rain");
+    p.run(500, true);
+    p.shutdown(true);
+    TCHECK(p.writes == 0 && strcmp(flash.effect, "Plasma Ball") == 0, "a playlist's effect at the restart");
+  }
+  // Up on Matrix after a crash with nothing picked: Reboot leaves the owner's
+  // effect saved for the next start.
+  {
+    flash = fx_kept("Plasma Ball", 200, 90);
+    FakePanel p(flash, Restart::CRASH);
+    p.run(500);
+    p.shutdown();
+    FakePanel q(flash, Restart::RESTART);
+    TCHECK(p.writes == 0 && q.is("Plasma Ball", 200, 90), "after a crash: %s", q.effect);
   }
 }
 
