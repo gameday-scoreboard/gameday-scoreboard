@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Switch every goes down to 5 seconds, UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each Grand Prix's own circuit and reads every car's gap every 10 seconds, and the device page can send support a problem report.
+Switch every goes down to 5 seconds, UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draws each race's own circuit and reads every gap every 10 seconds, and the device page can send support a problem report.
 
 ### ✨ New
 
