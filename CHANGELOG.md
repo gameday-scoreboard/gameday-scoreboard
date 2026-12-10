@@ -61,6 +61,7 @@ UFC and the NWSL join the panel, the ticker can run other games' scores, F1 draw
 - ✍️ A weather town or ADS-B receiver address you typed on the device page no longer disappears when you change another setting before pressing its button
 - 💬 Messages on the device page, like **Device did not respond**, show in front of setup and the team chooser, where on a phone they were hidden behind it
 - 🔄 **Check for updates** says when it couldn't reach the update server, where it could say **You're up to date**, and an update that fails right away says so and offers **Install** again
+- 📐 A **Panel size** change that doesn't get through no longer says the panel is restarting, and you can pick the size again
 - 📶 A network typed on the panel's hotspot page or sent over USB shows **Joining** and its name, and **Can't join** when the name or password is wrong, instead of **Power cut?** or **Lost Wi-Fi**
 - 📝 **Playlists** and **Effect playlists** on the device page keep a new name, hours or choice when you tap a team, Move, Remove or Delete right after it
 - 🌙 A panel you turned off stays off when a playlist's **Plays on** hours start or end, or a tournament row in **Playing** ends, instead of lighting up at 2 AM
