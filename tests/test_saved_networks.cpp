@@ -181,6 +181,26 @@ static void test_join_after_app_gave_up() {
   CHECK(p.live() == "IoT,Home");
 }
 
+// Forget the only network: the panel stays on it. Add another and the one it
+// is on goes back on the list ahead of it, in flash and in memory, so a drop
+// or a restart still finds it.
+static void test_forget_the_only_one_then_add() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  CHECK(p.nets->forget("Home") == Forgot::STAYS);
+  p.run(2000);
+  CHECK(p.saved().empty());
+  CHECK(p.live() == "Home");
+  CHECK(p.nets->add("iPhone", "pw-phone") == AddResult::ADDED);
+  p.run(100);
+  CHECK(p.saved() == "Home,iPhone");
+  CHECK(p.live() == "Home,iPhone");
+  p.boot();
+  CHECK(p.live() == "Home,iPhone");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -189,6 +209,7 @@ int main() {
   test_forget_another_after_setup();
   test_add_after_setup();
   test_join_after_app_gave_up();
+  test_forget_the_only_one_then_add();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

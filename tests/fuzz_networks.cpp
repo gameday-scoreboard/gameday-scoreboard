@@ -221,6 +221,9 @@ void step(Input &in, NetworkList &list, Model &m) {
         m.nets.erase(m.nets.begin() + at);
       if (at < 0 || m.nets.empty()) {
         require(front == nullptr, "forget() names a slot network when there is none to name");
+        // The last one gone: the next boot reads the slot back.
+        if (at >= 0)
+          m.slot_hash = 0;
       } else {
         m.slot_hash = model_hash(m.nets[0].ssid, m.nets[0].password);
         require(front == &list.nets[0], "forget() names a network other than the front one");
