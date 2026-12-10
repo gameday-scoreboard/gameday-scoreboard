@@ -31,6 +31,7 @@
 #include "teams.h"
 #include "timezones.h"
 #include "tourney.h"
+#include "ufc_settings.h"
 #include "wake.h"
 #include "weather.h"
 
@@ -51,7 +52,8 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine"};
+                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
+                                     "ufccards", "ufcfighters"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -601,6 +603,8 @@ enum class SetKind : uint8_t {
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
+  UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
+  UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
 };
 
 struct TeamRef {
@@ -879,6 +883,18 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::GOLF_SCENES;
     op.mask = golf_scenes_from(v.c_str());
     return op.mask != 0;
+  }
+  if (k == "ufccards") {
+    // "main", "maincard", "all" or "off"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::UFC_CARDS;
+    op.value = ufc_cards_from(v);
+    return op.value >= 0;
+  }
+  if (k == "ufcfighters") {
+    op.kind = SetKind::UFC_FIGHTERS;
+    op.text = v;
+    UfcFollow f{};
+    return ufc_fighters_from(v, f);
   }
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
