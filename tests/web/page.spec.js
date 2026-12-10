@@ -5261,6 +5261,67 @@ test("on a phone a failure shows over setup and over the team chooser", async ({
   expect(await toastInFront(page)).toBe("in front");
 });
 
+const FAILED = "Device did not respond (HTTP 500). Try again.";
+test("a setup the panel never got goes again with Next", async ({ page, request }) => {
+  const teams = { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT };
+  await reset(request, teams, ["set"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await page.getByRole("radio", { name: /^Game days only/ }).click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  // The panel answers again
+  await reset(request, teams);
+  await page.locator("#wizNext").click();
+  await expectSet(request, { mode: "4", wake: "1", after: "off" });
+  expect((await deviceState(request)).wake).toBe(true);
+});
+
+test("setup's leagues and night times the panel never got go back to the panel's", async ({ page, request }) => {
+  const night = { night: true, nightstart: "23:00", nightend: "07:00" };
+  await reset(request, night);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.locator("#wizSkip").click();
+  await page.getByRole("radio", { name: "College" }).click();
+  await expect.poll(async () => (await deviceState(request)).live_auto).toBe(false);
+  const wcvb = page.locator('.wizlg .chip[data-lg="wcvb"]');
+  await expect(wcvb).toHaveAttribute("aria-pressed", "true");
+  await reset(request, night, ["set"]);
+  await wcvb.click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(wcvb).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("radio", { name: "Pro", exact: true }).click();
+  await expect(page.locator(".wizlg .chip").first()).toHaveText("NFL");
+  await expect(page.getByRole("radio", { name: "College" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".wizlg .chip").first()).toHaveText("NCAAF");
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Brightness");
+  await page.locator("#wizNightStart").fill("21:15");
+  await page.locator("#wizNightStart").blur();
+  await expect(page.locator("#wizNightStart")).toHaveValue("23:00");
+});
+
+test("a setup question whose answer the panel never got goes back to the panel's", async ({ page, request }) => {
+  await reset(request, {}, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  for (let i = 0; i < 5; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Big moments");
+  await expect(page.getByRole("radio", { name: "Fireworks and confetti" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Nothing" }).click();
+  await expect(page.getByRole("radio", { name: "Nothing" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(page.getByRole("radio", { name: "Fireworks and confetti" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "Nothing" })).toHaveAttribute("aria-checked", "false");
+});
+
 test("setup opens by itself on a panel not set up yet, and from Run setup after that", async ({ page, request }) => {
   await reset(request, NEW_PANEL);
   await page.goto("/");

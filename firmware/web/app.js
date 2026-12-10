@@ -5010,10 +5010,16 @@ const homeColleges = (state) => {
     const from = wiz.applied && SETUPS.find((s) => s.k === wiz.applied);
     if (from && from.k !== k) for (const key of Object.keys(from.set)) if (!(key in to.set)) params[key] = wiz.before[key];
     Object.assign(params, to.set);
-    wiz.setup = wiz.applied = k;
-    setGD(params);
+    const w = wiz;
+    const was = w.applied;
+    w.setup = w.applied = k;
+    // One the panel never got isn't applied, so Next sends it again.
+    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
   };
+  // onPick can return its post's answer: one the panel never got puts the mark
+  // back on the last choice it has.
   const wizSeg = (label, opts, cur, onPick) => {
+    let had = cur;
     const box = el("div", "wizq");
     box.appendChild(el("div", "wizql", label));
     const seg = el("div", "wizseg");
@@ -5024,9 +5030,12 @@ const homeColleges = (state) => {
       b.setAttribute("role", "radio");
       b.dataset.v = v;
       b.setAttribute("aria-checked", String(v === cur));
-      b.onclick = () => {
-        for (const o of seg.children) o.setAttribute("aria-checked", String(o === b));
-        onPick(v);
+      b.onclick = async () => {
+        const mark = (x) => { for (const o of seg.children) o.setAttribute("aria-checked", String(o.dataset.v === x)); };
+        mark(v);
+        const ok = await onPick(v);
+        if (ok) had = v;
+        else if (ok === false && b.getAttribute("aria-checked") === "true") mark(had);
       };
       seg.appendChild(b);
     }
@@ -5486,6 +5495,19 @@ const homeColleges = (state) => {
       build: (body) => {
         const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
         const chips = el("div", "chips wizlg");
+        const w = wiz;
+        let had = [w.kind, w.watch];  // the last answer the panel got
+        const watch = async (kind, list) => {
+          w.kind = kind;
+          w.watch = list;
+          const ok = await setGD({ live: list.join(",") });
+          if (ok) had = [kind, list];
+          else if (w.watch === list && wiz === w) {
+            [w.kind, w.watch] = had;
+            drawChips();
+          }
+          return ok;
+        };
         const drawChips = () => {
           chips.innerHTML = "";
           const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
@@ -5499,18 +5521,15 @@ const homeColleges = (state) => {
               const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
               if (!next.length) return toast("Pick at least one league");
               setOn(b, !cur.includes(lg), "aria-pressed");
-              wiz.watch = next;
-              setGD({ live: next.join(",") });
+              watch(wiz.kind, next);
             };
             chips.appendChild(b);
           }
         };
         body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
-          wiz.kind = v;
-          const list = v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE));
-          wiz.watch = list;
-          setGD({ live: list.join(",") });
+          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
           drawChips();
+          return sent;
         }));
         body.appendChild(chips);
         body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
@@ -5522,7 +5541,7 @@ const homeColleges = (state) => {
       build: (body) => {
         body.appendChild(brightnessRow());
         body.appendChild(wizSeg("Dim the panel overnight?", [["0", "No"], ["1", "Yes"]], S.night ? "1" : "0", (v) => {
-          if ((v === "1") !== !!S.night) setGD({ night: v });
+          if ((v === "1") !== !!S.night) return setGD({ night: v });
         }));
         const set = el("div", "wiznight");
         set.id = "wizNightSet";
@@ -5541,7 +5560,7 @@ const homeColleges = (state) => {
               input.value = S[key];
               return;
             }
-            setGD({ [key]: input.value });
+            setGD({ [key]: input.value }).then((ok) => { if (!ok) input.value = S[key]; });
           };
           row.append(l, input);
           return row;
