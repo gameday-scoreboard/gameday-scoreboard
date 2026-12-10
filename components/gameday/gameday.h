@@ -917,6 +917,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t msg_roll_ms_{0};
   uint32_t splash_ms_{0};  // the last splash, so the card never covers one
   uint32_t splash_hold_ms_{::espn::kMsgSplashGapMs};  // how long after it the cards wait
+  ::espn::CelebScoreHold celeb_hold_;  // a score or a final ESPN took back, so its return is not celebrated again
   ::espn::CelebLatch celeb_latch_;  // the read a THREE or a big play was shown for, so a redraw never repeats it
   // A walk-off ESPN posts with the final plays first; the win screen waits
   // here for its show to end (loop()).
@@ -1411,7 +1412,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t face;  // the way the owner's window faces, 0 any, 1 to 8 for N to NW
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
-    uint8_t spare[6];
+    uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
+    uint8_t spare[5];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -2515,7 +2517,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int64_t owner_next_kick_(int64_t now) const;
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  bool owner_game_live_() const;
+  ::espn::OwnerGames owner_games_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;
