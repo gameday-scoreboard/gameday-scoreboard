@@ -585,6 +585,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_requests() const { return this->wx_requests_.load(); }
   // The board's last update, for gd_wx_card in firmware/pages/gameday-live.yaml.
   const UpdateFields &last_update() const { return this->last_fields_; }
+  // last_update() isn't on the board yet: it waits for its logos
+  // (hold_for_logos_), with the game before it still up. Main loop only.
+  bool board_held() const { return this->logo_held_; }
   // "Install updates automatically", off unless the owner turns it on.
   bool auto_update() const { return this->prefs6_.auto_update != 0; }
   void set_auto_update(bool on);
