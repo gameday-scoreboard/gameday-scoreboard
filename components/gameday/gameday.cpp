@@ -2720,6 +2720,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     // Same game on the board: render the new poll with its splash.
     this->prev_ = this->game_;
     this->game_ = e.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     ::espn::Splash splash = ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(), false);
     this->emit_(splash);
   } else if (!switched && this->fav_shown_ < 0) {
@@ -3650,20 +3651,29 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
   return false;
 }
 
-// A game of a favorite is in progress. Favorites only follows those, and
-// Live games' fallback shows favorite #1, so a game on the board there is
-// theirs. Live games follows anyone's: theirs if one side is the owner's, on
-// the board or in the last scan.
-bool GamedayComponent::owner_game_live_() const {
-  if (!this->live_mode_() || this->live_fallback_)
-    return this->followed_game_live_();
-  for (const auto &side : this->scan_live_sides_)
-    if (this->owner_team_(side.league, side.id))
-      return true;
+// Whether a game of a favorite is in progress, for owner_live_night and
+// owner_live_wake (wake.h). Favorites only follows those, and Live games'
+// fallback shows favorite #1, so a game on the board there is theirs. Live
+// games follows anyone's: theirs if one side is the owner's, on the board or
+// in the last scan.
+::espn::OwnerGames GamedayComponent::owner_games_() const {
+  ::espn::OwnerGames o;
+  o.away = this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_();
+  o.others = this->live_mode_() && !this->live_fallback_;
+  o.followed = this->followed_game_live_();
+  o.board = this->board_live_();
+  if (!o.others)
+    return o;
   const GameSnapshot &g = this->game_;
   const uint8_t league = this->schedule_.league;
-  return g.valid && g.state == GameState::IN &&
-         (this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id));
+  o.board = o.board && (this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id));
+  for (const auto &side : this->scan_live_sides_) {
+    if (!this->owner_team_(side.league, side.id))
+      continue;
+    const bool on_board = g.valid && side.league == league && (side.id == g.team_id || side.id == g.opp_id);
+    (on_board ? o.scan_board : o.scan_other) = true;
+  }
+  return o;
 }
 
 void GamedayComponent::night_tick_() {
@@ -3674,7 +3684,7 @@ void GamedayComponent::night_tick_() {
   // Only asked inside the hours, where it matters
   const bool owner_live = this->night_.on && valid &&
                           ::espn::night_window(this->night_.start, this->night_.end, minute) &&
-                          this->owner_game_live_();
+                          ::espn::owner_live_night(this->owner_games_());
   // A skip lasts to the end of the night it was made in; outside the hours,
   // or with the schedule off, it is over (night_skip_over).
   if (this->night_skip_until_ != 0 && valid &&
@@ -3829,7 +3839,7 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
     return in;
   in.now = (int64_t) this->time_->timestamp_now();
   in.kick = this->owner_next_kick_(in.now);
-  in.owner_live = this->owner_game_live_();
+  in.owner_live = ::espn::owner_live_wake(this->owner_games_());
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
   const ::espn::Team *t = this->fallback_team_();
@@ -5994,6 +6004,7 @@ void GamedayComponent::apply_job_() {
   this->stories_.read(j.game, millis());
   this->prev_ = this->game_;
   this->game_ = j.game;
+  this->celeb_hold_.read(this->prev_, this->game_, millis());
   this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;
@@ -6082,6 +6093,7 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
     else
       this->prev_ = this->game_;
     this->game_ = j.game;
+    this->celeb_hold_.read(this->prev_, this->game_, millis());
     this->mark_good_poll_();
     if (this->game_.state == GameState::POST) {
       if (this->post_since_ms_ == 0)
@@ -7149,13 +7161,6 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
 
 // ---- The kickoff forecast (weather.h) --------------------------------------------
 
-const GamedayComponent::KickVenue *GamedayComponent::kick_venue_(const std::string &place) const {
-  for (const auto &v : this->kick_venues_)
-    if (!v.place.empty() && v.place == place)
-      return &v;
-  return nullptr;
-}
-
 // Main loop: what the next game's forecast needs read now, if anything. A
 // game Open-Meteo can't forecast yet (more than 15 days off) waits until it
 // can; one ESPN sends a forecast for needs nothing.
@@ -7169,23 +7174,10 @@ uint8_t GamedayComponent::kick_due_() {
                               g.weather_f != ::espn::kNoWeatherF, g.venue_place, g.kickoff_epoch,
                               (int64_t) this->time_->timestamp_now()))
     return 0;
-  const KickVenue *v = this->kick_venue_(g.venue_place);
-  if (v != nullptr && !v->found)
-    return 0;  // Open-Meteo knows no such place
   const uint32_t now = millis();
   if (this->kick_fail_ms_ != 0 && now - this->kick_fail_ms_ < this->kick_backoff_ms_)
     return 0;
-  const KickSlot *k = this->kick_slot_(g);
-  if (k != nullptr && now - k->read_ms < ::espn::kWxKickReadMs)
-    return 0;
-  return v == nullptr ? 3 : 4;
-}
-
-const GamedayComponent::KickSlot *GamedayComponent::kick_slot_(const GameSnapshot &g) const {
-  for (const auto &k : this->kick_slots_)
-    if (!k.event.empty() && k.event == g.event_id && k.kickoff == g.kickoff_epoch && k.place == g.venue_place)
-      return &k;
-  return nullptr;
+  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now);
 }
 
 void GamedayComponent::start_kick_job_(uint8_t kind) {
@@ -7199,7 +7191,7 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
   if (kind == 3) {
     this->job_.wx_url = ::espn::geocode_url(g.venue_place);
   } else {
-    const KickVenue *v = this->kick_venue_(g.venue_place);
+    const ::espn::WxKicks::Venue *v = this->kicks_.venue(g.venue_place);
     this->job_.wx_lat = v->lat;
     this->job_.wx_lon = v->lon;
     this->job_.wx_url = ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
@@ -7224,12 +7216,8 @@ void GamedayComponent::apply_kick_job_() {
   this->kick_status_ = 200;
   if (j.need_wx == 3) {
     // Kept whatever the board shows now: the next poll's game is likely the same.
-    KickVenue &v = this->kick_venues_[this->kick_venue_next_];
-    this->kick_venue_next_ = (uint8_t) ((this->kick_venue_next_ + 1) % ::espn::kWxVenueCache);
-    v.place = j.wx_town;
-    v.found = !j.wx_place.name.empty();
-    v.lat = j.wx_place.lat;
-    v.lon = j.wx_place.lon;
+    const ::espn::WxKicks::Venue &v =
+        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
                (double) v.lat, (double) v.lon);
@@ -7240,21 +7228,9 @@ void GamedayComponent::apply_kick_job_() {
     }
     return;  // the hour is read next (kick_due_)
   }
-  // Into the game's own slot, else the oldest one; kept even if the board has
-  // moved on, for the next time that game's card comes up.
-  KickSlot *slot = nullptr;
-  for (auto &k : this->kick_slots_)
-    if (k.event == j.wx_event && k.kickoff == j.wx_at && k.place == j.wx_town)
-      slot = &k;
-  if (slot == nullptr) {
-    slot = &this->kick_slots_[this->kick_slot_next_];
-    this->kick_slot_next_ = (uint8_t) ((this->kick_slot_next_ + 1) % ::espn::kWxKickCache);
-  }
-  slot->event = j.wx_event;
-  slot->kickoff = j.wx_at;
-  slot->place = j.wx_town;
-  slot->hour = j.wx_hour;
-  slot->read_ms = now;
+  // Kept even if the board has moved on, for the next time that game's card
+  // comes up.
+  const ::espn::WxKicks::Slot *slot = this->kicks_.put_slot(j.wx_event, j.wx_at, j.wx_town, j.wx_hour, now);
   ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
            (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "");
   if (this->game_.valid && this->kick_slot_(this->game_) == slot)
@@ -7282,7 +7258,7 @@ void GamedayComponent::kick_fields_(UpdateFields &f, ::espn::TickerOptions &o) c
       icon = ::espn::wx_icon_at(icon, dark == 1);
     if (!fahr)
       o.weather = ::espn::wx_ticker_text(t10, false, words);
-  } else if (const KickSlot *k = this->kick_slot_(g);
+  } else if (const ::espn::WxKicks::Slot *k = this->kick_slot_(g);
              k != nullptr && k->hour.valid && millis() - k->read_ms < ::espn::kWxKickStaleMs) {
     t10 = k->hour.t10;
     icon = (uint8_t) ::espn::wx_icon(k->hour.code, k->hour.night);  // is_day at the venue
@@ -7339,6 +7315,8 @@ void GamedayComponent::load_fl_() {
     this->fl_.rad = ::espn::kFlRadiusDefault;
   if (this->fl_.face > 8)
     this->fl_.face = 0;
+  if (this->fl_.look >= ::espn::kFlLookPicks)
+    this->fl_.look = 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7373,8 +7351,9 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
-  ESP_LOGI(TAG, "Flights: within %s, facing %s", radius,
-           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f));
+  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
+  ESP_LOGI(TAG, "Flights: within %s, facing %s, look %s", radius,
+           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f), kLooks[this->fl_.look]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -7682,7 +7661,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.ms = now - this->fl_on_ms_;
   if (this->clock_set_())
     s.hour = (int8_t) this->time_->now().hour;
-  ::espn::fl_draw_look(::espn::fl_look_now(s.ms), f, s);
+  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms), f, s);
   return true;
 }
 
@@ -7920,6 +7899,21 @@ void GamedayComponent::run_ufc_job_() {
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held);
+  // How it ended, with every card while it is on the board: ESPN corrects a
+  // result in the minutes after the bout. The same API as the details, so a
+  // refusal of either holds off both.
+  const int over = ::espn::ufc_result_for(j.ufc_card, pick);
+  if (over >= 0 && !j.ufc_info_hold) {
+    const uint32_t id = j.ufc_card.bout[over].id;
+    ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+    j.ufc_info_tried = true;
+    j.ufc_result_ok = one(url, &j.ufc_info_http, [&j, id](::espn::WxSource &s) {
+      return ::espn::parse_ufc_result_from(s, id, j.ufc_result);
+    });
+    if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
+      return;
+    j.ufc_info_http = 0;
+  }
   if (pick < 0 || j.ufc_card.bout[pick].id == j.ufc_have || j.ufc_info_hold)
     return;
   const uint32_t bout = j.ufc_card.bout[pick].id;
@@ -8742,7 +8736,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   {
     const GameSnapshot &g = this->game_;
     const bool espn_has = g.weather_f != ::espn::kNoWeatherF;
-    const KickSlot *slot = g.valid ? this->kick_slot_(g) : nullptr;
+    const ::espn::WxKicks::Slot *slot = g.valid ? this->kick_slot_(g) : nullptr;
     if (g.valid && g.state == GameState::PRE && (espn_has || slot != nullptr)) {
       JsonObject k = doc["kick"].to<JsonObject>();
       k["src"] = espn_has ? "espn" : "open-meteo";
@@ -8772,6 +8766,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // page says it.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
+  doc["fllook"] = this->fl_.look;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -12058,6 +12053,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_FACE:
         fl.face = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_LOOK:
+        fl.look = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));

@@ -270,19 +270,7 @@ void GamedayComponent::golf_page_frame_() {
         ::espn::golf_upper(title, sizeof(title), pick.name, 40);
         in.msg_title = title;
       }
-      struct tm lt {};
-      const time_t at = (time_t) pick.start;
-      localtime_r(&at, &lt);
-      char raw[24];
-      strftime(raw, sizeof(raw), "STARTS %a %b %e", &lt);
-      size_t o = 0;
-      for (size_t i = 0; raw[i] != '\0' && o + 1 < sizeof(sub); i++) {
-        const char ch = (char) toupper((unsigned char) raw[i]);
-        if (ch == ' ' && (o == 0 || sub[o - 1] == ' '))
-          continue;  // %e pads with a space
-        sub[o++] = ch;
-      }
-      sub[o] = '\0';
+      ::espn::golf_starts_text(sub, sizeof(sub), pick.start);
       in.msg_sub = sub;
     } else {
       in.msg_sub = pick.show == Show::NO_CLOCK   ? "Waiting for the clock"
