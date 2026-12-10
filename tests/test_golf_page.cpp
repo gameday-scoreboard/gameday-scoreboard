@@ -608,6 +608,39 @@ static void test_message() {
   CHECK(golf_draw(c, none, ps) == GolfScene::COUNT);
 }
 
+// The day an event starts, in every time zone. ESPN dates an event at
+// midnight Eastern: PGA Tour Q-School as read on 12/9/2026 is
+// 2026-12-10T05:00Z, Thursday; The Open is 2026-07-16T04:00Z, Thursday.
+static void starts_in(const char *tz, int64_t start, const char *want) {
+  setenv("TZ", tz, 1);
+  tzset();
+  char out[32];
+  golf_starts_text(out, sizeof(out), start);
+  checks++;
+  if (strcmp(out, want) != 0) {
+    failures++;
+    printf("FAIL %s:%d: TZ=%s start %lld gives \"%s\", want \"%s\"\n", __FILE__, __LINE__, tz, (long long) start,
+           out, want);
+  }
+}
+
+static void test_starts_day() {
+  const char *saved = getenv("TZ");
+  const std::string keep = saved != nullptr ? saved : "";
+  const char *zones[] = {"EST5EDT,M3.2.0,M11.1.0", "CST6CDT,M3.2.0,M11.1.0", "MST7MDT,M3.2.0,M11.1.0",
+                         "PST8PDT,M3.2.0,M11.1.0", "HST10", "UTC0", "AEST-10AEDT,M10.1.0,M4.1.0/3"};
+  for (const char *tz : zones) {
+    starts_in(tz, 1796878800, "STARTS THU DEC 10");  // winter, 05:00Z
+    starts_in(tz, 1784174400, "STARTS THU JUL 16");  // summer, 04:00Z
+    starts_in(tz, 1796274000, "STARTS THU DEC 3");   // the docs' example
+  }
+  if (saved != nullptr)
+    setenv("TZ", keep.c_str(), 1);
+  else
+    unsetenv("TZ");
+  tzset();
+}
+
 // What the page puts up: a board or which message. now is 12/7/2026 6:00 PM
 // UTC; the four days after a final and the hour for scores in progress are
 // golf.h's kGolfStaleSecs and kGolfOldSecs.
@@ -2240,6 +2273,7 @@ int main(int argc, char **argv) {
   test_movers();
   test_golfer();
   test_message();
+  test_starts_day();
   test_page_pick();
   test_recorded();
   test_read_extras();
