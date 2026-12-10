@@ -1108,6 +1108,78 @@ static void test_course() {
     save(p, w == 128 ? "course_tiles_128" : "course_tiles_64");
   }
 
+  // A par learned after the map was painted: once Li finishes the 12th
+  // (a par 3) and the 15th (a par 5), their tiles are painted again from
+  // those pars with the same seed, and the rest are left as they were
+  for (int w : {128, 64}) {
+    GolfBoard lb = b;
+    GolfRow *lr = nullptr;
+    for (GolfRow &r : lb.rows)
+      if (r.id == LI)
+        lr = &r;
+    Pic p(w, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    GolfPageIn in = page_in(lb, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+    in.map_bg = bg;
+    for (int f = 0; f < 7; f++) {
+      in.now_ms = 1000 + 100 * f;
+      golf_draw(c, in, ps);
+    }
+    CHECK_EQ(ps.map_painted, ::golf::kMapHoles + 1);
+    std::vector<uint16_t> before(bg, bg + w * 64);
+    set_par(lr->scores, 4, 12, 3);
+    set_par(lr->scores, 4, 15, 5);
+    for (int f = 7; f < 10; f++) {
+      in.now_ms = 1000 + 100 * f;
+      golf_draw(c, in, ps);
+    }
+    const ::golf::TileLayout l = ::golf::tile_layout(w, 64);
+    const uint32_t key = espn::detail::golf_map_key(lb, w);
+    auto tile_is = [&](int hole, int par, const uint16_t *px) {
+      static uint16_t ref[128 * 64];
+      memset(ref, 0, sizeof(ref));
+      ::golf::MapCanvas mc;
+      mc.px = ref;
+      mc.w = w;
+      mc.h = 64;
+      const ::golf::MapPx o = ::golf::tile_origin(l, hole - 1);
+      ::golf::paint_tile_gen(mc, o.x, o.y, l.tile_w - 1, l.tile_h - 1, ::golf::gen_hole((uint8_t) hole, par, 0, key));
+      for (int y = o.y; y < o.y + l.tile_h - 1; y++)
+        for (int x = o.x; x < o.x + l.tile_w - 1; x++)
+          if (px[y * w + x] != ref[y * w + x])
+            return false;
+      return true;
+    };
+    CHECK(tile_is(12, 4, before.data()));  // painted as a par 4 while not known
+    CHECK(!tile_is(12, 3, before.data()));
+    CHECK(tile_is(12, 3, bg));
+    CHECK(tile_is(15, 5, bg));
+    CHECK(tile_is(7, 5, bg));  // known from the start, unchanged
+    CHECK(tile_is(1, 4, bg));
+  }
+
+  // A one-course week: a hole's par from an earlier round when nobody has
+  // played it in this one. Not with two courses, or before the course read.
+  {
+    GolfBoard cb = b;
+    for (GolfRow &r : cb.rows)
+      if (r.id == PENGE)
+        set_par(r.scores, 3, 16, 3);
+    uint8_t cp[::golf::kHoles];
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 0);  // no course read
+    cb.event_id = 401703518;
+    cb.course_event = cb.event_id;
+    cb.courses = 1;
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 3);
+    CHECK_EQ(cp[6], 5);  // this round's still
+    cb.courses = 2;
+    espn::detail::golf_course_pars(cb, cp);
+    CHECK_EQ(cp[15], 0);
+  }
+
   // Nobody out on a hole: the board instead
   GolfBoard done = rsm_board(true, 100);
   GolfPageState ps0;
