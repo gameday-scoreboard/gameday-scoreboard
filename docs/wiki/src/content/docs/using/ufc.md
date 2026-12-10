@@ -1,11 +1,11 @@
 ---
 title: "UFC"
-description: "UFC fight night live on the panel: the bout on, both fighters' faces and names, the round and the round clock, the weight class and title fights, and a splash for each knockout, submission and decision."
+description: "UFC fight night live on the panel: follow the main event, the main card, the whole card or fighters by name, with both fighters' faces, the round and the round clock, the weight class and title fights, and a splash for each knockout, submission and decision."
 sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account and no setup.
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account. It shows each card's main event until you [pick more](#what-you-follow).
 
 ## Turning it on
 
@@ -13,17 +13,34 @@ Set **Showing** to **UFC** on the [device page](/using/device-page/)'s Home tab,
 
 Under **Showing**, a status line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
+## What you follow
+
+The **UFC** card on the device page's Customize tab has two settings. **UFC settings under Customize**, under **Showing**, opens it.
+
+**Fight cards** is how much of every card you see:
+
+- **Main event**: the last fight of the night. This is how a panel starts. A card runs for hours, so the panel can wait on that one bout all evening; pick **Whole card** to watch every fight.
+- **Main card**: the main event and the bouts on its part of the card.
+- **Whole card**: every bout, from the early prelims on.
+- **Off**: only the fighters you follow.
+
+**Fighters** are the ones you follow by name. Type three letters or more in **Search fighters** and tap a fighter to follow them; tap again, or press **✕** by their name, to stop. Their bout shows wherever it is on the card, whatever **Fight cards** is set to. You can follow up to 8. Two fighters can have the same name, so the search shows their pictures where ESPN has them.
+
+A change shows on the panel right away, and both settings stay through restarts and updates.
+
 ## Which bout it shows
 
-The panel follows the card ESPN lists, from the first bout of the early prelims to the main event, and picks the bout by itself:
+Out of the bouts you follow, the panel picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout starts sooner.
-- **Between bouts**: the next bout on the card, on its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts.
-- **Before the card**: the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
-- **After the card**: the main event's result, until ESPN lists the next card a day or so later.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout you follow starts sooner.
+- **Between bouts**: the next one you follow. When it's the next to fight, it has its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts. If other bouts come first, the board shows when its part of the card starts, then how many are left before it, like **IN 3 BOUTS**.
+- **Before the card**: the first bout with a fighter you follow, or else the main event, with the day and time its part of the card starts in your time zone, like **SAT 8:00 PM**. A card more than six days out shows its date instead, like **SAT DEC 12**.
+- **After the card**: the result of the last bout you follow, until ESPN lists the next card a day or so later.
 
 A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
+
+With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
 
 ## What's on the board
 
@@ -68,11 +85,11 @@ Then the winner's name in gold with how, the round and the time, like **TRIANGLE
 
 ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. A corrected round or time just changes on the board.
 
-The splash plays for a bout that ends while UFC is on screen.
+The splash plays for a bout you follow that ends while UFC is on screen.
 
 ## Between bouts
 
-A fight night has long gaps, so the panel shows who is coming out next:
+A fight night has long gaps, so when a bout you follow is the next to fight, the panel shows who is coming out:
 
 - **UP NEXT** on top, with where the bout sits on the card: **MAIN EVENT**, **CO-MAIN EVENT**, **MAIN CARD**, **PRELIMS** or **EARLY PRELIMS**. A title fight says **TITLE FIGHT**.
 - Both fighters' faces, and their names in their corner's color, with their records.

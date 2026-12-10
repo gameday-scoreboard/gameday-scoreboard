@@ -87,6 +87,7 @@
 #include "settings_doc.h"
 #include "settings_change.h"
 #include "startup.h"
+#include "typed_join.h"
 #include "wake.h"
 #include "fx_theme.h"
 #include "smart_board.h"
@@ -1568,6 +1569,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static_assert(sizeof(PrefsUfc) == 8,
                 "PrefsUfc is saved: a new size needs a new preference key or a migration, not a new number");
   struct UfcData {
+    // What the owner follows (ufc_settings.h), in its own blob, and the
+    // fighters as the state document has them, made again when they change
+    ::espn::UfcFollow follow{};
+    ESPPreferenceObject follow_pref;
+    char fighters[::espn::kUfcFightersText]{};
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
     ::espn::UfcResult result;  // how a bout ended, the last one read
@@ -1607,6 +1613,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_ufc_job_();
   void ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms);
   uint32_t ufc_held_() const;  // the bout held on the board now, 0 for none
+  int ufc_pick_() const;       // the bout on the board now (ufc_pick), -1 for none
+  void set_ufc_follow_(const ::espn::UfcFollow &follow);
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames
   void golf_page_frame_();
   uint8_t golf_page_slots_() const;   // the tours the page reads: the card's, or the PGA Tour's
@@ -1645,9 +1653,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Each playlist's options (playlists.h ListOpt) and the schedule's state,
   // in their own fixed-size blob: opt[n] belongs to playlist n + 1 and is
   // rewritten with the playlists. sched_applied is the playlist a schedule
-  // put on (0 none), sched_before and sched_sport what played before it
-  // (a playlist, a sport row or neither) and sched_mode the mode then, kept
-  // in flash so a restart inside the hours knows to put them back.
+  // put on (0 none), sched_before, sched_sport and sched_tourney what played
+  // before it (a playlist, a sport row, a tournament row or none of them) and
+  // sched_mode the mode then, kept in flash so a restart inside the hours
+  // knows to put them back.
   struct Prefs10 {
     ::espn::ListOpt opt[::espn::kListMax];
     int8_t sched_applied;
@@ -1658,7 +1667,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // LPGA, DP World Tour). The first boot with the leaderboards blob moves
     // them there and zeroes this byte, so it is spare again.
     uint8_t old_golf_tours;
-    uint8_t spare[3];
+    uint8_t sched_tourney;  // the tournament row playing before (tourney.h), 1 up; 0 = none, as older firmware saved
+    uint8_t spare[2];
   } __attribute__((packed));
   static_assert(sizeof(Prefs10) == 104,
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
@@ -2119,6 +2129,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool need_ufc{false};
     uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
+    ::espn::UfcFollow ufc_follow{};  // what the owner follows, for ufc_pick
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;

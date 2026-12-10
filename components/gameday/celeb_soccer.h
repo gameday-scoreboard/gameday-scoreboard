@@ -90,6 +90,12 @@ inline int soccer_side_goals(const Soccer &s, bool ours) {
   return n;
 }
 
+// One player's goals: by ESPN's id, since two teammates can share the last
+// name the board shows. By name when either goal came without an id.
+inline bool soccer_same_scorer(const SoccerGoal &a, const SoccerGoal &b) {
+  return a.player != 0 && b.player != 0 ? a.player == b.player : !a.name.empty() && a.name == b.name;
+}
+
 // The big play for this read, if the read brought one: the side's score
 // went up AND its newest goal is in the list (ESPN's details can trail the
 // score by a read; then it is a plain goal, never a late show of the play).
@@ -127,7 +133,7 @@ inline SoccerBigPlay soccer_big_play(const GameSnapshot &prev, const GameSnapsho
   int same = 0;
   if (!goal->own_goal && !goal->name.empty())
     for (const auto &g : cur.soc.goals)
-      if (g.ours == ours && !g.own_goal && g.name == goal->name)
+      if (g.ours == ours && !g.own_goal && soccer_same_scorer(g, *goal))
         same++;
   const int us = ours ? cur.team_score : cur.opp_score, them = ours ? cur.opp_score : cur.team_score;
   const int minute = soccer_goal_minute(goal->clock);

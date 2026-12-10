@@ -53,11 +53,11 @@ is the short version.
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
 - Host tests: `make -C tests` (needs g++). CI also builds
-  `make -C tests replay` and runs the `--selftest` of
-  `scripts/factory_flash.py`, `burnin_monitor.py`, `improv_scan.py`,
-  `crash_report.py` and `tests/web/mock_device.py`. The last checks the device page's mock
-  against `tests/fixtures/set_cases.json`, the same table the host tests
-  run through `components/gameday/set_request.h`.
+  `make -C tests replay` and runs the `--selftest` of the scripts listed
+  under "Script selftests" in `build.yml`, and of
+  `tests/web/mock_device.py`, which checks the device page's mock against
+  `tests/fixtures/set_cases.json`, the same table the host tests run
+  through `components/gameday/set_request.h`.
 - The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
   fails when the firmware's `/gameday/*` API differs from it (`test_api`),
   and when `firmware/web/app.js` uses an ESPHome entity or select option
@@ -76,7 +76,8 @@ is the short version.
   backtrace with the release's ELF.
 - Fuzzing: `make -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
-  sanitizers for about a minute, as CI does on every PR;
+  sanitizers for 30 seconds a target, about four minutes in all, as CI
+  does on every PR;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
   leaves its input in `tests/build/crash-*`; pass that file to
@@ -134,7 +135,8 @@ with Wi-Fi, TLS, LVGL and the ESPHome API. Each allocation and free of a
 different size fragments that heap: the free total can look fine while
 the largest free block shrinks until a TLS or Wi-Fi buffer no longer
 fits, and the panel stops reading scores or restarts. The device page
-shows both figures, "Free Heap (internal)" and "Largest Free Block
+shows both figures on one line, the free memory and its "largest piece";
+in Home Assistant they are "Free Heap (internal)" and "Largest Free Block
 (internal)". These rules follow ESPHome's own (the `embedded-memory`
 skill under `.agents/skills` in esphome/esphome), adapted to this
 firmware. They apply to code a PR adds or changes. Moving existing code
