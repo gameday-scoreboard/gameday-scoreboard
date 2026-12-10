@@ -22,11 +22,17 @@ In Home Assistant the panel has four text entities, **Smart board row 1** to **S
 
 The rows you fill share the panel's height, top to bottom, so fewer rows get bigger text: one row is big, four rows are the panel's usual size. An empty row takes no room. A row too wide for the panel first tries the next size down, and if it still doesn't fit, it scrolls.
 
-A row can be up to 255 characters, color tags included. The panel draws letters, numbers and accented letters; emoji are left out.
+A row can be up to 255 characters, color tags included. An accented letter or a degree sign counts as two, and a curly quote as three. The panel ignores a row that is longer and keeps the old text; the blueprint below cuts it to fit. The panel draws letters, numbers and accented letters; emoji are left out.
 
 ## The blueprint
 
-The quickest way to fill the rows is the Smart board blueprint: [import it into Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fdocs.gameday-scoreboard.com%2Fblueprints%2Fsmart-board.yaml), then create an automation from it. For each row, pick the panel's row entity, write the text as a template, and pick a color. Under **When to send**, list the entities your rows show, so a row changes the moment they do. The blueprint also sends the rows every minute (you can turn that off), when Home Assistant starts, and when the panel comes back online, and it only sends a row that changed.
+The quickest way to fill the rows is the Smart board blueprint: [import it into Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fdocs.gameday-scoreboard.com%2Fblueprints%2Fsmart-board.yaml), then create an automation from it. For each row, pick the panel's row entity, write the text as a template, and pick a color. Under **When to send**, list the entities your rows show, so a row changes the moment they do. The blueprint also sends the rows every minute (you can turn that off), when Home Assistant starts, and when the panel comes back online, and it only sends a row that changed. If every row is something like the time, you can leave **Send when these change** empty.
+
+A row that is only an attribute, like `{{ state_attr('media_player.den', 'media_title') }}`, is empty while the attribute isn't there, for example with nothing playing. Put a unit or a word with a number, like `${{ states('sensor.gas_price') }}`: Home Assistant drops the last zero or the plus sign from a template that gives only a number, so 3.50 shows as 3.5.
+
+:::note[Already imported the blueprint?]
+Import it again to get its fixes: one row with a missing attribute could keep the rows below it from updating, and a long row with accents or a degree sign could stay on its old text. In Home Assistant, open **Settings > Automations & scenes > Blueprints**, then pick **Re-import blueprint** from the menu next to **Game Day Scoreboard Smart board**. Your automations keep their settings.
+:::
 
 ## Colors
 

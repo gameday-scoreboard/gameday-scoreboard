@@ -5,9 +5,9 @@ sidebar:
   order: 13
 ---
 
-**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is the third page under **Showing**, next to the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
+**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Showing**, after the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
 
-Nothing plays an effect unless you pick it. Every time the panel starts it shows the Scoreboard, and the panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
+Nothing plays an effect unless you pick it. Effects you picked stays up through a restart (see [below](#what-the-panel-does-while-an-effect-runs)), and the panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
 
 ## Turning it on
 
@@ -45,7 +45,7 @@ While it's between games, the effect steps aside for a few seconds, then comes b
 
 Anything on the [list below](#what-the-panel-does-while-an-effect-runs) still takes the screen. After a banner, the night schedule's screen-off, **Panel on** off, the heat or power mark, or a Wi-Fi or internet problem, the effect comes back once it's over. Starting the effect by itself never turns night mode off or lights a panel that's off.
 
-It only takes over while **Showing** is on **Scoreboard**: with the Clock, the Smart board or Effects picked under **Showing**, the panel stays on that page. In Live games, a game on the board that isn't your team's keeps the board.
+It only takes over while **Showing** is on **Scoreboard**: with any other page picked under **Showing**, like the Clock, the Smart board or Effects, the panel stays on that page. In Live games, a game on the board that isn't your team's keeps the board.
 
 ### Holiday effects
 
@@ -89,7 +89,7 @@ In [Home Assistant](/using/home-assistant/), the **Effect playlist** select list
 
 ## What the panel does while an effect runs
 
-The effect has the whole screen, so the things the panel draws on the board wait until you leave the Effects page: a score and its celebration, the countdown, the line score, another favorite's score banner and your [message card](/using/messages/). Scores still reach Home Assistant and the device page, which show the game as usual.
+The effect has the whole screen, so the things the panel draws on the board wait until you leave the Effects page: a score and its celebration, the countdown, the line score, another favorite's score banner and your [message card](/using/messages/). Home Assistant gets nothing about games either: no score, no [game event](/using/game-events/), and each game entity keeps its last state until the Scoreboard is back. An automation that waits for a score doesn't run while an effect is up. The board on the device page says **Showing effects** instead of the game.
 
 When the panel has something to tell you, or you ask it for the screen, it switches **Showing** back to **Scoreboard** itself. The device page and Home Assistant show the change, and the panel's log says why. That happens for:
 

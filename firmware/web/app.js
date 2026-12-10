@@ -187,8 +187,9 @@ const homeColleges = (state) => {
           <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
         </div>
         <div id="ufcCtls" hidden>
-          <p class="hint">UFC stays up, through restarts too, until you pick another page. It shows the bout on, else the one up next, else the main event.</p>
+          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="ufcNow" hidden></p>
+          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
         </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
@@ -347,7 +348,7 @@ const homeColleges = (state) => {
               <option value="2">Full</option><option value="1">Subtle</option><option value="0">Off</option>
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
-            <div class="ctl"><label>Big plays<small>On Full, a dunk or an alley-oop gets its own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+            <div class="ctl"><label>Big plays<small>On Full, big plays like a pick-six, a grand slam, a dunk or a hat trick get their own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
             <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
@@ -451,6 +452,9 @@ const homeColleges = (state) => {
             <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
             <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
           </select></div>
+          <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
+            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
+          </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
@@ -487,6 +491,19 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
           <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
           <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
+      <div class="card" id="ufcCard" hidden>
+        <h2>UFC</h2>
+        <div class="cbody">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+          </select></div>
+          <div class="sub">Fighters</div>
+          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+          <div id="ufcMine"></div>
+          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+          <div class="tiles" id="ufcFound"></div>
         </div>
       </div>
     </div>
@@ -616,7 +633,7 @@ const homeColleges = (state) => {
               <span>64x64</span>
             </button>
           </div>
-          <p class="hint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
+          <p class="hint">Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -654,7 +671,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi forgets the network. Factory reset erases every setting.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -869,8 +886,9 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
+    ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1035,6 +1053,7 @@ const homeColleges = (state) => {
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
     for (const k of Object.keys(hold)) {
@@ -1054,7 +1073,16 @@ const homeColleges = (state) => {
         if (ok) held[k].ack = Date.now();
         else delete held[k];
       }
-      if (!ok) { overlay(); renderAll(); }
+      if (!ok) {
+        // A redraw skips the box with the focus, and a dropdown keeps it after
+        // a choice (a number box after Enter). So the box this came from gives
+        // it up for the redraw, or it would keep what the panel never got.
+        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        if (box) box.blur();
+        overlay();
+        renderAll();
+        if (box && box.isConnected) box.focus({ preventScroll: true });
+      }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
@@ -1644,7 +1672,8 @@ const homeColleges = (state) => {
   // The weather card's town: Look up (or Enter) posts it; the same town again
   // retries a lookup that found nothing.
   const town = $("#town");
-  const postTown = () => setGD({ town: town.value.trim() });
+  const townSeen = { town: null };
+  const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
@@ -1656,7 +1685,7 @@ const homeColleges = (state) => {
   const renderWeather = () => {
     $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
-    if (document.activeElement !== town) town.value = S.town || "";
+    fillField(town, "town", townSeen);
     // Older firmware has Fahrenheit only.
     $("#wxUnitRow").hidden = S.wxunit === undefined;
     if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
@@ -1696,17 +1725,20 @@ const homeColleges = (state) => {
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
   const flFace = $("#flFace");
+  const flLook = $("#flLook");
   const flRx = $("#flRx");
+  const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
   flFace.onchange = () => setGD({ flface: flFace.value });
+  flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-    setGD({ flrx: v });
+    saveBoxes(rxSeen, { flrx: v });
   };
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
@@ -1778,7 +1810,8 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flFace) flFace.value = String(S.flface);
-    if (document.activeElement !== flRx) flRx.value = S.flrx || "";
+    if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
+    fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
@@ -1844,16 +1877,103 @@ const homeColleges = (state) => {
       return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
     if (u.read_s < 0) return "Loading the fight card";
     if (!u.card) return "No fight card listed right now";
+    if (u.bouts && !u.state && S.ufccards === "off")
+      return u.card + ": " + (S.ufcfighters ? "no fighter you follow is on this card" : "Fight cards is off and you follow no fighters");
     if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
     const bout = (u.red || "TBA") + " vs " + (u.blue || "TBA") + (u.title ? ", title fight" : "");
     const clock = Math.floor(u.clock / 60) + ":" + String(u.clock % 60).padStart(2, "0");
-    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left" : UFC_STATE[u.state] || u.state;
+    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left"
+      : u.state === "scheduled" && u.ahead ? "in " + u.ahead + (u.ahead === 1 ? " bout" : " bouts")
+      : UFC_STATE[u.state] || u.state;
     return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
   };
+  // The fighters followed, "4285679:Israel Adesanya,..." (ufc_settings.h).
+  const UFC_FIGHTERS_MAX = 8;
+  const ufcMine = () => ((S && S.ufcfighters) || "").split(",").filter(Boolean).map((t) => {
+    const at = t.indexOf(":");
+    return { id: t.slice(0, at), name: t.slice(at + 1) };
+  });
+  const ufcToggle = (id, name) => {
+    const mine = ufcMine();
+    const on = mine.some((f) => f.id === id);
+    if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
+    const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
+    toast((on ? "Stopped following " : "Following ") + name);
+  };
+  // ESPN's search covers every sport; its fighters have sport "mma". Two can
+  // share a name, so a tile has the fighter's picture where ESPN has one.
+  let ufcFound = [];
+  let ufcNote = "";
+  let ufcSeq = 0;
+  let ufcTimer = 0;
+  const renderUfcFound = () => {
+    const box = $("#ufcFound");
+    const mine = ufcMine();
+    box.textContent = "";
+    if (ufcNote) box.appendChild(el("p", "hint", ufcNote));
+    for (const it of ufcFound) {
+      const on = mine.some((f) => f.id === it.id);
+      const tile = el("button", "tile" + (on ? " on" : ""));
+      tile.setAttribute("aria-pressed", String(on));
+      if (it.img) {
+        const img = el("img");
+        img.alt = "";
+        img.onerror = () => img.remove();
+        img.src = it.img;
+        tile.appendChild(img);
+      }
+      tile.appendChild(el("div", "n", it.name));
+      tile.onclick = () => ufcToggle(it.id, it.name);
+      box.appendChild(tile);
+    }
+  };
+  const ufcShow = (note, found) => { ufcNote = note; ufcFound = found || []; renderUfcFound(); };
+  $("#ufcQ").oninput = () => {
+    const q = $("#ufcQ").value.trim();
+    clearTimeout(ufcTimer);
+    const seq = ++ufcSeq;
+    if (q.length < 3) return ufcShow("");
+    ufcShow("Searching ESPN...");
+    ufcTimer = setTimeout(() => {
+      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((j) => {
+          if (seq !== ufcSeq) return;
+          const found = (j.items || []).filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+            .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
+          ufcShow(found.length ? "" : "No fighter matches", found);
+        })
+        .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
+    }, 300);
+  };
+  $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
+  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
+  let ufcSig = null;
   const renderUfc = () => {
     const u = S.ufc;
     $("#ufcNow").hidden = !u;  // firmware from before the UFC page
     if (u) $("#ufcNow").textContent = ufcStatus(u);
+    $("#ufcCard").hidden = $("#ufcGo").hidden = !S.ufccards;  // and from before its settings
+    if (!S.ufccards) return;
+    $("#ufcCards").value = S.ufccards;
+    if (S.ufcfighters === ufcSig) return;
+    ufcSig = S.ufcfighters;
+    const box = $("#ufcMine");
+    box.textContent = "";
+    for (const f of ufcMine()) {
+      const row = el("div", "ctl");
+      row.appendChild(el("label", null, f.name));
+      const ctl = el("span", "favmove");
+      const b = el("button", null, "✕");
+      b.title = "Stop following";
+      b.setAttribute("aria-label", "Stop following " + f.name);
+      b.onclick = () => ufcToggle(f.id, f.name);
+      ctl.appendChild(b);
+      row.appendChild(ctl);
+      box.appendChild(row);
+    }
+    renderUfcFound();
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
@@ -2992,10 +3112,21 @@ const homeColleges = (state) => {
   // The boxes take the panel's text when it changes there, never while
   // someone is typing in them.
   const msgSeen = { msg: null, msgurl: null, msgevery: null };
-  const fillField = (input, key) => {
-    const v = String(S[key] || (key === "msgevery" ? 0 : ""));
-    if (v === msgSeen[key] || document.activeElement === input) return;
-    msgSeen[key] = v;
+  // Save: no redraw touches the boxes until the panel has answered, and what
+  // it has then counts as seen. So a save it never got leaves what was typed,
+  // to send again.
+  const saveBoxes = async (seen, params) => {
+    seen.saving = (seen.saving || 0) + 1;
+    const ok = await setGD(params);
+    seen.saving--;
+    for (const k of Object.keys(params)) seen[k] = boxText(k);
+    return ok;
+  };
+  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
+  const fillField = (input, key, seen = msgSeen) => {
+    const v = boxText(key);
+    if (v === seen[key] || seen.saving || document.activeElement === input) return;
+    seen[key] = v;
     // Home Assistant or a backup can set minutes the list doesn't offer
     // (3, 7): shown as their own choice, in order, not as a blank.
     if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
@@ -3043,16 +3174,16 @@ const homeColleges = (state) => {
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: $("#msgText").value, msgurl: url, msgevery: $("#msgEvery").value });
-    toast(url || $("#msgText").value.trim() ? "Message card saved" : "Message card off");
+    $("#msgUrl").value = url;
+    const msg = $("#msgText").value;
+    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+      .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
     $("#msgText").value = "";
     $("#msgUrl").value = "";
     msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-    setGD({ msg: "", msgurl: "" });
-    toast("Message card off");
+    setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
   // ---- game-day wake and after the game (components/gameday/wake.h) ----------
@@ -3100,8 +3231,8 @@ const homeColleges = (state) => {
   };
   $("#wakeLead").onchange = () => {
     wakeSeen.lead = null;
-    setGD({ wakelead: $("#wakeLead").value });
-    toast("Turns on " + $("#wakeLead").selectedOptions[0].textContent);
+    const words = "Turns on " + $("#wakeLead").selectedOptions[0].textContent;
+    setGD({ wakelead: $("#wakeLead").value }).then((ok) => { if (ok) toast(words); });
   };
   $("#afterGame").onchange = () => {
     wakeSeen.after = null;
@@ -3242,8 +3373,8 @@ const homeColleges = (state) => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = String(S.hook || "");
-    if (hook !== evSeen.hook && document.activeElement !== $("#evHook")) {
+    const hook = boxText("hook");
+    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
       evSeen.hook = hook;
       $("#evHook").value = hook;
     }
@@ -3267,16 +3398,15 @@ const homeColleges = (state) => {
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
     evSeen.pregame = null;
-    setGD({ pregame: v });
-    toast(v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start");
+    const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
+    setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    evSeen.hook = null;
-    setGD({ hook: url });
-    toast(url ? "Events go to that address too" : "Webhook off");
+    $("#evHook").value = url;
+    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     doAction("event_test");
@@ -3329,8 +3459,7 @@ const homeColleges = (state) => {
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     nickSeen = null;
-    setGD({ nick });
-    toast(nick ? "Nickname saved" : "Nickname cleared");
+    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
 
   // ---- panel picker ------------------------------------------------------------
@@ -3521,12 +3650,17 @@ const homeColleges = (state) => {
       window.addEventListener("pointercancel", end);
     };
     r.oninput = () => show(r.value);
-    r.onchange = () => onSet(r.value);
+    let known = r.value;  // what the panel last said
+    const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+    r.onchange = async () => {
+      const v = r.value;
+      if (!(await onSet(v)) && r.value === v) set(known);
+    };
     row.appendChild(label);
     if (iconName) row.insertAdjacentHTML("beforeend", icon(iconName));
     row.appendChild(r);
     row.appendChild(val);
-    return { row, set(v) { if (!dragging) { r.value = v; show(v); } } };
+    return { row, set(v) { known = v; set(v); } };
   };
 
   // The panel's light: on/off as a round button, brightness 1 to 255 as a
@@ -3740,12 +3874,17 @@ const homeColleges = (state) => {
         window.addEventListener("pointercancel", end);
       };
       r.oninput = () => show(r.value);
-      r.onchange = () => post(e.id, "set", { value: r.value });
+      let known = r.value;  // what the panel last said
+      const set = (v) => { if (!dragging) { r.value = v; show(v); } };
+      r.onchange = async () => {
+        const v = r.value;
+        if (!(await post(e.id, "set", { value: v })) && r.value === v) set(known);
+      };
       if (def.icon) row.insertAdjacentHTML("beforeend", icon(def.icon));
       row.appendChild(r);
       row.appendChild(val);
       host.appendChild(row);
-      return { update(ev) { if (!dragging) { r.value = ev.value; show(ev.value); } } };
+      return { update(ev) { known = ev.value; set(known); } };
     }
     if (domain === "text") {
       const t = el("input");
@@ -3763,10 +3902,14 @@ const homeColleges = (state) => {
       const s = el("select");
       s.id = label.htmlFor = id;
       (e.option || []).forEach((o) => s.appendChild(el("option", null, o)));
-      s.onchange = () => post(e.id, "set", { option: s.value });
+      let known = s.value;  // what the panel last said
+      s.onchange = async () => {
+        const v = s.value;
+        if (!(await post(e.id, "set", { option: v })) && s.value === v) s.value = known;
+      };
       row.appendChild(s);
       host.appendChild(row);
-      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = ev.value; } };
+      return { update(ev) { if (ev.option) { s.innerHTML = ""; ev.option.forEach((o) => s.appendChild(el("option", null, o))); } s.value = known = ev.value; } };
     }
     return { update() {} };
   };
@@ -4973,6 +5116,41 @@ const homeColleges = (state) => {
   // The iPhone and Android apps show the same screens, wording and order.
   const WIZ_PATHS = { quick: ["N", "H", "S", "P"], yours: ["N", "Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
   const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
+  // A panel built at home (the state's built is "") is asked its size first,
+  // on both paths. A ready-made unit says the size the bench wrote, and
+  // firmware from before it sends no built at all: neither is asked.
+  const askSize = () => !!S && S.built === "";
+  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
+  const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
+  const wizList = (path) => {
+    const list = WIZ_PATHS[path];
+    if (!list) return null;
+    return askSize() && path !== "more" ? ["Z"].concat(list) : list;
+  };
+  // The sizes the size screen offers, as Panel size's set values, drawn to
+  // scale: a module is 18 by 18 in a 96 by 48 picture, and a line marks
+  // where two 128x64 panels meet.
+  const SIZES = [
+    { v: "2", name: "128x64", box: [12, 6, 72, 36] },
+    { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+    { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
+    { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
+  ];
+  // Setup carries on where it was after the size screen's restart, which
+  // reloads this page. Kept for this tab only, and only for 10 minutes.
+  const RESUME_KEY = "wizResume";
+  const saveResume = (path, i) => {
+    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ path, i, at: Date.now() })); } catch (_) {}
+  };
+  const takeResume = () => {
+    try {
+      const raw = sessionStorage.getItem(RESUME_KEY);
+      sessionStorage.removeItem(RESUME_KEY);
+      const r = raw ? JSON.parse(raw) : null;
+      if (r && WIZ_PATHS[r.path] && Date.now() - r.at < 10 * 60 * 1000) return r;
+    } catch (_) {}
+    return null;
+  };
   // The four setups of What's this panel for, and of Between games under
   // another name. set: exactly the keys each sends.
   const SETUPS = [
@@ -5170,7 +5348,7 @@ const homeColleges = (state) => {
   // when it opens, so a state read never takes the focus away.
   const wizRefresh = () => {
     if (!wiz || !S) return;
-    const scr = WIZ_PATHS[wiz.path] ? WIZ_PATHS[wiz.path][wiz.i] : "W";
+    const scr = wizList(wiz.path) ? wizList(wiz.path)[wiz.i] : "W";
     if (scr === "W") $("#wizNow").textContent = nowLine();
     if (scr === "H") {
       const box = $("#wizFavs");
@@ -5427,6 +5605,73 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
       },
     },
+    // A panel built at home: which panels it drives. Nothing is picked to
+    // start, so Next waits for a tap; Skip keeps the size it runs at. Next
+    // with another size restarts the panel at it, and setup goes on at the
+    // next screen once the page is back.
+    Z: {
+      title: "Which panels does it drive?",
+      build: (body) => {
+        wiz.size = "";
+        body.appendChild(el("p", "hint", "Pick the picture that matches the panels on this board, so the scoreboard draws right."));
+        const box = el("div", "panels wizsizes");
+        box.setAttribute("role", "radiogroup");
+        box.setAttribute("aria-label", "Panel size");
+        const line = el("p", "hint", "Go by the total size. It doesn't matter how many panels make it.");
+        line.id = "wizSizeLine";
+        line.setAttribute("role", "status");
+        const svgNS = "http://www.w3.org/2000/svg";
+        for (const z of SIZES) {
+          const b = el("button", "panelpick");
+          b.dataset.v = z.v;
+          b.setAttribute("role", "radio");
+          b.setAttribute("aria-checked", "false");
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("viewBox", "0 0 96 48");
+          svg.setAttribute("aria-hidden", "true");
+          const r = document.createElementNS(svgNS, "rect");
+          const [x, y, w, h] = z.box;
+          Object.entries({ x, y, width: w, height: h, rx: 3 }).forEach(([k, v]) => r.setAttribute(k, v));
+          svg.appendChild(r);
+          if (z.line) {
+            const l = document.createElementNS(svgNS, "line");
+            const [x1, y1, x2, y2] = z.line;
+            Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v));
+            svg.appendChild(l);
+          }
+          b.append(svg, el("span", null, z.name));
+          b.onclick = () => {
+            wiz.size = z.v;
+            for (const o of box.children) o.setAttribute("aria-checked", String(o === b));
+            line.textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+            $("#wizNext").disabled = false;
+          };
+          box.appendChild(b);
+        }
+        body.append(box, line);
+      },
+      next: () => {
+        const z = SIZES.find((x) => x.v === wiz.size);
+        if (!z || z.v === sizeNow()) return true;
+        const path = wiz.path, i = wiz.i;
+        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
+        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        setGD({ panels: z.v }).then((ok) => {
+          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!ok) {
+            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
+            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            toast("The panel didn't take the size. Try again.");
+            return;
+          }
+          // The restart reloads this page; setup opens again at the screen after this one.
+          saveResume(path, i + 1);
+          $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+        });
+        return false;
+      },
+    },
     N: {
       title: "Where is this scoreboard?",
       build: (body) => {
@@ -5654,7 +5899,7 @@ const homeColleges = (state) => {
       else if (about) b.appendChild(el("small", null, about));
       b.onclick = () => {
         if (s.team && !realFavKeys().length) {
-          const h = WIZ_PATHS[wiz.path].indexOf("H");
+          const h = wizList(wiz.path).indexOf("H");
           if (h >= 0) return wizGo(wiz.path, h);
           return toast("Pick a team first");
         }
@@ -5686,7 +5931,7 @@ const homeColleges = (state) => {
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
   const wizGo = (path, i) => {
-    const list = WIZ_PATHS[path];
+    const list = wizList(path);
     wiz.path = path;
     wiz.i = i;
     const scr = list ? list[i] : "W";
@@ -5704,13 +5949,16 @@ const homeColleges = (state) => {
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
     $("#wizNext").hidden = scr === "W";
     $("#wizNext").textContent = scr === "P" ? "Done" : "Next";
+    // The size screen's Next waits for a tap on a size.
+    $("#wizNext").disabled = scr === "Z";
+    $("#wizSkip").disabled = false;
     $("#wizSkip").hidden = scr === "P";
     $("#wizSkip").textContent = scr === "W" ? "Skip setup" : "Skip";
     $(".wizsheet").scrollTop = 0;
     wizRefresh();
     $("#wizTitle").focus();
   };
-  const wizOpen = () => {
+  const wizOpen = (path = "", i = 0) => {
     if (!S) return;
     wiz = {
       // kind and watch: What you watch's answer and the leagues it kept. The
@@ -5722,7 +5970,7 @@ const homeColleges = (state) => {
     };
     $("#wiz").hidden = false;
     document.body.classList.add("wizopen");
-    wizGo("", 0);
+    wizGo(path, i);
   };
   const wizClose = () => {
     if (walkOn) walkPost(false);
@@ -5731,11 +5979,12 @@ const homeColleges = (state) => {
     document.body.classList.remove("wizopen");
   };
   const wizStepOn = (run) => {
-    const list = WIZ_PATHS[wiz.path];
+    const list = wizList(wiz.path);
     if (!list) return wizClose();
     if (run) {
       const def = SCREENS[list[wiz.i]];
-      if (def.next) def.next();
+      // A next that answers false keeps the walkthrough where it is.
+      if (def.next && def.next() === false) return;
     }
     if (wiz.i + 1 >= list.length) return wizClose();
     wizGo(wiz.path, wiz.i + 1);
@@ -5744,8 +5993,8 @@ const homeColleges = (state) => {
   $("#wizNext").onclick = () => wizStepOn(true);
   $("#wizSkip").onclick = () => wizStepOn(false);
   $("#wizClose").onclick = wizClose;
-  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? WIZ_PATHS.quick.length - 1 : 0));
-  $("#wizRun").onclick = wizOpen;
+  $("#wizBack").onclick = () => (wiz.i > 0 ? wizGo(wiz.path, wiz.i - 1) : wizGo(wiz.path === "more" ? "quick" : "", wiz.path === "more" ? wizList("quick").length - 1 : 0));
+  $("#wizRun").onclick = () => wizOpen();
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();
   });
@@ -5754,7 +6003,9 @@ const homeColleges = (state) => {
     if (!S) return;
     if (!wizAutoSeen) {
       wizAutoSeen = true;
-      if (S.setup === false) wizOpen();
+      const back = takeResume();
+      if (back) wizOpen(back.path, back.i);
+      else if (S.setup === false) wizOpen();
     }
     wizRefresh();
   };

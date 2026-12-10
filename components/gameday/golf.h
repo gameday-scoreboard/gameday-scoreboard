@@ -174,7 +174,14 @@ inline bool golf_fresh(const GolfBoard &b, int64_t now) {
 // next event's course, read with it, goes on the kept final too, so the
 // next read carries it over rather than reading the leaderboard again
 // every few hours until the first tee. Nothing draws a final's course.
+// An answer with no events while a scored event is in play, not long past
+// its end, is ESPN having a bad moment: the board stays, as old as its
+// last read, so its scores still age and the next read comes at the
+// round's pace rather than six hours on.
 inline void golf_take(GolfBoard &kept, GolfBoard &&read, int64_t now) {
+  if (read.event_id == 0 && read.event[0] == '\0' && kept.state == GolfState::IN && golf_scored(kept) &&
+      (kept.end_epoch == 0 || now - kept.end_epoch <= kGolfStaleSecs))
+    return;
   if (!golf_scored(read) && kept.state == GolfState::POST && golf_scored(kept)) {
     kept.next_epoch = read.start_epoch;
     if (read.course_event != 0) {

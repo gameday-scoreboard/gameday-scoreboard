@@ -10,16 +10,12 @@
     "tag": "v2026.11.7",
     "flash": {
       "moonhub75": 3194096,
-      "moonhub75-2panel": 3194112,
       "waveshare": 3219136
     },
     "allowance_flash": 524288
   },
   "firmware": {
     "moonhub75": {
-      "static_ram": 144461
-    },
-    "moonhub75-2panel": {
       "static_ram": 144461
     },
     "waveshare": {
