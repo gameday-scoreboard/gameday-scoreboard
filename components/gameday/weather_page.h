@@ -572,10 +572,6 @@ inline void wxs_columns(WxsTexts &out, const WxPageView &v, int x0, int y0, int 
   }
 }
 
-// The page into the frame, `ms` after the page came up. The sky look: the
-// sky, the degree ring, and on a strip the shade behind the hour columns.
-// `out` gets the texts the page draws over it, in order. The mockup's
-// places: the Weather page's sky look, sheets 3 and 5.
 // The big picture page: the picture on black (weather_big.h), the weather
 // now beside it (under it on the square) in plain colors, no outline, the
 // hour columns on a strip's right half and on the square under the words.
@@ -625,6 +621,10 @@ inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
   wxs_put_c(out, f.w / 2, wx_big_line_top(f), v.line, WxsFont::F8, v.line_rgb);
 }
 
+// The page into the frame, `ms` after the page came up. The sky look: the
+// sky, the degree ring, and on a strip the shade behind the hour columns.
+// `out` gets the texts the page draws over it, in order. The mockup's
+// places: the Weather page's sky look, sheets 3 and 5.
 inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts &out) {
   out.n = 0;
   if (v.screen != WxPageScreen::SKY)

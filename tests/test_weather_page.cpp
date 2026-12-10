@@ -857,7 +857,7 @@ static void test_big_layout() {
   for (const auto &wh : sizes) {
     for (int t10 : {1199, -399, 999, 1150, 20, 620}) {  // 120 F, -40, 100 F, 46 C, -17 C, 62 F
       for (bool fahr : {true, false}) {
-        for (uint8_t code : {0, 2, 3, 45, 61, 71, 95}) {
+        for (uint8_t code : {0, 1, 2, 3, 45, 56, 61, 71, 85, 95}) {  // 1, 56 and 85: the longest words
           for (bool night : {false, true}) {
             WxForecast f = base;
             f.t10 = t10;
