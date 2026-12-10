@@ -233,6 +233,22 @@ def athlete_abbr(name):
     return words[-1] if len(words) >= 2 and len(words[-1].encode("utf-8")) <= 10 else ""
 
 
+UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
+
+
+def ufc_fighters(v):
+    """ufc_settings.h ufc_fighters_from(): each an id and a name, a repeat
+    dropped, at most 8. None for anything else."""
+    out = {}
+    for part in v.split(",") if v else []:
+        m = re.fullmatch(r"([0-9]{1,10}):(.*)", part)
+        name = message_clean(m[2].replace(";", ""), 23, False) if m else ""
+        if not name or not 0 < int(m[1]) < 2 ** 32:
+            return None
+        out.setdefault(int(m[1]), name)
+    return ",".join(f"{i}:{n}" for i, n in out.items()) if len(out) <= 8 else None
+
+
 def team(lg, tid):
     """put_team(): league, id, abbr and name, or an empty object. An athlete
     has the name the panel keeps, and its surname as abbr when short enough."""
@@ -301,10 +317,11 @@ INITIAL = {
     "golfscenes": "board,golfer,course,holecam",
     "golfmoments": True,
     "golfpage": {"on": False, "scene": ""},
-    # The UFC page (ufc.h): what it is doing, rebuilt by state_doc() while it
-    # is up.
+    # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
+    # what it is doing, rebuilt by state_doc() while it is up.
+    "ufccards": "main", "ufcfighters": "",
     "ufc": {"on": False, "card": "", "bouts": 0, "red": "", "blue": "", "state": "", "round": 0, "clock": 0,
-            "title": False, "read_s": -1, "fails": 0},
+            "title": False, "ahead": 0, "read_s": -1, "fails": 0},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
@@ -1324,6 +1341,13 @@ def apply_set(kv):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
         elif k == "golfmoments":
             STATE["golfmoments"] = v == "1"
+        elif k == "ufccards":
+            if v in UFC_CARDS:
+                STATE["ufccards"] = v
+        elif k == "ufcfighters":
+            fighters = ufc_fighters(v)
+            if fighters is not None:
+                STATE["ufcfighters"] = fighters
         elif k == "golfscenes":
             # golf_settings.h golf_scenes_from, as f1scenes
             words = v.split(",")
@@ -1781,8 +1805,19 @@ def import_settings(doc):
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
                     k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
+                    k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
+            elif k == "ufcfighters" and v:
+                # A ninth fighter, or one the panel can't read, is left out and listed.
+                taken = []
+                for one in filter(None, v.split(",")):
+                    if ufc_fighters(one) is None or ufc_fighters(",".join(taken + [one])) is None:
+                        skipped.append(f"{k}={one}")
+                    else:
+                        taken.append(one)
+                if taken:
+                    kv.append((k, ",".join(taken)))
             elif k == "leaderboards":
                 _on, named, lb_skipped = parse_leaderboards(v)
                 skipped += [f"{k}={e}" for e in lb_skipped]
@@ -1989,6 +2024,13 @@ def selftest():
     if code != 200 or [f.get("abbr", "") for f in STATE["favs"][:3]] != ["DAL", "ATL", ""]:
         bad += 1
         print(f"FAIL a favorite listed twice didn't restore with the slot empty: {code} {STATE['favs'][:3]}")
+    # UFC: a choice from newer firmware and a ninth fighter are left out, the rest restores.
+    nine = [f"{i}:Fighter {i}" for i in range(1, 10)]
+    code, reply = import_settings({"schema": 1, "winbar": False, "ufccards": "title", "ufcfighters": ",".join(nine)})
+    if code != 200 or sorted(reply["skipped"]) != ["ufccards=title", "ufcfighters=9:Fighter 9"] or (
+            STATE["winbar"], STATE["ufccards"], STATE["ufcfighters"]) != (False, "main", ",".join(nine[:8])):
+        bad += 1
+        print(f"FAIL a newer UFC choice and a ninth fighter: {code} {reply} {STATE['ufcfighters']}")
     # A Live games backup's sport row stays out, so the mode stays Live games.
     reset_state({})
     code, _ = import_settings({"schema": 1, "mode": 5, "sport": "football"})

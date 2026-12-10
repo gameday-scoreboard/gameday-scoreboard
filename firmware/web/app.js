@@ -187,8 +187,9 @@ const homeColleges = (state) => {
           <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
         </div>
         <div id="ufcCtls" hidden>
-          <p class="hint">UFC stays up, through restarts too, until you pick another page. It shows the bout on, else the one up next, else the main event.</p>
+          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="ufcNow" hidden></p>
+          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
         </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
@@ -490,6 +491,19 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
           <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
           <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
+      <div class="card" id="ufcCard" hidden>
+        <h2>UFC</h2>
+        <div class="cbody">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+          </select></div>
+          <div class="sub">Fighters</div>
+          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+          <div id="ufcMine"></div>
+          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+          <div class="tiles" id="ufcFound"></div>
         </div>
       </div>
     </div>
@@ -874,6 +888,7 @@ const homeColleges = (state) => {
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
+    ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
@@ -1852,16 +1867,103 @@ const homeColleges = (state) => {
       return "No fight data right now, trying again" + (u.read_s >= 0 ? ", last read " + u.read_s + " s ago" : "");
     if (u.read_s < 0) return "Loading the fight card";
     if (!u.card) return "No fight card listed right now";
+    if (u.bouts && !u.state && S.ufccards === "off")
+      return u.card + ": " + (S.ufcfighters ? "no fighter you follow is on this card" : "Fight cards is off and you follow no fighters");
     if (!u.red && !u.blue) return u.card + ": the bouts aren't listed yet";
     const bout = (u.red || "TBA") + " vs " + (u.blue || "TBA") + (u.title ? ", title fight" : "");
     const clock = Math.floor(u.clock / 60) + ":" + String(u.clock % 60).padStart(2, "0");
-    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left" : UFC_STATE[u.state] || u.state;
+    const now = u.state === "live" ? "round " + u.round + ", " + clock + " left"
+      : u.state === "scheduled" && u.ahead ? "in " + u.ahead + (u.ahead === 1 ? " bout" : " bouts")
+      : UFC_STATE[u.state] || u.state;
     return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
   };
+  // The fighters followed, "4285679:Israel Adesanya,..." (ufc_settings.h).
+  const UFC_FIGHTERS_MAX = 8;
+  const ufcMine = () => ((S && S.ufcfighters) || "").split(",").filter(Boolean).map((t) => {
+    const at = t.indexOf(":");
+    return { id: t.slice(0, at), name: t.slice(at + 1) };
+  });
+  const ufcToggle = (id, name) => {
+    const mine = ufcMine();
+    const on = mine.some((f) => f.id === id);
+    if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
+    const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
+    toast((on ? "Stopped following " : "Following ") + name);
+  };
+  // ESPN's search covers every sport; its fighters have sport "mma". Two can
+  // share a name, so a tile has the fighter's picture where ESPN has one.
+  let ufcFound = [];
+  let ufcNote = "";
+  let ufcSeq = 0;
+  let ufcTimer = 0;
+  const renderUfcFound = () => {
+    const box = $("#ufcFound");
+    const mine = ufcMine();
+    box.textContent = "";
+    if (ufcNote) box.appendChild(el("p", "hint", ufcNote));
+    for (const it of ufcFound) {
+      const on = mine.some((f) => f.id === it.id);
+      const tile = el("button", "tile" + (on ? " on" : ""));
+      tile.setAttribute("aria-pressed", String(on));
+      if (it.img) {
+        const img = el("img");
+        img.alt = "";
+        img.onerror = () => img.remove();
+        img.src = it.img;
+        tile.appendChild(img);
+      }
+      tile.appendChild(el("div", "n", it.name));
+      tile.onclick = () => ufcToggle(it.id, it.name);
+      box.appendChild(tile);
+    }
+  };
+  const ufcShow = (note, found) => { ufcNote = note; ufcFound = found || []; renderUfcFound(); };
+  $("#ufcQ").oninput = () => {
+    const q = $("#ufcQ").value.trim();
+    clearTimeout(ufcTimer);
+    const seq = ++ufcSeq;
+    if (q.length < 3) return ufcShow("");
+    ufcShow("Searching ESPN...");
+    ufcTimer = setTimeout(() => {
+      fetch(ESPN_COMMON + "search?type=player&limit=25&query=" + encodeURIComponent(q))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((j) => {
+          if (seq !== ufcSeq) return;
+          const found = (j.items || []).filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+            .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
+          ufcShow(found.length ? "" : "No fighter matches", found);
+        })
+        .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
+    }, 300);
+  };
+  $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
+  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
+  let ufcSig = null;
   const renderUfc = () => {
     const u = S.ufc;
     $("#ufcNow").hidden = !u;  // firmware from before the UFC page
     if (u) $("#ufcNow").textContent = ufcStatus(u);
+    $("#ufcCard").hidden = $("#ufcGo").hidden = !S.ufccards;  // and from before its settings
+    if (!S.ufccards) return;
+    $("#ufcCards").value = S.ufccards;
+    if (S.ufcfighters === ufcSig) return;
+    ufcSig = S.ufcfighters;
+    const box = $("#ufcMine");
+    box.textContent = "";
+    for (const f of ufcMine()) {
+      const row = el("div", "ctl");
+      row.appendChild(el("label", null, f.name));
+      const ctl = el("span", "favmove");
+      const b = el("button", null, "✕");
+      b.title = "Stop following";
+      b.setAttribute("aria-label", "Stop following " + f.name);
+      b.onclick = () => ufcToggle(f.id, f.name);
+      ctl.appendChild(b);
+      row.appendChild(ctl);
+      box.appendChild(row);
+    }
+    renderUfcFound();
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
