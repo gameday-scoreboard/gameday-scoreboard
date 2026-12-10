@@ -160,6 +160,43 @@ static void test_late_goal() {
   CHECK(goal_play(late, 5, 4).play == SoccerPlay::LATE_GOAL);
 }
 
+// The same game with Dreyer's two goals given to these two scorers. ESPN's
+// details carry each player's id beside the short name.
+static GameSnapshot two_scorers(const char *first, const char *second) {
+  std::string json = slurp("fixtures/event_mls_final.json");
+  const std::string was = "\"athletesInvolved\":[{\"shortName\":\"A. Dreyer\"}]";
+  size_t at = 0;
+  for (const char *who : {first, second}) {
+    at = json.find(was, at);
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos)
+      return {};
+    const std::string now = std::string("\"athletesInvolved\":[{") + who + "}]";
+    json.replace(at, was.size(), now);
+    at += now.size();
+  }
+  GameSnapshot s;
+  CHECK(parse_event_str(json, Sport::SOCCER, 22529, s, root_id(json)));
+  CHECK_EQ(s.soc.goals.size(), (size_t) 4);
+  return s;
+}
+
+// Two teammates with one last name are two scorers; one player is one
+// scorer however ESPN writes the name.
+static void test_same_name() {
+  GameSnapshot two = two_scorers(R"("id":"301","shortName":"A. Dreyer")", R"("id":"302","shortName":"T. Dreyer")");
+  CHECK(goal_play(two, 4, 2).play == SoccerPlay::NONE);
+  CHECK_EQ(two.soc.goals.back().name, std::string("Dreyer"));  // the board's name is as before
+  GameSnapshot same_initial =
+      two_scorers(R"("id":"301","shortName":"A. Dreyer")", R"("id":"302","shortName":"A. Dreyer")");
+  CHECK(goal_play(same_initial, 4, 2).play == SoccerPlay::NONE);
+  GameSnapshot one = two_scorers(R"("id":"301","shortName":"A. Dreyer")", R"("id":"301","shortName":"Anders Dreyer")");
+  CHECK(goal_play(one, 4, 2).play == SoccerPlay::BRACE);
+  // No id on one of them: the names decide.
+  GameSnapshot no_id = two_scorers(R"("id":"301","shortName":"A. Dreyer")", R"("shortName":"A. Dreyer")");
+  CHECK(goal_play(no_id, 4, 2).play == SoccerPlay::BRACE);
+}
+
 static GameSnapshot made_up(std::vector<SoccerGoal> goals, int period) {
   GameSnapshot s;
   s.valid = true;
@@ -414,6 +451,7 @@ int main() {
   test_shows();
   test_minutes();
   test_brace();
+  test_same_name();
   test_penalty();
   test_late_goal();
   test_made_up();
