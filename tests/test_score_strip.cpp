@@ -2,11 +2,13 @@
 // parse_strip_day): a day scoreboard read into the list, its order, the
 // recolor text LVGL draws, the turns and the read timing.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "espn_parse.h"
 #include "espn_parse_impl.h"
@@ -303,6 +305,94 @@ static void test_read_due() {
   CHECK(strip_busy_day(v, 0, 0));
 }
 
+// Day reads done from `from` to `to`, looking every second the way the main
+// loop does, with the board's league changing every `turn_s` seconds through
+// `boards`. `favs` are the favorites' leagues; the board's comes first on the
+// list. Each read brings one final, so no day is busy.
+static int day_reads(StripReads &reads, StripList &games, const std::vector<uint8_t> &boards,
+                     const std::vector<uint8_t> &favs, int turn_s, int from, int to, bool ok = true) {
+  int count = 0;
+  for (int t = from; t < to; t++) {
+    uint8_t lg[kStripLeagues];
+    size_t n = 0;
+    lg[n++] = boards[(size_t) (t / turn_s) % boards.size()];
+    for (uint8_t f : favs)
+      if (n < kStripLeagues && std::find(lg, lg + n, f) == lg + n)
+        lg[n++] = f;
+    const uint32_t now = (uint32_t) t * 1000u;
+    const int due = strip_due(reads, lg, n, games, now, 1000000 + t);
+    if (due < 0)
+      continue;
+    count++;
+    StripRead *r = strip_read_entry(reads, lg, n, (uint8_t) due);
+    CHECK(r != nullptr);
+    if (r == nullptr)
+      return count;
+    if (!ok) {
+      r->fail_ms = now;
+      continue;
+    }
+    r->fail_ms = 0;
+    r->read_ms = now;
+    strip_drop_old(reads, games, lg, n, (uint8_t) due);
+    games.push_back(game("AAA", "BBB", StripState::FINAL, 1, 2, 1, 2, "Final"));
+    games.back().league = (uint8_t) due;
+  }
+  return count;
+}
+
+static size_t league_games(const StripList &v, uint8_t league) {
+  return (size_t) std::count_if(v.begin(), v.end(), [&](const StripGame &g) { return g.league == league; });
+}
+
+// ticker.md: each league's day is read every 15 minutes with no game on,
+// whichever favorite's card is up.
+static void test_reads_across_turns() {
+  const uint8_t NFL = 0, NBA = 3, NHL = 5, MLS = 6;
+  {
+    // Two leagues, a card every 10 seconds, an hour: 4 reads of each.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA}, {NFL, NBA}, 10, 1, 3601);
+    printf("two leagues, an hour of 10 s turns: %d day reads\n", n);
+    CHECK(n == 8);
+    CHECK(league_games(games, NFL) == 1 && league_games(games, NBA) == 1);
+  }
+  {
+    // Four leagues, the most that are read.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA, NHL, MLS}, {NFL, NBA, NHL, MLS}, 20, 1, 3601);
+    printf("four leagues, an hour of 20 s turns: %d day reads\n", n);
+    CHECK(n == 16);
+  }
+  {
+    // A failed read keeps its one-minute wait across turns: 10 minutes, two leagues.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA}, {NFL, NBA}, 10, 1, 601, false);
+    printf("two leagues, ten minutes of failed reads: %d tries\n", n);
+    CHECK(n == 20);
+  }
+  {
+    // The board moves to a league nobody follows and back (Live games). A
+    // league that left the list lost its games, so it is read again at once.
+    StripReads reads;
+    StripList games;
+    CHECK(day_reads(reads, games, {NBA}, {NFL}, 10, 1, 11) == 2);
+    CHECK(day_reads(reads, games, {NHL}, {NFL}, 10, 11, 21) == 1);
+    CHECK(league_games(games, NBA) == 0);
+    CHECK(day_reads(reads, games, {NBA}, {NFL}, 10, 21, 31) == 1);
+    CHECK(league_games(games, NBA) == 1 && league_games(games, NFL) == 1);
+  }
+  {
+    // A read that comes in for a league since unfollowed has nowhere to go.
+    StripReads reads;
+    const uint8_t lg[] = {NFL};
+    CHECK(strip_read_entry(reads, lg, 1, NBA) == nullptr);
+  }
+}
+
 int main() {
   test_parse_college_saturday();
   test_parse_other_days();
@@ -311,6 +401,7 @@ int main() {
   test_turns();
   test_line();
   test_read_due();
+  test_reads_across_turns();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -2596,13 +2596,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // only: the worker parses a day into job_.strip_games, and apply_strip_job_
   // copies it in here.
   struct Strip {
-    // Each followed league's day read, by its place in strip_leagues_().
-    struct Read {
-      uint8_t league{0xFF};
-      uint32_t read_ms{0};
-      uint32_t fail_ms{0};
-    };
-    std::array<Read, ::espn::kStripLeagues> reads{};
+    ::espn::StripReads reads{};  // each followed league's day read
     ::espn::StripList games;
     uint32_t turn{0};       // the pass the ticker shows
     int32_t act{-1};        // the scroll's time into its lap at the last look; a drop is a lap's end

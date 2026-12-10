@@ -9822,16 +9822,8 @@ int GamedayComponent::strip_due_() const {
     return -1;
   uint8_t lg[::espn::kStripLeagues];
   const size_t n = this->strip_leagues_(lg);
-  const uint32_t now = millis();
-  const int64_t epoch = (int64_t) this->time_->timestamp_now();
-  for (size_t i = 0; i < n; i++) {
-    const Strip::Read &r = this->strip_.reads[i];
-    if (r.league != lg[i])
-      return lg[i];  // a league new to the list
-    if (::espn::strip_read_due(now, r.read_ms, r.fail_ms, ::espn::strip_busy_day(this->strip_.games, lg[i], epoch)))
-      return lg[i];
-  }
-  return -1;
+  return ::espn::strip_due(this->strip_.reads, lg, n, this->strip_.games, millis(),
+                           (int64_t) this->time_->timestamp_now());
 }
 
 void GamedayComponent::start_strip_job_(uint8_t league) {
@@ -9864,10 +9856,6 @@ void GamedayComponent::apply_strip_job_() {
   Job &j = this->job_;
   uint8_t lg[::espn::kStripLeagues];
   const size_t n = this->strip_leagues_(lg);
-  size_t slot = n;
-  for (size_t i = 0; i < n; i++)
-    if (lg[i] == j.strip_league)
-      slot = i;
   const char *name = ::espn::league_key((League) j.strip_league);
   if (this->job_moot_) {
     // Stopped for the board's read: due again at the next gap.
@@ -9876,32 +9864,19 @@ void GamedayComponent::apply_strip_job_() {
              (unsigned) j.strip_ms, (unsigned) this->strip_.cuts);
     return;
   }
-  if (slot == n)
+  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league);
+  if (r == nullptr)
     return;  // no longer followed
-  Strip::Read &r = this->strip_.reads[slot];
   const uint32_t now = millis() == 0 ? 1 : millis();
-  if (r.league != j.strip_league)
-    r = Strip::Read{};
-  r.league = j.strip_league;
   if (!j.strip_ok) {
-    r.fail_ms = now;
+    r->fail_ms = now;
     ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
     return;
   }
-  r.fail_ms = 0;
-  r.read_ms = now;
-  // This league's games replace its last read; a league no longer followed goes.
+  r->fail_ms = 0;
+  r->read_ms = now;
   ::espn::StripList &v = this->strip_.games;
-  v.erase(std::remove_if(v.begin(), v.end(),
-                         [&](const ::espn::StripGame &g) {
-                           if (g.league == j.strip_league)
-                             return true;
-                           for (size_t i = 0; i < n; i++)
-                             if (lg[i] == g.league)
-                               return false;
-                           return true;
-                         }),
-          v.end());
+  ::espn::strip_drop_old(this->strip_.reads, v, lg, n, j.strip_league);
   size_t live = 0;
   for (auto &g : j.strip_games) {
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
