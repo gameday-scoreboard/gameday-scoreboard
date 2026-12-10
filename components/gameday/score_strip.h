@@ -323,7 +323,8 @@ inline bool strip_busy_day(const StripList &v, uint8_t league, int64_t now_epoch
       continue;
     if (g.state == StripState::LIVE)
       return true;
-    if (g.state == StripState::LATER && !g.tbd && g.kickoff > 0 && g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
+    if (g.state == StripState::LATER && !g.tbd && g.kickoff > 0 &&
+        g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
       return true;
   }
   return false;
