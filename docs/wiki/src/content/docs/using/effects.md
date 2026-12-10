@@ -17,7 +17,7 @@ On the [device page](/using/device-page/)'s Home tab, under the board:
 2. Pick an **Effect** and a **Palette** from the controls that appear under it. On a panel with a team, the palette starts on **\* Colors Only**, your team's colors (see [Your team's colors](#your-teams-colors)). **Default** is the palette the effect was designed with.
 3. Set **Speed** and **Intensity**, 0 to 255. What intensity does depends on the effect: how many drops in **Rain**, how big the blobs in **Metaballs**, how many fireworks go up.
 
-The panel keeps the effect, speed and intensity through a restart, an update or a power cut. The palette starts over on your team's colors.
+The panel keeps the effect, speed and intensity through a restart, an update or a power cut. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
 Set **Showing** back to **Scoreboard** (or **Clock**) to get the board back. **Brightness**, **Panel on** and the [night schedule](/using/brightness-and-clock/#night-schedule) work on an effect the same as on the board.
 
@@ -104,7 +104,7 @@ When the panel has something to tell you, or you ask it for the screen, it switc
 
 Picking Effects while the heat or power mark is up, or while the panel says its Wi-Fi wants a sign-in, leaves **Showing** on **Scoreboard**, and the panel's log says why.
 
-Effects you picked stays up through a restart or a power cut, with its playlist if one was playing. A restart from a crash or a freeze starts on the Scoreboard instead, with the effect set to **Matrix**, in case the effect caused it. Your own effect is back after the next normal restart, or when you pick it. An effect that **After the game** put up comes back on its own at the next check between games.
+Effects you picked stays up through a restart or a power cut, with its playlist if one was playing. A restart from a crash or a freeze starts on the Scoreboard instead, in case the effect caused it. An effect that **After the game** put up comes back on its own at the next check between games.
 
 ## The effects
 
