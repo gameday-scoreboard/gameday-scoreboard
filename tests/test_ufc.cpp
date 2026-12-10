@@ -263,11 +263,20 @@ static void test_cards() {
   CHECK_EQ(ufc_pick(d, d.bout[2].id, kWhole), 2);
   CHECK_EQ(ufc_pick(d, 12345, kWhole), 13);  // a held bout ESPN dropped
   // Three minutes with bouts to come, 15 for the last one of the night
-  CHECK_EQ(ufc_hold_ms(d), 15u * 60 * 1000);
-  CHECK_EQ(ufc_hold_ms(e), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(d, d.bout[13].id), 15u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(e, e.bout[1].id), 3u * 60 * 1000);
   UfcCard one = d;
   one.bout[13].state = UfcState::SCHEDULED;
-  CHECK_EQ(ufc_hold_ms(one), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(one, one.bout[12].id), 3u * 60 * 1000);
+  // An earlier bout keeps its three minutes once the main event is over: the
+  // co-main, ended under 15 minutes before it, isn't held again
+  CHECK_EQ(ufc_hold_ms(d, d.bout[12].id), 3u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(d, 0), 3u * 60 * 1000);
+  // With the main event cancelled the co-main is the night's last
+  UfcCard cut = d;
+  cut.bout[13].state = UfcState::CANCELED;
+  CHECK_EQ(ufc_hold_ms(cut, cut.bout[12].id), 15u * 60 * 1000);
+  CHECK_EQ(ufc_hold_ms(cut, cut.bout[11].id), 3u * 60 * 1000);
 }
 
 // What the owner follows. ESPN's own card parts (its fightcenter document)
@@ -1282,6 +1291,54 @@ static void test_splash_frames() {
     CHECK_EQ(stale.count(kUfcGold), 0);
     CHECK(stale.px == fair.px);
   }
+  // The board after the splash, and Up next's last result once the main
+  // event walks out: drawn as for a scoreboard with no winner set, so no
+  // name dimmed as the loser and none named as the winner
+  UfcCard fixed = done;
+  fixed.bout[12].red.winner = false;
+  UfcCard walk = done, walk_fixed = fixed;
+  walk.bout[13].state = walk_fixed.bout[13].state = UfcState::WALKOUT;
+  CHECK(ufc_between(walk, walk.bout[13]));
+  for (bool faces : {true, false}) {
+    UfcPageIn st, fa;
+    st.faces = fa.faces = faces;
+    st.result = fa.result = st.last = fa.last = &nc;
+    st.card = &done;
+    fa.card = &fixed;
+    st.bout = fa.bout = 12;
+    Frame sw(128, 64), sn(64, 64), fw(128, 64), fn(64, 64);
+    draw_both(faces ? "nc-board-faces" : "nc-board-flags", st, sw, sn);
+    draw_both("nc-board-fair", fa, fw, fn);
+    CHECK(sw.px == fw.px);
+    CHECK(sn.px == fn.px);
+    st.card = &walk;
+    fa.card = &walk_fixed;
+    st.bout = fa.bout = 13;
+    st.result = fa.result = nullptr;
+    draw_both(faces ? "nc-next-faces" : "nc-next-flags", st, sw, sn);
+    draw_both("nc-next-fair", fa, fw, fn);
+    CHECK(sw.px == fw.px);
+    CHECK(sn.px == fn.px);
+    // Without the result read it still names the scoreboard's winner
+    st.last = nullptr;
+    Frame ow(128, 64), on(64, 64);
+    draw_both("nc-next-unread", st, ow, on);
+    CHECK(ow.px != sw.px);
+  }
+  char last[32];
+  espn::detail::ufc_last_text(last, sizeof(last), done, 13, 12, &nc);
+  CHECK_STR(last, "");
+  espn::detail::ufc_last_text(last, sizeof(last), done, 13, 12, nullptr);
+  CHECK(last[0] != '\0');
+  const UfcResult ko = result("ko", won.id), other = result("no_contest", done.bout[11].id);
+  char named[32];
+  espn::detail::ufc_last_text(named, sizeof(named), done, 13, 12, &ko);
+  CHECK_STR(named, last);
+  espn::detail::ufc_last_text(named, sizeof(named), done, 13, 12, &other);  // another bout's
+  CHECK_STR(named, last);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.blue, kUfcBlue, &ko), kUfcDim);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.blue, kUfcBlue, &nc), kUfcBlue);
+  CHECK_EQ(espn::detail::ufc_corner_rgb(won, won.red, kUfcRed, &ko), kUfcRed);
   // Until its result is read, and for one the panel has no word for
   char st[24];
   ufc_state_text(st, sizeof(st), done.bout[12], done, nullptr);

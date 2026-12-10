@@ -33,7 +33,7 @@ A change shows on the panel right away, and both settings stay through restarts 
 Out of the bouts you follow, the panel picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed, unless the next bout you follow starts sooner. The last bout of the night stays up.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next bout you follow starts sooner. The last bout of the night stays up.
 - **Between bouts**: the next one you follow. When it's the next to fight, it has its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts. If other bouts come first, the board shows when its part of the card starts, then how many are left before it, like **IN 3 BOUTS**.
 - **Before the card**: the first bout with a fighter you follow, or else the main event, as a countdown, and on fight day its tale of the tape too (see [Before the card](#before-the-card)).
 - **After the card**: the result of the last bout you follow, until ESPN lists the next card a day or so later.
@@ -104,7 +104,7 @@ A fight night has long gaps, so when a bout you follow is the next to fight, the
 - **UP NEXT** on top, with where the bout sits on the card: **MAIN EVENT**, **CO-MAIN EVENT**, **MAIN CARD**, **PRELIMS** or **EARLY PRELIMS**. A title fight says **TITLE FIGHT**.
 - Both fighters' faces, and their names in their corner's color, with their records.
 - How far through the night it is, like **BOUT 5/14**. It changes to **WALKOUTS** when the fighters walk out and **INTROS** when they're introduced.
-- On the bottom line, the last result: the winner and the round it ended in, like **LAST: GARRY R4**. Before the night's first bout it's the weight class.
+- On the bottom line, the last result: the winner and the round it ended in, like **LAST: GARRY R4**. Before the night's first bout, or after a draw or a no contest, it's the weight class.
 
 On one 64x64 panel the faces take the room: it shows **UP NEXT** (**NEXT: TITLE** for a title fight), the two faces and names, and the **BOUT 5/14** line. When there's no picture of one of the two fighters, this screen shows no faces or flags, and one panel has room for the records, the place on the card and the last result.
 

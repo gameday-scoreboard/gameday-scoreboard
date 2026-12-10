@@ -214,6 +214,7 @@ struct UfcPageIn {
   int bout{-1};                         // the bout on the board, -1 for a message
   const UfcBoutInfo *info{nullptr};     // its document, when read
   const UfcResult *result{nullptr};     // how it ended, when read
+  const UfcResult *last{nullptr};       // the last result read, whatever its bout: for Up next's LAST
   uint16_t clock_s{0};                  // the round clock now (ufc_clock_left)
   const char *when{nullptr};            // before its part of the card starts: "SAT 7:00 PM"
   const char *cue{nullptr};             // in place of the weight class for a moment: "SUB ATTEMPT"
@@ -303,10 +304,17 @@ inline void ufc_pips(UfcCanvas &c, int cx, int y, const UfcBout &b, int size = 3
   }
 }
 
+// The bout's winner, by the result read when it is this bout's (`r`, null
+// for none): none for a draw or a no contest, whose scoreboard can still
+// name the winner it had before the result was corrected
+inline const UfcFighter *ufc_won(const UfcBout &b, const UfcResult *r) {
+  return ufc_winner(b, r != nullptr && r->bout == b.id ? r->method : UfcMethod::NONE);
+}
+
 // A corner's name colour: dim for the loser once the winner is known
-inline uint32_t ufc_corner_rgb(const UfcBout &b, const UfcFighter &f, uint32_t own) {
-  const bool decided = b.red.winner || b.blue.winner;
-  return b.state == UfcState::FINAL && decided && !f.winner ? kUfcDim : own;
+inline uint32_t ufc_corner_rgb(const UfcBout &b, const UfcFighter &f, uint32_t own, const UfcResult *r = nullptr) {
+  const UfcFighter *w = ufc_won(b, r);
+  return b.state == UfcState::FINAL && w != nullptr && w != &f ? kUfcDim : own;
 }
 
 inline const char *ufc_name_or_tba(const UfcFighter &f) { return f.name[0] != '\0' ? f.name : "TBA"; }
@@ -393,7 +401,7 @@ inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
     // under it, kept on the panel when it is wider than the face
     const UfcFighter &f = *corner[i];
     ufc_fit(text, sizeof(text), ufc_name_or_tba(f), 12);
-    ufc_text_c(c, 32 + i * 64, 0, text, ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue), UfcFont::F8);
+    ufc_text_c(c, 32 + i * 64, 0, text, ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue, in.result), UfcFont::F8);
     ufc_pic(c, i == 0 ? 1 : 127 - kFace, 9, in.pic[i], kFace, i == 1);
     ufc_fit(text, sizeof(text), f.record, 7);
     const int w = ufc_text_w(text, UfcFont::F8), x = w < 30 ? 15 - w / 2 : 0;
@@ -414,9 +422,9 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   ufc_pic(c, 0, 0, in.pic[0], kFace, false);
   ufc_pic(c, 64 - kFace, 0, in.pic[1], kFace, true);
   ufc_fit(text, sizeof(text), ufc_name_or_tba(b.red), 12);
-  ufc_text(c, 0, 22, text, ufc_corner_rgb(b, b.red, kUfcRed), UfcFont::F8);
+  ufc_text(c, 0, 22, text, ufc_corner_rgb(b, b.red, kUfcRed, in.result), UfcFont::F8);
   ufc_fit(text, sizeof(text), ufc_name_or_tba(b.blue), 12);
-  ufc_text_r(c, 64, 30, text, ufc_corner_rgb(b, b.blue, kUfcBlue), UfcFont::F8);
+  ufc_text_r(c, 64, 30, text, ufc_corner_rgb(b, b.blue, kUfcBlue, in.result), UfcFont::F8);
   // Between the faces: the round on, or VS before the bout, over the pips. A
   // longer state (FINAL R4, a start time) goes under the names.
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
@@ -445,7 +453,7 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
     ufc_fill(c, 0, y, 1, y + 12, i == 0 ? kUfcRed : kUfcBlue);
     ufc_pic(c, 2, y - 1, in.pic[i], 14, false, 200);  // the flag itself lands on x 4 to 15
     ufc_fit(text, sizeof(text), ufc_name_or_tba(f), wide ? 12 : 9);
-    ufc_text(c, 18, wide ? y + 1 : y + 3, text, ufc_corner_rgb(b, f, kUfcWhite), wide ? UfcFont::F12 : UfcFont::F8);
+    ufc_text(c, 18, wide ? y + 1 : y + 3, text, ufc_corner_rgb(b, f, kUfcWhite, in.result), wide ? UfcFont::F12 : UfcFont::F8);
     if (wide) {
       ufc_fit(text, sizeof(text), f.record, 7);
       ufc_text_r(c, 128, y + 3, text, kUfcSoft, UfcFont::F8);
@@ -510,15 +518,19 @@ inline uint32_t ufc_next_text(char *out, size_t n, const UfcCard &c, int at) {
 
 // The latest result before bout `at`, the winner and the round: "GARRY R4",
 // the name in at most `max` letters. Empty with no result yet, or one with no
-// winner (ESPN names the winner a read after the bout is final).
-inline void ufc_last_text(char *out, size_t n, const UfcCard &c, int at, size_t max) {
+// winner: ESPN names the winner a read after the bout is final, and `r`, the
+// last result read, can make it a draw or a no contest.
+inline void ufc_last_text(char *out, size_t n, const UfcCard &c, int at, size_t max, const UfcResult *r = nullptr) {
   out[0] = '\0';
   const int l = ufc_last_final(c, at);
-  if (l < 0 || (!c.bout[l].red.winner && !c.bout[l].blue.winner))
+  if (l < 0)
     return;
   const UfcBout &b = c.bout[l];
+  const UfcFighter *w = ufc_won(b, r);
+  if (w == nullptr)
+    return;
   char who[16];
-  ufc_fit(who, sizeof(who), ufc_name_or_tba(b.red.winner ? b.red : b.blue), max);
+  ufc_fit(who, sizeof(who), ufc_name_or_tba(*w), max);
   if (b.round > 0)
     snprintf(out, n, "%s R%u", who, (unsigned) b.round);
   else
@@ -551,7 +563,7 @@ inline void ufc_next_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   ufc_text_r(c, 128, 46, name, kUfcSoft, UfcFont::F8);
   const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
   ufc_text_c(c, 64, 46, text, rgb, UfcFont::F8);
-  ufc_last_text(last, sizeof(last), *in.card, in.bout, 12);
+  ufc_last_text(last, sizeof(last), *in.card, in.bout, 12, in.last);
   if (last[0] != '\0')
     snprintf(text, sizeof(text), "LAST: %s", last);
   else
@@ -584,7 +596,7 @@ inline void ufc_next_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b)
   ufc_corner_rows(c, b, 19);
   const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
   ufc_text_c(c, 32, 38, text, rgb, UfcFont::F8);
-  ufc_last_text(text, sizeof(text), *in.card, in.bout, 9);
+  ufc_last_text(text, sizeof(text), *in.card, in.bout, 9, in.last);
   if (text[0] != '\0')
     ufc_text_c(c, 32, 48, "LAST", kUfcDim, UfcFont::F8);
   else

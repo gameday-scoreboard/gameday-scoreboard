@@ -604,10 +604,15 @@ inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
   return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
 }
 
-// How long a bout that just ended is held on the board. The night's last one
-// has nothing waiting behind it, so it is held, and read every kUfcCardMs,
-// until ESPN has settled its result.
-inline uint32_t ufc_hold_ms(const UfcCard &c) { return ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs; }
+// How long `held`, a bout that just ended, is held on the board. The night's
+// last one has nothing waiting behind it, so it is held, and read every
+// kUfcCardMs, until ESPN has settled its result. An earlier bout keeps its
+// three minutes once the card is over, or one whose hold had run out would
+// be held again when the main event ends.
+inline uint32_t ufc_hold_ms(const UfcCard &c, uint32_t held) {
+  const int last = ufc_main(c);
+  return last >= 0 && c.bout[last].id == held && ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs;
+}
 
 // Seconds left in the round now, counted down from the read at read_ms
 // while the round is on
