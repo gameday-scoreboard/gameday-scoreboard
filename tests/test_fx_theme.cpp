@@ -71,31 +71,46 @@ void test_steps() {
   HolState s;
   int to = 0;
   // No holiday, or the switch off, or the page not up: nothing.
-  TCHECK(holiday_step(s, true, true, -1, to) == HolStep::NONE && to == -1, "no holiday");
-  TCHECK(holiday_step(s, false, true, xmas, to) == HolStep::NONE, "switch off");
-  TCHECK(holiday_step(s, true, false, xmas, to) == HolStep::NONE, "page down");
+  TCHECK(holiday_step(s, true, true, true, -1, to) == HolStep::NONE && to == -1, "no holiday");
+  TCHECK(holiday_step(s, false, true, true, xmas, to) == HolStep::NONE, "switch off");
+  TCHECK(holiday_step(s, true, false, false, xmas, to) == HolStep::NONE, "page down");
   // The page goes up on Christmas: start, once.
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START && to == xmas, "start");
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::NONE, "once");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START && to == xmas, "start");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::NONE, "once");
   // A made-up run from one holiday straight into another keeps the saved settings.
-  TCHECK(holiday_step(s, true, true, h, to) == HolStep::SWITCH && to == h, "switch");
+  TCHECK(holiday_step(s, true, true, true, h, to) == HolStep::SWITCH && to == h, "switch");
   // The day ends with the page up: the owner's settings come back.
-  TCHECK(holiday_step(s, true, true, -1, to) == HolStep::END && s.up == -1, "day ends");
-  TCHECK(holiday_step(s, true, true, -1, to) == HolStep::NONE, "ended once");
+  TCHECK(holiday_step(s, true, true, true, -1, to) == HolStep::END && s.up == -1, "day ends");
+  TCHECK(holiday_step(s, true, true, true, -1, to) == HolStep::NONE, "ended once");
   // The switch turned off during it ends it too.
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START, "start again");
-  TCHECK(holiday_step(s, false, true, xmas, to) == HolStep::END, "switch off ends it");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "start again");
+  TCHECK(holiday_step(s, false, true, true, xmas, to) == HolStep::END, "switch off ends it");
   // The page coming down ends it.
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START, "start for the page");
-  TCHECK(holiday_step(s, true, false, xmas, to) == HolStep::END, "page down ends it");
-  TCHECK(holiday_step(s, true, false, xmas, to) == HolStep::NONE, "page down once");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "start for the page");
+  TCHECK(holiday_step(s, true, false, false, xmas, to) == HolStep::END, "page down ends it");
+  TCHECK(holiday_step(s, true, false, false, xmas, to) == HolStep::NONE, "page down once");
   // A hand pick: no restore, no holiday until the next stretch.
   TCHECK(!holiday_hand_pick(s), "no holiday up, not a holiday hand pick");
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START, "up for the pick");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "up for the pick");
   TCHECK(holiday_hand_pick(s) && s.up == -1 && s.dropped, "hand pick");
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::NONE, "stays the owner's");
-  TCHECK(holiday_step(s, true, false, xmas, to) == HolStep::NONE && !s.dropped, "stretch ends, nothing to put back");
-  TCHECK(holiday_step(s, true, true, xmas, to) == HolStep::START, "next stretch has it again");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::NONE, "stays the owner's");
+  TCHECK(holiday_step(s, true, false, false, xmas, to) == HolStep::NONE && !s.dropped,
+         "stretch ends, nothing to put back");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "next stretch has it again");
+  // A card's turn takes the page down and back up inside one stretch: the
+  // pick stays, as many times as a card comes by.
+  TCHECK(holiday_hand_pick(s), "hand pick before the cards");
+  for (int card = 0; card < 3; card++) {
+    TCHECK(holiday_step(s, true, true, false, xmas, to) == HolStep::NONE, "card %d up", card);
+    TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::NONE && s.up == -1, "the pick after card %d", card);
+  }
+  // The stretch ends while a card is up, then the next one starts.
+  TCHECK(holiday_step(s, true, true, false, xmas, to) == HolStep::NONE, "a last card");
+  TCHECK(holiday_step(s, true, false, false, xmas, to) == HolStep::NONE, "the stretch ends under it");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "the next stretch's holiday");
+  // With no pick, the holiday goes down for a card and comes back after it.
+  TCHECK(holiday_step(s, true, true, false, xmas, to) == HolStep::END, "a card over the holiday");
+  TCHECK(holiday_step(s, true, true, true, xmas, to) == HolStep::START, "the holiday after the card");
 }
 
 }  // namespace

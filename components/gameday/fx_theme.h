@@ -149,12 +149,16 @@ enum class HolStep : uint8_t {
   END,     // put the owner's saved settings back
 };
 
-// enabled: the Holiday effects switch. ours_up: After the game has its
-// Effects page up between games. today: holiday_on() for today's date.
-inline HolStep holiday_step(HolState &s, bool enabled, bool ours_up, int today, int &to) {
+// enabled: the Holiday effects switch. between: After the game is playing
+// effects until the next game is near, the whole stretch. ours_up: its
+// Effects page is up now; a message card, a banner or the night schedule
+// takes it down for a while inside a stretch. today: holiday_on() for
+// today's date.
+inline HolStep holiday_step(HolState &s, bool enabled, bool between, bool ours_up, int today, int &to) {
   to = -1;
   if (!ours_up) {
-    s.dropped = false;
+    if (!between)
+      s.dropped = false;
     if (s.up < 0)
       return HolStep::NONE;
     s.up = -1;
