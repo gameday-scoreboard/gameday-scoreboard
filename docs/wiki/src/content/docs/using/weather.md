@@ -1,11 +1,11 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with the next hours, rain chance, sunrise and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
 sidebar:
   order: 12.6
 ---
 
-Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the weather now, the next few hours and the chance of rain. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
+Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
 
 ## Set your town
 
@@ -38,20 +38,41 @@ The page works whether the weather card's switch is on or off.
 
 ### What the page shows
 
-On a wide board the left half has the weather now: the icon for the sky, the temperature, the sky in words, and today's high and low. The right half has the next 6 hours in three columns, two hours apart: the time, an icon, the temperature and the chance of rain, like **4PM**, a cloud, **69°** and **20%**. A single 64x64 panel shows the weather now and the next hours in turns, about 10 seconds each.
+The whole screen is the sky as it is outside your window, moving: the sun and drifting clouds on a nice day, a deck of grey cloud, fog banks, falling rain or snow, or a storm with flashes of lightning. After dark the sky turns deep blue, and a clear night has the moon and twinkling stars. A strip of ground runs along the bottom, white with snow when it's snowing.
 
-A line along the bottom is always there, so nothing else moves:
+Over the sky, top left:
 
-- While a game of your team or a favorite is live, its score and clock, like **DAL 21 PHI 17  4:12 - 3rd**. Two live games take turns every 5 seconds. A single panel shows your team and the score, like **DAL 21-17**.
-- Otherwise, when rain, snow or storms have a 50% chance or more in the next 12 hours, when they start, like **Storms after 4 PM**, or **Rain now**.
-- Otherwise, from 9 PM to midnight, tomorrow's high and low, like **Tomorrow 81 / 63**.
-- Otherwise, the next sunrise or sunset, like **Sunset 5:22 PM**.
+- The temperature now in big numbers, like **62°**
+- What it feels like outside, like **Feels like 57°** (**Feels 57°** on a single 64x64 panel)
+- The sky in words, like **Some clouds**
 
-When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying.
+Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
 
-At night a clear sky shows a moon, and the page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
+### The line along the bottom
 
-While you picked **Weather** under **Showing**, the panel still checks your games now and then for that bottom line: as often as a panel that's off does for **Game-day wake**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
+The line on the ground shows one thing at a time and moves on to the next every 5 seconds:
+
+1. The chance of rain in the next 12 hours and the wind, like **Rain 20%  Wind 12 mph**. A single 64x64 panel gives each its own turn.
+2. Today's high and low, like **Hi 74  Lo 53**. From 9 PM to midnight it's tomorrow's, like **Tomorrow 81 / 63**.
+3. The next hours, two hours apart, like **12PM 68° 2PM 73° 4PM 74°** (one hour on a 64x64 panel, like **4 PM 74°**).
+4. The humidity, like **Humidity 48%**.
+5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first.
+
+When rain, snow or storms have a 50% chance or more in the next 12 hours, the chance of rain's turn says when they start instead, in color, like **Storms after 4 PM** or **Rain now**, and the wind gets a turn of its own. While a game of your team or a favorite is live, every other turn is its score and clock, like **DAL 21 PHI 17  4:12 - 3rd** (**DAL 21-17** on a single 64x64 panel); two live games take those turns in turn. The rest of the line keeps coming up either way, so on a rainy game day you still see the high and low and the next hours.
+
+The wind is in mph when the page shows °F and in km/h with °C. A turn the forecast has nothing for is skipped.
+
+### Bigger screens
+
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band; two rows of two puts them on the ground under it. With the columns always there, the line skips its next hours turn.
+
+### Messages
+
+When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom.
+
+The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
+
+While you picked **Weather** under **Showing**, the panel still checks your games now and then for that line: as often as a panel that's off does for **Game-day wake**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
 
 ## Fahrenheit or Celsius
 

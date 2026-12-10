@@ -263,20 +263,26 @@ size_t f1_run(const F1Weekend &w, bool week_ok, const F1Order &o, const F1Status
 
 // ---- Weather ---------------------------------------------------------------
 
-size_t wx_view_sum(const WxPageView &v) {
+size_t wx_view_sum(const WxPageView &v, int w) {
   check_text(v.title, "the weather page's title");
   check_text(v.sub, "the weather page's line");
   check_text(v.temp, "the weather page's temperature");
+  check_text(v.feels, "the weather page's feels like");
   check_text(v.words, "the weather page's words");
-  check_text(v.hilo, "the weather page's high and low");
-  check_text(v.bottom, "the weather page's bottom row");
-  size_t n = (size_t) v.screen + v.icon + strlen(v.title) + strlen(v.sub) + strlen(v.temp) + strlen(v.words) +
-             strlen(v.hilo) + strlen(v.bottom) + v.bottom_rgb;
+  check_text(v.line, "the weather page's line of facts");
+  // Every fact fits the line; a live game is held to its own row
+  const size_t max = v.fact == WxFact::LIVE ? (w >= 128 ? kWxRowWide : kWxRowNarrow) : wx_line_max(w);
+  if (wx_letters(v.line) > max) {
+    fprintf(stderr, "weather line too long for %d wide: %s\n", w, v.line);
+    abort();
+  }
+  size_t n = (size_t) v.screen + (size_t) v.icon + v.night + strlen(v.title) + strlen(v.sub) + strlen(v.temp) +
+             strlen(v.feels) + strlen(v.words) + strlen(v.line) + v.line_rgb + (size_t) v.fact + v.cols;
   for (const WxCol &c : v.col) {
     check_text(c.time, "a weather column's time");
     check_text(c.temp, "a weather column's temperature");
     check_text(c.pop, "a weather column's chance of rain");
-    n += strlen(c.time) + strlen(c.temp) + strlen(c.pop) + c.icon;
+    n += strlen(c.time) + strlen(c.temp) + strlen(c.pop) + c.on;
   }
   return n;
 }
@@ -303,18 +309,29 @@ std::vector<int32_t> wx_clocks(const WxForecast &f, int64_t now) {
 size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
   size_t n = 0;
   for (int32_t now_min : wx_clocks(f, now))
-    for (int k = 0; k < 5; k++) {
+    for (int k = 0; k < 9; k++) {
+      // Each screen size in F and C, then a message
+      static const int16_t kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
       WxPageIn in;
       in.town = true;
-      in.fresh = k < 4;
+      in.fresh = k < 8;
       in.failing = (knobs & 8) != 0;
       in.fahrenheit = (k & 1) != 0;
-      in.wide = (k & 2) != 0;
+      in.w = kSizes[(k >> 1) & 3][0];
+      in.h = kSizes[(k >> 1) & 3][1];
       in.now_min = now_min;
       in.epoch = (int64_t) now_min * 60 + (knobs & 3) * 13;
       WxPageView v;
       wx_page_compose(in, f, v);
-      n += wx_view_sum(v);
+      n += wx_view_sum(v, in.w);
+      // Every fact the line takes turns on, not only the one up now
+      const WxLine l = wx_line_facts(in, f);
+      for (uint8_t i = 0; i < l.n; i++) {
+        uint32_t rgb = 0;
+        wx_fact_text(v.line, sizeof(v.line), rgb, l.fact[i], in, f);
+        v.fact = l.fact[i];
+        n += wx_view_sum(v, in.w) + rgb;
+      }
     }
   return n;
 }

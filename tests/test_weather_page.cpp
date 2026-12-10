@@ -1,4 +1,4 @@
-// Host tests for the Weather page: the forecast's hours and suns
+// Host tests for the Weather page: the forecast's hours, suns and facts
 // (weather.h), what the page says (weather_page.h), and its place under
 // Showing and After the game (showing.h, wake.h). Build with `make` in tests/.
 #include <cstdio>
@@ -6,6 +6,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "showing.h"
 #include "wake.h"
@@ -59,12 +61,13 @@ static WxForecast coppell() {
   return f;
 }
 
-static WxPageIn page_in(int32_t now_min, bool wide = true) {
+static WxPageIn page_in(int32_t now_min, int w = 128, int h = 64) {
   WxPageIn in;
   in.town = true;
   in.fresh = true;
   in.fahrenheit = true;
-  in.wide = wide;
+  in.w = (int16_t) w;
+  in.h = (int16_t) h;
   in.now_min = now_min;
   in.epoch = 0;
   return in;
@@ -194,109 +197,242 @@ static void test_text() {
   CHECK_STR(b, "MICH 101-99");
 }
 
+// The line's words for the fact up `epoch` seconds in.
+static std::string line_at(WxPageIn in, const WxForecast &f, int64_t epoch, WxFact *fact = nullptr,
+                           uint32_t *rgb = nullptr) {
+  WxPageView v;
+  in.epoch = epoch;
+  wx_page_compose(in, f, v);
+  if (fact != nullptr)
+    *fact = v.fact;
+  if (rgb != nullptr)
+    *rgb = v.line_rgb;
+  return v.line;
+}
+
+// Every line in one round of the turns, in order.
+static std::vector<std::string> round_of(const WxPageIn &in, const WxForecast &f) {
+  std::vector<std::string> out;
+  const WxLine l = wx_line_facts(in, f);
+  const int turns = l.n * (in.n_live > 0 ? 2 : 1);
+  for (int i = 0; i < turns; i++)
+    out.push_back(line_at(in, f, i * kWxFactTurnS + 2));
+  return out;
+}
+
+static bool has(const std::vector<std::string> &v, const std::string &s) {
+  for (const auto &x : v)
+    if (x == s)
+      return true;
+  return false;
+}
+
 static void test_page() {
   const WxForecast f = coppell();
   WxPageView v;
 
-  // 3:20 AM on two panels: now on the left, 5, 7 and 9 AM on the right
+  // 3:20 AM, a clear night: the sky, the temperature (the page draws the
+  // degree ring) and the words. This read is the card's older shape with no
+  // feels like, wind or humidity, so feels like is left off and so are their
+  // turns.
   wx_page_compose(page_in(at(3, 20)), f, v);
-  CHECK(v.screen == WxPageScreen::BOTH);
-  CHECK_STR(v.temp, "43\xC2\xB0");
+  CHECK(v.screen == WxPageScreen::SKY);
+  CHECK_STR(v.temp, "43");
+  CHECK_STR(v.feels, "");
   CHECK_STR(v.words, "Clear");
   CHECK_EQ((int) v.icon, (int) WxIcon::MOON);
-  CHECK_STR(v.hilo, "Hi 56 Lo 40");
-  CHECK_STR(v.col[0].time, "5AM");
-  CHECK_STR(v.col[1].time, "7AM");
-  CHECK_STR(v.col[2].time, "9AM");
-  CHECK(v.col[0].on && v.col[1].on && v.col[2].on);
-  CHECK_STR(v.col[0].temp, "42\xC2\xB0");
-  CHECK_EQ((int) v.col[0].icon, (int) WxIcon::MOON);  // clear, before sunrise
-  CHECK_EQ((int) v.col[1].icon, (int) WxIcon::PART);
-  CHECK_EQ((int) v.col[2].icon, (int) WxIcon::CLOUD);
-  CHECK_STR(v.col[2].pop, "0%");
-  // A bigger screen draws six columns, 12 hours: 11 AM (48.6 F, overcast),
-  // 1 PM (53.9 F, clear) and 3 PM (55.8 F, clear) in the recorded forecast
-  CHECK_STR(v.col[3].time, "11AM");
-  CHECK_STR(v.col[4].time, "1PM");
-  CHECK_STR(v.col[5].time, "3PM");
-  CHECK(v.col[3].on && v.col[4].on && v.col[5].on);
-  CHECK_STR(v.col[3].temp, "49\xC2\xB0");
-  CHECK_EQ((int) v.col[3].icon, (int) WxIcon::CLOUD);
-  CHECK_STR(v.col[4].temp, "54\xC2\xB0");
-  CHECK_EQ((int) v.col[4].icon, (int) WxIcon::SUN);
-  CHECK_STR(v.col[5].temp, "56\xC2\xB0");
-  CHECK_STR(v.col[5].pop, "0%");
-  // Dry: the next sunrise
-  CHECK_STR(v.bottom, "Sunrise 7:05 AM");
-  CHECK_EQ(v.bottom_rgb, kWxRgbSun);
+  CHECK(v.night);
+  CHECK_EQ((int) v.cols, 0);  // a 128x64 panel has the next hours on the line
+  // The turns, 5 s each: the chance of rain (no wind in this read), the
+  // high and low, the next hours, the sunrise; then round again
+  WxPageIn in = page_in(at(3, 20));
+  WxFact fact;
+  CHECK_STR(line_at(in, f, 0, &fact), "Rain 0%");
+  CHECK(fact == WxFact::RAIN_WIND);
+  CHECK_STR(line_at(in, f, 4), "Rain 0%");
+  CHECK_STR(line_at(in, f, 5, &fact), "Hi 56  Lo 40");
+  CHECK(fact == WxFact::HILO);
+  CHECK_STR(line_at(in, f, 10, &fact), "5AM 42\xC2\xB0 7AM 41\xC2\xB0 9AM 45\xC2\xB0");
+  CHECK(fact == WxFact::HOURS);
+  uint32_t rgb = 0;
+  CHECK_STR(line_at(in, f, 15, &fact, &rgb), "Sunrise 7:05 AM");
+  CHECK(fact == WxFact::SUN);
+  CHECK_EQ(rgb, kWxsLight);
+  CHECK_STR(line_at(in, f, 20), "Rain 0%");
+  CHECK_EQ((int) wx_line_facts(in, f).n, 4);
 
-  // One panel: the same without the AM, now and the next hours in turns
-  WxPageIn narrow = page_in(at(3, 20), false);
-  wx_page_compose(narrow, f, v);
-  CHECK(v.screen == WxPageScreen::NOW);
-  CHECK_STR(v.bottom, "Sunrise 7:05");
-  CHECK(strlen(v.bottom) <= kWxRowNarrow);
-  narrow.epoch = kWxPageTurnS;
-  wx_page_compose(narrow, f, v);
-  CHECK(v.screen == WxPageScreen::NEXT);
-  narrow.epoch = 2 * kWxPageTurnS + 3;
-  wx_page_compose(narrow, f, v);
-  CHECK(v.screen == WxPageScreen::NOW);
+  // A 64x64 panel: shorter words, one next hour
+  WxPageIn small = page_in(at(3, 20), 64, 64);
+  CHECK_STR(line_at(small, f, 0), "Rain 0%");
+  CHECK_STR(line_at(small, f, 5), "Hi 56 Lo 40");
+  CHECK_STR(line_at(small, f, 10), "5 AM 42\xC2\xB0");
+  CHECK_STR(line_at(small, f, 15), "Sunrise 7:05");
 
-  // Noon: the sunset; 6 PM is past what the read has
-  wx_page_compose(page_in(at(12, 0)), f, v);
+  // The bigger screens: six columns, 12 hours, and no next hours turn
+  for (const auto &wh : {std::make_pair(256, 64), std::make_pair(128, 128)}) {
+    WxPageIn big = page_in(at(3, 20), wh.first, wh.second);
+    wx_page_compose(big, f, v);
+    CHECK_EQ((int) v.cols, (int) kWxCols);
+    CHECK_STR(v.col[0].time, "5AM");
+    CHECK_STR(v.col[0].temp, "42\xC2\xB0");
+    CHECK_STR(v.col[2].pop, "0%");
+    CHECK_STR(v.col[3].time, "11AM");
+    CHECK_STR(v.col[5].time, "3PM");
+    CHECK_STR(v.col[5].temp, "56\xC2\xB0");
+    CHECK(v.col[5].on);
+    const auto r = round_of(big, f);
+    CHECK_EQ(r.size(), (size_t) 3);
+    CHECK(has(r, "Rain 0%") && has(r, "Hi 56  Lo 40") && has(r, "Sunrise 7:05 AM"));
+  }
+  // Noon on a strip: 6 PM is past what the read has, and the later columns
+  // keep their hours with "--"
+  wx_page_compose(page_in(at(12, 0), 256, 64), f, v);
   CHECK_STR(v.col[0].time, "2PM");
-  CHECK_STR(v.col[2].time, "6PM");
   CHECK(v.col[1].on);
   CHECK(!v.col[2].on);
-  // The later columns keep their hours and stay empty
-  CHECK_STR(v.col[3].time, "8PM");
+  CHECK_STR(v.col[2].temp, "--");
+  CHECK_STR(v.col[2].pop, "");
   CHECK_STR(v.col[5].time, "12AM");
-  CHECK(!v.col[3].on && !v.col[5].on);
-  CHECK_STR(v.col[5].temp, "");
-  CHECK_STR(v.bottom, "Sunset 5:22 PM");
 
-  // After the sunset, tomorrow's sunrise
-  wx_page_compose(page_in(at(18, 30)), f, v);
-  CHECK_STR(v.bottom, "Sunrise 7:06 AM");
-  // Late in the evening, tomorrow's high and low
-  wx_page_compose(page_in(at(21, 0)), f, v);
-  CHECK_STR(v.bottom, "Tomorrow 48 / 36");
-  CHECK_EQ(v.bottom_rgb, kWxRgbTomorrow);
-  wx_page_compose(page_in(at(23, 59), false), f, v);
-  CHECK_STR(v.bottom, "Tmrw 48/36");
-  // Past midnight before the forecast moves on, the sunrise again
-  wx_page_compose(page_in(at(24, 30)), f, v);
-  CHECK_STR(v.bottom, "Sunrise 7:06 AM");
+  // The sunset after noon, tomorrow's sunrise after it
+  in = page_in(at(12, 0));
+  CHECK(has(round_of(in, f), "Sunset 5:22 PM"));
+  in = page_in(at(18, 30));
+  CHECK(has(round_of(in, f), "Sunrise 7:06 AM"));
+  // From 9 PM the high and low are tomorrow's, until midnight; the hours
+  // are past the read, so no next hours, and nothing to say of rain
+  in = page_in(at(21, 0));
+  auto r = round_of(in, f);
+  CHECK_EQ(r.size(), (size_t) 2);
+  CHECK(has(r, "Tomorrow 48 / 36") && has(r, "Sunrise 7:06 AM"));
+  CHECK(has(round_of(page_in(at(23, 59), 64, 64), f), "Tmrw 48/36"));
+  CHECK(has(round_of(page_in(at(24, 30)), f), "Hi 56  Lo 40"));  // past midnight, before the read moves on
 
   // Celsius
-  WxPageIn c = page_in(at(3, 20));
-  c.fahrenheit = false;
-  wx_page_compose(c, f, v);
-  CHECK_STR(v.temp, "6\xC2\xB0");
-  CHECK_STR(v.hilo, "Hi 13 Lo 4");
+  in = page_in(at(3, 20));
+  in.fahrenheit = false;
+  wx_page_compose(in, f, v);
+  CHECK_STR(v.temp, "6");
+  CHECK_STR(line_at(in, f, 5), "Hi 13  Lo 4");
+}
 
-  // Storms at 4 PM: inside the next 12 hours from 5 AM on, not at 3:20
+// The read the page makes now: feels like, the wind and the humidity.
+static void test_sky_facts() {
+  WxForecast f;
+  std::string json = slurp("fixtures/wx_forecast_sky_coppell.json");
+  CHECK(parse_forecast(json, f));
+  CHECK(f.valid);
+  CHECK_EQ((int) f.feel10, 429);
+  CHECK_EQ((int) f.humidity, 44);
+  CHECK_EQ((int) f.wind10, 105);  // 10.5 km/h
+  const int32_t now = wx_days_from_civil(2026, 12, 9) * 1440 + 19 * 60 + 30;
+
+  WxPageView v;
+  WxPageIn in = page_in(now);
+  wx_page_compose(in, f, v);
+  CHECK_STR(v.temp, "50");
+  CHECK_STR(v.feels, "Feels like 43\xC2\xB0");
+  CHECK_STR(v.words, "Clear");  // clear now, mostly clear for the day
+  CHECK_EQ((int) v.icon, (int) WxIcon::MOON);
+  // All five, in the order picked
+  const std::vector<std::string> want = {"Rain 0%  Wind 7 mph", "Hi 62  Lo 43",
+                                         "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0", "Humidity 44%",
+                                         "Sunrise 7:20 AM"};
+  CHECK(round_of(in, f) == want);
+  // Celsius: the wind in km/h
+  in.fahrenheit = false;
+  wx_page_compose(in, f, v);
+  CHECK_STR(v.temp, "10");
+  CHECK_STR(v.feels, "Feels like 6\xC2\xB0");
+  CHECK_STR(line_at(in, f, 0), "Rain 0%  Wind 11 km/h");
+  // 64x64: rain and wind a turn each, and humidity's 12 letters fit
+  WxPageIn small = page_in(now, 64, 64);
+  wx_page_compose(small, f, v);
+  CHECK_STR(v.feels, "Feels 43\xC2\xB0");
+  const std::vector<std::string> want64 = {"Rain 0%", "Wind 7 mph", "Hi 62 Lo 43", "9 PM 47\xC2\xB0", "Humidity 44%",
+                                           "Sunrise 7:20"};
+  CHECK(round_of(small, f) == want64);
+  for (const auto &s : want64)
+    CHECK(wx_letters(s.c_str()) <= 12);
+  small.fahrenheit = false;
+  CHECK(has(round_of(small, f), "Wind 11 km/h"));
+  // The wind's unit, and a gale that would run long on 64 wide
+  CHECK_EQ(wx_wind(161, true), 10);  // 16.1 km/h is 10 mph
+  CHECK_EQ(wx_wind(161, false), 16);
+  char b[24];
+  wx_wind_text(b, sizeof(b), 1609, false, 12);
+  CHECK_STR(b, "Wind 161km/h");
+  wx_wind_text(b, sizeof(b), 1609, true, 12);
+  CHECK_STR(b, "Wind 100 mph");
+  WxForecast damp = f;
+  damp.humidity = 100;
+  CHECK(has(round_of(page_in(now, 64, 64), damp), "Humid 100%"));
+  CHECK(has(round_of(page_in(now), damp), "Humidity 100%"));
+
+  // A reply with only some of the facts: each missing one's turn is skipped
+  WxForecast part = f;
+  part.humidity = kWxNoFact;
+  part.wind10 = kWxNoFact;
+  CHECK(round_of(page_in(now), part) ==
+        std::vector<std::string>({"Rain 0%", "Hi 62  Lo 43", "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0",
+                                  "Sunrise 7:20 AM"}));
+  part.feel10 = kWxNoFact;
+  wx_page_compose(page_in(now), part, v);
+  CHECK_STR(v.feels, "");
+  // Out of range values aren't kept
+  json = "{\"current\":{\"temperature_2m\":50,\"weather_code\":0,\"is_day\":1,\"apparent_temperature\":\"hot\","
+         "\"relative_humidity_2m\":140,\"wind_speed_10m\":-3},\"daily\":{\"time\":[\"2026-11-23\",\"2026-11-24\","
+         "\"2026-11-25\"],\"weather_code\":[0,3,61],\"temperature_2m_max\":[60,61,62],\"temperature_2m_min\":[40,41,42]}}";
+  WxForecast odd;
+  CHECK(parse_forecast(json, odd));
+  CHECK_EQ((int) odd.feel10, (int) kWxNoFact);
+  CHECK_EQ((int) odd.humidity, (int) kWxNoFact);
+  CHECK_EQ((int) odd.wind10, (int) kWxNoFact);
+}
+
+// Rain on the way and a live game are turns too, never holding the line.
+static void test_rain_and_live() {
   WxForecast s;
   std::string json = slurp("fixtures/wx_forecast_hourly_storms.json");
   CHECK(parse_forecast(json, s));
-  wx_page_compose(page_in(at(3, 20)), s, v);
-  CHECK_STR(v.bottom, "Sunrise 7:05 AM");
-  wx_page_compose(page_in(at(5, 0)), s, v);
-  CHECK_STR(v.bottom, "Storms after 4 PM");
-  CHECK_EQ(v.bottom_rgb, kWxRgbStorm);
-  wx_page_compose(page_in(at(10, 15), false), s, v);
-  CHECK_STR(v.bottom, "Storms 4 PM");
-  CHECK(strlen(v.bottom) <= kWxRowNarrow);
-  wx_page_compose(page_in(at(16, 40)), s, v);
-  CHECK_STR(v.bottom, "Storms now");
-  // A 30% shower isn't enough for the row, but its column says so
-  wx_page_compose(page_in(at(9, 0)), s, v);
-  CHECK_STR(v.col[0].time, "11AM");
-  CHECK_STR(v.col[0].pop, "30%");
-  CHECK_EQ((int) v.col[0].icon, (int) WxIcon::RAIN);
+  // Storms at 4 PM: inside the next 12 hours from 5 AM on, not at 3:20, when
+  // the 30% shower at 11 AM is the chance of rain
+  WxPageIn in = page_in(at(3, 20));
+  CHECK_STR(line_at(in, s, 0), "Rain 30%");
+  in = page_in(at(5, 0));
+  uint32_t rgb = 0;
+  WxFact fact;
+  CHECK_STR(line_at(in, s, 0, &fact, &rgb), "Storms after 4 PM");
+  CHECK(fact == WxFact::RAIN);
+  CHECK_EQ(rgb, kWxRgbStorm);
+  // ... and the high and low and the next hours still come up
+  auto r = round_of(in, s);
+  CHECK_EQ(r.size(), (size_t) 4);
+  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0") &&
+        has(r, "Sunrise 7:05 AM"));
+  CHECK(has(round_of(page_in(at(10, 15), 64, 64), s), "Storms 4 PM"));
+  CHECK(has(round_of(page_in(at(16, 40)), s), "Storms now"));
+  // With the wind in the read, rain on the way gives the wind a turn of its
+  // own, as a 64x64 panel does
+  WxForecast windy = s;
+  windy.wind10 = 322;
+  r = round_of(page_in(at(5, 0)), windy);
+  CHECK(r.front() == "Storms after 4 PM");
+  CHECK(has(r, "Wind 20 mph"));
 
-  // A live game of the owner's comes first, still; two take turns
+  // A 60% chance of rain all day (the bench's forecast): the line still
+  // takes turns
+  WxForecast wet = s;
+  for (size_t i = 0; i < wet.n_hours; i++) {
+    wet.hours[i].pop = 60;
+    wet.hours[i].code = 61;
+  }
+  r = round_of(page_in(at(5, 0)), wet);
+  CHECK(r.front() == "Rain now");
+  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0"));
+
+  // A live game of the owner's comes up every other turn; two take those
+  // turns in turn
   GameSnapshot a, b;
   a.valid = b.valid = true;
   a.state = b.state = GameState::IN;
@@ -313,50 +449,196 @@ static void test_page() {
   WxPageIn live = page_in(at(5, 0));
   live.n_live = 1;
   live.live[0] = &a;
-  wx_page_compose(live, s, v);
-  CHECK_STR(v.bottom, "DAL 21 PHI 17  4:12 - 3rd");
-  CHECK_EQ(v.bottom_rgb, kWxRgbLive);
+  r = round_of(live, s);
+  CHECK_EQ(r.size(), (size_t) 8);
+  CHECK_STR(r[0], "Storms after 4 PM");
+  CHECK_STR(r[1], "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK_STR(r[2], "Hi 56  Lo 40");
+  CHECK_STR(r[3], "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK_STR(r[4], "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0");
+  CHECK_STR(r[6], "Sunrise 7:05 AM");
+  CHECK_STR(line_at(live, s, 5, &fact, &rgb), "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK(fact == WxFact::LIVE);
+  CHECK_EQ(rgb, kWxRgbLive);
   live.n_live = 2;
   live.live[1] = &b;
-  live.epoch = kWxLiveTurnS;
-  wx_page_compose(live, s, v);
-  CHECK_STR(v.bottom, "TEX 3 OU 0  Top 2nd");
-  live.epoch = 2 * kWxLiveTurnS + 4;
-  wx_page_compose(live, s, v);
-  CHECK_STR(v.bottom, "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK_STR(line_at(live, s, 5), "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK_STR(line_at(live, s, 15), "TEX 3 OU 0  Top 2nd");
+  CHECK_STR(line_at(live, s, 25), "DAL 21 PHI 17  4:12 - 3rd");
+  CHECK_STR(line_at(live, s, 10), "Hi 56  Lo 40");
+  WxPageIn live64 = live;
+  live64.w = live64.h = 64;
+  CHECK_STR(line_at(live64, s, 5), "DAL 21-17");
 
-  // Messages, the live game still under them
+  // The messages, a live game under them
+  WxPageView v;
   WxPageIn m = page_in(at(5, 0));
   m.town = false;
-  wx_page_compose(m, f, v);
+  wx_page_compose(m, s, v);
   CHECK(v.screen == WxPageScreen::MESSAGE);
   CHECK_STR(v.title, "Weather");
   CHECK_STR(v.sub, "Set your town on the device page");
-  CHECK_STR(v.bottom, "");
+  CHECK_STR(v.line, "");
   m.town = true;
   m.not_found = true;
-  wx_page_compose(m, f, v);
+  wx_page_compose(m, s, v);
   CHECK_STR(v.sub, "Town not found");
   m.not_found = false;
   m.fresh = false;
-  wx_page_compose(m, f, v);
+  wx_page_compose(m, s, v);
   CHECK_STR(v.sub, "Getting the forecast");
   m.failing = true;
   m.n_live = 1;
   m.live[0] = &a;
-  wx_page_compose(m, f, v);
+  wx_page_compose(m, s, v);
   CHECK_STR(v.sub, "Can't reach the weather");
-  CHECK_STR(v.bottom, "DAL 21 PHI 17  4:12 - 3rd");
-  // A read with no hours (the card's older shape): columns empty, the
-  // bottom row tomorrow's
+  CHECK_STR(v.line, "DAL 21 PHI 17  4:12 - 3rd");
+  // Nothing is drawn for a message: the page's labels have it
+  static uint16_t px[128 * 64];
+  F1Frame fr;
+  fr.px = px;
+  WxsTexts t;
+  t.n = 5;
+  wx_page_draw(fr, v, 0, t);
+  CHECK_EQ((int) t.n, 0);
+
+  // A read with no hours (the card's older shape): the high and low and
+  // the sunrise or sunset, the columns empty
   WxForecast old;
   json = slurp("fixtures/wx_forecast_coppell.json");
   CHECK(parse_forecast(json, old));
-  wx_page_compose(page_in(old.day0 * 1440 + 9 * 60), old, v);
-  CHECK(v.screen == WxPageScreen::BOTH);
+  WxPageIn o = page_in(old.day0 * 1440 + 9 * 60, 256, 64);
+  wx_page_compose(o, old, v);
+  CHECK(v.screen == WxPageScreen::SKY);
   CHECK(!v.col[0].on);
-  CHECK_STR(v.col[0].temp, "");
-  CHECK_STR(v.bottom, "Tomorrow 73 / 66");
+  CHECK_STR(v.col[0].temp, "--");
+  r = round_of(o, old);
+  CHECK_EQ(r.size(), (size_t) 1);
+  CHECK_STR(r[0], "Hi 82  Lo 67");
+}
+
+// The texts' places on each screen: inside it, off the ground (but the line
+// and the columns), clear of each other and of the storm's bolt, at the
+// hottest and coldest temperatures in F and C.
+static void test_layout() {
+  static uint16_t px[256 * 128];
+  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  const WxForecast base = coppell();
+  int drawn = 0;
+  for (const auto &wh : sizes) {
+    for (int t10 : {1199, -399, 999, 1150, 20}) {  // 120 F, -40 F (and C), 100 F, 46 C, -17 C
+      for (bool fahr : {true, false}) {
+        for (uint8_t code : {0, 2, 3, 45, 61, 71, 95}) {
+          WxForecast f = base;
+          f.t10 = t10;
+          f.feel10 = (int16_t) (t10 - 80);
+          f.code = code;
+          f.humidity = 100;
+          f.wind10 = 1609;
+          WxPageIn in = page_in(at(3, 20), wh[0], wh[1]);
+          in.fahrenheit = fahr;
+          for (int64_t e = 0; e < 40; e += 5) {
+            in.epoch = e;
+            WxPageView v;
+            wx_page_compose(in, f, v);
+            F1Frame fr;
+            fr.w = wh[0];
+            fr.h = wh[1];
+            fr.px = px;
+            WxsTexts out;
+            // The storm's bolt is up 3,000 to 3,400 ms into each 8 s beat
+            const uint32_t ms = code == 95 ? 3100 : 0;
+            wx_page_draw(fr, v, ms, out);
+            drawn++;
+            CHECK(out.n >= 4);
+            const int floor = fr.h - wx_sky_ground_rows(fr);
+            for (uint8_t i = 0; i < out.n; i++) {
+              const WxsText &a = out.t[i];
+              const int w = wxs_text_w(a.s, a.font), h = wxs_cell_h(a.font);
+              // Inside the screen, a pixel of outline too
+              const int pad = a.outlined ? 1 : 0;
+              CHECK(a.x - pad >= 0 && a.x + w + pad <= fr.w);
+              CHECK(a.y + h <= fr.h);
+              // The weather now stays in the sky, the line on the ground
+              if (a.outlined)
+                CHECK(a.y + h <= floor + (a.font == WxsFont::F8 ? 1 : 0));
+              // Spleen 5x8's top row is blank, so the line's letters are on
+              // the ground from wx_sky_ground_top() down
+              if (!a.outlined && a.y >= floor - 1)
+                CHECK(a.y + 1 >= wx_sky_ground_top(fr));
+              for (uint8_t j = i + 1; j < out.n; j++) {
+                const WxsText &b = out.t[j];
+                const int bw = wxs_text_w(b.s, b.font), bh = wxs_cell_h(b.font);
+                const bool overlap = a.x < b.x + bw && b.x < a.x + w && a.y < b.y + bh && b.y < a.y + h;
+                // The 32 px font's cell is mostly empty under its digits, and
+                // the feels like line starts in it on a 128x64 panel (the
+                // mockup's places); the rest never meet
+                const bool big = a.font == WxsFont::F32 || b.font == WxsFont::F32;
+                if (!big)
+                  CHECK(!overlap);
+              }
+              // No bolt pixel under a letter or its outline
+              if (code == 95 && a.outlined) {
+                const uint16_t bolt = f1_565(0xFFE246);
+                bool hit = false;
+                for (int y = a.y - 1; y <= a.y + h && y < fr.h; y++)
+                  for (int x = a.x - 1; x <= a.x + w && x < fr.w; x++)
+                    if (y >= 0 && x >= 0 && px[y * fr.w + x] == bolt)
+                      hit = true;
+                CHECK(!hit);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  CHECK(drawn > 0);
+
+  // The places themselves, at 62 and feels like 57 as the mockup has them
+  WxForecast f = base;
+  f.t10 = 620;
+  f.feel10 = 570;
+  f.code = 2;
+  f.night = false;
+  for (const auto &wh : sizes) {
+    WxPageView v;
+    wx_page_compose(page_in(at(9, 0), wh[0], wh[1]), f, v);
+    F1Frame fr;
+    fr.w = wh[0];
+    fr.h = wh[1];
+    fr.px = px;
+    WxsTexts out;
+    wx_page_draw(fr, v, 0, out);
+    CHECK_STR(out.t[0].s, "62");
+    CHECK(out.t[0].outlined && out.t[1].outlined && out.t[2].outlined);
+    CHECK_EQ(out.t[0].edge, wx_sky_outline(WxIcon::PART, false));
+    CHECK_EQ(out.t[1].rgb, kWxsFeel);
+    if (wh[0] == 64) {
+      CHECK(out.t[0].font == WxsFont::F24 && out.t[0].x == 2 && out.t[0].y == 0);
+      CHECK_STR(out.t[1].s, "Feels 57\xC2\xB0");
+      CHECK(out.t[1].x == 2 && out.t[1].y == 25);
+      CHECK(out.t[2].y == 39);
+      CHECK(out.n == 4 && out.t[3].y == 55);
+    } else if (wh[1] == 128) {
+      CHECK(out.t[0].x == 4 && out.t[0].y == 22);
+      CHECK(out.t[2].font == WxsFont::F12 && out.t[2].y == 69);
+      CHECK_EQ((int) out.n, 4 + 16);  // 7 and 9 PM are past the read: no chance of rain under them
+      CHECK_EQ((int) out.t[3].y, 93);  // the first column's hour, on the ground
+      CHECK_EQ((int) out.t[out.n - 1].y, 119);
+    } else {
+      CHECK(out.t[0].x == 3 && out.t[0].y == -2);
+      CHECK_STR(out.t[1].s, "Feels like 57\xC2\xB0");
+      CHECK(out.t[1].y == 28 && out.t[2].y == 42);
+      CHECK_EQ((int) out.n, wh[0] == 256 ? 4 + 16 : 4);
+      CHECK_EQ((int) out.t[out.n - 1].y, 55);
+    }
+    // The degree ring is white right after the digits
+    const int rx = wh[0] == 64 ? 3 + 24 + 1 : wh[1] == 128 ? 6 + 32 + 2 : 5 + 32 + 2;
+    const int ry = wh[0] == 64 ? 3 : wh[1] == 128 ? 26 : 2;
+    CHECK_EQ(px[ry * fr.w + rx], f1_565(kWxsWhite));
+    CHECK_EQ(px[(ry + 1) * fr.w + rx], f1_565(wx_sky_outline(WxIcon::PART, false)));  // its middle
+  }
 }
 
 static void test_showing_and_after() {
@@ -397,6 +679,9 @@ int main() {
   test_parse_hours();
   test_text();
   test_page();
+  test_sky_facts();
+  test_rain_and_live();
+  test_layout();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
