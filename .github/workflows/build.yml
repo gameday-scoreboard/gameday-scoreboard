@@ -695,6 +695,7 @@ jobs:
           python3 scripts/crash_report.py --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          bash scripts/add_beta_channel.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/promote.py --selftest
           python3 scripts/not_tested_check.py --selftest
