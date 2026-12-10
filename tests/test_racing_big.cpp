@@ -265,7 +265,6 @@ static void test_line_without_gaps() {
   }
 }
 
-// Four in a row: 10 s across the ribbon's 146 px, the leader at x 250.
 // A lapped car has no gap to the leader, so none to the car ahead: the line
 // says the laps it is down, never as a gap to the car ahead.
 static void test_line_lapped() {
@@ -300,6 +299,7 @@ static void test_line_lapped() {
   }
 }
 
+// Four in a row: 10 s across the ribbon's 146 px, the leader at x 250.
 static void test_ribbon() {
   Page p(256, 64, 5);
   gaps(p.r, {2000, 3500, 10000, 12000});

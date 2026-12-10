@@ -51,7 +51,7 @@ struct F1Text {
 struct F1Frame {
   int w{128}, h{64};
   uint16_t *px{nullptr};  // RGB565, row by row, `stride` pixels a row
-  int stride{0};          // 0: w; a single panel draws the left of a two-panel canvas
+  int stride{0};          // 0: w; more when the canvas pads its rows or is wider than the picture
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
 };
