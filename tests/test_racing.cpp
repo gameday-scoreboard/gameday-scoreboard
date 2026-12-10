@@ -1386,6 +1386,60 @@ static void test_after_flag() {
   CHECK(f1_fresh(true, 1000, 1000 + 3 * kF1OverMs));
 }
 
+// The flag's own round brings a pass for third: the podium is the order read
+// with the flag, not the one read 10 s before it.
+static void test_podium_at_flag() {
+  F1Weekend w;
+  std::string wdoc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(wdoc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  F1Order before;
+  std::string od = slurp("fixtures/f1/order_qatar_mid.json");
+  StrSource os(od);
+  CHECK(parse_f1_order_from(os, before));
+  F1Status running, flag;
+  std::string sd = slurp("fixtures/f1/status_qatar_in.json");
+  StrSource ss(sd);
+  CHECK(parse_f1_status_from(ss, running));
+  std::string fd = slurp("fixtures/f1/status_qatar_final.json");
+  StrSource fs(fd);
+  CHECK(parse_f1_status_from(fs, flag));
+  // The same order with fourth past third
+  F1Order after = before;
+  uint32_t first = 0, second = 0, third = 0, fourth = 0;
+  for (uint8_t i = 0; i < after.n; i++) {
+    F1Entry &e = after.e[i];
+    if (e.order == 1)
+      first = e.id;
+    else if (e.order == 2)
+      second = e.id;
+    else if (e.order == 3) {
+      third = e.id;
+      e.order = 4;
+    } else if (e.order == 4) {
+      fourth = e.id;
+      e.order = 3;
+    }
+  }
+  CHECK(first != 0 && second != 0 && third != 0 && fourth != 0);
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  f1_apply_round(r, running, before, &w, 1000, 0);
+  while (r.nm > 0)
+    f1_pop_moment(r);
+  CHECK_EQ((int) f1_apply_round(r, flag, after, &w, 1000 + kF1RoundMs, 1000), 0);
+  const F1Moment *fin = nullptr;
+  for (uint8_t i = 0; i < r.nm; i++)
+    if (r.moment[i].kind == F1MomentKind::FINISH)
+      fin = &r.moment[i];
+  CHECK(fin != nullptr);
+  if (fin == nullptr)
+    return;
+  CHECK_EQ(fin->podium[0], first);
+  CHECK_EQ(fin->podium[1], second);
+  CHECK_EQ(fin->podium[2], fourth);
+}
+
 static void test_schedule() {
   F1Weekend w;
   w.valid = true;
@@ -1508,6 +1562,7 @@ int main() {
   test_overtake_rules();
   test_schedule();
   test_after_flag();
+  test_podium_at_flag();
   test_settings();
   test_wave();
   printf("test_racing: %d checks, %d failures\n", checks, failures);
