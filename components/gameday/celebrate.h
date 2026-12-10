@@ -221,6 +221,9 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
 // ESPN ever gives a rewritten play a new id, the same turnover doesn't show
 // twice within kTurnoverGapMs for a game (two of a kind that close is all
 // but unheard of; two sacks in a row are not, so sacks don't count).
+// Soccer's reads have neither a play id nor a last play, so the newest goal
+// stands in for them: a winner at 90'+4' after VAR took off the one at 87'
+// is a new goal at the same score.
 struct CelebLatch {
   static constexpr uint32_t kTurnoverGapMs = 90 * 1000;
   std::string event, play;
@@ -232,8 +235,9 @@ struct CelebLatch {
   bool take(const GameSnapshot &cur) { return this->take(cur, CelebKind::NONE, 0); }
   bool take(const GameSnapshot &cur, CelebKind kind, uint32_t now) {
     const bool same_game = cur.event_id == event;
+    const std::string words = play_words(cur);
     if (same_game && (cur.play_id != 0 ? cur.play_id == id
-                                        : cur.team_score == team && cur.opp_score == opp && cur.last_play == play))
+                                        : cur.team_score == team && cur.opp_score == opp && words == play))
       return false;
     const bool is_turnover =
         kind == CelebKind::INTERCEPTION || kind == CelebKind::PICK_SIX || kind == CelebKind::FUMBLE;
@@ -242,13 +246,19 @@ struct CelebLatch {
     event = cur.event_id;
     team = cur.team_score;
     opp = cur.opp_score;
-    play = cur.last_play;
+    play = words;
     id = cur.play_id;
     if (is_turnover) {
       turnover = kind;
       turnover_ms = now;
     }
     return true;
+  }
+  static std::string play_words(const GameSnapshot &cur) {
+    if (cur.sport != Sport::SOCCER || cur.soc.goals.empty())
+      return cur.last_play;
+    const SoccerGoal &g = cur.soc.goals.back();
+    return g.clock + " " + g.name;
   }
 };
 // Which kinds the latch guards: the ones read from a play, not a splash.

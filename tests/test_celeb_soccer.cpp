@@ -287,6 +287,35 @@ static void test_levels() {
   CHECK_EQ(l.line2, std::string("92'"));
 }
 
+// The latch, as the component asks it: one show for a goal however often the
+// board redraws, and one for the next goal at the same score.
+static void test_latch() {
+  const GameSnapshot level = made_up({}, 2);
+  const GameSnapshot first = made_up({goal("87'", "Saka", true)}, 2);
+  const GameSnapshot winner = made_up({goal("90'+4'", "Odegaard", true)}, 2);
+  CelebLatch latch;
+  auto shows = [&](const GameSnapshot &prev, const GameSnapshot &cur) {
+    const CelebPlan p = plan(prev, cur, CelebLevel::FULL);
+    return celeb_latched(p.kind) && !latch.take(cur, p.kind, 0) ? CelebKind::NONE : p.kind;
+  };
+  CHECK(shows(level, first) == CelebKind::LATE_GOAL);
+  CHECK(shows(level, first) == CelebKind::NONE);  // a redraw
+  CHECK(shows(first, level) == CelebKind::NONE);  // VAR takes it off
+  CHECK(shows(level, first) == CelebKind::NONE);  // the same goal again
+  CHECK(shows(level, winner) == CelebKind::LATE_GOAL);
+  CHECK(shows(level, winner) == CelebKind::NONE);
+  // The same player again, later.
+  const GameSnapshot again = made_up({goal("90'+6'", "Odegaard", true)}, 2);
+  CHECK(shows(level, again) == CelebKind::LATE_GOAL);
+  // A brace taken off, then another one at the same score.
+  const GameSnapshot one = made_up({goal("20'", "Saka", true)}, 2);
+  const GameSnapshot brace = made_up({goal("20'", "Saka", true), goal("50'", "Saka", true)}, 2);
+  const GameSnapshot brace2 = made_up({goal("20'", "Saka", true), goal("61'", "Saka", true)}, 2);
+  CHECK(shows(one, brace) == CelebKind::BRACE);
+  CHECK(shows(one, brace) == CelebKind::NONE);
+  CHECK(shows(one, brace2) == CelebKind::BRACE);
+}
+
 static int lit(const std::vector<uint16_t> &buf) {
   int n = 0;
   for (uint16_t v : buf)
@@ -410,6 +439,7 @@ static void test_shows() {
 
 int main() {
   test_levels();
+  test_latch();
   test_caption();
   test_shows();
   test_minutes();

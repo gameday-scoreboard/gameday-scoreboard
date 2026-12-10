@@ -58,7 +58,7 @@ With **Celebrations** on **Full**, your goal ripples the net: the board becomes 
 - **PENALTY!** A penalty kick scored in the match (not the shootout): the ball on the spot, the keeper dives the wrong way, and the ball hits the other corner.
 - **LATE GOAL!** A goal from the 85th minute on that puts you ahead (or in the last five minutes of extra time): the net ripples, then the minute, like "89'", flashing in a clock ring.
 
-When a goal is more than one of these, the rarest wins: a hat trick, then a late goal, then a brace, then a penalty. An own goal never counts toward a player's brace. On a single 64x64 panel each show is drawn to fit: the titles split over two lines and a long name shows smaller or by its last word.
+When a goal is more than one of these, the rarest wins: a hat trick, then a late goal, then a brace, then a penalty. An own goal never counts toward a player's brace. When VAR takes a goal off, the next one gets its own show, even at the same score. On a single 64x64 panel each show is drawn to fit: the titles split over two lines and a long name shows smaller or by its last word.
 
 They show for your club's goals. The other side's big plays get the same dim flash as their other goals, and in **Live games**, where neither side is yours, the first club's show in its colors and the second club's do too with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** to keep every goal to the net ripple; **Subtle** and **Off** never show them.
 
