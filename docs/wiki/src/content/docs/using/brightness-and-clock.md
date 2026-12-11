@@ -27,7 +27,7 @@ While night mode is on, the device page says so under the board, like **Night mo
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
-- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WiZmote](/using/remote/)
+- **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WiZmote](/using/remote/), except one set to **Nothing** or an empty slot
 - picking a team or a mode, or changing your favorites, in the app or on the device page
 - **Panel on** on the device page
 - **Turn on for tonight** next to **Night mode until** on the device page
