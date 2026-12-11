@@ -500,6 +500,7 @@ struct F1Stat {
   int32_t gap_ms{-1};  // gapToLeader (behindTime after the session), -1 when ESPN has none (the leader, a lapped car)
   uint8_t place{0};
   uint8_t laps{0};  // lapsCompleted
+  int8_t behind{-1};  // behindLaps: laps down, -1 when ESPN has none (a car on the lead lap, some reads of a lapped one)
   uint8_t pits{0};  // pitsTaken
 };
 
@@ -533,6 +534,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
         s.place = (uint8_t) v;
       else if (!strcmp(name, "lapsCompleted") && v < 250)
         s.laps = (uint8_t) v;
+      else if (!strcmp(name, "behindLaps") && v < 100)
+        s.behind = (int8_t) v;
       else if (!strcmp(name, "pitsTaken") && v < 100)
         s.pits = (uint8_t) v;
     }
@@ -566,6 +569,7 @@ struct F1Car {
   uint8_t laps{0};
   uint8_t pits{0};
   uint8_t laps_lap{0};  // the race's lap when `laps` last moved
+  uint8_t down{0};      // laps down as of this car's last read (f1_laps_down)
   bool out{false};
 };
 
@@ -684,12 +688,14 @@ inline int32_t f1_gap(const F1Race &r, uint8_t i) {
   return shown;
 }
 
-// Laps down, for a car ESPN gives no gap: the leader's laps less its own.
+// Laps down, for a car ESPN gives no gap, as of the car's own last read
+// (f1_apply_stat). Not the leader's laps now less the car's: the leader's
+// new lap can land before the car's next read, and the car would read one
+// lap too many until then (LAW +2L above BOR +1L, recorded Qatar race).
 inline uint8_t f1_laps_down(const F1Race &r, uint8_t i) {
   if (i == 0 || i >= r.n || r.car[i].stat_ms == 0 || r.car[i].gap_ms >= 0)
     return 0;
-  const uint8_t lead = f1_leader_laps(r);
-  return r.car[i].laps < lead ? (uint8_t) (lead - r.car[i].laps) : 0;
+  return r.car[i].down;
 }
 
 // The competition document's order, merged into the race. Cars keep what
@@ -836,6 +842,11 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
 // driver, too many reads to make), and stays out until it does another lap.
 // ESPN takes laps off a retired car after the flag (Qatar 2026: Stroll 26 to
 // 25, Alonso 36 to 34), which isn't one.
+// Laps down are ESPN's own behindLaps, read with the car's laps. ESPN leaves
+// it out of a few reads of a car with no gap (84 of 3,069 in the Qatar race);
+// then they are the leader's laps as they stood at this read, less the car's.
+// The leader is read last in a round, so its new lap counts for a car from
+// the car's next read on.
 inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_ms) {
   F1Car *c = f1_find(r, id);
   if (c == nullptr)
@@ -848,6 +859,8 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
   c->place = s.place;
   c->laps = s.laps;
   c->pits = s.pits;
+  const uint8_t lead = f1_leader_laps(r);
+  c->down = s.behind >= 0 ? (uint8_t) s.behind : s.laps < lead ? (uint8_t) (lead - s.laps) : 0;
   const bool stood = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
                      c->laps + kF1OutLaps <= r.lap;
   c->out = stood || (c->out && !lapped_on);

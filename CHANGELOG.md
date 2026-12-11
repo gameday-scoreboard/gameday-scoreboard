@@ -37,11 +37,15 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The Weather page's sky look lines its words up on one edge and shows the next hours one at a time in bigger letters.
+The Weather page's sky look lines its words up on one edge and shows the next hours one at a time in bigger letters, and a lapped F1 car no longer reads one lap too many.
 
 ### ✨ New
 
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
+
+### 🐛 Fixes
+
+- 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 
 ## v2026.12.1
 

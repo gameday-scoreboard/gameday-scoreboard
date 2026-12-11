@@ -278,8 +278,11 @@ static void test_line_lapped() {
     // The car ahead on the lead lap
     Page p(s[0], s[1], 5);
     gaps(p.r, {2000, 80000, -1, -1});
+    // Laps down as the cars' own reads left them (f1_apply_stat)
     p.r.car[3].laps = 8;
+    p.r.car[3].down = 1;
     p.r.car[4].laps = 7;
+    p.r.car[4].down = 2;
     p.in.follow = 3;
     p.draw();
     CHECK(p.has("P4 C03") && p.has("1 lap down"));
@@ -290,6 +293,7 @@ static void test_line_lapped() {
     CHECK(p.has("P5 C04") && p.has("2 laps down"));
     CHECK(!number(p) && !p.has("behind C03") && p.tidy());
     p.r.car[4].laps = 8;
+    p.r.car[4].down = 1;
     p.draw();
     CHECK(p.has("1 lap down") && !number(p));
     // On the lead lap, with a lapped car behind
