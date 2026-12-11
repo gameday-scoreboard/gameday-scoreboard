@@ -887,6 +887,13 @@ void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<Lea
     ::espn::reset_in_place(this->game_);
     ::espn::reset_in_place(this->prev_);
     this->no_game_confirmed_ = false;  // ESPN has not answered for the new list
+    // With no favorites the mode ran as Live games and may have had the
+    // finals rotation up; the first team added ends it, or loop() keeps
+    // turning the finals over the team's game until the mode changes.
+    this->recap_on_ = false;
+    this->recap_cards_.clear();
+    this->recap_step_ = 0;
+    this->recap_step_ms_ = 0;
     this->emit_({});
     this->end_backoff_wait_();
     this->schedule_next_(0);
