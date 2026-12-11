@@ -4039,13 +4039,12 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
   }
   if (this->live_mode_() && this->fallback_team_() != nullptr) {
     // The board's own team while nothing is live, and with Favorites take
-    // over the favorites' next start from the last scan. The card is
-    // live_team_()'s: with a sport playlist playing, its first favorite,
+    // over the favorites' next start from the last scan. The card's league
+    // is schedule_'s: with a sport playlist playing, its first favorite's,
     // maybe another sport than favorite #1.
     const GameSnapshot &g = this->game_;
-    const ::espn::Team *card = this->live_team_();
     if (this->live_fallback_ && g.valid && g.state == GameState::PRE)
-      take(g.kickoff_epoch, g.time_tbd, card != nullptr ? card->league : (League) this->schedule_.league);
+      take(g.kickoff_epoch, g.time_tbd, (League) this->schedule_.league);
     take(this->take_kick_, false, (League) this->take_league_);
   }
   return best;
@@ -6060,6 +6059,7 @@ void GamedayComponent::apply_job_() {
     } else {
       this->take_scan_at_ = 0;
       this->take_kick_ = 0;
+      this->take_league_ = 0;
     }
     // Under a minute's Switch every, the next switches pick from this scan's
     // games until it is a minute old (rotate_list_fresh). A scan one league
