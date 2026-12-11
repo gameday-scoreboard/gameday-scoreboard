@@ -12771,6 +12771,13 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   if (::espn::sched_lets_go(::espn::settings_picks(in), this->prefs10_.sched_applied, this->prefs9_.active,
                             this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney)) {
     Prefs10 &p = this->prefs10_;
+    const ::espn::SchedBack keep = ::espn::sched_let_go_playing(
+        p.sched_applied, this->prefs9_.active, this->prefs9_.sport, this->prefs_tourney_.tourney,
+        ::espn::schedule_back({(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(),
+                              this->tourney_rows_()));
+    if (keep.list != this->prefs9_.active || keep.sport != this->prefs9_.sport ||
+        keep.tourney != this->prefs_tourney_.tourney)
+      this->save_playing_(keep.list, keep.sport, keep.tourney);
     p.sched_applied = p.sched_before = 0;
     p.sched_sport = p.sched_mode = p.sched_tourney = 0;
     this->pref10_.save(&p);

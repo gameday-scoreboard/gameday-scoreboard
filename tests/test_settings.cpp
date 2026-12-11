@@ -810,6 +810,19 @@ void test_playlists() {
   SchedStep over = schedule_step(0, 1, 1, false, false);
   SCHECK(over.restore, "kept, the end of the hours didn't go back");
   SCHECK(!sched_lets_go(true, 0, 2, false, 0, 0), "nothing scheduled, nothing to let go");
+  // The same older backup saved in Live games during the hours: Live games
+  // with the scheduled playlist (1) under it. The schedule lets go, and
+  // Favorite teams goes back to the earlier pick (2), so the next start
+  // remembers 2, not the scheduled playlist.
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SchedBack keep = sched_let_go_playing(1, 1, 0, 0, {2, 0, 0});
+  SCHECK(keep.list == 2 && keep.sport == 0, "Live games over the scheduled playlist kept it: %d", keep.list);
+  keep = sched_let_go_playing(1, 1, 0, 0, {0, 3, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "the sport row before the hours was lost");
+  keep = sched_let_go_playing(1, 2, 0, 0, {3, 0, 0});
+  SCHECK(keep.list == 2, "a restored playlist gave way to the one before the hours");
+  keep = sched_let_go_playing(1, 0, 3, 0, {2, 0, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "a restored sport row gave way");
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");
