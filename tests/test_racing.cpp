@@ -268,6 +268,7 @@ static void test_parsers() {
   CHECK_EQ(x.gap_ms, 4062);
   CHECK_EQ((int) x.place, 3);
   CHECK_EQ((int) x.laps, 5);
+  CHECK_EQ((int) x.behind, -1);
   std::string l = slurp("fixtures/f1/stat_qatar_leader.json");
   StrSource sl(l);
   CHECK(parse_f1_stat_from(sl, x));
@@ -275,12 +276,14 @@ static void test_parsers() {
   CHECK_EQ((int) x.place, 1);
   CHECK_EQ((int) x.laps, 57);
   CHECK_EQ((int) x.pits, 2);
+  CHECK_EQ((int) x.behind, -1);
   std::string lp = slurp("fixtures/f1/stat_qatar_lapped.json");
   StrSource slp(lp);
   CHECK(parse_f1_stat_from(slp, x));
   CHECK_EQ(x.gap_ms, -1);
   CHECK_EQ((int) x.place, 12);
   CHECK_EQ((int) x.laps, 56);
+  CHECK_EQ((int) x.behind, 1);
   // Once a session is over ESPN drops gapToLeader and gives the gap as
   // behindTime (Abu Dhabi 2026, read after the race and qualifying): second
   // place 1.672 s behind in the race, 0.117 s in qualifying; a lapped car
@@ -302,6 +305,7 @@ static void test_parsers() {
   CHECK_EQ(x.gap_ms, -1);
   CHECK_EQ((int) x.place, 15);
   CHECK_EQ((int) x.laps, 57);
+  CHECK_EQ((int) x.behind, 1);
   // Both: the live gap wins
   std::string both =
       "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"behindTime\",\"value\":900.0},"
@@ -499,6 +503,9 @@ static void test_replay() {
   f1_begin(r, 401839142, F1Kind::RACE);
   size_t k = 0;
   int lights = 0, finish = 0, overtakes = 0, gap_bad = 0, rounds = 0;
+  // Lapped rows showing more laps down than a lapped row below them, and
+  // reads whose laps down aren't ESPN's behindLaps from that read
+  int down_bad = 0, down_rows = 0, behind_bad = 0, behind_reads = 0;
   uint32_t last_ok_ms = 0;
   uint32_t podium[3]{};
   int follow_idx = -1;
@@ -547,8 +554,31 @@ static void test_replay() {
         continue;
       F1Stat x;
       StrSource sx(*sd);
-      if (parse_f1_stat_from(sx, x))
+      if (parse_f1_stat_from(sx, x)) {
         f1_apply_stat(r, ids[i], x, now_ms);
+        const F1Car *c = f1_find(r, ids[i]);
+        if (x.behind >= 0 && x.gap_ms < 0 && c != nullptr && c != &r.car[0]) {
+          behind_reads++;
+          if ((int) f1_laps_down(r, (uint8_t) (c - r.car)) != x.behind)
+            behind_bad++;
+        }
+      }
+    }
+    uint8_t most = 0, most_i = 0;
+    for (uint8_t i = 1; i < r.n; i++) {
+      const uint8_t down = f1_laps_down(r, i);
+      if (r.car[i].out || down == 0)
+        continue;
+      down_rows++;
+      if (down < most) {
+        down_bad++;
+        printf("replay: tape %.0f s, %s +%uL above %s +%uL\n", t, r.car[most_i].code, (unsigned) most, r.car[i].code,
+               (unsigned) down);
+      }
+      if (down > most) {
+        most = down;
+        most_i = i;
+      }
     }
     // No row shows a gap smaller than a row above it
     int32_t floor = 0;
@@ -591,6 +621,14 @@ static void test_replay() {
   CHECK_EQ(podium[2], 5752u);
   CHECK(overtakes >= 3);  // three lead changes alone, laps 33 to 39
   CHECK_EQ(gap_bad, 0);
+  // No +2L above a +1L, the leader's new laps included (1,025 of the tape's
+  // statistics carry behindLaps; a lapped row shows at almost every round)
+  printf("replay: %d lapped rows, %d out of order; %d reads with behindLaps, %d shown otherwise\n", down_rows, down_bad,
+         behind_reads, behind_bad);
+  CHECK(down_rows > 2000);
+  CHECK_EQ(down_bad, 0);
+  CHECK(behind_reads > 1000);
+  CHECK_EQ(behind_bad, 0);
   CHECK_EQ((int) r.lap, 57);
   CHECK(r.state == F1State::POST);
   // Qatar's laps ran 84 to 95 s; ESPN's lap number moves a round late at most.
@@ -860,6 +898,61 @@ static void test_gap_rules() {
   f1_apply_stat(l, 102, s, 2000);
   CHECK_EQ((int) f1_laps_down(l, 2), 2);
   CHECK_EQ((int) f1_laps_down(l, 1), 0);
+}
+
+// A lapped car's laps down are as of its own read: the leader's new lap
+// can't add one before the car is read again.
+static void test_laps_down_reads() {
+  F1Race r = field(3);  // on lap 10: 9 laps done
+  auto read = [&](uint8_t i, uint8_t laps, int32_t gap, int8_t behind, uint32_t now_ms) {
+    F1Stat s;
+    s.laps = laps;
+    s.gap_ms = gap;
+    s.behind = behind;
+    s.place = r.car[i].order;
+    f1_apply_stat(r, r.car[i].id, s, now_ms);
+  };
+  // A round reads the leader last. Car 2 is a lap down, and ESPN gives no
+  // behindLaps: the leader's 9 laps (the race's lap less one) less its 8.
+  read(2, 8, -1, -1, 1000);
+  read(1, 9, 2000, -1, 1000);
+  read(0, 9, -1, -1, 1000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // The next round: the leader has started lap 11 (10 done), read after car
+  // 2, which hasn't crossed the line yet. Still one lap down, not two.
+  read(2, 8, -1, -1, 11000);
+  read(1, 9, 2100, -1, 11000);
+  read(0, 10, -1, -1, 11000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // Car 2 crosses the line: 10 less 9
+  read(2, 9, -1, -1, 21000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // ESPN's own behindLaps wins over the leader's laps: one lap down with
+  // two laps between the counts (the leader read since), and one lap down
+  // on the leader's count just after car 2 crosses the line ahead of it on
+  // the road (Qatar 2026, Albon on 31 laps to the leader's 31, behindLaps 1)
+  read(0, 11, -1, -1, 31000);
+  read(2, 9, -1, 1, 41000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  read(2, 11, -1, 1, 51000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // Two laps down, as ESPN says
+  read(2, 9, -1, 2, 61000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 2);
+  // Back on the lead lap with a gap: none, whatever the last read said
+  read(2, 11, 5000, -1, 71000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 0);
+  // ESPN's figure past what a car can be: the leader's laps instead
+  F1Stat odd;
+  const std::string odd_doc = "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"lapsCompleted\",\"value\":9.0},"
+                              "{\"name\":\"behindLaps\",\"value\":120.0}]}]}}";
+  StrSource so(odd_doc);
+  CHECK(parse_f1_stat_from(so, odd));
+  CHECK_EQ((int) odd.behind, -1);
+  f1_apply_stat(r, r.car[2].id, odd, 81000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 2);
+  // The leader itself: none
+  CHECK_EQ((int) f1_laps_down(r, 0), 0);
 }
 
 static void test_battle() {
@@ -1557,6 +1650,7 @@ int main() {
   test_stat_mask();
   test_round_rules();
   test_gap_rules();
+  test_laps_down_reads();
   test_battle();
   test_track_outlines();
   test_track_split();
