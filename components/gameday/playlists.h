@@ -562,6 +562,28 @@ inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourn
   return back;
 }
 
+// Does a restore that set what plays (settings_picks) let go of the playlist a
+// schedule put on (applied)? Yes when the panel now plays something else
+// (other, as schedule_step's; another playlist; a sport or tournament row): it
+// is the owner's pick, as on a new panel, and the next tick starts the hours
+// again. No when it plays the scheduled playlist itself, as a backup from
+// before backups kept the owner's pick does: what the hours go back to stays.
+inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney) {
+  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0);
+}
+
+// What Favorite teams plays once a restore let go of the schedule
+// (sched_lets_go), so the next start remembers it: what was restored, or,
+// when the restore left the scheduled playlist itself under another mode (a
+// backup from before backups kept the owner's pick, saved in Live games
+// during the hours), what the hours go back to (schedule_back), as the end of
+// the hours would have kept it.
+inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back) {
+  if (active == applied && sport == 0 && tourney == 0)
+    return back;
+  return {(uint8_t) active, sport, tourney};
+}
+
 // The mode, playlist and sport row a backup keeps while a schedule's playlist
 // is on, in one number so the web server takes it in a single read: what the
 // hours go back to, or the owner's pick during them (other, schedule_step)

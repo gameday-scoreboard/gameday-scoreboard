@@ -8942,9 +8942,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   }
   doc["list"] = this->prefs9_.active;
   doc["sched"] = this->prefs10_.sched_applied;  // the playlist a schedule put on, 0 = none
+  uint32_t sched_backup;  // stored with the document below, so a backup reads the two from one moment
   {
     const Prefs10 &p = this->prefs10_;
-    this->sched_backup_ = ::espn::sched_backup(
+    sched_backup = ::espn::sched_backup(
         p.sched_applied, this->prefs9_.active, this->sched_other_(), this->prefs2_.mode,
         ::espn::read_mode(p.sched_mode) >= 0 ? p.sched_mode : (uint8_t) Mode::FAVORITES,
         ::espn::schedule_back({(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(),
@@ -9497,10 +9498,13 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   serializeJson(doc, out);
   std::lock_guard<std::mutex> lock(this->state_mutex_);
   this->state_json_ = std::move(out);
+  this->sched_backup_ = sched_backup;
 }
 
-PsString GamedayComponent::current_state_json_() {
+PsString GamedayComponent::current_state_json_(uint32_t *sched_backup) {
   std::lock_guard<std::mutex> lock(this->state_mutex_);
+  if (sched_backup != nullptr)
+    *sched_backup = this->sched_backup_;
   return this->state_json_;
 }
 
@@ -12711,7 +12715,8 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
   if (request->method() == HTTP_GET) {
     // From the cached state document, built on the main loop, so nothing
     // here reads a setting while the loop changes it.
-    PsString state = this->current_state_json_();
+    uint32_t sched = 0;
+    PsString state = this->current_state_json_(&sched);
     JsonDocument in(::espn::detail::json_allocator());
     // Before the first build the document is "{}", and a backup of it would be empty.
     if (deserializeJson(in, state.data(), state.size()) != DeserializationError::Ok || in["mode"].isNull()) {
@@ -12724,8 +12729,7 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
         this->scroll_number_ != nullptr && this->scroll_number_->has_state() ? (int) this->scroll_number_->state : -1;
     // The live mask isn't in the state (its live list is what the panel scans
     // now); one 16-bit read, so the web server can take it as it is.
-    ::espn::settings_from_state(in.as<JsonObjectConst>(), this->prefs7_.live_mask, brightness, scroll, out,
-                                this->sched_backup_);
+    ::espn::settings_from_state(in.as<JsonObjectConst>(), this->prefs7_.live_mask, brightness, scroll, out, sched);
     PsString body;  // a few KB with 16 favorites and their playlists
     serializeJson(out, body);
     request->send(200, "application/json", body.c_str());
@@ -12810,6 +12814,26 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
   this->sync_gate_.begin();
   this->apply_ops_(in.ops);
+  // A restored pick lets go of a schedule's playlist, as on a new panel: the
+  // next tick starts the hours again and goes back to the restored pick when
+  // they end. Left on, the schedule takes the restored pick for one made
+  // during the hours and stays off until its next hours.
+  if (::espn::sched_lets_go(::espn::settings_picks(in), this->prefs10_.sched_applied, this->prefs9_.active,
+                            this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney)) {
+    Prefs10 &p = this->prefs10_;
+    const ::espn::SchedBack keep = ::espn::sched_let_go_playing(
+        p.sched_applied, this->prefs9_.active, this->prefs9_.sport, this->prefs_tourney_.tourney,
+        ::espn::schedule_back({(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(),
+                              this->tourney_rows_()));
+    if (keep.list != this->prefs9_.active || keep.sport != this->prefs9_.sport ||
+        keep.tourney != this->prefs_tourney_.tourney)
+      this->save_playing_(keep.list, keep.sport, keep.tourney);
+    p.sched_applied = p.sched_before = 0;
+    p.sched_sport = p.sched_mode = p.sched_tourney = 0;
+    this->pref10_.save(&p);
+    ESP_LOGI(TAG, "Schedule: restored pick, the hours start again");
+    this->rebuild_state_(&this->last_fields_);
+  }
   if (in.brightness >= 0)
     this->set_display_level(in.brightness);
   if (in.scroll >= 0 && this->scroll_number_ != nullptr)
