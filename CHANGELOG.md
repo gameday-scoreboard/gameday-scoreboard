@@ -37,11 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-On a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up for the whole race.
+On a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up for the whole race, and the Weather page's sky look lines its words up on one edge with the next hours in bigger letters.
 
 ### ✨ New
 
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
+- 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 
 ## v2026.12.1
 
