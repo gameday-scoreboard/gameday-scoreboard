@@ -4039,10 +4039,13 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
   }
   if (this->live_mode_() && this->fallback_team_() != nullptr) {
     // The board's own team while nothing is live, and with Favorites take
-    // over the favorites' next start from the last scan.
+    // over the favorites' next start from the last scan. The card is
+    // live_team_()'s: with a sport playlist playing, its first favorite,
+    // maybe another sport than favorite #1.
     const GameSnapshot &g = this->game_;
+    const ::espn::Team *card = this->live_team_();
     if (this->live_fallback_ && g.valid && g.state == GameState::PRE)
-      take(g.kickoff_epoch, g.time_tbd, this->fallback_team_()->league);
+      take(g.kickoff_epoch, g.time_tbd, card != nullptr ? card->league : (League) this->schedule_.league);
     take(this->take_kick_, false, (League) this->take_league_);
   }
   return best;
