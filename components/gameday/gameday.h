@@ -2027,6 +2027,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // kickoff not started yet of a game one plays, 0 for none.
     std::vector<::espn::FavRef> fav_watch;
     int64_t fav_kickoff{0};
+    uint8_t fav_kick_league{0};  // fav_kickoff's League
     // A sport playlist playing: its sports, a bit per League. A league the
     // scan reads only for the playlist's teams (fav_watch) keeps only their
     // games (playlists.h sport_list_keeps). 0: every game stays.
@@ -2610,6 +2611,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::PendingList pending;
     int64_t next_kickoff{0};
     int64_t fav_kickoff{0};
+    uint8_t fav_kick_league{0};
     bool scan_ok{false};
     bool want_finals{false};
   };
@@ -2647,6 +2649,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Live games with Favorites take over: the next start of a favorite's
   // game from the last scan, 0 for none.
   int64_t take_kick_{0};
+  uint8_t take_league_{0};  // take_kick_'s League
   void load_wake_();
   void set_wake_(const ::espn::WakePrefs &p);
   // The league of the owner's game while it is live, for its final's linger.
@@ -2654,8 +2657,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::WakeInputs wake_inputs_();
   void wake_tick_();  // from loop(), every AUTO_UPDATE_TICK
   void save_wake_state_();
-  // The soonest start of a game of the owner's still ahead, 0 for none.
-  int64_t owner_next_kick_(int64_t now) const;
+  // The soonest start of a game of the owner's still ahead, 0 for none, and
+  // into league, when one is found, that game's league.
+  int64_t owner_next_kick_(int64_t now, League *league = nullptr) const;
+  // The owner picked a team, a playlist or a mode: a game the wake lit the
+  // panel for no longer turns it off if it is called off.
+  void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
   ::espn::OwnerGames owner_games_() const;

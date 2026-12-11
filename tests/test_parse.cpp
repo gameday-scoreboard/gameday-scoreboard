@@ -8376,6 +8376,7 @@ static void test_wake() {
   in.has_team = true;
   in.kick = kick;
   in.linger_s = 30 * 60;
+  in.kick_linger_s = 30 * 60;
   auto at = [&](int64_t t, bool live = false) {
     in.now = t;
     in.owner_live = live;
@@ -8557,6 +8558,70 @@ static void test_wake() {
     p.after = (uint8_t) After::SCOREBOARD;
     CHECK_EQ(off_at([&](int) {}), -1);
     p.after = (uint8_t) After::OFF;
+
+    // The wait is the league's of the game the panel woke for (a baseball
+    // game's 10 minutes), whatever the owner's last live game was and
+    // whatever tomorrow's game is.
+    in.linger_s = 30 * 60;  // a football game was the last one live
+    CHECK_EQ(off_at([&](int m) { in.kick_linger_s = m < 15 ? 10 * 60 : 30 * 60; }), 25);
+    in.linger_s = 10 * 60;  // a baseball game was, and the wake was for football
+    CHECK_EQ(off_at([&](int m) { in.kick_linger_s = m < 15 ? 30 * 60 : 10 * 60; }), 45);
+    in.linger_s = 30 * 60;
+    in.kick_linger_s = 30 * 60;
+
+    // Another After the game while the game was called off, then Turn off
+    // picked an hour on (or days on): the panel stays on.
+    p.after = (uint8_t) After::CLOCK;
+    CHECK_EQ(off_at([&](int m) {
+               if (m == 60)
+                 p.after = (uint8_t) After::OFF;
+             }),
+             -1);
+    // Turn off picked while the start is still near: it waits, as if it had
+    // been set all along.
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int m) {
+               if (m == 10)
+                 p.after = (uint8_t) After::OFF;
+             }),
+             45);
+    p.after = (uint8_t) After::OFF;
+  }
+  {
+    // Turn off, the game the panel woke for called off, and the owner takes
+    // the panel back between two of the wake's checks: another team or
+    // playlist picked, or the panel turned off and on again. Neither shows
+    // in the next check's inputs, so the panel calls wake_unlit itself.
+    p.after = (uint8_t) After::OFF;
+    auto off_at = [&](int take_at) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        if (m == take_at)
+          wake_unlit(s);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(-1), 45);
+    CHECK_EQ(off_at(5), -1);   // before the start
+    CHECK_EQ(off_at(30), -1);  // during the wait
+    in.power_on = true;
+    in.kick = kick;
+    // A final still up when the owner picks: only a lit panel's wait goes.
+    WakeState s;
+    s.ended_at = kick;
+    s.linger_s = 30 * 60;
+    wake_unlit(s);
+    CHECK_EQ(s.ended_at, kick);
   }
   {
     // Turn off, and the Clock picked an hour into a game of the owner's that
