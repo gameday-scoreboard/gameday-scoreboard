@@ -96,6 +96,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - ⚽ **Big plays** in soccer: a late winner right after VAR took off a late goal gets its **LATE GOAL!**, where the board only changed the score
 - 📡 **Live games** with nothing on and a first favorite whose season is over: the ticker no longer says **no update** while ESPN is answering
 - 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore
+- ⭐ Add your first favorite while a new panel is turning through final scores and that team's game comes up right away, where the final scores stayed until you changed the mode
 - 🌦️ **Weather** under **Showing**: when the panel can't read your games right after a restart, it tries again in a minute instead of hours later, so your live score is on the page
 - 🧭 Setup: home teams the app's **Use my location** offered and you went past without adding no longer come back, dim, the next time the panel shows **Where's home?**
 - 🕒 **Weather** and **Flights** on the device page no longer say for a moment that the last read was 71583 minutes ago, when a read came in just as the page asked
