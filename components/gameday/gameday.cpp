@@ -869,6 +869,7 @@ void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint3
 }
 
 void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<League> &live_before) {
+  this->wake_owner_pick_();
   bool was_fav_mode = this->favorites_mode_();
   const ::espn::Team *fallback_before = this->fallback_team_();
   this->fx_between_end_("the favorites changed");
@@ -1146,6 +1147,8 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
 // starts playing it, from its first card.
 void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney, bool owner_pick) {
   this->clear_held_(false);  // the pick below plays the list from its first card
+  if (owner_pick)
+    this->wake_owner_pick_();
   const uint16_t sport_was = this->sport_list_();
   const uint8_t tourney_was = this->prefs_tourney_.tourney;
   if (n > this->prefs9_.count)
@@ -1923,6 +1926,7 @@ void GamedayComponent::clear_held_(bool refresh) {
 void GamedayComponent::repick_favorites_() {
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES)
     return;
+  this->wake_owner_pick_();  // a remote button's team, or let go of
   if (!this->favorites_mode_()) {
     // Nothing left to play: the panel follows live games, as with no favorites.
     this->restart_board_();
@@ -2152,6 +2156,7 @@ bool GamedayComponent::press_favorite(uint8_t slot) {
   }
   ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) slot, this->favorite_option_(slot).c_str());
   this->clear_held_(false);
+  this->wake_owner_pick_();
   // In Live games the button switches to Favorites, on that team.
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES)
     this->set_mode_((uint8_t) Mode::FAVORITES);
@@ -3982,6 +3987,12 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 // doesn't, so the restart can turn the panel back off.
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
+  if (!on && this->wake_loaded_ && this->wake_state_.lit) {
+    // Off and on again between two of the wake's checks still counts: the
+    // owner has the panel now, so a game called off no longer turns it off.
+    ::espn::wake_unlit(this->wake_state_);
+    this->save_wake_state_();
+  }
   if (!on || !this->wake_loaded_ || !this->wake_state_.asleep)
     return;
   ESP_LOGI(TAG, "Game-day wake: the panel was turned on, so After the game no longer keeps it off");
@@ -3990,13 +4001,24 @@ void GamedayComponent::set_power(bool on) {
   this->rebuild_state_(&this->last_fields_);
 }
 
-int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
+void GamedayComponent::wake_owner_pick_() {
+  if (!this->wake_loaded_ || !this->wake_state_.lit)
+    return;
+  ESP_LOGD(TAG, "Game-day wake: a new pick, so a game called off no longer turns the panel off");
+  ::espn::wake_unlit(this->wake_state_);
+  this->save_wake_state_();
+}
+
+int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
   int64_t best = 0;
-  auto take = [&](int64_t kick, bool tbd) {
+  auto take = [&](int64_t kick, bool tbd, League l) {
     if (kick <= 0 || tbd || now >= kick + ::espn::kWakeLateS)
       return;
-    if (best == 0 || kick < best)
+    if (best == 0 || kick < best) {
       best = kick;
+      if (league != nullptr)
+        *league = l;
+    }
   };
   if (this->favorites_mode_()) {
     // Every favorite, in the playlist or not: one outside it still takes
@@ -4008,9 +4030,9 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
         continue;  // a button-only team never wakes the panel
       if (e.game.valid && e.game.event_id == e.sched.event_id) {
         if (e.game.state == GameState::PRE)
-          take(e.game.kickoff_epoch, e.game.time_tbd);
+          take(e.game.kickoff_epoch, e.game.time_tbd, e.team->league);
       } else if (e.sched.valid && !e.sched.event_id.empty() && e.sched.kickoff_epoch > now) {
-        take(e.sched.kickoff_epoch, e.sched.time_tbd);
+        take(e.sched.kickoff_epoch, e.sched.time_tbd, e.team->league);
       }
     }
     return best;
@@ -4020,8 +4042,8 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
     // over the favorites' next start from the last scan.
     const GameSnapshot &g = this->game_;
     if (this->live_fallback_ && g.valid && g.state == GameState::PRE)
-      take(g.kickoff_epoch, g.time_tbd);
-    take(this->take_kick_, false);
+      take(g.kickoff_epoch, g.time_tbd, this->fallback_team_()->league);
+    take(this->take_kick_, false, (League) this->take_league_);
   }
   return best;
 }
@@ -4033,7 +4055,8 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
   if (!in.clock_valid)
     return in;
   in.now = (int64_t) this->time_->timestamp_now();
-  in.kick = this->owner_next_kick_(in.now);
+  League kick_league = this->wake_league_;
+  in.kick = this->owner_next_kick_(in.now, &kick_league);
   const ::espn::OwnerGames games = this->owner_games_();
   in.owner_live = ::espn::owner_live_wake(games);
   in.power_on = this->power_on_;
@@ -4053,6 +4076,11 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now) const {
   }
   const ::espn::LeagueInfo *info = ::espn::league_info(this->wake_league_);
   in.linger_s = (uint32_t) (info != nullptr ? info->linger_min : 30) * 60;
+  // A wake keeps the league of the game it woke for, in case that game is
+  // called off: no final comes, and the owner's last live game may be
+  // another sport's.
+  const ::espn::LeagueInfo *kick_info = ::espn::league_info(kick_league);
+  in.kick_linger_s = (uint32_t) (kick_info != nullptr ? kick_info->linger_min : 30) * 60;
   return in;
 }
 
@@ -4526,6 +4554,7 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   if (!owner_pick)
     return;
   // Somebody changed what the panel follows, so they are looking at it.
+  this->wake_owner_pick_();
   this->fire_action_("user_pick");
   this->fx_between_end_("a new pick");
 }
@@ -5645,6 +5674,7 @@ void GamedayComponent::keep_scan_rest_() {
     r.pending.swap(j.pending);
     r.next_kickoff = j.next_kickoff;
     r.fav_kickoff = j.fav_kickoff;
+    r.fav_kick_league = j.fav_kick_league;
     r.scan_ok = j.scan_ok;
     r.want_finals = j.want_finals;
   }
@@ -5670,6 +5700,7 @@ bool GamedayComponent::start_scan_rest_(Job &j) {
   j.pending.swap(r.pending);
   j.next_kickoff = r.next_kickoff;
   j.fav_kickoff = r.fav_kickoff;
+  j.fav_kick_league = r.fav_kick_league;
   j.scan_ok = r.scan_ok;
   j.want_finals = r.want_finals;
   ::espn::reset_in_place(r);
@@ -5771,9 +5802,12 @@ void GamedayComponent::run_job_() {
         if (f.league == (uint8_t) l)
           watch.push_back(f.id);
       const size_t had = j.live.size();
+      const int64_t fav_kick_was = j.fav_kickoff;
       j.scan_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
                                           watch.empty() ? nullptr : &watch, &j.fav_kickoff) &&
                   j.scan_ok;
+      if (j.fav_kickoff != fav_kick_was)
+        j.fav_kick_league = (uint8_t) l;
       if (j.sport_lg != 0 && !((j.sport_lg >> (uint8_t) l) & 1u)) {
         // A sport playlist reads this league for its own teams' games alone.
         std::vector<::espn::TeamRef> mine;
@@ -6016,8 +6050,10 @@ void GamedayComponent::apply_job_() {
       int64_t tnow = (int64_t) this->time_->timestamp_now();
       int64_t at = ::espn::take_over_rescan_at(tnow, j.fav_kickoff);
       this->take_scan_at_ = j.scan_ok ? at : ::espn::take_over_rescan_keep(tnow, at, this->take_scan_at_);
-      if (j.scan_ok)
+      if (j.scan_ok) {
         this->take_kick_ = j.fav_kickoff;
+        this->take_league_ = j.fav_kick_league;
+      }
     } else {
       this->take_scan_at_ = 0;
       this->take_kick_ = 0;
