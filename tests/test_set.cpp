@@ -124,6 +124,7 @@ struct Settings {
   int f1scenes{kF1AllScenes};
   bool f1moments{true};
   std::string f1driver;
+  int f1look{0};
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
   bool golfmoments{true};
@@ -277,6 +278,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
+  num("f1look", s.f1look);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -651,6 +653,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
+    case SetKind::F1_LOOK: s.f1look = op.value; break;
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
@@ -846,6 +849,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   }
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
+  doc["f1look"] = s.f1look;
   {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
@@ -1153,6 +1157,9 @@ void test_parse_set() {
   SCHECK(!parse_set("f1scenes", "track,", op, kFavMax), "f1scenes refuses a missing word");
   SCHECK(!parse_set("f1scenes", "track,map", op, kFavMax), "f1scenes refuses an unknown scene");
   SCHECK(parse_set("f1moments", "0", op, kFavMax) && op.kind == SetKind::F1_MOMENTS && !op.on, "f1moments 0");
+  SCHECK(parse_set("f1look", "2", op, kFavMax) && op.kind == SetKind::F1_LOOK && op.value == 2, "f1look 2 the tower");
+  SCHECK(!parse_set("f1look", "3", op, kFavMax), "f1look past the last is refused");
+  SCHECK(!parse_set("f1look", "tower", op, kFavMax), "f1look takes no name");
   SCHECK(parse_set("f1driver", "nor", op, kFavMax) && op.kind == SetKind::F1_DRIVER && op.text == "NOR",
          "f1driver reads lower case as upper");
   SCHECK(parse_set("f1driver", "", op, kFavMax) && op.text.empty(), "f1driver empty follows nobody");

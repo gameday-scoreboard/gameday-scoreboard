@@ -310,7 +310,7 @@ INITIAL = {
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
-    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
+    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "", "f1look": 0,
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
            "drivers": []},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
@@ -1386,6 +1386,9 @@ def apply_set(kv):
                 STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
+        elif k == "f1look":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["f1look"] = int(v)
         elif k == "f1driver":
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
@@ -1800,7 +1803,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3), "f1look": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

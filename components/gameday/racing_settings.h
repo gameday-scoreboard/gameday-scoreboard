@@ -35,6 +35,14 @@ inline void f1_scenes_text(uint8_t bits, char *out, size_t n) {
   scene_bits_text(bits, kF1SceneKeys, (uint8_t) F1Scene::COUNT, out, n);
 }
 
+// The f1look setting, the look on a bigger screen while a race runs
+// (racing_big.h): 0 the big track and the timing tower take turns, 1 the
+// big track, 2 the timing tower. Saved in a byte that was spare, so a panel
+// nobody picked a look on reads 0; a number this firmware doesn't know takes
+// turns too.
+constexpr uint8_t kF1LookPicks = 3;
+inline uint8_t f1_look_from_stored(uint8_t v) { return v < kF1LookPicks ? v : 0; }
+
 // A followed driver's code: two or three letters A to Z, or empty for none.
 inline bool f1_code_ok(const char *s) {
   if (s == nullptr)

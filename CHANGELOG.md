@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+On a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up for the whole race.
+
+### ✨ New
+
+- 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
+
 ## v2026.12.1
 
 Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score ticker runs every game of the day across the screen, F1 draws each race's own circuit, and the device page can send support a problem report.

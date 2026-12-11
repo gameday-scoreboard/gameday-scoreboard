@@ -8163,6 +8163,7 @@ void GamedayComponent::load_f1_() {
     this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
   if (this->f1_data_.prefs.moments > 1)
     this->f1_data_.prefs.moments = 1;
+  this->f1_data_.prefs.look = ::espn::f1_look_from_stored(this->f1_data_.prefs.look);
   this->f1_data_.prefs.driver[3] = '\0';
   if (!::espn::f1_code_ok(this->f1_data_.prefs.driver))
     memset(this->f1_data_.prefs.driver, 0, sizeof(this->f1_data_.prefs.driver));
@@ -8175,8 +8176,9 @@ void GamedayComponent::set_f1_(const PrefsF1 &p) {
   this->f1_data_.prefs = p;
   char text[40];
   ::espn::f1_scenes_text(p.scenes, text, sizeof(text));
-  ESP_LOGI(TAG, "F1: scenes %s, moments %s, following %s", text, p.moments ? "on" : "off",
-           p.driver[0] != '\0' ? p.driver : "nobody");
+  static const char *const kLooks[::espn::kF1LookPicks] = {"taking turns", "big track", "timing tower"};
+  ESP_LOGI(TAG, "F1: scenes %s, moments %s, following %s, bigger screens %s", text, p.moments ? "on" : "off",
+           p.driver[0] != '\0' ? p.driver : "nobody", kLooks[::espn::f1_look_from_stored(p.look)]);
   if (scenes) {
     // The new pick's scene now, not after the old one's turn.
     this->f1_data_.dir.scene = ::espn::F1Scene::COUNT;
@@ -8509,6 +8511,7 @@ void GamedayComponent::apply_f1_job_() {
   in.dir = &d.dir;
   in.outline = ::espn::f1_circuit_outline(d.week.circuit);
   in.follow = this->f1_follow_();
+  in.look = this->f1_data_.prefs.look;
   in.now_ms = now;
   char when[24] = "";
   const int s = this->f1_session_();
@@ -9325,6 +9328,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     doc["f1scenes"] = (const char *) scenes;
     doc["f1moments"] = this->f1_data_.prefs.moments != 0;
     doc["f1driver"] = (const char *) this->f1_data_.prefs.driver;
+    doc["f1look"] = this->f1_data_.prefs.look;
     const F1Data &d = this->f1_data_;
     const int s = this->f1_session_();
     JsonObject f1 = doc["f1"].to<JsonObject>();
@@ -12680,6 +12684,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::F1_MOMENTS:
         f1.moments = op.on ? 1 : 0;
+        break;
+      case ::espn::SetKind::F1_LOOK:
+        f1.look = (uint8_t) op.value;
         break;
       case ::espn::SetKind::F1_DRIVER:
         memset(f1.driver, 0, sizeof(f1.driver));

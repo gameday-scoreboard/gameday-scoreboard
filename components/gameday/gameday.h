@@ -1535,7 +1535,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t scenes;    // the scenes picked, a bit per ::espn::F1Scene, at least one
     uint8_t moments;   // 1: lights out, overtakes and the flag cut in
     char driver[4];    // the followed driver's code, "NOR"; "" for none
-    uint8_t spare[10];
+    uint8_t look;      // f1look, the look on a bigger screen during races (racing_settings.h); 0 turns
+    uint8_t spare[9];
   } __attribute__((packed));
   static_assert(sizeof(PrefsF1) == 16,
                 "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");

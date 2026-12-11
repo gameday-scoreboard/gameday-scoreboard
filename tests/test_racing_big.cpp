@@ -422,6 +422,82 @@ static void test_turns() {
   }
 }
 
+// The owner's Look: one look all race, whatever the clock; 0 takes turns,
+// and a number this firmware doesn't know does too.
+static void test_look_pick() {
+  CHECK_EQ((int) f1_look_from_stored(0), 0);
+  CHECK_EQ((int) f1_look_from_stored(2), 2);
+  CHECK_EQ((int) f1_look_from_stored(3), 0);
+  CHECK_EQ((int) f1_look_from_stored(255), 0);
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 12);
+    gaps(p.r, {840, 4200, 6900, 11500, 14000, 21300, 30200, 33800, 41000, 44500, 47900});
+    p.in.look = 2;
+    for (uint32_t t : {50000u, 50000u + 24000u, 50000u + 48000u, 50000u + 600000u}) {
+      p.in.now_ms = t;
+      CHECK(p.draw() == F1Screen::SCENE);
+      CHECK(p.has("BATTLE FOR P1"));
+    }
+    p.in.look = 1;
+    for (uint32_t t : {50000u + 624000u, 50000u + 648000u}) {
+      p.in.now_ms = t;
+      p.draw();
+      CHECK(!p.has("BATTLE FOR P1"));
+    }
+    // Back to turns: they go on from the turn they were on
+    p.in.look = 0;
+    p.in.now_ms = 50000 + 700000;
+    p.draw();
+    const bool tower = p.has("BATTLE FOR P1");
+    p.in.now_ms += 24000;
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1") != tower);
+    // Moments and the running order don't change with the look
+    p.in.look = 2;
+    p.d.scene = F1Scene::COUNT;
+    CHECK(p.draw() == F1Screen::ORDER);
+  }
+}
+
+// A lapped car's row says how many laps down in place of a gap.
+static void test_tower_lapped() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 6);
+    p.look(F1Look::TOWER);
+    gaps(p.r, {840, 4200, 6900, -1, -1});
+    p.r.car[4].laps = 8;
+    p.r.car[5].laps = 7;
+    p.draw();
+    CHECK(p.has("+1L") && p.has("+2L"));
+    CHECK(p.tidy());
+  }
+}
+
+// "Closing on" comes from each lap's first gap, read while the tower is up
+// too: the big track's line after the tower's turn knows the lap that went by.
+static void test_trend_under_tower() {
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 4);
+    gaps(p.r, {2000, 3500, 10000});
+    p.in.follow = 2;
+    p.in.now_ms = 50000;
+    p.draw();
+    CHECK(p.has("behind C01"));
+    // The tower's turn; the next lap starts 0.1 s nearer while it's up
+    p.in.now_ms = 50000 + 24000;
+    p.r.lap = 11;
+    p.r.car[2].gap_ms = 3400;
+    p.draw();
+    CHECK(p.has("BATTLE FOR P2"));
+    // The big track again, later in that lap
+    p.in.now_ms = 50000 + 48000;
+    p.r.car[2].gap_ms = 3450;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P2"));
+    CHECK(p.has("+1.45") && p.has("closing on C01"));
+  }
+}
+
 static void test_tower() {
   for (auto &s : kSizes) {
     Page p(s[0], s[1], 12);
@@ -636,6 +712,9 @@ int main() {
   test_circuits();
   test_turns();
   test_tower();
+  test_look_pick();
+  test_tower_lapped();
+  test_trend_under_tower();
   test_tower_without_gaps();
   test_trails();
   test_tags();
