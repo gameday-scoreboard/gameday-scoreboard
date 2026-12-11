@@ -1,6 +1,7 @@
 [
   "mode",
   "rotate",
+  "rotsec",
   "fav1",
   "fav2",
   "fav3",
@@ -36,6 +37,7 @@
   "jump",
   "banner",
   "leaders",
+  "scores",
   "night",
   "nightstart",
   "nightend",
@@ -52,8 +54,11 @@
   "town",
   "wxon",
   "wxunit",
+  "wxline",
+  "wxlook",
   "flrad",
   "flface",
+  "fllook",
   "flrx",
   "flkey",
   "f1scenes",
@@ -61,6 +66,8 @@
   "f1driver",
   "golfscenes",
   "golfmoments",
+  "ufccards",
+  "ufcfighters",
   "cards",
   "leaderboards",
   "wake",
@@ -83,5 +90,7 @@
   "celebnow",
   "walk",
   "hometeams",
-  "offer"
+  "offer",
+  "big",
+  "serpentine"
 ]

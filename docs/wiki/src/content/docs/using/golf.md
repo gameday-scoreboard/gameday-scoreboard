@@ -17,7 +17,7 @@ You don't need to follow any golfer for this. The card stays greyed out, with **
 
 ## Follow a golfer
 
-On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop.
+On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
 
 A golfer you follow:
 
@@ -28,6 +28,8 @@ A golfer you follow:
 
 A golfer who isn't playing this week simply isn't on the board. They come back the next time they play.
 
+Some weeks a tour plays two tournaments at once. The board is the one your golfer is playing; with no golfer followed in either, it's the first one ESPN lists.
+
 Golf has no games, so it never joins [Live games](/using/modes/), and a golfer isn't offered in a [playlist](/using/favorites/) or on a remote button. A panel in Live games that follows only golfers follows every league until you pick leagues, as a panel with no favorites does, and a golf tour can't be picked there. A panel in Favorite teams that follows only golfers has no team yet, so it plays every league's live games and shows the **Pick your team in the app** code until you add one.
 
 The search needs the phone or computer you're using to reach ESPN. The panel keeps each golfer's name with their ESPN number, so the golfer shows by name on any phone or computer you open the device page on, and in a [backup](/using/backup/).
@@ -36,7 +38,7 @@ The search needs the phone or computer you're using to reach ESPN. The panel kee
 
 The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, five seconds a page, and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
 
-While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon.
+While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon. If ESPN answers with no tournament at all while one is being played, the panel keeps the leaderboard it has and reads again at the same pace.
 
 Between tournaments, the last final stays up for four days. After that the card takes no turns until the next tournament has scores: ESPN lists the field before an event with everyone level, in no order, and that isn't a leaderboard. The panel checks every few hours, and every half hour from 12 hours before the event's date.
 
@@ -79,7 +81,7 @@ Some things the board shows only as ESPN has them:
 
 ## The Golf page
 
-**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow. It's the last page under **Showing**, after F1.
+**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow.
 
 ### Turning it on
 
@@ -93,8 +95,8 @@ While the page is up, the panel reads the leaderboard as often as it does for th
 
 The **Golf page** card on the device page's Customize tab has a switch for each scene:
 
-- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round, like **LEADER THRU 14** or **7 OF THE TOP 10 UNDER PAR**.
-- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them.
+- **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round: **LEADER THRU 14**, the best round today in the top ten, or **7 OF THE TOP 10 UNDER PAR**, one at a time, the next one each time Movers today comes round.
+- **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them, colored by how the hole went: gold for an eagle or a hole in one, red for a birdie, blue for a bogey and purple for a double bogey or worse, with a par left plain. The par comes from ESPN's score against par for each hole, so a round on the second course of a week played on two is colored by that course's pars. Next to the scorecard is the hole they're on and its par, like **ON 10 P4**, in a week played on one course. ESPN leaves out the score against par for four or more over; the panel then takes that hole's par from the rest of the field, and in a week on two courses, where it can't tell which course's par fits, it leaves that round's cells plain.
 - **Course map**: all 18 holes of the week's course, with every golfer on the board as a dot on the hole they're playing, walking up it between reads. On a course the panel has a map of (the majors' venues, TPC Sawgrass for the Players, and the courses of the signature events), it's the real course, from OpenStreetMap, with its name in the top line and the leaders' names and scores beside the map, whichever event is played there. Anywhere else, and in a week played on two courses at once, the 18 holes fill the screen side by side, each drawn from its par. The panel asks ESPN for the course once a tournament; while ESPN doesn't answer, it draws the holes from their par and asks again at the next read. A golfer who starts on the 10th tee is still on the right hole.
 - **Hole cam**: the last hole your golfer finished (the 9th once a round started on the 10th tee is done), or the leader's when nobody you follow has finished one, replayed from above: each shot down the fairway, a zoom onto the green for the putts, the ball dropping in, then the result, like **BIRDIE**. On a course the panel has a map of, it's the real hole's shape; anywhere else it's a hole drawn from its par. ESPN sends how many strokes a golfer took on each hole, not where the ball went, so the shots are drawn to fit the real score: the hole, its par and the strokes are real, the path of each shot isn't. A hole shows up once a read has its score, so the replay comes a few minutes after the hole is played, behind the broadcast.
 
@@ -104,6 +106,8 @@ A golfer from a country the panel has no flag for gets a grey box. Places moved 
 
 A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway. Its course map shows the 18 holes side by side, never the whole course at once: on a course the panel has a map of, each is that hole's real shape.
 
+The real courses and holes are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
+
 **Your golfer** and the **Hole cam** are for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
 
 ### Moments
@@ -111,19 +115,20 @@ A single 64x64 panel shows the same scenes with shorter names, three letters on 
 With **Moments** on (the switch on the **Golf page** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
 
 - **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
-- **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over.
+- **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over, under their name (on a 64 wide panel, the name is on the top line).
 - **Birdie** by a golfer you follow: the putt rolling in, then **BIRDIE** and their score.
-- **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it.
+- **New leader**, or a tie at the top, from the third round on, or any round when a golfer you follow is in it. A tie crowns the golfer who just caught up, and the board under the crown has the latest scores.
+- **Cut line**: once ESPN makes the cut after the second round, the last three golfers through and the best two who missed slide up, the line settles under the last golfer on the number (in gold), **MADE IT** stamps on (**IN** on a 64x64 panel), and the count of golfers playing the weekend.
 - **Back nine**: the leaders turning for home on the last day.
 - **Playoff**: the golfers walking onto the tee, and the winner with the trophy once ESPN names one.
 
-Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score. A golfer still finishing an earlier round, after a weather delay, has no total yet, so their eagle or birdie film shows their name without a score. A film's place counts the same golfers the board does: golfers who missed the cut or withdrew don't count.
+Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie or the cut line, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score. A golfer still finishing an earlier round, after a weather delay, has no total yet, so their eagle or birdie film shows their name without a score. A film's place counts the same golfers the board does: golfers who missed the cut or withdrew don't count.
 
-The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader and playoff films play.
+The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader, cut line and playoff films play.
 
 ### Before and between tournaments
 
-Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With no tournament this week it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
+Before a tournament has scores, the page shows its name and the day it starts, like **STARTS THU DEC 4**. With more than one tour on and none playing, it names the tournament that starts first, on whichever tour. With no tournament this week on any of them it says so. While the panel is reading the leaderboard for the first time, it says **Loading the leaderboard**.
 
 If the leaderboard can't be read, the page keeps the last one it has. When that one is over an hour old during a round, or a tournament's start time has passed and the panel hasn't read it for an hour, it says **No scores right now, trying again** and keeps trying. That beats another tour's result from last week, so a round under way never shows as no tournament. Right after a power cut, until the panel has the time from the internet, it says **Waiting for the clock**.
 

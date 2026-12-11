@@ -37,14 +37,16 @@ std::string slurp(const char *path) {
   return ss.str();
 }
 
-// A release build on two panels wide, as gameday-common.yaml builds it.
-// It is the panel the settings fixture was saved from.
+// A release build showing two panels wide in one row; gameday-common.yaml
+// builds it to drive up to four wide and two rows. It is the panel the
+// settings fixture was saved from.
 SettingsTarget full_target() {
   SettingsTarget t;
   t.name = "gameday-a1b2c3";
   t.fav_max = 16;
   t.panels = 2;
-  t.max_panels = 2;
+  t.max_panels = 4;
+  t.max_rows = 2;
   t.autoupd = true;
   t.beta = true;
   t.brightness = true;
@@ -131,6 +133,16 @@ void test_export() {
   SCHECK(got2 ==
              R"({"schema":1,"favs":["nfl:6","","mlb:15"],"live":["mlb","nhl"],"tz":"US Eastern","tzauto":false})",
          "export with an empty slot: %s", got2.c_str());
+
+  // A square says its rows; one row writes none, as before there were rows.
+  for (int rows : {1, 2}) {
+    JsonDocument s3, out3;
+    s3["panels"] = 2;
+    s3["rows"] = rows;
+    settings_from_state(s3.as<JsonObjectConst>(), 0, -1, -1, out3);
+    SCHECK(out3["panels"] == 2 && (rows == 2 ? out3["rows"] == 2 : out3["rows"].isNull()),
+           "export of %d rows: panels %d, rows %d", rows, out3["panels"] | 0, out3["rows"] | 0);
+  }
 }
 
 void test_types() {
@@ -412,6 +424,55 @@ void test_left_out() {
   lb = find(in, SetKind::LEADERBOARDS);
   SCHECK(lb != nullptr && lb->value == 0 && lb->named == leaderboard_sport_mask(Sport::GOLF), "golf: didn't turn golf off");
 
+  // The F1 and golf pages' scenes: one this firmware lacks is left out and
+  // listed, and the scenes it has and the rest of the backup restore.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"track,newscene,battle","golfscenes":"newscene,golfer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr, "an unknown scene refused the backup: '%s'",
+         in.error.c_str());
+  const SetOp *scenes = find(in, SetKind::F1_SCENES);
+  SCHECK(skipped(in, "f1scenes=newscene") && scenes != nullptr && scenes->mask == 0x05,
+         "f1scenes wasn't kept to the track map and the battle cam");
+  scenes = find(in, SetKind::GOLF_SCENES);
+  SCHECK(skipped(in, "golfscenes=newscene") && scenes != nullptr && scenes->mask == 0x02,
+         "golfscenes wasn't kept to your golfer");
+  SCHECK(in.skipped.size() == 2, "%d left out, expected the two unknown scenes", (int) in.skipped.size());
+  // Only unknown scenes: the panel keeps its own.
+  in = import(R"({"schema":1,"rotate":30,"f1scenes":"newscene","golfscenes":"one,two"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::F1_SCENES) == nullptr &&
+             find(in, SetKind::GOLF_SCENES) == nullptr && skipped(in, "f1scenes=newscene") &&
+             skipped(in, "golfscenes=one") && skipped(in, "golfscenes=two"),
+         "a backup with only unknown scenes: '%s'", in.error.c_str());
+  // UFC: a Fight cards choice from newer firmware, and fighters past the
+  // panel's 8 or that it can't read, are left out and listed.
+  in = import(R"({"schema":1,"rotate":30,"ufccards":"title"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_CARDS) == nullptr &&
+             skipped(in, "ufccards=title") && in.skipped.size() == 1,
+         "ufccards=title: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"1:A,2:B,3:C,2:B,4:D,5:E,6:F,7:G,8:H,9:I"})");
+  const SetOp *fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && fighters != nullptr &&
+             fighters->text == "1:A,2:B,3:C,4:D,5:E,6:F,7:G,8:H" && skipped(in, "ufcfighters=9:I") &&
+             in.skipped.size() == 1,
+         "a ninth fighter: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"4285679:Israel Adesanya,x9:Newer,"})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text == "4285679:Israel Adesanya" &&
+             skipped(in, "ufcfighters=x9:Newer") && in.skipped.size() == 1,
+         "a fighter it can't read: '%s'", in.error.c_str());
+  // None it can read: the panel keeps its own. None at all: it follows nobody.
+  in = import(R"({"schema":1,"rotate":30,"ufcfighters":"x9:Newer"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ROTATE) != nullptr && find(in, SetKind::UFC_FIGHTERS) == nullptr,
+         "only a fighter it can't read: '%s'", in.error.c_str());
+  in = import(R"({"schema":1,"ufcfighters":""})");
+  fighters = find(in, SetKind::UFC_FIGHTERS);
+  SCHECK(in.error.empty() && fighters != nullptr && fighters->text.empty(), "no fighters didn't restore");
+  refused(R"({"schema":1,"ufccards":1})", "ufccards as a number");
+  // Text that isn't a list of scenes still refuses the document.
+  refused(R"({"schema":1,"f1scenes":""})", "no scenes");
+  refused(R"({"schema":1,"f1scenes":"track,"})", "a scene missing after the comma");
+  refused(R"({"schema":1,"golfscenes":"newscene,,board"})", "a scene missing between commas");
+  refused(R"({"schema":1,"golfscenes":"board,newscene,board"})", "a scene twice");
+
   // A golfer comes back with the name the backup carries after the id.
   in = import(R"({"schema":1,"favs":["nfl:6","pga:9478:Scottie Scheffler","pga:46046"]})");
   const SetOp *favs = find(in, SetKind::FAVS);
@@ -513,6 +574,93 @@ void test_other_panel() {
   refused(R"({"schema":1,"name":"gameday-ffffff","nick":5})", "another panel's nickname as a number");
   in = import(R"({"schema":1,"name":"gameday-ffffff","panels":3})");
   SCHECK(in.error.empty() && skipped(in, "panels=3") && in.kept.empty(), "a third panel wasn't left out");
+
+  // Shapes: "panels" wide by "rows", and no "rows" is one row. This panel
+  // is two wide in one row.
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":2})");
+  const SetOp *shape = find(in, SetKind::PANELS);
+  SCHECK(in.error.empty() && in.skipped.empty() && shape != nullptr && shape->value == 2 && shape->mask == 2 &&
+             in.restart,
+         "this panel's own two rows of two didn't come back");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":4})");
+  shape = find(in, SetKind::PANELS);
+  SCHECK(in.error.empty() && shape != nullptr && shape->value == 4 && shape->mask == 1 && in.restart,
+         "this panel's own four wide didn't come back");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":1})");
+  SCHECK(in.error.empty() && in.skipped.empty() && !in.restart, "the shape it already has restarted the panel");
+  // The same width in two rows is another panel's shape: kept, not applied.
+  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":2,"rows":2})");
+  SCHECK(in.error.empty() && in.kept.size() == 1 && in.kept[0] == "panels" && find(in, SetKind::PANELS) == nullptr,
+         "another panel's two rows: %zu kept", in.kept.size());
+  // Not shapes: two rows of four, two rows of one, three rows.
+  for (const char *bad : {R"({"schema":1,"name":"gameday-a1b2c3","panels":4,"rows":2})",
+                          R"({"schema":1,"name":"gameday-a1b2c3","panels":1,"rows":2})",
+                          R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":3})"}) {
+    in = import(bad);
+    SCHECK(in.error.empty() && in.skipped.size() == 1 && find(in, SetKind::PANELS) == nullptr && !in.restart,
+           "%s: not left out", bad);
+  }
+  refused(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":"2"})", "rows as text");
+
+  // What a screen two rows tall shows: "game" or "scores". A change restarts
+  // a screen that has two rows; one row keeps it for later and carries on.
+  // A word from newer firmware is left out and listed.
+  SettingsTarget square = full_target();
+  square.rows = 2;
+  in = import(R"({"schema":1,"big":"scores"})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 1,
+         "big scores on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"game"})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr && find(in, SetKind::BIG)->value == 0,
+         "big game where it is game already: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"scores"})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::BIG) != nullptr, "big scores on one card: %s, restart %d",
+         in.error.c_str(), in.restart);
+  SettingsTarget strip = full_target();
+  strip.panels = 4;
+  in = import(R"({"schema":1,"big":"scores"})", strip);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::BIG) != nullptr, "big scores on four in a row: %s, restart %d",
+         in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"big":"wall","down":false})", square);
+  SCHECK(in.error.empty() && skipped(in, "big=wall") && find(in, SetKind::BIG) == nullptr && !in.restart,
+         "big with a word this firmware has no layout for: %s", in.error.c_str());
+  refused(R"({"schema":1,"big":1})", "big as a number");
+
+  // Serpentine is how this panel's rows are cabled, so it comes back like the
+  // shape: from this panel's own file only, and a change restarts a screen of
+  // two rows. Another panel's (or a file with no name) is kept out and listed
+  // when it differs.
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square);
+  SCHECK(in.error.empty() && in.restart && find(in, SetKind::SERPENTINE) != nullptr &&
+             find(in, SetKind::SERPENTINE)->on && in.kept.empty(),
+         "own serpentine on two rows: %s, restart %d", in.error.c_str(), in.restart);
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})");
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine on one row: %s, restart %d", in.error.c_str(), in.restart);
+  SettingsTarget square_serp = square;
+  square_serp.serpentine = true;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", square_serp);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) != nullptr,
+         "own serpentine where it is on already: restart %d", in.restart);
+  in = import(R"({"schema":1,"name":"gameday-ffffff","serpentine":true,"down":false})", square);
+  SCHECK(in.error.empty() && !in.restart && find(in, SetKind::SERPENTINE) == nullptr && in.kept.size() == 1 &&
+             in.kept[0] == "serpentine" && find(in, SetKind::DOWN) != nullptr,
+         "another panel's serpentine: %zu kept, restart %d", in.kept.size(), in.restart);
+  in = import(R"({"schema":1,"serpentine":false})", square);
+  SCHECK(in.error.empty() && in.kept.empty() && find(in, SetKind::SERPENTINE) == nullptr,
+         "a file with no name and the same serpentine: %zu kept", in.kept.size());
+  refused(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":1})", "serpentine as a number");
+  SettingsTarget no_layout = full_target();
+  no_layout.panels = no_layout.max_panels = 0;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","serpentine":true})", no_layout);
+  SCHECK(in.error.empty() && skipped(in, "serpentine") && find(in, SetKind::SERPENTINE) == nullptr,
+         "serpentine on a build with no panel layout: %s", in.error.c_str());
+  // A build that drives one row leaves a square's backup out.
+  SettingsTarget row = full_target();
+  row.max_rows = 1;
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","panels":2,"rows":2})", row);
+  SCHECK(in.error.empty() && skipped(in, "panels=2x2") && find(in, SetKind::PANELS) == nullptr,
+         "two rows onto a one-row build wasn't left out");
 }
 
 // The same start and end would leave the schedule on and never running: the
@@ -613,6 +761,68 @@ void test_playlists() {
          "a Live games backup's sport row would switch the mode");
   in = import(R"({"schema":1,"mode":4,"sport":"hockey"})");
   SCHECK(in.error.empty() && find(in, SetKind::SPORT) != nullptr, "a Favorite teams backup lost its sport row");
+  // Saved during a schedule's hours, the backup has what the owner picked, not
+  // the playlist the schedule put on. Modes: 4 Favorite teams, 5 Live games.
+  auto during = [](const char *state, uint32_t sched) {
+    JsonDocument s, o;
+    deserializeJson(s, state);
+    settings_from_state(s.as<JsonObjectConst>(), 0, -1, -1, o, sched);
+    return std::to_string(o["mode"] | -1) + "," + std::to_string(o["list"] | -1) + "," + std::string(o["sport"] | "-");
+  };
+  const char *on = R"({"mode":4,"list":1,"sched":1,"sport":""})";
+  std::string got = during(on, sched_backup(1, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "5,0,-", "Live games before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {0, 2, 0}));
+  SCHECK(got == std::string("4,0,") + kSportKeys[1], "a sport row before the hours: saved %s", got.c_str());
+  got = during(R"({"mode":5,"list":1,"sched":1,"sport":""})", sched_backup(1, 1, true, 5, 4, {2, 0, 0}));
+  SCHECK(got == "5,2,-", "Live games picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":2,"sched":1,"sport":""})", sched_backup(1, 2, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":1,"sched":0,"sport":""})", sched_backup(0, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,1,none", "no schedule on: saved %s", got.c_str());
+  // A button-only team held in Favorite teams is the owner's pick during the
+  // hours too (sched_other_): the backup keeps the mode and the playlist
+  // Favorite teams goes back to, not the scheduled one.
+  got = during(on, sched_backup(1, 1, true, 4, 5, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "a button-only team held during the hours: saved %s", got.c_str());
+  // That backup restored on the same panel while the hours are still on: the
+  // restored pick (2) lets go of the scheduled playlist (1). Kept on, the
+  // tick reads 2 as picked during the hours and leaves the schedule off.
+  in = import(R"({"schema":1,"mode":4,"list":2,"sport":"none"})");
+  SCHECK(in.error.empty() && settings_picks(in), "a restored pick didn't count as one");
+  SCHECK(sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a restored playlist kept the schedule's marks");
+  SCHECK(!schedule_step(1, 1, 2, false, false).start, "kept on, the hours would start again");
+  SchedStep again = schedule_step(1, 0, 2, false, false);
+  SCHECK(again.start && again.list == 1, "let go, the hours didn't start again");
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 3, 0), "a sport row restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 0, 2), "a tournament row restored kept the schedule's marks");
+  in = import(R"({"schema":1,"rotate":3})");
+  SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing counted as a pick");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a backup that picks nothing let go of the schedule");
+  // A backup from before backups kept the owner's pick, saved during the hours,
+  // has the scheduled playlist (1) itself. Restored during them, the schedule
+  // keeps what it goes back to (2): cleared, the next start would remember 1.
+  in = import(R"({"schema":1,"mode":4,"list":1,"sport":"none"})");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 1, false, 0, 0), "an older backup's scheduled playlist let go");
+  SchedStep over = schedule_step(0, 1, 1, false, false);
+  SCHECK(over.restore, "kept, the end of the hours didn't go back");
+  SCHECK(!sched_lets_go(true, 0, 2, false, 0, 0), "nothing scheduled, nothing to let go");
+  // The same older backup saved in Live games during the hours: Live games
+  // with the scheduled playlist (1) under it. The schedule lets go, and
+  // Favorite teams goes back to the earlier pick (2), so the next start
+  // remembers 2, not the scheduled playlist.
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SchedBack keep = sched_let_go_playing(1, 1, 0, 0, {2, 0, 0});
+  SCHECK(keep.list == 2 && keep.sport == 0, "Live games over the scheduled playlist kept it: %d", keep.list);
+  keep = sched_let_go_playing(1, 1, 0, 0, {0, 3, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "the sport row before the hours was lost");
+  keep = sched_let_go_playing(1, 2, 0, 0, {3, 0, 0});
+  SCHECK(keep.list == 2, "a restored playlist gave way to the one before the hours");
+  keep = sched_let_go_playing(1, 0, 3, 0, {2, 0, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "a restored sport row gave way");
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");
@@ -752,6 +962,11 @@ void test_fullest_fits() {
       e["w"] = 3600;
     }
   }
+  std::string fighters;  // and eight fighters
+  for (int i = 0; i < kUfcFightersMax; i++)
+    fighters += (i ? "," : "") + std::to_string(4000000000u + i) + ":" + name;
+  state["ufccards"] = "maincard";
+  state["ufcfighters"] = fighters;
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');

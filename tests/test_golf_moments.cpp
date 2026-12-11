@@ -378,6 +378,16 @@ static void test_rsm_replay(const Rsm &t) {
     const Golfer &outside = t.field[m.outside];
     CHECK_EQ(in.to_par[0] + in.to_par[1], -2);
     CHECK_EQ(outside.to_par[0] + outside.to_par[1], -1);
+    // The film's rows, worked out from the fixture's field order (the
+    // final's): the last three on -2, Silverman last on the number, then
+    // the first two on -1.
+    const char *rows[kCutRows] = {"9040", "2283", "8910", "9569", "9600"};
+    const int totals[kCutRows] = {-2, -2, -2, -1, -1};
+    for (int i = 0; i < kCutRows; i++) {
+      CHECK(m.rows[i] >= 0);
+      if (m.rows[i] >= 0) CHECK(t.field[m.rows[i]].id == rows[i]);
+      CHECK_EQ(m.row_total[i], totals[i]);
+    }
   }
 
   // Round 4 at the top, in this order: Greyserman joins Thorbjornsen and
@@ -408,6 +418,10 @@ static void test_rsm_replay(const Rsm &t) {
     CHECK(top_is(t, r4[6].m, {kLi, kGreyserman, kThorbjornsen}));
     CHECK(top_is(t, r4[7].m, {kPenge, kLi, kGreyserman, kThorbjornsen}));
     CHECK_EQ(r4[7].m.total, -16);
+    // In a tie the film crowns the golfer who caught up, not the one who led.
+    CHECK(t.field[r4[2].m.top[0]].id == std::string(kGreyserman));
+    CHECK(t.field[r4[4].m.top[0]].id == std::string(kHojgaard));
+    CHECK(t.field[r4[7].m.top[0]].id == std::string(kPenge));
   }
   int hojgaard_alone = 0;
   for (const Fired &f : of_kind(r, GolfMomentKind::kNewLeader)) {
@@ -630,6 +644,15 @@ static void test_withdrawn(const Rsm &t) {
     CHECK_EQ(out.list[0].inside, 0);
     CHECK_EQ(out.list[0].inside_total, -9);
     CHECK_EQ(out.list[0].outside, -1);
+    // One through and nobody else finished 36 holes: Penge goes third, on
+    // the number, and the other rows are empty.
+    CHECK_EQ(out.list[0].rows[0], -1);
+    CHECK_EQ(out.list[0].rows[1], -1);
+    CHECK_EQ(out.list[0].rows[2], 0);
+    CHECK_EQ(out.list[0].row_total[2], -9);
+    CHECK_EQ(out.list[0].rows[3], -1);
+    CHECK_EQ(out.list[0].rows[4], -1);
+    CHECK_EQ(out.list[0].row_total[4], kNoTotal);
   }
 
   read.round = 3;
@@ -749,6 +772,78 @@ static void test_athlete_number() {
   CHECK_EQ(espn::golf::detail::athlete_number("-4"), 0);
 }
 
+// Three golfers in round 3, listed A, B, C, with these totals over rounds 1
+// to 3 (no holes, so each round counts as finished).
+static void set_three(GolfCompetitor *f, int a, int b, int c) {
+  const char *ids[3] = {"9001", "9002", "9003"};
+  const int totals[3] = {a, b, c};
+  for (int i = 0; i < 3; i++) {
+    f[i] = GolfCompetitor{};
+    strncpy(f[i].id.data(), ids[i], 11);
+    f[i].round_to_par[0] = -5;
+    f[i].round_to_par[1] = -5;
+    f[i].round_to_par[2] = static_cast<int8_t>(totals[i] + 10);
+    f[i].current_round = 3;
+  }
+}
+
+// A tie at the top crowns the golfer who caught up, whoever ESPN lists
+// first, and a tie that only loses a golfer is no new leader.
+static void test_leader_ties() {
+  static GolfMomentState state;
+  reset_golf_moments(state);
+  GolfMoments out;
+  GolfCompetitor f[3];
+  GolfRead read;
+  read.round = 3;
+  read.field = f;
+  read.count = 3;
+  auto leaders = [&]() {
+    std::vector<GolfMoment> v;
+    for (int i = 0; i < out.count; i++)
+      if (out.list[i].kind == GolfMomentKind::kNewLeader) v.push_back(out.list[i]);
+    return v;
+  };
+  set_three(f, -12, -11, -10);
+  detect_golf_moments(read, state, out);  // learns the field
+  // B birdies to -12 beside A, who is listed first: B is crowned
+  set_three(f, -12, -12, -10);
+  detect_golf_moments(read, state, out);
+  std::vector<GolfMoment> v = leaders();
+  CHECK_EQ(v.size(), 1);
+  if (v.size() == 1) {
+    CHECK_EQ(v[0].top_count, 2);
+    CHECK_EQ(v[0].top[0], 1);
+    CHECK_EQ(v[0].total, -12);
+    CHECK_EQ(v[0].margin, 0);
+  }
+  // C joins them: C is crowned
+  set_three(f, -12, -12, -12);
+  detect_golf_moments(read, state, out);
+  v = leaders();
+  CHECK_EQ(v.size(), 1);
+  if (v.size() == 1) CHECK_EQ(v[0].top[0], 2);
+  // C drops a shot: A and B were on top already, so no film
+  set_three(f, -12, -12, -11);
+  detect_golf_moments(read, state, out);
+  CHECK_EQ(leaders().size(), 0);
+  // B drops one too: A, who led alone before the ties, goes clear again,
+  // which is no new leader either
+  set_three(f, -12, -11, -11);
+  detect_golf_moments(read, state, out);
+  CHECK_EQ(leaders().size(), 0);
+  // C birdies twice to lead alone: a new leader
+  set_three(f, -12, -11, -13);
+  detect_golf_moments(read, state, out);
+  v = leaders();
+  CHECK_EQ(v.size(), 1);
+  if (v.size() == 1) {
+    CHECK_EQ(v[0].top_count, 1);
+    CHECK_EQ(v[0].top[0], 2);
+    CHECK_EQ(v[0].margin, 1);
+  }
+}
+
 // reset_golf_moments, field by field, leaves what a fresh state has: a
 // state with every field set, then reset, matches a new one.
 static void test_reset_matches_fresh() {
@@ -794,6 +889,7 @@ int main() {
   test_other_course_eagle(t);
   test_athlete_number();
   test_reset_matches_fresh();
+  test_leader_ties();
   printf("sizeof(GolfMomentState) = %u, sizeof(GolfMoments) = %u\n", (unsigned)sizeof(GolfMomentState),
          (unsigned)sizeof(GolfMoments));
   printf("test_golf_moments: %d checks, %d failures\n", checks, failures);

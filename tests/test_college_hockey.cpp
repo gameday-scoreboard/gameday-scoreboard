@@ -114,7 +114,7 @@ static void test_league() {
   }
   CHECK(n >= 60 && alaska && union_ && stonehill);
 
-  CHECK_EQ((int) kLeagueCount, 15);
+  CHECK_EQ((int) kLeagueCount, 16);  // the NWSL is 15
   CHECK_EQ((int) game_league_slot((uint8_t) League::MCHK), 11);
   CHECK(recap_bit((uint8_t) League::MCHK) == (1u << 14));
 
@@ -154,6 +154,17 @@ static void test_team_and_season() {
   CHECK_EQ((int) r.next.size(), 4);
   CHECK_EQ(r.next[0].opp, std::string("LSS"));
   CHECK(r.next[0].home);
+
+  // Wisconsin's 2026 NCAA tournament: lost the title game 12 days after it
+  // won its regional.
+  CHECK(parse_season_str(slurp("schedule_mchk_wis_2026_post.json"), 275, r));
+  CHECK_EQ(recap_body(r, Sport::HOCKEY, "21-12-2", true), std::string("21-12-2\nlost NCAA National Championship"));
+  CHECK_EQ(season_round("NCAA Men's Hockey Championship - Loveland Regional Semifinal", "Postseason"),
+           std::string("NCAA Regional Semifinal"));
+  CHECK_EQ(season_round("NCAA Men's Hockey Championship - Worcester Regional Final", "Postseason"),
+           std::string("NCAA Regional Final"));
+  CHECK_EQ(season_round("NCAA Men's Hockey Championship - Frozen Four", "Postseason"),
+           std::string("NCAA Frozen Four"));
 }
 
 static void test_pre() {

@@ -23,6 +23,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "night.h"
+#include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
 #include "racing_settings.h"
 #include "records.h"
@@ -30,13 +31,14 @@
 #include "teams.h"
 #include "timezones.h"
 #include "tourney.h"
+#include "ufc_settings.h"
 #include "wake.h"
 #include "weather.h"
 
 namespace espn {
 
 // In the order the firmware applies them, whatever order the request uses.
-constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "fav3",
+constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
                                     "favs",   "today",    "live",   "autoupd", "count",   "match",
@@ -45,12 +47,13 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "fav1",   "fav2",    "
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "flrad",   "flface",  "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
-                                    "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
-                                    "golfmoments", "hometeams", "offer"};
+                                     "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
+                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
+                                     "ufccards", "ufcfighters"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -142,6 +145,10 @@ inline bool known_team(uint8_t league, uint32_t id) {
       return true;
   return false;
 }
+
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "the Live games mask holds a bit per League value in 16 bits");
 
 // "mlb,nhl" -> a bit per league. Unknown keys and leaderboard leagues are
 // skipped, so a list of only those, like "" or "pga", is 0: back to auto.
@@ -444,8 +451,9 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
     return true;
   }
   if (v.compare(0, 6, "sport:") == 0) {
-    for (uint8_t s = 0; s < 5; s++)
-      if (v.substr(6) == remote_sport_key(s)) {
+    // A leaderboard sport's key is "", which a bare "sport:" would match.
+    for (uint8_t s = 0; s < kSportCount; s++)
+      if (v.size() > 6 && v.substr(6) == remote_sport_key(s)) {
         t.kind = (uint8_t) RemoteKind::SPORT;
         t.sport = s;
         return true;
@@ -514,6 +522,7 @@ inline std::string remote_text(const RemoteTarget &t) {
 enum class SetKind : uint8_t {
   MODE,      // value, read_mode's
   ROTATE,    // value, minutes
+  ROTSEC,    // value, seconds on Switch every's steps (startup.h snap_rotate_seconds)
   FAV_SLOT,  // slot (1-4), team (id 0 clears the slot)
   TZ,        // value, index into kTimezones
   TZ_AUTO,   // on
@@ -521,7 +530,9 @@ enum class SetKind : uint8_t {
   PLAY,      // on
   ODDS,      // on
   OPP,       // on
-  PANELS,    // value; PanelLayout refuses a count it can't drive
+  PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
+  BIG,       // value, what a bigger screen shows (panel_shape.h kBigGame, kBigScores)
+  SERPENTINE,  // on, two rows with one upside down (PanelLayout::set_serpentine)
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
@@ -567,9 +578,12 @@ enum class SetKind : uint8_t {
   TOWN,         // text, the weather card's town (weather.h); "" clears it and turns the card off
   WXON,         // on, the weather card between games
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
+  WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
+  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, the way the owner's window faces: 0 any, 1 to 8 for N to NW (flights.h facing_ok)
+  FL_LOOK,      // value, the Flights page's look: 0 they take turns, 1 radar, 2 out the window, 3 flight board (flights_looks.h)
   FL_RX,        // text, the owner's own ADS-B receiver (flights.h receiver_url); "" for none
   FL_KEY,       // text, the owner's adsb.lol key; "" for none
   CARDS,        // mask: the between-games cards named, value: those turned on (cards.h); refused: ids left out
@@ -591,6 +605,9 @@ enum class SetKind : uint8_t {
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
+  SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
+  UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
+  UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
 };
 
 struct TeamRef {
@@ -658,6 +675,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.value = clamp_rotate_minutes(op.value);
     return true;
   }
+  if (k == "rotsec") {
+    op.kind = SetKind::ROTSEC;
+    if (!parse_whole_int(v, op.value))
+      return false;
+    op.value = snap_rotate_seconds(op.value);
+    return true;
+  }
   if (k == "lockon") {
     op.kind = SetKind::LOCKON;
     if (!parse_whole_int(v, op.value))
@@ -673,9 +697,21 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return true;
   }
   if (k == "panels") {
-    // 1 and up; the panel layout refuses a count past its own limit.
+    // "2" is two modules wide in one row; "2x2" is wide by rows. 1 and up;
+    // the panel layout refuses a shape it doesn't drive.
     op.kind = SetKind::PANELS;
-    return parse_whole_int(v, op.value) && op.value >= 1 && op.value <= 255;
+    int rows = 1;
+    const size_t x = v.find('x');
+    if (x != std::string::npos && (!parse_whole_int(v.substr(x + 1), rows) || rows < 1 || rows > 255))
+      return false;
+    op.mask = (uint16_t) rows;
+    return parse_whole_int(v.substr(0, x), op.value) && op.value >= 1 && op.value <= 255;
+  }
+  if (k == "big") {
+    // "game" or "scores"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::BIG;
+    op.value = panel_shape::big_parse(v.c_str());
+    return op.value >= 0;
   }
   if (k == "tz") {
     op.kind = SetKind::TZ;
@@ -858,6 +894,18 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.mask = golf_scenes_from(v.c_str());
     return op.mask != 0;
   }
+  if (k == "ufccards") {
+    // "main", "maincard", "all" or "off"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::UFC_CARDS;
+    op.value = ufc_cards_from(v);
+    return op.value >= 0;
+  }
+  if (k == "ufcfighters") {
+    op.kind = SetKind::UFC_FIGHTERS;
+    op.text = v;
+    UfcFollow f{};
+    return ufc_fighters_from(v, f);
+  }
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;
@@ -956,6 +1004,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.value = v == "0" ? kWxUnitAuto : v == "1" ? kWxUnitF : v == "2" ? kWxUnitC : -1;
     return op.value >= 0;
   }
+  if (k == "wxline") {
+    op.kind = SetKind::WXLINE;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxHolds;
+  }
+  if (k == "wxlook") {
+    op.kind = SetKind::WXLOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
+  }
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRadiusSteps;
@@ -963,6 +1019,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "flface") {
     op.kind = SetKind::FL_FACE;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value <= 8;
+  }
+  if (k == "fllook") {
+    op.kind = SetKind::FL_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlLookPicks;
   }
   if (k == "flrx" || k == "flkey") {
     op.kind = k == "flrx" ? SetKind::FL_RX : SetKind::FL_KEY;
@@ -1042,6 +1102,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::FAVTAKE);
   if (k == "leaders")
     return on(SetKind::LEADERS);
+  if (k == "serpentine")
+    return on(SetKind::SERPENTINE);
+  if (k == "scores")
+    return on(SetKind::SCORES);
   return false;
 }
 

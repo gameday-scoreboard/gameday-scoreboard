@@ -7,6 +7,7 @@
 // tests and set_request.h use it.
 
 #include <cctype>
+#include <cstdint>
 #include <string>
 
 namespace espn {
@@ -58,6 +59,19 @@ inline std::string hook_mdns_name(const std::string &url) {
   if (tail != ".local")
     return "";
   return host.substr(0, host.size() - 6);
+}
+
+// A post to posted_to ended with `result`, its HTTP status or 0 for no
+// answer: what the page says of the last post (`status`, -1 for none yet)
+// and the events delivered. The address can change while a post is on its
+// way; how the old one answered says nothing about the new one, `url`.
+inline void hook_take_result(const std::string &posted_to, const std::string &url, int result, int &status,
+                             uint32_t &sent) {
+  if (posted_to != url)
+    return;
+  status = result;
+  if (result >= 200 && result < 300)
+    sent++;
 }
 
 constexpr int kPregameMax = 120;

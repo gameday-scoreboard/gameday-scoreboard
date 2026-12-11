@@ -11,13 +11,21 @@ ifeq ($(OS),Windows_NT)
 LDFLAGS += -static
 endif
 # The entity fixture check (fixtures/api/entities.json) is a Python script.
+# So is the check that the saved ESPN documents hold only the fields the
+# parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-all: build/test_parse build/test_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_weather_page build/test_clock build/test_racing build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_score_strip build/test_score_ticker build/test_panel_shape
+
+# The tests run one at a time, after every program is built, even under
+# `make -j`. `make programs` builds them without running anything.
+all: $(TEST_PROGRAMS)
 	./build/test_parse
 	./build/test_networks
+	./build/test_saved_networks
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
+	$(PYTHON) ../scripts/espn_fixture_trim.py check
 	./build/test_settings
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
@@ -30,11 +38,23 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_volleyball
 	./build/test_college_hockey
 	./build/test_smart_board
+	./build/test_score_strip
+	./build/test_score_ticker
 	./build/test_flights
+	./build/test_flights_radar
+	./build/test_flights_sky
+	./build/test_flights_board
 	./build/test_weather_page
+	./build/test_weather_sky
+	./build/test_weather_big
+	./build/test_other_scores
+	./build/test_panel_shape
 	./build/test_clock
 	./build/test_report
 	./build/test_racing
+	./build/test_f1_circuits
+	./build/test_racing_big
+	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
 	./build/test_preview
@@ -48,13 +68,34 @@ all: build/test_parse build/test_networks build/test_api build/test_settings bui
 	./build/test_golf_films
 	./build/test_scroll_speed
 	./build/test_hotspot_page
+	./build/test_typed_join
+
+programs: $(TEST_PROGRAMS)
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 
-build/test_parse: build/miniz.o $(SRCS) $(wildcard ../components/gameday/*.h) miniz.h
+# Each source compiles once into build/obj/ and the programs link the objects,
+# so `make -j` spreads test_parse's sources over the cores and the parser
+# isn't compiled again for every test. The objects take CXXFLAGS; a program
+# with flags of its own (render_celebrations) compiles the sources itself.
+objs = $(addprefix build/obj/,$(notdir $(1:.cpp=.o)))
+TEST_PARSE_OBJS := $(call objs,$(SRCS))
+PARSER_OBJS := $(call objs,$(PARSER_ONLY))
+PARSER_SRCS_OBJS := $(call objs,$(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS)))
+OBJ_DEPS = $(wildcard ../components/gameday/*.h) $(wildcard *.h)
+
+build/obj/%.o: %.cpp $(OBJ_DEPS)
+	@mkdir -p build/obj
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/obj/%.o: ../components/gameday/%.cpp $(OBJ_DEPS)
+	@mkdir -p build/obj
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/test_parse: build/miniz.o $(TEST_PARSE_OBJS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(SRCS) build/miniz.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $(TEST_PARSE_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
 # miniz v1.15 (public domain), the version in the ESP32-S3 ROM that the
 # firmware inflates ESPN's gzip replies with.
@@ -64,41 +105,41 @@ build/miniz.o: miniz.c
 
 # The celebrations: which one a score gets (celebrate.h, over decide_splash)
 # and the animation engine's math (celebrate_fx.h).
-build/test_celebrate: test_celebrate.cpp $(PARSER_ONLY) ../components/gameday/celebrate.h ../components/gameday/celebrate_fx.h $(wildcard ../components/gameday/*.h)
+build/test_celebrate: test_celebrate.cpp $(PARSER_OBJS) ../components/gameday/celebrate.h ../components/gameday/celebrate_fx.h $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_celebrate.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_celebrate.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Football's big plays (celeb_football.h) on recorded ESPN reads, and their
 # frames (celeb_art_index.h).
-build/test_celeb_football: test_celeb_football.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_celeb_football: test_celeb_football.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_celeb_football.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_celeb_football.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Hockey's big plays on recorded NHL reads (celeb_hockey.h).
-build/test_celeb_hockey: test_celeb_hockey.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_celeb_hockey: test_celeb_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_celeb_hockey.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_celeb_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Baseball's big plays (celeb_baseball.h) on recorded ESPN plays.
-build/test_celeb_baseball: test_celeb_baseball.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_celeb_baseball: test_celeb_baseball.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_celeb_baseball.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_celeb_baseball.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Soccer's big plays (celeb_soccer.h) over recorded goals, and their
 # caption over the art (celeb_caption.h).
-build/test_celeb_soccer: test_celeb_soccer.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_celeb_soccer: test_celeb_soccer.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_celeb_soccer.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_celeb_soccer.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Women's college volleyball (sport_volleyball.cpp) on recorded ESPN documents.
-build/test_volleyball: test_volleyball.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Men's college hockey on the NHL's board (sport_hockey.cpp) on recorded ESPN documents.
-build/test_college_hockey: test_college_hockey.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.
@@ -109,8 +150,18 @@ build/render_celebrations: render_celebrations.cpp $(PARSER_ONLY) $(wildcard ../
 celebrate-gifs: build/render_celebrations
 	python3 render_celebrations.py build/render_celebrations build/celebrations
 
+# Other games' scores on the ticker: the day read, order, text and turns (score_strip.h).
+build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_score_strip.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# The Score ticker page: its cards, the crawl, its leagues and messages (score_ticker.h).
+build/test_score_ticker: test_score_ticker.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_score_ticker.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
 # The Smart board's rows: color tags, layout and font (smart_board.h).
-build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h
+build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_smart_board.cpp -o $@ $(LDFLAGS)
 
@@ -118,22 +169,40 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 # over recorded adsb.lol and adsbdb replies.
 # The F1 page's core (racing.h) on documents recorded at the 2026 Qatar
 # Grand Prix, the whole race replayed from them.
-build/test_racing: test_racing.cpp build/miniz.o $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_ONLY) build/miniz.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+
+# Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
+# the weekend's circuit id, one closed loop in its box at both widths.
+build/test_f1_circuits: test_f1_circuits.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_f1_circuits.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The F1 page at 128x128 and 256x64 (racing_big.h).
+build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_racing_big.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
+# and before a card, and the bout board's frames at both widths.
+# --frames DIR saves each frame as a picture.
+build/test_ufc: test_ufc.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_ufc.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # One golfer's rounds, hole scores, country and thru (golf_scores.h), on
 # golfers cut from recorded ESPN golf scoreboards.
-build/test_golf_scores: test_golf_scores.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_golf_scores: test_golf_scores.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_scores.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_golf_scores.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The course table, the cut and each golfer's thru, hole, start hole and tee
 # time (golf_course.h, golf_status.h), on courses and golfers cut from
 # recorded ESPN golf leaderboards.
-build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_leaderboard.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_golf_leaderboard.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers
@@ -144,16 +213,16 @@ build/test_golf_race: test_golf_race.cpp ../components/gameday/golf_race.h ../co
 
 # The golf scorecard's layout and drawing (golf_scorecard.h,
 # golf_scorecard_draw.h) on recorded rounds and the Seaside Course's pars.
-build/test_golf_scorecard: test_golf_scorecard.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_golf_scorecard: test_golf_scorecard.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_scorecard.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_golf_scorecard.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf page's frames (golf_page.h): text in the panel's fonts, Director,
 # the race's change between two reads, the climb, movers and your golfer,
 # on boards from the RSM Classic. --frames DIR saves each frame as a picture.
-build/test_golf_page: test_golf_page.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_golf_page: test_golf_page.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_page.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_golf_page.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Golf hole art: the real holes packed from OpenStreetMap (golf_holes.h) and
 # the holes made from par and yards (golf_hole_gen.h).
@@ -176,9 +245,9 @@ build/test_golf_holecam: test_golf_holecam.cpp ../components/gameday/golf_shots.
 
 # Golf moments (golf_moments.h): the 2026 RSM Classic replayed one hole per
 # read, and the edge cases.
-build/test_golf_moments: test_golf_moments.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_golf_moments: test_golf_moments.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_golf_moments.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_golf_moments.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf moment films: the pixel art, each film's clock, geometry and
 # text places, and their paint (golf_sprites.h, golf_films.h,
@@ -187,15 +256,49 @@ build/test_golf_films: test_golf_films.cpp ../components/gameday/golf_sprites.h 
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_films.cpp -o $@ $(LDFLAGS)
 
-build/test_flights: test_flights.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_flights: test_flights.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_flights.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_flights.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The Flights page's looks (flights_radar.h, flights_sky.h, flights_board.h):
+# each drawn at every screen size over one scene worked out by hand.
+build/test_flights_radar: test_flights_radar.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_radar.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+build/test_flights_sky: test_flights_sky.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_sky.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+build/test_flights_board: test_flights_board.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_board.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The Weather page's sky look (weather_sky.h), in every kind of weather by
+# day and after dark at every screen size. `--ppm <dir>` saves the frames.
+build/test_weather_sky: test_weather_sky.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_weather_sky.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The Weather page's big picture look (weather_big.h), in every kind of
+# weather at every screen size. `--ppm <dir>` saves the frames.
+build/test_weather_big: test_weather_big.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_weather_big.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The Weather page: the forecast's hours and suns (weather.h), what the page
 # says (weather_page.h) and its place under Showing and After the game.
-build/test_weather_page: test_weather_page.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_weather_page: test_weather_page.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_weather_page.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_weather_page.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The shape a panel starts in: the bench's built-as byte and Factory Reset (panel_shape.h).
+build/test_panel_shape: test_panel_shape.cpp ../components/panel_layout/panel_shape.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_panel_shape.cpp -o $@ $(LDFLAGS)
+
+# The other scores list in a bigger screen's second area (other_scores.h).
+build/test_other_scores: test_other_scores.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_other_scores.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The problem report's log ring, scrubbers and JSON writer (GET /gameday/report).
 build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../components/gameday/report.h
@@ -204,13 +307,20 @@ build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../comp
 
 # The clock sweep: the date and clock code over every quarter hour of 2026 to
 # 2028, in every time zone the panel offers.
-build/test_clock: test_clock.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+build/test_clock: test_clock.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_clock.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_clock.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_networks.cpp -o $@ $(LDFLAGS)
+
+# saved_networks.cpp itself, with ESPHome's Wi-Fi component, timers and
+# preferences and the ESP-IDF Wi-Fi calls replaced by the stand-ins in
+# wifi_stubs/. C++20 for std::span, which ESPHome builds with too.
+build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it
@@ -257,15 +367,20 @@ build/test_hotspot_page: test_hotspot_page.cpp ../components/gameday/hotspot_pag
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_hotspot_page.cpp -o $@ $(LDFLAGS)
 
+# What the start-up screen says about a network typed on the hotspot page.
+build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
+
 # Not part of `all`: replays a folder of recorded single-event documents
 # (`.../scoreboard/<event id>`, named ev_<id>_<UTC time>.json) through the
 # parse, text and splash code and reports failures and odd splashes.
 #   make replay && ./build/replay <folder> <sport: 1 baseball, 2 basketball, 3 hockey, 4 soccer> [name prefix]
 replay: build/replay
 
-build/replay: replay.cpp $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS)) $(wildcard ../components/gameday/*.h)
+build/replay: replay.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) replay.cpp $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS)) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) replay.cpp $(PARSER_SRCS_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: the memory each ESPN read takes, as JSON for
 # scripts/size_budget.py (CI's budget check, firmware/budget.json).
@@ -274,15 +389,20 @@ heap: build/heap_budget
 	./build/heap_budget > build/heap.json
 	cat build/heap.json
 
-build/heap_budget: heap_budget.cpp $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS)) $(wildcard ../components/gameday/*.h)
+build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) heap_budget.cpp $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS)) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) heap_budget.cpp $(PARSER_SRCS_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: fuzzing. fuzz_espn runs mutated ESPN documents through
 # every parser, the text code and the finals rotation; fuzz_set runs mutated
 # set requests through the device page's parser, fuzz_settings settings
 # backups through the import's checks, fuzz_report log lines through the
-# problem report's log ring, scrubbers and JSON escaper. All build with the address
+# problem report's log ring, scrubbers and JSON escaper, fuzz_preview preview
+# uploads in pieces through the body it keeps and its checks, fuzz_networks
+# random add, forget and switch steps and flash reads through the saved
+# Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather, flights
+# and UFC documents through their readers and the pages they feed. All build
+# with the address
 # and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
@@ -324,6 +444,14 @@ FUZZ_MAX_PICTURE = 65536
 # The report's log is 16 KB on the panel; the fuzz target's ring is 512 bytes,
 # so 4 KB of lines wraps it several times.
 FUZZ_MAX_REPORT = 4096
+# A preview input is a piece list (up to 765 bytes) and a body the target
+# repeats out to the length its header asks for, up to 256 KB, so it needn't
+# hold the whole body.
+FUZZ_MAX_PREVIEW = 4096
+# A flash blob (496 bytes) and a run of up to 256 steps.
+FUZZ_MAX_NETWORKS = 4096
+# The feeds' seeds: an F1 weekend cut to six drivers a session, eight planes.
+FUZZ_MAX_FEEDS = 8192
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -341,20 +469,36 @@ build/fuzz_picture: fuzz_picture.cpp $(FUZZ_DEPS) $(wildcard ../components/gamed
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_picture.cpp -o $@
 
+build/fuzz_preview: fuzz_preview.cpp $(FUZZ_DEPS) ../components/gameday/preview.h ../components/gameday/psram.h
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_preview.cpp -o $@
+
+build/fuzz_feeds: fuzz_feeds.cpp $(FUZZ_DEPS) $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_feeds.cpp $(PARSER_ONLY) -o $@
+
 build/fuzz_report: fuzz_report.cpp $(FUZZ_DEPS) ../components/crash_report/log_ring.h ../components/gameday/report.h
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/crash_report $(FUZZ_ENGINE) fuzz_report.cpp -o $@
 
-build/fuzz_seeds: fuzz_seeds.cpp $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
+build/fuzz_networks: fuzz_networks.cpp $(FUZZ_DEPS) $(wildcard ../components/saved_networks/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS) -o $@ $(LDFLAGS)
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/saved_networks $(FUZZ_ENGINE) fuzz_networks.cpp -o $@
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json)
+build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h) miniz.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/ufc/*)
 	rm -rf build/seeds
-	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set
+	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@touch $@
 
-fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/seeds/.done
+# `make fuzz-build` builds the fuzz targets and their seeds without running
+# them, so CI builds them beside the tests.
+fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/seeds/.done
+
+fuzz: fuzz-build
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
 	@mkdir -p build/corpus/espn build/corpus/set
 	./build/fuzz_espn $(FUZZ_RUN) -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
@@ -366,10 +510,16 @@ fuzz: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture buil
 	./build/fuzz_picture $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PICTURE) build/corpus/picture fixtures/pictures
 	@mkdir -p build/corpus/report
 	./build/fuzz_report $(FUZZ_RUN) -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
+	@mkdir -p build/corpus/preview
+	./build/fuzz_preview $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
+	@mkdir -p build/corpus/networks
+	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
+	@mkdir -p build/corpus/feeds
+	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
 
 clean:
 	rm -rf build
-.PHONY: all clean replay heap fuzz fuzz-long
+.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long

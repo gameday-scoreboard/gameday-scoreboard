@@ -9,7 +9,7 @@ NBA, WNBA and men's and women's college basketball games share one board. This p
 
 ## Before the game
 
-The next-game card shows both logos, your team on the left, with the records under them. A men's college basketball team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#19 ILL**, before the game and at the final; see [Football](/using/football/#before-the-game) for the details. The ticker carries the tip-off day and time in the panel's timezone, the playoff series when there is one, the betting line, over/under and TV channel when ESPN has them and **Odds, TV and win chance** is on, and the arena.
+The next-game card shows both logos, your team on the left, with the records under them. A men's or women's college basketball team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#19 ILL**, before the game and at the final; see [Football](/using/football/#before-the-game) for the details. The ticker carries the tip-off day and time in the panel's timezone, the playoff series when there is one, the betting line, over/under and TV channel when ESPN has them and **Odds, TV and win chance** is on, and the arena.
 
 A team ESPN has no logo for, like a Division III school playing a Division I team, shows its abbreviation in the logo's place, in its team color. A team color too dark to read on the panel uses the team's second color, or white when that is dark too or ESPN has no color for the team.
 
@@ -17,7 +17,7 @@ Before a playoff game the ticker starts with the round, like "East 1st Round - G
 
 After the odds the ticker shows each team's scoring leader for the season in points per game, like "Allen 21.0 PPG", once ESPN has one (it lists none in the preseason). **Pre-game season leaders** on the device page turns them off.
 
-Basketball teams have no Up next list on the device page: their season schedules are too large for the panel to read.
+In Favorite teams, your team has a row in the [Up next list](/using/device-page/#up-next) on the device page.
 
 ## During the game
 
@@ -52,9 +52,9 @@ On a single 64x64 panel the clock takes the abbreviations' place during play. Th
 
 ## Splashes
 
-Basketball doesn't splash every basket: a game has around a hundred scoring plays, so that would keep the screen covered. It celebrates the win, and on **Full** a three. When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
+Basketball doesn't splash every basket: a game has around a hundred scoring plays, so that would keep the screen covered. It celebrates the win, and on **Full** a three, a dunk and an alley-oop. When your team wins, a victory splash says your abbreviation and "WINS".
 
-With **Celebrations** on **Full**, a three gets 3 seconds: the ball arcs up and drops through the hoop, the net swings and sparks pop in your team's colors under "THREE!". It takes a made three that is the last play in ESPN's play-by-play and the only change between two reads, so an and-one, three free throws, or a three read together with another basket stay quiet, and so does a three that ESPN logs with another play after it (a missed shot, a foul) before the panel reads the game. The other side's threes stay quiet too. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. **Subtle** keeps the win to a quick flash and leaves baskets alone; **Off** shows no splash at all.
+With **Celebrations** on **Full**, a three gets 3 seconds: the ball arcs up and drops through the hoop, the net swings and sparks pop in your team's colors under "THREE!". It takes a made three that is the last play in ESPN's play-by-play and the only change between two reads, so an and-one, three free throws, or a three read together with another basket stay quiet, and so does a three that ESPN logs with another play after it (a missed shot, a foul) before the panel reads the game. The other side's threes stay quiet too, except in the Live games mode, where either team's show, the second team's only with **Opponent scores too** on. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. **Subtle** keeps the win to a quick flash and leaves baskets alone; **Off** shows no splash at all.
 
 **Big plays.** With **Celebrations** on **Full** and **Big plays** on (the default), two baskets get a pixel-art scene of their own, drawn in your team's colors:
 

@@ -5,8 +5,13 @@
   "board": "waveshare",
   "setup": true,
   "panels": 2,
+  "rows": 1,
+  "big": "game",
+  "serpentine": false,
+  "built": "128x64",
   "mode": 4,
   "rotate": 1,
+  "rotsec": 60,
   "lockon": 15,
   "release": 30,
   "collide": 0,
@@ -113,7 +118,7 @@
   "jump": false,
   "banner": true,
   "favtake": true,
-  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
+  "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -126,6 +131,7 @@
   "play": true,
   "odds": true,
   "leaders": true,
+  "scores": false,
   "field": true,
   "winbar": true,
   "records": "breaks",
@@ -183,6 +189,8 @@
   "wxon": true,
   "wxpage": false,
   "wxunit": 0,
+  "wxline": 0,
+  "wxlook": 1,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -212,6 +220,7 @@
   },
   "flrad": 1,
   "flface": 0,
+  "fllook": 0,
   "flrx": "",
   "flkey_set": false,
   "f1scenes": "track,ribbon,battle,driver",
@@ -222,6 +231,22 @@
   "golfpage": {
     "on": false,
     "scene": ""
+  },
+  "ufccards": "main",
+  "ufcfighters": "4285679:Israel Adesanya",
+  "ufc": {
+    "on": false,
+    "card": "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV",
+    "bouts": 14,
+    "red": "ADESANYA",
+    "blue": "KOPYLOV",
+    "state": "live",
+    "round": 3,
+    "clock": 137,
+    "title": false,
+    "ahead": 0,
+    "read_s": 6,
+    "fails": 0
   },
   "f1": {
     "on": true,
@@ -267,6 +292,7 @@
   "wake_now": "",
   "autoupd": false,
   "beta": false,
+  "update_check": "failed",
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
@@ -450,6 +476,7 @@
     "wx_read_s": 312,
     "fl_read_s": -1,
     "fl_wait_s": 0,
-    "f1_read_s": 4
+    "f1_read_s": 4,
+    "ufc_read_s": 45
   }
 }

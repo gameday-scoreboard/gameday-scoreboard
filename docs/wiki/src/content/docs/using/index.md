@@ -19,21 +19,27 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Weather](/using/weather/): your town's forecast between games, and the forecast for kickoff on the next game's board.
 - [F1](/using/f1/): a Formula 1 weekend live, with a track map, the gaps, the closest battle and your driver.
 - [Golf](/using/golf/): PGA Tour, LPGA and DP World Tour leaderboards between games, and a Golf page with the race to the flag and your golfer.
+- [UFC](/using/ufc/): fight night live, with the bout on, both fighters' faces, the round and the clock.
+- [Score ticker](/using/score-ticker/): every game of the day scrolling across the whole panel, your favorites first.
 - [Pictures](/using/pictures/): your own picture or animated GIF between games.
 - [Game Day card](/using/gameday-card/): a QR code for gameday-scoreboard.com between games, for a panel other people see.
 - [Football: NFL and college](/using/football/)
 - [Baseball: MLB](/using/baseball/)
 - [Basketball: NBA, WNBA and college](/using/basketball/)
 - [Hockey: NHL and men's college](/using/hockey/)
-- [Soccer: MLS and the Premier League](/using/soccer/)
+- [Soccer: MLS, the Premier League and the NWSL](/using/soccer/)
 - [Volleyball: women's college](/using/volleyball/)
 - [The ticker](/using/ticker/): the scrolling line along the bottom.
 - [Panel sizes and layouts](/using/panel-sizes/): one 64x64 panel, or a 128x64 display.
 - [WiZmote remote](/using/remote/): pairing and what each button does.
 - [Your own messages](/using/messages/): a banner over the board, or a message card between games.
 - [Effects](/using/effects/): a moving pattern in place of the scoreboard.
+- [Smart board](/using/smart-board/): up to four rows of your own live text, usually from Home Assistant.
+- [Flights](/using/flights/): the planes flying near your home, with their route, height and speed.
 - [Firmware updates](/using/updates/): checking, installing and automatic updates.
 - [The boot button and resets](/using/buttons-and-resets/): every hold and what it does.
 - [Wi-Fi](/using/wifi/): saved networks, the hotspot and `.local` names.
 - [Home Assistant (optional)](/using/home-assistant/): adding the panel to Home Assistant.
+- [Game events for your smart home](/using/game-events/): what the panel sends your lights and speakers before the game, on every score and at the final.
 - [Brightness, panel on and off, and the clock](/using/brightness-and-clock/)
+- [Back up and restore settings](/using/backup/): save the panel's settings to a file and load them back.

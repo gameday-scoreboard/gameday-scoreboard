@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// The UFC page: how a bout ended (KO, submission, the kind of decision, a
+// draw, no contest), and when its splash plays (ufc_splash.h draws it).
+//
+// It comes from the bout's status document on ESPN's core API (about 450
+// bytes), read after the card while the board shows a finished bout. The
+// site scoreboard doesn't have it: its nearest thing, the "Unofficial
+// Winner Submission" play, stayed up for a 12/5/2026 bout that ESPN's
+// result had as a KO/TKO. ESPN corrects a result in the minutes after the
+// bout (that one read Submission for its first four), so it is read again
+// with each card.
+//
+// Pure, with no ESPHome includes, so the host tests compile it.
+#pragma once
+
+#include "ufc.h"
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+
+namespace espn {
+
+constexpr size_t kUfcHowMax = 28;  // "REAR NAKED CHOKE", "DOCTOR'S STOPPAGE" and room
+
+enum class UfcMethod : uint8_t { NONE, KO, SUB, UNANIMOUS, SPLIT, MAJORITY, DRAW, NO_CONTEST, DQ, OTHER };
+
+struct UfcResult {
+  uint32_t bout{0};  // the competition it is about, 0 for none read
+  UfcMethod method{UfcMethod::NONE};
+  char how[kUfcHowMax]{};  // "PUNCHES", "TRIANGLE CHOKE", "UNANIMOUS", "" for none given
+};
+
+// ESPN's result name: "kotko", "tko---doctors-stoppage", "submission",
+// "decision---split", "draw"
+inline UfcMethod ufc_method(const char *name) {
+  if (name == nullptr || name[0] == '\0')
+    return UfcMethod::NONE;
+  auto has = [name](const char *s) { return strstr(name, s) != nullptr; };
+  if (has("no-contest"))
+    return UfcMethod::NO_CONTEST;
+  if (has("draw"))
+    return UfcMethod::DRAW;
+  if (has("split"))
+    return UfcMethod::SPLIT;
+  if (has("majority"))
+    return UfcMethod::MAJORITY;
+  if (has("decision"))
+    return UfcMethod::UNANIMOUS;
+  if (has("submission"))
+    return UfcMethod::SUB;
+  if (has("ko"))
+    return UfcMethod::KO;
+  if (has("dq") || has("disqualif"))
+    return UfcMethod::DQ;
+  return UfcMethod::OTHER;
+}
+
+// The splash's big word. "" for a result ESPN hasn't sent before: no splash.
+inline const char *ufc_method_word(UfcMethod m) {
+  static const char *const kWords[] = {"", "KO", "SUB", "DEC", "SPLIT", "DEC", "DRAW", "NO CONTEST", "DQ", ""};
+  const unsigned i = (unsigned) m;
+  return i < sizeof(kWords) / sizeof(kWords[0]) ? kWords[i] : "";
+}
+
+inline bool ufc_no_winner(UfcMethod m) { return m == UfcMethod::DRAW || m == UfcMethod::NO_CONTEST; }
+
+// One bout's status document. The bout comes from the caller: the document
+// names it only in its own address. True for a status document, with method
+// NONE while ESPN hasn't put the result in.
+template<typename TInput> bool parse_ufc_result(TInput &input, uint32_t bout, UfcResult &out) {
+  JsonDocument filter(detail::json_allocator());
+  filter["type"]["name"] = true;
+  JsonObject f = filter["result"].to<JsonObject>();
+  f["name"] = true;
+  f["displayName"] = true;
+  f["displayDescription"] = true;
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(10));
+  if (err || bout == 0 || !doc["type"]["name"].is<const char *>())
+    return false;
+  UfcResult r;
+  r.bout = bout;
+  r.method = ufc_method(doc["result"]["name"] | "");
+  // How: "Punches", else what follows the dash in "Decision - Split"
+  const char *how = doc["result"]["displayDescription"] | "";
+  if (how[0] == '\0') {
+    const char *dash = strstr(doc["result"]["displayName"] | "", " - ");
+    how = dash != nullptr ? dash + 3 : "";
+  }
+  detail::ufc_upper(r.how, sizeof(r.how), how);
+  out = r;
+  return true;
+}
+
+// The parser over a read's stream, and the document's address, in espn_parse.cpp
+bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
+void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
+
+// The bout whose result the read gets after the card: the board's (`pick`,
+// from ufc_pick) once it is final, or while the board is up next the last
+// one fought, for its LAST line. -1 for none.
+inline int ufc_result_for(const UfcCard &c, int pick) {
+  if (pick < 0 || pick >= c.n)
+    return -1;
+  if (c.bout[pick].state == UfcState::FINAL)
+    return pick;
+  return ufc_between(c, c.bout[pick]) ? ufc_last_final(c, pick) : -1;
+}
+
+// A read's result replaces the one in hand, unless it is the same bout with
+// no method in it, or the one in hand is the board's bout (`on_board`) and
+// the read's isn't. A read picks its bout when it starts, so a follow choice
+// changed and changed back while it runs can bring another bout's result,
+// and the board's KO would read FINAL until the next read.
+inline bool ufc_take_result(const UfcResult &have, const UfcResult &read, uint32_t on_board) {
+  if (read.bout == have.bout)
+    return read.method != UfcMethod::NONE;
+  return read.bout == on_board || have.bout != on_board;
+}
+
+// The bout a read passes to ufc_pick as held: the one on the board at the
+// last read while it wasn't over, so the read that finds it over gets its
+// result and not the next bout's details; else the one held.
+inline uint32_t ufc_read_held(const UfcCard &c, uint32_t shown, uint32_t held) {
+  const int i = ufc_find(c, shown);
+  return i >= 0 && c.bout[i].state != UfcState::FINAL ? shown : held;
+}
+
+// ---- The splash ------------------------------------------------------------
+
+// The word flashes, then the winner and how; a decision with the judges'
+// cards in turns to those.
+constexpr uint32_t kUfcFlashMs = 2000;
+constexpr uint32_t kUfcFlashStepMs = 500;
+constexpr uint32_t kUfcResultMs = 8000;  // the winner and how, with no judges' cards to follow
+constexpr uint32_t kUfcCardsMs = 6000;   // each of the two screens when there are
+
+// The last splash played, kept to see ESPN change the result after it
+struct UfcSplash {
+  uint32_t bout{0};
+  uint32_t start_ms{0};
+  uint32_t cards_ms{0};  // when the judges' cards go up, from start_ms; 0 for not in yet
+  uint32_t winner{0};    // the winner's athlete id, 0 for none
+  UfcMethod method{UfcMethod::NONE};
+  // The two records as the bout ended: ESPN adds the result minutes later
+  char red_before[kUfcRecordMax]{}, blue_before[kUfcRecordMax]{};
+};
+
+// The winner, none for a draw or a no contest: the scoreboard's winner can
+// stay set after the result document has been corrected to one
+inline const UfcFighter *ufc_winner(const UfcBout &b, UfcMethod m) {
+  return ufc_no_winner(m) ? nullptr : b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
+}
+
+// All three judges' totals are in for both fighters
+inline bool ufc_judged(const UfcBout &b) {
+  for (int i = 0; i < 3; i++)
+    if (b.red.judge[i] == 0 || b.blue.judge[i] == 0)
+      return false;
+  return true;
+}
+
+// A splash starts now: the bout is over, ESPN has both how and who (the
+// winner can come a read after FINAL), and this result hasn't had one. A
+// corrected method or winner gets its own.
+inline bool ufc_splash_due(const UfcSplash &s, const UfcBout &b, const UfcResult &r) {
+  if (b.state != UfcState::FINAL || r.bout != b.id || ufc_method_word(r.method)[0] == '\0')
+    return false;
+  const UfcFighter *w = ufc_winner(b, r.method);
+  if (w == nullptr && !ufc_no_winner(r.method))
+    return false;
+  return s.bout != b.id || s.method != r.method || s.winner != (w != nullptr ? w->id : 0);
+}
+
+// The judges' cards are in, `ms` into the splash: they follow the winner's
+// screen, or go up now when ESPN sent them after it.
+inline void ufc_splash_cards(UfcSplash &s, const UfcBout &b, uint32_t ms) {
+  if (s.cards_ms == 0 && s.bout == b.id && ufc_judged(b))
+    s.cards_ms = ms > kUfcFlashMs + kUfcCardsMs ? ms : kUfcFlashMs + kUfcCardsMs;
+}
+
+inline uint32_t ufc_splash_ms(const UfcSplash &s) {
+  return s.cards_ms != 0 ? s.cards_ms + kUfcCardsMs : kUfcFlashMs + kUfcResultMs;
+}
+
+// A record with one more win: "17-2" is "18-2"
+inline void ufc_record_won(char *out, size_t n, const char *before) {
+  const char *dash = strchr(before, '-');
+  if (dash == nullptr)
+    out[0] = '\0';
+  else
+    snprintf(out, n, "%u%s", (unsigned) atoi(before) + 1, dash);
+}
+
+}  // namespace espn
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif

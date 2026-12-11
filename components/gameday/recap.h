@@ -184,7 +184,11 @@ inline std::string recap_next_text(const std::string &matchup, const std::string
   return "Next: " + (matchup.empty() ? std::string() : matchup + " ") + when;
 }
 
-inline std::string recap_matchup(const Pending &p) { return p.away_abbr + " at " + p.home_abbr; }
+// "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
+// where neither side is at home.
+inline std::string recap_matchup(const Pending &p) {
+  return p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr;
+}
 
 // Ranked games first (best rank on either side), then by kickoff, the way
 // ESPN lists them. Games outside college football carry no rank and keep
@@ -331,6 +335,9 @@ struct RecapCard {
 
 // Which leagues a mode reads, for recap_cards(): 1 << League per league.
 static const uint16_t kRecapNfl = 1 << (int) League::NFL, kRecapCollege = 1 << (int) League::NCAA;
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "recap_bit holds a bit per League value in 16 bits");
 inline uint16_t recap_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
 
 // How long each card stays up.

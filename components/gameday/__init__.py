@@ -49,6 +49,10 @@ CONF_BETA_CHANNEL = "beta_channel"
 CONF_UPDATE_ID = "update_id"
 CONF_STABLE = "stable"
 CONF_BETA = "beta"
+# How often the panel checks the manifest on its own. The update entity has
+# update_interval: never, and the component starts the first check once the
+# boot's reads are done (auto_update.h, update_check_due).
+CONF_CHECK_EVERY = "check_every"
 
 gameday_ns = cg.esphome_ns.namespace("gameday")
 GamedayComponent = gameday_ns.class_("GamedayComponent", cg.Component)
@@ -131,6 +135,9 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
                 cv.Required(CONF_UPDATE_ID): cv.use_id(HttpRequestUpdate),
                 cv.Required(CONF_STABLE): cv.url,
                 cv.Required(CONF_BETA): cv.url,
+                cv.Optional(
+                    CONF_CHECK_EVERY, default="6h"
+                ): cv.positive_time_period_milliseconds,
             }
         ),
         cv.Optional(CONF_ON_UPDATE): automation.validate_automation(
@@ -191,6 +198,7 @@ async def to_code(config):
                 await cg.get_variable(conf[CONF_UPDATE_ID]),
                 conf[CONF_STABLE],
                 conf[CONF_BETA],
+                conf[CONF_CHECK_EVERY],
             )
         )
     # web_stack.cpp raises the web server task's stack above ESPHome's fixed size.

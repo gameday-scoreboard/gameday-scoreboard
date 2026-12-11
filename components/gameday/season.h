@@ -49,7 +49,8 @@ struct SeasonGame {
   int64_t kickoff_epoch{0};
   bool time_tbd{false};
   bool home{false};
-  std::string opp;  // abbreviation
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, shown like a home game
+  std::string opp;      // abbreviation
   std::string tv;
 };
 
@@ -79,14 +80,27 @@ struct SeasonRead {
 // Card", "College Football Playoff Quarterfinal at the Rose Bowl Presented
 // by Prudential" is "CFP Quarterfinal", "Eastern Conference Playoffs -
 // Semifinals" is "East Semifinals", "NCAA Men's Basketball Championship -
-// Midwest Region - Sweet 16" is "NCAA Sweet 16". "" when neither says more
-// than "Postseason".
+// Midwest Region - Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey
+// Championship - Worcester Regional Final" is "NCAA Regional Final". "" when
+// neither says more than "Postseason".
 inline std::string season_round(const std::string &headline, const std::string &type_name) {
   std::string s = headline.empty() ? type_name : headline;
-  // The tournament's name and region left off: its round alone.
-  static const char kNcaa[] = "NCAA Men's Basketball Championship - ";
-  if (s.compare(0, sizeof(kNcaa) - 1, kNcaa) == 0)
-    s = "NCAA " + s.substr(s.rfind(" - ") + 3);
+  // An NCAA tournament's name and region left off: its round alone. Hockey's
+  // final is "NCAA Men's Hockey National Championship", with no dash.
+  if (s.compare(0, 5, "NCAA ") == 0) {
+    size_t from = 5;
+    if (s.find(" Championship - ") != std::string::npos) {
+      from = s.rfind(" - ") + 3;
+      const size_t city = s.find(" Regional ", from);
+      if (city != std::string::npos)
+        from = city + 1;
+    } else {
+      const size_t title = s.find(" National Championship");
+      if (title != std::string::npos)
+        from = title + 1;
+    }
+    s.erase(5, from - 5);
+  }
   auto cut = [&s](const char *at) {
     size_t p = s.find(at);
     if (p != std::string::npos)
@@ -97,6 +111,10 @@ inline std::string season_round(const std::string &headline, const std::string &
     if (p != std::string::npos)
       s.replace(p, std::char_traits<char>::length(from), to);
   };
+  // The NWSL names its rounds "Playoffs - Semifinals": the round alone.
+  static const char kPlayoffs[] = "Playoffs - ";
+  if (s.compare(0, sizeof(kPlayoffs) - 1, kPlayoffs) == 0)
+    s.erase(0, sizeof(kPlayoffs) - 1);
   cut(" - Game");
   cut(" Presented by");
   cut(" at the ");
@@ -208,15 +226,17 @@ inline std::string season_time(const struct tm &kick, bool tbd) {
 // time yet). Wide (two panels, 25 characters of spleen_8 a line): "Sun 11/1
 // vs ARI 12P Fox", "Sun 11/8 @ IND 7:15P CBS", the network left off when it
 // doesn't fit. Narrow (12 a line): "Sun 11/1" over "ARI 12P" at home,
-// "@IND 7:15P" away.
+// "@IND 7:15P" away. A neutral-site game reads like a home game, whichever
+// side ESPN calls home there.
 inline std::string schedule_line(const struct tm &kick, const SeasonGame &g, bool wide) {
   static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   char day[16];
   snprintf(day, sizeof(day), "%s %d/%d", kDays[(kick.tm_wday % 7 + 7) % 7], kick.tm_mon + 1, kick.tm_mday);
   const std::string when = season_time(kick, g.time_tbd);
+  const bool vs = g.home || g.neutral;
   if (!wide)
-    return std::string(day) + "\n" + (g.home ? "" : "@") + g.opp + " " + when;
-  std::string out = std::string(day) + (g.home ? " vs " : " @ ") + g.opp + " " + when;
+    return std::string(day) + "\n" + (vs ? "" : "@") + g.opp + " " + when;
+  std::string out = std::string(day) + (vs ? " vs " : " @ ") + g.opp + " " + when;
   if (!g.tv.empty() && out.size() + 1 + g.tv.size() <= 25)
     out += " " + g.tv;
   return out;

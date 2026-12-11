@@ -166,7 +166,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_add_flag(w.box, LV_OBJ_FLAG_HIDDEN);
     return;
   }
-  const int32_t W = lv_display_get_horizontal_resolution(lv_display_get_default());
+  const int32_t W = card_w();
   const bool wide = W >= 128;
   const bool bright = view == WalkView::BRIGHT;
   // The heading and its rule: the answers to a choice. The sample and You're
@@ -218,7 +218,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
   auto put_one = [&](int32_t size, int32_t x, int32_t y) {
     image::Image *got = this->logos_.get(w.urls[w.next]);  // nullptr while it downloads: logo_ready redraws
     walk_src(w.one, got != nullptr ? got : blank);
-    lv_image_set_scale(w.one, size * 256 / ::espn::kWalkLogo);
+    lv_image_set_scale(w.one, size * 256 / this->logos_.px());
     lv_obj_set_pos(w.one, x, y);
     lv_obj_remove_flag(w.one, LV_OBJ_FLAG_HIDDEN);
   };
@@ -307,7 +307,7 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
       }
       image::Image *got = this->logos_.get(w.urls[i]);  // nullptr while it downloads: logo_ready redraws
       walk_src(img, got != nullptr ? got : blank);
-      lv_image_set_scale(img, size * 256 / ::espn::kWalkLogo);
+      lv_image_set_scale(img, size * 256 / this->logos_.px());
       lv_obj_set_pos(img, x, y);
       walk_dim(img, dim);
       lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);
@@ -384,9 +384,9 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_pos(w.rule, 4, 17);
     lv_obj_set_style_bg_color(w.rule, lv_color_hex(kRuleGrey), 0);
     lv_obj_remove_flag(w.rule, LV_OBJ_FLAG_HIDDEN);
-    // "Next: vs PHI" (at home), "Next: at PHI" (away), "Next: PHI" when the
-    // team endpoint didn't say; on 64 without "Next: ".
-    const char *vs = w.home == 1 ? "vs " : w.home == 0 ? "at " : "";
+    // "Next: vs PHI" (at home or a neutral site), "Next: at PHI" (away),
+    // "Next: PHI" when the team endpoint didn't say; on 64 without "Next: ".
+    const char *vs = ::espn::walk_next_vs(w.home, w.neutral);
     if (w.opp[0] == 0)
       snprintf(text, sizeof(text), "%s", wide ? "Next game" : "Next");
     else
@@ -486,7 +486,7 @@ void GamedayComponent::walk_home_draw_(bool wide, int32_t W, const lv_font_t *sm
       const ::espn::WalkAt at = ::espn::walk_grid_at(g, k, w.offer_n, W, o.logo_y, o.logo_h);
       image::Image *got = this->logos_.get(w.offer_urls[k]);  // nullptr while it downloads: logo_ready redraws
       walk_src(img, got != nullptr ? got : blank);
-      lv_image_set_scale(img, g.size * 256 / ::espn::kWalkLogo);
+      lv_image_set_scale(img, g.size * 256 / this->logos_.px());
       lv_obj_set_pos(img, at.x, at.y);
       walk_dim(img, kOfferDim);
       lv_obj_remove_flag(img, LV_OBJ_FLAG_HIDDEN);

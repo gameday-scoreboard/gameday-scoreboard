@@ -44,6 +44,10 @@ using ::espn::PsramAllocator;
 class LogoCache {
  public:
   void set_http(http_request::HttpRequestComponent *http) { this->http_ = http; }
+  // The size logos are kept at, 32 px a side unless set before setup().
+  // ESPN sends 64 px, so 64 keeps every pixel and 32 halves them.
+  void set_px(int px) { this->px_ = px; }
+  int px() const { return this->px_; }
   void setup();
   // Any task. Starts downloading a logo the board is about to ask for.
   void prefetch(const std::string &url);
@@ -51,10 +55,17 @@ class LogoCache {
   // The rest is main loop only.
 
   // The decoded logo, or nullptr while it is still missing; a miss starts a download.
-  image::Image *get(std::string_view url);
+  // own_size keeps a picture at the size it arrives in, for one asked for at
+  // the size it is drawn; the first get() of a URL decides.
+  image::Image *get(std::string_view url, bool own_size = false);
+  // True for a picture that failed and hasn't loaded since, also while it is
+  // asked for again. False for one never asked for.
+  bool missing(std::string_view url);
   // True while the logo is still on its way. A miss starts it, as get() does;
   // a failed logo is not on its way.
   bool waiting(const std::string &url);
+  // True while any logo is queued or downloading.
+  bool downloading();
   // The two URLs about to be shown. They and the two before them are never
   // dropped, so nothing LVGL may still point at is freed.
   void pin(const std::string &team, const std::string &opponent);
@@ -87,6 +98,7 @@ class LogoCache {
     Bytes body;  // the PNG, from the task to the main loop
     std::optional<Logo> image;
     State state{State::QUEUED};
+    bool own_size{false};  // decoded at the PNG's size, not px_
     uint8_t fails{0};  // failures in a row, for the wait
     uint32_t used_ms{0};
     uint32_t failed_ms{0};
@@ -96,13 +108,14 @@ class LogoCache {
   static void task_fn_(void *arg);
   void run_();
   bool download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms);
-  bool decode_(std::optional<Logo> &image, const Bytes &body);
+  bool decode_(std::optional<Logo> &image, const Bytes &body, int px);
   void make_room_();
   void start_task_();
   bool pinned_url_(std::string_view url) const;
   void retry_(uint32_t now);
 
   http_request::HttpRequestComponent *http_{nullptr};
+  int px_{32};
   // Guards entries_ and every Entry's state and body.
   SemaphoreHandle_t lock_{nullptr};
   std::vector<std::unique_ptr<Entry>> entries_;

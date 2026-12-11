@@ -37,6 +37,7 @@ constexpr int kMaxTop = 4;
 // Moments one read can return. Past that the least important are dropped
 // (GolfMoments::dropped counts them).
 constexpr int kMaxMoments = 12;
+constexpr int kCutRows = 5;  // golfers the cut line film shows, three through and two out
 constexpr int8_t kNoCut = INT8_MIN;
 
 // A course's par and yards per hole, as ESPN's leaderboard sends them. 0 is
@@ -111,6 +112,10 @@ struct GolfMoment {
   int16_t outside = -1;      // a golfer on the best score that missed
   int16_t outside_total = kNoTotal;
   uint8_t at_outside = 0;
+  // The five rows the film shows: the last three through, the one on the
+  // number third, then the best two that missed. Field indices, -1 for none.
+  std::array<int16_t, kCutRows> rows{-1, -1, -1, -1, -1};
+  std::array<int16_t, kCutRows> row_total{kNoTotal, kNoTotal, kNoTotal, kNoTotal, kNoTotal};
 };
 
 struct GolfMoments {
@@ -285,6 +290,57 @@ inline void fill_top(const GolfRead &read, const int16_t *totals, int n, int16_t
   m.thru = (read.round != 0 && lead.current_round == read.round) ? lead.thru : 0;
 }
 
+// Picks the cut film's rows: inside, the three through with the worst 36
+// hole totals, the later in ESPN's order first on a tie, so the third row is
+// the last golfer on the number; outside, the two that missed with the best
+// totals, the earlier first. Three passes over the field each side, no list.
+inline void cut_rows(const GolfRead &read, GolfMoment &m) {
+  constexpr int kIn = 3;
+  int16_t in[kIn]{-1, -1, -1};
+  int16_t out[kCutRows - kIn]{-1, -1};
+  int16_t in_t[kIn]{}, out_t[kCutRows - kIn]{};
+  const int n = read.count;
+  auto t36 = [&](int i) { return static_cast<int16_t>(read.field[i].round_to_par[0] + read.field[i].round_to_par[1]); };
+  auto taken = [](const int16_t *list, int k, int i) {
+    for (int j = 0; j < k; j++)
+      if (list[j] == i) return true;
+    return false;
+  };
+  for (int k = 0; k < kIn; k++) {
+    for (int i = 0; i < n; i++) {
+      if (!round_finished(read.field[i], 0) || !round_finished(read.field[i], 1)) continue;
+      const int16_t t = t36(i);
+      if (t > read.cut || taken(in, k, i)) continue;
+      if (in[k] < 0 || t >= in_t[k]) {  // >=: the later of a tie
+        in[k] = static_cast<int16_t>(i);
+        in_t[k] = t;
+      }
+    }
+  }
+  for (int k = 0; k < kCutRows - kIn; k++) {
+    for (int i = 0; i < n; i++) {
+      if (!round_finished(read.field[i], 0) || !round_finished(read.field[i], 1)) continue;
+      const int16_t t = t36(i);
+      if (t <= read.cut || taken(out, k, i)) continue;
+      if (out[k] < 0 || t < out_t[k]) {  // <: the earlier of a tie
+        out[k] = static_cast<int16_t>(i);
+        out_t[k] = t;
+      }
+    }
+  }
+  // in[0] is the one on the number: it goes third, the others above it in
+  // ESPN's order. With fewer than three through, the top rows stay empty.
+  for (int k = 0; k < kIn; k++) {
+    const int row = kIn - 1 - k;
+    m.rows[row] = in[k];
+    m.row_total[row] = in[k] >= 0 ? in_t[k] : kNoTotal;
+  }
+  for (int k = 0; k < kCutRows - kIn; k++) {
+    m.rows[kIn + k] = out[k];
+    m.row_total[kIn + k] = out[k] >= 0 ? out_t[k] : kNoTotal;
+  }
+}
+
 }  // namespace detail
 
 // Compares `read` with the read before (kept in `state`), fills `out` with
@@ -413,9 +469,23 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
     m.kind = GolfMomentKind::kNewLeader;
     if (leader_film) detail::add(out, m);
   } else if (top_changed && top.top_count >= 2 && top.top_count <= kMaxTop) {
-    GolfMoment m = top;
-    m.kind = GolfMomentKind::kNewLeader;
-    if (leader_film) detail::add(out, m);
+    // A tie: the film crowns top[0], so that is a golfer who wasn't on top
+    // in the read before, the first ESPN lists. A tie that only lost a
+    // golfer has none and is no new leader.
+    int k = 0;
+    for (; k < top.top_count; k++) {
+      bool was = false;
+      for (int j = 0; j < state.top_count && j < kMaxTop; j++) was |= state.top[j] == top_ids[k];
+      if (!was) break;
+    }
+    if (k < top.top_count) {
+      GolfMoment m = top;
+      m.kind = GolfMomentKind::kNewLeader;
+      std::swap(m.top[0], m.top[k]);
+      const GolfCompetitor &lead = read.field[m.top[0]];
+      m.thru = (read.round != 0 && lead.current_round == read.round) ? lead.thru : 0;
+      if (leader_film) detail::add(out, m);
+    }
   }
   if (top.top_count == 1) state.last_sole_leader = top_ids[0];
   state.top = top_ids;
@@ -451,6 +521,7 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
       }
     }
     m.made = static_cast<uint8_t>(made > 255 ? 255 : made);
+    detail::cut_rows(read, m);
     if (fire) detail::add(out, m);
   }
 

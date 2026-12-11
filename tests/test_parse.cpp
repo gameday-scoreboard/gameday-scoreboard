@@ -36,6 +36,7 @@
 #include "weather.h"
 #include "offseason.h"
 #include "panel_text.h"
+#include "playlists.h"
 #include "recap.h"
 #include "records.h"
 #include "regulatory.h"
@@ -167,6 +168,15 @@ static void test_team_parse() {
   CHECK_EQ(d.opp_id, (uint32_t) 19);
   CHECK_EQ(d.opp_abbr, std::string("NYG"));
   CHECK_EQ((int) d.home, 0);  // at the Giants
+  CHECK(!d.neutral);
+
+  // A bowl (Virginia in the Pinstripe Bowl, read 12/11): ESPN lists Virginia
+  // away, at a neutral site (test_set.cpp has what You're all set says).
+  Schedule uva;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_uva_bowl.json"), uva));
+  CHECK_EQ(uva.opp_abbr, std::string("NU"));
+  CHECK_EQ((int) uva.home, 0);
+  CHECK(uva.neutral);
 
   // No next game: no opponent.
   Schedule none;
@@ -306,6 +316,22 @@ static void test_event_live() {
   CHECK(sea.completed);
   CHECK(sea.team_winner);
   CHECK_EQ(sea.game_name, std::string("Super Bowl LX"));
+
+  CHECK(!chi.neutral_site);
+
+  // A bowl at a neutral site, where ESPN lists our team as the away side:
+  // the countdown and the clock's Next line say "vs", not "at".
+  GameSnapshot uva;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 258, uva, "401874417"));
+  CHECK(uva.state == GameState::PRE);
+  CHECK(!uva.team_home);
+  CHECK(uva.neutral_site);
+  CHECK_EQ(matchup_line(uva.team_abbr, uva.opp_abbr, uva.team_home, uva.neutral_site), std::string("UVA vs NU"));
+  GameSnapshot nu;
+  CHECK(parse_event_str(slurp("fixtures/event_ncaa_bowl_pre.json"), Sport::FOOTBALL, 77, nu, "401874417"));
+  CHECK(nu.team_home);
+  CHECK(nu.neutral_site);
+  CHECK_EQ(matchup_line(nu.team_abbr, nu.opp_abbr, nu.team_home, nu.neutral_site), std::string("NU vs UVA"));
 
   // Records and season leaders for the pre-game ticker, from both sides of one game
   GameSnapshot dal;
@@ -730,6 +756,74 @@ static void test_best_game() {
   CHECK(rotate_due(m5, sw, true, true, true, false, false));
   CHECK(!rotate_due(m5, 10 * sw, true, true, false, false, false));  // or Switch every when longer
   CHECK(rotate_due(10 * sw, 10 * sw, true, true, false, false, false));
+  // Switch every 5 s: the plain timer at 5 s; a favorite held still waits 5 minutes.
+  CHECK(!rotate_due(4999, 5000, false, false, false, false, false));
+  CHECK(rotate_due(5000, 5000, false, false, false, false, false));
+  CHECK(!rotate_due(5000, 5000, true, true, false, false, false));
+  CHECK(rotate_due(m5, 5000, true, true, false, false, false));
+
+  // Under a minute, a switch picks from the last scan's games while that
+  // scan is under a minute old: the leagues are read once a minute at most.
+  const uint32_t t0 = 100000;
+  CHECK(rotate_list_fresh(t0 + 5000, t0, 5, true));
+  CHECK(rotate_list_fresh(t0 + 59999, t0, 45, true));
+  CHECK(!rotate_list_fresh(t0 + 60000, t0, 5, true));  // a minute old: read the leagues again
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 60, true));   // a minute or more: a scan, as before
+  CHECK(!rotate_list_fresh(t0 + 5000, 0, 5, true));     // no scan kept yet
+  CHECK(!rotate_list_fresh(t0 + 5000, t0, 5, false));   // the owner changed the leagues or the mode
+  CHECK(rotate_list_fresh(5000, 0xFFFFFFFFu - 1000, 5, true));  // millis() wrapped: still 6 s old
+  // Which switches come on the plain timer: a random pick, and Alternate with
+  // a favorite up, Pick the best game on or off.
+  CHECK(rotate_on_timer(false, false, false));
+  CHECK(rotate_on_timer(false, true, false));
+  CHECK(rotate_on_timer(false, true, true));
+  CHECK(!rotate_on_timer(false, false, true));
+  CHECK(!rotate_on_timer(true, true, false));
+  // The next read waits no longer than what's left of Switch every; a game's
+  // read is every 10 s (IN_INTERVAL in gameday.cpp).
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, false), 5000u);
+  CHECK_EQ(rotate_wait_ms(10000, 3000, 5000, false, false, false), 2000u);
+  CHECK_EQ(rotate_wait_ms(10000, 7000, 5000, false, false, false), 0u);      // overdue: read now
+  CHECK_EQ(rotate_wait_ms(10000, 10000, 15000, false, false, false), 5000u);  // 15 s: at 15, not at 20
+  CHECK_EQ(rotate_wait_ms(10000, 0, 60000, false, false, false), 10000u);     // the game's own read comes first
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, true, true), 5000u);         // Alternate over Pick the best game
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, true, true, false), 10000u);        // Stick: at least 5 minutes anyway
+  CHECK_EQ(rotate_wait_ms(10000, 0, 5000, false, false, true), 10000u);       // Pick the best game: at a break
+  // A switch that will read every league starts early by the last such
+  // read's time, at most half the switch; one from a fresh list is on time.
+  CHECK_EQ(rotate_lead_ms(t0 + 30000, t0, 30, true, 4000), 0u);       // list 30 s old then: from the list
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 4000), 4000u);    // a minute old then: read them, 4 s early
+  CHECK_EQ(rotate_lead_ms(t0 + 90000, t0, 45, true, 4300), 4300u);
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 5, true, 4000), 2500u);     // at most half of 5 s
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, 0, 15, true, 3000), 3000u);      // no list kept: reads them
+  CHECK_EQ(rotate_lead_ms(t0 + 5000, t0, 15, false, 3000), 3000u);    // the owner changed what it follows
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 60, true, 4000), 0u);       // a minute or more: as before
+  CHECK_EQ(rotate_lead_ms(t0 + 60000, t0, 30, true, 0), 0u);          // no read timed yet
+
+  // From a switch until the new game's first read lands, Live games still
+  // follows a live game (updates.md: no update or "Update ready" during one).
+  // At 5 s that gap opens every 5 s; a read that never lands lets go at 30 s.
+  CHECK(pick_awaits_read(true, false, t0, t0));               // the switch's own moment
+  CHECK(pick_awaits_read(true, false, t0, t0 + 1200));        // the first read still in flight
+  CHECK(pick_awaits_read(true, false, t0, t0 + 29999));
+  CHECK(!pick_awaits_read(true, false, t0, t0 + 30000));      // no read in 30 s: not known to be on
+  CHECK(!pick_awaits_read(true, true, t0, t0 + 1200));        // read in: the game's own state says
+  CHECK(!pick_awaits_read(false, false, t0, t0 + 1200));      // nothing live, or the owner's team
+  CHECK(!pick_awaits_read(true, false, 0, t0));               // no pick made
+  CHECK(pick_awaits_read(true, false, 0xFFFFFFFFu - 500, 1000));  // millis() wrapped: 1.5 s after
+
+  // Game leaders at halftime: the read and the card's 10 s turn must fit
+  // before a switch on the plain timer, or the read waits for a longer visit.
+  CHECK(!leaders_fit(true, 0, 5000, false));          // 5 s: never
+  CHECK(!leaders_fit(true, 4000, 5000, false));       // the read used to start at the switch, holding it up
+  CHECK(!leaders_fit(true, 0, 10000, false));         // 10 s: never
+  CHECK(!leaders_fit(true, 10000, 15000, false));     // 15 s: the next read after the switch's is at 10 s
+  CHECK(leaders_fit(true, 10000, 30000, false));      // 30 s: 20 s left at that read
+  CHECK(leaders_fit(true, 1000, 60000, false));       // 1 minute just after a switch
+  CHECK(!leaders_fit(true, 50000, 60000, false));     // 10 s before it: on the next visit
+  CHECK(!leaders_fit(true, 70000, 60000, false));     // overdue
+  CHECK(leaders_fit(false, 4000, 5000, false));       // Pick the best game or Stick: at a break, as before
+  CHECK(leaders_fit(true, 4000, 5000, true));         // the only game on: the switch keeps it
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
@@ -1331,6 +1425,69 @@ static void test_ha_events_stale() {
   CHECK(wr.update(x, at).empty());  // the old copy went away, the 7 never counted twice
 }
 
+// What comes while a score is being taken back goes out once the 90 s are up.
+static void test_ha_events_after_correction() {
+  // A goal ruled out, then full time: one final, a draw.
+  HaTracker t;
+  t.update(live(2, 1), ha_ctx(0));
+  CHECK(t.update(live(1, 1), ha_ctx(10)).empty());
+  GameSnapshot over = live(1, 1, GameState::POST);
+  CHECK(t.update(over, ha_ctx(70)).empty());
+  auto e = t.update(over, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("draw"));
+  CHECK(t.update(over, ha_ctx(120)).empty());
+
+  // A touchdown overturned, then a field goal.
+  HaTracker f;
+  f.update(live(6, 7), ha_ctx(0));
+  CHECK(f.update(live(0, 7), ha_ctx(10)).empty());
+  CHECK(f.update(live(3, 7), ha_ctx(60)).empty());
+  e = f.update(live(3, 7), ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
+  CHECK(f.update(live(3, 7), ha_ctx(120)).empty());
+
+  // The same, read from the other side when the 90 s are up.
+  HaTracker o;
+  o.update(live(6, 7), ha_ctx(0));
+  o.update(live(0, 7), ha_ctx(10));
+  GameSnapshot theirs = live(7, 3);
+  std::swap(theirs.team_abbr, theirs.opp_abbr);
+  e = o.update(theirs, ha_ctx(110));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].team, std::string("DAL"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+
+  // A basket at the buzzer waved off: the lower score and the final are the
+  // same read.
+  HaTracker b;
+  b.update(live(78, 77), ha_ctx(0));
+  over = live(76, 77, GameState::POST);
+  CHECK(b.update(over, ha_ctx(10)).empty());
+  e = b.update(over, ha_ctx(100));
+  CHECK_EQ(kinds(e), std::string("final"));
+  CHECK_EQ(e.empty() ? std::string() : e[0].result, std::string("loss"));
+  CHECK(b.update(over, ha_ctx(110)).empty());
+
+  // A final already sent, its score corrected later: no second one.
+  HaTracker d;
+  d.update(live(78, 77), ha_ctx(0));
+  CHECK_EQ(kinds(d.update(live(78, 77, GameState::POST), ha_ctx(10))), std::string("final"));
+  CHECK(d.update(over, ha_ctx(20)).empty());
+  CHECK(d.update(over, ha_ctx(110)).empty());
+  CHECK(d.update(over, ha_ctx(120)).empty());
+
+  // Both scores taken back, one after the other: nothing to send.
+  HaTracker two;
+  two.update(live(2, 1), ha_ctx(0));
+  CHECK(two.update(live(1, 1), ha_ctx(10)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(60)).empty());
+  CHECK(two.update(live(1, 0), ha_ctx(110)).empty());
+  CHECK_EQ(kinds(two.update(live(2, 0), ha_ctx(120))), std::string("score"));
+}
+
 // The fields Home Assistant and the webhook get, and the sensors' words.
 static void test_ha_fields() {
   HaTracker t;
@@ -1389,6 +1546,31 @@ static void test_ha_fields() {
   CHECK_EQ(ha_period_text(g), std::string("End of 1st"));
 
   // The webhook's address and the reminder's lead.
+  {
+    const std::string wrong = "http://192.0.2.1/x", right = "http://192.168.1.20:1880/gameday";
+    // A test post to the wrong address times out after the right one was
+    // saved: still "Nothing posted yet".
+    int status = -1;
+    uint32_t sent = 0;
+    hook_take_result(wrong, right, 0, status, sent);
+    CHECK_EQ(status, -1);
+    // Nor does a good answer from the old address pass for the new one's.
+    hook_take_result(wrong, right, 200, status, sent);
+    CHECK_EQ(status, -1);
+    CHECK_EQ(sent, 0u);
+    // Turned off with a post on its way.
+    hook_take_result(wrong, "", 200, status, sent);
+    CHECK_EQ(status, -1);
+    // The address's own posts: delivered, an error, no answer.
+    hook_take_result(right, right, 204, status, sent);
+    CHECK_EQ(status, 204);
+    CHECK_EQ(sent, 1u);
+    hook_take_result(right, right, 500, status, sent);
+    CHECK_EQ(status, 500);
+    hook_take_result(right, right, 0, status, sent);
+    CHECK_EQ(status, 0);
+    CHECK_EQ(sent, 1u);
+  }
   CHECK(hook_url_ok(""));
   CHECK(hook_url_ok("http://192.168.1.20:1880/gameday"));
   CHECK(hook_url_ok("http://homeassistant.local:8123/api/webhook/gameday-abc"));
@@ -2102,6 +2284,38 @@ static void test_favorites() {
   // alternate with the shown entry not locked jumps to a locked one at once
   c = pick_favorite(two, T + 1, r, 2, T, -1);
   CHECK_EQ(c.index, 0);
+  // The next flip, for a ticker day read that must stop for it: due when
+  // pick_favorite moves on, none without another locked game or with one
+  // picked with the remote, or on Stick.
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 299), 1000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), 0u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T), 300000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, false, T, T + 300), UINT32_MAX);  // one game locked: it stays
+  CHECK_EQ(alternate_flip_in_ms(r, true, true, T, T + 300), UINT32_MAX);    // the remote's pick holds
+  r.alternate = false;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), UINT32_MAX);   // Stick: no flip
+  r.alternate = true;
+  // Switch every 5 s: a minute of one-second looks alternates twelve times,
+  // each game up for 5 seconds.
+  r.rotate_s = 5;
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 1), 4000u);
+  CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 5), 0u);
+  {
+    int at = 0, turns = 0;
+    int64_t since = T;
+    for (int64_t t = T + 1; t <= T + 60; t++) {
+      c = pick_favorite(two, t, r, at, since, -1);
+      if (c.index == at)
+        continue;
+      CHECK_EQ((int) (t - since), 5);
+      CHECK_EQ(c.index, 1 - at);
+      at = c.index;
+      since = t;
+      turns++;
+    }
+    CHECK_EQ(turns, 12);
+  }
+  r.rotate_s = 5 * 60;
   r.alternate = false;
 
   // pin: a pinned locked entry beats priority; a pinned idle entry only seeds the playlist
@@ -2197,6 +2411,40 @@ static void test_no_live_rescan() {
   CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
 }
 
+// The 16-bit league masks hold League value v as bit 1 << v. A league whose
+// bit is 0, or shared with another league, drops out of the live scan, the
+// finals rotation or a playlist's sports with no error.
+static void test_league_bits() {
+  uint32_t scan_seen = 0, recap_seen = 0, list_seen = 0;
+  size_t game_leagues = 0;
+  for (const auto &l : kLeagues) {
+    const uint8_t v = (uint8_t) l.league;
+    const uint32_t want = 1u << v;
+    const uint32_t scan = scan_league_bit(v), recap = recap_bit(v);
+    CHECK(scan != 0 && recap != 0);
+    CHECK_EQ(scan, want);
+    CHECK_EQ(recap, want);
+    CHECK((scan_seen & scan) == 0 && (recap_seen & recap) == 0);
+    scan_seen |= scan;
+    recap_seen |= recap;
+    // A playlist's sports skip leaderboard leagues, which have no games to scan
+    uint16_t list = 0;
+    CHECK(list_league_token(std::string("@lg:") + l.key, list));
+    if (leaderboard_sport(l.sport)) {
+      CHECK_EQ((uint32_t) list, 0u);
+      continue;
+    }
+    game_leagues++;
+    CHECK(list != 0);
+    CHECK_EQ((uint32_t) list, want);
+    CHECK((list_seen & list) == 0);
+    list_seen |= list;
+  }
+  CHECK_EQ((size_t) __builtin_popcount(scan_seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcount(recap_seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcount(list_seen), game_leagues);
+}
+
 // The scan clock in the Live modes: when the wait for a live game is over,
 // and what a failed scan does to it.
 static void test_live_scan_clock() {
@@ -2253,6 +2501,29 @@ static void test_schedule_due() {
   uint32_t before_wrap = 0xFFFFFFFFu - 1000u;
   CHECK(!schedule_due(true, false, 2000, before_wrap, kSix));  // ~3 s old
   CHECK(schedule_due(true, false, before_wrap + 1000u + kSix, before_wrap, kSix));
+}
+
+// Live games with nothing live and a first favorite whose season is over:
+// the team read names no next game, and stays good for six hours.
+static void test_team_step() {
+  Schedule none;
+  CHECK(parse_team_str(R"({"team":{"id":"8","color":"9d2235","nextEvent":[]}})", none));
+  CHECK(none.valid);
+  CHECK_EQ(none.event_id, "");
+  const uint32_t read = 1000;
+  // "Still no live games" comes back here 15 minutes after the team read:
+  // no read of a game without an id.
+  const uint32_t scan = read + 15u * 60u * 1000u;
+  CHECK(team_step(none, schedule_due(none.valid, false, scan, read, kSix)) == TeamStep::WAIT);
+  // Six hours on, or at Refresh Now, the team is read again.
+  CHECK(team_step(none, schedule_due(none.valid, false, read + kSix, read, kSix)) == TeamStep::TEAM);
+  CHECK(team_step(none, schedule_due(none.valid, true, scan, read, kSix)) == TeamStep::TEAM);
+  // Never read: the team first.
+  CHECK(team_step(Schedule{}, schedule_due(false, false, scan, 0, kSix)) == TeamStep::TEAM);
+  // A team with a next game has that game polled.
+  Schedule next = none;
+  next.event_id = "401872999";
+  CHECK(team_step(next, schedule_due(next.valid, false, scan, read, kSix)) == TeamStep::GAME);
 }
 
 // Live games keeps the game it followed across a restart (startup.h,
@@ -2388,6 +2659,44 @@ static void test_rotate_minutes() {
   CHECK(espn::clamp_rotate_minutes(-5) == 1);
   CHECK(espn::clamp_rotate_minutes(1) == 1);
   CHECK(espn::clamp_rotate_minutes(45) == 30);
+
+  // Under a minute: the five steps the apps' minus walks down to.
+  for (int s : {5, 10, 15, 30, 45})
+    CHECK(espn::rotate_seconds_valid(s));
+  for (int s : {0, 1, 4, 6, 20, 59, 60, 255})
+    CHECK(!espn::rotate_seconds_valid(s));
+  // Saved seconds win over the minutes; 0 (none saved, or an older panel's
+  // blank blob) and anything off the steps leave the minutes in charge.
+  CHECK(espn::rotate_switch_s(1, 5) == 5);
+  CHECK(espn::rotate_switch_s(1, 45) == 45);
+  CHECK(espn::rotate_switch_s(1, 0) == 60);
+  CHECK(espn::rotate_switch_s(7, 0) == 420);
+  CHECK(espn::rotate_switch_s(30, 0) == 1800);
+  CHECK(espn::rotate_switch_s(3, 7) == 180);
+  CHECK(espn::rotate_switch_s(0, 0) == 60);  // a minutes byte out of range reads as the shortest
+  // Saved seconds stand only beside the 1 minute they were saved with.
+  CHECK(espn::rotate_saved_seconds(15, 1) == 15);
+  CHECK(espn::rotate_saved_seconds(15, 5) == 0);  // older firmware set 5 minutes since
+  CHECK(espn::rotate_switch_s(5, espn::rotate_saved_seconds(15, 5)) == 300);
+  CHECK(espn::rotate_saved_seconds(7, 1) == 0);   // not a step
+  CHECK(espn::rotate_saved_seconds(0, 1) == 0);
+  // A request onto the nearest step, worked out by hand.
+  CHECK(espn::snap_rotate_seconds(-5) == 5);
+  CHECK(espn::snap_rotate_seconds(0) == 5);
+  CHECK(espn::snap_rotate_seconds(7) == 5);
+  CHECK(espn::snap_rotate_seconds(8) == 10);
+  CHECK(espn::snap_rotate_seconds(12) == 10);
+  CHECK(espn::snap_rotate_seconds(13) == 15);
+  CHECK(espn::snap_rotate_seconds(22) == 15);
+  CHECK(espn::snap_rotate_seconds(23) == 30);
+  CHECK(espn::snap_rotate_seconds(45) == 45);
+  CHECK(espn::snap_rotate_seconds(52) == 45);
+  CHECK(espn::snap_rotate_seconds(53) == 60);
+  CHECK(espn::snap_rotate_seconds(60) == 60);
+  CHECK(espn::snap_rotate_seconds(89) == 60);
+  CHECK(espn::snap_rotate_seconds(90) == 120);
+  CHECK(espn::snap_rotate_seconds(1800) == 1800);
+  CHECK(espn::snap_rotate_seconds(999999) == 1800);
 }
 
 // The root "id" of a recorded single-event document, so the event id check
@@ -3030,6 +3339,77 @@ static void test_soccer_text_helpers() {
 // A club's next game across its league and cups (team endpoints recorded
 // 2026-10-08: Arsenal's league game is on 10/10, its Champions League game
 // on 10/13, and it is not in the Europa League).
+// NWSL on the MLS board (fixtures/README.md): the 2026 final, Kansas City
+// 2-1 at Washington with two stoppage-time goals; Kansas City's team read
+// after the season and its 2026 schedule. Expected values are read off the
+// documents by hand: 16 wins, 5 draws and 9 losses in the regular season,
+// then three playoff wins.
+static void test_nwsl() {
+  const uint32_t kCurrent = 20907, kSpirit = 15365, kRacing = 20905;
+  CHECK_EQ(team_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907"));
+  CHECK_EQ(schedule_url(League::NWSL, kCurrent),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/teams/20907/schedule?fixture=true"));
+  CHECK_EQ(team_logo_url(League::NWSL, kCurrent, "KC"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500-dark/20907.png&w=64&h=64"));
+  CHECK(league_by_key("nwsl") != nullptr && league_by_key("nwsl")->league == League::NWSL);
+  CHECK(league_sport(League::NWSL) == Sport::SOCCER);
+  CHECK_EQ(league_live_name(League::NWSL), std::string("NWSL"));
+  CHECK_EQ(std::string(recap_league_word((uint8_t) League::NWSL)), std::string("NWSL"));
+  CHECK_EQ(league_cup_count(League::NWSL), (size_t) 0);
+  // Saved league masks are 16 bits: League 15 is the last value that fits.
+  CHECK(recap_bit((uint8_t) League::NWSL) == (uint16_t) 0x8000);
+  int nwsl = 0;
+  bool racing = false;
+  for (size_t i = 0; i < kTeamCount; i++) {
+    const Team &t = kTeams[i];
+    nwsl += t.league == League::NWSL;
+    if (t.league == League::NWSL && t.espn_id == kRacing) {
+      racing = std::string(t.abbr) == "LOU";
+      CHECK_EQ(team_option(t), std::string("NWSL: Racing Louisville FC"));
+    }
+  }
+  CHECK_EQ(nwsl, 16);
+  CHECK(racing);
+
+  // The final, from both sides.
+  TickerOptions o;
+  GameSnapshot k = soccer_event("fixtures/event_nwsl_final.json", kCurrent);
+  CHECK(k.state == GameState::POST);
+  CHECK(k.team_winner);
+  CHECK(!k.team_home);
+  CHECK_EQ(k.team_score, 2);
+  CHECK_EQ(k.opp_score, 1);
+  CHECK_EQ(k.opp_abbr, std::string("WAS"));
+  CHECK_EQ(clock_text(k), std::string("FT"));
+  CHECK_EQ(k.soc.goals.size(), (size_t) 3);
+  CHECK_EQ(status_text(k, o, ""), std::string("Full time | NWSL, Championship | Goals KC 54' DiBernardo, 90'+7' Debinha; "
+                                              "WAS 90'+8' Rodman"));
+  GameSnapshot w = soccer_event("fixtures/event_nwsl_final.json", kSpirit);
+  CHECK(!w.team_winner && w.team_home);
+  CHECK_EQ(w.team_score, 1);
+  // Two 45-minute halves, like any soccer league.
+  CHECK(espn::detail::regulation(League::NWSL).periods == 2 && espn::detail::regulation(League::NWSL).period_s == 2700);
+
+  // After the season: the team read names no next game, and its record is
+  // the regular season's, W-D-L.
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_nwsl_kc.json"), s));
+  CHECK(s.event_id.empty());
+  CHECK_EQ(s.team_color, std::string("cf3339"));
+  CHECK_EQ(s.team_record, std::string("16-5-9"));
+
+  // The season recap: the playoff rounds are named "Playoffs - Championship".
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("fixtures/schedule_nwsl_kc_2026.json"), kCurrent, r));
+  CHECK_EQ(r.year, 2026);
+  CHECK_EQ(season_record(r, Sport::SOCCER, ""), std::string("16-5-9"));
+  CHECK(r.post && r.post_won);
+  CHECK_EQ(std::string(r.round), std::string("Championship"));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("16-5-9\nwon Championship"));
+  CHECK_EQ(season_round("", "Playoffs - Quarterfinals"), std::string("Quarterfinals"));
+}
+
 static void test_soccer_cups() {
   CHECK_EQ(team_url(League::EPL, kArsenal, "uefa.champions"),
            std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/teams/359"));
@@ -3940,7 +4320,7 @@ static void test_nhl_pre_post() {
   {
     std::string reg = slurp("fixtures/event_nhl_final_2ot.json");
     const std::pair<std::string, std::string> swaps[] = {
-        {"\"type\":3,\"slug\":\"post-season\"", "\"type\":2,\"slug\":\"regular-season\""},
+        {"\"season\":{\"year\":2026,\"type\":3}", "\"season\":{\"year\":2026,\"type\":2}"},
         {"\"type\":\"playoff\"", "\"type\":\"season\""}};
     for (const auto &sw : swaps) {
       size_t at = reg.find(sw.first);
@@ -4021,7 +4401,7 @@ static void test_nhl_row() {
   // A goal: COL scores at 3:21 of the 1st. ESPN's text names the scorer
   // first; athletesInvolved, when it comes, wins.
   const std::string penalty =
-      R"j({"id":"401892455000004540","type":{"id":"109","text":"Delaying Game - Puck over Glass","abbreviation":"Delaying Game-Puck over glass","penaltyMinutes":"2","penaltyType":"Minor"},"text":"Delaying Game - Puck over glass served by Fedor Svechkov","scoreValue":0,"team":{"id":"17"}})j";
+      R"j({"id":"401892455000004540","type":{"text":"Delaying Game - Puck over Glass"},"text":"Delaying Game - Puck over glass served by Fedor Svechkov","scoreValue":0,"team":{"id":"17"}})j";
   const std::string goal =
       R"j({"id":"401892455000004600","type":{"id":"505","text":"Goal"},"text":"Nathan MacKinnon (4) Wrist Shot, assists: Cale Makar (6)","scoreValue":1,"team":{"id":"17"}})j";
   std::string doc = slurp("fixtures/event_nhl_live.json");
@@ -4651,6 +5031,14 @@ static void test_postseason() {
   CHECK(duke.team_winner);
   CHECK_EQ(duke.short_detail, std::string("Final/OT"));
   CHECK_EQ(status_text(duke, all, ""), std::string("Final | DUKE 8-5 | #17 UVA 10-3"));
+  // Played at a neutral site, with Duke as ESPN's away side; the FCS game
+  // on campus the same day is not neutral.
+  CHECK(duke.neutral_site);
+  CHECK(!duke.team_home);
+  GameSnapshot ndsu;
+  CHECK(parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_conf_titles.json"), "401836198", 2449, ndsu));
+  CHECK(!ndsu.neutral_site);
+  CHECK(ndsu.team_home);
 
   // NFL wild card and the Super Bowl
   GameSnapshot chi;
@@ -5465,6 +5853,11 @@ static void test_later_today() {
   tv.home_abbr = "NYR";
   CHECK_EQ(recap_matchup(tv), std::string("BOS at NYR"));
   CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS at NYR Thu 6:00 PM"));
+  // A neutral site (a bowl, a tournament): neither side is at home.
+  tv.neutral = true;
+  CHECK_EQ(recap_matchup(tv), std::string("BOS vs NYR"));
+  CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS vs NYR Thu 6:00 PM"));
+  tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
@@ -5608,6 +6001,238 @@ static void test_later_today() {
   CHECK_EQ(nfl_finals, (size_t) 14);
 }
 
+// A day read for each league that had no recorded day: WNBA, MLS, the
+// Premier League, the NWSL and men's college hockey. Each is a past date, so
+// every game is a final: the live games scan finds nothing on now and
+// nothing to come, the finals come in ESPN's order, and the team-day read
+// finds no game on now for a team that played or one that was off. The
+// expected values were read by hand from the documents.
+static void test_league_days() {
+  struct Day {
+    League league;
+    const char *file;
+    const char *noon;  // noon Eastern that day
+    const char *url;   // what the panel reads for it, and what was recorded
+    size_t finals;
+    uint32_t played, off;  // a team on the scoreboard, a team not on it
+  } days[] = {
+      {League::WNBA, "fixtures/day_wnba_20260830.json", "2026-08-30T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=20260830", 4, 8, 9},  // MIN; NY
+      {League::MLS, "fixtures/day_mls_20261028.json", "2026-10-28T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20261028", 14, 18267,
+       18966},  // CIN; LAFC
+      {League::EPL, "fixtures/day_epl_20261031.json", "2026-10-31T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261031", 8, 382, 359},  // MNC; ARS
+      {League::NWSL, "fixtures/day_nwsl_20261108.json", "2026-11-08T17:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20261108", 2, 15363,
+       20907},  // SEA; KC
+      {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
+       213},  // BRWN; PSU
+  };
+  for (const auto &d : days) {
+    CHECK_EQ(scan_url(d.league, parse_iso8601_z(d.noon)), std::string(d.url));
+    std::string doc = slurp(d.file);
+    LiveList live;
+    FinalList finals;
+    PendingList later;
+    int64_t next = -1;
+    CHECK(parse_live_games(doc, live, &next, &finals, &later));
+    CHECK_EQ(live.size(), (size_t) 0);
+    CHECK_EQ(later.size(), (size_t) 0);
+    CHECK_EQ(next, (int64_t) 0);
+    CHECK_EQ(finals.size(), d.finals);
+    for (const auto &f : finals) {
+      CHECK(f.away_id != 0 && f.home_id != 0);
+      CHECK(!f.away_abbr.empty() && !f.home_abbr.empty());
+    }
+    Schedule none;
+    CHECK_EQ(parse_team_game(doc, d.played, std::string(), none), 0);
+    CHECK_EQ(parse_team_game(doc, d.off, std::string(), none), 0);
+    CHECK(!parse_team_game_str(doc, d.played, none));
+    CHECK(none.event_id.empty());
+  }
+
+  // A day's finals alone, into out (cleared first)
+  auto finals_of = [](const char *file, FinalList &out) {
+    std::string doc = slurp(file);
+    LiveList live;
+    out.clear();
+    return parse_live_games(doc, live, nullptr, &out);
+  };
+
+  // WNBA, 8/30: four finals, the away side first like a broadcast
+  FinalList f;
+  CHECK(finals_of("fixtures/day_wnba_20260830.json", f));
+  if (f.size() == 4) {
+    CHECK_EQ(f[0].away_abbr, std::string("MIN"));
+    CHECK_EQ(f[0].home_abbr, std::string("ATL"));
+    CHECK_EQ(f[0].away_id, (uint32_t) 8);
+    CHECK_EQ(f[0].home_id, (uint32_t) 20);
+    CHECK_EQ(f[0].away_score, 81);
+    CHECK_EQ(f[0].home_score, 89);
+    CHECK_EQ(f[0].detail, std::string("Final"));
+    CHECK_EQ(f[0].away_record, std::string("31-9"));
+    CHECK_EQ(f[0].home_record, std::string("26-14"));
+    CHECK_EQ(f[0].away_color, std::string("266092"));
+    CHECK_EQ(f[0].home_color, std::string("e31837"));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-08-30T19:00Z"));
+    CHECK_EQ((int) f[0].rank, 99);
+    CHECK_EQ(f[2].away_abbr, std::string("GS"));
+    CHECK_EQ(f[2].away_id, (uint32_t) 129689);
+    CHECK_EQ(f[2].home_id, (uint32_t) 132052);  // POR
+    CHECK_EQ(f[3].away_abbr, std::string("CON"));
+    CHECK_EQ(f[3].home_score, 97);
+    CHECK_EQ(f[3].kickoff_epoch, parse_iso8601_z("2026-08-31T00:30Z"));
+    Final fin = f[3];
+    fin.league = (uint8_t) League::WNBA;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::BASKETBALL);
+    CHECK_EQ(g.team_abbr, std::string("CON"));
+    CHECK_EQ(g.team_score, 71);
+    CHECK_EQ(g.opp_score, 97);
+  }
+
+  // A league's finals that ended level
+  auto draws = [](const FinalList &l) {
+    size_t n = 0;
+    for (const auto &x : l)
+      n += x.away_score == x.home_score ? 1 : 0;
+    return n;
+  };
+
+  // MLS, 10/28: fourteen finals at full time, four of them draws (0-0 among
+  // them), in ESPN's order: by kickoff, games at the same time not by
+  // event id
+  CHECK(finals_of("fixtures/day_mls_20261028.json", f));
+  CHECK_EQ(draws(f), (size_t) 4);
+  if (f.size() == 14) {
+    CHECK_EQ(f[0].away_abbr, std::string("MTL"));
+    CHECK_EQ(f[0].home_abbr, std::string("CLT"));
+    CHECK_EQ(f[0].home_score, 4);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[1].away_abbr, std::string("CIN"));
+    CHECK_EQ(f[1].home_abbr, std::string("MIA"));
+    CHECK_EQ(f[1].away_score, 2);
+    CHECK_EQ(f[1].home_score, 2);
+    CHECK_EQ(f[1].away_record, std::string("11-10-11"));
+    CHECK_EQ(f[1].home_record, std::string("15-11-6"));
+    CHECK_EQ(f[9].away_abbr, std::string("PHI"));
+    CHECK_EQ(f[9].home_abbr, std::string("NSH"));
+    CHECK_EQ(f[9].away_score, 0);
+    CHECK_EQ(f[9].home_score, 0);
+    CHECK_EQ(f[11].away_abbr, std::string("COL"));  // 761917, listed before 761916 at the same 2:30Z
+    CHECK_EQ(f[12].away_abbr, std::string("HOU"));
+    CHECK_EQ(f[13].away_abbr, std::string("SD"));
+    CHECK_EQ(f[13].home_abbr, std::string("VAN"));
+    CHECK_EQ(f[13].kickoff_epoch, parse_iso8601_z("2026-10-29T02:30Z"));
+  }
+
+  // The Premier League, 10/31: eight finals, two draws, a home side beaten
+  // (BHA won at MNC) and a color in capitals
+  CHECK(finals_of("fixtures/day_epl_20261031.json", f));
+  CHECK_EQ(draws(f), (size_t) 2);
+  if (f.size() == 8) {
+    CHECK_EQ(f[0].away_abbr, std::string("MAN"));
+    CHECK_EQ(f[0].home_abbr, std::string("CHE"));
+    CHECK_EQ(f[0].away_score, 0);
+    CHECK_EQ(f[0].home_score, 2);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-10-31T12:30Z"));
+    CHECK_EQ(f[3].away_abbr, std::string("SUN"));
+    CHECK_EQ(f[3].away_color, std::string("EB172B"));
+    CHECK_EQ(parse_color(f[3].away_color), (uint32_t) 0xEB172B);
+    CHECK_EQ(f[4].away_abbr, std::string("IPS"));
+    CHECK_EQ(f[4].away_score, 2);
+    CHECK_EQ(f[4].home_score, 2);
+    CHECK_EQ(f[5].away_abbr, std::string("BHA"));
+    CHECK_EQ(f[5].away_score, 1);
+    CHECK_EQ(f[5].home_score, 0);
+    CHECK_EQ(f[5].home_record, std::string("7-0-2"));
+    CHECK_EQ(f[7].away_abbr, std::string("FUL"));
+    CHECK_EQ(f[7].home_abbr, std::string("AVL"));
+    CHECK_EQ(f[7].kickoff_epoch, parse_iso8601_z("2026-10-31T20:00Z"));
+    Final fin = f[7];
+    fin.league = (uint8_t) League::EPL;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::SOCCER);
+    CHECK_EQ(g.team_logo, team_logo_url(League::EPL, 370, "FUL"));
+  }
+
+  // The NWSL, 11/8: the two playoff semifinals. ESPN sends no records for
+  // them, and both of the second game's sides are black.
+  CHECK(finals_of("fixtures/day_nwsl_20261108.json", f));
+  if (f.size() == 2) {
+    CHECK_EQ(f[0].away_abbr, std::string("SEA"));
+    CHECK_EQ(f[0].home_abbr, std::string("GFC"));
+    CHECK_EQ(f[0].away_id, (uint32_t) 15363);
+    CHECK_EQ(f[0].home_id, (uint32_t) 15364);
+    CHECK_EQ(f[0].away_score, 0);
+    CHECK_EQ(f[0].home_score, 1);
+    CHECK_EQ(f[0].detail, std::string("FT"));
+    CHECK_EQ(f[0].away_record, std::string(""));
+    CHECK_EQ(f[0].home_record, std::string(""));
+    CHECK_EQ(f[0].kickoff_epoch, parse_iso8601_z("2026-11-08T17:30Z"));
+    CHECK_EQ(f[1].away_abbr, std::string("POR"));
+    CHECK_EQ(f[1].home_abbr, std::string("WAS"));
+    CHECK_EQ(f[1].away_score, 1);
+    CHECK_EQ(f[1].home_score, 4);
+    CHECK_EQ(f[1].away_color, std::string("000000"));
+    CHECK_EQ(f[1].home_color, std::string("000000"));
+    Final fin = f[1];
+    fin.league = (uint8_t) League::NWSL;
+    CHECK(final_snapshot(fin).sport == Sport::SOCCER);
+  }
+
+  // Men's college hockey, 12/5: 27 finals, six in overtime, 14 with a ranked
+  // side. ESPN sends no team colors, except "NULL" for Augustana, which
+  // draws as the default white.
+  CHECK(finals_of("fixtures/day_mchk_20261205.json", f));
+  size_t ot = 0, ranked = 0;
+  for (const auto &x : f) {
+    ot += x.detail == "Final/OT" ? 1 : 0;
+    ranked += x.rank < 99 ? 1 : 0;
+  }
+  CHECK_EQ(ot, (size_t) 6);
+  CHECK_EQ(ranked, (size_t) 14);
+  if (f.size() == 27) {
+    CHECK_EQ(f[0].away_abbr, std::string("BENT"));
+    CHECK_EQ(f[0].home_abbr, std::string("ARMY"));
+    CHECK_EQ(f[0].away_score, 2);
+    CHECK_EQ(f[0].home_score, 3);
+    CHECK_EQ(f[0].detail, std::string("Final/OT"));
+    CHECK_EQ((int) f[0].rank, 15);
+    CHECK_EQ((int) f[0].away_rank, 99);
+    CHECK_EQ((int) f[0].home_rank, 15);
+    CHECK_EQ(f[0].home_record, std::string("11-3-0"));
+    CHECK_EQ(f[0].away_color, std::string(""));
+    CHECK_EQ(f[0].home_color, std::string(""));
+    // #1 WISC won at #2 MICH in overtime
+    CHECK_EQ(f[20].away_abbr, std::string("WISC"));
+    CHECK_EQ(f[20].home_abbr, std::string("MICH"));
+    CHECK_EQ(f[20].away_score, 5);
+    CHECK_EQ(f[20].home_score, 4);
+    CHECK_EQ(f[20].detail, std::string("Final/OT"));
+    CHECK_EQ((int) f[20].rank, 1);
+    CHECK_EQ((int) f[20].away_rank, 1);
+    CHECK_EQ((int) f[20].home_rank, 2);
+    CHECK_EQ(f[22].home_abbr, std::string("AUSD"));
+    CHECK_EQ(f[22].home_color, std::string("NULL"));
+    CHECK_EQ((int) f[22].rank, 6);
+    Final fin = f[22];
+    fin.league = (uint8_t) League::MCHK;
+    GameSnapshot g = final_snapshot(fin);
+    CHECK(g.sport == Sport::HOCKEY);
+    CHECK_EQ(parse_color(g.opp_color), (uint32_t) 0xFFFFFF);
+    CHECK_EQ(parse_color(g.team_color), (uint32_t) 0xFFFFFF);
+    CHECK_EQ(f[26].away_abbr, std::string("AKFB"));
+    CHECK_EQ(f[26].home_abbr, std::string("UAA"));
+    CHECK_EQ(f[26].away_score, 5);
+    CHECK_EQ(f[26].home_score, 0);
+    CHECK_EQ(f[26].kickoff_epoch, parse_iso8601_z("2026-12-06T03:00Z"));
+  }
+}
+
 static void test_backoff() {
   // Jitter lands in the upper half of the doubled delay.
   CHECK_EQ(backoff_ms(1, false, 0, 0), 15000u);
@@ -5684,11 +6309,11 @@ static void test_gzip() {
   CHECK(!gz::is_gzip_encoding("br"));
   CHECK(!gz::is_gzip_encoding("gzipx"));
 
-  // 1.4 MB of JSON, so the 32 KB window wraps dozens of times. Written by
+  // 167 KB of JSON, so the 32 KB window wraps five times. Written by
   // Python's gzip with the file name in the header (FNAME).
   std::string raw = slurp("fixtures/scoreboard_ncaa_live.json");
   std::string packed = slurp("fixtures/scoreboard_ncaa_live.json.gz");
-  CHECK(packed.size() > 10 && packed.size() < raw.size() / 10);
+  CHECK(packed.size() > 10 && packed.size() < raw.size() / 8);
   for (size_t in_chunk : {(size_t) 1, (size_t) 7, (size_t) 1024, (size_t) 1 << 20}) {
     for (size_t out_chunk : {(size_t) 1, (size_t) 333, (size_t) 1024}) {
       if (in_chunk == 1 && out_chunk == 1)
@@ -6111,6 +6736,96 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, in.now);
 }
 
+static void test_update_schedule() {
+  const uint32_t six_h = 6u * 3600u * 1000u;
+  // Boot, Wi-Fi and clock up at 6 s, the scan still reading: not yet.
+  UpdateScheduleInputs in;
+  in.network = true;
+  in.clock = true;
+  in.reading = true;
+  in.now_ms = 6000;
+  in.every_ms = six_h;
+  CHECK(!update_check_due(in));
+  // Board ready at 13.8 s but the scan's last reads and the logos still run.
+  in.board_ready = true;
+  in.now_ms = 13832;
+  CHECK(!update_check_due(in));
+  in.reading = false;
+  in.logos = true;
+  CHECK(!update_check_due(in));
+  // Nothing reading, nothing downloading: the first check.
+  in.logos = false;
+  CHECK(update_check_due(in));
+  // Each condition alone holds it back.
+  UpdateScheduleInputs t = in;
+  t.clock = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.board_ready = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.network = false;
+  CHECK(!update_check_due(t));
+  // Two minutes after boot it checks whatever else is going on...
+  t = in;
+  t.board_ready = false;
+  t.clock = false;
+  t.reading = true;
+  t.logos = true;
+  t.now_ms = 119999;
+  CHECK(!update_check_due(t));
+  t.now_ms = 120000;
+  CHECK(update_check_due(t));
+  // ...but never with no network, when the updater would skip it.
+  t.network = false;
+  t.now_ms = 600000;
+  CHECK(!update_check_due(t));
+  // After the first check, every six hours, busy or not.
+  t = in;
+  t.last_ms = 20000;
+  t.reading = true;
+  t.now_ms = 20000 + six_h - 1;
+  CHECK(!update_check_due(t));
+  t.now_ms = 20000 + six_h;
+  CHECK(update_check_due(t));
+  // And across millis() wrapping at 49.7 days.
+  t.last_ms = 0xFFFFFFFFu - 1000u;
+  t.now_ms = six_h - 1002u;
+  CHECK(!update_check_due(t));
+  t.now_ms = six_h - 1001u;
+  CHECK(update_check_due(t));
+  // A quiet moment doesn't bring the next check forward.
+  t.reading = false;
+  t.now_ms = t.last_ms + 5000u;
+  CHECK(!update_check_due(t));
+  // The fallback check at 120 s ran with no clock: again once the clock is
+  // set, but not while that check may still run (the 30 s watchdog).
+  CHECK(!update_check_again_due(true, true, true, 120000 + 29999, 120000));
+  CHECK(update_check_again_due(true, true, true, 120000 + 30000, 120000));
+  CHECK(!update_check_again_due(true, false, true, 600000, 120000));  // still no clock
+  CHECK(!update_check_again_due(true, true, false, 600000, 120000));  // no network
+  CHECK(!update_check_again_due(false, true, true, 600000, 120000));  // the first check had the clock
+}
+
+static void test_update_check() {
+  // Running until the updater says something or a minute is up.
+  UpdateCheck c = UpdateCheck::RUNNING;
+  CHECK(update_check_next(c, false, 59999) == UpdateCheck::RUNNING);
+  CHECK(update_check_next(c, true, 0) == UpdateCheck::FAILED);
+  CHECK(update_check_next(c, false, 60000) == UpdateCheck::FAILED);
+  // An error from an install or the panel's own check is no failed tap.
+  CHECK(update_check_next(UpdateCheck::DONE, true, 0) == UpdateCheck::DONE);
+  // An answer ends it, and a later one takes back a failed check.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, true) == UpdateCheck::DONE);
+  CHECK(update_check_published(UpdateCheck::FAILED, false, true) == UpdateCheck::DONE);
+  // Follow beta forgetting a release, and a failed install's "available", aren't answers.
+  CHECK(update_check_published(UpdateCheck::RUNNING, false, false) == UpdateCheck::RUNNING);
+  CHECK(update_check_published(UpdateCheck::FAILED, true, true) == UpdateCheck::FAILED);
+  CHECK(update_check_word(UpdateCheck::DONE) == nullptr);
+  CHECK(std::string(update_check_word(UpdateCheck::RUNNING)) == "checking");
+  CHECK(std::string(update_check_word(UpdateCheck::FAILED)) == "failed");
+}
+
 static void test_update_mark() {
   UpdateMark m{};
   CHECK(update_mark_boot(m, "2026.10.0", false) == UpdateOutcome::NONE);
@@ -6364,6 +7079,19 @@ static void test_health_json() {
   CHECK(doc["fault"].isNull());
   CHECK_EQ(doc["espn"].as<int>(), 0);
   CHECK_EQ(doc["espn_ago"].as<int>(), 30);
+}
+
+static void test_read_age() {
+  CHECK_EQ(read_age_s(0, 0), -1);
+  CHECK_EQ(read_age_s(0, 90000), -1);
+  CHECK_EQ(read_age_s(5000, 5000), 0);  // recorded this very millisecond
+  CHECK_EQ(read_age_s(5000, 5999), 0);
+  CHECK_EQ(read_age_s(5000, 6000), 1);
+  CHECK_EQ(read_age_s(1, 3600001), 3600);
+  // millis() starts over at 4,294,967,296: 296 ms before it to 9,704 after
+  CHECK_EQ(read_age_s(4294967000u, 9704), 10);
+  // 30 days, past what a signed difference holds
+  CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
 }
 
 static void test_heat_guard() {
@@ -6796,12 +7524,14 @@ static void test_golf_weeks() {
   next_course.course_event = next.event_id;
   next_course.course_id = 10697;
   next_course.courses = 1;
+  next_course.cut.round = 2;  // and its cut round, so the cut is read again after it
   golf_take(kept, std::move(next_course), tue);
   CHECK_EQ(golf_head(kept), std::string("PGA FINAL"));
   CHECK_EQ(kept.event_id, final_event);
   CHECK(next.event_id != 0 && kept.course_event == next.event_id);
   CHECK_EQ(kept.course_id, 10697u);
   CHECK_EQ((int) kept.courses, 1);
+  CHECK_EQ((int) kept.cut.round, 2);
   CHECK(golf_fresh(kept, tue));
   CHECK_EQ(kept.next_epoch, next.start_epoch);
   CHECK_EQ(golf_read_ms(kept), kGolfIdleReadMs);
@@ -6848,6 +7578,43 @@ static void test_golf_weeks() {
   CHECK(parse_golf(json, League::PGA, nullptr, 0, none));
   CHECK(none.valid && !golf_fresh(none, tue));
   CHECK_EQ(read_ms(none, tue), kGolfIdleReadMs);
+  // The same empty answer in the middle of a round, ESPN having a bad
+  // moment: the board in play stays, scores as old as the last good read,
+  // and the next read comes at the round's pace, not six hours on.
+  {
+    GolfBoard on;
+    CHECK(read("pga_20261123_playoff.json", on));
+    const int64_t at = parse_iso8601_z("2026-11-23T19:40Z");
+    GolfBoard kept_on;
+    golf_take(kept_on, std::move(on), at);
+    const size_t rows = kept_on.rows.size();
+    GolfBoard blank;
+    std::string empty_week = R"({"leagues":[],"events":[]})";
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, blank));
+    golf_take(kept_on, std::move(blank), at + 300);
+    CHECK(kept_on.state == GolfState::IN);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA PLAYOFF"));
+    CHECK_EQ(kept_on.rows.size(), rows);
+    CHECK_EQ(kept_on.read_epoch, at);  // what was read last
+    CHECK(golf_fresh(kept_on, at + 300));
+    CHECK(!golf_fresh(kept_on, at + kGolfOldSecs + 1));  // its scores still age
+    CHECK(golf_read_ms(kept_on) <= kGolfBreakReadMs);
+    // The next good read takes over.
+    GolfBoard after;
+    CHECK(read("pga_20261123_final.json", after));
+    golf_take(kept_on, std::move(after), at + 600);
+    CHECK_EQ(golf_head(kept_on), std::string("PGA FINAL"));
+    // Days past the event's end, an empty answer is the week being over.
+    GolfBoard old_on;
+    CHECK(read("pga_20261123_playoff.json", old_on));
+    const int64_t late = old_on.end_epoch + kGolfStaleSecs + 1;
+    GolfBoard old_kept;
+    golf_take(old_kept, std::move(old_on), late - 600);
+    GolfBoard old_blank;
+    CHECK(parse_golf(empty_week, League::PGA, nullptr, 0, old_blank));
+    golf_take(old_kept, std::move(old_blank), late);
+    CHECK(old_kept.rows.empty() && old_kept.state != GolfState::IN);
+  }
   json = R"({"code":404,"message":"not found"})";
   CHECK(!parse_golf(json, League::PGA, nullptr, 0, none));
   json = R"({"events":null})";
@@ -7059,6 +7826,24 @@ static void test_golf_stream() {
   CHECK_EQ(lb.rows[0].id, 2u);
   CHECK_EQ(std::string(lb.rows[0].today), std::string("-3"));
   CHECK_EQ((int) lb.rows[0].thru, 4);
+  // Two events in progress in one week, as ESPN listed the Australian Open
+  // and the Nedbank Golf Challenge on 12/4/2026: with no followed golfer the
+  // first is the board, with one in the second that one is, and a followed
+  // golfer in a final doesn't win over an event in progress.
+  const uint32_t late_fav[] = {3};
+  GolfBoard fb;
+  CHECK(parse_golf(json, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
+  CHECK(!fb.rows.empty() && fb.rows[0].favorite);
+  const uint32_t done_fav[] = {1};
+  CHECK(parse_golf(json, League::PGA, done_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  const uint32_t live_fav[] = {2};
+  CHECK(parse_golf(json, League::PGA, live_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Live Open"));
+  GolfStream fav_in{json};
+  CHECK(parse_golf(fav_in, League::PGA, late_fav, 1, fb));
+  CHECK_EQ(std::string(fb.event), std::string("Later Open"));
   // A broken event after the one picked still fails the read.
   std::string broken = json;
   broken.replace(broken.find("\"C. Late\""), 9, "\"C. Late");
@@ -7344,6 +8129,12 @@ static void test_countdown() {
   CHECK_EQ(matchup_line("DAL", "PHI", false), std::string("DAL at PHI"));
   CHECK_EQ(matchup_line("", "PHI", false), std::string("at PHI"));
   CHECK_EQ(matchup_line("DAL", "", true), std::string("Next game"));
+  // A neutral site says "vs" whichever side ESPN calls home.
+  CHECK_EQ(matchup_line("ASU", "SMU", false, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "SMU", true, true), std::string("ASU vs SMU"));
+  CHECK_EQ(matchup_line("", "SMU", false, true), std::string("vs SMU"));
+  CHECK_EQ(matchup_line("ASU", "", false, true), std::string("Next game"));
+  CHECK_EQ(matchup_line("DAL", "PHI", false, false), std::string("DAL at PHI"));
 
   uint32_t ymd = 1;
   CHECK(parse_countdown_date("2026-12-25", ymd) && ymd == 20261225u);
@@ -7670,6 +8461,7 @@ static void test_wake() {
   in.has_team = true;
   in.kick = kick;
   in.linger_s = 30 * 60;
+  in.kick_linger_s = 30 * 60;
   auto at = [&](int64_t t, bool live = false) {
     in.now = t;
     in.owner_live = live;
@@ -7800,6 +8592,171 @@ static void test_wake() {
     at(kick - 15 * 60);
     CHECK(wake_step(p, s, in) == WakeStep::NONE);
     in.clock_valid = true;
+  }
+
+  {
+    // Turn off, and the game the panel woke for is called off at its start:
+    // the next one is tomorrow's. Minute by minute from the wake, 15 minutes
+    // before the start; the minute the panel goes off, -1 for never.
+    auto off_at = [&](auto &&change) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      int off = -1;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        change(m);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP) {
+          CHECK_EQ(off, -1);  // once
+          off = m;
+          on = false;
+        }
+        in.away = in.others = false;
+      }
+      in.power_on = true;
+      in.kick = kick;
+      return off;
+    };
+    CHECK_EQ(off_at([&](int) {}), 45);
+    // Start not listed again at all
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 ? kick : 0; }), 45);
+    // Never started, never called off: three hours after the start, then the wait
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 15 + 180 ? kick : 0; }), 15 + 180 + 30);
+    // A read that lost the game for five minutes doesn't count
+    CHECK_EQ(off_at([&](int m) { in.kick = m < 5 || (m >= 10 && m < 100) ? kick : 0; }), 130);
+    // Live games on somebody else's game: the start can't be seen until it's over
+    CHECK_EQ(off_at([&](int m) { in.others = m >= 5 && m < 120; }), 150);
+    // Another page picked, then the Scoreboard again: the owner is using it
+    CHECK_EQ(off_at([&](int m) { in.away = m == 20; }), -1);
+    // The panel was on before the game came near: the wake didn't light it
+    CHECK_EQ(off_at([&](int) { in.power_on = true; }), -1);
+    // The owner turned it off and on again before the start
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 5; }), -1);
+    // and after it
+    CHECK_EQ(off_at([&](int m) { in.power_on = in.power_on && m != 20; }), -1);
+    // Any other After the game leaves the panel on
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int) {}), -1);
+    p.after = (uint8_t) After::OFF;
+
+    // The wait is the league's of the game the panel woke for (a baseball
+    // game's 10 minutes), whatever the owner's last live game was and
+    // whatever tomorrow's game is.
+    in.linger_s = 30 * 60;  // a football game was the last one live
+    CHECK_EQ(off_at([&](int m) { in.kick_linger_s = m < 15 ? 10 * 60 : 30 * 60; }), 25);
+    in.linger_s = 10 * 60;  // a baseball game was, and the wake was for football
+    CHECK_EQ(off_at([&](int m) { in.kick_linger_s = m < 15 ? 30 * 60 : 10 * 60; }), 45);
+    in.linger_s = 30 * 60;
+    in.kick_linger_s = 30 * 60;
+
+    // Another After the game while the game was called off, then Turn off
+    // picked an hour on (or days on): the panel stays on.
+    p.after = (uint8_t) After::CLOCK;
+    CHECK_EQ(off_at([&](int m) {
+               if (m == 60)
+                 p.after = (uint8_t) After::OFF;
+             }),
+             -1);
+    // Turn off picked while the start is still near: it waits, as if it had
+    // been set all along.
+    p.after = (uint8_t) After::SCOREBOARD;
+    CHECK_EQ(off_at([&](int m) {
+               if (m == 10)
+                 p.after = (uint8_t) After::OFF;
+             }),
+             45);
+    p.after = (uint8_t) After::OFF;
+  }
+  {
+    // Turn off, the game the panel woke for called off, and the owner takes
+    // the panel back between two of the wake's checks: another team or
+    // playlist picked, or the panel turned off and on again. Neither shows
+    // in the next check's inputs, so the panel calls wake_unlit itself.
+    p.after = (uint8_t) After::OFF;
+    auto off_at = [&](int take_at) {
+      WakeState s;
+      s.asleep = true;
+      bool on = false;
+      for (int m = 0; m < 10 * 60; m++) {
+        in.kick = m < 15 ? kick : kick + 86400;
+        in.power_on = on;
+        at(kick + (m - 15) * 60);
+        if (m == take_at)
+          wake_unlit(s);
+        WakeStep step = wake_step(p, s, in);
+        if (step == WakeStep::WAKE)
+          on = true;
+        if (step == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(-1), 45);
+    CHECK_EQ(off_at(5), -1);   // before the start
+    CHECK_EQ(off_at(30), -1);  // during the wait
+    in.power_on = true;
+    in.kick = kick;
+    // A final still up when the owner picks: only a lit panel's wait goes.
+    WakeState s;
+    s.ended_at = kick;
+    s.linger_s = 30 * 60;
+    wake_unlit(s);
+    CHECK_EQ(s.ended_at, kick);
+  }
+  {
+    // Turn off, and the Clock picked an hour into a game of the owner's that
+    // ends at 2:30: the panel goes off 30 minutes after that final, not 30
+    // minutes after the pick. Minute by minute, as the panel asks.
+    auto off_at = [&](bool live_games) {
+      WakeState s;
+      in.kick = kick + 3 * 86400;
+      for (int m = 0; m < 6 * 60; m++) {
+        OwnerGames o;
+        o.away = m >= 60;
+        o.others = live_games;
+        o.board = m < 150;                // read once a minute, so current
+        o.followed = o.board && !o.away;  // a picked page follows nothing
+        o.scan_board = live_games;        // and scans nothing: the last one had the game on
+        at(kick + m * 60, owner_live_wake(o));
+        if (wake_step(p, s, in) == WakeStep::SLEEP)
+          return m;
+      }
+      return -1;
+    };
+    CHECK_EQ(off_at(false), 180);
+    CHECK_EQ(off_at(true), 180);
+    in.kick = kick;
+  }
+  {
+    // Live games on somebody else's game with the owner's on too, then the
+    // Clock: nothing reads that game's final, so the pick never counts as it.
+    OwnerGames o;
+    o.others = true;
+    o.scan_other = true;
+    CHECK(owner_live_wake(o));
+    CHECK(owner_live_night(o));
+    o.away = true;
+    CHECK(owner_live_wake(o));
+    CHECK(!owner_live_night(o));  // the night setting comes back
+  }
+  {
+    // The night schedule with the Clock picked in Live games: bright while the
+    // game on the board is on, and back to the night setting at its final.
+    OwnerGames o;
+    o.others = true;
+    o.away = true;
+    o.scan_board = true;
+    o.board = true;
+    CHECK(owner_live_night(o));
+    o.board = false;
+    CHECK(!owner_live_night(o));
+    o.away = false;  // on the Scoreboard the next scan is seconds away
+    CHECK(owner_live_night(o));
   }
 
   // Clock: between games only, never over a live game, a final still up or
@@ -7958,6 +8915,13 @@ static void test_offseason() {
   // A game with no time yet shows TBD, not ESPN's midnight placeholder.
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", true), std::string("Next: at PHI Mar 26 TBD"));
   CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, "\n", true), std::string("Next: at PHI\nMar 26 TBD"));
+  // A neutral site (a bowl, a tournament) says "vs", home or away.
+  CHECK_EQ(next_line("ASU", "SMU", false, mar26, oct15, " ", false, true),
+           std::string("Next: ASU vs SMU Mar 26 7:05 PM"));
+  CHECK_EQ(next_line("ASU", "SMU", true, mar26, oct15, "\n", false, true),
+           std::string("Next: ASU vs SMU\nMar 26 7:05 PM"));
+  CHECK_EQ(next_line("", "SMU", false, mar26, oct15, " ", true, true), std::string("Next: vs SMU Mar 26 TBD"));
+  CHECK_EQ(next_line("COL", "PHI", false, mar26, oct15, " ", false, false), std::string("Next: at PHI Mar 26 7:05 PM"));
 
   // The clock itself: 12-hour, no seconds, no leading zero.
   CHECK_EQ(clock_time_text(mk(2026, 287, 4, 0, 5, 9, 15)), std::string("12:05 AM"));
@@ -7987,6 +8951,11 @@ static MsgReader<std::string> read_list(const std::string &file, uint32_t from, 
   return r;
 }
 
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  return *gmtime(&t);
+}
+
 // The schedule and season recap cards (season.h): one read of the season
 // schedule, its next games, the regular season's record and how the
 // playoffs ended.
@@ -8005,6 +8974,34 @@ static void test_season() {
   CHECK_EQ(r.next[0].kickoff_epoch, parse_iso8601_z("2026-11-01T18:00Z"));
   CHECK_EQ(r.next[1].opp, std::string("IND"));
   CHECK(!r.next[1].home);
+  CHECK(!r.next[0].neutral);
+  CHECK(!r.next[1].neutral);
+  // A neutral site: Baltimore and Dallas, 9/27, with ESPN listing Dallas at
+  // home. Both schedules say "vs".
+  SeasonRead dal, bal;
+  CHECK(parse_season_str(slurp("fixtures/schedule_nfl_dal.json"), 6, dal));
+  CHECK(parse_season_str(slurp("fixtures/schedule_nfl_dal.json"), 33, bal));
+  const int64_t dublin = parse_iso8601_z("2026-09-27T20:25Z");
+  int seen = 0;
+  for (const SeasonGame &g : dal.next) {
+    if (g.kickoff_epoch == dublin) {
+      seen++;
+      CHECK(g.home && g.neutral);
+    } else if (g.opp == "NYG") {
+      seen++;
+      CHECK(!g.home && !g.neutral);
+      CHECK(schedule_line(utc_tm(g.kickoff_epoch), g, true).find(" @ NYG ") != std::string::npos);
+    }
+  }
+  CHECK_EQ(seen, 2);
+  CHECK_EQ(bal.next.size(), (size_t) 1);
+  if (bal.next.size() == 1) {
+    CHECK_EQ(bal.next[0].opp, std::string("DAL"));
+    CHECK(!bal.next[0].home);
+    CHECK(bal.next[0].neutral);
+    CHECK(schedule_line(utc_tm(bal.next[0].kickoff_epoch), bal.next[0], true).find(" vs DAL ") != std::string::npos);
+    CHECK(schedule_line(utc_tm(bal.next[0].kickoff_epoch), bal.next[0], false).find("@") == std::string::npos);
+  }
   // Three to show; one played drops off and the spare comes in.
   CHECK_EQ(season_upcoming(r, r.next[0].kickoff_epoch - 1).size(), kSeasonShown);
   std::vector<SeasonGame> up = season_upcoming(r, r.next[0].kickoff_epoch);
@@ -8095,6 +9092,9 @@ static void test_season() {
   CHECK(r.post && !r.post_won);
   CHECK_EQ(std::string(r.round), std::string("NCAA Sweet 16"));
   CHECK_EQ(recap_body(r, Sport::BASKETBALL, "23-10"), std::string("23-10\nlost NCAA Sweet 16"));
+  // The women's (South Carolina, lost the 2026 title game).
+  CHECK(parse_season_str(slurp("fixtures/schedule_wcbb_sc_2026_post.json"), 2579, r));
+  CHECK_EQ(recap_body(r, Sport::BASKETBALL, "31-3"), std::string("31-3\nlost NCAA National Championship"));
 
   CHECK_EQ(season_url(League::NFL, 6, true), schedule_url(League::NFL, 6));
   CHECK_EQ(season_url(League::MLS, 18267, false), schedule_url(League::MLS, 18267));
@@ -8126,6 +9126,10 @@ static void test_season() {
            std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NCAA Men's Basketball Championship - National Championship", "Postseason"),
            std::string("NCAA National Championship"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Regional 4 in Sacramento - Sweet 16", "Postseason"),
+           std::string("NCAA Sweet 16"));
+  CHECK_EQ(season_round("NCAA Women's Basketball Championship - Final Four", "Postseason"),
+           std::string("NCAA Final Four"));
   CHECK_EQ(season_round("NIT - Quarterfinal", "Postseason"), std::string("NIT Quarterfinal"));
   CHECK_EQ(season_round("College Basketball Crown - Semifinals", "Postseason"), std::string("Crown Semifinals"));
   CHECK_EQ(season_round("West 2nd Round - Game 6", "Postseason"), std::string("West 2nd Round"));
@@ -8159,6 +9163,11 @@ static void test_season() {
   CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\n@UCLA 7:30P"));
   g.tv = "ESPN Unlimited";
   CHECK_EQ(schedule_line(kick, g, true), std::string("Sun 11/1 @ UCLA 7:30P"));
+  // A neutral site reads like home, whichever side ESPN lists.
+  g.neutral = true;
+  CHECK_EQ(schedule_line(kick, g, true), std::string("Sun 11/1 vs UCLA 7:30P"));
+  CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\nUCLA 7:30P"));
+  g.neutral = false;
   g.time_tbd = true;
   kick.tm_hour = 0;
   CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\n@UCLA TBD"));
@@ -8306,7 +9315,8 @@ static void test_weather() {
   CHECK_EQ(url_encode("S\xC3\xA3o"), std::string("S%C3%A3o"));
   CHECK_EQ(forecast_url(32.95457f, -97.01501f, "America/Chicago"),
            std::string("https://api.open-meteo.com/v1/forecast?latitude=32.9546&longitude=-97.0150"
-                       "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,"
+                       "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,"
+                       "wind_speed_10m&daily=weather_code,temperature_2m_max,"
                        "temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,"
                        "precipitation_probability,is_day&temperature_unit=fahrenheit&timezone=America%2FChicago"
                        "&forecast_days=4&forecast_hours=15"));
@@ -8960,10 +9970,6 @@ static void test_panel_text() {
 // A game with no kickoff time yet (fixtures recorded 2026-10-14): ESPN lists
 // it at midnight Eastern with timeValid false. Every parse carries the flag,
 // so the panel says "TBD" and never schedules off the placeholder.
-static struct tm utc_tm(int64_t epoch) {
-  time_t t = (time_t) epoch;
-  return *gmtime(&t);
-}
 
 static void test_tbd_kickoff() {
   const uint32_t kIowa = 2294, kMichigan = 130;
@@ -10532,10 +11538,10 @@ static void test_line_score() {
   {
     // A period value past int's range (found by the fuzzer) is capped, not cast
     std::string json = slurp("fixtures/event_nhl_final.json");
-    const std::string first = "\"linescores\":[{\"value\":2.0,";
+    const std::string first = "\"linescores\":[{\"value\":2.0}";
     size_t at = json.find(first);
     CHECK(at != std::string::npos);
-    json.replace(at, first.size(), "\"linescores\":[{\"value\":1.40187e+10,");
+    json.replace(at, first.size(), "\"linescores\":[{\"value\":1.40187e+10}");
     GameSnapshot big;
     CHECK(parse_event_str(json, Sport::HOCKEY, kCapitals, big, root_id(json)));
     CHECK(big.team_lines[0] == 255 || big.opp_lines[0] == 255);
@@ -11125,6 +12131,7 @@ static void test_logo_url_matches_game() {
       {League::MCBB, Sport::BASKETBALL, "fixtures/event_mcbb_final.json", kUConn},
       {League::EPL, Sport::SOCCER, "fixtures/event_epl_final.json", kArsenal},
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
+      {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -11290,6 +12297,36 @@ static void test_game_leaders() {
     GameLeaders bad;
     CHECK(!parse_summary_str("not json", Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, bad));
     CHECK(!parse_summary_str("{}", Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, bad));
+  }
+
+  // The fixture keeps only what the panel reads, but ESPN's summary carries
+  // hundreds of KB it doesn't: the play-by-play, drives, odds. Put a large
+  // block like that back, at the top and inside the box score, with nested
+  // lists, escaped quotes, braces in strings and a "leaders" key of its own,
+  // and the filter skips it: the same leaders as the plain file
+  {
+    std::string play =
+        "{\"id\":\"4019098770001\",\"type\":{\"id\":\"92\",\"text\":\"Jump Ball\"},"
+        "\"text\":\"Tatum vs. \\\"Porter\\\" {jump} [tip]\",\"period\":{\"number\":1},"
+        "\"participants\":[{\"athlete\":{\"id\":\"4065648\"}},[[1,2],[3]]],"
+        "\"leaders\":[{\"name\":\"points\",\"leaders\":[{\"displayValue\":\"99 pts\"}]}],"
+        "\"coordinate\":{\"x\":-214748340,\"y\":1.5e3},\"scoringPlay\":false,\"note\":null}";
+    std::string plays = "\"plays\":[";
+    for (int i = 0; i < 1000; i++) plays += (i ? "," : "") + play;
+    plays += "],";
+    std::string json = slurp("fixtures/summary_nba_final.json");
+    const std::string box = "{\"boxscore\":{";
+    CHECK(json.compare(0, box.size(), box) == 0);
+    json = "{" + plays + "\"drives\":{\"previous\":[" + play + "]},\"boxscore\":{" + plays + json.substr(box.size());
+    CHECK(json.size() > 600000);
+    GameLeaders big;
+    CHECK(parse_summary_str(json, Sport::BASKETBALL, 2, "401909877", LeadersStage::FINAL, big));
+    CHECK_EQ((int) big.team.count, 2);
+    CHECK_EQ(big.team.lines[0].name, std::string("Tatum"));
+    CHECK_EQ(big.team.lines[0].stat, std::string("40 pts"));
+    CHECK_EQ(big.team.lines[1].stat, std::string("7 reb"));
+    CHECK_EQ(big.opp.lines[0].name, std::string("Porter Jr."));
+    CHECK_EQ(big.opp.lines[0].stat, std::string("27 pts"));
   }
 
   // The stat text on its own
@@ -11589,6 +12626,28 @@ void test_tourney() {
   CHECK(parse_live_games(vb1, live, &next_all, &finals, &later_all));
   CHECK_EQ(later.size(), later_all.size());  // nothing of the day's left out
   CHECK_EQ(next, next_all);
+  // A neutral site: ESPN still lists a home side, and the Next card says
+  // "vs" there, "at" on a campus. The first round's matches kept here are
+  // the seeds' campus ones; Connecticut and Michigan on 11/6 are at a
+  // neutral site, the rest of that day's games on a campus.
+  PendingList mcbb;
+  live.clear();
+  int64_t next_mcbb = 0;
+  std::string mcbb_day = slurp("fixtures/day_mcbb_20261106.json");
+  CHECK(parse_live_games(mcbb_day, live, &next_mcbb, &finals, &mcbb));
+  int neutral = 0, campus = 0;
+  for (const PendingList *list : {&later_all, &mcbb})
+    for (const auto &p : *list) {
+      CHECK_EQ(recap_matchup(p), p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr);
+      CHECK_EQ(pending_snapshot(p).neutral_site, p.neutral);
+      (p.neutral ? neutral : campus)++;
+      if (p.away_abbr == "CONN")
+        CHECK_EQ(recap_matchup(p), std::string("CONN vs MICH"));
+      if (p.away_abbr == "SEMO")
+        CHECK_EQ(recap_matchup(p), std::string("SEMO at LOU"));
+    }
+  CHECK_EQ(neutral, 1);
+  CHECK(campus > 0);
   later.clear();
   next = 0;
   std::string vbf = slurp("fixtures/day_wcvb_20261220.json");
@@ -11811,6 +12870,7 @@ int main() {
   test_followed_favorite();
   test_schedule_league();
   test_schedule_due();
+  test_team_step();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
@@ -11837,6 +12897,7 @@ int main() {
   test_favorites_filters();
   test_soccer_urls();
   test_soccer_team();
+  test_nwsl();
   test_soccer_pre();
   test_soccer_live();
   test_soccer_finals();
@@ -11879,6 +12940,7 @@ int main() {
   test_tourney();
   test_recap_walk();
   test_later_today();
+  test_league_days();
   test_backoff();
   test_gzip();
   test_cup_backoff();
@@ -11886,9 +12948,12 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_schedule();
+  test_update_check();
   test_update_mark();
   test_boot_log();
   test_health_json();
+  test_read_age();
   test_heat_guard();
   test_power_log();
   test_power_dip();
@@ -11915,12 +12980,14 @@ int main() {
   test_ha_game_events();
   test_ha_pregame();
   test_ha_events_stale();
+  test_ha_events_after_correction();
   test_ha_fields();
   test_line_score();
   test_game_leaders();
   test_score_log();
   test_best_game();
   test_live_scan();
+  test_league_bits();
   test_best_game_switch();
   failures += run_set_tests(checks);
   failures += run_fx_tests(checks);

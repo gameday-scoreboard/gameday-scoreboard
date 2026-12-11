@@ -17,46 +17,47 @@ Phoenix | AZ | US | 33.45 | -112.07 | nfl:ARI mlb:ARI nba:PHX wnba:PHX
 Atlanta | GA | US | 33.75 | -84.39 | nfl:ATL mlb:ATL mls:ATL nba:ATL wnba:ATL
 Austin | TX | US | 30.27 | -97.74 | mls:ATX
 Baltimore | MD | US | 39.29 | -76.61 | nfl:BAL mlb:BAL
-Boston | MA | US | 42.36 | -71.06 | nfl:NE mlb:BOS mls:NE nba:BOS nhl:BOS
+Boston | MA | US | 42.36 | -71.06 | nfl:NE mlb:BOS mls:NE nwsl:BOS nba:BOS nhl:BOS
 Buffalo | NY | US | 42.89 | -78.88 | nfl:BUF nhl:BUF
 Charlotte | NC | US | 35.23 | -80.84 | nfl:CAR mls:CLT nba:CHA
-Chicago | IL | US | 41.88 | -87.63 | nfl:CHI mlb:CHC mlb:CHW mls:CHI nba:CHI wnba:CHI nhl:CHI
+Chicago | IL | US | 41.88 | -87.63 | nfl:CHI mlb:CHC mlb:CHW mls:CHI nwsl:CHI nba:CHI wnba:CHI nhl:CHI
 Cincinnati | OH | US | 39.10 | -84.51 | nfl:CIN mlb:CIN mls:CIN
 Cleveland | OH | US | 41.50 | -81.69 | nfl:CLE mlb:CLE nba:CLE
 Columbus | OH | US | 39.96 | -83.00 | mls:CLB nhl:CBJ
 Connecticut | CT | US | 41.76 | -72.67 | wnba:CON
 Dallas-Fort Worth | TX | US | 32.78 | -96.80 | nfl:DAL mlb:TEX mls:DAL nba:DAL wnba:DAL nhl:DAL
-Denver | CO | US | 39.74 | -104.99 | nfl:DEN mlb:COL mls:COL nba:DEN nhl:COL
+Denver | CO | US | 39.74 | -104.99 | nfl:DEN mlb:COL mls:COL nwsl:DEN nba:DEN nhl:COL
 Detroit | MI | US | 42.33 | -83.05 | nfl:DET mlb:DET nba:DET nhl:DET
 Green Bay | WI | US | 44.51 | -88.01 | nfl:GB
-Houston | TX | US | 29.76 | -95.37 | nfl:HOU mlb:HOU mls:HOU nba:HOU
+Houston | TX | US | 29.76 | -95.37 | nfl:HOU mlb:HOU mls:HOU nwsl:HOU nba:HOU
 Indianapolis | IN | US | 39.77 | -86.16 | nfl:IND nba:IND wnba:IND
 Jacksonville | FL | US | 30.33 | -81.66 | nfl:JAX
-Kansas City | MO | US | 39.10 | -94.58 | nfl:KC mlb:KC mls:SKC
+Kansas City | MO | US | 39.10 | -94.58 | nfl:KC mlb:KC mls:SKC nwsl:KC
 Las Vegas | NV | US | 36.17 | -115.14 | nfl:LV wnba:LV nhl:VGK
-Los Angeles | CA | US | 34.05 | -118.24 | nfl:LAR nfl:LAC mlb:LAD mlb:LAA mls:LA mls:LAFC nba:LAL nba:LAC wnba:LA nhl:LA nhl:ANA
+Los Angeles | CA | US | 34.05 | -118.24 | nfl:LAR nfl:LAC mlb:LAD mlb:LAA mls:LA mls:LAFC nwsl:LA nba:LAL nba:LAC wnba:LA nhl:LA nhl:ANA
+Louisville | KY | US | 38.25 | -85.76 | nfl:CIN mlb:CIN mls:CIN nwsl:LOU
 Memphis | TN | US | 35.15 | -90.05 | nba:MEM
 Miami | FL | US | 25.76 | -80.19 | nfl:MIA mlb:MIA mls:MIA nba:MIA nhl:FLA
 Milwaukee | WI | US | 43.04 | -87.91 | nfl:GB mlb:MIL nba:MIL
 Minneapolis-Saint Paul | MN | US | 44.98 | -93.27 | nfl:MIN mlb:MIN mls:MIN nba:MIN wnba:MIN nhl:MIN
 Nashville | TN | US | 36.16 | -86.78 | nfl:TEN mls:NSH nhl:NSH
 New Orleans | LA | US | 29.95 | -90.07 | nfl:NO nba:NO
-New York | NY | US | 40.71 | -74.01 | nfl:NYG nfl:NYJ mlb:NYY mlb:NYM mls:NYC mls:RBNY nba:NY nba:BKN wnba:NY nhl:NYR nhl:NYI nhl:NJ
+New York | NY | US | 40.71 | -74.01 | nfl:NYG nfl:NYJ mlb:NYY mlb:NYM mls:NYC mls:RBNY nwsl:GFC nba:NY nba:BKN wnba:NY nhl:NYR nhl:NYI nhl:NJ
 Oklahoma City | OK | US | 35.47 | -97.52 | nba:OKC
-Orlando | FL | US | 28.54 | -81.38 | mls:ORL nba:ORL
+Orlando | FL | US | 28.54 | -81.38 | mls:ORL nwsl:ORL nba:ORL
 Philadelphia | PA | US | 39.95 | -75.17 | nfl:PHI mlb:PHI mls:PHI nba:PHI nhl:PHI
 Pittsburgh | PA | US | 40.44 | -80.00 | nfl:PIT mlb:PIT nhl:PIT
-Portland | OR | US | 45.52 | -122.68 | mls:POR nba:POR wnba:POR
-Raleigh | NC | US | 35.78 | -78.64 | nhl:CAR
+Portland | OR | US | 45.52 | -122.68 | mls:POR nwsl:POR nba:POR wnba:POR
+Raleigh | NC | US | 35.78 | -78.64 | nwsl:NC nhl:CAR
 Sacramento | CA | US | 38.58 | -121.49 | mlb:ATH nba:SAC
-Salt Lake City | UT | US | 40.76 | -111.89 | mls:RSL nba:UTAH nhl:UTAH
+Salt Lake City | UT | US | 40.76 | -111.89 | mls:RSL nwsl:UTA nba:UTAH nhl:UTAH
 San Antonio | TX | US | 29.42 | -98.49 | nba:SA
-San Diego | CA | US | 32.72 | -117.16 | mlb:SD mls:SD
-San Francisco Bay Area | CA | US | 37.77 | -122.42 | nfl:SF mlb:SF mls:SJ nba:GS wnba:GS nhl:SJ
-Seattle | WA | US | 47.61 | -122.33 | nfl:SEA mlb:SEA mls:SEA wnba:SEA nhl:SEA
+San Diego | CA | US | 32.72 | -117.16 | mlb:SD mls:SD nwsl:SD
+San Francisco Bay Area | CA | US | 37.77 | -122.42 | nfl:SF mlb:SF mls:SJ nwsl:BAY nba:GS wnba:GS nhl:SJ
+Seattle | WA | US | 47.61 | -122.33 | nfl:SEA mlb:SEA mls:SEA nwsl:SEA wnba:SEA nhl:SEA
 St. Louis | MO | US | 38.63 | -90.20 | mlb:STL mls:STL nhl:STL
 Tampa Bay | FL | US | 27.95 | -82.46 | nfl:TB mlb:TB nhl:TB
-Washington | DC | US | 38.91 | -77.04 | nfl:WSH mlb:WSH mls:DC nba:WSH wnba:WSH nhl:WSH
+Washington | DC | US | 38.91 | -77.04 | nfl:WSH mlb:WSH mls:DC nwsl:WAS nba:WSH wnba:WSH nhl:WSH
 
 Calgary | AB | CA | 51.05 | -114.07 | nhl:CGY
 Edmonton | AB | CA | 53.55 | -113.49 | nhl:EDM

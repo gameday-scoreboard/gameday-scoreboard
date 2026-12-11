@@ -5,7 +5,7 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.0"
+  version: "2026.12.1"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
   # Where the panel looks for new releases. A bench build can point it at a
@@ -19,11 +19,14 @@ substitutions:
   display_panel_height: "64"
   display_layout: HORIZONTAL
   display_layout_rows: "1"
-  # The widest chain this firmware supports. The count actually driven comes
-  # from the saved "Panels" choice, applied by panel_layout at boot.
-  display_layout_cols: "2"
-  # Panels driven before anyone picks: 1 for a DIY 64x64, 2 on boards that ship
-  # with a 128x64. Also what Factory Reset returns to.
+  # The longest chain this firmware supports, in 64x64 modules. The shape
+  # actually driven (one, two or four in a row, or two rows of two) comes
+  # from the saved "Panel size" choice, applied by panel_layout at boot.
+  display_layout_cols: "4"
+  # Panels driven on a fresh install: 1 for a DIY 64x64, 2 on boards that ship
+  # with a 128x64. Factory Reset returns to it, except on a ready-made unit,
+  # which returns to the size the bench wrote (components/panel_layout/
+  # panel_shape.h, boot_shape).
   default_panel_cols: "1"
   display_scan_wiring: STANDARD_TWO_SCAN
 
@@ -212,12 +215,17 @@ esphome:
               ESP_LOGI("clock", "Back on the Clock, as Showing was before the restart");
               id(page_manager).show_page("page_time_date");
             }
-            // The Golf page (pages/golf.yaml): its canvas to the component,
-            // which keeps the pick in the page's preference. Here and not in
-            // an on_boot of its own: each one takes 36 bytes of internal RAM
-            // (its trigger, automation and action), and the build sits at its
-            // static RAM cap (firmware/budget.json).
+            // The Golf, UFC and Score ticker pages (pages/golf.yaml,
+            // pages/ufc.yaml, pages/score_ticker.yaml): their canvases, or
+            // the page itself, to the component, which keeps each pick in
+            // the page's preference. Here and not in an on_boot of their
+            // own: each one takes 36 bytes of internal RAM (its trigger,
+            // automation and action), and the build sits at its static RAM
+            // cap (firmware/budget.json). One callback for all three, and
+            // one flag for the page put back after a restart.
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
+            id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
+            id(gameday_ctl).set_tkr_page(id(gd_tkr_page)->obj);
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               if (::espn::golf_page_flags().own_change) {
@@ -225,11 +233,21 @@ esphome:
                 return;
               }
               id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
+              id(gameday_ctl).set_ufc_pinned(page != nullptr && strcmp(page, "UFC") == 0);
+              id(gameday_ctl).set_tkr_pinned(page != nullptr && strcmp(page, "Score ticker") == 0);
             });
             if (id(gameday_ctl).golf_pinned()) {
               ESP_LOGI("golf", "Back on Golf after a restart");
               ::espn::golf_page_flags().own_change = true;
               id(page_manager).show_page("gd_golfp_page");
+            } else if (id(gameday_ctl).ufc_pinned()) {
+              ESP_LOGI("ufc", "Back on UFC after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_ufc_page");
+            } else if (id(gameday_ctl).tkr_pinned()) {
+              ESP_LOGI("ticker", "Back on Score ticker after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_tkr_page");
             }
 
 external_components:
@@ -256,6 +274,8 @@ packages:
       - path: packages/pages/clock.yaml
         vars:
           page_friendly_name: "Clock"
+  # The Clock page's big time on a screen bigger than 128x64
+  clock_big: !include pages/clock_big.yaml
   boot: !include pages/boot.yaml
   scoreboard: !include pages/gameday-live.yaml
   wizmote: !include pages/wizmote.yaml
@@ -271,6 +291,10 @@ packages:
   f1: !include pages/f1.yaml
   # A golf tournament: the race to the flag, the climb, movers, your golfer
   golf_page: !include pages/golf.yaml
+  # A fight card: the bout on, its round and clock, the fighters' records
+  ufc_page: !include pages/ufc.yaml
+  # Every game of the day crawling across the screen (the Score ticker page)
+  score_ticker: !include pages/score_ticker.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)
   qc: !include pages/qc.yaml
   # Dims a hot panel and caps one on a weak power brick, and says why
@@ -299,6 +323,11 @@ font:
       - '¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿'
       - 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
       - 'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ'
+    # The '#' of a rank in the ticker's colored line (score_strip.h,
+    # kStripHash). Only the ticker writes it, and the ticker is always 5x8.
+    extras:
+      - file: fonts/spleen-5x8.bdf
+        glyphs: '＃'
   - id: !extend spleen_12
     glyphs: *panel_glyphs
   - id: !extend spleen_16
@@ -311,12 +340,13 @@ font:
     size: 32
     glyphs: *panel_glyphs
 
-# Panel count from the saved preference, applied before the display starts.
+# Screen shape from the saved preference, applied before the display starts.
 panel_layout:
   id: gd_panels
   display_id: matrix
   default_cols: ${default_panel_cols}
-  max_cols: 2
+  max_cols: 4
+  max_rows: 2
 
 # Built with DEBUG, run at INFO: the DEBUG lines (each ESPN read, each HTTP
 # header, each logo, each flash write) went to every log viewer all day for
@@ -395,6 +425,14 @@ wifi:
   use_psram: true
   # Named per panel in on_boot.
   ap: {}
+  # The restarts are the panel's own: once a minute into an outage
+  # (gd_offline_count) and at the end of setup after "Reset Wi-Fi"
+  # (gd_setup_window). ESPHome up to 2026.10 skipped its own 15-minute
+  # restart when an ap: block was present; from 2026.11 it holds only while
+  # a phone is on the hotspot (wifi_component.cpp, 2026.11.2), so it
+  # restarted a panel every 15 minutes through an outage and cut off an
+  # owner setting it up from the app over Bluetooth.
+  reboot_timeout: 0s
   # Bluetooth (improv_ble) is only needed to hand the panel Wi-Fi
   # credentials, but Bluedroid's buffers keep starving internal RAM for the
   # ESPN/update HTTPS fetches even after moving BT and TLS to PSRAM (v1.3.4),
@@ -415,6 +453,8 @@ wifi:
         // counter stays parked at zero.
         id(gd_ever_connected) = true;
         id(gd_offline_seconds) = 0;
+        // The next outage picks the name Lost Wi-Fi shows afresh.
+        id(boot_lost_count) = -1;
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
@@ -423,7 +463,12 @@ wifi:
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
         // The network that just worked is the first one tried next boot.
+        // It also ends setup after "Reset Wi-Fi", which lit the panel past
+        // the night schedule (pages/guard.yaml), so the night has it again.
+        const bool was_setup = id(gd_networks).in_setup();
         id(gd_networks).note_connected(wifi::global_wifi_component->get_sta());
+        if (was_setup)
+          id(gd_guard).execute();
         ESP_LOGI("wifi", "Connected. Internal heap free: %u bytes",
                  (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   # Wi-Fi is gone. Turn Bluetooth back on so the Game Day app can find the
@@ -471,26 +516,6 @@ script:
           lv_obj_t *top = lv_layer_top();
           if (top != nullptr)
             lv_obj_invalidate(top);
-
-  # The update component checks the manifest as soon as WiFi is up, which
-  # is before the clock is set; with verify_ssl that first check fails and
-  # the state reads "unknown" for six hours. Check once more once the clock
-  # is first set, by a time server or from ESPN's Date header.
-  - id: gd_check_after_clock
-    then:
-      - if:
-          condition:
-            lambda: 'return !id(gd_update_checked);'
-          then:
-            - lambda: 'id(gd_update_checked) = true;'
-            - delay: 3s
-            # Every update entity rather than id(gd_firmware_update), which
-            # the demo build removes (firmware/pages/demo.yaml).
-            - lambda: |-
-                #ifdef USE_UPDATE
-                for (auto *u : App.get_updates())
-                  u->check();
-                #endif
 
   # Point both logo slots at the cached logos. A logo that is still
   # downloading shows blank until the logo_ready action runs this again.
@@ -561,9 +586,8 @@ script:
             - lambda: 'ESP_LOGW("ble", "A Bluetooth link is still open, leaving Bluetooth on");'
 
   # A panel that has a saved network but cannot get back on it is stuck in a
-  # way nothing else recovers from. ESPHome's own reboot_timeout is disabled
-  # while an ap: block is present (wifi_component.cpp guards it with
-  # !has_ap()), so restart from here one minute into an outage. Not armed on a
+  # way nothing else recovers from. ESPHome's own reboot_timeout is off
+  # (wifi: above), so restart from here one minute into an outage. Not armed on a
   # panel with no network to fail to reach: a fresh unit, or one in setup
   # after "Reset Wi-Fi", is legitimately sitting in setup mode
   # (gd_setup_window below ends that one).
@@ -703,20 +727,21 @@ http_request:
   verify_ssl: true
   buffer_size_rx: 2048
 
-# Over-the-air updates from the release manifest. Checked every 6 hours and
-# on demand from the device page.
+# Over-the-air updates from the release manifest. Checked on demand from the
+# device page, and every 6 hours by the gameday component (beta_channel's
+# check_every below), which starts the first check once the boot's ESPN reads
+# and logo downloads are done and the clock is set. ESPHome's own first check
+# lands at a random moment in the boot scan (auto_update.h, update_check_due).
 update:
   - platform: http_request
     id: gd_firmware_update
     name: "Firmware"
     source: ${update_source}
-    update_interval: 6h
+    update_interval: never
 
 time:
   - platform: sntp
     id: ha_time  # the clock page extends this id
-    on_time_sync:
-      - script.execute: gd_check_after_clock
     # Overridden at boot by the saved Timezone choice. Present so ESPHome
     # 2026.9+ compiles its timezone support at all (posix_tz.cpp is only
     # built when a timezone is configured).
@@ -737,10 +762,6 @@ globals:
   - id: gd_clock_pinned
     type: bool
     restore_value: yes
-    initial_value: 'false'
-  - id: gd_update_checked
-    type: bool
-    restore_value: no
     initial_value: 'false'
   # The sport on the board (0 football), so the page layout can leave the
   # timeout pips hidden for other sports until the next board update.
@@ -810,6 +831,7 @@ gameday:
     update_id: gd_firmware_update
     stable: ${update_source}
     beta: ${beta_update_source}
+    check_every: 6h
   on_action:
     # A logo came: the board's logos, and the setup screen's row if it waits
     # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
@@ -843,12 +865,6 @@ gameday:
           lambda: 'return x == "guard";'
         then:
           - script.execute: gd_guard
-    # No time server answered, so the clock came from ESPN's Date header.
-    - if:
-        condition:
-          lambda: 'return x == "clock_approx";'
-        then:
-          - script.execute: gd_check_after_clock
     # The owner's banner (pages/message.yaml) and message card (pages/gameday-live.yaml)
     - if:
         condition:
@@ -1118,9 +1134,10 @@ output:
   - platform: template
     id: display_out
     type: float
-    # Every step of a fade lands here. QC and the FCC screen light the panel
-    # past the night schedule, and QC with the light off too (pages/qc.yaml,
-    # pages/regulatory.yaml).
+    # Every step of a fade lands here. QC, the FCC screen, a held button and
+    # setup after "Reset Wi-Fi" light the panel past the night schedule, and
+    # QC with the light off too (pages/qc.yaml, pages/regulatory.yaml,
+    # pages/boot.yaml, pages/guard.yaml).
     # Lit again after dark, the screen is repainted here, once the driver
     # takes frames again (gd_repaint). A repaint in the light's on_turn_on
     # came before this write and was dropped: the panel woke on the frame it
@@ -1137,7 +1154,7 @@ output:
           }
           long v = lroundf(state * 255.0f);
           const uint8_t want = (uint8_t) (v < 1 ? 1 : v > 255 ? 255 : v);
-          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active));
+          const uint8_t level = id(gameday_ctl).guard_brightness(want, !id(qc_active) && !id(reg_active) && !id(boot_night_lit) && !id(gd_networks).in_setup());
           id(matrix).set_brightness(level);
           if (dark && level > 0) {
             dark = false;
@@ -1224,7 +1241,7 @@ button:
     icon: "mdi:update"
     entity_category: config
     on_press:
-      - lambda: 'id(gd_firmware_update).update();'
+      - lambda: 'id(gameday_ctl).check_for_update();'
   - platform: template
     name: "Refresh Now"
     id: gd_refresh
@@ -1248,10 +1265,20 @@ button:
       - delay: 500ms
       - lambda: |-
           App.safe_reboot();
-  - platform: factory_reset
+  # ESPHome's factory_reset button, plus the one thing it keeps: the size a
+  # ready-made unit was built as at the bench, so it comes back laid out for
+  # its panels (components/panel_layout). Same name, icon and class as
+  # ESPHome's, so Home Assistant, the apps and the device page see the same
+  # button.
+  - platform: template
     name: "Factory Reset"
     id: factory_reset_btn
+    icon: mdi:restart-alert
+    device_class: restart
     entity_category: config
+    on_press:
+      - lambda: |-
+          id(gd_panels).factory_reset();
 
 text_sensor:
   - platform: template
