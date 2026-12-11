@@ -197,8 +197,10 @@ inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending 
     return;
   c["records"].add<JsonObject>()["summary"] = true;
   c["team"]["color"] = true;
-  if (pending)
+  if (pending) {
     comp["broadcasts"].add<JsonObject>()["names"] = true;
+    comp["neutralSite"] = true;
+  }
   if (!finals)
     return;
   ev["status"]["type"]["completed"] = true;
@@ -216,6 +218,7 @@ inline void fill_team_filter(JsonDocument &f) {
   ne["date"] = true;
   JsonObject comp = ne["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  comp["neutralSite"] = true;
   comp["status"]["type"]["state"] = true;
   JsonObject c = comp["competitors"].add<JsonObject>();
   c["id"] = true;
@@ -584,6 +587,7 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     s.kickoff_epoch = parse_iso8601_z(detail::str_or_empty(ne["date"]));
     s.time_tbd = detail::time_tbd(ne["competitions"][0]);
     s.next_final = detail::str_or_empty(ne["competitions"][0]["status"]["type"]["state"]) == "post";
+    s.neutral = ne["competitions"][0]["neutralSite"] | false;
     std::string us = detail::str_or_empty(team["id"]);
     for (JsonObjectConst c : ne["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       std::string id = detail::str_or_empty(c["id"]);
@@ -615,6 +619,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   ev["status"]["type"]["shortDetail"] = true;
   JsonObject co = ev["competitions"].add<JsonObject>();
   co["timeValid"] = true;
+  co["neutralSite"] = true;
   JsonObject c = co["competitors"].add<JsonObject>();
   c["id"] = true;
   c["homeAway"] = true;
@@ -650,6 +655,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
     JsonObjectConst comp = e["competitions"][0];
     g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
+    g.neutral = comp["neutralSite"] | false;
     for (JsonObjectConst t : comp["competitors"].as<JsonArrayConst>()) {
       const int r = t["curatedRank"]["current"] | 99;
       if (r >= 1 && r < g.rank)
@@ -1511,6 +1517,7 @@ inline void fill_season_filter(JsonDocument &f) {
   ev["seasonType"]["name"] = true;
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
+  comp["neutralSite"] = true;
   comp["status"]["type"]["state"] = true;
   comp["status"]["type"]["completed"] = true;
   comp["status"]["period"] = true;
@@ -1562,6 +1569,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
       g.kickoff_epoch = at;
       g.time_tbd = detail::time_tbd(comp);
       g.home = detail::str_or_empty(us["homeAway"]) == "home";
+      g.neutral = comp["neutralSite"] | false;
       g.opp = detail::str_or_empty(them["team"]["abbreviation"]);
       g.tv = detail::str_or_empty(comp["broadcasts"][0]["media"]["shortName"]);
       // Short strings stay inline in the PSRAM entry; a network this long
@@ -1711,6 +1719,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         p.home_id = g.opp_id;
         p.away_rank = g.team_rank;
         p.home_rank = g.opp_rank;
+        p.neutral = g.neutral_site;
         p.away_abbr = std::move(g.team_abbr);
         p.home_abbr = std::move(g.opp_abbr);
         p.away_color = std::move(g.team_color);

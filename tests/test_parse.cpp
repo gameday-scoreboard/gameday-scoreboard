@@ -168,6 +168,15 @@ static void test_team_parse() {
   CHECK_EQ(d.opp_id, (uint32_t) 19);
   CHECK_EQ(d.opp_abbr, std::string("NYG"));
   CHECK_EQ((int) d.home, 0);  // at the Giants
+  CHECK(!d.neutral);
+
+  // A bowl (Virginia in the Pinstripe Bowl, read 12/11): ESPN lists Virginia
+  // away, at a neutral site (test_set.cpp has what You're all set says).
+  Schedule uva;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_uva_bowl.json"), uva));
+  CHECK_EQ(uva.opp_abbr, std::string("NU"));
+  CHECK_EQ((int) uva.home, 0);
+  CHECK(uva.neutral);
 
   // No next game: no opponent.
   Schedule none;
@@ -5844,6 +5853,11 @@ static void test_later_today() {
   tv.home_abbr = "NYR";
   CHECK_EQ(recap_matchup(tv), std::string("BOS at NYR"));
   CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS at NYR Thu 6:00 PM"));
+  // A neutral site (a bowl, a tournament): neither side is at home.
+  tv.neutral = true;
+  CHECK_EQ(recap_matchup(tv), std::string("BOS vs NYR"));
+  CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS vs NYR Thu 6:00 PM"));
+  tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
@@ -8866,6 +8880,11 @@ static MsgReader<std::string> read_list(const std::string &file, uint32_t from, 
   return r;
 }
 
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  return *gmtime(&t);
+}
+
 // The schedule and season recap cards (season.h): one read of the season
 // schedule, its next games, the regular season's record and how the
 // playoffs ended.
@@ -8884,6 +8903,34 @@ static void test_season() {
   CHECK_EQ(r.next[0].kickoff_epoch, parse_iso8601_z("2026-11-01T18:00Z"));
   CHECK_EQ(r.next[1].opp, std::string("IND"));
   CHECK(!r.next[1].home);
+  CHECK(!r.next[0].neutral);
+  CHECK(!r.next[1].neutral);
+  // A neutral site: Baltimore and Dallas, 9/27, with ESPN listing Dallas at
+  // home. Both schedules say "vs".
+  SeasonRead dal, bal;
+  CHECK(parse_season_str(slurp("fixtures/schedule_nfl_dal.json"), 6, dal));
+  CHECK(parse_season_str(slurp("fixtures/schedule_nfl_dal.json"), 33, bal));
+  const int64_t dublin = parse_iso8601_z("2026-09-27T20:25Z");
+  int seen = 0;
+  for (const SeasonGame &g : dal.next) {
+    if (g.kickoff_epoch == dublin) {
+      seen++;
+      CHECK(g.home && g.neutral);
+    } else if (g.opp == "NYG") {
+      seen++;
+      CHECK(!g.home && !g.neutral);
+      CHECK(schedule_line(utc_tm(g.kickoff_epoch), g, true).find(" @ NYG ") != std::string::npos);
+    }
+  }
+  CHECK_EQ(seen, 2);
+  CHECK_EQ(bal.next.size(), (size_t) 1);
+  if (bal.next.size() == 1) {
+    CHECK_EQ(bal.next[0].opp, std::string("DAL"));
+    CHECK(!bal.next[0].home);
+    CHECK(bal.next[0].neutral);
+    CHECK(schedule_line(utc_tm(bal.next[0].kickoff_epoch), bal.next[0], true).find(" vs DAL ") != std::string::npos);
+    CHECK(schedule_line(utc_tm(bal.next[0].kickoff_epoch), bal.next[0], false).find("@") == std::string::npos);
+  }
   // Three to show; one played drops off and the spare comes in.
   CHECK_EQ(season_upcoming(r, r.next[0].kickoff_epoch - 1).size(), kSeasonShown);
   std::vector<SeasonGame> up = season_upcoming(r, r.next[0].kickoff_epoch);
@@ -9045,6 +9092,11 @@ static void test_season() {
   CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\n@UCLA 7:30P"));
   g.tv = "ESPN Unlimited";
   CHECK_EQ(schedule_line(kick, g, true), std::string("Sun 11/1 @ UCLA 7:30P"));
+  // A neutral site reads like home, whichever side ESPN lists.
+  g.neutral = true;
+  CHECK_EQ(schedule_line(kick, g, true), std::string("Sun 11/1 vs UCLA 7:30P"));
+  CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\nUCLA 7:30P"));
+  g.neutral = false;
   g.time_tbd = true;
   kick.tm_hour = 0;
   CHECK_EQ(schedule_line(kick, g, false), std::string("Sun 11/1\n@UCLA TBD"));
@@ -9847,10 +9899,6 @@ static void test_panel_text() {
 // A game with no kickoff time yet (fixtures recorded 2026-10-14): ESPN lists
 // it at midnight Eastern with timeValid false. Every parse carries the flag,
 // so the panel says "TBD" and never schedules off the placeholder.
-static struct tm utc_tm(int64_t epoch) {
-  time_t t = (time_t) epoch;
-  return *gmtime(&t);
-}
 
 static void test_tbd_kickoff() {
   const uint32_t kIowa = 2294, kMichigan = 130;
@@ -12507,6 +12555,28 @@ void test_tourney() {
   CHECK(parse_live_games(vb1, live, &next_all, &finals, &later_all));
   CHECK_EQ(later.size(), later_all.size());  // nothing of the day's left out
   CHECK_EQ(next, next_all);
+  // A neutral site: ESPN still lists a home side, and the Next card says
+  // "vs" there, "at" on a campus. The first round's matches kept here are
+  // the seeds' campus ones; Connecticut and Michigan on 11/6 are at a
+  // neutral site, the rest of that day's games on a campus.
+  PendingList mcbb;
+  live.clear();
+  int64_t next_mcbb = 0;
+  std::string mcbb_day = slurp("fixtures/day_mcbb_20261106.json");
+  CHECK(parse_live_games(mcbb_day, live, &next_mcbb, &finals, &mcbb));
+  int neutral = 0, campus = 0;
+  for (const PendingList *list : {&later_all, &mcbb})
+    for (const auto &p : *list) {
+      CHECK_EQ(recap_matchup(p), p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr);
+      CHECK_EQ(pending_snapshot(p).neutral_site, p.neutral);
+      (p.neutral ? neutral : campus)++;
+      if (p.away_abbr == "CONN")
+        CHECK_EQ(recap_matchup(p), std::string("CONN vs MICH"));
+      if (p.away_abbr == "SEMO")
+        CHECK_EQ(recap_matchup(p), std::string("SEMO at LOU"));
+    }
+  CHECK_EQ(neutral, 1);
+  CHECK(campus > 0);
   later.clear();
   next = 0;
   std::string vbf = slurp("fixtures/day_wcvb_20261220.json");

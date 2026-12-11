@@ -72,6 +72,7 @@ Each time the line comes around, the next three games take their place, so a bus
 
 `Allen pass short right to Kincaid for 12 yards | PHI 7 ARI 14 1st 6:43 · KC 21 DEN 17 Final · CAR @ MIN 4:25 PM`
 
+- A game later today reads like "CAR @ MIN", or "UVA vs NU" at a neutral site, like a bowl game or a tournament game.
 - The team names are in each team's color. A live game's clock is yellow, a final is gray, and a game later today shows its start time in blue, or TBD when it has none yet.
 - At the final, the winner's score is bright and the loser's is dim.
 - Your favorites' games come first, then the live ones, then the finals, then the games still to come in order of their start. In college football and basketball, ranked teams come before the rest.

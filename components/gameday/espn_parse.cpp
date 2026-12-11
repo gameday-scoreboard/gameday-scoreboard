@@ -274,6 +274,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.opp_id = p.home_id;
   g.team_rank = p.away_rank;
   g.opp_rank = p.home_rank;
+  g.neutral_site = p.neutral;
   g.team_abbr = p.away_abbr;
   g.opp_abbr = p.home_abbr;
   g.team_color = p.away_color;

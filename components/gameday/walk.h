@@ -484,4 +484,13 @@ inline WalkGrid walk_grid(int n, int w, int h) {
   return WalkGrid{};
 }
 
+// You're all set's next game, the word before the other side: "vs " at home
+// or at a neutral site (a bowl, a tournament), "at " away, "" when the team
+// endpoint didn't say where (home -1).
+inline const char *walk_next_vs(int8_t home, bool neutral) {
+  if (neutral)
+    return "vs ";
+  return home == 1 ? "vs " : home == 0 ? "at " : "";
+}
+
 }  // namespace espn

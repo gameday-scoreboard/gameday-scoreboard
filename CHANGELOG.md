@@ -58,7 +58,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 
 ### 🐛 Fixes
 
-- 🏈 The countdown and the clock's **Next** line say "vs", not "at", for a bowl game or another game at a neutral site
+- 🏈 The countdown, the clock's **Next** line, the **Next** card with no favorites, the **Schedule** card, the ticker's other games and **You're all set** say "vs", not "at", for a bowl game or another game at a neutral site
 - 🏀 When the panel turns to another game, the row under the clock no longer shows the next game's line under the one still up
 - ⚽ Soccer's red card marks stay when you come back to the **Scoreboard** from another page, and the row under the clock keeps its place, where both were off until the panel read the score again
 - 🏠 **Smart board** blueprint for Home Assistant: a row with nothing to show no longer stops the rows below it, and a long row with accents or a degree sign is cut to fit. Import the blueprint again to get this
