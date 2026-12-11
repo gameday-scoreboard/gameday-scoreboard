@@ -46,7 +46,7 @@ Over the sky, top left:
 - What it feels like outside, like **Feels like 57°** (**Feels 57°** on a single 64x64 panel)
 - The sky in words, like **Some clouds**
 
-Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
+The three start on one edge, a few pixels in from the side of the screen. Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
 
 That's the **Sky** look, the one a new panel starts with. **Weather look** picks another; see [Pick a look](#pick-a-look).
 
@@ -56,7 +56,7 @@ The line on the ground shows one thing at a time and moves on to the next every 
 
 1. The chance of rain in the next 12 hours and the wind, like **Rain 20%  Wind 12 mph**. A single 64x64 panel gives each its own turn.
 2. Today's high and low, like **Hi 74  Lo 53**. From 9 PM to midnight it's tomorrow's, like **Tomorrow 81 / 63**.
-3. The next hours, two hours apart, like **12PM 68° 2PM 73° 4PM 74°** (one hour on a 64x64 panel, like **4 PM 74°**).
+3. The next hours, one at a time in bigger letters, like **12 PM  68°**. Each time the line comes back to it, it shows a later hour: 2 hours from now, then 4, then 6, then 2 again.
 4. The humidity, like **Humidity 48%**.
 5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first.
 
@@ -72,7 +72,7 @@ If you'd rather not wait for the one you want, **Bottom line** under **Weather**
 |---|---|
 | **Stay on high and low** | **Hi 74  Lo 53**, and tomorrow's from 9 PM to midnight |
 | **Stay on rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
-| **Stay on the next hours** | **12PM 68° 2PM 73° 4PM 74°**, or one hour on a 64x64 panel |
+| **Stay on the next hours** | **12 PM  68°** in bigger letters, moving to 4 and 6 hours from now every 5 seconds and back. With four panels in a row or two rows of two, all three at once: **12PM 68° 2PM 73° 4PM 74°** |
 | **Stay on humidity** | **Humidity 48%** |
 | **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first |
 
