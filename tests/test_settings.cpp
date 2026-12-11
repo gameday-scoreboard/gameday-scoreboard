@@ -792,11 +792,24 @@ void test_playlists() {
   // tick reads 2 as picked during the hours and leaves the schedule off.
   in = import(R"({"schema":1,"mode":4,"list":2,"sport":"none"})");
   SCHECK(in.error.empty() && settings_picks(in), "a restored pick didn't count as one");
+  SCHECK(sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a restored playlist kept the schedule's marks");
   SCHECK(!schedule_step(1, 1, 2, false, false).start, "kept on, the hours would start again");
   SchedStep again = schedule_step(1, 0, 2, false, false);
   SCHECK(again.start && again.list == 1, "let go, the hours didn't start again");
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 3, 0), "a sport row restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 0, 2), "a tournament row restored kept the schedule's marks");
   in = import(R"({"schema":1,"rotate":3})");
-  SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing let go of the schedule");
+  SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing counted as a pick");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a backup that picks nothing let go of the schedule");
+  // A backup from before backups kept the owner's pick, saved during the hours,
+  // has the scheduled playlist (1) itself. Restored during them, the schedule
+  // keeps what it goes back to (2): cleared, the next start would remember 1.
+  in = import(R"({"schema":1,"mode":4,"list":1,"sport":"none"})");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 1, false, 0, 0), "an older backup's scheduled playlist let go");
+  SchedStep over = schedule_step(0, 1, 1, false, false);
+  SCHECK(over.restore, "kept, the end of the hours didn't go back");
+  SCHECK(!sched_lets_go(true, 0, 2, false, 0, 0), "nothing scheduled, nothing to let go");
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");

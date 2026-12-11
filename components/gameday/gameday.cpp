@@ -12768,7 +12768,8 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // next tick starts the hours again and goes back to the restored pick when
   // they end. Left on, the schedule takes the restored pick for one made
   // during the hours and stays off until its next hours.
-  if (::espn::settings_picks(in) && this->prefs10_.sched_applied != 0) {
+  if (::espn::sched_lets_go(::espn::settings_picks(in), this->prefs10_.sched_applied, this->prefs9_.active,
+                            this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney)) {
     Prefs10 &p = this->prefs10_;
     p.sched_applied = p.sched_before = 0;
     p.sched_sport = p.sched_mode = p.sched_tourney = 0;
