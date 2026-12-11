@@ -632,10 +632,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // release one. Off unless the owner turns it on; only in builds with
   // beta_channel (the release builds, gameday-common.yaml).
 #ifdef GAMEDAY_BETA_CHANNEL
-  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta) {
+  // check_every_ms: how often the panel checks the manifest on its own; the
+  // update entity has no interval of its own (update_check_due, auto_update.h).
+  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta,
+                        uint32_t check_every_ms) {
     this->beta_update_ = update;
     this->stable_source_ = stable;
     this->beta_source_ = beta;
+    this->update_every_ms_ = check_every_ms;
   }
   bool follow_beta() const { return this->follow_beta_ != 0; }
 #else
@@ -2579,6 +2583,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::UpdateCheck update_check_{::espn::UpdateCheck::DONE};  // auto_update.h; main loop only
   uint32_t update_check_ms_{0};                                  // when it started
   void set_update_check_(::espn::UpdateCheck c);
+  // The panel's own manifest checks (update_check_due); main loop only.
+  uint32_t update_every_ms_{0};
+  uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
+  bool update_auto_no_clock_{false};    // the first one ran before the clock was set
+  void update_schedule_tick_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;

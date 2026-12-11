@@ -181,8 +181,44 @@ inline const char *update_check_word(UpdateCheck c) {
   return c == UpdateCheck::RUNNING ? "checking" : c == UpdateCheck::FAILED ? "failed" : nullptr;
 }
 
+// When the panel checks the release manifest on its own. ESPHome's updater
+// (http_request_update.cpp, 2026.11.2) starts its first check at a random
+// moment after boot: a 0 to 5 s offset, then every 10 s until Wi-Fi is up.
+// A check holds an 8 KB task stack and its own HTTPS client in internal RAM.
+// Landing beside the boot scan's last ESPN read and the first logo download,
+// it took the least free internal heap from about 107 KiB to about 100 on 6
+// of 27 boots measured on dev (Waveshare, Dec 2026). So the updater keeps no
+// schedule of its own (update_interval: never in gameday-common.yaml), and
+// the first check waits for the board to be up with no ESPN read and no logo
+// download running, and for the clock, which the manifest's HTTPS needs.
+// A panel that never gets there (no games read, a server that never
+// answers) checks anyway, kFirstUpdateCheckLatestMs after boot. Then every
+// `every_ms` after that check.
+static const uint32_t kFirstUpdateCheckLatestMs = 2 * 60 * 1000;
+
+struct UpdateScheduleInputs {
+  bool network{false};      // Wi-Fi (or Ethernet) is up
+  bool clock{false};        // the clock is set
+  bool board_ready{false};  // the first real board since boot is up
+  bool reading{false};      // an ESPN read is running
+  bool logos{false};        // a logo is downloading
+  uint32_t now_ms{0};       // millis()
+  uint32_t last_ms{0};      // when the last scheduled check started, 0 for none yet this boot
+  uint32_t every_ms{0};
+};
+
+inline bool update_check_due(const UpdateScheduleInputs &in) {
+  if (!in.network)
+    return false;  // the updater skips a check with no network; try again once it is up
+  if (in.last_ms != 0)
+    return in.now_ms - in.last_ms >= in.every_ms;
+  if (in.now_ms >= kFirstUpdateCheckLatestMs)
+    return true;
+  return in.clock && in.board_ready && !in.reading && !in.logos;
+}
+
 enum class AutoUpdateStep : uint8_t {
-  IDLE,       // off, outside the window, before the panel's minute, or done for tonight
+  IDLE,     // off, outside the window, before the panel's minute, or done for tonight
   CHECK,      // read the manifest now, then come back
   WAIT_GAME,  // an update is waiting but a followed game is live
   INSTALL,    // record tonight's try, then install
