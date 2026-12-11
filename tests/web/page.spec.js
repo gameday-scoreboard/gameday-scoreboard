@@ -2279,6 +2279,24 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 71°F, cloudy, high 81, low 61.");
   await expect(row).not.toHaveClass(/\bwaiting\b/);
   await expect(row.locator("#wxBox")).toBeVisible();
+});
+
+// The weather card on with a town found, as the test above leaves it, and its
+// box open: each part below in its own test, so a busy machine's slow steps
+// don't add up past one test's 30 s.
+const weatherOn = async (page, request) => {
+  await reset(request);
+  await request.post("/gameday/set?cards=weather:1&town=75019");
+  await page.goto("/");
+  await tab(page, "display");
+  const row = page.locator('#cardList .xrow[data-card="weather"]');
+  await row.locator(".xbtn").click();
+  await expect(page.locator("#wxPlace")).toHaveText("Found: Coppell, Texas");
+  return row;
+};
+
+test("between games: weather's degrees, bottom line and look post their numbers", async ({ page, request }) => {
+  await weatherOn(page, request);
   // Degrees: Auto says which it is showing; Celsius turns the forecast over.
   await expect(page.locator("#wxUnitRow")).toBeVisible();
   await expect(page.locator("#wxUnit")).toHaveValue("0");
@@ -2314,7 +2332,10 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
   await look.selectOption("1");
   await expectSet(request, { wxlook: "1" });
+});
 
+test("between games: weather with a town nobody knows waits, and removing it hides the town box", async ({ page, request }) => {
+  const row = await weatherOn(page, request);
   // A town Open-Meteo doesn't know; Enter posts it too.
   await page.locator("#town").fill("Nowhere");
   await page.locator("#town").press("Enter");

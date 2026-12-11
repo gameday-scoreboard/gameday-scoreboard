@@ -34,10 +34,14 @@ enum class F1Look : uint8_t { TRACK, TOWER, COUNT };
 constexpr uint32_t kF1LookMs = 24000;
 
 // The look for this frame: the one the owner picked (f1look, racing_settings.h),
-// or in turns the big track first, then each in turn.
+// or in turns the big track first, then each in turn. A pick holds the turn at
+// its look, so back on turns that look has a whole turn before the other.
 inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms, uint8_t pick = 0) {
-  if (pick >= 1 && pick < kF1LookPicks)
-    return (F1Look) (pick - 1);
+  if (pick >= 1 && pick < kF1LookPicks) {
+    ps.look = (uint8_t) (pick - 1);
+    ps.look_ms = now_ms == 0 ? 1 : now_ms;
+    return (F1Look) ps.look;
+  }
   if (ps.look_ms == 0) {
     ps.look_ms = now_ms;
   } else if (now_ms - ps.look_ms >= kF1LookMs) {

@@ -444,14 +444,29 @@ static void test_look_pick() {
       p.draw();
       CHECK(!p.has("BATTLE FOR P1"));
     }
-    // Back to turns: they go on from the turn they were on
-    p.in.look = 0;
+    // Back to turns: the look that was up has a whole turn, then the other
     p.in.now_ms = 50000 + 700000;
     p.draw();
-    const bool tower = p.has("BATTLE FOR P1");
-    p.in.now_ms += 24000;
+    p.in.look = 0;
+    p.in.now_ms += 1000;
     p.draw();
-    CHECK(p.has("BATTLE FOR P1") != tower);
+    CHECK(!p.has("BATTLE FOR P1"));
+    p.in.now_ms += 22999;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P1"));
+    p.in.now_ms += 1;
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1"));
+    // And from the tower the same way
+    p.in.look = 2;
+    p.draw();
+    p.in.look = 0;
+    p.in.now_ms += 23999;
+    p.draw();
+    CHECK(p.has("BATTLE FOR P1"));
+    p.in.now_ms += 1;
+    p.draw();
+    CHECK(!p.has("BATTLE FOR P1"));
     // Moments and the running order don't change with the look
     p.in.look = 2;
     p.d.scene = F1Scene::COUNT;
