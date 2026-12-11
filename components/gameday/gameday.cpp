@@ -2970,6 +2970,7 @@ void GamedayComponent::loop() {
   if (this->update_check_ == ::espn::UpdateCheck::RUNNING)
     this->set_update_check_(::espn::update_check_next(this->update_check_, this->beta_update_->status_has_error(),
                                                       millis() - this->update_check_ms_));
+  this->update_schedule_tick_();
 #endif
   if (millis() - this->auto_update_ms_ >= AUTO_UPDATE_TICK) {
     this->auto_update_ms_ = millis();
@@ -3392,7 +3393,6 @@ void GamedayComponent::apply_clock_job_() {
   this->clock_approx_ = true;
   ESP_LOGI(TAG, "No time server answer %us after Wi-Fi: clock set from ESPN's Date header until one answers",
            (unsigned) ((millis() - this->wifi_up_ms_) / 1000));
-  this->fire_action_("clock_approx");  // gameday-common.yaml checks for an update
 }
 
 void GamedayComponent::fire_action_(const std::string &name) {
@@ -4219,6 +4219,50 @@ void GamedayComponent::check_for_update() {
 }
 
 #ifdef GAMEDAY_BETA_CHANNEL
+// The panel's own manifest checks (update_check_due, auto_update.h): the
+// first once the boot's reads and logos are done, then every
+// update_every_ms_. A first check that ran before the clock was set fails
+// its HTTPS (verify_ssl), so it runs once more when the clock comes
+// (update_check_again_due).
+void GamedayComponent::update_schedule_tick_() {
+  if (this->beta_update_ == nullptr || this->update_every_ms_ == 0)
+    return;
+  const uint32_t now = millis();
+  if (this->update_auto_ms_ != 0 && !this->update_auto_no_clock_ && now - this->update_auto_ms_ < this->update_every_ms_)
+    return;  // the usual loop: nothing due for hours
+  const bool clock = this->clock_set_();
+  ::espn::UpdateScheduleInputs in;
+  in.network = network::is_connected();
+  in.clock = clock;
+  in.board_ready = this->board_ready_;
+  in.reading = this->busy_;
+  in.now_ms = now;
+  in.last_ms = this->update_auto_ms_;
+  in.every_ms = this->update_every_ms_;
+  // The logo cache's lock only when it is the last thing to wait on. A logo
+  // whose task can never start stays queued, so the first check then waits
+  // for the 2 minute fallback, which is meant.
+  in.logos = in.last_ms == 0 && in.network && clock && in.board_ready && !in.reading && this->logos_.downloading();
+  const bool again =
+      ::espn::update_check_again_due(this->update_auto_no_clock_, clock, in.network, now, this->update_auto_ms_);
+  if (!again && !::espn::update_check_due(in))
+    return;
+  if (again) {
+    this->update_auto_no_clock_ = false;
+    ESP_LOGI(TAG, "Firmware check: again, now the clock is set");
+  } else {
+    if (in.last_ms == 0) {
+      this->update_auto_no_clock_ = !clock;
+      ESP_LOGI(TAG, "Firmware check: first since boot, at %u ms (%s)", (unsigned) now,
+               now >= ::espn::kFirstUpdateCheckLatestMs ? "2 minutes after boot" : "the boot's reads are done");
+    }
+    this->update_auto_ms_ = now == 0 ? 1 : now;
+  }
+  if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
+    return;
+  this->beta_update_->update();
+}
+
 void GamedayComponent::set_update_check_(::espn::UpdateCheck c) {
   if (c == this->update_check_)
     return;

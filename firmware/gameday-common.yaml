@@ -517,26 +517,6 @@ script:
           if (top != nullptr)
             lv_obj_invalidate(top);
 
-  # The update component checks the manifest as soon as WiFi is up, which
-  # is before the clock is set; with verify_ssl that first check fails and
-  # the state reads "unknown" for six hours. Check once more once the clock
-  # is first set, by a time server or from ESPN's Date header.
-  - id: gd_check_after_clock
-    then:
-      - if:
-          condition:
-            lambda: 'return !id(gd_update_checked);'
-          then:
-            - lambda: 'id(gd_update_checked) = true;'
-            - delay: 3s
-            # Every update entity rather than id(gd_firmware_update), which
-            # the demo build removes (firmware/pages/demo.yaml).
-            - lambda: |-
-                #ifdef USE_UPDATE
-                for (auto *u : App.get_updates())
-                  u->check();
-                #endif
-
   # Point both logo slots at the cached logos. A logo that is still
   # downloading shows blank until the logo_ready action runs this again.
   # A failed download is retried by the cache itself on a later board update.
@@ -747,20 +727,21 @@ http_request:
   verify_ssl: true
   buffer_size_rx: 2048
 
-# Over-the-air updates from the release manifest. Checked every 6 hours and
-# on demand from the device page.
+# Over-the-air updates from the release manifest. Checked on demand from the
+# device page, and every 6 hours by the gameday component (beta_channel's
+# check_every below), which starts the first check once the boot's ESPN reads
+# and logo downloads are done and the clock is set. ESPHome's own first check
+# lands at a random moment in the boot scan (auto_update.h, update_check_due).
 update:
   - platform: http_request
     id: gd_firmware_update
     name: "Firmware"
     source: ${update_source}
-    update_interval: 6h
+    update_interval: never
 
 time:
   - platform: sntp
     id: ha_time  # the clock page extends this id
-    on_time_sync:
-      - script.execute: gd_check_after_clock
     # Overridden at boot by the saved Timezone choice. Present so ESPHome
     # 2026.9+ compiles its timezone support at all (posix_tz.cpp is only
     # built when a timezone is configured).
@@ -781,10 +762,6 @@ globals:
   - id: gd_clock_pinned
     type: bool
     restore_value: yes
-    initial_value: 'false'
-  - id: gd_update_checked
-    type: bool
-    restore_value: no
     initial_value: 'false'
   # The sport on the board (0 football), so the page layout can leave the
   # timeout pips hidden for other sports until the next board update.
@@ -854,6 +831,7 @@ gameday:
     update_id: gd_firmware_update
     stable: ${update_source}
     beta: ${beta_update_source}
+    check_every: 6h
   on_action:
     # A logo came: the board's logos, and the setup screen's row if it waits
     # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
@@ -887,12 +865,6 @@ gameday:
           lambda: 'return x == "guard";'
         then:
           - script.execute: gd_guard
-    # No time server answered, so the clock came from ESPN's Date header.
-    - if:
-        condition:
-          lambda: 'return x == "clock_approx";'
-        then:
-          - script.execute: gd_check_after_clock
     # The owner's banner (pages/message.yaml) and message card (pages/gameday-live.yaml)
     - if:
         condition:

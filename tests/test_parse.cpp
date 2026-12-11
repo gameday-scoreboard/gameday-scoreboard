@@ -6736,6 +6736,77 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, in.now);
 }
 
+static void test_update_schedule() {
+  const uint32_t six_h = 6u * 3600u * 1000u;
+  // Boot, Wi-Fi and clock up at 6 s, the scan still reading: not yet.
+  UpdateScheduleInputs in;
+  in.network = true;
+  in.clock = true;
+  in.reading = true;
+  in.now_ms = 6000;
+  in.every_ms = six_h;
+  CHECK(!update_check_due(in));
+  // Board ready at 13.8 s but the scan's last reads and the logos still run.
+  in.board_ready = true;
+  in.now_ms = 13832;
+  CHECK(!update_check_due(in));
+  in.reading = false;
+  in.logos = true;
+  CHECK(!update_check_due(in));
+  // Nothing reading, nothing downloading: the first check.
+  in.logos = false;
+  CHECK(update_check_due(in));
+  // Each condition alone holds it back.
+  UpdateScheduleInputs t = in;
+  t.clock = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.board_ready = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.network = false;
+  CHECK(!update_check_due(t));
+  // Two minutes after boot it checks whatever else is going on...
+  t = in;
+  t.board_ready = false;
+  t.clock = false;
+  t.reading = true;
+  t.logos = true;
+  t.now_ms = 119999;
+  CHECK(!update_check_due(t));
+  t.now_ms = 120000;
+  CHECK(update_check_due(t));
+  // ...but never with no network, when the updater would skip it.
+  t.network = false;
+  t.now_ms = 600000;
+  CHECK(!update_check_due(t));
+  // After the first check, every six hours, busy or not.
+  t = in;
+  t.last_ms = 20000;
+  t.reading = true;
+  t.now_ms = 20000 + six_h - 1;
+  CHECK(!update_check_due(t));
+  t.now_ms = 20000 + six_h;
+  CHECK(update_check_due(t));
+  // And across millis() wrapping at 49.7 days.
+  t.last_ms = 0xFFFFFFFFu - 1000u;
+  t.now_ms = six_h - 1002u;
+  CHECK(!update_check_due(t));
+  t.now_ms = six_h - 1001u;
+  CHECK(update_check_due(t));
+  // A quiet moment doesn't bring the next check forward.
+  t.reading = false;
+  t.now_ms = t.last_ms + 5000u;
+  CHECK(!update_check_due(t));
+  // The fallback check at 120 s ran with no clock: again once the clock is
+  // set, but not while that check may still run (the 30 s watchdog).
+  CHECK(!update_check_again_due(true, true, true, 120000 + 29999, 120000));
+  CHECK(update_check_again_due(true, true, true, 120000 + 30000, 120000));
+  CHECK(!update_check_again_due(true, false, true, 600000, 120000));  // still no clock
+  CHECK(!update_check_again_due(true, true, false, 600000, 120000));  // no network
+  CHECK(!update_check_again_due(false, true, true, 600000, 120000));  // the first check had the clock
+}
+
 static void test_update_check() {
   // Running until the updater says something or a minute is up.
   UpdateCheck c = UpdateCheck::RUNNING;
@@ -12877,6 +12948,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_schedule();
   test_update_check();
   test_update_mark();
   test_boot_log();

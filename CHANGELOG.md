@@ -95,6 +95,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - ⛳ **Search golfers** finds golfers with a common name like Kim or Smith, where players from other sports filled the list, and says to type more of the name when more match than it can show
 - ⚽ **Big plays** in soccer: a late winner right after VAR took off a late goal gets its **LATE GOAL!**, where the board only changed the score
 - 📡 **Live games** with nothing on and a first favorite whose season is over: the ticker no longer says **no update** while ESPN is answering
+- 🔄 After a restart the panel checks for updates once its first scores and logos are in, where the check could land in the middle of reading them and leave start-up short of memory
 - 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore
 - ⭐ **Favorite teams** with no favorites yet: add your first team while the final scores are turning and its game comes up right away, where the final scores stayed until you changed the mode
 - 🌦️ **Weather** under **Showing**: when the panel can't read your games right after a restart, it tries again in a minute instead of hours later, so your live score is on the page

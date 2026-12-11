@@ -70,6 +70,17 @@ bool LogoCache::waiting(const std::string &url) {
   return false;
 }
 
+bool LogoCache::downloading() {
+  if (this->lock_ == nullptr)
+    return false;
+  Locked guard(this->lock_);
+  for (auto &e : this->entries_) {
+    if (e->state == State::QUEUED || e->state == State::LOADING)
+      return true;
+  }
+  return false;
+}
+
 bool LogoCache::missing(std::string_view url) {
   if (url.empty() || this->lock_ == nullptr)
     return false;

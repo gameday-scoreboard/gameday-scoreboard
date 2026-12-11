@@ -9,7 +9,7 @@ The panel updates its own firmware over Wi-Fi. There is nothing to plug in. What
 
 ## How the panel checks
 
-The panel checks for a new release every 6 hours, and once a few seconds after it first sets its clock when it starts. **Check for updates** on the device page's Device tab checks right away.
+When it starts, the panel checks for a new release once its first scores and logos are in, or 2 minutes after it starts if that takes longer, and then every 6 hours. **Check for updates** on the device page's Device tab checks right away.
 
 The **Firmware** line under it says what it found:
 
