@@ -882,7 +882,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
   void rebuild_state_(const UpdateFields *f);  // main loop only
-  PsString current_state_json_();
+  // The state document; sched_backup, when given, gets the sched_backup_ built with it.
+  PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
   std::string health_json_();
   ::espn::Restart start_reason_{::espn::Restart::NONE};
@@ -1226,6 +1227,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // favorites it is 6 KB or more, and a copy in internal RAM grown for the
   // health numbers needed a block twice that while the favorites were read.
   PsString state_json_{"{}"};
+  // What a backup keeps during a schedule's hours (playlists.h sched_backup),
+  // built with state_json_ and stored beside it under state_mutex_, so an
+  // export never pairs one moment's document with another's number.
+  uint32_t sched_backup_{0};
   // The large plain data below lives in PSRAM (psram_object): read once
   // per update, it has no need of the internal RAM Wi-Fi and TLS run on.
   UpdateFields &last_fields_{psram_object<UpdateFields>()};
@@ -1736,9 +1741,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   Prefs10 prefs10_{};
   // Live games or a remote button's team or league is up, not a playlist.
   bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
-  // What a backup keeps during a schedule's hours (playlists.h sched_backup).
-  // The main loop writes it with the state document, the web server reads it.
-  std::atomic<uint32_t> sched_backup_{0};
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
   ESPPreferenceObject lb_pref_;
   uint32_t leaderboards_{0};

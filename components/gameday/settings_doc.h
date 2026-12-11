@@ -331,6 +331,17 @@ struct SettingsImport {
   std::string error;  // why the document was refused; nothing was applied
 };
 
+// Does the import set what plays (the mode, a playlist, a sport or tournament
+// row)? Then it is the owner's pick, and a schedule's playlist that was on
+// lets go, as on a panel with no settings (apply_settings_).
+inline bool settings_picks(const SettingsImport &in) {
+  for (const auto &op : in.ops)
+    if (op.kind == SetKind::MODE || op.kind == SetKind::LIST || op.kind == SetKind::SPORT ||
+        op.kind == SetKind::TOURNEY)
+      return true;
+  return false;
+}
+
 namespace detail {
 
 // Refused: nothing to apply, only the reason.

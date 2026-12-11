@@ -782,6 +782,21 @@ void test_playlists() {
   SCHECK(got == "4,2,none", "another playlist picked during the hours: saved %s", got.c_str());
   got = during(R"({"mode":4,"list":1,"sched":0,"sport":""})", sched_backup(0, 1, false, 4, 5, {0, 0, 0}));
   SCHECK(got == "4,1,none", "no schedule on: saved %s", got.c_str());
+  // A button-only team held in Favorite teams is the owner's pick during the
+  // hours too (sched_other_): the backup keeps the mode and the playlist
+  // Favorite teams goes back to, not the scheduled one.
+  got = during(on, sched_backup(1, 1, true, 4, 5, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "a button-only team held during the hours: saved %s", got.c_str());
+  // That backup restored on the same panel while the hours are still on: the
+  // restored pick (2) lets go of the scheduled playlist (1). Kept on, the
+  // tick reads 2 as picked during the hours and leaves the schedule off.
+  in = import(R"({"schema":1,"mode":4,"list":2,"sport":"none"})");
+  SCHECK(in.error.empty() && settings_picks(in), "a restored pick didn't count as one");
+  SCHECK(!schedule_step(1, 1, 2, false, false).start, "kept on, the hours would start again");
+  SchedStep again = schedule_step(1, 0, 2, false, false);
+  SCHECK(again.start && again.list == 1, "let go, the hours didn't start again");
+  in = import(R"({"schema":1,"rotate":3})");
+  SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing let go of the schedule");
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");
