@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The Weather page's sky look lines its words up on one edge and shows the next hours one at a time in bigger letters, and a lapped F1 car no longer reads one lap too many.
+F1's new Look keeps the big track or the timing tower up all race on a 256x64 or 128x128 screen, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
 
 ### ✨ New
 
+- 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 
 ### 🐛 Fixes

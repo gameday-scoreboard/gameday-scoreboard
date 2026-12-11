@@ -2279,6 +2279,24 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 71°F, cloudy, high 81, low 61.");
   await expect(row).not.toHaveClass(/\bwaiting\b/);
   await expect(row.locator("#wxBox")).toBeVisible();
+});
+
+// The weather card on with a town found, as the test above leaves it, and its
+// box open: each part below in its own test, so a busy machine's slow steps
+// don't add up past one test's 30 s.
+const weatherOn = async (page, request) => {
+  await reset(request);
+  await request.post("/gameday/set?cards=weather:1&town=75019");
+  await page.goto("/");
+  await tab(page, "display");
+  const row = page.locator('#cardList .xrow[data-card="weather"]');
+  await row.locator(".xbtn").click();
+  await expect(page.locator("#wxPlace")).toHaveText("Found: Coppell, Texas");
+  return row;
+};
+
+test("between games: weather's degrees, bottom line and look post their numbers", async ({ page, request }) => {
+  await weatherOn(page, request);
   // Degrees: Auto says which it is showing; Celsius turns the forecast over.
   await expect(page.locator("#wxUnitRow")).toBeVisible();
   await expect(page.locator("#wxUnit")).toHaveValue("0");
@@ -2314,7 +2332,10 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
   await look.selectOption("1");
   await expectSet(request, { wxlook: "1" });
+});
 
+test("between games: weather with a town nobody knows waits, and removing it hides the town box", async ({ page, request }) => {
+  const row = await weatherOn(page, request);
   // A town Open-Meteo doesn't know; Enter posts it too.
   await page.locator("#town").fill("Nowhere");
   await page.locator("#town").press("Enter");
@@ -5264,6 +5285,37 @@ test("f1: scene switches post the scenes in the panel's order and keep one on", 
   await sw("Moments").click();
   await expectSet(request, { f1moments: "0" });
   await expect(sw("Moments")).toHaveAttribute("aria-checked", "false");
+});
+
+test("f1: a bigger screen has Look in place of the scene switches", async ({ page, request }) => {
+  // 128x64: the scenes, no Look
+  await reset(request, { panels: 2, rows: 1, f1look: 0 });
+  await page.goto("/");
+  await tab(page, "customize");
+  const card = page.locator("#f1Card");
+  const sw = (name) => card.getByRole("switch", { name, exact: true });
+  await expect(sw("Track map")).toBeVisible();
+  await expect(page.locator("#f1LookRow")).toBeHidden();
+  // 128x128: Look, which posts its number, and Moments stays
+  await reset(request, { panels: 2, rows: 2, f1look: 0 });
+  await page.reload();
+  await tab(page, "customize");
+  const look = page.locator("#f1Look");
+  await expect(look).toBeVisible();
+  await expect(look).toHaveValue("0");
+  await expect(sw("Track map")).toBeHidden();
+  await expect(sw("Your driver")).toBeHidden();
+  await expect(sw("Moments")).toBeVisible();
+  await expect(card).toContainText("During races and sprints");
+  await look.selectOption("2");
+  await expectSet(request, { f1look: "2" });
+  await expect.poll(async () => (await deviceState(request)).f1look).toBe(2);
+  // 256x64 as well
+  await reset(request, { panels: 4, rows: 1, f1look: 1 });
+  await page.reload();
+  await tab(page, "customize");
+  await expect(look).toHaveValue("1");
+  await expect(sw("Gap ribbon")).toBeHidden();
 });
 
 test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {

@@ -33,8 +33,15 @@ enum class F1Look : uint8_t { TRACK, TOWER, COUNT };
 // How long each look stays up, as the Flights page's do.
 constexpr uint32_t kF1LookMs = 24000;
 
-// The look for this frame: the big track first, then each in turn.
-inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms) {
+// The look for this frame: the one the owner picked (f1look, racing_settings.h),
+// or in turns the big track first, then each in turn. A pick holds the turn at
+// its look, so back on turns that look has a whole turn before the other.
+inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms, uint8_t pick = 0) {
+  if (pick >= 1 && pick < kF1LookPicks) {
+    ps.look = (uint8_t) (pick - 1);
+    ps.look_ms = now_ms == 0 ? 1 : now_ms;
+    return (F1Look) ps.look;
+  }
   if (ps.look_ms == 0) {
     ps.look_ms = now_ms;
   } else if (now_ms - ps.look_ms >= kF1LookMs) {
@@ -531,7 +538,7 @@ inline F1Screen f1_page_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     return F1Screen::MOMENT;
   }
   if (in.dir->scene == F1Scene::TRACK) {
-    if (f1_big_look(ps, in.now_ms) == F1Look::TOWER)
+    if (f1_big_look(ps, in.now_ms, in.look) == F1Look::TOWER)
       detail::f1_big_tower(f, in, ps);
     else
       detail::f1_big_track(f, in, ps);
