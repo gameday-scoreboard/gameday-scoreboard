@@ -995,6 +995,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int next{-1};
     int64_t kick{0};
     bool tbd{false};
+    bool neutral{false};  // at a neutral site (a bowl, a tournament): "vs" whatever home says
     int8_t home{-1};  // the first team at home 1, away 0, -1 not known
     char opp[8]{};
     // Where's home: the home teams setup's Add all offers (hometeams=), -1

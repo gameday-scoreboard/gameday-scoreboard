@@ -12163,6 +12163,7 @@ void GamedayComponent::walk_next_() {
   r.next = -1;
   r.kick = 0;
   r.tbd = false;
+  r.neutral = false;
   r.home = -1;
   r.opp[0] = 0;
   if (!this->clock_set_())
@@ -12176,6 +12177,7 @@ void GamedayComponent::walk_next_() {
     int64_t kick = 0;
     bool tbd = false;
     int8_t home = e.sched.home;
+    bool neutral = e.sched.neutral;
     const std::string *opp = &e.sched.opp_abbr;
     if (e.game.valid && e.game.event_id == e.sched.event_id) {
       if (e.game.state != GameState::PRE)
@@ -12183,6 +12185,7 @@ void GamedayComponent::walk_next_() {
       kick = e.game.kickoff_epoch;
       tbd = e.game.time_tbd;
       home = e.game.team_home ? 1 : 0;
+      neutral = e.game.neutral_site;
       opp = &e.game.opp_abbr;
     } else if (e.sched.valid && !e.sched.event_id.empty() && e.sched.kickoff_epoch > now) {
       kick = e.sched.kickoff_epoch;
@@ -12199,6 +12202,7 @@ void GamedayComponent::walk_next_() {
         r.kick = kick;
         r.tbd = tbd;
         r.home = home;
+        r.neutral = neutral;
         snprintf(r.opp, sizeof(r.opp), "%s", opp->c_str());
         break;
       }

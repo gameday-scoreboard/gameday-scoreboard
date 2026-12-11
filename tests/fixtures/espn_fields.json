@@ -638,6 +638,7 @@
         }
        }
       ],
+      "neutralSite": true,
       "status": {
        "type": {
         "state": true

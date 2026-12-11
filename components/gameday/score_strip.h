@@ -85,6 +85,7 @@ struct StripGame {
   bool fav{false};   // a favorite plays in it
   bool on{true};     // its league is on the ticker now (strip_show)
   bool tbd{false};   // later today, with no start time yet: kickoff is ESPN's midnight Eastern placeholder
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, neither side at home
   uint32_t away_id{0}, home_id{0};
   uint32_t away_rgb{0xFFFFFF}, home_rgb{0xFFFFFF};  // lifted for the panel (strip_rgb)
   int16_t away_score{0}, home_score{0};
@@ -231,12 +232,13 @@ inline void strip_put(StripBuf &out, uint32_t rgb, const char *text) {
 }
 }  // namespace detail
 
-// One game in LVGL's recolor form: "PHI 7 ARI 14 1st 6:43", "CAR @ MIN 4:25 PM".
+// One game in LVGL's recolor form: "PHI 7 ARI 14 1st 6:43", "CAR @ MIN 4:25 PM",
+// "UVA vs NU 11:00 AM" at a neutral site.
 inline void strip_game(const StripGame &g, StripBuf &out) {
   char num[8];
   detail::strip_put(out, g.away_rgb, g.away);
   if (g.state == StripState::LATER) {
-    out.add(" @ ");
+    out.add(g.neutral ? " vs " : " @ ");
     detail::strip_put(out, g.home_rgb, g.home);
     out.ch(' ');
     detail::strip_put(out, kStripLaterRgb, g.status);

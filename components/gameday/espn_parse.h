@@ -37,6 +37,7 @@ struct Schedule {
   uint32_t opp_id{0};
   std::string opp_abbr;
   int8_t home{-1};  // the team at home 1, away 0, -1 when the team endpoint did not say
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, neither side at home
 };
 
 enum class Half : uint8_t { NONE, TOP, MID, BOTTOM, END };
@@ -358,6 +359,7 @@ struct Pending {
   uint8_t league{0};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   uint8_t away_rank{99}, home_rank{99};  // each side's AP rank for its logo, 99 when unranked
+  bool neutral{false};                   // ESPN's neutralSite: a bowl, a tournament game
   int64_t kickoff_epoch{0};
   std::string event_id;
   uint32_t away_id{0}, home_id{0};

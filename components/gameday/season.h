@@ -49,7 +49,8 @@ struct SeasonGame {
   int64_t kickoff_epoch{0};
   bool time_tbd{false};
   bool home{false};
-  std::string opp;  // abbreviation
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, shown like a home game
+  std::string opp;      // abbreviation
   std::string tv;
 };
 
@@ -225,15 +226,17 @@ inline std::string season_time(const struct tm &kick, bool tbd) {
 // time yet). Wide (two panels, 25 characters of spleen_8 a line): "Sun 11/1
 // vs ARI 12P Fox", "Sun 11/8 @ IND 7:15P CBS", the network left off when it
 // doesn't fit. Narrow (12 a line): "Sun 11/1" over "ARI 12P" at home,
-// "@IND 7:15P" away.
+// "@IND 7:15P" away. A neutral-site game reads like a home game, whichever
+// side ESPN calls home there.
 inline std::string schedule_line(const struct tm &kick, const SeasonGame &g, bool wide) {
   static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   char day[16];
   snprintf(day, sizeof(day), "%s %d/%d", kDays[(kick.tm_wday % 7 + 7) % 7], kick.tm_mon + 1, kick.tm_mday);
   const std::string when = season_time(kick, g.time_tbd);
+  const bool vs = g.home || g.neutral;
   if (!wide)
-    return std::string(day) + "\n" + (g.home ? "" : "@") + g.opp + " " + when;
-  std::string out = std::string(day) + (g.home ? " vs " : " @ ") + g.opp + " " + when;
+    return std::string(day) + "\n" + (vs ? "" : "@") + g.opp + " " + when;
+  std::string out = std::string(day) + (vs ? " vs " : " @ ") + g.opp + " " + when;
   if (!g.tv.empty() && out.size() + 1 + g.tv.size() <= 25)
     out += " " + g.tv;
   return out;

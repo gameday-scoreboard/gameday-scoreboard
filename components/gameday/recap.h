@@ -184,7 +184,11 @@ inline std::string recap_next_text(const std::string &matchup, const std::string
   return "Next: " + (matchup.empty() ? std::string() : matchup + " ") + when;
 }
 
-inline std::string recap_matchup(const Pending &p) { return p.away_abbr + " at " + p.home_abbr; }
+// "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
+// where neither side is at home.
+inline std::string recap_matchup(const Pending &p) {
+  return p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr;
+}
 
 // Ranked games first (best rank on either side), then by kickoff, the way
 // ESPN lists them. Games outside college football carry no rank and keep

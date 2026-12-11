@@ -2238,6 +2238,13 @@ void test_walk() {
   SCHECK(strcmp(cnt, "1 home team") == 0, "one home team, singular");
   walk_home_count(0, cnt, sizeof(cnt));
   SCHECK(strcmp(cnt, "No home teams") == 0, "none");
+  // You're all set's next game: "vs" at home or at a neutral site (a bowl,
+  // a tournament), "at" away, nothing when the team endpoint didn't say.
+  SCHECK(strcmp(walk_next_vs(1, false), "vs ") == 0, "next game at home says vs");
+  SCHECK(strcmp(walk_next_vs(0, false), "at ") == 0, "next game away says at");
+  SCHECK(strcmp(walk_next_vs(0, true), "vs ") == 0, "next game at a neutral site, listed away, says vs");
+  SCHECK(strcmp(walk_next_vs(1, true), "vs ") == 0, "next game at a neutral site, listed home, says vs");
+  SCHECK(strcmp(walk_next_vs(-1, false), "") == 0, "next game with no side says neither");
   SetOp op;
   SCHECK(parse_set("hometeams", "5", op, kFavMax) && op.kind == SetKind::HOMETEAMS && op.value == 5 &&
              parse_set("hometeams", "0", op, kFavMax) && op.value == 0 && !parse_set("hometeams", "-1", op, kFavMax) &&

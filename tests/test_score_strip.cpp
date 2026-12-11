@@ -156,6 +156,21 @@ static void test_parse_other_days() {
   CHECK(!parse_strip_day(cut, 1, bad));
 }
 
+// The volleyball tournament's first round, 12/3: most matches at a neutral
+// site, some on a campus. ESPN still lists one side as home at each.
+static void test_parse_neutral() {
+  StripList v;
+  CHECK(read_day("day_wcvb_20261203.json", League::WCVB, v));
+  const StripGame *bgsu = find(v, "BGSU");  // vs Marquette, neutral
+  CHECK(bgsu != nullptr && bgsu->state == StripState::LATER && bgsu->neutral);
+  if (bgsu != nullptr)
+    CHECK_STR(lvgl_draws(game_text(*bgsu)).substr(0, 12), "BGSU vs MARQ");
+  const StripGame *semo = find(v, "SEMO");  // at Louisville
+  CHECK(semo != nullptr && semo->state == StripState::LATER && !semo->neutral);
+  if (semo != nullptr)
+    CHECK_STR(lvgl_draws(game_text(*semo)).substr(0, 11), "SEMO @ LOU ");
+}
+
 static StripGame game(const char *away, const char *home, StripState st, int as, int hs, uint32_t aid, uint32_t hid,
                       const char *status, bool fav = false, uint8_t rank = 99, int64_t kick = 0) {
   StripGame g;
@@ -241,6 +256,9 @@ static void test_game_text() {
   CHECK(game_text(tie).find("707070") == std::string::npos);
   StripGame later = game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM");
   CHECK_STR(game_text(later), "#00338d CAR# @ #e31837 MIN# #70b0ff 4:25 PM#");
+  // At a neutral site (a bowl, a tournament) neither side is at home.
+  later.neutral = true;
+  CHECK_STR(game_text(later), "#00338d CAR# vs #e31837 MIN# #70b0ff 4:25 PM#");
   // A '#' in a name can't break the recolor: it goes in as U+FF03.
   StripGame hash = game("A#B", "C", StripState::LATER, 0, 0, 1, 2, "1 PM");
   CHECK_STR(game_text(hash), "#00338d A\xEF\xBC\x83" "B# @ #e31837 C# #70b0ff 1 PM#");
@@ -593,6 +611,7 @@ static void test_reads_across_turns() {
 int main() {
   test_parse_college_saturday();
   test_parse_other_days();
+  test_parse_neutral();
   test_order();
   test_game_text();
   test_turns();
