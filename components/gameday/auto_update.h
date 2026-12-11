@@ -207,6 +207,17 @@ struct UpdateScheduleInputs {
   uint32_t every_ms{0};
 };
 
+// A first check that ran with no clock (the 2 minute fallback) failed its
+// HTTPS, so it runs again once the clock is set: but only once that check is
+// surely over, or the updater refuses the new one ("Update check already in
+// progress") and nothing tries again for hours. 30 s is the http_request
+// watchdog in gameday-common.yaml; its 20 s timeout ends a check before that.
+static const uint32_t kUpdateCheckAgainAfterMs = 30 * 1000;
+
+inline bool update_check_again_due(bool pending, bool clock, bool network, uint32_t now_ms, uint32_t last_ms) {
+  return pending && clock && network && now_ms - last_ms >= kUpdateCheckAgainAfterMs;
+}
+
 inline bool update_check_due(const UpdateScheduleInputs &in) {
   if (!in.network)
     return false;  // the updater skips a check with no network; try again once it is up
@@ -218,7 +229,7 @@ inline bool update_check_due(const UpdateScheduleInputs &in) {
 }
 
 enum class AutoUpdateStep : uint8_t {
-  IDLE,     // off, outside the window, before the panel's minute, or done for tonight
+  IDLE,       // off, outside the window, before the panel's minute, or done for tonight
   CHECK,      // read the manifest now, then come back
   WAIT_GAME,  // an update is waiting but a followed game is live
   INSTALL,    // record tonight's try, then install

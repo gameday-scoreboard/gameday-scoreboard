@@ -4222,7 +4222,8 @@ void GamedayComponent::check_for_update() {
 // The panel's own manifest checks (update_check_due, auto_update.h): the
 // first once the boot's reads and logos are done, then every
 // update_every_ms_. A first check that ran before the clock was set fails
-// its HTTPS (verify_ssl), so it runs once more when the clock comes.
+// its HTTPS (verify_ssl), so it runs once more when the clock comes
+// (update_check_again_due).
 void GamedayComponent::update_schedule_tick_() {
   if (this->beta_update_ == nullptr || this->update_every_ms_ == 0)
     return;
@@ -4238,9 +4239,12 @@ void GamedayComponent::update_schedule_tick_() {
   in.now_ms = now;
   in.last_ms = this->update_auto_ms_;
   in.every_ms = this->update_every_ms_;
-  // The logo cache's lock only when it is the last thing to wait on.
+  // The logo cache's lock only when it is the last thing to wait on. A logo
+  // whose task can never start stays queued, so the first check then waits
+  // for the 2 minute fallback, which is meant.
   in.logos = in.last_ms == 0 && in.network && clock && in.board_ready && !in.reading && this->logos_.downloading();
-  const bool again = this->update_auto_no_clock_ && clock && in.network;
+  const bool again =
+      ::espn::update_check_again_due(this->update_auto_no_clock_, clock, in.network, now, this->update_auto_ms_);
   if (!again && !::espn::update_check_due(in))
     return;
   if (again) {
