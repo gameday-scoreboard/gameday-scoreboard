@@ -271,12 +271,16 @@ void GamedayComponent::golf_page_frame_() {
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
   in.moments = g.prefs.moments_off == 0;
+  // The map and the hole cam's backgrounds at the screen's size (at least
+  // the 128 x 64 canvas's, which a single panel draws the left half of).
+  // The size is set at start-up, so they're made once.
+  const size_t w = c.w > 128 ? (size_t) c.w : 128, h = c.h > 64 ? (size_t) c.h : 64;
   if (g.map_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::COURSE)))
-    g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 64);
+    g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * w * h);
   in.map_bg = g.map_bg;
   if (g.cam_hole_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::HOLECAM))) {
-    g.cam_hole_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
-    g.cam_green_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * 128 * 56);
+    g.cam_hole_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * w * (h - 8));
+    g.cam_green_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * w * (h - 8));
   }
   in.cam_hole_bg = g.cam_hole_bg;
   in.cam_green_bg = g.cam_green_bg;

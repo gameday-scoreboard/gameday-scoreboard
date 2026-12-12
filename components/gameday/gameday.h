@@ -1607,13 +1607,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
     bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
-    // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
-    // the first time the map shows and kept. Only the main loop's page
-    // drawing touches it.
+    // The course map's painted holes, the screen's size in RGB565 (16 KB of
+    // PSRAM at 128x64, 32 KB on a 256x64 or 128x128 screen), made the first
+    // time the map shows and kept. Only the main loop's page drawing
+    // touches it.
     uint16_t *map_bg{nullptr};
-    // The hole cam's hole and green, 128x56 RGB565 each (28 KB of PSRAM
-    // together), made the first time the hole cam is picked and kept. Main
-    // loop only.
+    // The hole cam's hole and green, the screen less its 8 px header in
+    // RGB565 each (28 KB of PSRAM together at 128x64, 56 KB on a 256x64
+    // screen, 60 KB on 128x128), made the first time the hole cam is picked
+    // and kept. Main loop only.
     uint16_t *cam_hole_bg{nullptr};
     uint16_t *cam_green_bg{nullptr};
     // The golf moments (golf_moments.h): what each tour's last read looked

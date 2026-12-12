@@ -1292,6 +1292,40 @@ static void test_course() {
     save(p, w == 128 ? "course_tiles_128" : "course_tiles_64");
   }
 
+  // The made-up tiles on a 256x64 screen: all 18 in one row under their
+  // numbers, the leader's hole (the 7th) boxed in gold; on 128x128 two rows
+  // of nine, each 60 tall
+  {
+    static uint16_t big_bg[256 * 128];
+    const int sizes[2][2] = {{256, 64}, {128, 128}};
+    for (const auto &sz : sizes) {
+      const int w = sz[0], h = sz[1];
+      Pic p(w, h);
+      GolfCanvas c = p.canvas();
+      GolfPageState ps;
+      GolfPageIn in = page_in(b, nullptr, 1000, 1u << (uint8_t) GolfScene::COURSE);
+      in.map_bg = big_bg;
+      CHECK(golf_draw(c, in, ps) == GolfScene::COURSE);
+      for (int f = 1; f < 7; f++) {
+        in.now_ms = 1000 + 100 * f;
+        golf_draw(c, in, ps);
+      }
+      CHECK_EQ(ps.map_painted, ::golf::kMapHoles + 1);
+      const ::golf::TileLayout l = ::golf::tile_layout(w, h);
+      const ::golf::MapPx t7 = ::golf::tile_origin(l, 6);
+      CHECK_EQ(p.count_in(::golf::kMapGold, t7.x, t7.y, t7.x + l.tile_w - 1, t7.y + l.tile_h - 1), 4);
+      const ::golf::MapPx t18 = ::golf::tile_origin(l, 17);
+      CHECK(p.lit(t18.x, t18.y, t18.x + l.tile_w - 1, t18.y + l.tile_h - 1) > 20);  // the last tile is painted
+      if (w == 256) {
+        CHECK_EQ(l.per_row, 18);
+        CHECK(p.count_in(kGolfGold, t7.x, 9, t7.x + l.tile_w - 2, 16) > 20);  // the 7th's number boxed in gold
+      } else {
+        CHECK_EQ(l.tile_h, 60);
+      }
+      save(p, w == 256 ? "course_tiles_strip" : "course_tiles_square");
+    }
+  }
+
   // A par learned after the map was painted: once Li finishes the 12th
   // (a par 3) and the 15th (a par 5), their tiles are painted again from
   // those pars with the same seed, and the rest are left as they were
@@ -1478,6 +1512,45 @@ static void test_holecam() {
     in.now_ms += 100;
     golf_draw(c, in, ps);
     CHECK(ps.cam_t0 == ps.since_ms);
+  }
+
+  // A 256x64 and a 128x128 screen: the hole cam fills it, its backgrounds
+  // the screen less the header (256x56, 128x120). The strip paints 4 rows of
+  // 256 a frame, the square 8 of 128, so neither paints more a frame than
+  // 128x64 does; both are painted in under 32 frames.
+  {
+    static uint16_t big_hole[256 * 120], big_green[256 * 120];
+    GolfPageIn bin = in;
+    bin.cam_hole_bg = big_hole;
+    bin.cam_green_bg = big_green;
+    const int sizes[2][2] = {{256, 64}, {128, 128}};
+    for (const auto &sz : sizes) {
+      const int w = sz[0], h = sz[1];
+      Pic p(w, h);
+      GolfCanvas c = p.canvas();
+      GolfPageState ps;
+      bin.now_ms = 1000;
+      CHECK(golf_draw(c, bin, ps) == GolfScene::HOLECAM);
+      CHECK_EQ(ps.cam.area.w, w);
+      CHECK_EQ(ps.cam.area.h, h - 8);
+      int frames = 1;
+      while (!ps.cam_painted && frames < 60) {
+        bin.now_ms += 100;
+        golf_draw(c, bin, ps);
+        frames++;
+      }
+      CHECK(ps.cam_painted);
+      CHECK(frames <= 32);
+      const uint32_t t0 = bin.now_ms;
+      bin.now_ms = t0 + 1500;
+      golf_draw(c, bin, ps);
+      CHECK(p.lit(0, 8, w - 1, h - 9) > (w * h) / 4);  // the hole fills the screen
+      save(p, w == 256 ? "holecam_play_strip" : "holecam_play_square");
+      bin.now_ms = t0 + (uint32_t) (ps.cam.tl.duration * 1000.0f) + 200;
+      golf_draw(c, bin, ps);
+      CHECK(p.count_in(kGolfRed, 0, h - 14, w - 1, h - 1) > 0);  // BIRDIE in the band
+      save(p, w == 256 ? "holecam_result_strip" : "holecam_result_square");
+    }
   }
 
   // The event's course read lands mid-turn and names Augusta National (ESPN
