@@ -3854,49 +3854,68 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
   return false;
 }
 
-// Whether a game of a favorite is in progress, for owner_live_night and
-// owner_live_wake (wake.h). Favorites only follows those, and Live games'
-// fallback shows favorite #1, so a game on the board there is theirs. Live
-// games follows anyone's: theirs if one side is the owner's, on the board or
-// in the last scan.
-::espn::OwnerGames GamedayComponent::owner_games_() const {
-  ::espn::OwnerGames o;
-  o.away = this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_();
-  o.others = this->live_mode_() && !this->live_fallback_;
-  o.followed = this->followed_game_live_();
-  o.board = this->board_live_();
-  if (!o.others)
-    return o;
+// What followed_live (wake.h) reads: the page, the mode, and the games at
+// their last read.
+void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
+  f.standby = this->standby_;
+  f.showing = this->showing_;
+  f.weather = this->wxp_on_;
+  f.favorites = this->favorites_mode_();
+  f.live = this->live_mode_();
+  f.live_fallback = this->live_fallback_;
+  f.read_age_ms = millis() - this->game_read_ms_;
+  f.board_in = this->game_.valid && this->game_.state == GameState::IN;
+  if (f.live)
+    f.awaits_read = ::espn::pick_awaits_read(
+        this->schedule_.valid && !this->live_none_ && !this->live_fallback_ && !this->recap_on_, this->game_.valid,
+        this->live_started_ms_, millis());
+  if (f.favorites)
+    for (const auto &e : this->fav_)
+      if (!this->fav_off_(e) && e.game.valid && e.game.state == GameState::IN) {
+        f.fav_in = true;
+        break;
+      }
+}
+
+// Everything the wake and night rules read but the next start, which only
+// the wake needs (wake_inputs_). Live games follows anyone's game: the owner's
+// sides are looked up here, on the board and in the last scan.
+::espn::WakeFacts GamedayComponent::wake_facts_() const {
+  ::espn::WakeFacts f;
+  ESPTime now = this->time_ != nullptr ? this->time_->now() : ESPTime{};
+  f.clock_valid = now.is_valid();
+  if (f.clock_valid) {
+    f.now = (int64_t) now.timestamp;
+    f.minute = now.hour * 60 + now.minute;
+  }
+  f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
+  f.power_on = this->power_on_;
+  this->follow_facts_(f);
+  if (!f.live || this->live_fallback_)
+    return f;
   const GameSnapshot &g = this->game_;
   const uint8_t league = this->schedule_.league;
-  o.board = o.board && (this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id));
+  f.board_owner = this->owner_team_(league, g.team_id) || this->owner_team_(league, g.opp_id);
   for (const auto &side : this->scan_live_sides_) {
     if (!this->owner_team_(side.league, side.id))
       continue;
     const bool on_board = g.valid && side.league == league && (side.id == g.team_id || side.id == g.opp_id);
-    (on_board ? o.scan_board : o.scan_other) = true;
+    (on_board ? f.scan_board : f.scan_other) = true;
   }
-  return o;
+  return f;
 }
 
 void GamedayComponent::night_tick_() {
   this->load_night_();
-  ESPTime now = this->time_ != nullptr ? this->time_->now() : ESPTime{};
-  const bool valid = now.is_valid();
-  const int minute = valid ? now.hour * 60 + now.minute : 0;
-  // Only asked inside the hours, where it matters
-  const bool owner_live = this->night_.on && valid &&
-                          ::espn::night_window(this->night_.start, this->night_.end, minute) &&
-                          ::espn::owner_live_night(this->owner_games_());
+  const ::espn::WakeFacts facts = this->wake_facts_();
   // A skip lasts to the end of the night it was made in; outside the hours,
   // or with the schedule off, it is over (night_skip_over).
-  if (this->night_skip_until_ != 0 && valid &&
-      ::espn::night_skip_over(this->night_, minute, (int64_t) now.timestamp, this->night_skip_until_, utc_offset_at)) {
+  if (this->night_skip_until_ != 0 && facts.clock_valid &&
+      ::espn::night_skip_over(this->night_, facts.minute, facts.now, this->night_skip_until_, utc_offset_at)) {
     this->night_skip_until_ = 0;
     this->save_night_skip_();
   }
-  const bool skipped = this->night_skip_until_ != 0;
-  const ::espn::Night next = ::espn::night_state(this->night_, valid, minute, owner_live, skipped);
+  const ::espn::Night next = ::espn::night_now(this->night_, facts, this->night_skip_until_ != 0);
   if (next == this->night_now_)
     return;
   const std::string until = ::espn::night_clock12(this->night_.end);
@@ -4054,19 +4073,13 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
 }
 
 ::espn::WakeInputs GamedayComponent::wake_inputs_() {
-  ::espn::WakeInputs in;
-  in.clock_valid = this->clock_set_();
-  in.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
+  ::espn::WakeFacts facts = this->wake_facts_();
+  League kick_league = this->wake_league_;
+  if (facts.clock_valid)
+    facts.kick = this->owner_next_kick_(facts.now, &kick_league);
+  ::espn::WakeInputs in = ::espn::wake_inputs(facts);
   if (!in.clock_valid)
     return in;
-  in.now = (int64_t) this->time_->timestamp_now();
-  League kick_league = this->wake_league_;
-  in.kick = this->owner_next_kick_(in.now, &kick_league);
-  const ::espn::OwnerGames games = this->owner_games_();
-  in.owner_live = ::espn::owner_live_wake(games);
-  in.power_on = this->power_on_;
-  in.away = ::espn::picked_away(this->showing_, this->favorites_mode_() || this->live_mode_());
-  in.others = games.others;
   // The final's linger is its own league's (a baseball doubleheader's is
   // short), so the league is noted while the game is on.
   const ::espn::Team *t = this->fallback_team_();
@@ -4387,34 +4400,11 @@ void GamedayComponent::update_state_changed_() {
 #endif
 }
 
-// A game the panel follows is in progress: the one on the board, which
-// covers the live modes and their fallback, or any favorite's in Favorite
-// teams.
+// A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
-  // A picked page reads nothing (showing.h), so a game it left live would
-  // stay live forever: night mode lighting the panel all night for it, and
-  // the automatic update waiting for its end. The picked Weather page is the
-  // exception: it reads the owner's games for its bottom row.
-  const bool watch = this->wxp_watch_();
-  if (this->showing_ == ::espn::Showing::PICKED && !watch)
-    return false;
-  // Dark, a game read more than 5 minutes ago is no longer known to be on:
-  // the owner turned the panel off during it, and the standby reads skip it.
-  // The same on the Weather page, whose reads are as seldom.
-  if ((this->standby_ || watch) && millis() - this->game_read_ms_ > 5 * 60 * 1000)
-    return false;
-  if (this->game_.valid && this->game_.state == GameState::IN)
-    return true;
-  // Live games between a switch and the new game's first read.
-  if (this->live_mode_() &&
-      ::espn::pick_awaits_read(this->schedule_.valid && !this->live_none_ && !this->live_fallback_ && !this->recap_on_,
-                               this->game_.valid, this->live_started_ms_, millis()))
-    return true;
-  if (this->favorites_mode_())
-    for (const auto &e : this->fav_)
-      if (!this->fav_off_(e) && e.game.valid && e.game.state == GameState::IN)
-        return true;
-  return false;
+  ::espn::WakeFacts f;
+  this->follow_facts_(f);
+  return ::espn::followed_live(f);
 }
 
 void GamedayComponent::auto_update_tick_() {

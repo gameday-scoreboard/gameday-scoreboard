@@ -1607,6 +1607,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
+    bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
     // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
     // the first time the map shows and kept. Only the main loop's page
     // drawing touches it.
@@ -2679,7 +2680,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  ::espn::OwnerGames owner_games_() const;
+  // What the wake and night rules read (wake.h WakeFacts): follow_facts_
+  // fills what followed_live needs, wake_facts_ the rest but the next start.
+  void follow_facts_(::espn::WakeFacts &f) const;
+  ::espn::WakeFacts wake_facts_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;

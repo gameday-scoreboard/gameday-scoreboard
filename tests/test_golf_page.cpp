@@ -959,6 +959,40 @@ static void test_recorded() {
   save(s, "recorded_race_64");
 }
 
+// The same document on the bigger screens: the race and the movers fill the
+// 128 x 128 square's bottom half and the 256 x 64 strip's right half.
+static void test_recorded_bigger() {
+  const std::string doc = slurp("fixtures/scoreboard_pga_20261123_r4_done.json");
+  GolfBoard b;
+  std::string in_doc = doc;
+  CHECK(parse_golf(in_doc, League::PGA, nullptr, 0, b));
+  b.read_epoch = 1;
+  for (int k = 0; k < 2; k++) {
+    GolfPageState ps;
+    Pic p(k == 0 ? 128 : 256, k == 0 ? 128 : 64);
+    GolfCanvas c = p.canvas();
+    GolfPageIn in = page_in(b, nullptr, 1000, kGolfAllScenes);
+    CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
+    in.now_ms = 1000 + 3000;
+    golf_draw(c, in, ps);
+    save(p, k == 0 ? "recorded_race_square" : "recorded_race_strip");
+    if (k == 0) {
+      CHECK(p.lit(0, 64, 127, 127) > 500);  // three lanes of words and grass
+      CHECK(p.lit(0, 108, 127, 127) > 100);  // the sixth golfer at the bottom
+    } else {
+      CHECK(p.lit(128, 8, 255, 63) > 500);  // the long lanes and the totals
+      CHECK(p.lit(232, 9, 255, 63) > 20);   // the totals at the right edge
+    }
+    in.now_ms = 1000 + 8500 + 3000;
+    golf_draw(c, in, ps);
+    save(p, k == 0 ? "recorded_movers_square" : "recorded_movers_strip");
+    if (k == 0)
+      CHECK(p.lit(0, 94, 127, 113) > 50);  // the fifth row
+    else
+      CHECK(p.lit(130, 9, 255, 38) > 50);  // the second column
+  }
+}
+
 static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
   for (const GolfRow &r : b.rows)
     if (r.id == id)
@@ -2543,6 +2577,7 @@ int main(int argc, char **argv) {
   test_starts_day();
   test_page_pick();
   test_recorded();
+  test_recorded_bigger();
   test_read_extras();
   test_card_colours();
   test_course();

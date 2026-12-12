@@ -8,7 +8,9 @@
 #
 # A frame is one canvas, text and all: golf_page.h paints the words in the
 # panel's Spleen fonts too. The canvas is allocated two panels wide; a
-# single panel draws its left half.
+# single panel draws its left half. On a bigger screen (the 256 x 64 strip,
+# the 128 x 128 square) the component gives it a picture the screen's size
+# in PSRAM the first time the page draws (golf_page.cpp).
 #
 # Picked under Showing, Golf stays up through restarts and power cuts (the
 # component saves the pick with the page's scenes) until somebody picks

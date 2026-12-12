@@ -217,18 +217,40 @@ void GamedayComponent::golf_page_tick_() {
 }
 
 // One frame into the canvas at the display's width: a single panel draws
-// the left half.
+// the left half. A screen bigger than 128 x 64 (the long strip, the square)
+// gets a picture its own size in PSRAM the first time the page draws, made
+// once and kept: the size is set at start-up.
 void GamedayComponent::golf_page_frame_() {
   lv_obj_t *cv = this->golf_page_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
   if (buf == nullptr || buf->data == nullptr)
     return;
-  const int32_t w = lv_display_get_horizontal_resolution(lv_display_get_default());
+  lv_display_t *disp = lv_display_get_default();
+  const int32_t w = lv_display_get_horizontal_resolution(disp), h = lv_display_get_vertical_resolution(disp);
+  if ((w > (int32_t) buf->header.w || h > (int32_t) buf->header.h) && !this->golf_page_.big_tried) {
+    this->golf_page_.big_tried = true;
+    const uint32_t size = LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_RGB565);
+    void *data = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+    void *head = heap_caps_malloc(sizeof(lv_draw_buf_t), MALLOC_CAP_SPIRAM);
+    if (data == nullptr || head == nullptr) {
+      // Without it the page keeps its 128 x 64 picture
+      ESP_LOGW(TAG, "Golf page: no room for a %dx%d picture", (int) w, (int) h);
+      heap_caps_free(data);
+      heap_caps_free(head);
+    } else {
+      lv_draw_buf_t *big = new (head) lv_draw_buf_t();
+      lv_draw_buf_init(big, w, h, LV_COLOR_FORMAT_RGB565, 0, data, size);
+      lv_draw_buf_set_flag(big, LV_IMAGE_FLAGS_MODIFIABLE);
+      lv_canvas_set_draw_buf(cv, big);
+      lv_obj_set_size(cv, w, h);  // the page's canvas was sized 128 x 64
+      buf = big;
+    }
+  }
   ::espn::GolfCanvas c;
   c.px = (uint16_t *) buf->data;
   c.stride = (int) (buf->header.stride / 2);
   c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
-  c.h = 64;
+  c.h = h < (int32_t) buf->header.h ? (int) h : (int) buf->header.h;
   this->golf_page_draw(c);
   lv_obj_invalidate(cv);
 }
