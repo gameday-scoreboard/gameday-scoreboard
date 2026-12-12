@@ -103,6 +103,10 @@ std::string season_url(League league, uint32_t espn_id, bool results) {
   return schedule_url(league, espn_id);
 }
 
+std::string season_post_url(League league, uint32_t espn_id) {
+  return team_url(league, espn_id) + "/schedule?seasontype=3";
+}
+
 static void civil_from_epoch(int64_t epoch, int &y, int &m, int &d);
 
 std::string team_day_url(League league, uint32_t group, int64_t day_epoch) {

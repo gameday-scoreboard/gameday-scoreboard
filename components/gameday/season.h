@@ -59,6 +59,7 @@ struct SeasonGame {
 // a PSRAM vector, their short strings inline too.
 struct SeasonRead {
   uint16_t year{0};           // the season's, from requestedSeason
+  uint8_t type{0};            // requestedSeason's type: 2 the regular season, 3 the postseason, 0 not given
   uint8_t wins{0}, losses{0}, ties{0};  // regular-season finals; ties are a soccer draw
   // Of the losses, those that went past a third period: in hockey an
   // overtime or shootout loss, its record's third number.
@@ -73,6 +74,23 @@ struct SeasonRead {
     round[kSeasonRoundMax] = '\0';
   }
 };
+
+// Whether a read of a team's schedule needs its postseason read too. ESPN's
+// team schedule holds one season type, the regular season's until ESPN
+// moves the league on, so a team past its last regular-season game has
+// nothing ahead there while its bowl, CFP game or playoff game is listed
+// only under season type 3 (Virginia's Pinstripe Bowl and Indiana's CFP
+// first round on 12/12/2026: 13 KB, and 646 bytes for a team with no bowl,
+// against 567 KB for the regular season). Only in season, where the
+// schedule card wants games ahead; soccer names its postseason types
+// otherwise, and its fixture list already runs into the playoffs.
+inline bool season_wants_post(const SeasonRead &r, Sport sport, bool off_season) {
+  return !off_season && sport != Sport::SOCCER && r.type == 2 && r.next.empty();
+}
+
+// The postseason read's games ahead into the regular season's read, which
+// keeps its year and record.
+inline void season_take_post(SeasonRead &r, SeasonRead &post) { r.next = std::move(post.next); }
 
 // A playoff round from what ESPN says about a game: the note's headline,
 // else the season type's name. "ALDS - Game 3" is "ALDS", "East 1st Round

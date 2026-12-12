@@ -11337,7 +11337,9 @@ void GamedayComponent::start_season_job_() {
 // Premier League 255 KB, MLS fixtures 186 KB), and up to 1.9 MB for
 // basketball and hockey (season_cards), streamed through the parse's
 // filter into a PSRAM document (about 1 KB a game: 83 KB for a whole NHL
-// season on the host, tests/heap_budget.cpp's season_nhl).
+// season on the host, tests/heap_budget.cpp's season_nhl). With nothing
+// ahead in the regular season, the postseason's too: under 15 KB for a
+// college football team on 12/12/2026.
 void GamedayComponent::run_season_job_() {
   Job &j = this->job_;
   const uint32_t start = millis();
@@ -11345,31 +11347,59 @@ void GamedayComponent::run_season_job_() {
     j.season_cut = true;  // a change came while the task started
     return;
   }
-  EspnFetch fetch;
-  auto container = this->open_(::espn::season_url(j.season_league, j.season_id, j.season_results), &fetch);
-  if (container == nullptr)
-    return;
-  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
-  reader.set_time_limit(start, SEASON_READ_LIMIT);
   // Through espn_parse.cpp (ByteSource), away from this file's literal pool.
   struct Source : ::espn::ByteSource {
     ContainerReader &r;
     explicit Source(ContainerReader &reader) : r(reader) {}
     int read() override { return r.read(); }
     size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
-  } src(reader);
-  j.season_ok = ::espn::parse_season_from(src, j.season_id, j.season_read);
-  container->end();
-  j.season_bytes = (uint32_t) reader.total();
+  };
+  bool opened = false, timed_out = false, post_failed = false;
+  // One schedule document into out, each under its own time limit. False
+  // when it didn't open or parse, or the reader stopped.
+  auto read = [&](const std::string &url, ::espn::SeasonRead &out) -> bool {
+    EspnFetch fetch;
+    auto container = this->open_(url, &fetch);
+    if (container == nullptr)
+      return false;
+    opened = true;
+    ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+    reader.set_time_limit(millis(), SEASON_READ_LIMIT);
+    Source src(reader);
+    const bool ok = ::espn::parse_season_from(src, j.season_id, out);
+    container->end();
+    j.season_bytes += (uint32_t) reader.total();
+    j.season_cut = j.season_cut || reader.aborted();
+    timed_out = timed_out || reader.timed_out();
+    return ok && !reader.aborted() && !reader.timed_out();
+  };
+  j.season_ok = read(::espn::season_url(j.season_league, j.season_id, j.season_results), j.season_read);
+  // Nothing ahead in the regular season: the bowl or playoff game is on the
+  // postseason's list (season_wants_post). Its failure fails the read, so it
+  // comes again after a failed read's wait (season_read_due), not a good one's.
+  if (j.season_ok &&
+      ::espn::season_wants_post(j.season_read, ::espn::league_sport(j.season_league), j.season_off)) {
+    ::espn::SeasonRead post;
+    j.season_ok = read(::espn::season_post_url(j.season_league, j.season_id), post);
+    post_failed = !j.season_ok;
+    if (j.season_ok) {
+      ESP_LOGI(TAG, "Season: team %u, %u postseason game(s) ahead", (unsigned) j.season_id,
+               (unsigned) post.next.size());
+      ::espn::season_take_post(j.season_read, post);
+    }
+  }
   j.season_ms = millis() - start;
-  j.season_cut = reader.aborted();
+  if (!opened)
+    return;
   if (j.season_cut) {
     j.season_ok = false;
     ESP_LOGI(TAG, "Season: stopped after %u bytes for a settings change", (unsigned) j.season_bytes);
-  } else if (reader.timed_out()) {
+  } else if (timed_out) {
     j.season_ok = false;
     ESP_LOGW(TAG, "Season: gave up after %u s with %u bytes read", (unsigned) (SEASON_READ_LIMIT / 1000),
              (unsigned) j.season_bytes);
+  } else if (post_failed) {
+    ESP_LOGW(TAG, "Season: postseason read failed after %u bytes in all", (unsigned) j.season_bytes);
   } else if (!j.season_ok) {
     ESP_LOGW(TAG, "Season: parse failed after %u bytes", (unsigned) j.season_bytes);
   }
