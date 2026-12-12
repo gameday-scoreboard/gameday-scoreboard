@@ -1606,6 +1606,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
+    bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
     // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
     // the first time the map shows and kept. Only the main loop's page
     // drawing touches it.
