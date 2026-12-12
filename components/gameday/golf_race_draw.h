@@ -66,10 +66,11 @@ inline void draw_race_lanes(RaceCanvas &c, const RaceLayout &l, float t) {
 }
 
 // A 7x5 country flag with its top left at (x, y); nullptr is the grey box.
-inline void draw_race_flag(RaceCanvas &c, int x, int y, const Flag *f) {
-  for (int fy = 0; fy < kFlagH; fy++)
-    for (int fx = 0; fx < kFlagW; fx++) {
-      const FlagRgb &p = kFlagPalette[flag_pixel(f, fx, fy)];
+// z draws it z times the size.
+inline void draw_race_flag(RaceCanvas &c, int x, int y, const Flag *f, int z = 1) {
+  for (int fy = 0; fy < kFlagH * z; fy++)
+    for (int fx = 0; fx < kFlagW * z; fx++) {
+      const FlagRgb &p = kFlagPalette[flag_pixel(f, fx / z, fy / z)];
       c.put(x + fx, y + fy, (uint32_t(p.r) << 16) | (uint32_t(p.g) << 8) | p.b);
     }
 }

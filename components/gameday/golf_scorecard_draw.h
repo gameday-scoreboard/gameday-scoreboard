@@ -57,14 +57,14 @@ inline void draw_card_frame(CardCanvas &c, const CardRect &r, uint32_t rgb) {
 // for a rounds-only card.
 inline int draw_scorecard(CardCanvas &c, const CardRound &card, float t) {
   if (card.round == 0) {
-    for (int r = 1; r <= kRounds; r++) draw_card_frame(c, card_round_box(c.w, r), kCardDot);
+    for (int r = 1; r <= kRounds; r++) draw_card_frame(c, card_round_box(c.w, r, c.h), kCardDot);
     return 0;
   }
   int lit = card_lit(card, t);
   for (int k = 0; k < kHoles; k++) {
     int hole = card.play_order[k];
     if (hole < 1 || hole > kHoles) continue;
-    CardRect r = card_cell(c.w, hole);
+    CardRect r = card_cell(c.w, hole, c.h);
     if (k >= card.thru) {
       c.put(r.x + r.w / 2, r.y + r.h / 2, kCardDot);
       if (hole == card.on_hole && card_on_blink(t)) draw_card_frame(c, r, kCardOutline);

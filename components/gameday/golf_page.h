@@ -54,7 +54,9 @@ namespace espn {
 // ---- Pixels and words ------------------------------------------------------
 
 using GolfCanvas = ::golf::RaceCanvas;
-enum class GolfFont : uint8_t { F8, F12 };
+// F16 and F24 are F8 and F12 at twice the size, each pixel a 2 x 2 block,
+// for the bigger screens: no more font data in the flash.
+enum class GolfFont : uint8_t { F8, F12, F16, F24 };
 
 // The design mockup's colours (the beta lab's golf experiment).
 constexpr uint32_t kGolfWhite = 0xE1E1E1, kGolfDim = 0x5A5A5A, kGolfGold = 0xFFB000, kGolfRed = 0xFF2828,
@@ -74,20 +76,25 @@ inline void golf_par_text(char *out, size_t n, int to_par) {
     snprintf(out, n, "%+d", to_par);
 }
 
-inline int golf_cell_w(GolfFont f) { return f == GolfFont::F8 ? 5 : 6; }
+inline int golf_cell_w(GolfFont f) {
+  return f == GolfFont::F8 ? 5 : f == GolfFont::F12 ? 6 : f == GolfFont::F16 ? 10 : 12;
+}
 inline int golf_text_w(const char *s, GolfFont f = GolfFont::F8) { return (int) strlen(s) * golf_cell_w(f); }
 
 inline void golf_glyph(GolfCanvas &c, int x, int y, char ch, uint32_t rgb, GolfFont f) {
   if (ch < kPixelFontFirst || ch > kPixelFontLast)
     ch = '?';
   const int i = ch - kPixelFontFirst;
-  const bool small = f == GolfFont::F8;
+  const bool small = f == GolfFont::F8 || f == GolfFont::F16;
+  const int z = f == GolfFont::F16 || f == GolfFont::F24 ? 2 : 1;
   const uint8_t *rows = small ? kSpleen5x8[i] : kSpleen6x12[i];
   const int h = small ? 8 : 12, w = small ? 5 : 6;
   for (int r = 0; r < h; r++)
     for (int k = 0; k < w; k++)
       if (rows[r] & (0x80 >> k))
-        c.put(x + k, y + r, rgb);
+        for (int dy = 0; dy < z; dy++)
+          for (int dx = 0; dx < z; dx++)
+            c.put(x + k * z + dx, y + r * z + dy, rgb);
 }
 
 // A line of text with its top left at (x, y)
@@ -152,7 +159,7 @@ inline void golf_place_text(char *out, size_t n, uint16_t place, bool tied, Golf
 // Returns the y under the last line.
 inline int golf_wrap(GolfCanvas &c, int y, const char *words, GolfFont f, uint32_t rgb, int max_lines) {
   const int per = c.w / golf_cell_w(f);
-  const int lh = f == GolfFont::F8 ? 9 : 13;
+  const int lh = f == GolfFont::F8 ? 9 : f == GolfFont::F12 ? 13 : f == GolfFont::F16 ? 18 : 26;
   const char *p = words;
   for (int line = 0; line < max_lines && p != nullptr && *p != '\0'; line++) {
     while (*p == ' ')
@@ -1167,8 +1174,31 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   if (card != nullptr && holes < 18 && card->on_hole != 0 && card->on_par != 0)
     snprintf(on, sizeof(on), "ON %u P%u", (unsigned) card->on_hole, (unsigned) card->on_par);
 
-  const ::golf::CardGeom &g = ::golf::card_geom(c.w);
-  if (wide) {
+  const ::golf::CardGeom &g = ::golf::card_geom(c.w, c.h);
+  if (g.big && c.h >= 128) {
+    // The square: the name over the place and total, twice the size, the
+    // flag three times, then the line about the round
+    char big[12];
+    golf_upper(big, sizeof(big), r->last, 9);
+    golf_text(c, 0, 0, big, col, GolfFont::F16);
+    ::golf::draw_race_flag(c, c.w - 21, 1, golf_flag_of(in, r->id), 3);
+    golf_text(c, 0, 18, place, kGolfWhite, GolfFont::F24);
+    golf_text_r(c, c.w, 18, tot, golf_score_rgb(total), GolfFont::F24);
+    golf_text(c, 0, g.line2_y, today, golf_score_rgb(today_v));
+    golf_text(c, 36, g.line2_y, thru, kGolfDim);
+    golf_text_r(c, c.w, g.line2_y, on, kGolfDim);
+  } else if (g.big) {
+    // The strip: name, flag, place and total along the top in the biggest
+    // letters, the round and the hole they're on stacked between
+    char big[12];
+    golf_upper(big, sizeof(big), r->last, 8);
+    golf_text(c, 0, 0, big, col, GolfFont::F24);
+    ::golf::draw_race_flag(c, golf_text_w(big, GolfFont::F24) + 6, 5, golf_flag_of(in, r->id), 2);
+    golf_text(c, 124, 0, place, kGolfWhite, GolfFont::F24);
+    golf_text(c, 168, g.line2_y, today, golf_score_rgb(today_v));
+    golf_text(c, 168, g.line2_y + 10, on[0] != '\0' ? on : thru, kGolfDim);
+    golf_text_r(c, c.w, 0, tot, golf_score_rgb(total), GolfFont::F24);
+  } else if (wide) {
     golf_text(c, 0, g.name_y, name, col, GolfFont::F12);
     golf_text_r(c, c.w, g.name_y, tot, golf_score_rgb(total), GolfFont::F12);
     golf_text_r(c, c.w - 26, g.name_y + 2, place, kGolfWhite);
@@ -1188,10 +1218,10 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   if (card != nullptr) {
     if (wide)
       for (int h = 1; h <= ::golf::kHoles; h++) {
-        const ::golf::CardRect cell = ::golf::card_cell(c.w, h);
+        const ::golf::CardRect cell = ::golf::card_cell(c.w, h, c.h);
         char num[4];
         snprintf(num, sizeof(num), "%d", h);
-        golf_text_c(c, cell.x + 6, g.number_y[(h - 1) / 9], num, kGolfNumber);
+        golf_text_c(c, cell.x + 6, g.number_y[(h - 1) / g.per_row], num, kGolfNumber);
       }
     ::golf::draw_scorecard(cc, *card, t);
     for (int h = 1; in.card_strokes != nullptr && h <= ::golf::kHoles; h++) {
@@ -1200,8 +1230,8 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
       const uint8_t st = in.card_strokes[h - 1];
       char d[2] = {st >= 10 ? '+' : (char) ('0' + st), '\0'};
       int x = 0, y = 0;
-      ::golf::card_digit_xy(::golf::card_cell(c.w, h), x, y);
-      golf_text(c, x, y, d, ::golf::hole_colours(card->cls[h - 1]).text);
+      ::golf::card_digit_xy(::golf::card_cell(c.w, h, c.h), x, y, g.big);
+      golf_text(c, x, y, d, ::golf::hole_colours(card->cls[h - 1]).text, g.big ? GolfFont::F16 : GolfFont::F8);
     }
     return;
   }
@@ -1210,7 +1240,7 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
   ::golf::CardRound none{};
   ::golf::draw_scorecard(cc, none, t);
   for (int k = 1; k <= ::golf::kRounds; k++) {
-    const ::golf::CardRect box = ::golf::card_round_box(c.w, k);
+    const ::golf::CardRect box = ::golf::card_round_box(c.w, k, c.h);
     int v = e != nullptr ? e->rounds[k - 1] : ::golf::kNotPlayed;
     bool known = v != ::golf::kNotPlayed;
     if (!known && (unsigned) k == round && today_known) {
@@ -1221,7 +1251,9 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
     if (known)
       golf_par_text(par, sizeof(par), v);
     snprintf(text, sizeof(text), "R%d%s%s", k, known ? " " : "", par);
-    golf_text_c(c, box.x + box.w / 2, box.y + (box.h - 8) / 2, text, known ? golf_score_rgb(v) : kGolfDim);
+    const GolfFont f = g.big ? GolfFont::F12 : GolfFont::F8;
+    golf_text_c(c, box.x + box.w / 2, box.y + (box.h - (g.big ? 12 : 8)) / 2, text,
+                known ? golf_score_rgb(v) : kGolfDim, f);
   }
 }
 
@@ -1986,6 +2018,27 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
 
 }  // namespace detail
 
+// A message: the title over the line under it. On one panel or 128 x 64,
+// the title in the 12 px font when it fits on a line, else the 8 px one on
+// up to two, from near the top. On a bigger screen one size up each, the
+// pair in the middle of the screen.
+inline void golf_message(GolfCanvas &c, const char *title, const char *sub) {
+  const bool wide = c.w >= 128, big = c.w >= 256 || c.h >= 128;
+  if (!big) {
+    const GolfFont tf = golf_text_w(title, GolfFont::F12) <= c.w ? GolfFont::F12 : GolfFont::F8;
+    const int y = golf_wrap(c, wide ? 14 : 10, title, tf, kGolfWhite, 2);
+    golf_wrap(c, y + 6, sub, GolfFont::F8, kGolfDim, 2);
+    return;
+  }
+  const GolfFont tf = golf_text_w(title, GolfFont::F16) <= c.w ? GolfFont::F16 : GolfFont::F12;
+  // How tall the pair is, drawn nowhere first
+  GolfCanvas none = c;
+  none.px = nullptr;
+  const int h = golf_wrap(none, 0, sub, GolfFont::F12, kGolfDim, 2) + 6 + golf_wrap(none, 0, title, tf, kGolfWhite, 2);
+  const int y = golf_wrap(c, (c.h - h) / 2, title, tf, kGolfWhite, 2);
+  golf_wrap(c, y + 6, sub, GolfFont::F12, kGolfDim, 2);
+}
+
 // Draws one frame: clears the canvas, lets Director pick the scene, and
 // draws it, or the message. The page calls this several times a second.
 inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps) {
@@ -1993,14 +2046,11 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     for (int y = 0; y < c.h; y++)
       memset(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), 0, sizeof(uint16_t) * (size_t) c.w);
   ps.frame++;
-  const bool wide = c.w >= 128;
   if (in.board != nullptr)
     detail::golf_take_read(ps, *in.board);
   if (in.msg_title[0] != '\0' || in.board == nullptr) {
     ps.scene = GolfScene::COUNT;
-    const GolfFont tf = golf_text_w(in.msg_title, GolfFont::F12) <= c.w ? GolfFont::F12 : GolfFont::F8;
-    const int y = golf_wrap(c, wide ? 14 : 10, in.msg_title, tf, kGolfWhite, 2);
-    golf_wrap(c, y + 6, in.msg_sub, GolfFont::F8, kGolfDim, 2);
+    golf_message(c, in.msg_title, in.msg_sub);
     return GolfScene::COUNT;
   }
   // The parts not drawn for a bigger screen yet (your golfer, the course
@@ -2037,7 +2087,7 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
       break;
     }
     case GolfScene::GOLFER:
-      detail::golf_golfer(small, in, t);
+      detail::golf_golfer(c, in, t);
       break;
     case GolfScene::COURSE:
       detail::golf_course(small, in, ps, t);
@@ -2046,8 +2096,7 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
       detail::golf_holecam(small, in, ps);
       break;
     default:
-      golf_wrap(c, wide ? 14 : 10, "GOLF", GolfFont::F12, kGolfWhite, 1);
-      golf_wrap(c, wide ? 33 : 29, "No scores yet", GolfFont::F8, kGolfDim, 2);
+      golf_message(c, "GOLF", "No scores yet");
       break;
   }
   return ps.scene;

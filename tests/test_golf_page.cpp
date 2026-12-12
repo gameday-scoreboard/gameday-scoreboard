@@ -993,6 +993,34 @@ static void test_recorded_bigger() {
   }
 }
 
+// A message on the bigger screens sits in the middle, one font size up: on
+// the square "GOLF" in the 16 px letters (the 8 px ones twice the size)
+// and "Loading the leaderboard" in the 12 px ones on two lines, 18 + 6 +
+// 26 = 50 rows tall from y 39; on the strip, 18 + 6 + 13 = 37 rows from y 13.
+static void test_message_bigger() {
+  GolfBoard b;
+  GolfPageIn in;
+  in.msg_title = "GOLF";
+  in.msg_sub = "Loading the leaderboard";
+  GolfPageState ps;
+  Pic sq(128, 128);
+  GolfCanvas c = sq.canvas();
+  CHECK(golf_draw(c, in, ps) == GolfScene::COUNT);
+  save(sq, "message_square");
+  CHECK_EQ(sq.lit(0, 0, 127, 38), 0);
+  CHECK(sq.lit(0, 39, 127, 56) > 60);  // GOLF, twice the size
+  CHECK(sq.lit(0, 63, 127, 88) > 60);  // the two lines under it
+  CHECK_EQ(sq.lit(0, 89, 127, 127), 0);
+  Pic st(256, 64);
+  GolfCanvas s2 = st.canvas();
+  golf_draw(s2, in, ps);
+  save(st, "message_strip");
+  CHECK_EQ(st.lit(0, 0, 255, 12), 0);
+  CHECK(st.lit(0, 13, 255, 30) > 60);
+  CHECK(st.lit(0, 37, 255, 49) > 60);
+  CHECK_EQ(st.lit(0, 50, 255, 63), 0);
+}
+
 static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
   for (const GolfRow &r : b.rows)
     if (r.id == id)
@@ -2412,7 +2440,7 @@ static void feed_card(const GolfBoard &b, uint32_t you_id, GolfPageIn &in, GolfE
 static int cells_off(const Pic &p, const char *want) {
   int off = 0;
   for (int h = 1; h <= ::golf::kHoles; h++) {
-    const ::golf::CardRect r = ::golf::card_cell(p.w, h);
+    const ::golf::CardRect r = ::golf::card_cell(p.w, h, p.h);
     uint32_t rgb = 0;
     if (want[h - 1] == '-')
       continue;
@@ -2451,19 +2479,29 @@ static void test_card_colours() {
             : want[h] == 'b' ? c == ::golf::HoleClass::kBogey
                              : c == ::golf::HoleClass::kPar);
     }
-    for (int w : {128, 64}) {
-      Pic p(w, 64);
+    // 128 x 64, 64 x 64, then the bigger screens: the 128 x 128 square and
+    // the 256 x 64 strip, where the cells and their digits are bigger
+    const int sizes[4][2] = {{128, 64}, {64, 64}, {128, 128}, {256, 64}};
+    const char *names[4] = {"card_colours_r4_128", "card_colours_r4_64", "card_colours_r4_square",
+                            "card_colours_r4_strip"};
+    for (int k = 0; k < 4; k++) {
+      const int w = sizes[k][0], h = sizes[k][1];
+      Pic p(w, h);
       GolfCanvas c = p.canvas();
       GolfPageState ps;
       in.now_ms = 1000;
       CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
       in.now_ms = 1000 + 3000;  // every cell lit
       golf_draw(c, in, ps);
-      save(p, w == 128 ? "card_colours_r4_128" : "card_colours_r4_64");
+      save(p, names[k]);
       CHECK_EQ(cells_off(p, want), 0);
       // White strokes digits on the coloured cells: the birdie 2 on the 6th
-      const ::golf::CardRect r6 = ::golf::card_cell(w, 6);
-      CHECK(p.count_in(0xFFFFFF, r6.x, r6.y, r6.x + r6.w - 1, r6.y + r6.h - 1) > 0);
+      const ::golf::CardRect r6 = ::golf::card_cell(w, 6, h);
+      CHECK(p.count_in(0xFFFFFF, r6.x, r6.y, r6.x + r6.w - 1, r6.y + r6.h - 1) > (k >= 2 ? 20 : 0));
+      if (k == 2)
+        CHECK(p.lit(0, 105, 127, 127) > 200);  // the back nine at the bottom of the square
+      if (k == 3)
+        CHECK(p.lit(200, 0, 255, 23) > 30);  // the total at the strip's right end
     }
   }
   // Round 2, which Thorbjornsen played on the Plantation course: its pars
@@ -2578,6 +2616,7 @@ int main(int argc, char **argv) {
   test_page_pick();
   test_recorded();
   test_recorded_bigger();
+  test_message_bigger();
   test_read_extras();
   test_card_colours();
   test_course();
