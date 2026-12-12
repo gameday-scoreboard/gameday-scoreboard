@@ -1747,6 +1747,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref10_;
   Prefs10 prefs10_{};
+  // The schedule's fields of a Prefs10, to and from playlists.h's SchedSaved.
+  static ::espn::SchedSaved sched_saved_(const Prefs10 &p) {
+    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode};
+  }
+  static void put_sched_(Prefs10 &p, const ::espn::SchedSaved &s) {
+    p.sched_applied = (int8_t) s.applied;
+    p.sched_before = (int8_t) s.before;
+    p.sched_sport = s.sport;
+    p.sched_tourney = s.tourney;
+    p.sched_mode = s.mode;
+  }
   // Live games or a remote button's team or league is up, not a playlist.
   bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
