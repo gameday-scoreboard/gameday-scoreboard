@@ -188,7 +188,7 @@ binary_sensor:
     on_press:
       - lambda: |-
           if (!id(qc_active)) return;
-          id(boot_button_press_ms) = 0;
+          id(boot_hold).forget_press();
           if (id(qc_button_ok)) return;
           ESP_LOGI("qc", "Button OK");
           id(qc_button_ok) = true;

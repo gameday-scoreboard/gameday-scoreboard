@@ -58,6 +58,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
