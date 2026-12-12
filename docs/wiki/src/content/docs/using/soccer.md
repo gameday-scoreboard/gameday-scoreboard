@@ -1,15 +1,15 @@
 ---
-title: "Soccer: MLS and the Premier League"
-description: "What the panel shows for an MLS or Premier League match: the minute and stoppage time, the latest goal, red cards, cup games and the next three fixtures."
+title: "Soccer: MLS, the Premier League and the NWSL"
+description: "What the panel shows for an MLS, Premier League or NWSL match: the minute and stoppage time, the latest goal, red cards, cup games and the next three fixtures."
 sidebar:
   order: 9
 ---
 
-MLS and Premier League matches share one board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+MLS, Premier League and NWSL matches share one board. Pick your club from the **MLS**, **EPL** or **NWSL** tab of the team picker: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 
-The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
+The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. NWSL clubs show their league games. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
 
 ## Before the match
 
@@ -26,8 +26,10 @@ The next-game card shows both logos, your club on the left, with each club's rec
 - **The minute** in the clock row, like "67'". Stoppage time adds to the half's last minute, like "45'+3'".
 - **Breaks**: "HT" at half time. Extra time reads "ET" and the minute, like "ET 105'", and "ET HT" at its break. A penalty shootout reads "PENS" with the score, like "PENS 3-2".
 - **The latest goal** on the row under the clock, with the minute and the scorer, like "52' Saka". An own goal is marked "OG" and a penalty "(P)".
-- **Red cards** as small red marks under the carded club's logo, one per red card, up to three.
+- **Red cards** as small red marks under the carded club's logo, one per red card, up to three. They're still there when you come back to the **Scoreboard** from another page.
 - **The ticker** with the match stats and the latest goal or card. See below.
+
+On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a single 64x64 panel there is no room for the latest goal row, the red card marks or the records. The match stats in the ticker carry the goals and cards.
 
@@ -43,11 +45,11 @@ With **Match stats** on under **Ticker** on the device page's Display tab, the t
 
 ## Goal splashes
 
-A goal fills the screen for 4 seconds with fireworks on black, in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
+A goal fills the screen with a splash in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
 
-At full time a win gets a victory splash with fireworks, your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
+At full time a win gets a victory splash with your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
 
-With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal and the win to a quick flash in the club's color, 2.5 seconds for your club's; **Off** shows no splash at all.
 
 **Big plays.** With **Celebrations** on **Full** and **Big plays** on, some goals get their own 5-second pixel-art show in your club's colors in place of the plain net ripple:
 
@@ -56,7 +58,9 @@ With **Celebrations** on **Full**, your goal ripples the net: the board becomes 
 - **PENALTY!** A penalty kick scored in the match (not the shootout): the ball on the spot, the keeper dives the wrong way, and the ball hits the other corner.
 - **LATE GOAL!** A goal from the 85th minute on that puts you ahead (or in the last five minutes of extra time): the net ripples, then the minute, like "89'", flashing in a clock ring.
 
-When a goal is more than one of these, the rarest wins: a hat trick, then a late goal, then a brace, then a penalty. An own goal never counts toward a player's brace. On a single 64x64 panel each show is drawn to fit: the titles split over two lines and a long name shows smaller or by its last word.
+When a goal is more than one of these, the rarest wins: a hat trick, then a late goal, then a brace, then a penalty. An own goal never counts toward a player's brace, and two teammates with the same last name are counted apart. On a single 64x64 panel each show is drawn to fit: the titles split over two lines and a long name shows smaller or by its last word.
+
+When VAR takes a goal off and it stays off for a minute and a half, the next goal gets its own show, even at the same score.
 
 They show for your club's goals. The other side's big plays get the same dim flash as their other goals, and in **Live games**, where neither side is yours, the first club's show in its colors and the second club's do too with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** to keep every goal to the net ripple; **Subtle** and **Off** never show them.
 
@@ -66,6 +70,6 @@ The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
 
-## The next three games
+## Your club's next game
 
-On the device page, the **Up next** list under the board shows your club's next three games after the one on the board, with the opponent, the day and time and the TV channel. It comes from the club's league schedule, so a cup game the panel is about to follow may not be in it.
+In Favorite teams, your club has a row in the [Up next list](/using/device-page/#up-next) on the device page: the live score, the final, or the next kickoff and TV channel.

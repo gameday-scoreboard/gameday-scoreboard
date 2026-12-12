@@ -11,11 +11,21 @@
 #
 # While the night schedule has the panel dim or dark, ON, Brighter, NIGHT and
 # 1-4 turn it off for the rest of the night (night_skip in the gameday
-# component), and NIGHT turns it back on. Dimmer leaves the night alone:
-# the panel is already as dim as the owner set it.
+# component), and NIGHT turns it back on. A 1-4 set to Nothing or an empty
+# place leaves a dark panel dark and the night as it is. Dimmer leaves the
+# night alone: the panel is already as dim as the owner set it.
+#
+# Pairing: the panel listens for a new remote only after the owner asks
+# ("Add a remote" on the device page and in the apps turns on WizMote
+# Auto-Discovery), and only for WIZMOTE_LISTEN_SECONDS. The first remote
+# heard in that window pairs; outside it an unpaired remote's press is only
+# logged. A neighbor's WiZmote sends the same messages, so nothing ever pairs
+# or offers to pair on its own. Each heard press logs its signal strength, so
+# a strength floor can be picked from real presses if one is ever needed.
 
 substitutions:
   WIZMOTE_MAC_ADDRESS: "00:00:00:00:00:00"
+  WIZMOTE_LISTEN_SECONDS: "30"
   WIZMOTE_BRIGHTNESS_STEP: "10"
   WIZMOTE_BRIGHTNESS_MIN_STEP: "5"
   WIZMOTE_BRIGHTNESS_NIGHT: "20"
@@ -29,6 +39,22 @@ globals:
     initial_value: '""'
 
 script:
+  # The pairing window: listening turns itself off when no remote is heard.
+  # It runs from on_turn_on, so a turn on while already listening doesn't
+  # start it over.
+  - id: wizmote_listen_window
+    mode: restart
+    then:
+      - delay: ${WIZMOTE_LISTEN_SECONDS}s
+      - if:
+          condition:
+            switch.is_on: wizmote_discovery_mode
+          then:
+            - logger.log:
+                format: "No remote heard in ${WIZMOTE_LISTEN_SECONDS} s, stopped listening"
+                tag: wizmote
+                level: INFO
+            - switch.turn_off: wizmote_discovery_mode
   - id: process_wizmote_button
     parameters:
       button: int
@@ -37,14 +63,14 @@ script:
           condition:
             lambda: 'return button >= 16 && button <= 19;'
           then:
-            # A numbered button on a dark panel is somebody asking to see something.
-            - lambda: 'id(gameday_ctl).night_skip("the remote");'
-            - if:
-                condition:
-                  lambda: 'return !id(gameday_ctl).display_on();'
-                then:
-                  - light.turn_on: gd_display
-            - lambda: 'id(gameday_ctl).remote_number(button - 15);'
+            # A numbered button on a dark panel is somebody asking to see
+            # something, unless it is set to Nothing or an empty place.
+            - lambda: |-
+                if (id(gameday_ctl).remote_does(button - 15)) {
+                  id(gameday_ctl).night_skip("the remote");
+                  if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
+                }
+                id(gameday_ctl).remote_number(button - 15);
       - if:
           condition:
             lambda: 'return button == 1;'
@@ -175,7 +201,7 @@ espnow:
             // too (OFF would turn the panel off): take its sequence now.
             id(wizmote_last_sequence) = (data[4] << 24) | (data[3] << 16) | (data[2] << 8) | data[1];
             if (current_mac != sender_mac) {
-              ESP_LOGI("wizmote", "Discovered WizMote %s", sender_mac.c_str());
+              ESP_LOGI("wizmote", "Discovered WizMote %s (%d dBm)", sender_mac.c_str(), info.rx_ctrl->rssi);
               auto call = id(wizmote_mac_address).make_call();
               call.set_value(sender_mac);
               call.perform();
@@ -183,7 +209,9 @@ espnow:
             id(wizmote_discovery_mode).turn_off();
             return;
           }
-          ESP_LOGI("wizmote", "Unpaired WizMote %s pressed a button (turn on discovery to pair)", sender_mac.c_str());
+          // Not listening: a remote nobody asked to add does nothing, whoever's it is.
+          ESP_LOGI("wizmote", "Unpaired WizMote %s pressed a button (%d dBm); Add a remote to pair it",
+                   sender_mac.c_str(), info.rx_ctrl->rssi);
   on_broadcast:
     then:
       - lambda: |-
@@ -211,7 +239,7 @@ espnow:
             id(wizmote_discovery_mode).turn_off();
             return;
           }
-          ESP_LOGI("wizmote", "Button %d", button);
+          ESP_LOGI("wizmote", "Button %d (%d dBm)", button, info.rx_ctrl->rssi);
           id(process_wizmote_button).execute(button);
 
 text:
@@ -316,8 +344,10 @@ switch:
     optimistic: true
     restore_mode: ALWAYS_OFF
     on_turn_on:
+      - script.execute: wizmote_listen_window
       - lambda: 'id(wizmote_status).update();'
     on_turn_off:
+      - script.stop: wizmote_listen_window
       - lambda: 'id(wizmote_status).update();'
 
 text_sensor:
@@ -329,7 +359,7 @@ text_sensor:
     lambda: |-
       std::string mac = id(wizmote_mac_address).state;
       if (id(wizmote_discovery_mode).state)
-        return std::string("Discovery on: press any button on the remote");
+        return std::string("Listening: press any button on your WiZmote");
       if (mac == "00:00:00:00:00:00" || mac == "")
         return std::string("No remote paired");
       return std::string("Paired: " + mac);

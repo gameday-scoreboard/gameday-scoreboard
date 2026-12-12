@@ -10,13 +10,13 @@ The panel can show your words as well as scores, in two ways:
 - A **banner** goes over whatever is on the panel for a few seconds, then the board comes back. "Happy birthday, Sam!" or "Pizza's here!"
 - A **message card** stays set. Between games it takes turns with the scoreboard, and it steps aside the moment a game you follow goes live. Tonight's specials, a list of names, a welcome.
 
-Nothing shows until you set a message, so a panel you never set one on looks the same as before.
+Nothing shows until you set a message.
 
 The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly.
 
 ## A banner
 
-On the device page's Customize tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early.
+On the device page's Customize tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds about 200 characters (an accented letter counts as two), and emoji are left out.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
@@ -25,7 +25,7 @@ From Home Assistant, set the panel's **Message** text entity, which shows the ba
 Anything else on your network can show one too, with a web request to the panel:
 
 ```
-curl -X POST "http://gameday-2f6a70.local/gameday/action?do=say&text=Pizza%27s%20here&secs=15"
+curl -X POST -d "" "http://gameday-2f6a70.local/gameday/action?do=say&text=Pizza%27s%20here&secs=15"
 ```
 
 Use your panel's own name or address. Leaving `text` empty takes the banner down.
@@ -49,7 +49,7 @@ The card makes way for the panel's own trouble line. When three reads from ESPN 
 
 **Clear** empties the text and the address, and the card stops.
 
-**Message card** in the **Between games** list on the [device page](/using/device-page/#between-games) turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on.
+**Show between games** at the top of the **Message card** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **Between games** list on the [device page](/using/device-page/#between-games) names it under **Also taking turns**.
 
 ### A list from a web address
 
@@ -59,6 +59,6 @@ The address starts with `http://` or `https://`, and has no spaces, accented let
 
 The panel never holds the whole list. It reads 100 entries at a time and fetches the next 100 when it gets to them, so the list can be as long as you like, up to about 128 KB of text (several thousand names). It reads the file again from the top every so often, so a name you add shows up the same day.
 
-When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
+The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.

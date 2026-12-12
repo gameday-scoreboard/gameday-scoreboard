@@ -120,6 +120,8 @@ void GamedayComponent::remote_number(uint8_t n) {
   }
 }
 
+bool GamedayComponent::remote_does(uint8_t) const { return true; }
+
 void GamedayComponent::demo_tick_() {
   uint32_t now = millis();
   if ((int32_t) (now - this->demo_next_ms_) < 0)

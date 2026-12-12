@@ -75,6 +75,53 @@ static void test_download_decode_drops_the_decoder() {
   CHECK(c.bytes_downloaded() == 7);
 }
 
+// A picture asked for at its own size isn't scaled to a logo's
+static void test_own_size() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {200, "PNG logo"};
+  http.replies[url(2)] = {200, "PNG face"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  c.get(url(1));
+  c.get(url(2), true);
+  run_task(c);
+  CHECK(c.loop());
+  auto *logo = static_cast<runtime_image::RuntimeImage *>(c.get(url(1)));
+  auto *face = static_cast<runtime_image::RuntimeImage *>(c.get(url(2), true));
+  CHECK(logo != nullptr && logo->fixed_width == 32 && logo->fixed_height == 32);
+  CHECK(face != nullptr && face->fixed_width == 0 && face->fixed_height == 0);
+}
+
+// A picture ESPN doesn't have is missing from its first answer on, also while
+// it is asked for again, until it loads. One still on its way isn't.
+static void test_missing() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {404, "x"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  CHECK(!c.missing(""));
+  CHECK(!c.missing(url(1)));  // never asked for
+  c.get(url(1), true);
+  CHECK(!c.missing(url(1)));  // on its way
+  run_task(c);
+  tick(c, 10);
+  CHECK(c.missing(url(1)));
+  // Past the first wait, 30 s at most, it is asked for again
+  fake_clock::now_ms += 60000;
+  CHECK(c.get(url(1), true) == nullptr);
+  CHECK(c.waiting(url(1)));
+  CHECK(c.missing(url(1)));
+  http.replies[url(1)] = {200, "PNG face"};
+  run_task(c);
+  tick(c, 10);
+  CHECK(!c.missing(url(1)));
+  CHECK(c.get(url(1), true) != nullptr);
+}
+
 static void test_full_cache_holds_no_decoders() {
   reset_fakes();
   http_request::HttpRequestComponent http;
@@ -107,6 +154,31 @@ static void test_bad_png_fails_and_frees() {
   CHECK(c.get(url(1)) == nullptr);
   CHECK(!c.waiting(url(1)));  // failed is not on its way
   CHECK(runtime_image::fake_decoder::live == 0);
+}
+
+// downloading() is what the first firmware check waits out: true from a
+// prefetch until the task has the bytes, false for a failed logo.
+static void test_downloading() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {200, "PNG one"};
+  http.replies[url(2)] = {200, "not a png"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  CHECK(!c.downloading());  // nothing asked for yet
+  c.prefetch(url(1));
+  CHECK(c.downloading());
+  run_task(c);
+  CHECK(!c.downloading());  // downloaded; only the decode is left, with no connection open
+  c.loop();
+  CHECK(!c.downloading());
+  c.get(url(2));
+  CHECK(c.downloading());
+  run_task(c);
+  c.loop();
+  CHECK(c.missing(url(2)));  // failed
+  CHECK(!c.downloading());
 }
 
 // The task can't start (no room for its stack). The logo stays queued and
@@ -438,8 +510,11 @@ static void test_missing_dark_logo_uses_the_plain_one() {
 
 int main() {
   test_download_decode_drops_the_decoder();
+  test_own_size();
+  test_missing();
   test_full_cache_holds_no_decoders();
   test_bad_png_fails_and_frees();
+  test_downloading();
   test_failed_task_start_is_retried();
   test_failed_starts_warn_once();
   test_failed_logo_on_screen_retries();

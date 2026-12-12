@@ -25,13 +25,13 @@ The panel is made for indoor use. Keep it, its controller and its power supply o
 
 ## I don't have an iPhone. Can I still set it up?
 
-Yes. The Game Day app is for Android too, and you don't need the app at all. Set the panel up from any phone or laptop through its own hotspot. While the panel shows **SETUP**, join the Wi-Fi network it names, like `Game Day 2f6a70`, and a setup page opens. Pick your Wi-Fi network, enter the password and save.
+Yes. The Game Day app is for Android too, and you don't need the app at all. Set the panel up from any phone or laptop through its own hotspot. While the panel shows **Scan to set up**, join the Wi-Fi network it names, like `Game Day 2f6a70`, and a setup page opens. Pick your Wi-Fi network, enter the password and save.
 
-Once it's on your Wi-Fi, open the panel's address in a browser to pick your team and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
+Once it's on your Wi-Fi, the setup page's **Open my scoreboard** button, or the QR code the panel shows, opens the panel's device page in your browser. Pick your team there and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
 
 ## Does it need Home Assistant?
 
-No. The panel runs on its own and gets its scores from ESPN by itself. If you use Home Assistant, it finds the panel on your network and you can automate the team, mode, power, brightness and more. See [Home Assistant](/using/home-assistant/).
+No. The panel runs on its own and gets its scores from ESPN by itself. If you use Home Assistant, it finds the panel on your network and you can automate the playlist, mode, power, brightness and more. See [Home Assistant](/using/home-assistant/).
 
 ## How often does it check scores?
 
@@ -56,17 +56,17 @@ Yes. **Favorite teams** holds up to 16 teams from any league, in priority order.
 
 ## Can I use a remote?
 
-Yes, a WiZ WizMote, the small battery remote sold for WiZ smart bulbs. It talks to the panel directly, with no hub. To pair it, open **Remote** on the device page's Device tab or in the app, turn on **Discovery**, then press any button on the remote.
+Yes, the WiZmote, the small battery remote WiZ sells for its smart bulbs. It talks to the panel directly, with no hub. To pair it, tap **Add a remote** on the device page's Device tab, then press any button on the remote within 30 seconds.
 
 - **ON** and **OFF** turn the panel on and off.
 - The brightness buttons make it brighter or dimmer, and the night button dims it right down.
-- Buttons **1** to **4** jump to your first four favorite teams.
+- Buttons **1** to **4** jump to your first four favorite teams, unless you pick something else for each under **Remote** on the Device tab, like a playlist or one league's live games.
 
 See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day from 5 PM, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 

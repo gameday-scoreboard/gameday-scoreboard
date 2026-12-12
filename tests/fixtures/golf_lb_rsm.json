@@ -1,0 +1,457 @@
+{
+ "events": [
+  {
+   "id": "401850981",
+   "name": "The RSM Classic",
+   "tournament": {
+    "cutRound": 2,
+    "cutScore": -2,
+    "cutCount": 66
+   },
+   "status": {
+    "type": {
+     "state": "post",
+     "completed": true
+    }
+   },
+   "competitions": [
+    {
+     "id": "401850981",
+     "status": {
+      "period": 5,
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "detail": "Final",
+       "shortDetail": "Complete"
+      }
+     },
+     "competitors": [
+      {
+       "id": "4585549",
+       "status": {
+        "displayValue": "F",
+        "period": 5,
+        "teeTime": "2026-11-23T19:09Z",
+        "startHole": 0,
+        "thru": 0,
+        "playoff": true,
+        "type": {
+         "name": "STATUS_FINISH",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "1",
+         "isTie": false
+        }
+       },
+       "score": {
+        "value": 266.0,
+        "displayValue": "-16"
+       },
+       "linescores": [
+        {
+         "displayValue": "-4",
+         "period": 1
+        },
+        {
+         "displayValue": "-5",
+         "period": 2
+        },
+        {
+         "displayValue": "-2",
+         "period": 3
+        },
+        {
+         "displayValue": "-5",
+         "period": 4
+        },
+        {
+         "displayValue": "-",
+         "period": 5
+        },
+        {
+         "period": 402
+        }
+       ],
+       "athlete": {
+        "displayName": "Marco Penge",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/eng.png"
+        }
+       }
+      },
+      {
+       "id": "10054",
+       "status": {
+        "displayValue": "F",
+        "period": 4,
+        "teeTime": "2026-11-22T13:26Z",
+        "hole": 9,
+        "startHole": 10,
+        "thru": 18,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_FINISH",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "T21",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 273.0,
+        "displayValue": "-9"
+       },
+       "linescores": [
+        {
+         "displayValue": "E",
+         "period": 1
+        },
+        {
+         "displayValue": "-2",
+         "period": 2
+        },
+        {
+         "displayValue": "-2",
+         "period": 3
+        },
+        {
+         "displayValue": "-5",
+         "period": 4
+        }
+       ],
+       "athlete": {
+        "displayName": "Denny McCarthy",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "10048",
+       "status": {
+        "displayValue": "F",
+        "period": 4,
+        "teeTime": "2026-11-22T12:53Z",
+        "hole": 18,
+        "startHole": 1,
+        "thru": 18,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_FINISH",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "T40",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 276.0,
+        "displayValue": "-6"
+       },
+       "linescores": [
+        {
+         "displayValue": "+1",
+         "period": 1
+        },
+        {
+         "displayValue": "-5",
+         "period": 2
+        },
+        {
+         "displayValue": "-2",
+         "period": 3
+        },
+        {
+         "displayValue": "E",
+         "period": 4
+        }
+       ],
+       "athlete": {
+        "displayName": "Nick Hardy",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "10030",
+       "status": {
+        "displayValue": "CUT",
+        "period": 2,
+        "hole": 9,
+        "startHole": 10,
+        "type": {
+         "name": "STATUS_CUT",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "-",
+         "isTie": false
+        }
+       },
+       "score": {
+        "value": 142.0,
+        "displayValue": "E"
+       },
+       "linescores": [
+        {
+         "displayValue": "E",
+         "period": 1
+        },
+        {
+         "displayValue": "E",
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "Zach Bauchou",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "11098",
+       "status": {
+        "displayValue": "WD",
+        "period": 1,
+        "type": {
+         "name": "STATUS_CUT",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "-",
+         "isTie": false
+        }
+       },
+       "score": {
+        "value": 75.0,
+        "displayValue": "+5"
+       },
+       "linescores": [
+        {
+         "displayValue": "+5",
+         "period": 1
+        },
+        {
+         "displayValue": "-",
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "Cameron Champ",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "id": "10586",
+     "name": "Sea Island Golf Club (Seaside Course)",
+     "totalYards": 7157,
+     "shotsToPar": 70,
+     "host": true,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 432
+      },
+      {
+       "number": 2,
+       "shotsToPar": 4,
+       "totalYards": 396
+      },
+      {
+       "number": 3,
+       "shotsToPar": 3,
+       "totalYards": 214
+      },
+      {
+       "number": 4,
+       "shotsToPar": 4,
+       "totalYards": 429
+      },
+      {
+       "number": 5,
+       "shotsToPar": 4,
+       "totalYards": 426
+      },
+      {
+       "number": 6,
+       "shotsToPar": 3,
+       "totalYards": 192
+      },
+      {
+       "number": 7,
+       "shotsToPar": 5,
+       "totalYards": 581
+      },
+      {
+       "number": 8,
+       "shotsToPar": 4,
+       "totalYards": 371
+      },
+      {
+       "number": 9,
+       "shotsToPar": 4,
+       "totalYards": 480
+      },
+      {
+       "number": 10,
+       "shotsToPar": 4,
+       "totalYards": 436
+      },
+      {
+       "number": 11,
+       "shotsToPar": 4,
+       "totalYards": 437
+      },
+      {
+       "number": 12,
+       "shotsToPar": 3,
+       "totalYards": 224
+      },
+      {
+       "number": 13,
+       "shotsToPar": 4,
+       "totalYards": 421
+      },
+      {
+       "number": 14,
+       "shotsToPar": 4,
+       "totalYards": 446
+      },
+      {
+       "number": 15,
+       "shotsToPar": 5,
+       "totalYards": 565
+      },
+      {
+       "number": 16,
+       "shotsToPar": 4,
+       "totalYards": 441
+      },
+      {
+       "number": 17,
+       "shotsToPar": 3,
+       "totalYards": 196
+      },
+      {
+       "number": 18,
+       "shotsToPar": 4,
+       "totalYards": 470
+      }
+     ]
+    },
+    {
+     "id": "10694",
+     "name": "Sea Island Golf Club (Plantation Course)",
+     "totalYards": 7060,
+     "shotsToPar": 72,
+     "host": false,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 373
+      },
+      {
+       "number": 2,
+       "shotsToPar": 4,
+       "totalYards": 382
+      },
+      {
+       "number": 3,
+       "shotsToPar": 3,
+       "totalYards": 219
+      },
+      {
+       "number": 4,
+       "shotsToPar": 5,
+       "totalYards": 623
+      },
+      {
+       "number": 5,
+       "shotsToPar": 4,
+       "totalYards": 473
+      },
+      {
+       "number": 6,
+       "shotsToPar": 4,
+       "totalYards": 452
+      },
+      {
+       "number": 7,
+       "shotsToPar": 3,
+       "totalYards": 156
+      },
+      {
+       "number": 8,
+       "shotsToPar": 5,
+       "totalYards": 529
+      },
+      {
+       "number": 9,
+       "shotsToPar": 4,
+       "totalYards": 481
+      },
+      {
+       "number": 10,
+       "shotsToPar": 4,
+       "totalYards": 327
+      },
+      {
+       "number": 11,
+       "shotsToPar": 3,
+       "totalYards": 216
+      },
+      {
+       "number": 12,
+       "shotsToPar": 4,
+       "totalYards": 409
+      },
+      {
+       "number": 13,
+       "shotsToPar": 4,
+       "totalYards": 437
+      },
+      {
+       "number": 14,
+       "shotsToPar": 5,
+       "totalYards": 550
+      },
+      {
+       "number": 15,
+       "shotsToPar": 4,
+       "totalYards": 365
+      },
+      {
+       "number": 16,
+       "shotsToPar": 3,
+       "totalYards": 158
+      },
+      {
+       "number": 17,
+       "shotsToPar": 4,
+       "totalYards": 350
+      },
+      {
+       "number": 18,
+       "shotsToPar": 5,
+       "totalYards": 560
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

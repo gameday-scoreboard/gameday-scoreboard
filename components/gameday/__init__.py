@@ -3,17 +3,22 @@
 """gameday: polls ESPN for one team's football game and hands the page
 the same fields the Home Assistant blueprint used to push."""
 
+import logging
 import re
 from pathlib import Path
 
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import http_request, light, number, runtime_image, time, web_server_base
+from esphome.components.esp32 import add_src_cmake
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TRIGGER_ID, __version__ as ESPHOME_VERSION
+from esphome.core import CORE
+
+_LOGGER = logging.getLogger(__name__)
 
 
 DEPENDENCIES = ["network", "http_request", "time"]
@@ -36,6 +41,7 @@ CONF_ON_GAME_EVENT = "on_game_event"
 # The demo build (firmware/gameday-demo.yaml): a looping scripted game the
 # remote and the device page start and stop. Off in release firmware.
 CONF_DEMO = "demo"
+CONF_BOARD = "board"
 # "Follow beta" on the device page (release builds): points the
 # update entity at the beta manifest instead of the release one. The demo
 # build never updates, so it has none.
@@ -43,6 +49,10 @@ CONF_BETA_CHANNEL = "beta_channel"
 CONF_UPDATE_ID = "update_id"
 CONF_STABLE = "stable"
 CONF_BETA = "beta"
+# How often the panel checks the manifest on its own. The update entity has
+# update_interval: never, and the component starts the first check once the
+# boot's reads are done (auto_update.h, update_check_due).
+CONF_CHECK_EVERY = "check_every"
 
 gameday_ns = cg.esphome_ns.namespace("gameday")
 GamedayComponent = gameday_ns.class_("GamedayComponent", cg.Component)
@@ -117,11 +127,17 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         cv.Optional(CONF_DISPLAY_ID): cv.use_id(light.LightState),
         cv.Optional(CONF_SCROLL_SPEED_ID): cv.use_id(number.Number),
         cv.Optional(CONF_DEMO, default=False): cv.boolean,
+        # The controller the build is for, the state's "board" (waveshare or
+        # moonhub75).
+        cv.Optional(CONF_BOARD, default=""): cv.string,
         cv.Optional(CONF_BETA_CHANNEL): cv.Schema(
             {
                 cv.Required(CONF_UPDATE_ID): cv.use_id(HttpRequestUpdate),
                 cv.Required(CONF_STABLE): cv.url,
                 cv.Required(CONF_BETA): cv.url,
+                cv.Optional(
+                    CONF_CHECK_EVERY, default="6h"
+                ): cv.positive_time_period_milliseconds,
             }
         ),
         cv.Optional(CONF_ON_UPDATE): automation.validate_automation(
@@ -141,6 +157,24 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         ),
     }
 ).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta)
+
+
+def _literals_beside_code():
+    """Compile the firmware's own sources with -mtext-section-literals.
+
+    An Xtensa l32r load reaches back at most 256 KB. Without the flag each
+    function's literal pool is a section of its own, and the linker places
+    a pool used by two functions in front of the first one. gameday.cpp
+    builds to about 480 KB of code, so the second user can end up more than
+    256 KB away. The link then fails with "l32r: literal target out of
+    range" on whichever change moves them. The flag keeps each pool inside
+    its function's text section. It covers ESPHome's src library (our
+    components, ESPHome's and main.cpp), not ESP-IDF.
+    """
+    if not CORE.using_toolchain_esp_idf:
+        _LOGGER.warning("gameday: not the ESP-IDF toolchain, so literal pools stay in their own sections")
+        return
+    add_src_cmake("target_compile_options(${COMPONENT_LIB} PRIVATE -mtext-section-literals)\n")
 
 
 async def to_code(config):
@@ -164,6 +198,7 @@ async def to_code(config):
                 await cg.get_variable(conf[CONF_UPDATE_ID]),
                 conf[CONF_STABLE],
                 conf[CONF_BETA],
+                conf[CONF_CHECK_EVERY],
             )
         )
     # web_stack.cpp raises the web server task's stack above ESPHome's fixed size.
@@ -174,8 +209,10 @@ async def to_code(config):
     # compiled out. The celebrations replaced that component; this keeps the
     # build as it was (about 2.4 KB of IRAM and 1.5 KB of DRAM otherwise).
     cg.add_build_flag("-DNDEBUG=1")
+    _literals_beside_code()
     runtime_image.enable_format("PNG")  # logo_cache.cpp decodes ESPN's PNG logos
     cg.add(var.set_http(await cg.get_variable(config[CONF_HTTP_REQUEST_ID])))
+    cg.add(var.set_board(config[CONF_BOARD]))
     cg.add(var.set_time(await cg.get_variable(config[CONF_TIME_ID])))
     cg.add(
         var.set_web_server_base(

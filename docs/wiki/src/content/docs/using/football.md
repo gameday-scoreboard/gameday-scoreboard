@@ -13,7 +13,7 @@ The next-game card shows both team logos, your team on the left, with each team'
 
 A team ESPN has no logo for, like a small-division school on a college schedule, shows its abbreviation in the logo's place, in its team color. A team color too dark to read on the panel, like navy or maroon, uses the team's second color, or white when that is dark too or ESPN has no color for the team.
 
-A college team in the AP Top 25 has its rank on the outer top corner of its logo, small white digits on a black patch, like **6** for the sixth-ranked team. It stays there during the game and at the final, and it's on the Later today and final score cards [Live games](/using/modes/#when-nothing-is-live) shows when nothing is live. An unranked team's logo is untouched. The rank comes from ESPN with the game, so it changes when the poll does. It is always drawn; the **College Top 25** switch on the device page is for the [Top 25 card](/using/top-25/) between games, not for this.
+A college team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#6 IU**. Nothing is drawn over a logo. Before the game the ticker names the ranked teams, like "#8 ORE, #19 ILL", with their records on a single 64x64 panel, where there is no room for records under the logos. At halftime and at the final the rank is in front of each record, like "Final | #8 ORE 21-10 | #19 ILL 7-0". While the clock runs the ticker is on the last play, so the rank isn't shown until halftime. It's also on the tickers of the Later today and final score cards [Live games](/using/modes/#when-nothing-is-live) shows when nothing is live. The rank comes from ESPN with the game, so it changes when the poll does. It is always shown; the **College Top 25** switch on the device page is for the [Top 25 card](/using/top-25/) between games, not for this.
 
 The ticker along the bottom carries:
 
@@ -40,12 +40,12 @@ At kickoff the board switches to the live scoreboard:
 - **The game clock and quarter** under them, like "12:34 2nd", or "OT" in overtime.
 - **Down and distance** under the clock, like "3rd & 4". It turns red in the red zone.
 - **Possession**: a gold line under the abbreviation of the team with the ball. The abbreviations stay in team colors.
-- **Records** under each logo.
-- **A college team's AP rank** on the outer top corner of its logo.
 - **Timeout pips** under each logo: three bars per team, lit gold for each timeout left and dim for each one used.
 - **The ticker** with the last play, and on a single 64x64 panel the down, distance and where the ball is before it, like "3rd & 4 at FIU 31". Turn either off under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
 
-On a 128-wide board the down and distance row becomes a **field strip**: a picture of the field across the board with your end zone on the left under your logo and the other team's on the right, each in plain team color. A white marker shows where the ball is, with a tip pointing the way the offense is going, and a gold line marks the line to gain. In the red zone the whole last 20 yards glow red, from the 20 to the goal line, with the ball and the line to gain drawn on top, so it stands out even at the 1, and the marker turns red. The timeout pips stay under each team's record, as with the strip off.
+On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter, at halftime and at the final. The timeout pips stay. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+
+On a 128-wide board the down and distance row becomes a **field strip**: a picture of the field across the board with your end zone on the left under your logo and the other team's on the right, each in plain team color. A white marker shows where the ball is, with a tip pointing the way the offense is going, and a gold line marks the line to gain. In the red zone the whole last 20 yards glow red, from the 20 to the goal line, with the ball and the line to gain drawn on top, so it stands out even at the 1, and the marker turns red. The timeout pips stay under each team's logo, as with the strip off.
 
 Most of the time the row shows the down and distance. When the win chance is news, it takes turns with the **win chance** in words: when the game first comes up, after a touchdown, field goal or turnover, and when ESPN's number moves 10 points or more since it last showed (no more than once every 3 minutes for a move). Then it's the down and distance for about 8 seconds and the team ESPN favors for about 4, for about 25 seconds in all, like "ND 84% to win", in white like the down and distance, shortened to "ND 84% win" or "ND 84%" when there isn't room. On the strip the text never runs into the ball or the gold line: it sits in the open part of the strip, between an end zone and the nearest marker, on whichever side has more room, and when even "ND 84%" doesn't fit there, the down and distance stays up instead (squeezed to "2nd&17" or "2&17" if it has to). A new down shows right away.
 
@@ -53,29 +53,25 @@ Both are on to start. **Field strip** and **Win chance** under **Live pictures**
 
 After a touchdown or field goal, the ticker adds how the drive went next to the scoring play, like "Drive: 4 plays, 58 yards, 1:36". It follows **Last play**. When ESPN has a win chance for the game, the ticker ends with the side it favors, like "KC 72% to win", until the final. It follows **Odds, TV and win chance**. On a 128-wide board the ticker leaves the win chance out while **Win chance** is on, so it isn't said twice; with it off, or on a single 64x64 panel, the ticker keeps it. The ticker on a 128-wide board also leaves out the down and distance, since the strip shows it (or the row under the clock with **Field strip** off), and goes straight to the last play.
 
-On a single 64x64 panel, the logos sit side by side with the scores under them. During play the clock takes the abbreviations' place and the gold possession line goes under the score. There is no room for records, timeout pips or the down and distance row, so down and distance is only in the ticker. A ranked college team's rank still sits on its logo's corner.
+On a single 64x64 panel, the logos sit side by side with the scores under them. During play the clock takes the abbreviations' place and the gold possession line goes under the score. There is no room for records, timeout pips or the down and distance row, so down and distance is only in the ticker. A ranked college team's rank is in the ticker, as on a wider board.
 
 ## Scoring splashes
 
-When the score changes, the panel fills the screen with a splash for 4 seconds, in the scoring team's color. Your team's splashes say:
+When the score changes, the panel fills the screen with a splash in the scoring team's color. Your team's splashes say:
 
 | Score | Splash |
 | --- | --- |
-| Touchdown (6 to 8 points at once) | TOUCHDOWN, with fireworks |
+| Touchdown (6 to 8 points at once) | TOUCHDOWN |
 | Field goal | FIELD GOAL |
 | Extra point | EXTRA POINT |
 | Two points (a conversion or a safety) | 2-POINT |
 | Any other score | SCORE |
 
-A touchdown gets fireworks on black with the words in your team's color. The smaller scores flash the screen in your team's color with white words.
+The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
 
-The other side's scores show the same way in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
-
-With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. **Subtle** keeps every score to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice, for 3 seconds. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
 The panel compares each score with the one before, about every 10 seconds, so a touchdown and the extra point that land in the same update show as one TOUCHDOWN.
-
-When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
 
 ## Big plays
 

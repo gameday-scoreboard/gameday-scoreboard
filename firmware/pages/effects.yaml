@@ -10,8 +10,9 @@
 # (gd_fx_start), and the page select's state callback stops it (gd_fx_stop)
 # whenever the selection is anything else, whoever changed it. Effects
 # somebody picked under Showing comes back after a restart or a power cut,
-# with the effect playlist that was playing (gd_fx_pinned below), unless the
-# panel restarted from a crash or a freeze, which might be the effect's. An
+# once the panel is on Wi-Fi, with the effect playlist that was playing
+# (gd_fx_pinned and gd_fx_restore below), unless the panel restarted from a
+# crash or a freeze, which might be the effect's. An
 # effect After the game put up is not saved: the next check between games
 # puts it back up itself.
 #
@@ -168,8 +169,9 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
-  # The Effects page is coming back after a restart, not being picked:
-  # gd_fx_start skips the night skip, as for After the game's effect
+  # The Effects page is coming back after a restart, not being picked: set
+  # at boot, it waits for Wi-Fi (gd_fx_restore), and gd_fx_start skips the
+  # night skip, as for After the game's effect
   - id: gd_fx_restoring
     type: bool
     restore_value: no
@@ -222,12 +224,19 @@ esphome:
         - lambda: |-
             id(gd_fx).disable_loop();
             id(gd_fx_boot_done) = true;
+            // Back to the Scoreboard the effect runs on until the board is
+            // drawn from a fresh read (page_change.h), and stops then.
+            gameday::PageChanger::get().set_on_release([]() {
+              if (!(id(page_manager).current_option() == "Effects"))
+                id(gd_fx_stop).execute();
+            });
             // The page select publishes on every change, from the device
             // page, Home Assistant, the Page Next button or a yield below.
             // Anything but Effects ends the effect; the Effects page's own
             // on_load starts it once the page is up.
             id(page_manager).add_on_state_callback([](size_t index) {
-              if (strcmp(id(page_manager).option_at(index), "Effects") != 0)
+              if (strcmp(id(page_manager).option_at(index), "Effects") != 0 &&
+                  !gameday::PageChanger::get().holding())
                 id(gd_fx_stop).execute();
             });
             // Effect playlists (components/gameday/fx_playlists.h) step
@@ -270,17 +279,6 @@ esphome:
                 id(gd_fx_pin_sync).execute();
               } else {
                 id(gd_fx_restoring) = true;
-                const int at = id(gd_fx_list_at);
-                if (at > 0 && (size_t) at < id(gd_fx_list_select).size()) {
-                  ESP_LOGI("effects", "Back on Effects with its playlist, as Showing was before the restart");
-                  // Puts the Effects page up itself (play_fx_list_)
-                  id(gd_fx_list_select).make_call().set_index(at).perform();
-                }
-                const auto cur = id(page_manager).current_option();
-                if (cur.empty() || strcmp(cur.c_str(), "Effects") != 0) {
-                  ESP_LOGI("effects", "Back on Effects, as Showing was before the restart");
-                  id(page_manager).show_page("gd_fx_page");
-                }
               }
             }
 
@@ -291,6 +289,35 @@ script:
     then:
       - delay: 1100ms
       - lambda: 'id(gameday_ctl).sync_soon();'
+
+  # Effects back after a restart, once the boot screen is done with the
+  # panel on Wi-Fi (boot_hide in pages/boot.yaml). Until then the boot screen
+  # has the setup QR code and the Wi-Fi messages, which an effect would
+  # cover. Somebody picking a page first ends the wait (the callback above).
+  - id: gd_fx_restore
+    then:
+      - lambda: |-
+          if (!id(gd_fx_restoring))
+            return;
+          // Turned off or dark for the night since the start: both end an
+          // effect, so the panel wakes on the Scoreboard.
+          if (id(gameday_ctl).screen_dark()) {
+            id(gd_fx_restoring) = false;
+            id(gd_fx_pinned) = false;
+            id(gd_fx_pin_sync).execute();
+            return;
+          }
+          const int at = id(gd_fx_list_at);
+          if (at > 0 && (size_t) at < id(gd_fx_list_select).size()) {
+            ESP_LOGI("effects", "Back on Effects with its playlist, as Showing was before the restart");
+            // Puts the Effects page up itself (play_fx_list_)
+            id(gd_fx_list_select).make_call().set_index(at).perform();
+          }
+          const auto cur = id(page_manager).current_option();
+          if (cur.empty() || strcmp(cur.c_str(), "Effects") != 0) {
+            ESP_LOGI("effects", "Back on Effects, as Showing was before the restart");
+            id(page_manager).show_page("gd_fx_page");
+          }
 
   # The screen goes back to the scoreboard: something the owner should see,
   # or asked for, is about to show. A no-op while no effect runs. Showing

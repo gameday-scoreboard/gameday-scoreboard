@@ -86,6 +86,8 @@ inline const char *ha_sport(Sport s) {
       return "soccer";
     case Sport::VOLLEYBALL:
       return "volleyball";
+    case Sport::GOLF:
+      return "golf";
     default:
       return "football";
   }
@@ -173,8 +175,8 @@ inline std::string ha_period_name(const GameSnapshot &g, int p) {
     case Sport::VOLLEYBALL:
       return ha_ordinal(p) + " set";
     case Sport::HOCKEY:
-      // Period 5 is the shootout outside the playoffs (espn_parse.h, Hockey)
-      if (p == 5 && !g.nhl.playoffs)
+      // Period 5 is the NHL's shootout outside the playoffs (espn_parse.h, Hockey)
+      if (p == 5 && !hockey_overtimes(g.nhl))
         return "shootout";
       regulation = 3;
       word = "period";
@@ -367,7 +369,8 @@ struct HaContext {
 // A read that goes back (a lower score, an earlier state or period) is
 // usually an old copy of the document from ESPN's cache, and is ignored. One
 // that holds this long is a real correction, like a score taken off on
-// review, and becomes the new last read without an event.
+// review, and becomes the new last read without an event. What happened since
+// it (the field goal after it, the final) goes out then.
 constexpr uint32_t kHaStepBackHoldS = 90;
 
 // Remembers the last read of the games Home Assistant followed most
@@ -404,15 +407,21 @@ class HaTracker {
       if (!s->back_since_set) {
         s->back_since_set = true;
         s->back_since = ctx.mono_ms;
+        s->back_team = std::min<int>(s->team_score, same_side ? cur.team_score : cur.opp_score);
+        s->back_opp = std::min<int>(s->opp_score, same_side ? cur.opp_score : cur.team_score);
       }
       if (ctx.mono_ms - s->back_since < kHaStepBackHoldS * 1000)
         return out;
-      this->store_(*s, cur);
+      // Real: this read is compared with the first one that went back, not
+      // with the score taken away. A live game stays live here even when that
+      // read was already over, so its final still goes out.
+      was_team = std::min<int>(same_side ? s->back_team : s->back_opp, cur.team_score);
+      was_opp = std::min<int>(same_side ? s->back_opp : s->back_team, cur.opp_score);
+      if (rank(cur.state) < rank(s->state))
+        s->state = cur.state;
       s->period_done = std::min<int>(s->period_done, cur.period);
-      s->back_since_set = false;  // the next step back waits its own 90 s
-      return out;
     }
-    s->back_since_set = false;
+    s->back_since_set = false;  // the next step back waits its own 90 s
 
     if (cur.state == GameState::PRE) {
       if (!s->pregame_known) {
@@ -499,6 +508,7 @@ class HaTracker {
     bool pregame_known{false};  // whether pregame_done has been settled by a read with the clock
     bool back_since_set{false};
     uint32_t back_since{0};  // mono_ms when reads started going back
+    int back_team{0}, back_opp{0};  // the scores then, team_abbr's side first
   };
   static constexpr size_t kGames = 8;
 

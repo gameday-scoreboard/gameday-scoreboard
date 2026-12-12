@@ -44,6 +44,10 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
   return missing ? (fetched_ms == 0 || age >= retry_ms) : age >= refresh_ms;
 }
 
+// The retry on a dark screen: a football final can stay the team's "next"
+// game for days, and every read of it would be one the owner never sees.
+static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
+
 // The stamp a favorite keeps when the answer to its read is thrown away,
 // because the owner changed the favorites or the mode while it ran. That read
 // never landed, so it doesn't count as a try: without this, adding a team and
@@ -184,6 +188,21 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
     c.again = c.index >= 0 && c.index == current;
   }
   return c;
+}
+
+// Alternate's next flip in pick_favorite, in ms from now: 0 when it is due,
+// UINT32_MAX when none is coming (Stick with the higher team, a locked game
+// picked with the remote, or no other locked game to flip to). current and
+// shown_since are pick_favorite's. The flip runs in the main loop's next
+// job, which a ticker day read holds up (score_strip.h strip_stop).
+inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool other_locked,
+                                     int64_t shown_since, int64_t now) {
+  if (!r.alternate || pinned_locked || !other_locked)
+    return UINT32_MAX;
+  int64_t left = shown_since + r.rotate_s - now;
+  if (left <= 0)
+    return 0;
+  return left >= (int64_t) (UINT32_MAX / 1000u) ? UINT32_MAX : (uint32_t) left * 1000u;
 }
 
 // How long a game counts as at its action after the last poll that saw it

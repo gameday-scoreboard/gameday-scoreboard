@@ -25,7 +25,10 @@ blueprint:
               integration: esphome
         row_1_text:
           name: Text
-          description: "A template, like {{ states('sensor.outside_temperature') }}°F"
+          description: >-
+            A template, like {{ states('sensor.outside_temperature') }}°F. Put a
+            unit or a word with a number, like $3.50: a template that gives only
+            a number loses its last zero or plus sign.
           default: ""
           selector:
             text:
@@ -115,6 +118,7 @@ blueprint:
         watch:
           name: Send when these change
           description: The entities your rows show, so a row changes the moment they do.
+          default: []
           selector:
             entity:
               multiple: true
@@ -159,10 +163,13 @@ variables:
     {% set out = namespace(list=[]) %}
     {% for e, t, c in [(e1, t1, c1), (e2, t2, c2), (e3, t3, c3), (e4, t4, c4)] %}
       {% if e %}
-        {% set text = (t | string).strip() %}
+        {# A missing attribute comes in as none: an empty row #}
+        {% set text = '' if t is none else (t | string).strip() %}
         {# The picked color goes first; a tag the text starts with comes after it and wins #}
         {% set tag = '' if c in [[255, 255, 255], none, ''] else '[#%02X%02X%02X]' % (c[0] | int, c[1] | int, c[2] | int) %}
-        {% set out.list = out.list + [{'entity': e, 'value': (tag ~ text)[:255]}] %}
+        {# The panel takes 255 bytes, and a letter like é or a degree sign is two or more #}
+        {% set value = (tag ~ text).encode('utf-8')[:255].decode('utf-8', 'ignore') %}
+        {% set out.list = out.list + [{'entity': e, 'value': value}] %}
       {% endif %}
     {% endfor %}
     {{ out.list }}
@@ -179,5 +186,6 @@ actions:
             - action: text.set_value
               target:
                 entity_id: "{{ repeat.item.entity }}"
-              data:
-                value: "{{ repeat.item.value }}"
+              # Must stay one dict: Home Assistant turns a value rendered on its
+              # own into a number or none, so "3.50" goes out as 3.5
+              data: "{{ {'value': repeat.item.value} }}"

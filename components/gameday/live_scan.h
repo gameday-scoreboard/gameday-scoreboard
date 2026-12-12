@@ -18,6 +18,9 @@
 
 namespace espn {
 
+// A 17th league needs every 16-bit league mask widened. The saved ones
+// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
+static_assert(kLeagueCount <= 16, "scan_league_bit holds a bit per League value in 16 bits");
 inline uint16_t scan_league_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
 
 // The leagues with a game in progress in a scan's list, a bit per league.
@@ -72,6 +75,22 @@ inline int live_index(const LiveList &games, const std::string &event_id) {
 // moves only for a clearly better game).
 inline int scan_keep_shown(const LiveList &games, const std::string &shown_event, bool rest_of_scan, bool best) {
   return rest_of_scan && !best ? live_index(games, shown_event) : -1;
+}
+
+// A new start for Live games (the mode picked, its leagues or the favorites
+// changed) reads every league before it knows nothing is on, then favorite
+// #1's card: 3.6 to 4 s behind "Looking for live games" on 2026-12-07 with
+// nothing live. When the panel already holds that card, the board puts it up
+// at once and the scan runs behind it, as it does behind the card between
+// scans: nothing live leaves it up, a live game takes over. Only a game
+// still to come, from a team read in the last max_age_ms (the six hours
+// Favorite teams trusts a card for): a score could be minutes old, and a
+// game past its kickoff may be on now.
+inline bool kept_card_now(bool read, bool pre, bool time_tbd, int64_t kickoff, int64_t now, uint32_t age_ms,
+                          uint32_t max_age_ms) {
+  if (!read || !pre || age_ms >= max_age_ms)
+    return false;
+  return time_tbd || kickoff > now;
 }
 
 }  // namespace espn

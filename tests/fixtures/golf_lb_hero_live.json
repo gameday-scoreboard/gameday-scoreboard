@@ -1,0 +1,253 @@
+{
+ "events": [
+  {
+   "id": "401850982",
+   "name": "Hero World Challenge",
+   "tournament": {
+    "cutRound": 0,
+    "cutScore": 0,
+    "cutCount": 0
+   },
+   "status": {
+    "type": {
+     "state": "in",
+     "completed": false
+    }
+   },
+   "courses": [
+    {
+     "id": "10697",
+     "name": "Albany GC",
+     "totalYards": 7449,
+     "shotsToPar": 72,
+     "host": true,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 438
+      },
+      {
+       "number": 2,
+       "shotsToPar": 3,
+       "totalYards": 193
+      },
+      {
+       "number": 3,
+       "shotsToPar": 5,
+       "totalYards": 573
+      },
+      {
+       "number": 4,
+       "shotsToPar": 4,
+       "totalYards": 498
+      },
+      {
+       "number": 5,
+       "shotsToPar": 3,
+       "totalYards": 179
+      },
+      {
+       "number": 6,
+       "shotsToPar": 5,
+       "totalYards": 602
+      },
+      {
+       "number": 7,
+       "shotsToPar": 4,
+       "totalYards": 366
+      },
+      {
+       "number": 8,
+       "shotsToPar": 3,
+       "totalYards": 217
+      },
+      {
+       "number": 9,
+       "shotsToPar": 5,
+       "totalYards": 632
+      },
+      {
+       "number": 10,
+       "shotsToPar": 4,
+       "totalYards": 440
+      },
+      {
+       "number": 11,
+       "shotsToPar": 5,
+       "totalYards": 592
+      },
+      {
+       "number": 12,
+       "shotsToPar": 3,
+       "totalYards": 204
+      },
+      {
+       "number": 13,
+       "shotsToPar": 4,
+       "totalYards": 513
+      },
+      {
+       "number": 14,
+       "shotsToPar": 4,
+       "totalYards": 307
+      },
+      {
+       "number": 15,
+       "shotsToPar": 5,
+       "totalYards": 552
+      },
+      {
+       "number": 16,
+       "shotsToPar": 4,
+       "totalYards": 483
+      },
+      {
+       "number": 17,
+       "shotsToPar": 3,
+       "totalYards": 189
+      },
+      {
+       "number": 18,
+       "shotsToPar": 4,
+       "totalYards": 471
+      }
+     ]
+    }
+   ],
+   "competitions": [
+    {
+     "id": "401850982",
+     "status": {
+      "period": 1,
+      "type": {
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "detail": "Round 1 - In Progress",
+       "shortDetail": "Round 1 - In Progress"
+      }
+     },
+     "competitors": [
+      {
+       "id": "10140",
+       "status": {
+        "displayValue": "Thru 12",
+        "period": 1,
+        "teeTime": "2026-12-03T17:19Z",
+        "hole": 12,
+        "startHole": 1,
+        "thru": 12,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_IN_PROGRESS",
+         "state": "in"
+        },
+        "position": {
+         "displayName": "T4",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 45.0,
+        "displayValue": "E"
+       },
+       "linescores": [
+        {
+         "displayValue": "-3",
+         "period": 1
+        },
+        {
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "Xander Schauffele",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "462",
+       "status": {
+        "displayValue": "Thru 13",
+        "period": 1,
+        "teeTime": "2026-12-03T16:57Z",
+        "hole": 13,
+        "startHole": 1,
+        "thru": 13,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_IN_PROGRESS",
+         "state": "in"
+        },
+        "position": {
+         "displayName": "20",
+         "isTie": false
+        }
+       },
+       "score": {
+        "value": 56.0,
+        "displayValue": "E"
+       },
+       "linescores": [
+        {
+         "displayValue": "+4",
+         "period": 1
+        },
+        {
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "Tiger Woods",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "4419142",
+       "status": {
+        "displayValue": "F",
+        "period": 1,
+        "teeTime": "2026-12-03T15:51Z",
+        "hole": 18,
+        "startHole": 1,
+        "thru": 18,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_FINISH",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "T17",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 74.0,
+        "displayValue": "+2"
+       },
+       "linescores": [
+        {
+         "displayValue": "+2",
+         "period": 1
+        },
+        {
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "Akshay Bhatia",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

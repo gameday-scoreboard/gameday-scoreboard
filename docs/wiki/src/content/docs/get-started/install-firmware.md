@@ -28,7 +28,7 @@ You need a desktop or laptop computer with Chrome or Edge, and a USB cable.
 4. Click **Install Game Day Scoreboard** and pick the controller's port when the browser asks.
 5. When the install finishes, click **Next**. The controller restarts, and within about half a minute the same window asks for your Wi-Fi. Pick your network and enter the password.
 
-If you skip the Wi-Fi step, the panel shows **SETUP** with the QR code for the app and starts its **Game Day** hotspot. Carry on from [Set up your panel](/get-started/setup/).
+If you skip the Wi-Fi step, the panel shows **Scan to set up** with the QR code for the app and starts its **Game Day** hotspot. Carry on from [Set up your panel](/get-started/setup/).
 
 If the installer says the browser can't talk to the controller over USB, switch to Chrome or Edge on a desktop computer.
 

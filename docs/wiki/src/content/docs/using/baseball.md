@@ -21,7 +21,7 @@ Before a playoff game the ticker starts with the round, like "NLCS - Game 2" or 
 
 After the odds the ticker shows each team's home run leader for the season, like "Bauers 26 HR", with the RBIs when the same player leads both, like "Machado 30 HR 91 RBI". **Pre-game season leaders** on the device page turns them off. At an open-air ballpark the ballpark comes with ESPN's forecast for the game, like "82F Mostly clear at Petco Park"; a ballpark with a roof shows just its name.
 
-MLB has no Up next list on the device page: a team's season schedule is too large for the panel to read.
+In Favorite teams, your team has a row in the [Up next list](/using/device-page/#up-next) on the device page.
 
 ## During the game
 
@@ -32,23 +32,23 @@ MLB has no Up next list on the device page: a team's season schedule is too larg
 
 Between half innings the ticker shows each team's hits and errors instead, with the series when there is one.
 
+On a 128-wide board the records under the logos step aside during a half inning, so the inning row reads on its own, and come back between half innings and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+
 On a single 64x64 panel the diamond sits between the two scores, with the outs as three dots under it. The count is in the ticker.
 
 ## Runs and home runs
 
-When the score changes, the panel fills the screen for 4 seconds in the scoring team's color:
+When the score changes, the panel fills the screen with a splash in the scoring team's color:
 
 | Score | Your team | The other side |
 | --- | --- | --- |
 | One run | RUN | the abbreviation and SCORES, like "NYY SCORES" |
 | Two or more runs in one update | the number and RUNS, like "2 RUNS" | the abbreviation and the runs, like "NYY 2 RUNS" |
-| Home run | HOME RUN, with fireworks | the abbreviation and HOME RUN, with fireworks |
+| Home run | HOME RUN | the abbreviation and HOME RUN, like "NYY HOME RUN" |
 
-A home run gets fireworks on black with the words in the team's color. Other runs flash the screen in the team's color. The other side's splashes need **Opponent scores too** on.
+The other side's splashes need **Opponent scores too** on. When your team wins, a victory splash says your abbreviation and "WINS".
 
-When your team wins, a victory splash with fireworks says your abbreviation and "WINS".
-
-With **Celebrations** on **Full**, a home run shows the ball arcing up and out over the outfield wall under the stadium lights and bursting in your team's colors as it leaves the park. Other runs sweep a bar of light across the board. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's runs are a dim 2-second flash. **Subtle** keeps every score to the quick flash; **Off** shows no splash at all.
+With **Celebrations** on **Full**, a home run shows the ball arcing up and out over the outfield wall under the stadium lights and bursting in your team's colors as it leaves the park, for 4.5 seconds. Other runs sweep a bar of light across the board, for 3 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's runs are a dim 2-second flash. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
 ### Big plays
 

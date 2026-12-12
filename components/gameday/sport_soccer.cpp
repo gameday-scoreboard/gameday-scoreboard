@@ -141,7 +141,9 @@ void fill_soccer_filter(JsonObject ev) {
   d["penaltyKick"] = true;
   d["ownGoal"] = true;
   d["shootout"] = true;
-  d["athletesInvolved"].add<JsonObject>()["shortName"] = true;
+  JsonObject who = d["athletesInvolved"].add<JsonObject>();
+  who["id"] = true;
+  who["shortName"] = true;
   JsonObject odds = comp["odds"][0];
   odds["drawOdds"]["moneyLine"] = true;
   for (const char *side : {"home", "away", "draw"}) {
@@ -216,6 +218,7 @@ void soccer_from_event(JsonObjectConst ev, GameSnapshot &s) {
       SoccerGoal g;
       g.clock = clock;
       g.name = player_name(who);
+      g.player = (uint32_t) atol(str_or_empty(d["athletesInvolved"][0]["id"]).c_str());
       g.ours = ours;
       g.own_goal = d["ownGoal"] | false;
       g.penalty = d["penaltyKick"] | false;

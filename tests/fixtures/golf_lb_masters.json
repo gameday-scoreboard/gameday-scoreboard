@@ -1,0 +1,225 @@
+{
+ "events": [
+  {
+   "id": "401811941",
+   "name": "Masters Tournament",
+   "tournament": {
+    "cutRound": 2,
+    "cutScore": 4,
+    "cutCount": 50
+   },
+   "status": {
+    "type": {
+     "state": "post",
+     "completed": true
+    }
+   },
+   "competitions": [
+    {
+     "id": "401811941",
+     "status": {
+      "period": 4,
+      "type": {
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "detail": "Final",
+       "shortDetail": "Complete"
+      }
+     },
+     "competitors": [
+      {
+       "id": "10140",
+       "status": {
+        "displayValue": "F",
+        "period": 4,
+        "teeTime": "2026-04-12T16:57Z",
+        "hole": 18,
+        "startHole": 1,
+        "thru": 18,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_FINISH",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "T9",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 280.0,
+        "displayValue": "-8"
+       },
+       "linescores": [
+        {
+         "displayValue": "-2",
+         "period": 1
+        },
+        {
+         "displayValue": "E",
+         "period": 2
+        },
+        {
+         "displayValue": "-2",
+         "period": 3
+        },
+        {
+         "displayValue": "-4",
+         "period": 4
+        }
+       ],
+       "athlete": {
+        "displayName": "Xander Schauffele",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      },
+      {
+       "id": "10046",
+       "status": {
+        "displayValue": "CUT",
+        "period": 2,
+        "hole": 18,
+        "startHole": 1,
+        "type": {
+         "name": "STATUS_CUT",
+         "state": "post"
+        },
+        "position": {
+         "displayName": "-",
+         "isTie": true
+        }
+       },
+       "score": {
+        "value": 150.0,
+        "displayValue": "+6"
+       },
+       "linescores": [
+        {
+         "displayValue": "+4",
+         "period": 1
+        },
+        {
+         "displayValue": "+2",
+         "period": 2
+        },
+        {
+         "displayValue": "-",
+         "period": 3
+        }
+       ],
+       "athlete": {
+        "displayName": "Bryson DeChambeau",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "id": "21",
+     "name": "Augusta National Golf Club",
+     "totalYards": 7565,
+     "shotsToPar": 72,
+     "host": true,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 445
+      },
+      {
+       "number": 2,
+       "shotsToPar": 5,
+       "totalYards": 585
+      },
+      {
+       "number": 3,
+       "shotsToPar": 4,
+       "totalYards": 350
+      },
+      {
+       "number": 4,
+       "shotsToPar": 3,
+       "totalYards": 240
+      },
+      {
+       "number": 5,
+       "shotsToPar": 4,
+       "totalYards": 495
+      },
+      {
+       "number": 6,
+       "shotsToPar": 3,
+       "totalYards": 180
+      },
+      {
+       "number": 7,
+       "shotsToPar": 4,
+       "totalYards": 450
+      },
+      {
+       "number": 8,
+       "shotsToPar": 5,
+       "totalYards": 570
+      },
+      {
+       "number": 9,
+       "shotsToPar": 4,
+       "totalYards": 460
+      },
+      {
+       "number": 10,
+       "shotsToPar": 4,
+       "totalYards": 495
+      },
+      {
+       "number": 11,
+       "shotsToPar": 4,
+       "totalYards": 520
+      },
+      {
+       "number": 12,
+       "shotsToPar": 3,
+       "totalYards": 155
+      },
+      {
+       "number": 13,
+       "shotsToPar": 5,
+       "totalYards": 545
+      },
+      {
+       "number": 14,
+       "shotsToPar": 4,
+       "totalYards": 440
+      },
+      {
+       "number": 15,
+       "shotsToPar": 5,
+       "totalYards": 550
+      },
+      {
+       "number": 16,
+       "shotsToPar": 3,
+       "totalYards": 170
+      },
+      {
+       "number": 17,
+       "shotsToPar": 4,
+       "totalYards": 450
+      },
+      {
+       "number": 18,
+       "shotsToPar": 4,
+       "totalYards": 465
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

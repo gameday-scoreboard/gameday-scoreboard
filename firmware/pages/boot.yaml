@@ -1,36 +1,55 @@
 # Boot and setup screen. Shown over everything until the panel is on WiFi
 # and has shown its connect hint for a while; the boot button brings the
-# full address back.
+# panel's page and address back.
 #
 # Five states, driven by the real WiFi state every half second. Each is a
 # title plus up to four lines: small, big, small, small. boot_refresh tests
 # them in this order: connected, waiting, wifi lost, setup, connecting.
 #
-# Three of them carry a QR code for https://app.gameday-scoreboard.com/setup,
-# an app link: the phone opens the Game Day app when it is installed and
-# the setup web page when it is not. Keep it at 42 bytes or less (it is
-# 40): LVGL encodes at error correction M, so 42 bytes is the most that
-# fits QR version 3, the largest that draws 2 px a module in 64 px. On a
-# 128 px chain the code sits on the left half and the lines move to the right half, so
-# nothing has to take turns with it. On a single 64 px panel there is no
-# room for both, so the code takes turns with the lines. See boot_qr_box
-# below for the sizing and boot_qr_cycle for the timing.
+# Off Wi-Fi (wifi lost, setup, sign-in) the QR code is an app link,
+# https://app.gameday-scoreboard.com/setup: the phone opens the Game Day app
+# when it is installed and the setup web page when it is not. On Wi-Fi
+# (invited, the boot button) it is the panel's own page by IP,
+# http://192.168.1.63/ (boot_view picks). The IP and not the .local name,
+# which needs Bonjour on the phone and wasn't tried from a camera on an
+# iPhone. Keep either at 42 bytes or less (the app link is 40, an IP link
+# 23 at most): LVGL encodes at error correction M, so 42 bytes is the most
+# that fits QR version 3, the largest that draws 2 px a module in 64 px. On
+# a 128 px chain the code sits on the left half and the lines move to the
+# right half, so the code never takes turns. On a single 64 px panel there
+# is no room for both, so the code takes turns with the lines. See
+# boot_qr_box below for the sizing and boot_qr_cycle for the timing.
 #
-#   connected   64:  QR (13 s), then Open / gameday- / 2f6a70.local (5 s)
-#               128: QR + Scan for / Game Day / app, the address taking the
-#                    same 5 s turn on the right
-#   wifi lost   64:  Wi-Fi / lost / open app (5 s), QR (8 s)
-#               128: QR + Wi-Fi / lost / open app
-#   setup       64:  SETUP / Game Day / app (5 s), QR (8 s), then once the
-#                    hotspot is actually up Join WiFi / Game Day /
-#                    2f6a70 (5 s), the hotspot's own name
-#               128: QR + SETUP / Game Day / app (13 s), then the hotspot
+#   joined      Connected over the network's name and confetti, full
+#               width, no QR, for 4 s (boot_joined_show)
+#   invited     64:  Scan to / pick a team (5 s), the panel's QR (8 s)
+#               128: the panel's QR + the same lines
+#               Set up from the app: Next: / Pick a team / in the Game Day
+#               app (in the app on 64), full width, no QR and no address,
+#               since the app is open on the phone that did it
+#   address     Browser: / gameday- / 2f6a70.local on 64, Open in a
+#               browser / gameday-2f6a70.local on 128, no QR, for 8 s, only
+#               with "Show address at boot" on (off unless the owner turns
+#               it on)
+#   button      64:  Scan to open / settings / or type the / address (5 s),
+#                    the panel's QR (8 s), gameday- / 2f6a70.local / <IP>
+#                    (5 s)
+#               128: the panel's QR + the words (5 s), then the address
+#                    (13 s) on the right
+#   wifi lost   64:  Lost Wi-Fi / <network name> / Trying again / Scan to
+#                    fix (5 s), QR (8 s)
+#               128: QR + the same lines
+#   setup       64:  Scan to / set up / or open the / Game Day app (5 s), QR
+#                    (8 s), then once the hotspot is actually up Join Wi-Fi /
+#                    Game Day / 2f6a70 / to set up (5 s), the hotspot's own
+#                    name
+#               128: QR + Scan to / set up / ... (13 s), then the hotspot
 #                    lines (5 s) once it is up
 #   connecting  Connecting to / <network name>, full width, no QR
-#   waiting     64:  Waiting for / <network name> (5 s), Just had a /
-#                    power cut? / Routers take / a few min (5 s)
-#               128: Waiting for / <network name> / Just had a power cut? /
-#                    Routers take a few min, full width, no QR
+#   waiting     64:  Waiting for / <network name> (5 s), Power cut? /
+#                    Routers take / a few / minutes (5 s)
+#               128: Waiting for / <network name> / Power cut? Routers take /
+#                    a few minutes to start, full width, no QR
 #   sign-in     64:  Wi-Fi needs / sign-in / use home or / a hotspot (5 s),
 #                    QR (8 s)
 #               128: QR + the same lines
@@ -52,21 +71,28 @@
 # leads in setup; the hotspot keeps a turn because it is the only way in
 # without an iPhone.
 #
-# Connected: every panel shows the QR for the app once it joins Wi-Fi,
-# with or without a team. A fresh panel keeps it up for 45 seconds, or
-# until a team is picked. A panel that already has a team gets one run of
-# turns, 18 seconds, and then its board. The address turn is what "Show
-# address at boot" on the device page controls, since it is how someone who
-# set the panel up through the hotspot finds it again; with the setting off
-# a fresh panel shows only the QR, and a panel with a team skips the screen
-# and goes straight to its board. Coming back to the same network after a
-# drop is not a new join and shows nothing: the Wi-Fi lost screen already
-# carried the QR. A boot button hold always shows the full address and IP, full
-# width, with no QR, for 20 seconds. Off Wi-Fi the overlay never hides, so
-# the button cannot blank a panel that is in setup or has lost its network.
-# A panel with no team picked brings the QR back over the board for 13 s
-# every 3 minutes (boot_app_qr_turn) until one is: on 128 the QR beside Pick
-# your / team in / the app, on 64 those lines (5 s), then the QR (8 s).
+# Connected. Joining a network setup just gave the panel (the app over
+# Bluetooth, or the hotspot page) is a moment: "joined" plays first, so the
+# owner sees that Wi-Fi worked. A boot onto a network it already had, a
+# switch to another saved network, or coming back to the same one after a
+# drop, has no moment.
+#
+# Then the panel asks once. A panel with no team picked that has never
+# shown it (boot_invited, kept through restarts) gets "invited" for up to
+# 45 seconds, or until a team is picked, and never again after that: no
+# setup screen comes back over the board. A panel set up on the hotspot
+# page (boot_hotspot_setup, kept through restarts) always gets it, team or
+# not, with a QR that opens the panel's own page: the phone's last screen
+# there points at this QR (hotspot_page.h), so one scan gets there with
+# nothing typed. Every other panel gets it with no QR and no address: the
+# app set it up and is already on the phone, or it was set up before the
+# panel kept track. Any other new join shows "address" for 8 seconds with
+# "Show address at boot" on and goes straight to the board with it off,
+# which is the default. Coming back to the same network after a drop shows
+# nothing. A boot button hold always shows the panel's QR, the address and
+# the IP for 20 seconds: the one place the address stays, for typing it or
+# for support. Off Wi-Fi the overlay never hides, so the button cannot
+# blank a panel that is in setup or has lost its network.
 #
 # Nothing here should scroll. Lines are kept to 12 characters (60 px of
 # Spleen 5x8) on a 64 px column, the hostname is split at its dash to fit,
@@ -84,9 +110,11 @@
 #
 # improv_ble (Bluetooth setup, how the Game Day app provisions a panel)
 # also draws the setup or lost lines when it starts advertising, so they are
-# up before the next poll, and JOINING / <network> once the app hands over
+# up before the next poll, and Joining / <network> once the app hands over
 # credentials, which both off-Wi-Fi states keep up until the panel connects.
-# See the improv_ble block below.
+# See the improv_ble block below. A network typed on the hotspot page or sent
+# over USB gets the same Joining, for up to 30 s, and the same Can't join
+# (components/gameday/typed_join.h).
 
 globals:
   - id: boot_ip_shown_ms
@@ -101,6 +129,11 @@ globals:
   - id: boot_hold_stage
     type: int
     initial_value: '0'
+  # A held button has lit a screen the night schedule has dark. It goes dark
+  # again with the address screen (boot_show_address).
+  - id: boot_night_lit
+    type: bool
+    initial_value: 'false'
   # millis() at the last moment the panel was seen on its saved network this
   # boot, 0 if it has never been on it. Read by boot_refresh and boot_hide to
   # work out whether Wi-Fi is lost; nothing latches that as a flag, because a
@@ -153,18 +186,63 @@ globals:
   - id: boot_hold_since_ms
     type: uint32_t
     initial_value: '0'
-  # True while boot_app_qr_turn has the overlay up.
-  - id: boot_app_qr_on
-    type: bool
-    initial_value: 'false'
   # The network the panel last joined this boot, empty before the first
   # join. Coming back to the same one after a drop is not a new join.
   - id: boot_joined_ssid
     type: std::string
     initial_value: ''
-  # Whether this join shows the app's QR code (see boot_refresh). Decided
-  # once per join, when boot_ip_shown_ms is still 0.
+  # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
+  # it, so the label's own text compares equal. boot_lost_pick works it out
+  # once an outage: the saved list comes back as a copy, too much for every
+  # 500 ms poll. boot_lost_count is how many networks were saved when it
+  # did, -1 before the first pick and after each join; a Forget or an add
+  # changes the count and picks again. Main loop only.
+  - id: boot_lost_name
+    type: std::string
+    initial_value: ''
+  - id: boot_lost_count
+    type: int
+    initial_value: '-1'
+  # The network the app last handed over by Bluetooth (improv_ble
+  # on_provisioning), empty if none, cleared by the join that uses it. A
+  # join to it was set up from the app.
+  - id: boot_app_ssid
+    type: std::string
+    initial_value: ''
+  # True while the panel has been in setup (no network, the hotspot up) and
+  # not joined since, so that join is to a network it was just given.
+  - id: boot_was_setup
+    type: bool
+    initial_value: 'false'
+  # What this join shows after the joined moment (see boot_refresh), decided
+  # once per join, when boot_ip_shown_ms is still 0: the invitation, with
+  # the QR only after hotspot setup, or the address alone.
+  - id: boot_join_invite
+    type: bool
+    initial_value: 'false'
   - id: boot_join_qr
+    type: bool
+    initial_value: 'false'
+  - id: boot_join_addr
+    type: bool
+    initial_value: 'false'
+  # The invitation has been shown. Kept through restarts so it is asked
+  # once; a factory reset clears it.
+  - id: boot_invited
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+  # The panel was last set up on the hotspot page, and the invitation hasn't
+  # drawn since: it gets the invitation, with the QR to the panel's page.
+  # Kept through restarts so a put-off invitation keeps it; cleared when the
+  # invitation draws or the panel goes back into setup. A panel set up from the app, or before
+  # this was saved, has it false and gets no QR.
+  - id: boot_hotspot_setup
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+  # True while the joined moment plays (boot_joined_show).
+  - id: boot_joined_on
     type: bool
     initial_value: 'false'
 
@@ -177,7 +255,7 @@ script:
       side: bool
     then:
       - lambda: |-
-          const int W = lv_disp_get_hor_res(lv_disp_get_default());
+          const int W = gameday::card_w();
           const bool col = side && W >= 128;
           const bool wide = W >= 128 && !col;
           const int x0 = col ? 64 : 0;
@@ -213,7 +291,9 @@ script:
 
   # Pick the layout (see boot_layout) and show or hide the QR. The layout is
   # only reapplied when it changes, since boot_refresh calls this twice a
-  # second.
+  # second. The QR opens the panel's page on a Wi-Fi it can be reached on,
+  # and the app anywhere else (off Wi-Fi, or a Wi-Fi that wants a sign-in).
+  # It is encoded again only when that link changes.
   - id: boot_view
     parameters:
       side: bool
@@ -224,8 +304,38 @@ script:
             id(boot_layout_side) = side;
             id(boot_layout).execute(side);
           }
-          if (qr) lv_obj_set_hidden(id(boot_qr_box), false);
-          else lv_obj_set_hidden(id(boot_qr_box), true);
+          if (qr) {
+            // The link last encoded, as an FNV-1a hash: 4 bytes of static
+            // RAM where a std::string took 32, and nothing allocated on the
+            // twice-a-second repaint. 0 is the app link the QR starts with.
+            static uint32_t shown = 0;
+            static const char APP[] = "https://app.gameday-scoreboard.com/setup";
+            char url[48];
+            snprintf(url, sizeof(url), "%s", APP);
+            auto *w = wifi::global_wifi_component;
+            if (w != nullptr && w->is_connected() && !id(gameday_ctl).captive()) {
+              for (auto &a : w->wifi_sta_ip_addresses()) {
+                if (a.is_set() && a.is_ip4()) {
+                  char buf[40];
+                  a.str_to(buf);
+                  snprintf(url, sizeof(url), "http://%s/", buf);
+                  break;
+                }
+              }
+            }
+            uint32_t h = 0;
+            if (strcmp(url, APP) != 0) {
+              h = 2166136261u;
+              for (const char *p = url; *p != '\0'; p++)
+                h = (h ^ (uint8_t) *p) * 16777619u;
+            }
+            if (h != shown) {
+              shown = h;
+              lv_qrcode_update(id(boot_qr), url, strlen(url));
+            }
+            lv_obj_set_hidden(id(boot_qr_box), false);
+          } else
+            lv_obj_set_hidden(id(boot_qr_box), true);
 
   # Write the four lines. A line wider than its column scrolls at 12 px/s,
   # about two and a half characters a second, not LVGL's 40 px/s default.
@@ -267,8 +377,9 @@ script:
   # The timing for states that take turns. Sets boot_qr_frame: 0 for the
   # first 5 s, 1 for the next 8 s, then 2 for 5 s when extra is true, and for
   # owner 4 a last 5 s as 3, round and round. boot_refresh decides what each
-  # frame shows. owner says whose run it is (1 connected, 2 wifi lost, 3
-  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 0 none): a new owner, or
+  # frame shows. owner says whose run it is (1 invited, 2 wifi lost, 3
+  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0
+  # none): a new owner, or
   # the same one gaining or losing its extra turn, starts again at frame 0,
   # so a run never opens partway through. 0 stops the turns.
   - id: boot_qr_cycle
@@ -302,9 +413,16 @@ script:
           if (w == nullptr) return;
           // The boot button's countdown has the screen (boot_hold_tick).
           if (id(boot_hold_stage) >= 2) return;
+          // The button's 20 s (boot_show_address, the only caller with
+          // via_button): boot_check is stopped once the board is up, and it
+          // is what repaints the turns twice a second. boot_hide stops it
+          // again at the end. Here rather than an action in that script:
+          // each action costs static RAM.
+          if (via_button)
+            id(boot_check).start_poller();
           // The app is mid-handover, or the panel is switching to a network
           // picked on the device page or in the app: no QR and no turns,
-          // just JOINING.
+          // just Joining.
           const bool provisioning =
               id(gd_networks).switching() ||
               (improv_ble::global_improv_component != nullptr &&
@@ -335,14 +453,35 @@ script:
           // handover from the app, which clears the one in memory. A network
           // the app is still trying doesn't count: a panel in setup that is
           // sent a wrong password is still in setup, not lost.
-          const bool have_creds = w->has_sta() && !w->get_sta().get_ssid().empty();
-          if (have_creds && !provisioning) id(boot_had_creds) = true;
+          //
+          // Nor does one typed on the hotspot page or sent over USB, until the
+          // panel has joined it: any network that turns up in memory during
+          // setup, and in an outage one that isn't saved and that the panel
+          // wasn't on this boot. typed_join.h says what to show for it.
+          static ::espn::TypedJoin typed_join;
+          auto typed_show = ::espn::TypedJoin::Show::NONE;
+          const wifi::WiFiAP sta = w->get_sta();
+          const bool have_creds = w->has_sta() && !sta.get_ssid().empty();
+          bool typed = false;
+          if (provisioning) {
+            typed_join.clear();
+          } else if (!w->is_connected()) {
+            typed = have_creds && id(boot_was_setup);
+            if (have_creds && !typed && id(gd_networks).count() > 0 && sta.get_ssid() != id(boot_joined_ssid)) {
+              typed = true;
+              id(gd_networks).each_saved([&](const char *ssid) {
+                if (sta.get_ssid() == ssid) typed = false;
+              });
+            }
+            typed_show = typed_join.update(millis(), w->has_sta(), sta.get_ssid().c_str(), sta.get_password().c_str(), typed);
+          }
+          if (have_creds && !provisioning && !typed) id(boot_had_creds) = true;
           static const uint32_t GRACE_MS = 30000, ROUTER_MS = 3 * 60 * 1000;
           const bool never = id(boot_last_connected_ms) == 0;
           const bool waiting = id(boot_had_creds) && never && id(boot_power_cut_grace) &&
                                millis() > GRACE_MS && millis() <= ROUTER_MS;
           const bool lost = id(boot_had_creds) && !waiting && (!never || millis() > GRACE_MS);
-          const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+          const bool wide = gameday::card_w() >= 128;
           // The network it is trying to join. wifi_ssid_to() stays blank until
           // the panel is on one, so name the saved network that worked last,
           // which is the one it tries first.
@@ -358,6 +497,9 @@ script:
           // The address as up to two lines of 12 characters, split after the
           // dash in gameday-2f6a70.local. A name that will not split that way
           // stays on one line and scrolls, slowly.
+          // Built, and copied into boot_set_lines, on each poll while the
+          // overlay is up: about a minute after a join or the boot button,
+          // never under the board.
           const std::string host = id(gameday_ctl).hostname() + ".local";
           std::string h1 = host, h2;
           if (host.size() > 12) {
@@ -368,25 +510,67 @@ script:
             }
           }
           if (w->is_connected()) {
+            bool moment = false;
             if (id(boot_ip_shown_ms) == 0) {
               // A new join: every boot, and any network the panel was not on
               // before this boot (the app handing over a new router's
               // network mid-outage). Coming back to the same network after a
-              // drop is not one; the Wi-Fi lost screen already showed the QR.
+              // drop is not one.
               char buf[wifi::SSID_BUFFER_SIZE];
               const std::string ssid = w->wifi_ssid_to(buf);
               const bool same = !id(boot_joined_ssid).empty() && ssid == id(boot_joined_ssid);
+              // A network setup just handed over: by the app, or on the
+              // hotspot page (the panel was in setup this boot). A switch
+              // on its own, such as a fallback to another saved network
+              // mid-game, is not one.
+              const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
+              // In an outage the hotspot page is open too, with no setup
+              // screen before it.
+              const bool given = id(boot_was_setup) || (!ssid.empty() && ssid == typed_join.ssid());
+              moment = !same && (app || given);
+              // Set up on the hotspot page: given a network this boot, and
+              // not the app's. Saved, so an invitation put off by a drop, a
+              // sign-in page or a restart still gets the QR, and nothing else
+              // does. The app's handover clears it.
+              const bool hotspot = given && !app;
+              if (hotspot != id(boot_hotspot_setup) && (hotspot || app)) {
+                id(boot_hotspot_setup) = hotspot;
+                id(boot_invited_save).execute();
+              }
+              id(boot_join_qr) = id(boot_hotspot_setup);
+              // Used up by this join: a later switch this boot (the device
+              // page, a fallback to another saved network) is not one,
+              // unless the panel goes back into setup or the app hands over
+              // a network again.
+              id(boot_was_setup) = false;
+              id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
-              id(boot_join_qr) = !id(gameday_ctl).setup_done() || (!same && id(gameday_ctl).show_boot_address());
-              ESP_LOGI("boot", "On Wi-Fi (%s): %s", same ? "same network" : "new join",
-                       id(boot_join_qr) ? "showing the app's QR code" : "straight to the board");
+              // Marked as shown only once it draws (below), so a join that
+              // never gets to it (a sign-in page, a drop during the moment)
+              // keeps it for the next. After a hotspot setup it shows even
+              // on a panel with a team: the phone's last screen there points
+              // at its QR.
+              id(boot_join_invite) = id(boot_join_qr) || (!id(gameday_ctl).setup_done() && !id(boot_invited));
+              id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
+              ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
+                       app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
+                       id(boot_join_invite) ? (id(boot_join_qr) ? "the invitation with the panel's QR code" : "the invitation, no QR")
+                       : id(boot_join_addr) ? "the address"
+                                            : "the board");
+              if (moment)
+                id(boot_joined_show).execute(ssid);
             }
             id(boot_last_connected_ms) = millis() == 0 ? 1 : millis();
+            typed_join.clear();
             // boot_show_address keeps the button's address up for 20 s, and
             // boot_check's twice a second polls must not swap it back.
-            if (via_button || id(boot_show_address).is_running()) {
-              // Boot button hold: always the full address and IP, never the
-              // QR, full width.
+            if (id(boot_joined_on) && !via_button && !id(boot_show_address).is_running()) {
+              // The joined moment covers the lines; the turns start after it.
+              id(boot_qr_cycle).execute(0, false);
+              id(boot_view).execute(false, false);
+              id(boot_set_lines).execute("", "", "", "", false);
+            } else if (via_button || id(boot_show_address).is_running()) {
+              // Boot button hold.
               std::string ip;
               for (auto &a : w->wifi_sta_ip_addresses()) {
                 if (a.is_set() && a.is_ip4()) {
@@ -396,14 +580,26 @@ script:
                   break;
                 }
               }
-              id(boot_qr_cycle).execute(0, false);
-              id(boot_view).execute(false, false);
-              if (wide)
-                id(boot_set_lines).execute("On your phone, open", host, "or " + ip, "then pick your team", false);
-              else if (h2.empty())
-                id(boot_set_lines).execute("Open", h1, ip, "pick a team", false);
+              // The panel's QR, then the address and IP to type. On 64 they
+              // take turns: the words (5 s), the QR (8 s), the address
+              // (5 s). On 128 the QR stays on the left and the right half
+              // goes from the words to the address. A Wi-Fi that wants a
+              // sign-in often keeps phones from reaching the panel, so
+              // there the address alone, full width, as before.
+              const bool qr = !id(gameday_ctl).captive();
+              id(boot_qr_cycle).execute(qr ? 6 : 0, qr);
+              const int frame = id(boot_qr_frame);
+              id(boot_view).execute(wide && qr, qr && (wide || frame == 1));
+              if (!qr && wide)
+                id(boot_set_lines).execute("In a browser, open", host, "or " + ip, "", false);
+              else if (!qr)
+                id(boot_set_lines).execute(h2.empty() ? "Open" : h1, h2.empty() ? h1 : h2, ip, "", false);
+              else if (frame == 1 && !wide)
+                id(boot_set_lines).execute("", "", "", "", false);
+              else if (frame == 0)
+                id(boot_set_lines).execute("Scan to open", "settings", "or type the", "address", false);
               else
-                id(boot_set_lines).execute(h1, h2, ip, "pick a team", false);
+                id(boot_set_lines).execute(h1, h2.empty() ? ip : h2, h2.empty() ? "" : ip, "", false);
             } else if (id(gameday_ctl).captive()) {
               // On Wi-Fi, but it holds everything behind a sign-in page
               // (components/gameday/captive.h). The panel can't sign in, so
@@ -415,41 +611,58 @@ script:
             } else if (id(boot_hold_since_ms) != 0) {
               id(boot_hold_view).execute();
             } else {
-              // Normal connect: the QR for the app, with the address taking a
-              // turn when "Show address at boot" is on. Every panel, with or
-              // without a team: whoever just put it on Wi-Fi is the person
-              // who needs the app next. A panel with a team and the setting
-              // off, or back on its network after a drop, hides straight
-              // away (see the hide timers below) and only flashes the hold
-              // view here.
-              if (id(boot_app_qr_on)) {
-                // boot_app_qr_turn's 13 s: on 128 the QR beside the lines
-                // throughout, on 64 the lines (5 s), then the QR (8 s).
-                id(boot_qr_cycle).execute(6, false);
-                id(boot_view).execute(wide, wide || id(boot_qr_frame) == 1);
-                id(boot_set_lines).execute("Pick your", "team in", "the app", "", false);
-              } else if (id(boot_join_qr)) {
-                id(boot_qr_cycle).execute(1, id(gameday_ctl).show_boot_address());
-                const bool addr = id(boot_qr_frame) == 2;
-                id(boot_view).execute(wide, wide || !addr);
-                if (addr)
-                  id(boot_set_lines).execute("Open", h1, h2, "", false);
-                else if (wide)
-                  id(boot_set_lines).execute("Scan for", "Game Day", "app", "", false);
-                else
-                  id(boot_set_lines).execute("", "", "", "", false);
+              // After the joined moment: the invitation, the address, or
+              // the board (see the hide timers below). A panel with nothing
+              // to show, or back on its network after a drop, hides
+              // straight away and only flashes the hold view here.
+              const bool qr = id(boot_join_qr);
+              if (id(boot_join_invite)) {
+                // Not while the screen is dark (the night schedule, the
+                // panel turned off): nobody saw it, so it waits for a
+                // later boot. The hotspot flag goes with it, also on a panel
+                // invited before (it gets the invitation again after a
+                // hotspot setup), so it shows once; this join keeps its QR
+                // through boot_join_qr.
+                if ((!id(boot_invited) || id(boot_hotspot_setup)) && !id(gameday_ctl).screen_dark()) {
+                  id(boot_invited) = true;
+                  id(boot_hotspot_setup) = false;
+                  id(boot_invited_save).execute();
+                }
+                if (!qr) {
+                  // Set up from the app, which is open on the phone that
+                  // did it: no QR and no address.
+                  id(boot_qr_cycle).execute(0, false);
+                  id(boot_view).execute(false, false);
+                  id(boot_set_lines).execute("Next:", "Pick a team", wide ? "in the Game Day app" : "in the app", "",
+                                             false);
+                } else {
+                  // The panel's own page: on 64 the words (5 s), then the
+                  // QR (8 s); on 128 the QR stays beside them.
+                  id(boot_qr_cycle).execute(1, false);
+                  const bool show_qr = wide || id(boot_qr_frame) == 1;
+                  id(boot_view).execute(wide, show_qr);
+                  if (show_qr && !wide)
+                    id(boot_set_lines).execute("", "", "", "", false);
+                  else
+                    id(boot_set_lines).execute("Scan to", "pick a team", "", "", false);
+                }
+              } else if (id(boot_join_addr)) {
+                id(boot_qr_cycle).execute(0, false);
+                id(boot_view).execute(false, false);
+                id(boot_set_lines).execute(wide ? "Open in a browser" : "Browser:", wide ? host : h1, wide ? "" : h2, "", false);
               } else {
                 id(boot_hold_view).execute();
               }
             }
             if (id(boot_ip_shown_ms) == 0) {
               id(boot_ip_shown_ms) = millis() == 0 ? 1 : millis();
-              // A panel with a team gets one run of boot_qr_cycle's turns:
-              // 13 s of QR, then the address's 5 s.
-              if (!id(gameday_ctl).setup_done())
-                id(boot_hide_later).execute(45000);
-              else if (id(boot_join_qr))
-                id(boot_hide_later).execute(18000);
+              const uint32_t joined = moment ? ::espn::BOOT_JOINED_MS : 0;
+              if (id(boot_join_invite))
+                id(boot_hide_later).execute(joined + 45000);
+              else if (id(boot_join_addr))
+                id(boot_hide_later).execute(joined + 8000);
+              else if (moment)
+                id(boot_hide_later).execute(joined);
               else
                 id(boot_hide).execute();
             }
@@ -458,14 +671,20 @@ script:
             if (id(boot_hold_since_ms) != 0 && !via_button && !id(boot_show_address).is_running() &&
                 !id(gameday_ctl).boot_hold(id(boot_hold_since_ms)))
               id(boot_hide).execute();
+          } else if (typed_show == ::espn::TypedJoin::Show::JOINING) {
+            id(boot_qr_cycle).execute(0, false);
+            id(boot_view).execute(false, false);
+            id(boot_set_lines).execute("Joining", typed_join.ssid(), "", "", true);
           } else if (!provisioning &&
-                     ((improv_ble::global_improv_component != nullptr &&
+                     (typed_show == ::espn::TypedJoin::Show::FAILED ||
+                      (improv_ble::global_improv_component != nullptr &&
                        improv_ble::global_improv_component->failed_ms() != 0 &&
                        millis() - improv_ble::global_improv_component->failed_ms() < 30000) ||
                       (id(gd_networks).switch_failed_ms() != 0 &&
                        millis() - id(gd_networks).switch_failed_ms() < 30000))) {
-            // The network the app just handed over, or the one a switch
-            // went to, didn't work. Say so for 30 s, ahead of setup and
+            // The network the app just handed over, the one typed on the
+            // hotspot page or sent over USB, or the one a switch went to,
+            // didn't work. Say so for 30 s, ahead of setup and
             // Wi-Fi lost, so someone watching the panel rather than the
             // phone knows why it is back where it was. The app asks for the
             // name and password again; a switch rejoins the old network.
@@ -473,10 +692,13 @@ script:
             id(boot_view).execute(false, false);
             const bool by_switch = id(gd_networks).switch_failed_ms() != 0 &&
                                    millis() - id(gd_networks).switch_failed_ms() < 30000;
+            const bool by_hand = !by_switch && typed_show == ::espn::TypedJoin::Show::FAILED;
             const std::string tried = by_switch ? id(gd_networks).switch_failed()
+                                      : by_hand ? std::string(typed_join.ssid())
                                                 : improv_ble::global_improv_component->failed_ssid();
-            id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried, "Check name",
-                                       "and password", false);
+            id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried,
+                                       wide ? "Check the name and" : "Check name",
+                                       !wide ? "and password" : by_hand ? "password" : "password in the app", false);
           } else if (waiting) {
             // Maybe a power cut, router still starting. Ahead of the setup
             // branch for the same reason as lost below: the hotspot comes up
@@ -486,14 +708,14 @@ script:
             id(boot_view).execute(false, false);
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
             } else if (wide)
-              id(boot_set_lines).execute("Waiting for", network(), "Just had a power cut?",
-                                         "Routers take a few min", true);
+              id(boot_set_lines).execute("Waiting for", network(), "Power cut? Routers take",
+                                         "a few minutes to start", true);
             else if ((millis() - GRACE_MS) % 10000 < 5000)
               id(boot_set_lines).execute("Waiting for", network(), "", "", true);
             else
-              id(boot_set_lines).execute("Just had a", "power cut?", "Routers take", "a few min", true);
+              id(boot_set_lines).execute("Power cut?", "Routers take", "a few", "minutes", true);
           } else if (lost) {
             // Tested before the setup branch below on purpose. The fallback AP
             // starts 90 seconds into any outage, so that branch would otherwise
@@ -509,9 +731,16 @@ script:
                                   !provisioning && (wide || id(boot_qr_frame) == 1));
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
-            } else
-              id(boot_set_lines).execute("Wi-Fi", "lost", "open app", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+            } else {
+              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
+              // Only when the lines change: boot_set_lines takes copies of
+              // its strings, and an outage can last hours.
+              if (strcmp(lv_label_get_text(id(boot_la)), "Lost Wi-Fi") != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lb)), id(boot_lost_name).c_str()) != 0 ||
+                  strcmp(lv_label_get_text(id(boot_lc)), "Trying again") != 0)
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
+            }
           } else if (!w->has_sta() || w->is_ap_active()) {
             // Setup: no saved network, or a blank one after "Reset Wi-Fi".
             // Lead with the app, then the hotspot for anyone without an
@@ -520,21 +749,27 @@ script:
             // chain the QR stays up throughout; on 64 it is frame 1. After
             // "Reset Wi-Fi" (owner 4) a last turn says that unplugging the
             // panel takes it back to the networks it already knows.
+            id(boot_was_setup) = true;
+            // Back in setup: the next join decides again how it was set up.
+            if (id(boot_hotspot_setup)) {
+              id(boot_hotspot_setup) = false;
+              id(boot_invited_save).execute();
+            }
             id(boot_qr_cycle).execute(provisioning ? 0 : id(gd_networks).in_setup() ? 4 : 3, w->is_ap_active());
             const int frame = id(boot_qr_frame);
             id(boot_view).execute(wide && !provisioning,
                                   !provisioning && (wide || frame == 1));
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
             } else if (frame == 3) {
-              id(boot_set_lines).execute("Unplug it to", "rejoin", "saved Wi-Fi", "", true);
+              id(boot_set_lines).execute("Unplug it to", "use saved", "Wi-Fi again", "", true);
             } else if (frame == 2) {
               // The hotspot is "Game Day <suffix>", named in on_boot.
               const std::string &name = App.get_name();
-              id(boot_set_lines).execute("Join WiFi", "Game Day", name.substr(name.rfind('-') + 1), "", true);
+              id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), "to set up", true);
             } else
-              id(boot_set_lines).execute("SETUP", "Game Day", "app", "", true);
+              id(boot_set_lines).execute("Scan to", "set up", "or open the", "Game Day app", true);
           } else {
             id(boot_qr_cycle).execute(0, false);
             id(boot_view).execute(false, false);
@@ -557,9 +792,10 @@ script:
       - lambda: |-
           id(boot_qr_cycle).execute(0, false);
           id(boot_view).execute(false, false);
-          // "Looking for" and what: the team, "live NFL games", "your teams"
+          // "Loading scores" and what: the team, "live NFL games", "your teams"
           // (components/gameday/showing.h). A long name scrolls.
-          id(boot_set_lines).execute("", "Looking for", id(gameday_ctl).looking_for(), "", true);
+          const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+          id(boot_set_lines).execute("", wide ? "Loading scores" : "Loading", id(gameday_ctl).looking_for(), "", true);
 
   - id: boot_hide
     then:
@@ -570,6 +806,7 @@ script:
           condition:
             lambda: 'return id(boot_hold_stage) < 2;'
           then:
+            - script.execute: boot_joined_end
             - if:
                 condition:
                   lambda: |-
@@ -623,6 +860,9 @@ script:
                         - if:
                             condition:
                               lambda: |-
+                                // Effects picked before a restart comes back here
+                                // (pages/effects.yaml) and has no scoreboard to wait for.
+                                id(gd_fx_restore).execute();
                                 // On Wi-Fi, but the first scoreboard is not ready: hold
                                 // until it is, or until the cap runs out, rather than
                                 // uncover an empty board.
@@ -656,24 +896,36 @@ script:
       - script.execute:
           id: gd_fx_yield
           reason: "the boot button"
+      - script.execute: boot_joined_end
       - script.execute:
           id: boot_refresh
           via_button: true
       - lvgl.obj.update:
           id: boot_overlay
           hidden: false
+      # boot_refresh(via_button) above started boot_check again, which paints
+      # it twice a second so the QR and the address take their turns on a
+      # panel already showing the board; boot_hide stops it.
       - delay: 20s
       - script.execute: boot_hide
+      # The countdown has the screen from stage 2, and letting go starts this
+      # script again.
+      - if:
+          condition:
+            lambda: 'return id(boot_night_lit) && id(boot_hold_stage) < 2;'
+          then:
+            - lambda: 'id(boot_night_lit) = false;'
+            - script.execute: gd_guard
 
   # Boot button held down, timed from the press. Nothing is erased while the
   # button is down: the hold picks what happens and letting go does it
   # (on_release below), so the owner reads the screen before anything is
   # gone and can still back out.
   #   1.5 s  stage 1: the address, as before
-  #   5 s    stage 2: Keep holding / Wi-Fi reset / in 5s, the bar filling
-  #   10 s   stage 3: Release to / reset Wi-Fi / Hold 10s to / erase all
-  #   20 s   stage 4: Release to / erase all / Hold 10s to / cancel
-  #   30 s   stage 5: Release to / cancel
+  #   5 s    stage 2: Keep holding to / reset Wi-Fi / in 5s, the bar filling
+  #   10 s   stage 3: Let go to / reset Wi-Fi / Hold 10s more / to erase all
+  #   20 s   stage 4: Let go to / erase all / Hold 10s more / to cancel
+  #   30 s   stage 5: Let go to / cancel
   # Letting go in stage 2 or 5 goes back to the address and resets nothing.
   # Stage 6 is a reset on its way, until the restart.
   - id: boot_hold_tick
@@ -684,8 +936,12 @@ script:
           if (held < 5000) {
             if (held >= 1500 && id(boot_hold_stage) < 1) {
               id(boot_hold_stage) = 1;
-              // A panel switched off with a click would show none of this.
+              // A panel dark for the night or switched off with a click would
+              // show none of this.
+              const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
+              if (night_dark) id(boot_night_lit) = true;
               if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
+              if (night_dark) id(gd_guard).execute();
               // In front of whatever else is up (a banner, the heat mark), or
               // the countdown would run where nobody can read it.
               lv_obj_move_foreground(id(boot_overlay));
@@ -720,8 +976,8 @@ script:
             lv_obj_move_foreground(id(boot_overlay));
           }
           if (stage != id(boot_hold_stage)) {
-            static const char *const LOG[] = {"keep holding for a Wi-Fi reset", "release to reset Wi-Fi",
-                                              "release to factory reset", "release to cancel"};
+            static const char *const LOG[] = {"keep holding for a Wi-Fi reset", "let go to reset Wi-Fi",
+                                              "let go to factory reset", "let go to cancel"};
             ESP_LOGI("boot", "Button held %us: %s", (unsigned) (held / 1000), LOG[stage - 2]);
             id(boot_hold_stage) = stage;
           }
@@ -729,18 +985,23 @@ script:
           const int key = stage * 100 + (int) left;
           if (key != shown) {
             shown = key;
+            const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
             char n[16];
+            if (stage == 3 || stage == 4) {
+              // "Hold 10s more" is 13 characters, one more than a 64 px line
+              // holds, so on 64 its first second drops "more".
+              snprintf(n, sizeof(n), "Hold %us more", left);
+              if (!wide && strlen(n) > 12) snprintf(n, sizeof(n), "Hold %us", left);
+            }
             if (stage == 2) {
               snprintf(n, sizeof(n), "in %us", left);
-              id(boot_set_lines).execute("Keep holding", "Wi-Fi reset", n, "", true);
+              id(boot_set_lines).execute(wide ? "Keep holding to" : "Keep holding", "reset Wi-Fi", n, "", true);
             } else if (stage == 3) {
-              snprintf(n, sizeof(n), "Hold %us to", left);
-              id(boot_set_lines).execute("Release to", "reset Wi-Fi", n, "erase all", false);
+              id(boot_set_lines).execute("Let go to", "reset Wi-Fi", n, "to erase all", false);
             } else if (stage == 4) {
-              snprintf(n, sizeof(n), "Hold %us to", left);
-              id(boot_set_lines).execute("Release to", "erase all", n, "cancel", false);
+              id(boot_set_lines).execute("Let go to", "erase all", n, "to cancel", false);
             } else {
-              id(boot_set_lines).execute("Release to", "cancel", "", "", false);
+              id(boot_set_lines).execute("Let go to", "cancel", "", "", false);
             }
           }
           if (stage == 2) {
@@ -753,6 +1014,18 @@ script:
   # happened instead of leaving a stale score on the board. Bluetooth is
   # switched back on by the wifi: on_disconnect handler so the app can find
   # the panel again, exactly as it does on a fresh unit.
+  # Sets boot_lost_name: the first saved network, which is the one the panel
+  # was last on (each connect puts its network at the front) or, after a
+  # Forget, the one it tries next. A network the owner just forgot is never
+  # named, since the panel won't try it again.
+  - id: boot_lost_pick
+    then:
+      - lambda: |-
+          const auto nets = id(gd_networks).list();
+          const std::string name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
+          id(boot_lost_name) = gameday::panel_text(name);
+          id(boot_lost_count) = (int) nets.size();
+
   - id: boot_wifi_lost
     then:
       # The lines below can't show over an effect (pages/effects.yaml)
@@ -776,6 +1049,7 @@ script:
           condition:
             lambda: 'return id(boot_hold_stage) < 2;'
           then:
+            - script.execute: boot_joined_end
             - component.resume: boot_check
             - component.resume: boot_anim
             - script.stop: boot_hide_later
@@ -785,55 +1059,83 @@ script:
             - lambda: |-
                 // Same lines and layout as boot_refresh's lost branch, on
                 // its first frame: text on 64, QR beside the text on 128.
-                const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
+                const bool wide = gameday::card_w() >= 128;
                 id(boot_qr_cycle).execute(0, false);
                 if (id(gd_networks).switching()) {
                   // Left on purpose for another network (wifi: on_disconnect).
                   const std::string joining = id(gd_networks).switching_ssid();
                   id(boot_view).execute(false, false);
-                  id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+                  id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
                   return;
                 }
                 id(boot_view).execute(wide, wide);
-                id(boot_set_lines).execute("Wi-Fi", "lost", "open app", "", true);
+                id(boot_lost_pick).execute();
+                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
 
-  # A panel nobody has picked a team on (no_team_default in the gameday
-  # component) shows the app's QR code with "Pick your / team in / the app"
-  # for one 13 s turn every 3 minutes, until a team is picked. Only over the
-  # board: not while the overlay is up for anything else, during QC, or with
-  # the boot button in use.
-  - id: boot_app_qr_turn
-    mode: single
+  # The joined moment: the panel is on Wi-Fi it was just given. Connected
+  # over the network's name, white, with the win celebration's confetti in
+  # Game Day gold behind it (components/gameday/celebrate_fx.h), full width
+  # with no QR, for BOOT_JOINED_MS (components/gameday/startup.h). Then
+  # boot_refresh's turns take the screen. The canvas is the celebrations'
+  # player's: nothing else plays on it this early after a join.
+  - id: boot_joined_show
+    mode: restart
+    parameters:
+      ssid: string
     then:
+      - lambda: |-
+          const int W = gameday::card_w();
+          // The words where a win's go (celebrate.h): Spleen 16 on 128,
+          // 12 on 64, with the name a line under them in Spleen 8.
+          const ::espn::CelebTextPlace place = ::espn::celeb_text_place(::espn::CelebKind::WIN, W, 64);
+          lv_obj_set_size(id(boot_joined), W, 64);
+          lv_obj_set_width(id(boot_joined_lbl), W);
+          lv_obj_set_width(id(boot_joined_net), W - 4);
+          lv_obj_set_style_text_font(id(boot_joined_lbl),
+                                     place.font == 16 ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font(), 0);
+          lv_obj_set_y(id(boot_joined_lbl), place.y);
+          lv_obj_set_y(id(boot_joined_net), place.line2_y + 2);
+          // A network name can hold characters the fonts lack.
+          lv_label_set_text(id(boot_joined_net), gameday::panel_text(ssid).c_str());
+          ::espn::CelebPlan plan;
+          plan.kind = ::espn::CelebKind::WIN;
+          plan.color = 0xFFD000;
+          plan.alt = ::espn::celeb_alt_for(plan.color);
+          plan.text = "Connected";
+          plan.duration_ms = ::espn::BOOT_JOINED_MS;
+          id(boot_joined_on) = true;
+          lv_obj_set_hidden(id(boot_joined), false);
+          gameday::celebration_player().start(id(boot_fx_canvas), plan);
+      - delay: !lambda 'return ::espn::BOOT_JOINED_MS;'
+      # Ended early already (the boot button, a hide) when it is not on.
       - if:
           condition:
-            lambda: |-
-              auto *w = wifi::global_wifi_component;
-              return w != nullptr && w->is_connected() && id(gameday_ctl).app_qr_turns() &&
-                     id(gameday_ctl).board_ready() && !id(qc_active) &&
-                     lv_obj_is_hidden(id(boot_overlay)) && id(boot_hold_since_ms) == 0 &&
-                     id(boot_button_press_ms) == 0 && !id(boot_show_address).is_running();
+            lambda: 'return id(boot_joined_on);'
           then:
-            - lambda: |-
-                id(boot_app_qr_on) = true;
-                id(boot_qr_since_ms) = 0;  // every turn opens on its first frame
-                ESP_LOGI("boot", "No team yet: the app's QR code takes a turn");
-            - component.resume: boot_check
+            - script.execute: boot_joined_end
             - script.execute:
                 id: boot_refresh
                 via_button: false
-            - lvgl.obj.update:
-                id: boot_overlay
-                hidden: false
-            - delay: 13s
-            - lambda: 'id(boot_app_qr_on) = false;'
-            # The boot button may have taken the overlay meanwhile; it hides
-            # it itself.
-            - if:
-                condition:
-                  lambda: 'return id(boot_hold_stage) == 0 && !id(boot_show_address).is_running();'
-                then:
-                  - script.execute: boot_hide
+
+  # Ends the joined moment early (the boot button, Wi-Fi lost, a hide) or on
+  # time. Stops the player only while it still plays the moment, so a
+  # score's celebration that took it over is never cut short from here.
+  - id: boot_joined_end
+    then:
+      - lambda: |-
+          if (!id(boot_joined_on)) return;
+          id(boot_joined_on) = false;
+          gameday::celebration_player().stop_on(id(boot_fx_canvas));
+          lv_obj_set_hidden(id(boot_joined), true);
+
+  # boot_invited and boot_hotspot_setup are saved at ESPHome's next flash
+  # write, up to a minute on. A second on, after the globals component has
+  # stored them, write them now, so an unplug right after the invitation
+  # doesn't bring it back.
+  - id: boot_invited_save
+    then:
+      - delay: 1s
+      - lambda: 'global_preferences->sync();'
 
   # A mesh system moving the panel to another access point drops Wi-Fi for a
   # few seconds. Wait that long before covering the score, so a drop that
@@ -868,10 +1170,6 @@ interval:
     id: boot_hold_check
     then:
       - script.execute: boot_hold_tick
-  - interval: 3min
-    startup_delay: 3min
-    then:
-      - script.execute: boot_app_qr_turn
 
 # Bluetooth setup (improv_ble, configured in gameday-common.yaml) starts
 # advertising about a second after a boot with no saved network, and the
@@ -895,7 +1193,7 @@ improv_ble:
         hidden: false
     # Draw the current state now rather than on the next poll. Improv also
     # starts 90 s into an outage, and this way that panel keeps saying
-    # Wi-Fi lost instead of flashing SETUP. It fires again on the way back to
+    # Wi-Fi lost instead of flashing the setup screen. It fires again on the way back to
     # AUTHORIZED after a failed handover, which draws Can't join at once.
     - script.execute:
         id: boot_refresh
@@ -906,7 +1204,9 @@ improv_ble:
         id(boot_view).execute(false, false);
         // Name the network the app just handed over, so a wrong pick shows here.
         const std::string joining = wifi::global_wifi_component->get_sta().get_ssid().str();
-        id(boot_set_lines).execute("JOINING", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+        // A join to it was set up from the app (boot_refresh).
+        id(boot_app_ssid) = joining;
+        id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
   on_provisioned:
     # Credentials worked; nudge boot_check's 500ms poll now instead of
     # waiting up to half a second for it to notice and repaint the
@@ -935,11 +1235,11 @@ binary_sensor:
             id(boot_hold_stage) = 6;
             if (stage == 3) {
               ESP_LOGI("boot", "Button released: resetting Wi-Fi");
-              id(boot_set_lines).execute("Wi-Fi reset", "restarting", "", "", false);
+              id(boot_set_lines).execute("Wi-Fi reset", "Restarting", "", "", false);
               id(reset_wifi).press();
             } else {
               ESP_LOGI("boot", "Button released: factory reset");
-              id(boot_set_lines).execute("Erasing all", "restarting", "", "", false);
+              id(boot_set_lines).execute("Erasing all", "Restarting", "", "", false);
               id(factory_reset_btn).press();
             }
             return;
@@ -1004,7 +1304,7 @@ lvgl:
                 width: 124
                 text_align: CENTER
                 long_mode: SCROLL_CIRCULAR
-                text: "Starting"
+                text: ""
                 styles: [boot_st_small]
             - label:
                 id: boot_lb
@@ -1013,7 +1313,7 @@ lvgl:
                 width: 124
                 text_align: CENTER
                 long_mode: SCROLL_CIRCULAR
-                text: ""
+                text: "Starting up"
                 styles: [boot_st_big]
             - label:
                 id: boot_lc
@@ -1047,20 +1347,23 @@ lvgl:
                 indicator:
                   bg_opa: COVER
                   bg_color: 0xFFD000
-            # QR code for the app. boot_view shows and hides it. Always the
+            # QR code for the app or the panel's page (boot_view picks and
+            # shows it). Always the
             # left 64 px: the whole screen of a single panel, taking turns
             # with the lines, or the left half of a 128 px chain with the
             # lines beside it. Listed last so it draws over the lines and bar,
             # and the black box keeps them out from under the code.
             #
             # LVGL encodes it in byte mode at error correction M and picks the
-            # smallest version that fits: the 35 character URL is version 3,
-            # 29x29 modules (Q does not fit at version 3, so M is the
-            # strongest that keeps modules this big). At 64 px that is 2 px
-            # per module, 58 px, with a 3 px lit border as the quiet zone,
-            # which is all that is left on a 64 px panel. Apple's barcode
-            # reader decodes that offline with a dark frame right against
-            # the border; bench it with a real phone before release.
+            # smallest version that fits: the 40 character app link is
+            # version 3, 29x29 modules (Q does not fit at version 3, so M is
+            # the strongest that keeps modules this big). At 64 px that is
+            # 2 px per module, 58 px, with a 3 px lit border as the quiet
+            # zone, which is all that is left on a 64 px panel. Apple's
+            # barcode reader decodes that offline with a dark frame right
+            # against the border; bench it with a real phone before release.
+            # The panel's page, 15 to 23 characters, is always version 2,
+            # 25x25: 50 px with a 7 px border.
             #
             # A QR wants dark modules on a light background, so the light
             # modules and the border are the lit ones. They are grey, not
@@ -1088,6 +1391,48 @@ lvgl:
                       light_color: 0xA0A0A0
                       dark_color: 0x000000
                       text: "https://app.gameday-scoreboard.com/setup"
+            # The joined moment (boot_joined_show), over everything else
+            # here. The canvas is a single PSRAM buffer at the widest
+            # layout; a single panel shows its left half.
+            - obj:
+                id: boot_joined
+                scrollbar_mode: "OFF"
+                x: 0
+                y: 0
+                width: 128
+                height: 64
+                bg_opa: COVER
+                bg_color: 0x000000
+                radius: 0
+                pad_all: 0
+                border_width: 0
+                hidden: true
+                widgets:
+                  - canvas:
+                      id: boot_fx_canvas
+                      x: 0
+                      y: 0
+                      width: 128
+                      height: 64
+                  - label:
+                      id: boot_joined_lbl
+                      x: 0
+                      y: 15
+                      width: 128
+                      text_align: CENTER
+                      text: "Connected"
+                      text_color: 0xFFFFFF
+                      text_font: spleen_16
+                  - label:
+                      id: boot_joined_net
+                      x: 2
+                      y: 35
+                      width: 124
+                      text_align: CENTER
+                      long_mode: SCROLL_CIRCULAR
+                      text: ""
+                      text_color: 0xFFD000
+                      text_font: spleen_8
 
 esphome:
   on_boot:

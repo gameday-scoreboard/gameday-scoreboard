@@ -19,10 +19,12 @@ conference id.
 The college basketball team lists (men's and women's) are Division I only,
 but they can trail a school that just finished moving up; see
 college_basketball_teams(). Women's college volleyball's list is not Division
-I's at all; see college_volleyball_teams().
+I's at all; see college_volleyball_teams(). Men's college hockey's list
+holds Division II and III schools too; see college_hockey_teams().
 """
 
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -33,6 +35,7 @@ SITE_ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 STANDINGS_ROOT = "https://site.api.espn.com/apis/v2/sports"
 D1_GROUP = "50"  # NCAA Division I, the parent of every D1 basketball conference
 VOLLEYBALL_D1_GROUP = "90"  # the same in women's volleyball
+HOCKEY_D1_GROUP = "51"  # the same in men's hockey ("NCAA Mens Hockey")
 SITE = f"{SITE_ROOT}/football"
 
 # ESPN conference group ids that make up the FBS.
@@ -56,7 +59,7 @@ sys.path.insert(0, str(COMPONENT))
 from leagues_table import leagues  # noqa: E402
 
 # Fewest teams a fresh list may have before the run is treated as a bad read.
-MIN_TEAMS = {"NFL": 32, "NCAA": 120, "MLB": 30, "NBA": 30, "NHL": 32, "WNBA": 13, "MLS": 29, "EPL": 20, "MCBB": 350, "WCBB": 350, "WCVB": 340}
+MIN_TEAMS = {"NFL": 32, "NCAA": 120, "MLB": 30, "NBA": 30, "NHL": 32, "WNBA": 13, "MLS": 29, "EPL": 20, "MCBB": 350, "WCBB": 350, "WCVB": 340, "MCHK": 60, "NWSL": 14}
 
 
 # ESPN returns 403 to most unfamiliar agents but accepts ones that start with "curl/".
@@ -145,6 +148,51 @@ def college_volleyball_teams(league, path):
     return list(found.values())
 
 
+def college_hockey_teams(league, path):
+    """ESPN's men's hockey team list mixes Division I with Division II and
+    III schools (116 teams in December 2026). The D1 standings, one table
+    per conference under group 51, name the members (62 then), but some of
+    their names are off ("Alaska Bulldogs" for the Nanooks, Union's old
+    "Dutchmen"), so each member takes its name and abbreviation from the
+    team list where it is there. A D1 school the standings miss stops the
+    run (check_hockey_scoreboards)."""
+    listed = {int(e["team"]["id"]): e["team"] for e in
+              get(f"{SITE_ROOT}/{path}/teams?limit=1000")["sports"][0]["leagues"][0]["teams"]}
+    standings = get(f"{STANDINGS_ROOT}/{path}/standings?group={HOCKEY_D1_GROUP}")
+    found = {}
+    for conf in standings.get("children", []):
+        for entry in conf.get("standings", {}).get("entries", []):
+            t = listed.get(int(entry["team"]["id"]), entry["team"])
+            tid = int(t["id"])
+            found[tid] = (league, tid, t["abbreviation"], " ".join(t["displayName"].split()), 0)
+    check_hockey_scoreboards(path, found)
+    return list(found.values())
+
+
+def check_hockey_scoreboards(path, found):
+    """A D1 school missing from the standings still plays D1 schools: every
+    team that met two or more different D1 teams in the last four weeks'
+    scoreboards has to be in found. An exhibition against a lower division
+    school is one team met, so it doesn't count."""
+    met = {}
+    day = datetime.date.today()
+    for _ in range(28):
+        day -= datetime.timedelta(days=1)
+        data = get(f"{SITE_ROOT}/{path}/scoreboard?limit=300&dates={day:%Y%m%d}")
+        for ev in data.get("events", []):
+            ids = [int(c["id"]) for c in ev["competitions"][0]["competitors"]]
+            for a in ids:
+                for b in ids:
+                    if a != b and b in found:
+                        met.setdefault(a, set()).add(b)
+    missing = sorted(tid for tid, opps in met.items() if tid not in found and len(opps) >= 2)
+    if missing:
+        sys.exit(f"MCHK: teams {missing} played D1 teams but aren't in the D1 standings")
+    if len(met) < len(found) // 2:
+        sys.exit(f"MCHK: only {len(met)} teams in four weeks of scoreboards; is it the off season?")
+    print(f"MCHK: {len(met)} teams in four weeks of scoreboards, every one that met two D1 teams is listed")
+
+
 def volleyball_name(t):
     """Volleyball's standings can leave a school without a mascot, filling
     the name with the school again ("Valparaiso VALPARAISO" in November
@@ -204,6 +252,8 @@ def main():
             fresh = college_basketball_teams(lg, paths[lg])
         elif lg == "WCVB":
             fresh = college_volleyball_teams(lg, paths[lg])
+        elif lg == "MCHK":
+            fresh = college_hockey_teams(lg, paths[lg])
         else:
             fresh = pro_teams(lg, paths[lg])
         print(f"{lg}: {len(fresh)} teams")
@@ -229,7 +279,7 @@ def main():
         "  uint32_t group;  // conference group id for the college scoreboard, 0 otherwise",
         "};",
         "",
-        "constexpr Team kTeams[] = {",
+        "inline constexpr Team kTeams[] = {",
     ]
     for lg, _path in table:
         for league, tid, abbr, name, group in by_league.get(lg, []):
@@ -237,13 +287,14 @@ def main():
     lines += [
         "};",
         "",
-        "constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);",
+        "inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);",
         "",
         "}  // namespace espn",
         "",
     ]
     OUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"wrote {OUT}")
+    print("next: scripts/build_home_teams.py (--fetch when a college was added), then scripts/build_web.py")
 
 
 if __name__ == "__main__":

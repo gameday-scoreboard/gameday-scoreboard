@@ -1,21 +1,42 @@
 ---
-title: "WizMote remote"
-description: "Pair a WiZ WizMote with the panel and use it for power, brightness, night mode and four buttons you set to any team, a league's live games, a playlist, a sport, or a page like the Clock, Smart board, an effect or an effect playlist."
+title: "WiZmote remote"
+description: "Where to get a WiZmote, how to pair it with the panel, and what its buttons do: power, brightness, night mode and four buttons you set to any team, a league's live games, a playlist, a sport, or a page like the Clock, Smart board, an effect or an effect playlist."
 sidebar:
   order: 12
 ---
 
-The panel works with a WiZ WizMote, the small battery remote sold for WiZ smart bulbs. It talks to the panel directly, with no hub and no app, and works whether or not your phone is nearby.
+The panel works with the WiZmote, the small battery remote WiZ sells for its smart bulbs. It talks to the panel directly, with no hub and no app, and works whether or not your phone is nearby. With it you can:
+
+- turn the panel on and off, and make it brighter or dimmer from across the room
+- dim it right down for the night with one press, or light it up during the [night schedule](/using/brightness-and-clock/)
+- jump to a team, a playlist, a league's live games, the Clock, the Smart board or an effect with buttons **1** to **4**, each set to what you like
+
+You don't need one. Without a remote, **Remote** on the device page's Device tab is a single **Add a remote** row, and nothing else on the page mentions remote buttons.
+
+## Get one
+
+Look for the WiZ remote (Amazon lists it as the WiZ Remote Light Switch). It runs on two AAA alkaline batteries (WiZ says not to use zinc-carbon ones) and needs no WiZ bulbs or WiZ app to work with the panel.
+
+[WiZmote on Amazon](https://link.amazon/B041Y2Gdy)
+
+As an Amazon Associate I earn from qualifying purchases.
 
 ## Pairing
 
-1. Open **Remote** on the device page's Device tab, or **Remote** in the Game Day app (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android).
-2. Turn on **Discovery**. The status line says **Discovery on: press any button on the remote**.
-3. Press any button on the WizMote.
+1. Open the device page's Device tab and tap **Add a remote**.
+2. Press any button on the WiZmote within 30 seconds, close to the panel. The page says **Press any button on your WiZmote** while the panel listens.
 
-The panel pairs with that remote and turns Discovery off by itself. The status line says **Paired:** and the remote's address. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on. Pressing the remote that is already paired while Discovery is on turns Discovery off and does nothing else either.
+The panel pairs with that remote, and the full **Remote** section opens with the remote's status and buttons 1 to 4. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on.
 
-The panel pairs with one remote at a time. Pairing another one replaces the first. **Unpair remote** in the same section forgets the paired remote, and the status says **No remote paired**. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after. Discovery always starts off after the panel restarts, so a remote you haven't paired can't take over the panel.
+If the panel hears no remote in 30 seconds, it stops listening and the page says **No remote heard**. Tap **Try again**. **Cancel** stops listening sooner.
+
+The panel listens only after you tap **Add a remote**, and only for those 30 seconds. A WiZmote pressed at any other time, yours or a neighbor's, does nothing, and nothing ever pops up offering to pair one. After a restart the panel isn't listening.
+
+The panel pairs with one remote at a time. **Pair a different remote** in the **Remote** section listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
+
+:::note[Coming in the next app update]
+In the Game Day app, **Remote** pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4. Until your app has it, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+:::
 
 ## The buttons
 
@@ -30,23 +51,21 @@ The panel pairs with one remote at a time. Pairing another one replaces the firs
 
 The brightness buttons move the same **Brightness** setting as the device page and the app.
 
-During the [night schedule](/using/brightness-and-clock/)'s hours the panel stays at its night setting: the brightness buttons change the daytime brightness for the morning, and a screen that's off for the night stays off, whatever you press, until the hours end or a game of yours goes live. To light it up at night, turn **Night schedule** off under **Screen** on the device page's Display tab.
-
-During the night schedule's hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
+During the [night schedule](/using/brightness-and-clock/)'s hours the remote can always light the panel. **ON**, the brighter button and the numbered buttons, except one set to **Nothing** or an empty slot, turn night mode off for the rest of that night, at the panel's normal brightness. **NIGHT** does the same at the night level, about 8% of full, and pressing it again goes back to the schedule. Dimmer does nothing while night mode has the panel dimmed or dark, since it's already as dim as you set it. The next night the schedule runs as usual.
 
 ## The numbered buttons
 
-Buttons 1 to 4 are the first four teams in your favorites list, in order. While the remote is paired, the device page marks them **remote button 1** to **4** under **Favorites** on the Teams tab. Each button also turns on a panel that is off.
+Buttons 1 to 4 are the first four teams in your favorites list, in order. While the remote is paired, the device page marks them **remote button 1** to **4** under **Favorites** on the Teams tab. Each button also turns on a panel that is off, unless its slot is empty.
 
 - In **Favorite teams**, a button jumps to that favorite. If its game is on, the panel stays on it; otherwise its card shows for a moment and the panel carries on through your favorites.
 - In **Live games**, a button switches the panel to Favorite teams and jumps to that favorite. A button set to **Live games** (below) switches it back.
-- A button for an empty slot does nothing.
+- A button for an empty slot does nothing: a panel that is off stays off, and [night mode](/using/brightness-and-clock/#night-schedule) stays on.
 
 To change what a button does, reorder your favorites on the device page or in the app. See [Favorite teams](/using/favorites/).
 
-**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist no longer moves the buttons.
+**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
-The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey, soccer (MLS and Premier League) and volleyball (women's college). Under each sport, in this order:
+The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
 - **All NFL live games** (one for each league in the sport): Live games in that league only. See [One league's live games](#one-leagues-live-games).
 - **My football teams**: your favorites in that sport, the same as that sport's row under Playing. It's listed when you have two or more favorites in the sport and favorites in another sport too.
@@ -59,7 +78,7 @@ The rest of the choices:
 - A **playlist**, or **My football teams** and the other sport rows: the panel switches to Favorite teams, plays it and shows its name on the board for a moment, in the playlist's [color and icon](/using/favorites/#playlists) if you gave it one.
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
-- **Nothing**.
+- **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
 - A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** on the device page. Pressing it while that page is already up leaves it there.
 - One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
@@ -77,7 +96,7 @@ It stays on through a restart, and ends when you pick a mode, a playlist or anot
 
 ### A team on a button only
 
-Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake.
+Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake. Until you press its button the panel doesn't read its games, and the weather, the ticker's other scores and Flights update as they do without it.
 
 Press the button and the panel switches to Favorite teams and shows only that team: its game while it's on, its next or last game otherwise. Your other favorites don't take the panel over meanwhile. It stays on that team through a restart, and ends the same way as a league's live games.
 

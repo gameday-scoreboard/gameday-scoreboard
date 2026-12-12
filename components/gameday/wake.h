@@ -104,7 +104,9 @@ inline bool wake_window(int64_t kick, int64_t now, uint8_t lead) {
 struct WakeState {
   int64_t woke_for{0};   // the kickoff the panel last woke for
   int64_t ended_at{0};   // when the owner's game stopped being live, 0 when none is ending
-  uint32_t linger_s{0};  // how long that final stays up
+  // How long that final stays up. While lit, the wait for the game the
+  // panel woke for, in that game's league, set at the wake.
+  uint32_t linger_s{0};
   bool was_live{false};
   bool asleep{false};  // After the game turned the panel off and nothing has turned it on since
   // A remote button that follows something (a team, a playlist, Live games)
@@ -112,7 +114,35 @@ struct WakeState {
   // or Smart board stays down until a game of the owner's is live again,
   // so it comes back after that game's final.
   bool held{false};
+  // The wake turned the panel on, and since then no game of the owner's was
+  // live, nobody turned it off, went away (WakeInputs::away) or picked
+  // another team or playlist, and, unless After the game is Turn off, no
+  // start has stopped being near.
+  bool lit{false};
 };
+
+// What the panel knows about the owner's games being on.
+struct OwnerGames {
+  bool away{false};        // a page other than the Scoreboard or Weather is picked
+  bool others{false};      // Live games on a live game, which can be anyone's
+  bool followed{false};    // a game the panel follows is on (never while away)
+  bool board{false};       // the owner's game on the board was on at its last read, once a minute while away
+  bool scan_board{false};  // the last Live games scan had that game on
+  bool scan_other{false};  // and another game of the owner's, which nothing reads while away
+};
+
+// For the night schedule. Away, a scan is too old to go by: no new one comes,
+// so a game it had on would keep the panel bright all night.
+inline bool owner_live_night(const OwnerGames &o) {
+  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed;
+}
+
+// For Wake and After the game. Picking a page isn't the game ending, so away
+// the game counts until its final is read. Another game of the owner's counts
+// until the Scoreboard is back, since nothing reads its final.
+inline bool owner_live_wake(const OwnerGames &o) {
+  return owner_live_night(o) || (o.away && (o.others ? o.scan_other : o.board));
+}
 
 struct WakeInputs {
   bool clock_valid{false};
@@ -121,9 +151,22 @@ struct WakeInputs {
   int64_t kick{0};  // the soonest start of a game of the owner's still ahead, 0 for none
   bool owner_live{false};
   uint32_t linger_s{0};  // the league's linger, for a game that ends now
+  uint32_t kick_linger_s{0};  // the linger of kick's own league, for a wake that finds it called off
+  bool power_on{true};
+  bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
+  bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
 };
 
 enum class WakeStep : uint8_t { NONE, WAKE, SLEEP };
+
+// The owner took the panel back from the wake (turned it off, picked a page,
+// a team or a playlist): a game called off no longer turns it off.
+inline void wake_unlit(WakeState &s) {
+  if (!s.lit)
+    return;
+  s.lit = false;
+  s.ended_at = 0;
+}
 
 // One tick. WAKE turns Power on (the panel only does it when Power is off),
 // SLEEP turns it off. Each fires once: once per kickoff, once per final.
@@ -133,7 +176,10 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
     s.ended_at = 0;
     return WakeStep::NONE;
   }
+  if (!in.power_on || in.away)
+    wake_unlit(s);
   if (in.owner_live) {
+    s.lit = false;
     s.was_live = true;
     s.ended_at = 0;
     s.held = false;
@@ -154,10 +200,29 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
   if (p.on && near && s.woke_for != in.kick) {
     s.woke_for = in.kick;
     s.asleep = false;
+    if (!in.power_on)
+      s.lit = true;
+    if (s.lit)
+      s.linger_s = in.kick_linger_s;  // that game's league, kept for a called-off game's wait
     return WakeStep::WAKE;
+  }
+  // Lit for a game that was called off: no final comes, so the wait starts
+  // when no start is near. Only Turn off waits; with the other choices the
+  // panel stays on, and is no longer lit, so Turn off picked days later
+  // doesn't turn it off over this game.
+  if (s.lit) {
+    if (p.after != (uint8_t) After::OFF) {
+      if (!near && !in.others)
+        s.lit = false;
+    } else if (near || in.others) {
+      s.ended_at = 0;
+    } else if (s.ended_at == 0) {
+      s.ended_at = in.now;
+    }
   }
   if (s.ended_at != 0 && in.now - s.ended_at >= (int64_t) s.linger_s) {
     s.ended_at = 0;
+    s.lit = false;
     // The next game is already near: that is game time, not between games.
     if (!near && p.after == (uint8_t) After::OFF && !s.asleep) {
       s.asleep = true;

@@ -1,0 +1,173 @@
+{
+ "events": [
+  {
+   "id": "401921632",
+   "name": "Capital.com Australian Open",
+   "tournament": {
+    "cutRound": 2,
+    "cutScore": 0,
+    "cutCount": 0
+   },
+   "status": {
+    "type": {
+     "state": "pre",
+     "completed": false
+    }
+   },
+   "competitions": [
+    {
+     "id": "401921632",
+     "status": {
+      "period": 0,
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "detail": "December 3 - 6",
+       "shortDetail": "12/3 - 12/6"
+      }
+     },
+     "competitors": [
+      {
+       "id": "10067",
+       "status": {
+        "displayValue": "2026-12-02T20:55:00Z",
+        "period": 1,
+        "teeTime": "2026-12-02T20:55Z",
+        "startHole": 10,
+        "thru": 0,
+        "playoff": false,
+        "type": {
+         "name": "STATUS_SCHEDULED",
+         "state": "pre"
+        },
+        "position": {
+         "displayName": "-",
+         "isTie": false
+        }
+       },
+       "score": {
+        "value": 0.0,
+        "displayValue": "-"
+       },
+       "linescores": [
+        {
+         "period": 1
+        },
+        {
+         "period": 2
+        }
+       ],
+       "athlete": {
+        "displayName": "James Marchesani",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/aus.png"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "courses": [
+    {
+     "id": "11193",
+     "name": "Kingston Heath GC",
+     "totalYards": 7316,
+     "shotsToPar": 71,
+     "host": true,
+     "holes": [
+      {
+       "number": 1,
+       "shotsToPar": 4,
+       "totalYards": 479
+      },
+      {
+       "number": 2,
+       "shotsToPar": 3,
+       "totalYards": 166
+      },
+      {
+       "number": 3,
+       "shotsToPar": 4,
+       "totalYards": 400
+      },
+      {
+       "number": 4,
+       "shotsToPar": 4,
+       "totalYards": 294
+      },
+      {
+       "number": 5,
+       "shotsToPar": 4,
+       "totalYards": 435
+      },
+      {
+       "number": 6,
+       "shotsToPar": 4,
+       "totalYards": 359
+      },
+      {
+       "number": 7,
+       "shotsToPar": 4,
+       "totalYards": 478
+      },
+      {
+       "number": 8,
+       "shotsToPar": 5,
+       "totalYards": 612
+      },
+      {
+       "number": 9,
+       "shotsToPar": 4,
+       "totalYards": 370
+      },
+      {
+       "number": 10,
+       "shotsToPar": 5,
+       "totalYards": 574
+      },
+      {
+       "number": 11,
+       "shotsToPar": 3,
+       "totalYards": 154
+      },
+      {
+       "number": 12,
+       "shotsToPar": 4,
+       "totalYards": 477
+      },
+      {
+       "number": 13,
+       "shotsToPar": 4,
+       "totalYards": 459
+      },
+      {
+       "number": 14,
+       "shotsToPar": 5,
+       "totalYards": 488
+      },
+      {
+       "number": 15,
+       "shotsToPar": 3,
+       "totalYards": 492
+      },
+      {
+       "number": 16,
+       "shotsToPar": 4,
+       "totalYards": 427
+      },
+      {
+       "number": 17,
+       "shotsToPar": 3,
+       "totalYards": 187
+      },
+      {
+       "number": 18,
+       "shotsToPar": 4,
+       "totalYards": 465
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

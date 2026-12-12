@@ -3,6 +3,31 @@
 Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 403 to most other agents).
 
+## Trimmed to what the panel reads
+
+Every ESPN document here (the `day_`, `event_`, `scoreboard_`, `schedule_`,
+`team_`, `summary_`, `rankings_`, `news_`, `golf_` and `espn_` files and
+`f1/`) holds only the fields the panel's parsers read. The scores, clocks,
+names, records and plays they use are as ESPN sent them, numbers and key
+order included; ESPN's articles and recaps, the betting providers' lines the
+panel doesn't show, and the links to pages, photos and videos are gone.
+A parse of a trimmed file gives what a parse of the recording gave.
+
+`espn_fields.json` lists those fields: every ArduinoJson filter the parsers
+build, merged. `scripts/espn_fixture_trim.py` keeps both in step:
+
+- A new recording: `python3 scripts/espn_fixture_trim.py trim
+  tests/fixtures/<file>` before it is committed. `make -C tests` fails on a
+  fixture that holds a field no parser reads, and names the command.
+- A parser that starts reading a new field: `python3
+  scripts/espn_fixture_trim.py learn` rewrites `espn_fields.json` from the
+  parsers. A field already trimmed away is gone from the old files, so a
+  test of it needs a recording that has it.
+
+`golf_rsm_2026.json` (a course's pars, the cut and rounds to par) and
+`plays_*.json` (one list per play) are already shapes of their own, not
+ESPN's, and aren't checked.
+
 | File | Source |
 | --- | --- |
 | `team_nfl_dal.json` | `.../football/nfl/teams/dal` |
@@ -12,7 +37,7 @@ Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 | `schedule_ncaa_bc.json` | `.../football/college-football/teams/103/schedule`, trimmed to the first 5 events (recorded 2026-09-08; the first is already final) |
 | `scoreboard_ncaa_live.json` | `.../football/college-football/scoreboard?groups=80&limit=200` (mix of pre, in, post) |
 | `scoreboard_ncaa_live.json.gz` | `scoreboard_ncaa_live.json` gzipped by Python (file name in the header, mtime 0) |
-| `espn_team_nfl_dal.json.gz` | `.../football/nfl/teams/dal` as ESPN sends it with `Accept-Encoding: gzip`, still compressed (recorded 2026-10-13) |
+| `espn_team_nfl_dal.json.gz` | `.../football/nfl/teams/dal` recorded with `Accept-Encoding: gzip` (2026-10-13), trimmed and gzipped again by Python |
 | `scoreboard_ncaa_conf_titles.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20251206`, conference title games, all final (recorded 2026-10-08) |
 | `scoreboard_ncaa_cfp_quarterfinals.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20260101`, CFP quarterfinals at neutral sites (recorded 2026-10-08) |
 | `scoreboard_ncaa_cfp_final.json` | `.../college-football/scoreboard?groups=80&limit=300&dates=20260119`, CFP national championship (recorded 2026-10-08) |
@@ -35,15 +60,25 @@ Recorded from ESPN on 2026-09-05 with a `curl/8.0` User-Agent (ESPN returns
 | `schedule_wnba_dal_offseason.json` | `.../basketball/wnba/teams/3/schedule` after the season: 44 regular-season finals (27-17) and a first-round loss (recorded 2026-10-31) |
 | `schedule_mlb_nyy_offseason.json` | `.../baseball/mlb/teams/10/schedule` after the ALDS: the five playoff games only, so the record is the team read's (recorded 2026-10-31) |
 | `schedule_mls_cin_2025.json` | `.../soccer/usa.1/teams/18267/schedule?season=2025`: results newest first, draws, and the playoffs named by season type (recorded 2026-10-31) |
+| `event_nwsl_final.json` | `.../soccer/usa.nwsl/scoreboard/401934232`, the 2026 NWSL final: KC 2-1 at WAS, two goals in stoppage time, no records (recorded 2026-12-08) |
+| `team_nwsl_kc.json` | `.../soccer/usa.nwsl/teams/20907` after the season: no next game, record 16-5-9 (recorded 2026-12-08) |
+| `schedule_nwsl_kc_2026.json` | `.../soccer/usa.nwsl/teams/20907/schedule?season=2026`: 30 regular-season games (16-5-9) and three playoff wins, the rounds named "Playoffs - Quarterfinals" to "Playoffs - Championship" (recorded 2026-12-08) |
 | `schedule_ncaa_ala_2025_post.json` | `.../college-football/teams/333/schedule?season=2025&seasontype=3`: two playoff games, the second "at the Rose Bowl Presented by Prudential" (recorded 2026-10-31) |
 | `schedule_nba_phi_2026_post.json` | `.../basketball/nba/teams/20/schedule?season=2026&seasontype=3`: two playoff series, "East Semifinals - Game 4" last (recorded 2026-10-31) |
-| `schedule_mlb_col_missed.json` | `.../baseball/mlb/teams/27/schedule` during the playoffs, for a team that missed them: the season's year and an empty `events` list, as ESPN sent it (recorded 2026-10-31) |
+| `schedule_mlb_col_missed.json` | `.../baseball/mlb/teams/27/schedule` during the playoffs, for a team that missed them: the season's year and an empty `events` list (recorded 2026-10-31) |
 
 | `schedule_nba_dal_inseason.json` | `.../basketball/nba/teams/6/schedule` in season: seven finals (4-3) and 73 games ahead, NBA Cup notes (recorded 2026-11-03) |
 | `schedule_nhl_ana_inseason.json` | `.../hockey/nhl/teams/25/schedule` in season: 14 finals (6-7-1, one overtime loss) and 70 games ahead (recorded 2026-11-03) |
 | `schedule_nhl_ana_2026.json` | `.../hockey/nhl/teams/25/schedule?season=2026&seasontype=2`: 82 finals, 15 in overtime and 8 in a shootout, 43-33-6 (recorded 2026-11-03) |
 | `schedule_mcbb_ala_2026_post.json` | `.../basketball/mens-college-basketball/teams/333/schedule?season=2026&seasontype=3`: three NCAA tournament games, "Midwest Region - Sweet 16" last (recorded 2026-11-03) |
+| `schedule_wcbb_sc_2026_post.json` | `.../basketball/womens-college-basketball/teams/2579/schedule?season=2026&seasontype=3`: six NCAA tournament games, the title game lost last (recorded 2026-12-09) |
+| `schedule_mchk_wis_2026_post.json` | `.../hockey/mens-college-hockey/teams/275/schedule?season=2026`, cut to the four NCAA tournament games: "Worcester Regional Final" won, then the final, "NCAA Men's Hockey National Championship", lost (recorded 2026-12-09) |
+| `schedule_wcvb_mia_2026.json` | `.../volleyball/womens-college-volleyball/teams/2390/schedule`: 29 regular-season finals (18-11) and an NCAA first round win, season type 3; the second round loss on 12/4 isn't in it (recorded 2026-12-09) |
 | `plays_nba_20261107.json` | `.../basketball/nba/summary?event=<id>` for three 11/7 finals (SA @ POR, HOU @ PHX, ORL @ GS), the play-by-play cut to what the panel's live read carries for each play: `[wallclock (Unix s), type.text, text (scoring plays only), scoreValue, team.id, homeScore, awayScore]`, and each team's id, abbreviation and color. 17 dunks and 9 alley-oops; the big plays test replays it at 10 s reads (recorded 2026-11-08) |
+| `golf_competitors.json` | `.../golf/<tour>/scoreboard`, one golfer or two from each of five events, cut to `id`, `athlete.displayName`, `athlete.flag.href`, `score`, and per round `period`, `displayValue` and each hole's `period` and `value`; each event keeps its `id`, `name` and `competitions[0].status`. The 2026 RSM Classic final (Marco Penge, round 1 from the 10th tee), the World Wide Technology Championship in round 2 (Ben James from the 10th tee through 9, Beau Hossler even through 13), the 2026 Masters final (Xander Schauffele from the 1st tee all week; Bryson DeChambeau missed the cut, so round 3 is `"-"` with no holes and there is no round 4), the LPGA CME Group Tour Championship final (Jeeno Thitikul: to-par per round, no holes) and the DP World Australian Open before round 1 (Peter Lonard: no `displayValue`). The last event, id 0, holds two edited copies of Penge, one with `linescores: []` and one with no flag; no recorded golfer had either (the RSM recorded 2026-11-23, the Masters fetched 2026-12-03 from `scoreboard?dates=20260412`, the others by 2026-12-02) |
+| `golf_competitor_rsm_raw.json` | one entry of `competitors` from `.../golf/pga/scoreboard` at the 2026 RSM Classic final: Michael Thorbjornsen, the biggest of the 147 golfers (7,705 B as ESPN sent him, statistics and all, before the trim). `test_golf_scores` and the `golf_competitor` heap case read it through the golfer filter (recorded 2026-11-23) |
+| `golf_competitor_rsm_greyserman_raw.json` | one entry of `competitors` from the same RSM final recording: Max Greyserman, whose round 1 on the Plantation course has an eagle 3 on its par 5 18th (`scoreType` "-2"). `test_golf_moments` reads it through the golfer filter to fire an eagle from ESPN's own hole par on a course the read's pars don't fit (recorded 2026-11-23) |
+| `golf_rsm_field.json` | `.../golf/pga/scoreboard` at the 2026 RSM Classic final, the whole field of 147 golfers cut to `id`, `athlete.displayName` and each round's `period` and `displayValue`, for places after each round (recorded 2026-11-23) |
 
 The other six `schedule_*` files recorded on 2026-10-31 (not `schedule_mlb_col_missed.json`), and the four recorded on 2026-11-03, keep only the fields a schedule parse reads
 (every event, each cut to its date, season type, week, status, notes,
@@ -62,9 +97,8 @@ disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 
 Game summaries (`.../summary?event=<id>`, the document the Game leaders card
 reads at halftime and the final), recorded 2026-10-28. Each is trimmed to its
-`header`, `leaders`, `boxscore` and the small top-level objects; the plays,
-drives, videos and news that make up most of the 400 KB to 1.2 MB document are
-emptied but their keys kept, so the filter still skips them.
+`header`, `leaders` and `boxscore`; the plays, drives, videos and news that
+make up most of the 400 KB to 1.2 MB document are gone.
 
 | File | Source |
 | --- | --- |
@@ -245,6 +279,40 @@ later-today cards:
 | --- | --- |
 | `day_nba_20261015.json` | `.../basketball/nba/scoreboard?dates=20261015`, two games to come: TOR @ NY (no TV listed) and OKC @ HOU (NBA TV) |
 
+A past day for each league the live games scan and the team-day read had
+no day for, recorded 2026-12-08 with `?dates=` (`test_league_days`). Every
+game in them is a final:
+
+| File | Source |
+| --- | --- |
+| `day_wnba_20260830.json` | `.../basketball/wnba/scoreboard?dates=20260830`, four finals: 401857186 MIN @ ATL 81-89 first, 401857189 CON @ DAL 71-97 last |
+| `day_mls_20261028.json` | `.../soccer/usa.1/scoreboard?dates=20261028`, fourteen finals at "FT", four of them draws (PHI @ NSH 0-0), by kickoff, with games at the same time not in event id order (761917 COL @ SJ before 761916 HOU @ SEA) |
+| `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
+| `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
+| `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
+
+Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
+`site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
+Each whole document is about 275 KB, so these keep events[0]'s id, name,
+tournament (with the cut), status and courses, and
+competitions[0]'s id, status and a few golfers. Each golfer keeps id,
+sortOrder, status, score, linescores and athlete.displayName and flag; the
+other golfers, links, league, broadcasts, leaders, statistics and headshots
+are dropped. Nothing in what is kept was edited.
+
+| File | Source |
+| --- | --- |
+| `golf_lb_rsm.json` | `league=pga&event=401850981`, the RSM Classic after the final: Seaside (host, par 70) and Plantation (par 72), cut -2 with 66 through. Golfers: Marco Penge (in the playoff, round 5, start hole 0), Denny McCarthy (round 4 from the 10th tee), Nick Hardy (from the 1st), Zach Bauchou (missed the cut, no thru) and Cameron Champ (withdrew in round 1: STATUS_CUT with "WD") |
+| `golf_lb_masters.json` | `league=pga&event=401811941`, the 2026 Masters after the final: Augusta National, par 72, cut +4 with 50 through. Golfers: Xander Schauffele (finished) and Bryson DeChambeau (missed the cut) |
+| `golf_lb_aus.json` | `league=eur&event=401921632`, the Australian Open before round 1: Kingston Heath, whose 15th ESPN lists as a par 3 of 492 yards, cut round 2 not made yet. Golfer: James Marchesani, off the 10th tee at 8:55 PM UTC |
+| `golf_lb_hero_live.json` | `league=pga&event=401850982`, the Hero World Challenge during round 1, recorded live at 2:01 PM CT on 2026-12-03: Albany GC (par 72), no cut; Xander Schauffele through 12 and Tiger Woods through 13 (`in`), Akshay Bhatia done for the day (`post`, thru 18) |
+
+Recorded 2026-12-02, the 2026 RSM Classic final, for `test_golf_moments.cpp`:
+
+| File | Source |
+| --- | --- |
+| `golf_rsm_2026.json` | `.../golf/pga/scoreboard` and `.../golf/leaderboard`, reduced to the Seaside course's par and yards per hole, the cut, every golfer's rounds to par (`field`, 147) and hole by hole strokes for the top 40 (`golfers`, holes in hole order) |
+
 Not from ESPN: `set_cases.json` is a table of `POST /gameday/set` requests and
 the settings they leave in `/gameday/state`. `test_set.cpp` runs it through
 `set_request.h`, and `tests/web/mock_device.py --selftest` through the device
@@ -279,3 +347,45 @@ companion app's tests read them, so a firmware change to the API updates
 them in the same PR. `GET /gameday/heap` (a bench reading) and
 `/gameday/demo` (demo builds only) are not part of the API the apps use and
 have no fixture.
+
+Golf, from the tours' scoreboard documents (`.../golf/<tour>/scoreboard`),
+recorded 2026-11-06 at about 16:55 UTC while all three events were in
+their second round, and a final read back with `?dates=20261101`:
+
+| File | Source |
+| --- | --- |
+| `scoreboard_pga_20261106.json` | `.../golf/pga/scoreboard`, World Wide Technology Championship, round 2 in progress: Ben James leads at -11, through 9 of round 2 (the PGA document carries hole-by-hole linescores) |
+| `scoreboard_lpga_20261106.json` | `.../golf/lpga/scoreboard`, TOTO Japan Classic, round 2 complete for the day: Nasa Hataoka leads at -12 (no hole-by-hole linescores in this document) |
+| `scoreboard_eur_20261106.json` | `.../golf/eur/scoreboard`, Abu Dhabi Aldar Championship, round 2 complete for the day: Tyrrell Hatton leads at -12 |
+| `scoreboard_pga_final_20261101.json` | `.../golf/pga/scoreboard?dates=20261101`, VidantaWorld Mexico Open, Final: Andrew Novak won at -25; 52 of the 120 competitors have only two rounds (the cut) |
+| `scoreboard_pga_20261121_suspended.json` | `.../golf/pga/scoreboard`, The RSM Classic recorded 2026-11-21 as weather stopped round 3: the event is still `in` while the competition reads "Round 3 - Suspended", state `post`; the full 592 KB document, the size the heap budget's `poll_golf` case measures |
+| `scoreboard_pga_team_20260426.json` | `.../golf/pga/scoreboard?dates=20260426`, the Zurich Classic of New Orleans final: a team event whose competitors are pairs (`type` "team", "Smalley/Springer" at -30) with no athlete; trimmed to the first 12 pairs, statistics removed |
+| `scoreboard_pga_20261123_r4_done.json` | `.../golf/pga/scoreboard`, The RSM Classic recorded 2026-11-23 at 13:10 CT: "Round 4 - Play Complete" with four golfers tied at -16, the event still `in`; every golfer kept, trimmed to the keys the card reads (so are the rest below) |
+| `scoreboard_pga_20261123_playoff.json` | The same document at 13:15: "Playoff - In Progress", which ESPN calls period 5; the four in it have a period 5 line with no score |
+| `scoreboard_pga_20261123_final.json` | The same at 13:45, Final: Marco Penge won the playoff and is listed first, still at -16 like the three he beat |
+| `scoreboard_pga_20261124_next.json` | `.../golf/pga/scoreboard` recorded 2026-11-24: the next event, Hero World Challenge, `pre` with no `competitors` key |
+| `scoreboard_pga_20260614_final.json` | `.../golf/pga/scoreboard?dates=20260614`, RBC Canadian Open, Final: Brooks Koepka withdrew in round 4 and is listed next to last at -6, his round 4 line "-" |
+| `scoreboard_lpga_20260830_final.json` | `.../golf/lpga/scoreboard?dates=20260830`, FM Championship, Final: the 77 who missed the cut have lines for rounds 1, 2 and 4 |
+| `scoreboard_eur_20261125_pre.json` | `.../golf/eur/scoreboard` recorded 2026-11-25, before the BMW Australian PGA Championship: `pre` with 156 golfers, all at "E" |
+| `scoreboard_eur_20260906_final.json` | `.../golf/eur/scoreboard?dates=20260906`, Omega European Masters, Final after a playoff (round 5): the 84 who missed the cut have empty lines for rounds 3 and 4 |
+| `scoreboard_lpga_20260531_final.json` | `.../golf/lpga/scoreboard?dates=20260531`, ShopRite LPGA Classic, a 54-hole Final: the 64 who missed the cut have lines for rounds 1 and 2 |
+| `scoreboard_pga_20260924_presidents_cup.json` | `.../golf/pga/scoreboard?dates=20260924`, the Presidents Cup, Final: two sides (`type` "team", USA 17 and INTL 13) and 30 matches, the first kept |
+
+## The problem report
+
+`report/report-waveshare.json` is `GET /gameday/report` (components/gameday/report_page.cpp)
+recorded on 2026-12-06 from a Waveshare test panel, two 64x64 panels, a few
+seconds after an update, before the log object carried `level`. The device
+page tests (tests/web/report.spec.js) read it through mock_device.py and
+check the form shows it and sends it as it is.
+
+`networks/` holds the starting inputs for `fuzz_networks.cpp`, the saved
+Wi-Fi list's fuzz target, written by hand on 2026-12-08. The first byte
+picks the start: even starts from an empty list, odd reads the next 496
+bytes as the list in flash. Steps follow, each an op byte, a name and a
+password (`fuzz_networks.cpp`, `step()`, has the encoding). `steps.in` fills
+the list past five with joins and adds, switches, boots with a new password
+in ESPHome's slot, forgets the network it is on and reboots through a
+damaged byte. `flash.in` starts from a two-network list in flash. An input
+the fuzzer stops on goes here too, as a regression case, named after what
+it found.

@@ -13,10 +13,8 @@ Build from the YAML when your board has its own pins, when you want to change so
 | --- | --- |
 | `firmware/gameday-waveshare.yaml` | The release build for the Waveshare ESP32-S3-RGB-Matrix, the board in a Game Day Scoreboard. It names the build and picks the pin map. |
 | `firmware/gameday.yaml` | The release build for the MoonHub75 pinout. |
-| `firmware/gameday-2panel.yaml` | `gameday.yaml` starting two panels wide. The installer offers it for a 128x64 display. |
-| `firmware/gameday-scoreboard75.yaml` | The build for the early scoreboard75 test controllers. Not for DIY boards. |
-| `firmware/controllers/` | One pin map per board: `waveshare.yaml`, `moonhub75.yaml` and `scoreboard75.yaml`. |
-| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel layout, the pages and settings. Don't build it directly. |
+| `firmware/controllers/` | One pin map per board: `waveshare.yaml` and `moonhub75.yaml`. |
+| `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
 | `firmware/web/` | The device page. |
 | `components/` | The firmware's own ESPHome components. |
@@ -25,15 +23,16 @@ Build from the YAML when your board has its own pins, when you want to change so
 The components in `components/` are:
 
 - `gameday`: ESPN fetching, parsing and game logic, in C++.
-- `panel_layout`: the one-panel or two-panel layout, applied at boot from a saved choice, so one binary serves both layouts.
+- `panel_layout`: the panel size, from one 64x64 panel to four, applied at boot from a saved choice, so one binary serves every size.
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
+- `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
 
-`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and [lvgl-canvas-fx](https://github.com/pavlov-net/lvgl-canvas-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
+`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.11.1 on the `dev` branch. Install it in a Python virtual environment.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.11.2 on the `dev` branch. Install it in a Python virtual environment.
 
 ```sh
 python -m venv esphome-venv
@@ -54,7 +53,7 @@ esphome-venv\Scripts\activate
 Then install the pinned version:
 
 ```sh
-pip install esphome==2026.11.1
+pip install esphome==2026.11.2
 ```
 
 The `dev` and `beta` branches may build on an ESPHome beta. `main`, which every release and the update feed come from, builds only on a final ESPHome release.
@@ -77,7 +76,9 @@ cd gameday-scoreboard
 esphome compile firmware/gameday.yaml
 ```
 
-Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. For a 128x64 display, compile `firmware/gameday-2panel.yaml` instead. It has its own build folder, so switching between the two keeps both caches.
+That's the MoonHub75 build. For the Waveshare ESP32-S3-RGB-Matrix, compile `firmware/gameday-waveshare.yaml` instead.
+
+Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. Both builds drive every panel size; setup on the device page asks which one.
 
 ## Flash over USB
 
@@ -87,10 +88,10 @@ Plug the board in and run:
 esphome run firmware/gameday.yaml
 ```
 
-ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
+On the Waveshare board, run `firmware/gameday-waveshare.yaml`. ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
 
 :::caution
-A build that keeps the variant `moonhub75` reads the MoonHub75 release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
+A build that keeps the variant `moonhub75` (or `waveshare`) reads that board's release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
 :::
 
 ## Your own keys

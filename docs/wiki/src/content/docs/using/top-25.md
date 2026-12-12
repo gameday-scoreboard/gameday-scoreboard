@@ -1,18 +1,18 @@
 ---
 title: "College Top 25"
-description: "The AP Top 25 for college football and men's college basketball, between games, while you follow a college team."
+description: "The AP Top 25 for college football and men's college basketball, between games, while you follow a team in either."
 sidebar:
   order: 4.5
 ---
 
-While you follow a college team, the panel shows this week's AP Top 25 between games: each team's rank, its abbreviation and its record, a page at a time.
+While you follow a college football or men's college basketball team, the panel shows this week's AP Top 25 between games: each team's rank, its abbreviation and its record, a page at a time.
 
 ## When it shows
 
 The Top 25 shows when the panel follows a college football or men's college basketball team:
 
-- **Favorite teams**: one of your favorites is a college football or basketball team.
-- **Live games**: college football or college basketball is one of the leagues you picked, or one of your favorites is a college team.
+- **Favorite teams**: one of your favorites is a college football or men's college basketball team.
+- **Live games**: college football or men's college basketball is one of the leagues you picked, or one of your favorites is a team in either.
 
 A panel with no team picked yet doesn't show it.
 
@@ -36,7 +36,7 @@ A single 64x64 panel shows five teams a page, so a turn is five pages. A 128x64 
 
 ## Turning it off
 
-The Top 25 is on for every panel. Turn it off with **College Top 25** under **Between games** on the [device page](/using/device-page/). A ranked team's rank on the corner of its logo on the [game board](/using/football/#before-the-game) is always drawn; this switch doesn't change it.
+The Top 25 is on for every panel. Turn it off with **College Top 25** under **Between games** on the [device page](/using/device-page/). A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown; this switch doesn't change it.
 
 ## Where it comes from
 

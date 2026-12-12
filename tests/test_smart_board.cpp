@@ -4,7 +4,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
+#include "favorites.h"
 #include "showing.h"
 #include "smart_board.h"
 
@@ -156,6 +158,12 @@ static void test_showing() {
   CHECK(showing_now("Smart board", true, true, true) == Showing::PICKED);
   CHECK(showing_now("Flights", false, false, true) == Showing::PICKED);
   CHECK(showing_now("Flights", false, true, false) == Showing::AUTO);
+  // Which of them keep a panel on that Game-day wake lit for a called-off game
+  CHECK(picked_away(showing_now("Weather", false, false, false, true), true));
+  CHECK(picked_away(showing_now("Clock", false, false, false), true));
+  CHECK(!picked_away(showing_now("Weather", false, false, false, false), true));
+  CHECK(!picked_away(showing_now("Scoreboard", false, false, false), true));
+  CHECK(picked_away(showing_now("Scoreboard", false, false, false), false));
   CHECK(looking_for(true, "NFL ", "Dallas Cowboys") == "live NFL games");
   CHECK(looking_for(true, "", nullptr) == "live games");
   CHECK(looking_for(false, "", "Dallas Cowboys") == "Dallas Cowboys");
@@ -177,6 +185,71 @@ static void test_standby_every() {
   CHECK(standby_every_ms(false, true, now, now + 40 * 60, 30) == 3600u * 1000u);
   CHECK(standby_every_ms(false, true, now, now + 35 * 60, 30) == 60u * 1000u);  // a longer lead
   CHECK(standby_every_ms(false, true, now, now + 20 * 60, 5) == 60u * 1000u);  // never under 15
+}
+
+// A dark screen with Wake on and no start known, one read a wait. Minutes
+// until each favorite is read over a day; -1 for never. missing: it has no
+// next game, and a read doesn't find one.
+static std::vector<int> dark_day(const std::vector<bool> &missing, int &reads) {
+  const uint32_t min = 60u * 1000u, six = 6u * 60u * min;
+  const uint32_t dark_from = 10u * 60u * min;
+  const int64_t epoch = 1'800'000'000;
+  std::vector<uint32_t> fetched(missing.size(), dark_from - 30u * min);
+  std::vector<int> first(missing.size(), -1);
+  uint32_t last = dark_from;
+  reads = 0;
+  for (int m = 1; m <= 24 * 60; m++) {
+    const uint32_t now = dark_from + (uint32_t) m * min;
+    int due = -1;
+    for (size_t i = 0; i < missing.size() && due < 0; i++)
+      if (fav_read_due(missing[i], fetched[i], now, kFavDarkRetryMs, six))
+        due = (int) i;
+    if (!standby_read_due(standby_every_ms(false, true, epoch + m * 60, 0, 15), now - last, due >= 0))
+      continue;
+    last = now;
+    if (due < 0)
+      continue;
+    reads++;
+    fetched[due] = now;
+    if (first[due] < 0)
+      first[due] = m;
+  }
+  return first;
+}
+
+static void test_standby_reads_every_favorite() {
+  int reads = 0;
+  // The first has its next game, the second only a final.
+  std::vector<int> first = dark_day({false, true}, reads);
+  CHECK(first[0] > 0 && first[0] <= 6 * 60);
+  CHECK(first[1] == 1);
+  // The first stays on a final ESPN still calls its next game: the others
+  // get their turns, and the panel doesn't read every minute.
+  first = dark_day({true, false, false}, reads);
+  CHECK(first[1] > 0 && first[1] <= 6 * 60);
+  CHECK(first[2] > 0 && first[2] <= 6 * 60);
+  CHECK(reads <= 24 * 4 + 2 * 4);
+  // Every favorite has its game: four reads a day each.
+  first = dark_day({false, false, false, false}, reads);
+  CHECK(first[3] > 0 && first[3] <= 6 * 60);
+  CHECK(reads <= 4 * 5);
+
+  const uint32_t min = 60u * 1000u;
+  CHECK(!standby_read_due(0, 24u * 60u * min, true));  // off by hand with Wake off: never
+  CHECK(!standby_read_due(360u * min, min - 1, true));
+  CHECK(standby_read_due(360u * min, min, true));
+  CHECK(!standby_read_due(360u * min, 359u * min, false));
+  CHECK(standby_read_due(360u * min, 360u * min, false));
+}
+
+// Live games on a dark screen: a scan with only other teams' games on.
+static void test_dark_scan() {
+  CHECK(dark_scan_shows_team(true, true, false, false, false));
+  CHECK(!dark_scan_shows_team(false, true, false, false, false));  // lit: the live game
+  CHECK(!dark_scan_shows_team(true, false, false, false, false));  // no team to show
+  CHECK(!dark_scan_shows_team(true, true, true, false, false));    // a live game it follows stays
+  CHECK(!dark_scan_shows_team(true, true, false, true, false));    // the owner's game is on
+  CHECK(!dark_scan_shows_team(true, true, false, false, true));    // more leagues to read
 }
 
 // Back on the Scoreboard (showing.h, board_resumes): the same board after a
@@ -204,6 +277,8 @@ int main() {
   test_font();
   test_showing();
   test_standby_every();
+  test_standby_reads_every_favorite();
+  test_dark_scan();
   test_board_resumes();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

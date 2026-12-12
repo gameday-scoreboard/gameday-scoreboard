@@ -16,15 +16,19 @@
 // between-games cards by id, {"next": true, "clock": false} (cards.h); remote1 to
 // remote4 what the WizMote's buttons do (set_request.h RemoteTarget); fxlists the
 // effect playlists, [{"n": "Party", "shuffle": true, "fx": [{"e": "Matrix", "p": "Party",
-// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). Brightness and
-// scroll are the Home Assistant numbers of the same names.
+// "s": 128, "i": 128, "w": 15}]}] (fx_playlists.h; w is seconds). brightness and
+// speed are the Home Assistant numbers Brightness and Scroll Speed (speed 1 to
+// 20, scroll_speed.h). Firmware before the 1 to 20 scale wrote "scroll", 1 to
+// 10; a restore leaves that out, since a step on the old scale isn't one on
+// this.
 //
 // An import is checked whole before anything changes: a value of the wrong
 // type, or text the panel can't read (a team, a time, an address), refuses
 // the document. What this firmware doesn't know or can't take (a key, a team,
-// a league or a time zone from newer firmware, a number out of its range, a
-// favorite past its 16, a message list address it can't read) is left out
-// and listed, so a backup still restores across versions. The nickname and
+// a league, a time zone or a page's scene from newer firmware, a number out of
+// its range, a favorite past its 16, a UFC choice or fighter, a message list
+// address it can't read) is left out and listed, so a backup still restores
+// across versions. The nickname and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -34,15 +38,18 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include "../panel_layout/panel_shape.h"
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
 #include "playlists.h"
+#include "scroll_speed.h"
 #include "set_request.h"
 
 namespace espn {
@@ -51,12 +58,11 @@ namespace espn {
 // older firmware lists what it doesn't know and restores the rest.
 constexpr int kSettingsSchema = 1;
 // The largest import the panel reads. A typical document is about 1 KB; one
-// with every favorite in all 16 playlists is about 6 KB, and four full
-// effect playlists add about 3 KB (test_settings.cpp checks the fullest
-// export fits). The buffer is PSRAM, held only during an import.
-constexpr size_t kSettingsMaxBytes = 12288;
-constexpr int kScrollMin = 1;
-constexpr int kScrollMax = 10;
+// with every favorite in all 16 playlists is about 6 KB, four full effect
+// playlists add about 3 KB, and 16 followed golfers with names at their cap
+// add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
+// buffer is PSRAM, held only during an import.
+constexpr size_t kSettingsMaxBytes = 16384;
 
 enum class SettingType : uint8_t { NONE, BOOL, INT, TEXT, LIST, PLAYLISTS, CARDS, FX_PLAYLISTS };
 
@@ -66,13 +72,15 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx",
-                                      "field",   "winbar", "spark", "bigplays"};
-  static const char *const kInt[] = {"mode",  "rotate",   "panels",    "lockon",
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
+                                      "serpentine"};
+  static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "flrad", "flface"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
-                                      "sport", "town", "after", "remote1", "remote2", "remote3", "remote4", "flrx"};
+                                      "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -104,14 +112,30 @@ inline std::string team_ref_text(JsonObjectConst t) {
   return std::string(l) + ":" + std::to_string(id);
 }
 
+// A favorite as the backup's favs list writes it: the ref, and an athlete's
+// kept name after it, "pga:9478:Scottie Scheffler" (fav_names.h). Strings
+// as the whole export builds (team_ref_text), only when a backup is taken or
+// checked.
+inline std::string fav_ref_text(JsonObjectConst t) {
+  std::string ref = team_ref_text(t);
+  const LeagueInfo *info = league_by_key(t["l"] | "");
+  std::string name = athlete_name_clean(t["name"] | "");
+  if (ref.empty() || info == nullptr || !athlete_league((uint8_t) info->league) || name.empty())
+    return ref;
+  return ref + ":" + name;
+}
+
 // The settings document from the state document (GET /gameday/state), which
 // the panel keeps built on its main loop, so the web server never reads a
 // setting while the loop changes it. live_mask is Live games' own list (0 for
 // automatic): the state's live list is what the panel scans now, every league
-// while no favorite is picked. brightness and scroll are -1 in a build without
+// while no favorite is picked. brightness and scroll (Scroll Speed) are -1 in a build without
 // those numbers. Keys the state leaves out (autoupd and beta in some builds)
-// are left out here too.
-inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out) {
+// are left out here too. sched is sched_backup's number: during a schedule's
+// hours the state's mode and playlist are the schedule's, and a restore would
+// make them the owner's.
+inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out,
+                                uint32_t sched = 0) {
   out.clear();
   out["schema"] = kSettingsSchema;
   if (s["version"].is<const char *>())
@@ -120,16 +144,16 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     out["name"] = s["name"];
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
-  static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "lockon",     "release",
+  static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
                                       "collide",  "today",    "jump",     "banner",      "favtake",    "live",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "field",    "winbar",      "spark",      "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "flrad",    "flface",   "flrx",     "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrx",     "f1scenes", "f1moments", "f1driver", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists"};
+                                      "fxlists",  "big",      "serpentine"};
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -139,7 +163,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
         continue;
       std::vector<std::string> favs;
       for (JsonVariantConst f : s["favs"].as<JsonArrayConst>())
-        favs.push_back(f.is<JsonObjectConst>() && !(f["btn"] | false) ? team_ref_text(f) : std::string());
+        favs.push_back(f.is<JsonObjectConst>() && !(f["btn"] | false) ? fav_ref_text(f) : std::string());
       while (!favs.empty() && favs.back().empty())
         favs.pop_back();
       JsonArray list = out["favs"].to<JsonArray>();
@@ -228,7 +252,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "live") == 0) {
       JsonArray live = out["live"].to<JsonArray>();
       for (const auto &l : kLeagues)
-        if (live_mask & (1u << (uint8_t) l.league))
+        if (live_mask_games(live_mask) & (1u << (uint8_t) l.league))
           live.add(l.key);
     } else if (strcmp(k, "tz") == 0) {
       if (s["tz_name"].is<const char *>())
@@ -239,8 +263,16 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "sport") == 0) {
       // The sport row playing, or none: list then says what plays. Only in
       // Favorite teams: on a restore the row would switch the mode to it.
-      if (s["sport"].is<const char *>() && (s["mode"] | (int) Mode::FAVORITES) == (int) Mode::FAVORITES)
-        out["sport"] = *s["sport"].as<const char *>() != '\0' ? s["sport"].as<const char *>() : "none";
+      const uint8_t row = (uint8_t) (sched >> 16);
+      const char *sport = sched == 0                       ? s["sport"].as<const char *>()
+                          : row >= 1 && row <= kSportCount ? kSportKeys[row - 1]
+                                                           : "";
+      if (sport != nullptr && (out["mode"] | (int) Mode::FAVORITES) == (int) Mode::FAVORITES)
+        out["sport"] = *sport != '\0' ? sport : "none";
+    } else if (sched != 0 && strcmp(k, "mode") == 0) {
+      out["mode"] = (uint8_t) sched;
+    } else if (sched != 0 && strcmp(k, "list") == 0) {
+      out["list"] = (uint8_t) (sched >> 8);
     } else if (!s[k].isNull()) {
       out[k] = s[k];
     }
@@ -248,10 +280,15 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   int panels = s["panels"] | 0;
   if (panels > 0)
     out["panels"] = panels;
+  // Rows of modules, written only for a screen with more than one so a
+  // backup of a single row reads the same as before there were rows.
+  int rows = s["rows"] | 0;
+  if (panels > 0 && rows > 1)
+    out["rows"] = rows;
   if (brightness >= 0)
     out["brightness"] = brightness;
   if (scroll >= 0)
-    out["scroll"] = scroll;
+    out["speed"] = scroll;
 }
 
 // Pick the best game was on by default through this release, so a backup
@@ -272,8 +309,12 @@ struct SettingsTarget {
   std::string name;  // this panel's hostname, as the export writes it
   std::string nick;  // its nickname now
   size_t fav_max{16};
-  int panels{0};      // panels wide now; 0 when the build has no panel layout
+  int panels{0};      // modules wide now; 0 when the build has no panel layout
   int max_panels{0};  // the most it drives
+  int rows{1};        // rows of modules now
+  int max_rows{1};    // the most it drives
+  int big{0};         // what a bigger screen shows now (panel_shape.h kBigGame)
+  bool serpentine{false};  // two rows wired with one upside down
   bool autoupd{false};
   bool beta{false};
   bool brightness{false};
@@ -284,11 +325,22 @@ struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
   int brightness{-1};      // -1: leave it
   int scroll{-1};
-  bool restart{false};  // the panel count changes, so the panel restarts
+  bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
   std::vector<std::string> skipped;  // "key" or "key=value" this firmware left out
   std::vector<std::string> kept;     // "nick", "panels": another panel's, this one keeps its own
   std::string error;  // why the document was refused; nothing was applied
 };
+
+// Does the import set what plays (the mode, a playlist, a sport or tournament
+// row)? Then it is the owner's pick, and a schedule's playlist that was on
+// lets go, as on a panel with no settings (apply_settings_).
+inline bool settings_picks(const SettingsImport &in) {
+  for (const auto &op : in.ops)
+    if (op.kind == SetKind::MODE || op.kind == SetKind::LIST || op.kind == SetKind::SPORT ||
+        op.kind == SetKind::TOURNEY)
+      return true;
+  return false;
+}
 
 namespace detail {
 
@@ -349,12 +401,25 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
       case SettingType::BOOL: {
         if (!v.is<bool>())
           return detail::settings_fail(out, k + " should be true or false.");
-        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta)) {
+        if ((k == "autoupd" && !target.autoupd) || (k == "beta" && !target.beta) ||
+            (k == "serpentine" && target.max_panels == 0)) {
           out.skipped.push_back(k);
           continue;
         }
         if (k == "best" && v.as<bool>() && !backup_after_best_default_on(doc["version"]))
           continue;  // the old default, not a choice: the panel keeps its own
+        // How this panel's rows are cabled, like its shape: another panel's
+        // backup leaves it, and a change restarts a screen with two rows.
+        if (k == "serpentine") {
+          const bool other = v.as<bool>() != target.serpentine;
+          if (!same_panel) {
+            if (other)
+              out.kept.push_back(k);
+            continue;
+          }
+          if (other && target.rows > 1)
+            out.restart = true;
+        }
         parse_set(k, v.as<bool>() ? "1" : "0", op, target.fav_max);
         break;
       }
@@ -368,24 +433,33 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         }
         // Out of range is left out and listed, not clamped as a single set
         // would: newer firmware may take more (another mode, a third panel).
-        bool in_range = k == "panels"    ? n >= 1 && n <= target.max_panels
+        // A screen's shape is "panels" wide by "rows"; a backup with no
+        // "rows" is one row.
+        if (k == "panels" && !doc["rows"].isNull() && !doc["rows"].is<int>())
+          return detail::settings_fail(out, "rows should be a whole number.");
+        const int rows = k == "panels" ? (doc["rows"] | 1) : 1;
+        bool in_range = k == "panels"    ? panel_shape::shape_ok(n, rows, target.max_panels, target.max_rows)
                         : k == "collide" ? n == 0 || n == 1
                                          : true;
-        in_range = in_range && parse_set(k, std::to_string(n), op, target.fav_max);
-        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE ||
+        std::string text = std::to_string(n);
+        if (rows > 1)
+          text += "x" + std::to_string(rows);
+        in_range = in_range && parse_set(k, text, op, target.fav_max);
+        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE ||
                        op.kind == SetKind::MSGEVERY || op.kind == SetKind::NIGHT_LEVEL ||
                        op.kind == SetKind::PREGAME || op.kind == SetKind::WAKE_LEAD;
         if (!in_range || (clamped && op.value != n)) {
-          out.skipped.push_back(k + "=" + std::to_string(n));
+          out.skipped.push_back(k + "=" + text);
           continue;
         }
+        const bool other_shape = n != target.panels || rows != target.rows;
         if (k == "panels" && !same_panel) {
-          if (n != target.panels)
+          if (other_shape)
             out.kept.push_back(k);
           continue;
         }
         if (k == "panels")
-          out.restart = n != target.panels;
+          out.restart = other_shape;
         break;
       }
       case SettingType::TEXT: {
@@ -409,15 +483,76 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
-            (k == "after" && after_parse(text) < 0)) {
+            (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
+            (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;
         }
+        // Only a screen bigger than one card draws the choice, so only it
+        // restarts.
+        if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
+            panel_shape::big_parse(text.c_str()) != target.big)
+          out.restart = true;
         if (k == "nick" && !same_panel) {
           parse_set(k, text, op, target.fav_max);
           if (op.text != target.nick)
             out.kept.push_back(k);
           continue;
+        }
+        if (k == "leaderboards") {
+          // A sport or league from newer firmware is left out and listed;
+          // the sports this one has still restore.
+          parse_set(k, text, op, target.fav_max);
+          for (const auto &s : op.refused)
+            out.skipped.push_back(k + "=" + s);
+          op.refused.clear();
+          if (op.named == 0)
+            continue;
+          break;
+        }
+        if (k == "f1scenes" || k == "golfscenes") {
+          // A scene from newer firmware is left out and listed; the scenes
+          // this one has still restore. A missing word isn't a scene.
+          std::string known;
+          for (size_t at = 0, end = 0; end != std::string::npos; at = end + 1) {
+            end = text.find(',', at);
+            const std::string scene = text.substr(at, end == std::string::npos ? end : end - at);
+            if (scene.empty())
+              return detail::settings_fail(out, k + " isn't a value the panel takes.");
+            if (parse_set(k, scene, op, target.fav_max))
+              known += (known.empty() ? "" : ",") + scene;
+            else
+              out.skipped.push_back(k + "=" + scene);
+          }
+          if (known.empty())
+            continue;
+          text = known;
+        }
+        if (k == "ufcfighters" && !text.empty()) {
+          // A fighter past the panel's 8, or one it can't read, is left out
+          // and listed; the others still restore.
+          std::string known;
+          uint32_t ids[kUfcFightersMax]{};
+          uint8_t n = 0;
+          for (size_t at = 0, end = 0; end != std::string::npos; at = end + 1) {
+            end = text.find(',', at);
+            const std::string one = text.substr(at, end == std::string::npos ? end : end - at);
+            UfcFollow f{};
+            const bool ok = ufc_fighters_from(one, f);
+            const uint32_t id = f.fighter[0].id;
+            if (one.empty() || (ok && std::find(ids, ids + n, id) != ids + n))
+              continue;  // nothing between two commas, or a repeat
+            if (!ok || n == kUfcFightersMax) {
+              out.skipped.push_back(k + "=" + one);
+              continue;
+            }
+            ids[n++] = id;
+            known += (known.empty() ? "" : ",") + one;
+          }
+          if (known.empty())
+            continue;
+          text = known;
         }
         if (strncmp(k.c_str(), "remote", 6) == 0 && !parse_set(k, text, op, target.fav_max)) {
           // A team or sport this firmware doesn't know: left out and listed.
@@ -439,7 +574,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           std::string keys;
           for (JsonVariantConst e : list) {
             const char *lk = e.as<const char *>();
-            if (league_by_key(lk) == nullptr) {
+            const LeagueInfo *info = league_by_key(lk);
+            if (info == nullptr || leaderboard_sport(info->sport)) {
               out.skipped.push_back("live=" + std::string(lk));
               continue;
             }
@@ -475,6 +611,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
               if (f == t)
                 t = TeamRef{};
           op.teams.push_back(t);
+          op.names.push_back(t.id != 0 && athlete_league(t.league) ? fav_ref_name(text) : std::string());
         }
         break;
       }
@@ -675,7 +812,8 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     }
   }
 
-  for (const char *n : {"brightness", "scroll"}) {
+  // The old scale's "scroll" isn't read: the unknown keys below list it.
+  for (const char *n : {"brightness", "speed"}) {
     JsonVariantConst v = doc[n];
     if (v.isNull())
       continue;
@@ -694,7 +832,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
   for (JsonPairConst p : doc) {
     const char *k = p.key().c_str();
     bool known = strcmp(k, "schema") == 0 || strcmp(k, "version") == 0 || strcmp(k, "name") == 0 ||
-                 strcmp(k, "brightness") == 0 || strcmp(k, "scroll") == 0;
+                 strcmp(k, "brightness") == 0 || strcmp(k, "speed") == 0 || strcmp(k, "rows") == 0;
     for (const char *s : kSetKeys)
       known = known || (strcmp(k, s) == 0 && !set_key_once(s) && !set_key_secret(s));
     if (!known)
