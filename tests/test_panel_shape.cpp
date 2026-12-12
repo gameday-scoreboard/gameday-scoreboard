@@ -210,8 +210,8 @@ static void test_reset_lost_byte() {
 
 // A byte or a setting this build can't drive counts as none.
 static void test_bad_values() {
-  // Built-as byte for 3 wide (not a shape), no setting: the default.
-  Flash f = bench(0x31);
+  // Built-as byte for 5 wide (not a shape), no setting: the default.
+  Flash f = bench(0x51);
   BootShape b = boot(f, 1);
   CHECK_SHAPE(b.shape, 1, 1);
   CHECK(!b.has_built);
@@ -239,6 +239,28 @@ static void test_bad_values() {
   CHECK_SHAPE(boot_shape(false, Shape{0, 0}, true, 0x12, 2, kMaxCols, kMaxRows).shape, 2, 1);
 }
 
+// Three modules side by side (192x64) is a shape: a home build of three
+// 64x64 panels keeps it through an update, and it is not a bigger screen
+// (no big game), only the card with a narrow second area beside it.
+static void test_three_wide() {
+  CHECK(panel_shape::shape_ok(3, 1, kMaxCols, kMaxRows));
+  CHECK(!panel_shape::shape_ok(3, 2, kMaxCols, kMaxRows));
+  CHECK(!panel_shape::shape_ok(3, 1, 2, 1));  // a build that drives two at most
+  Flash f;
+  f.has_saved = true;
+  f.saved = Shape{3, 1};
+  const BootShape b = boot(f, 1);
+  CHECK_SHAPE(b.shape, 3, 1);
+  CHECK(!b.save_shape);
+  CHECK(!panel_shape::bigger(3, 1));
+  CHECK(!panel_shape::big_game(3, 1, panel_shape::kBigGame));
+  // A unit built at the bench as three wide.
+  Flash g = bench(0x31);
+  const BootShape bb = boot(g, 1);
+  CHECK_SHAPE(bb.shape, 3, 1);
+  CHECK(bb.has_built);
+}
+
 int main() {
   test_byte();
   test_ready_made();
@@ -246,6 +268,7 @@ int main() {
   test_home_fresh();
   test_reset_lost_byte();
   test_bad_values();
+  test_three_wide();
   printf("panel shape: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

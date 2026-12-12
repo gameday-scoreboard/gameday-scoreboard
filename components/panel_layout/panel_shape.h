@@ -6,8 +6,8 @@
 #include <cstdint>
 
 // The screen shapes the firmware drives, counted in 64x64 modules (a 128x64
-// panel is two of them): one, two side by side, four side by side, or two
-// rows of two. No ESPHome includes, so the host tests build it too.
+// panel is two of them): one, two, three or four side by side, or two rows
+// of two. No ESPHome includes, so the host tests build it too.
 namespace panel_shape {
 
 struct Shape {
@@ -15,7 +15,7 @@ struct Shape {
   uint8_t rows;
 };
 
-constexpr Shape kShapes[] = {{1, 1}, {2, 1}, {4, 1}, {2, 2}};
+constexpr Shape kShapes[] = {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {2, 2}};
 
 // A shape from the list that also fits the build's limits.
 inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
