@@ -438,6 +438,8 @@ std::string schedule_url(League league, uint32_t espn_id);  // the season's game
 // The season read's (season.h): schedule_url, but a soccer team's results
 // rather than its fixtures with results, for the recap between seasons.
 std::string season_url(League league, uint32_t espn_id, bool results);
+// The same team's postseason (season type 3) alone: its bowl or playoff games.
+std::string season_post_url(League league, uint32_t espn_id);
 // time_tbd: kickoff_epoch is a TBD game's midnight Eastern placeholder.
 std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch, bool time_tbd = false);
 // Every game of the day for one league. top25: men's college basketball

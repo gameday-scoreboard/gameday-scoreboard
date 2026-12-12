@@ -563,6 +563,7 @@
   }
  ],
  "requestedSeason": {
+  "type": true,
   "year": true
  },
  "response": {

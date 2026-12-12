@@ -47,6 +47,7 @@ F1's new Look keeps the big track or the timing tower up all race on a 256x64 or
 ### 🐛 Fixes
 
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
+- 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
 
 ## v2026.12.1
 
