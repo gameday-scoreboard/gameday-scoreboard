@@ -1440,6 +1440,11 @@ inline uint32_t golf_on_hole_since(GolfPageState &ps, uint32_t id, uint8_t hole,
   return free_slot->since_ms;
 }
 
+// The name's x on that line: 22, or 3 px past a place of four characters
+// (T100 is 24 px from x 1), so a 12-letter name (72 px) still ends before
+// a total of three characters right-aligned from x 110.
+inline int golf_line12_name_x(int place_w) { return 1 + place_w + 3 > 22 ? 1 + place_w + 3 : 22; }
+
 // One golfer on a line in the 12 px font: place, name, total (the
 // square's course map, under the course).
 inline void golf_line12(GolfCanvas &c, const GolfPageIn &in, const GolfRow &r, int y) {
@@ -1451,7 +1456,8 @@ inline void golf_line12(GolfCanvas &c, const GolfPageIn &in, const GolfRow &r, i
   golf_par_text(tot, sizeof(tot), total);
   const uint32_t mine = golf_follow_rgb(in, r.id);
   golf_text(c, 1, y, place, kGolfDim, GolfFont::F12);
-  golf_text(c, 22, y, name, mine != 0 ? mine : r.place == 1 ? kGolfGold : kGolfWhite, GolfFont::F12);
+  golf_text(c, golf_line12_name_x(golf_text_w(place, GolfFont::F12)), y, name,
+            mine != 0 ? mine : r.place == 1 ? kGolfGold : kGolfWhite, GolfFont::F12);
   golf_text_r(c, c.w, y, tot, golf_score_rgb(total), GolfFont::F12);
 }
 

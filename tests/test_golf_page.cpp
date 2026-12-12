@@ -1034,6 +1034,16 @@ static void test_fills_screen() {
 // The strip's round and hole lines start at x 168, after a place like T10
 // (36 px from x 124), and move past a four-character place like T100 (48 px),
 // still ending (40 px wide at most) before a total like -16 (36 px) at x 220.
+// Under the square's course map: the name at x 22 after a place like T10,
+// past a four-character one like T100, and a 12-letter name still ends
+// before a total like -16 at the right edge.
+static void test_line12_name_x() {
+  CHECK_EQ(espn::detail::golf_line12_name_x(golf_text_w("T10", GolfFont::F12)), 22);
+  CHECK_EQ(espn::detail::golf_line12_name_x(golf_text_w("T100", GolfFont::F12)), 28);
+  CHECK(espn::detail::golf_line12_name_x(golf_text_w("T100", GolfFont::F12)) + golf_text_w("WWWWWWWWWWWW", GolfFont::F12) <
+        128 - golf_text_w("-16", GolfFont::F12));
+}
+
 static void test_strip_round_x() {
   CHECK_EQ(golf_strip_round_x(golf_text_w("T10", GolfFont::F24)), 168);
   CHECK_EQ(golf_strip_round_x(golf_text_w("T100", GolfFont::F24)), 176);
@@ -2738,6 +2748,7 @@ int main(int argc, char **argv) {
   test_message_bigger();
   test_fills_screen();
   test_strip_round_x();
+  test_line12_name_x();
   test_read_extras();
   test_card_colours();
   test_course();
