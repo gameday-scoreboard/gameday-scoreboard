@@ -185,8 +185,11 @@ static int at(int day, int hour, int minute = 0) { return day * kDay + hour * 60
 static const int kStart = 12 * 60;
 
 // Walks the panel from noon to the last stretch's end. Every minute: the
-// owner's events, then the tick, then the check.
-static void walk(const char *name, Panel p, const std::vector<Event> &events, const std::vector<Stretch> &want) {
+// owner's events, then the tick, then the check. At the end, the hours have
+// started want_starts times and ended (let go or gone back) want_ends times,
+// so a tick that starts the same hours again, saving to flash each time,
+// fails even when what plays doesn't change.
+static void walk(const char *name, int want_starts, int want_ends, Panel p, const std::vector<Event> &events, const std::vector<Stretch> &want) {
   const int before = failures;
   size_t s = 0, e = 0;
   for (; e < events.size() && events[e].at < kStart; e++)
@@ -207,7 +210,8 @@ static void walk(const char *name, Panel p, const std::vector<Event> &events, co
           want[s].lit ? "lit" : "off");
   }
   CHECK(e == events.size(), "%s: %zu events never happened", name, events.size() - e);
-  CHECK(starts > 0, "%s: the hours never started", name);
+  CHECK(starts == want_starts && ends == want_ends, "%s: the hours started %d times and ended %d, want %d and %d", name,
+        starts, ends, want_starts, want_ends);
   printf("%s %s: %d starts, %d ends\n", failures == before ? "ok  " : "FAIL", name, starts, ends);
 }
 
@@ -222,9 +226,9 @@ static Panel three_lists() {
 
 // Renamed, then turned off during the hours: they end on Football, dark.
 // Later the next hours start on a dark panel and leave it dark, and a game
-// the board is locked on holds the end until it is over (bugs A3 and A12).
+// the board is locked on holds the end until it is over.
 static void walk_rename_and_off() {
-  walk("rename, then off", three_lists(),
+  walk("rename, then off", 2, 2, three_lists(),
        {
            {at(0, 21), [](Panel &p) { p.post_lists({"Football", "Night owls", "Hoops"}, p.opts); }},
            {at(0, 23), [](Panel &p) { p.turn_off(); }},
@@ -247,7 +251,7 @@ static void walk_rename_and_off() {
 }
 
 // A remote button pressed during the hours stays when they end, and Favorite
-// teams goes back to what it played before (bug A13). The next evening the
+// teams goes back to what it played before. The next evening the
 // hours start again over the button, as they do over Live games.
 static Event next_is(int at_minute, int active) {
   return {at_minute, [active, at_minute](Panel &p) {
@@ -258,63 +262,63 @@ static Event next_is(int at_minute, int active) {
 }
 
 static void walk_remote_presses() {
-  walk("remote: a team", three_lists(), {{at(0, 21, 30), [](Panel &p) { p.press_team(); }}, next_is(at(1, 3), 1)},
+  walk("remote: a team", 2, 2, three_lists(), {{at(0, 21, 30), [](Panel &p) { p.press_team(); }}, next_is(at(1, 3), 1)},
        {{at(0, 20), "Football", true},
         {at(0, 21, 30), "Late", true},
         {at(1, 20), "remote: its team", true},
         {at(2, 2), "Late", true},
         {at(2, 3), "Football", true}});
-  walk("remote: Live games", three_lists(), {{at(0, 21, 30), [](Panel &p) { p.press_live(); }}, next_is(at(1, 3), 1)},
+  walk("remote: Live games", 2, 2, three_lists(), {{at(0, 21, 30), [](Panel &p) { p.press_live(); }}, next_is(at(1, 3), 1)},
        {{at(0, 20), "Football", true},
         {at(0, 21, 30), "Late", true},
         {at(1, 20), "Live games", true},
         {at(2, 2), "Late", true},
         {at(2, 3), "Live games", true}});
-  walk("remote: a playlist", three_lists(), {{at(0, 21, 30), [](Panel &p) { p.pick("Hoops"); }}},
+  walk("remote: a playlist", 1, 1, three_lists(), {{at(0, 21, 30), [](Panel &p) { p.pick("Hoops"); }}},
        {{at(0, 20), "Football", true}, {at(0, 21, 30), "Late", true}, {at(1, 3), "Hoops", true}});
 }
 
 // What played before the hours comes back: a tournament row, a sport row,
 // Live games, a renamed playlist. A tournament row that is over by then, or
-// a playlist deleted, gives way to every favorite (bug A14).
+// a playlist deleted, gives way to every favorite.
 static void walk_what_comes_back() {
   Panel p = three_lists();
   p.active = 0;
   p.tourney = 1;
   p.tourney_rows = 1;
-  walk("a tournament row", p, {},
+  walk("a tournament row", 1, 1, p, {},
        {{at(0, 20), "tournament row 1", true}, {at(1, 2), "Late", true}, {at(1, 3), "tournament row 1", true}});
-  walk("a tournament row over at midnight", p, {{at(1, 0), [](Panel &p) { p.tourney_rows = 0; }}},
+  walk("a tournament row over at midnight", 1, 1, p, {{at(1, 0), [](Panel &p) { p.tourney_rows = 0; }}},
        {{at(0, 20), "tournament row 1", true}, {at(1, 2), "Late", true}, {at(1, 3), "every favorite", true}});
 
   p = three_lists();
   p.active = 0;
   p.sport = 1;
   p.sport_rows = 0x3;
-  walk("a sport row", p, {}, {{at(0, 20), "sport row 1", true}, {at(1, 2), "Late", true}, {at(1, 3), "sport row 1", true}});
+  walk("a sport row", 1, 1, p, {}, {{at(0, 20), "sport row 1", true}, {at(1, 2), "Late", true}, {at(1, 3), "sport row 1", true}});
 
   p = three_lists();
   p.mode = kLive;
-  walk("Live games, turned off during the hours", p, {{at(0, 23), [](Panel &p) { p.turn_off(); }}},
+  walk("Live games, turned off during the hours", 1, 1, p, {{at(0, 23), [](Panel &p) { p.turn_off(); }}},
        {{at(0, 20), "Live games", true},
         {at(0, 23), "Late", true},
         {at(1, 2), "Late", false},
         {at(1, 3), "Live games", false}});
 
-  walk("the playlist before renamed", three_lists(),
+  walk("the playlist before renamed", 1, 1, three_lists(),
        {{at(0, 21), [](Panel &p) { p.post_lists({"Gridiron", "Late", "Hoops"}, p.opts); }}},
        {{at(0, 20), "Football", true}, {at(1, 2), "Late", true}, {at(1, 3), "Gridiron", true}});
 
   // Deleted during its hours: the schedule lets go, what plays stays, and
   // its end changes nothing.
-  walk("the scheduled playlist deleted", three_lists(),
+  walk("the scheduled playlist deleted", 1, 0, three_lists(),
        {{at(0, 21), [](Panel &p) { p.post_lists({"Football", "Hoops"}, {kNoHours, kNoHours}); }}},
        {{at(0, 20), "Football", true}, {at(0, 21), "Late", true}, {at(1, 3), "every favorite", true}});
 
   // Two sets of hours back to back go back to what played before the first.
   Panel b = three_lists();
   b.opts[2] = hours(2 * 60, 3 * 60);  // Hoops, 2:00 to 3:00 AM
-  walk("one set of hours into another", b, {},
+  walk("one set of hours into another", 2, 1, b, {},
        {{at(0, 20), "Football", true}, {at(1, 2), "Late", true}, {at(1, 3), "Hoops", true}, {at(1, 4), "Football", true}});
 }
 
