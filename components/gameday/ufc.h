@@ -664,9 +664,11 @@ inline uint32_t ufc_hold_ms(const UfcCard &c, uint32_t held) {
 // sent round 2 at 0:06, then "End R2" at 0:02, then round 3. So an
 // END_OF_ROUND is the round being fought, and the bout LIVE, when the read
 // before had the bout on in an earlier round, or had it at END_OF_ROUND in
-// this round with more on the clock. A clock that stops, or no clock, is the
-// break again. `before` is the card read just before, null when there was
-// none or it was too old to compare with.
+// this round with more on the clock. ESPN moved that clock about every 40
+// seconds, so two reads 20 seconds apart can have the same time: a round
+// already shown as fought stays so while its clock stands or runs down. No
+// clock is the break again. `before` is the card read just before, null when
+// there was none or it was too old to compare with.
 inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
   if (before == nullptr || before->event != card.event)
     return;
@@ -678,9 +680,10 @@ inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
     if (k < 0)
       continue;
     const UfcBout &was = before->bout[k];
-    const bool said_end = was.state == UfcState::BREAK || was.fought;
     const bool next_round = ufc_on(was.state) && was.round != 0 && was.round < b.round;
-    const bool running = said_end && was.round == b.round && was.clock_s > b.clock_s;
+    const bool same_round = was.round == b.round;
+    const bool running = same_round && ((was.fought && was.clock_s >= b.clock_s) ||
+                                        (was.state == UfcState::BREAK && was.clock_s > b.clock_s));
     if (next_round || running) {
       b.state = UfcState::LIVE;
       b.fought = true;

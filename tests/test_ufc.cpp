@@ -629,10 +629,34 @@ static void test_rounds_said_over() {
   UfcCard joined = card("card_335_r2_said_end_later.json");
   ufc_fix_rounds(joined, &said_raw);
   CHECK(joined.bout[i].state == UfcState::LIVE);
-  // The same clock read again has stopped: the break again
-  UfcCard stopped = said_raw;
-  ufc_fix_rounds(stopped, &said);
-  CHECK(stopped.bout[i].state == UfcState::BREAK);
+  // ESPN moved the clock about every 40 s, so the read 20 s after 2:27 was
+  // 2:27 again (the recorder's log, 22:23:45 and 22:24:05): still fought
+  UfcCard stood = said_raw;
+  ufc_fix_rounds(stood, &said);
+  CHECK(stood.bout[i].state == UfcState::LIVE);
+  CHECK(stood.bout[i].fought);
+  // but two "End R2" reads at the same time with nothing fought before
+  // can't tell the round from a break
+  UfcCard same = said_raw;
+  ufc_fix_rounds(same, &said_raw);
+  CHECK(same.bout[i].state == UfcState::BREAK);
+  // The reads the panel got from 22:23 to 22:27, 20 s apart, each against
+  // the one before: End R1 three times, 2:27 twice, 1:47 twice, then no clock
+  const char *reads[] = {"card_335_end_r1.json",           "card_335_end_r1.json",
+                         "card_335_end_r1.json",           "card_335_r2_said_end.json",
+                         "card_335_r2_said_end.json",      "card_335_r2_said_end_later.json",
+                         "card_335_r2_said_end_later.json", "card_335_end_r2.json"};
+  const UfcState want[] = {UfcState::BREAK, UfcState::BREAK, UfcState::BREAK, UfcState::LIVE,
+                           UfcState::LIVE,  UfcState::LIVE,  UfcState::LIVE,  UfcState::BREAK};
+  UfcCard prev;
+  for (size_t r = 0; r < sizeof(reads) / sizeof(reads[0]); r++) {
+    UfcCard now = card(reads[r]);
+    ufc_fix_rounds(now, r == 0 ? nullptr : &prev);
+    if (now.bout[i].state != want[r])
+      printf("FAIL read %u (%s): state %s\n", (unsigned) r, reads[r], ufc_state_key(now.bout[i].state));
+    CHECK(now.bout[i].state == want[r]);
+    prev = now;
+  }
   // Round 2 really over, no clock: the break
   ufc_fix_rounds(end2, &later);
   CHECK(end2.bout[i].state == UfcState::BREAK);
