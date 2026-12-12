@@ -577,6 +577,57 @@ static void test_round_not_started() {
   CHECK(!card_thru_starred(c));
 }
 
+// The bigger screens. The 128 x 128 square: the two rows of nine at x =
+// 1 + 14c, y 65 and 105, 13 x 22. The 256 x 64 strip: all 18 in one row at
+// x = 2 + 14c, y 38, 13 x 24. The strokes twice the size, centred.
+static void test_geometry_bigger() {
+  CardRect r = card_cell(128, 1, 128);
+  CHECK_EQ(r.x, 1);
+  CHECK_EQ(r.y, 65);
+  CHECK_EQ(r.h, 22);
+  r = card_cell(128, 18, 128);
+  CHECK_EQ(r.x, 113);
+  CHECK_EQ(r.y, 105);
+  CHECK_EQ(r.y + r.h - 1, 126);
+  r = card_cell(256, 10, 64);
+  CHECK_EQ(r.x, 128);
+  CHECK_EQ(r.y, 38);
+  r = card_cell(256, 18, 64);
+  CHECK_EQ(r.x, 240);
+  CHECK_EQ(r.x + r.w - 1, 252);
+  CHECK_EQ(r.y + r.h - 1, 61);
+  CHECK(card_geom(256, 64).big);
+  CHECK(!card_geom(128, 64).big);
+  CHECK_EQ(card_geom(128, 128).number_y[1], 96);
+  for (int k = 0; k < 2; k++) {
+    const int w = k == 0 ? 128 : 256, h = k == 0 ? 128 : 64;
+    for (int a = 1; a <= 18; a++) {
+      CardRect ra = card_cell(w, a, h);
+      CHECK(ra.x >= 0 && ra.y >= 0 && ra.x + ra.w <= w && ra.y + ra.h <= h);
+      for (int b = a + 1; b <= 18; b++) {
+        CardRect rb = card_cell(w, b, h);
+        bool apart = ra.x + ra.w <= rb.x || rb.x + rb.w <= ra.x || ra.y + ra.h <= rb.y || rb.y + rb.h <= ra.y;
+        CHECK(apart);
+      }
+    }
+  }
+  int x, y;
+  card_digit_xy(card_cell(128, 1, 128), x, y, true);
+  CHECK_EQ(x, 3);
+  CHECK_EQ(y, 68);
+  card_digit_xy(card_cell(256, 1, 64), x, y, true);
+  CHECK_EQ(x, 4);
+  CHECK_EQ(y, 42);
+  // Rounds only: on the strip four boxes in the one row, 62 wide.
+  r = card_round_box(256, 4, 64);
+  CHECK_EQ(r.x, 191);
+  CHECK_EQ(r.x + r.w - 1, 252);
+  CHECK_EQ(r.y, 38);
+  r = card_round_box(128, 4, 128);
+  CHECK_EQ(r.x, 64);
+  CHECK_EQ(r.y, 105);
+}
+
 int main() {
   if (doc().empty()) {
     printf("FAIL: fixtures/golf_competitors.json not found (run from tests/)\n");
@@ -584,6 +635,7 @@ int main() {
   }
   test_hole_class();
   test_geometry();
+  test_geometry_bigger();
   test_penge_round4();
   test_penge_round3();
   test_round_on_another_course();

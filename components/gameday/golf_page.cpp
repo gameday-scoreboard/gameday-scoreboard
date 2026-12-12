@@ -227,7 +227,8 @@ void GamedayComponent::golf_page_frame_() {
     return;
   lv_display_t *disp = lv_display_get_default();
   const int32_t w = lv_display_get_horizontal_resolution(disp), h = lv_display_get_vertical_resolution(disp);
-  if ((w > (int32_t) buf->header.w || h > (int32_t) buf->header.h) && !this->golf_page_.big_tried) {
+  if (::espn::golf_fills_screen(w, h) && (w > (int32_t) buf->header.w || h > (int32_t) buf->header.h) &&
+      !this->golf_page_.big_tried) {
     this->golf_page_.big_tried = true;
     const uint32_t size = LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_RGB565);
     void *data = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
