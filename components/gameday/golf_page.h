@@ -58,6 +58,12 @@ using GolfCanvas = ::golf::RaceCanvas;
 // the 128 x 128 square. Any other screen bigger than 128 x 64 (three panels
 // side by side, 192 x 64) keeps the 128 x 64 picture in its corner.
 inline bool golf_fills_screen(int w, int h) { return w >= 256 || h >= 128; }
+
+// Your golfer on the strip: the place starts at x 124 in the 24 px letters
+// and the round and hole lines sit after it, at x 168, or 4 px past a
+// place of four characters (T100 is 48 px wide), still clear of a total
+// of three characters right-aligned from x 220.
+inline int golf_strip_round_x(int place_w) { return 124 + place_w + 4 > 168 ? 124 + place_w + 4 : 168; }
 // F16 and F24 are F8 and F12 at twice the size, each pixel a 2 x 2 block,
 // for the bigger screens: no more font data in the flash.
 enum class GolfFont : uint8_t { F8, F12, F16, F24 };
@@ -1201,8 +1207,9 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
     golf_text(c, 0, 0, big, col, GolfFont::F24);
     ::golf::draw_race_flag(c, golf_text_w(big, GolfFont::F24) + 6, 5, golf_flag_of(in, r->id), 2);
     golf_text(c, 124, 0, place, kGolfWhite, GolfFont::F24);
-    golf_text(c, 168, g.line2_y, today, golf_score_rgb(today_v));
-    golf_text(c, 168, g.line2_y + 10, on[0] != '\0' ? on : thru, kGolfDim);
+    const int rx = golf_strip_round_x(golf_text_w(place, GolfFont::F24));
+    golf_text(c, rx, g.line2_y, today, golf_score_rgb(today_v));
+    golf_text(c, rx, g.line2_y + 10, on[0] != '\0' ? on : thru, kGolfDim);
     golf_text_r(c, c.w, 0, tot, golf_score_rgb(total), GolfFont::F24);
   } else if (wide) {
     golf_text(c, 0, g.name_y, name, col, GolfFont::F12);

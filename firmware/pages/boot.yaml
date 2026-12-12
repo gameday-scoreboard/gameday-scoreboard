@@ -123,17 +123,12 @@ globals:
   - id: boot_bar_value
     type: int
     initial_value: '0'
-  - id: boot_button_press_ms
-    type: uint32_t
-    initial_value: '0'
-  - id: boot_hold_stage
-    type: int
-    initial_value: '0'
-  # A held button has lit a screen the night schedule has dark. It goes dark
-  # again with the address screen (boot_show_address).
-  - id: boot_night_lit
-    type: bool
-    initial_value: 'false'
+  # The boot button's hold (components/gameday/boot_button.h): when it went
+  # down, the stage it has reached, and whether it lit a screen the night
+  # schedule has dark, which goes dark again with the address screen
+  # (boot_show_address).
+  - id: boot_hold
+    type: espn::BootHold
   # millis() at the last moment the panel was seen on its saved network this
   # boot, 0 if it has never been on it. Read by boot_refresh and boot_hide to
   # work out whether Wi-Fi is lost; nothing latches that as a flag, because a
@@ -412,7 +407,7 @@ script:
           auto *w = wifi::global_wifi_component;
           if (w == nullptr) return;
           // The boot button's countdown has the screen (boot_hold_tick).
-          if (id(boot_hold_stage) >= 2) return;
+          if (id(boot_hold).counting()) return;
           // The button's 20 s (boot_show_address, the only caller with
           // via_button): boot_check is stopped once the board is up, and it
           // is what repaints the turns twice a second. boot_hide stops it
@@ -804,7 +799,7 @@ script:
       # the release ends in boot_show_address, which asks for this again.
       - if:
           condition:
-            lambda: 'return id(boot_hold_stage) < 2;'
+            lambda: 'return !id(boot_hold).counting();'
           then:
             - script.execute: boot_joined_end
             - if:
@@ -912,49 +907,40 @@ script:
       # script again.
       - if:
           condition:
-            lambda: 'return id(boot_night_lit) && id(boot_hold_stage) < 2;'
+            lambda: 'return id(boot_hold).address_done();'
           then:
-            - lambda: 'id(boot_night_lit) = false;'
             - script.execute: gd_guard
 
-  # Boot button held down, timed from the press. Nothing is erased while the
-  # button is down: the hold picks what happens and letting go does it
-  # (on_release below), so the owner reads the screen before anything is
-  # gone and can still back out.
-  #   1.5 s  stage 1: the address, as before
-  #   5 s    stage 2: Keep holding to / reset Wi-Fi / in 5s, the bar filling
-  #   10 s   stage 3: Let go to / reset Wi-Fi / Hold 10s more / to erase all
-  #   20 s   stage 4: Let go to / erase all / Hold 10s more / to cancel
-  #   30 s   stage 5: Let go to / cancel
-  # Letting go in stage 2 or 5 goes back to the address and resets nothing.
-  # Stage 6 is a reset on its way, until the restart.
+  # Boot button held down, timed from the press. The stages, and what letting
+  # go in each one does, are in components/gameday/boot_button.h, where the
+  # host tests run them; this paints what each stage says. Nothing is erased
+  # while the button is down (on_release below).
   - id: boot_hold_tick
     then:
       - lambda: |-
-          if (id(boot_button_press_ms) == 0 || id(boot_hold_stage) == 6) return;
-          const uint32_t held = millis() - id(boot_button_press_ms);
-          if (held < 5000) {
-            if (held >= 1500 && id(boot_hold_stage) < 1) {
-              id(boot_hold_stage) = 1;
-              // A panel dark for the night or switched off with a click would
-              // show none of this.
-              const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
-              if (night_dark) id(boot_night_lit) = true;
-              if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
-              if (night_dark) id(gd_guard).execute();
-              // In front of whatever else is up (a banner, the heat mark), or
-              // the countdown would run where nobody can read it.
-              lv_obj_move_foreground(id(boot_overlay));
-              id(boot_show_address).execute();
-            }
-            return;
+          auto &hold = id(boot_hold);
+          if (hold.press_ms == 0 || hold.stage == espn::HOLD_RESETTING) return;
+          const uint32_t now = millis();
+          const uint32_t held = now - hold.press_ms;
+          // A panel dark for the night or switched off with a click would
+          // show none of this. Read only on the way to 1.5 s.
+          const bool early = held >= espn::kHoldAddressMs && held < espn::kHoldWarnMs && hold.stage < espn::HOLD_ADDRESS;
+          const auto t = hold.tick(now, early && id(gameday_ctl).guard_brightness(255) == 0,
+                                   !early || id(gameday_ctl).display_on());
+          if (t.address) {
+            if (t.turn_on) id(gd_display).turn_on().perform();
+            if (t.night_lift) id(gd_guard).execute();
+            // In front of whatever else is up (a banner, the heat mark), or
+            // the countdown would run where nobody can read it.
+            lv_obj_move_foreground(id(boot_overlay));
+            id(boot_show_address).execute();
           }
-          const int stage = held >= 30000 ? 5 : held >= 20000 ? 4 : held >= 10000 ? 3 : 2;
+          if (!hold.counting()) return;
+          const int stage = hold.stage;
           // Whole seconds left in this stage, so the countdown reads 10..1.
-          const uint32_t stage_end = stage == 2 ? 10000 : stage == 3 ? 20000 : 30000;
-          const unsigned left = stage == 5 ? 0 : (unsigned) ((stage_end - held + 999) / 1000);
+          const unsigned left = espn::hold_seconds_left(stage, held);
           static int shown = -1;
-          if (id(boot_hold_stage) < 2) {
+          if (t.countdown) {
             shown = -1;
             // component.suspend maps to stop_poller() on a PollingComponent;
             // there is no suspend() method to call from a lambda.
@@ -975,11 +961,10 @@ script:
             // Anything that came up since stage 1 goes behind it again.
             lv_obj_move_foreground(id(boot_overlay));
           }
-          if (stage != id(boot_hold_stage)) {
+          if (t.new_stage) {
             static const char *const LOG[] = {"keep holding for a Wi-Fi reset", "let go to reset Wi-Fi",
                                               "let go to factory reset", "let go to cancel"};
             ESP_LOGI("boot", "Button held %us: %s", (unsigned) (held / 1000), LOG[stage - 2]);
-            id(boot_hold_stage) = stage;
           }
           // Lines only when the stage or the count changes; the bar every tick.
           const int key = stage * 100 + (int) left;
@@ -1004,8 +989,8 @@ script:
               id(boot_set_lines).execute("Let go to", "cancel", "", "", false);
             }
           }
-          if (stage == 2) {
-            int pct = (int) ((held - 5000) / 50);  // 5000ms span -> 0..100
+          if (stage == espn::HOLD_WARN) {
+            int pct = (int) ((held - espn::kHoldWarnMs) / 50);  // 5000ms span -> 0..100
             if (pct > 100) pct = 100;
             lv_bar_set_value(id(boot_bar), pct, LV_ANIM_OFF);
           }
@@ -1047,7 +1032,7 @@ script:
       # boot_refresh derives these same lines when it next runs.
       - if:
           condition:
-            lambda: 'return id(boot_hold_stage) < 2;'
+            lambda: 'return !id(boot_hold).counting();'
           then:
             - script.execute: boot_joined_end
             - component.resume: boot_check
@@ -1222,33 +1207,27 @@ improv_ble:
 binary_sensor:
   - id: !extend power_button
     on_press:
-      - lambda: |-
-          if (id(boot_hold_stage) == 6) return;
-          id(boot_button_press_ms) = millis() == 0 ? 1 : millis();
-          id(boot_hold_stage) = 0;
+      - lambda: 'id(boot_hold).press(millis());'
     on_release:
       - lambda: |-
-          const int stage = id(boot_hold_stage);
-          id(boot_button_press_ms) = 0;
-          if (stage == 6) return;
-          if (stage == 3 || stage == 4) {
-            id(boot_hold_stage) = 6;
-            if (stage == 3) {
-              ESP_LOGI("boot", "Button released: resetting Wi-Fi");
-              id(boot_set_lines).execute("Wi-Fi reset", "Restarting", "", "", false);
-              id(reset_wifi).press();
-            } else {
-              ESP_LOGI("boot", "Button released: factory reset");
-              id(boot_set_lines).execute("Erasing all", "Restarting", "", "", false);
-              id(factory_reset_btn).press();
-            }
+          const auto r = id(boot_hold).release();
+          if (r == espn::HoldRelease::IGNORED) return;
+          if (r == espn::HoldRelease::RESET_WIFI) {
+            ESP_LOGI("boot", "Button released: resetting Wi-Fi");
+            id(boot_set_lines).execute("Wi-Fi reset", "Restarting", "", "", false);
+            id(reset_wifi).press();
             return;
           }
-          id(boot_hold_stage) = 0;
+          if (r == espn::HoldRelease::ERASE_ALL) {
+            ESP_LOGI("boot", "Button released: factory reset");
+            id(boot_set_lines).execute("Erasing all", "Restarting", "", "", false);
+            id(factory_reset_btn).press();
+            return;
+          }
           // Back to the bottom of the top layer, where it sits otherwise, so
           // a banner or the heat mark shows over the address screen again.
           lv_obj_move_background(id(boot_overlay));
-          if (stage == 2 || stage == 5) {
+          if (r == espn::HoldRelease::BACK_OUT) {
             // Back out of the warning: restore the address screen and its bar.
             ESP_LOGI("boot", "Button released: nothing reset");
             id(boot_anim).start_poller();
