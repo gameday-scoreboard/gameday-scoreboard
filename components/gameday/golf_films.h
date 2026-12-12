@@ -283,7 +283,18 @@ struct LeaderRow {
 // j: the leader climbs to the top as the rows above step down one, over the
 // climb. A row pushed past the third slot drops off. Rows are 12 px apart
 // from y 10 (10 px at 64 wide).
-inline LeaderRow leader_row(int i, int j, int w, float t) {
+// A screen 128 or more tall (the 128 x 128 square): the board films' rows
+// are twice as tall, in the 12 px letters, so they fill it.
+inline bool film_tall(int h) { return h >= 128; }
+
+// The board films' rows on the square: the new leader's and the back
+// nine's 24 px apart from y 16, the cut line's 18 px apart from y 14.
+constexpr int kTallRowH = 24;
+constexpr int kTallRowY = 16;
+constexpr int kTallCutRowH = 18;
+constexpr int kTallCutRowY = 14;
+
+inline LeaderRow leader_row(int i, int j, int w, float t, int h = 64) {
   const FilmSpec &s = film_spec(Film::kNewLeader);
   float k = ease((t - s.start[kLeaderClimb]) / (s.start[kLeaderCrown] - s.start[kLeaderClimb]));
   float slot = static_cast<float>(i);
@@ -291,8 +302,9 @@ inline LeaderRow leader_row(int i, int j, int w, float t) {
     slot = lerp(static_cast<float>(i), 0.0f, k);
   else if (i < j)
     slot = lerp(static_cast<float>(i), static_cast<float>(i + 1), k);
-  int rh = film_wide(w) ? 12 : 10;
-  return LeaderRow{10 + static_cast<int>(std::lround(slot * rh)), slot <= kLeaderRows - 0.2f};
+  const int rh = film_tall(h) ? kTallRowH : film_wide(w) ? 12 : 10;
+  const int y0 = film_tall(h) ? kTallRowY : 10;
+  return LeaderRow{y0 + static_cast<int>(std::lround(slot * rh)), slot <= kLeaderRows - 0.2f};
 }
 
 // How far above its place the crown still is: 6 px when it appears at the
@@ -305,9 +317,9 @@ inline int leader_crown_drop(float t) {
 }
 
 // Where the leader's name starts: 7 px further right once the crown is on.
-inline int leader_name_x(int w, float t) {
-  int x = film_wide(w) ? 20 : 13;
-  return t >= film_spec(Film::kNewLeader).start[kLeaderCrown] ? x + 7 : x;
+inline int leader_name_x(int w, float t, int h = 64) {
+  int x = film_tall(h) ? 22 : film_wide(w) ? 20 : 13;
+  return t >= film_spec(Film::kNewLeader).start[kLeaderCrown] ? x + (film_tall(h) ? 9 : 7) : x;
 }
 
 // The centre of the light sweeping the gold bar, 60 px a second, starting
@@ -333,11 +345,15 @@ inline float cut_line_slot(float t) {
 }
 
 // The line's y on screen.
-inline int cut_line_y(float t) { return 10 + static_cast<int>(cut_line_slot(t) * kCutRowH) - 1; }
+inline int cut_line_y(float t, int h = 64) {
+  if (film_tall(h)) return kTallCutRowY + static_cast<int>(cut_line_slot(t) * kTallCutRowH) - 3;
+  return 10 + static_cast<int>(cut_line_slot(t) * kCutRowH) - 1;
+}
 
 // Row i's top: the five rows slide up 20 px into place over 0.8 s.
-inline int cut_row_y(int i, float t) {
+inline int cut_row_y(int i, float t, int h = 64) {
   float k = ease_out(clamp01(t / 0.8f));
+  if (film_tall(h)) return kTallCutRowY + i * kTallCutRowH + static_cast<int>((1.0f - k) * 40.0f);
   return 10 + i * kCutRowH + static_cast<int>((1.0f - k) * 20.0f);
 }
 
@@ -523,7 +539,7 @@ inline NineView nine_view(const MapPoint *holes, int n, int map_w, int map_h, in
 }
 
 // The race's rows: 12 px apart from y 10.
-inline int nine_row_y(int i) { return 10 + i * 12; }
+inline int nine_row_y(int i, int h = 64) { return film_tall(h) ? kTallRowY + i * kTallRowH : 10 + i * 12; }
 
 // The bar under a race row, gap strokes behind the leader: full width for
 // the leader, a fifth shorter a stroke down to four, growing in over 0.8 s.
@@ -705,7 +721,8 @@ inline FilmTexts film_texts(Film f, float t, int w, int h) {
       out.add(I::kHeaderRight, w, 0, A::kRight, F::k8, kTextRed);
       if (ft.phase >= kCutStamp) {
         uint32_t outline = cut_stamp_k(t) >= 1.0f ? kTextGreen : 0x14501E;
-        out.add(I::kStamp, w - (wide ? 26 : 18), 10 + 2 * kCutRowH, A::kRight, F::k8, kTextGreen, kAllLetters, false,
+        out.add(I::kStamp, w - (wide ? 26 : 18), film_tall(h) ? kTallCutRowY + 2 * kTallCutRowH + 2 : 10 + 2 * kCutRowH,
+                A::kRight, F::k8, kTextGreen, kAllLetters, false,
                 true, outline);
       }
       if (ft.phase == kCutWeekend) out.add(I::kFooter, w / 2, h - 8, A::kCentre, F::k8, kTextWhite);

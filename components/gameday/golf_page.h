@@ -1895,29 +1895,32 @@ inline void golf_film_text(GolfCanvas &c, const ::golf::FilmText &ft, const char
 }
 
 // A row of a board film: place, name and total from x 1 to the right edge
+// (in the 12 px letters on a 128 x 128 screen)
 inline void golf_film_row(GolfCanvas &c, int x, int y, const char *place, const char *name, int total, uint32_t rgb,
                           bool wide) {
+  const GolfFont f = ::golf::film_tall(c.h) ? GolfFont::F12 : GolfFont::F8;
   char nm[16], tot[8];
   golf_par_text(tot, sizeof(tot), total);
   // The name stops a space short of the total
-  const int room = (c.w - 1 - golf_text_w(tot) - 3 - x) / golf_cell_w(GolfFont::F8);
+  const int room = (c.w - 1 - golf_text_w(tot, f) - 3 - x) / golf_cell_w(f);
   const int most = wide ? 12 : 6;
   golf_upper(nm, sizeof(nm), name, (size_t) (room < 1 ? 1 : room < most ? room : most));
-  golf_text_r(c, x - 2, y, place, kGolfDim);
-  golf_text(c, x, y, nm, rgb);
-  golf_text_r(c, c.w - 1, y, tot, golf_score_rgb(total));
+  golf_text_r(c, x - 2, y, place, kGolfDim, f);
+  golf_text(c, x, y, nm, rgb, f);
+  golf_text_r(c, c.w - 1, y, tot, golf_score_rgb(total), f);
 }
 
 // A cut line row: the surname from the left edge, the total on the right,
 // dim with the name when the golfer is under the line.
 inline void golf_cut_row(GolfCanvas &c, int y, const char *name, int total, uint32_t rgb, bool in, bool wide) {
+  const GolfFont f = ::golf::film_tall(c.h) ? GolfFont::F12 : GolfFont::F8;
   char nm[16], tot[8];
   golf_par_text(tot, sizeof(tot), total);
-  const int room = (c.w - 1 - golf_text_w(tot) - 3 - 1) / golf_cell_w(GolfFont::F8);
+  const int room = (c.w - 1 - golf_text_w(tot, f) - 3 - 1) / golf_cell_w(f);
   const int most = wide ? 12 : 6;
   golf_upper(nm, sizeof(nm), name, (size_t) (room < 1 ? 1 : room < most ? room : most));
-  golf_text(c, 1, y, nm, rgb);
-  golf_text_r(c, c.w - 1, y, tot, in ? golf_score_rgb(total) : kGolfDim);
+  golf_text(c, 1, y, nm, rgb, f);
+  golf_text_r(c, c.w - 1, y, tot, in ? golf_score_rgb(total) : kGolfDim, f);
 }
 
 // One frame of the film playing, t seconds in.
@@ -1972,14 +1975,16 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       }
       ::golf::draw_new_leader(c, t, j);
       for (int i = 0; i < n; i++) {
-        const ::golf::LeaderRow r = ::golf::leader_row(i, j, w, t);
+        const ::golf::LeaderRow r = ::golf::leader_row(i, j, w, t, h);
         if (!r.visible || r.y < 9 || gone[i])
           continue;
+        const bool tall = ::golf::film_tall(h);
         const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ids[i]) : nullptr;
         const char *nm = i == j ? q.name : row != nullptr ? (wide ? row->name : row->last) : "";
         char place[4];
-        snprintf(place, sizeof(place), "%d", (int) (r.y - 10) / (wide ? 12 : 10) + 1);
-        const int x = i == j ? ::golf::leader_name_x(w, t) : (wide ? 20 : 13);
+        snprintf(place, sizeof(place), "%d",
+                 tall ? (r.y - ::golf::kTallRowY) / ::golf::kTallRowH + 1 : (int) (r.y - 10) / (wide ? 12 : 10) + 1);
+        const int x = i == j ? ::golf::leader_name_x(w, t, h) : (tall ? 22 : wide ? 20 : 13);
         golf_film_row(c, x, r.y, i == j ? "" : place, nm, totals[i], i == j ? kGolfGold : kGolfWhite, wide);
       }
       break;
@@ -1991,7 +1996,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       for (int i = 0; i < ::espn::golf::kCutRows; i++) {
         if (q.cut_name[i][0] == ' ')
           continue;
-        const int y = ::golf::cut_row_y(i, t);
+        const int y = ::golf::cut_row_y(i, t, h);
         const bool in = ::golf::cut_row_in(i, t);
         const uint32_t rgb = !in ? kGolfDim : i == ::golf::kCutLineSlot - 1 ? kGolfGold : kGolfWhite;
         golf_cut_row(c, y, q.cut_name[i], q.cut_total[i], rgb, in, wide);
@@ -2066,7 +2071,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
           const GolfRow *row = in.board != nullptr ? golf_row_of(*in.board, ps.now[i].id) : nullptr;
           char place[6];
           golf_place_text(place, sizeof(place), ps.now[i].place, ps.now[i].tied);
-          golf_film_row(c, wide ? 16 : 13, ::golf::nine_row_y(i), place,
+          golf_film_row(c, ::golf::film_tall(h) ? 22 : wide ? 16 : 13, ::golf::nine_row_y(i, h), place,
                         row != nullptr ? (wide ? row->name : row->last) : "", ps.now[i].total, colours[i], wide);
         }
       break;
@@ -2121,14 +2126,8 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     golf_message(c, in.msg_title, in.msg_sub);
     return GolfScene::COUNT;
   }
-  // The parts not drawn for a bigger screen yet (the films) draw their
-  // 128 x 64 picture in its top left.
-  GolfCanvas small = c;
-  small.w = c.w < 128 ? c.w : 128;
-  small.h = c.h < 64 ? c.h : 64;
-  small.stride = c.stride > 0 ? c.stride : c.w;
   if (detail::golf_film_direct(ps, in)) {
-    detail::golf_film(small, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
+    detail::golf_film(c, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
     return ps.scene;
   }
   detail::golf_direct(ps, in);

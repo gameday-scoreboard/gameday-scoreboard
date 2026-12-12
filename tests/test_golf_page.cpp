@@ -1674,6 +1674,32 @@ static void test_films() {
   CHECK(golf_draw(c, in, ps) == GolfScene::BOARD);
   CHECK(ps.film.film == ::golf::Film::kCount);
 
+  // On a 128x128 and a 256x64 screen the film draws on the whole screen:
+  // the tee shot's ground runs along the bottom rows, under the 64th on the
+  // square and past the 128th column on the strip
+  {
+    const int sizes[2][2] = {{128, 128}, {256, 64}};
+    for (const auto &sz : sizes) {
+      Pic bp(sz[0], sz[1]);
+      GolfCanvas bc = bp.canvas();
+      GolfPageState bps;
+      GolfPageIn bin = page_in(b, &extra, 5000);
+      golf_draw(bc, bin, bps);
+      golf_film_push(bps, q);
+      bin.now_ms = 5100;
+      golf_draw(bc, bin, bps);
+      CHECK(bps.film.film == ::golf::Film::kHoleInOne);
+      bin.now_ms = 5600;
+      golf_draw(bc, bin, bps);
+      save(bp, sz[0] == 256 ? "film-ace-strip-tee" : "film-ace-square-tee");
+      CHECK(bp.lit(0, sz[1] - 8, sz[0] - 1, sz[1] - 1) > sz[0]);  // the ground along the bottom
+      if (sz[0] == 256)
+        CHECK(bp.lit(128, 8, 255, 63) > 100);
+      else
+        CHECK(bp.lit(0, 64, 127, 127) > 100);
+    }
+  }
+
   // Moments off: a queued film never plays
   GolfPageState ps2;
   in.now_ms = 20000;
