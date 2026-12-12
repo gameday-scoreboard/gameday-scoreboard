@@ -1,8 +1,8 @@
 // Host tests for the UFC page (components/gameday/ufc.h, ufc_page.h): the
 // scoreboard and bout parsers on ESPN documents recorded on fight night
-// (UFC Fight Night: Adesanya vs Kopylov, 12/5/2026) and before UFC 335,
-// which bout the board shows for each follow choice, how often it reads, the
-// round clock, the names and records, the fighters' pictures, the bout board
+// (UFC Fight Night: Adesanya vs Kopylov, 12/5/2026, and UFC 335, 12/12) and
+// before UFC 335, which bout the board shows for each follow choice, how often
+// it reads, the round clock and a round ESPN calls over while it's fought, the names and records, the fighters' pictures, the bout board
 // drawn at both widths, and the knockdown flash (ufc_moment.h).
 // Build with `make` in tests/.
 //   ./build/test_ufc --frames DIR    also writes the frames as PPM pictures
@@ -565,6 +565,108 @@ static void test_clock() {
   CHECK_STR(t, "5:00");
   ufc_clock_text(t, sizeof(t), 0);
   CHECK_STR(t, "0:00");
+}
+
+// A round ESPN calls over while it is fought (ufc_fix_rounds), on the reads
+// in fixtures/ufc/README.md, one after another as the panel gets them
+static void test_rounds_said_over() {
+  const uint32_t bout = 401936140;  // UFC 335's first bout, Conceicao vs Rojas
+  UfcCard r1 = card("card_335_end_r1.json");
+  UfcCard said = card("card_335_r2_said_end.json");
+  UfcCard later = card("card_335_r2_said_end_later.json");
+  UfcCard end2 = card("card_335_end_r2.json");
+  const UfcCard said_raw = said;
+  const int i = ufc_find(said, bout);
+  CHECK_EQ(i, 0);
+  CHECK_EQ(ufc_find(r1, bout), i);
+  CHECK_EQ(ufc_find(later, bout), i);
+  CHECK_EQ(ufc_find(end2, bout), i);
+  if (i != 0)
+    return;
+  // As ESPN sent them: every one at END_OF_ROUND
+  CHECK(r1.bout[i].state == UfcState::BREAK);
+  CHECK_EQ((int) r1.bout[i].round, 1);
+  CHECK_EQ((int) r1.bout[i].clock_s, 0);
+  CHECK(said.bout[i].state == UfcState::BREAK);
+  CHECK_EQ((int) said.bout[i].round, 2);
+  CHECK_EQ((int) said.bout[i].clock_s, 147);
+  CHECK_EQ((int) later.bout[i].clock_s, 107);
+  CHECK(end2.bout[i].state == UfcState::BREAK);
+  CHECK_EQ((int) end2.bout[i].clock_s, 0);
+
+  // With no card before to compare with, "End R2" at 2:27 stays the break
+  UfcCard alone = said_raw;
+  ufc_fix_rounds(alone, nullptr);
+  CHECK(alone.bout[i].state == UfcState::BREAK);
+  CHECK(!alone.bout[i].fought);
+  // "End R1" with no clock is the break whatever came before
+  UfcCard r1_again = r1;
+  ufc_fix_rounds(r1_again, &r1);
+  CHECK(r1_again.bout[i].state == UfcState::BREAK);
+
+  // After "End R1", "End R2" with a clock is round 2 being fought
+  ufc_fix_rounds(said, &r1);
+  CHECK(said.bout[i].state == UfcState::LIVE);
+  CHECK(said.bout[i].fought);
+  CHECK_EQ((int) said.bout[i].round, 2);
+  CHECK_EQ((int) said.bout[i].clock_s, 147);
+  CHECK_STR(ufc_state_key(said.bout[i].state), "live");
+  // Every other bout is as ESPN sent it
+  for (uint8_t k = 1; k < said.n; k++) {
+    CHECK(said.bout[k].state == said_raw.bout[k].state);
+    CHECK(!said.bout[k].fought);
+  }
+  // and the next read, 1:47, still "End R2": still fought, the clock running
+  ufc_fix_rounds(later, &said);
+  CHECK(later.bout[i].state == UfcState::LIVE);
+  CHECK(later.bout[i].fought);
+  char t[16];
+  ufc_state_text(t, sizeof(t), later.bout[i], later, "");
+  CHECK_STR(t, "R2");
+  CHECK_EQ((int) ufc_clock_left(later.bout[i], 1000, 11000), 107 - 10);
+  // A panel that came on during round 2: two "End R2" reads with the clock
+  // going down are the round too
+  UfcCard joined = card("card_335_r2_said_end_later.json");
+  ufc_fix_rounds(joined, &said_raw);
+  CHECK(joined.bout[i].state == UfcState::LIVE);
+  // The same clock read again has stopped: the break again
+  UfcCard stopped = said_raw;
+  ufc_fix_rounds(stopped, &said);
+  CHECK(stopped.bout[i].state == UfcState::BREAK);
+  // Round 2 really over, no clock: the break
+  ufc_fix_rounds(end2, &later);
+  CHECK(end2.bout[i].state == UfcState::BREAK);
+  CHECK(!end2.bout[i].fought);
+  ufc_state_text(t, sizeof(t), end2.bout[i], end2, "");
+  CHECK_STR(t, "END R2");
+  // Another card's read before isn't compared
+  UfcCard other_card = card("card_break.json");
+  UfcCard after_other = said_raw;
+  ufc_fix_rounds(after_other, &other_card);
+  CHECK(after_other.bout[i].state == UfcState::BREAK);
+
+  // 12/5, bout 401937586: round 2 at 0:06, then a real "End R2" at 0:02,
+  // then round 3. That one is the break.
+  UfcCard late = card("card_r2_late.json");
+  UfcCard late_end = card("card_r2_late_end.json");
+  const int j = ufc_find(late_end, 401937586);
+  CHECK(j >= 0);
+  if (j < 0)
+    return;
+  CHECK_EQ(ufc_find(late, 401937586), j);
+  CHECK(late.bout[j].state == UfcState::LIVE);
+  CHECK_EQ((int) late.bout[j].round, 2);
+  CHECK_EQ((int) late.bout[j].clock_s, 6);
+  CHECK(late_end.bout[j].state == UfcState::BREAK);
+  CHECK_EQ((int) late_end.bout[j].round, 2);
+  CHECK_EQ((int) late_end.bout[j].clock_s, 2);
+  const UfcCard late_end_raw = late_end;
+  ufc_fix_rounds(late_end, &late);
+  CHECK(late_end.bout[j].state == UfcState::BREAK);
+  // and read again at the same 0:02
+  UfcCard late_end_again = late_end_raw;
+  ufc_fix_rounds(late_end_again, &late_end);
+  CHECK(late_end_again.bout[j].state == UfcState::BREAK);
 }
 
 // ---- Frames ----------------------------------------------------------------
@@ -2099,6 +2201,7 @@ int main(int argc, char **argv) {
   test_failures();
   test_bouts();
   test_clock();
+  test_rounds_said_over();
   test_frames();
   test_tape();
   test_when();
