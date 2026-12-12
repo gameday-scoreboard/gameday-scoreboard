@@ -2678,7 +2678,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  ::espn::OwnerGames owner_games_() const;
+  // What the wake and night rules read (wake.h WakeFacts): follow_facts_
+  // fills what followed_live needs, wake_facts_ the rest but the next start.
+  void follow_facts_(::espn::WakeFacts &f) const;
+  ::espn::WakeFacts wake_facts_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;
