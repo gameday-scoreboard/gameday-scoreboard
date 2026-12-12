@@ -1031,6 +1031,16 @@ static void test_fills_screen() {
   CHECK(!golf_fills_screen(64, 64));
 }
 
+// The strip's round and hole lines start at x 168, after a place like T10
+// (36 px from x 124), and move past a four-character place like T100 (48 px),
+// still ending (40 px wide at most) before a total like -16 (36 px) at x 220.
+static void test_strip_round_x() {
+  CHECK_EQ(golf_strip_round_x(golf_text_w("T10", GolfFont::F24)), 168);
+  CHECK_EQ(golf_strip_round_x(golf_text_w("T100", GolfFont::F24)), 176);
+  CHECK(golf_strip_round_x(golf_text_w("T100", GolfFont::F24)) + golf_text_w("THRU 14*", GolfFont::F8) <
+        256 - golf_text_w("-16", GolfFont::F24));
+}
+
 static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
   for (const GolfRow &r : b.rows)
     if (r.id == id)
@@ -2701,6 +2711,7 @@ int main(int argc, char **argv) {
   test_recorded_bigger();
   test_message_bigger();
   test_fills_screen();
+  test_strip_round_x();
   test_read_extras();
   test_card_colours();
   test_course();
