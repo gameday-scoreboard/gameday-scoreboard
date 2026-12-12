@@ -6,6 +6,8 @@
 #   128x128: the day, the time in 32 px digits with a small AM or PM, the date
 #   256x64:  the time in 64 px digits, with AM or PM, the day and the date
 #            in a column to its right
+#   192x64:  the same, with a column of three letters: AM or PM, the day
+#            ("Fri") and the day of the month
 font:
   # The strip's time. Digits and the colon only: each glyph is 256 bytes.
   - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-32x64.bdf"
@@ -65,23 +67,31 @@ interval:
           static const char *const kMonths[] = {"January", "February", "March", "April", "May", "June", "July",
                                                 "August", "September", "October", "November", "December"};
           const bool strip = H <= 64;
+          // Three modules in a row (192 wide) leave a column only three
+          // characters wide beside "12:59".
+          const bool narrow = strip && W < 256;
           const int h12 = now.hour % 12 == 0 ? 12 : now.hour % 12;
           char time[8], date[16];
           snprintf(time, sizeof(time), "%d:%02d", h12, (int) now.minute);
           // The strip's column is ten 8 px characters wide: "Sep 30", where
           // the square has room for "September 30".
-          snprintf(date, sizeof(date), strip ? "%.3s %d" : "%s %d", kMonths[(now.month + 11) % 12],
-                   (int) now.day_of_month);
+          if (narrow)
+            snprintf(date, sizeof(date), "%d", (int) now.day_of_month);
+          else
+            snprintf(date, sizeof(date), strip ? "%.3s %d" : "%s %d", kMonths[(now.month + 11) % 12],
+                     (int) now.day_of_month);
           lv_label_set_text(id(ckb_time), time);
           lv_label_set_text(id(ckb_ampm), now.hour < 12 ? "AM" : "PM");
-          lv_label_set_text(id(ckb_day), kDays[(now.day_of_week + 6) % 7]);
+          char day[12];
+          snprintf(day, sizeof(day), narrow ? "%.3s" : "%s", kDays[(now.day_of_week + 6) % 7]);
+          lv_label_set_text(id(ckb_day), day);
           lv_label_set_text(id(ckb_date), date);
 
           const int32_t chars = (int32_t) strlen(time);
           if (strip) {
             // "12:59" is 160 px in the 64 px digits; the column is 80.
             lv_obj_set_style_text_font(id(ckb_time), id(spleen_64), 0);
-            const int32_t tw = chars * 32, col = 80, gap = 8;
+            const int32_t tw = chars * 32, col = narrow ? 24 : 80, gap = narrow ? 4 : 8;
             const int32_t x0 = (W - (tw + gap + col)) / 2;
             lv_obj_set_pos(id(ckb_time), x0, (H - 64) / 2);
             const int32_t cx = x0 + tw + gap, cy = (H - 64) / 2;
