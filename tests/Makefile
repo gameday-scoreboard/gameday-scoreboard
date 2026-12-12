@@ -15,7 +15,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_score_strip build/test_score_ticker build/test_panel_shape
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_score_ticker build/test_panel_shape
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -69,6 +69,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
+	./build/test_boot_button
 
 programs: $(TEST_PROGRAMS)
 
@@ -371,6 +372,12 @@ build/test_hotspot_page: test_hotspot_page.cpp ../components/gameday/hotspot_pag
 build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
+
+# Holding the button: what letting go does at each hold time, and the hold
+# lighting a panel the night schedule has dark.
+build/test_boot_button: test_boot_button.cpp ../components/gameday/boot_button.h ../components/gameday/guard.h ../components/gameday/night.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_boot_button.cpp -o $@ $(LDFLAGS)
 
 # Not part of `all`: replays a folder of recorded single-event documents
 # (`.../scoreboard/<event id>`, named ev_<id>_<UTC time>.json) through the

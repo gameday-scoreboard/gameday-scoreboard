@@ -3799,15 +3799,11 @@ void GamedayComponent::save_power_log_() {
 
 uint8_t GamedayComponent::guard_brightness(uint8_t want, bool night) {
   this->load_power_log_();
-  if (night) {
+  if (night)
     this->load_night_();
-    want = ::espn::night_brightness(want, this->night_now_, this->night_);
-    if (want == 0)
-      return 0;  // screen off for the night
-  }
-  if (want == 0)
-    return 0;
-  return ::espn::dipped_brightness(want, this->power_dip_.light(millis()));
+  if (want == 0 || (night && ::espn::night_brightness(want, this->night_now_, this->night_) == 0))
+    return 0;  // off, or screen off for the night
+  return ::espn::guard_level(want, night, this->night_now_, this->night_, this->power_dip_.light(millis()));
 }
 
 void GamedayComponent::load_night_() {
