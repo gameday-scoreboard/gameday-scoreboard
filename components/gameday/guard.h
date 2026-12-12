@@ -21,6 +21,8 @@
 #include <cstdint>
 #include <cstdio>
 
+#include "night.h"
+
 namespace espn {
 
 // Chip temperatures, degrees C. A panel indoors at full brightness reads
@@ -107,6 +109,18 @@ inline uint8_t dipped_brightness(uint8_t want, bool dip) {
   if (want > 0 && b == 0)
     b = 1;
   return (uint8_t) b;
+}
+
+// What the screen is driven at for the owner's setting (1 to 255): the night
+// schedule first when it has its say (night false for QC, the FCC screen, a
+// held button and setup at night), then the dim start after a brownout. 0 is
+// a dark screen.
+inline uint8_t guard_level(uint8_t want, bool night, Night night_now, const NightPrefs &p, bool dip) {
+  if (night)
+    want = night_brightness(want, night_now, p);
+  if (want == 0)
+    return 0;
+  return dipped_brightness(want, dip);
 }
 
 // What the panel shows in its corner and on its bottom line, and the page's

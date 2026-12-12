@@ -13,6 +13,9 @@
 #include <cstdint>
 #include <string>
 
+#include "night.h"
+#include "showing.h"
+
 namespace espn {
 
 constexpr int kWakeLeadDefault = 15;
@@ -156,6 +159,99 @@ struct WakeInputs {
   bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
 };
+
+// What the component knows at a tick, for the rules below: it fills these in
+// (gameday.cpp follow_facts_, wake_facts_) and nothing else, so a host test
+// can walk a day by setting them.
+struct WakeFacts {
+  bool clock_valid{false};
+  int64_t now{0};
+  int minute{0};          // the local minute of the day, for the night schedule
+  bool has_team{false};   // a team or favorite is picked, and not the demo
+  bool power_on{true};
+  bool standby{false};    // the panel is dark, and its reads are seldom
+  Showing showing{Showing::BOARD};
+  bool weather{false};    // the picked page is Weather, which reads the owner's games
+  bool favorites{false};  // Favorite teams
+  bool live{false};       // Live games
+  bool live_fallback{false};  // Live games with nothing on, showing favorite #1
+  uint32_t read_age_ms{0};    // since the game on the board was read
+  bool board_in{false};   // the game on the board was in progress at that read
+  bool board_owner{false};  // and one side of it is the owner's
+  bool fav_in{false};     // Favorite teams: a favorite's game (not a held-off button-only team) is in progress
+  bool awaits_read{false};  // Live games between a switch and the new game's first read
+  bool scan_board{false};   // the last Live games scan had the owner's game on the board on
+  bool scan_other{false};   // and another game of the owner's
+  int64_t kick{0};          // the soonest start of a game of the owner's still ahead
+};
+
+// The picked Weather page reads the owner's games for its bottom row.
+inline bool facts_watch(const WakeFacts &f) { return f.showing == Showing::PICKED && f.weather; }
+
+// A game the panel follows is in progress: the one on the board, which
+// covers the live modes and their fallback, or any favorite's in Favorite
+// teams.
+inline bool followed_live(const WakeFacts &f) {
+  // A picked page reads nothing (showing.h), so a game it left live would
+  // stay live forever: night mode lighting the panel all night for it, and
+  // the automatic update waiting for its end. The picked Weather page is the
+  // exception.
+  const bool watch = facts_watch(f);
+  if (f.showing == Showing::PICKED && !watch)
+    return false;
+  // Dark, a game read more than 5 minutes ago is no longer known to be on:
+  // the owner turned the panel off during it, and the standby reads skip it.
+  // The same on the Weather page, whose reads are as seldom.
+  if ((f.standby || watch) && f.read_age_ms > 5u * 60u * 1000u)
+    return false;
+  return f.board_in || f.awaits_read || f.fav_in;
+}
+
+// Whether a game of a favorite is in progress, for owner_live_night and
+// owner_live_wake. Favorites only follows those, and Live games' fallback
+// shows favorite #1, so a game on the board there is theirs. Live games
+// follows anyone's: theirs if one side is the owner's, on the board or in
+// the last scan.
+inline OwnerGames owner_games(const WakeFacts &f) {
+  OwnerGames o;
+  o.away = f.showing == Showing::PICKED && !facts_watch(f);
+  o.others = f.live && !f.live_fallback;
+  o.followed = followed_live(f);
+  o.board = f.board_in || f.fav_in;
+  if (!o.others)
+    return o;
+  o.board = o.board && f.board_owner;
+  o.scan_board = f.scan_board;
+  o.scan_other = f.scan_other;
+  return o;
+}
+
+// The wake's inputs, but for the lingers, which come from the component's
+// league table. linger_s is the league of the owner's last live game, which
+// the component notes while owner_live is true.
+inline WakeInputs wake_inputs(const WakeFacts &f) {
+  WakeInputs in;
+  in.clock_valid = f.clock_valid;
+  in.has_team = f.has_team;
+  if (!in.clock_valid)
+    return in;
+  in.now = f.now;
+  in.kick = f.kick;
+  const OwnerGames games = owner_games(f);
+  in.owner_live = owner_live_wake(games);
+  in.power_on = f.power_on;
+  in.away = picked_away(f.showing, f.favorites || f.live);
+  in.others = games.others;
+  return in;
+}
+
+// The night schedule's state now. A game of the owner's is only asked about
+// inside the hours, where it matters.
+inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
+  const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
+                          owner_live_night(owner_games(f));
+  return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
+}
 
 enum class WakeStep : uint8_t { NONE, WAKE, SLEEP };
 

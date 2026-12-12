@@ -58,6 +58,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
@@ -1748,6 +1749,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref10_;
   Prefs10 prefs10_{};
+  // The schedule's fields of a Prefs10, to and from playlists.h's SchedSaved.
+  static ::espn::SchedSaved sched_saved_(const Prefs10 &p) {
+    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode};
+  }
+  static void put_sched_(Prefs10 &p, const ::espn::SchedSaved &s) {
+    p.sched_applied = (int8_t) s.applied;
+    p.sched_before = (int8_t) s.before;
+    p.sched_sport = s.sport;
+    p.sched_tourney = s.tourney;
+    p.sched_mode = s.mode;
+  }
   // Live games or a remote button's team or league is up, not a playlist.
   bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
@@ -2681,7 +2693,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  ::espn::OwnerGames owner_games_() const;
+  // What the wake and night rules read (wake.h WakeFacts): follow_facts_
+  // fills what followed_live needs, wake_facts_ the rest but the next start.
+  void follow_facts_(::espn::WakeFacts &f) const;
+  ::espn::WakeFacts wake_facts_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;
