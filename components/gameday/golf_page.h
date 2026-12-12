@@ -58,6 +58,12 @@ using GolfCanvas = ::golf::RaceCanvas;
 // the 128 x 128 square. Any other screen bigger than 128 x 64 (three panels
 // side by side, 192 x 64) keeps the 128 x 64 picture in its corner.
 inline bool golf_fills_screen(int w, int h) { return w >= 256 || h >= 128; }
+
+// Your golfer on the strip: the place starts at x 124 in the 24 px letters
+// and the round and hole lines sit after it, at x 168, or 4 px past a
+// place of four characters (T100 is 48 px wide), still clear of a total
+// of three characters right-aligned from x 220.
+inline int golf_strip_round_x(int place_w) { return 124 + place_w + 4 > 168 ? 124 + place_w + 4 : 168; }
 // F16 and F24 are F8 and F12 at twice the size, each pixel a 2 x 2 block,
 // for the bigger screens: no more font data in the flash.
 enum class GolfFont : uint8_t { F8, F12, F16, F24 };
@@ -210,11 +216,13 @@ struct GolfPageIn {
   uint8_t scenes{kGolfAllScenes};
   uint32_t now_ms{0};
   // The course map's holes, painted once per event a few tiles a frame:
-  // w x 64 pixels the caller owns (PSRAM on the panel). Null: no map.
+  // w x h pixels, the screen's size, the caller owns (PSRAM on the panel).
+  // Null: no map.
   uint16_t *map_bg{nullptr};
   // The hole cam's two backgrounds, the hole and the green close-up, each
-  // the cam area's size (at most 128 x 56): painted a few rows a frame when
-  // a replay starts. Null: no hole cam.
+  // the cam area's size (the screen less its 8 px header: 128 x 56 on 128 x
+  // 64, 256 x 56, 128 x 120): painted a few rows a frame when a replay
+  // starts. Null: no hole cam.
   uint16_t *cam_hole_bg{nullptr};
   uint16_t *cam_green_bg{nullptr};
   // A message instead of everything: "GOLF" / "Loading the leaderboard",
@@ -1199,8 +1207,9 @@ inline void golf_golfer(GolfCanvas &c, const GolfPageIn &in, float t) {
     golf_text(c, 0, 0, big, col, GolfFont::F24);
     ::golf::draw_race_flag(c, golf_text_w(big, GolfFont::F24) + 6, 5, golf_flag_of(in, r->id), 2);
     golf_text(c, 124, 0, place, kGolfWhite, GolfFont::F24);
-    golf_text(c, 168, g.line2_y, today, golf_score_rgb(today_v));
-    golf_text(c, 168, g.line2_y + 10, on[0] != '\0' ? on : thru, kGolfDim);
+    const int rx = golf_strip_round_x(golf_text_w(place, GolfFont::F24));
+    golf_text(c, rx, g.line2_y, today, golf_score_rgb(today_v));
+    golf_text(c, rx, g.line2_y + 10, on[0] != '\0' ? on : thru, kGolfDim);
     golf_text_r(c, c.w, 0, tot, golf_score_rgb(total), GolfFont::F24);
   } else if (wide) {
     golf_text(c, 0, g.name_y, name, col, GolfFont::F12);
@@ -1362,7 +1371,7 @@ inline bool golf_paint_map(const GolfPageIn &in, GolfPageState &ps, int w, int h
   mc.w = w;
   mc.h = h;
   const ::golf::PackedCourse *course = golf_packed_course(b);
-  if (course != nullptr && w >= 128) {
+  if (course != nullptr && w >= 128 && !(w >= 256 && h < 128)) {
     ::golf::paint_course_map(mc, ::golf::course_box(w, h, course->aspect_milli), *course);
     ps.map_painted = ::golf::kMapHoles + 1;
     return true;
@@ -1431,15 +1440,38 @@ inline uint32_t golf_on_hole_since(GolfPageState &ps, uint32_t id, uint8_t hole,
   return free_slot->since_ms;
 }
 
+// One golfer on a line in the 12 px font: place, name, total (the
+// square's course map, under the course).
+inline void golf_line12(GolfCanvas &c, const GolfPageIn &in, const GolfRow &r, int y) {
+  char place[8], name[16], tot[8];
+  int total = 0;
+  golf_score(r.score, total);
+  golf_place_text(place, sizeof(place), r.place, r.tied, r.gone);
+  golf_upper(name, sizeof(name), r.last, 12);
+  golf_par_text(tot, sizeof(tot), total);
+  const uint32_t mine = golf_follow_rgb(in, r.id);
+  golf_text(c, 1, y, place, kGolfDim, GolfFont::F12);
+  golf_text(c, 22, y, name, mine != 0 ? mine : r.place == 1 ? kGolfGold : kGolfWhite, GolfFont::F12);
+  golf_text_r(c, c.w, y, tot, golf_score_rgb(total), GolfFont::F12);
+}
+
+// "1 HOJGAARD -14" in 8 px letters (the strip's course map's top line)
+inline int golf_short_line(char *out, size_t n, const GolfRow &r) {
+  char place[8], name[12];
+  golf_place_text(place, sizeof(place), r.place, r.tied, r.gone);
+  golf_upper(name, sizeof(name), r.last, 9);
+  return snprintf(out, n, "%s %s %s", place, name, r.score);
+}
+
 inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, float t) {
-  const bool wide = c.w >= 128;
+  const bool wide = c.w >= 128, tall = c.h >= 128, strip = c.w >= 256 && !tall;
   const GolfBoard &b = *in.board;
   const bool ready = golf_paint_map(in, ps, c.w, c.h);
   for (int y = 0; y < c.h; y++)
     memcpy(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), in.map_bg + (size_t) y * c.w,
            sizeof(uint16_t) * (size_t) c.w);
   const ::golf::PackedCourse *course = golf_packed_course(b);
-  const bool real = course != nullptr && wide;
+  const bool real = course != nullptr && wide && !strip;
   if (ready) {
     uint8_t pars[::golf::kHoles];
     golf_course_pars(b, pars);
@@ -1466,7 +1498,19 @@ inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, 
     else
       ::golf::draw_tile_dots(mc, ::golf::tile_layout(c.w, c.h), dots, n, (uint32_t) (t * 1000.0f));
   }
-  if (real) {
+  // The leader, and your golfer when it's somebody else (else second)
+  const GolfRow *lead = ps.nnow > 0 ? golf_row_of(b, ps.now[0].id) : nullptr;
+  const GolfRow *you = golf_your_golfer(in);
+  if (you == lead)
+    you = ps.nnow > 1 ? golf_row_of(b, ps.now[1].id) : nullptr;
+  if (real && tall) {
+    // The square: the two of them under the course
+    golf_fill(c, 0, c.h - ::golf::kMapFooter, c.w - 1, c.h - 1, 0);
+    if (lead != nullptr)
+      golf_line12(c, in, *lead, c.h - 25);
+    if (you != nullptr)
+      golf_line12(c, in, *you, c.h - 12);
+  } else if (real) {
     // The top five beside the map, in their colours
     const ::golf::MapBox box = ::golf::course_box(c.w, c.h, course->aspect_milli);
     const int x = box.x + box.w + 2;
@@ -1483,7 +1527,37 @@ inline void golf_course(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps, 
     }
   }
   char head[32];
-  if (wide) {
+  if (strip) {
+    // The holes' numbers over their tiles, the leader's hole in gold and
+    // your golfer's in your colour; along the top the event, the leader
+    // and your golfer
+    const ::golf::TileLayout l = ::golf::tile_layout(c.w, c.h);
+    const int ny = ::golf::kMapHeader + 1;
+    const int lh = lead != nullptr ? golf_on_hole(lead->scores) : 0;
+    const int yh = you != nullptr ? golf_on_hole(you->scores) : 0;
+    const uint32_t yc = you != nullptr && golf_follow_rgb(in, you->id) != 0 ? golf_follow_rgb(in, you->id) : kGolfWhite;
+    golf_fill(c, 0, ::golf::kMapHeader, c.w - 1, l.y0 - 1, 0);
+    for (int h = 1; h <= ::golf::kMapHoles; h++) {
+      const ::golf::MapPx o = ::golf::tile_origin(l, h - 1);
+      char num[4];
+      snprintf(num, sizeof(num), "%d", h);
+      const uint32_t box = h == lh ? kGolfGold : h == yh ? yc : 0;
+      if (box != 0)
+        golf_fill(c, o.x, ny - 1, o.x + l.tile_w - 2, ny + 7, box);
+      golf_text_c(c, o.x + l.tile_w / 2, ny, num, box != 0 ? 0x000001 : kGolfDim);
+    }
+    golf_event_head(head, sizeof(head), b, 14);
+    golf_head_bar(c, head, "");
+    char line[32];
+    if (lead != nullptr) {
+      golf_short_line(line, sizeof(line), *lead);
+      golf_text(c, 84, 0, line, kGolfGold);
+    }
+    if (you != nullptr) {
+      golf_short_line(line, sizeof(line), *you);
+      golf_text_r(c, c.w, 0, line, yc);
+    }
+  } else if (wide) {
     // The course's first word ("AUGUSTA"), else COURSE
     const char *right = real ? course->name : "COURSE";
     const char *sp = strchr(right, ' ');
@@ -1604,7 +1678,8 @@ inline void golf_holecam(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps)
     ps.cam_t0 = ps.since_ms;  // a new turn on the same hole plays it again
   if (!ps.cam_painted) {
     ::golf::CamCanvas hc{in.cam_hole_bg, a.w, a.h, 0}, gc{in.cam_green_bg, a.w, a.h, 0};
-    ps.cam_painted = ::golf::cam_paint_step(hc, gc, ps.cam, ps.cam_step, 8);
+    // Rows a call: as many pixels a call as eight rows of 128
+    ps.cam_painted = ::golf::cam_paint_step(hc, gc, ps.cam, ps.cam_step, a.w > 128 ? 4 : 8);
     ps.cam_t0 = in.now_ms;
   }
   const uint32_t mine = golf_follow_rgb(in, r->id);
@@ -2057,9 +2132,8 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     golf_message(c, in.msg_title, in.msg_sub);
     return GolfScene::COUNT;
   }
-  // The parts not drawn for a bigger screen yet (your golfer, the course
-  // map, the hole cam, the films) draw their 128 x 64 picture in its top
-  // left: the map's and the hole cam's backgrounds are that size.
+  // The parts not drawn for a bigger screen yet (the films) draw their
+  // 128 x 64 picture in its top left.
   GolfCanvas small = c;
   small.w = c.w < 128 ? c.w : 128;
   small.h = c.h < 64 ? c.h : 64;
@@ -2094,10 +2168,10 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
       detail::golf_golfer(c, in, t);
       break;
     case GolfScene::COURSE:
-      detail::golf_course(small, in, ps, t);
+      detail::golf_course(c, in, ps, t);
       break;
     case GolfScene::HOLECAM:
-      detail::golf_holecam(small, in, ps);
+      detail::golf_holecam(c, in, ps);
       break;
     default:
       golf_message(c, "GOLF", "No scores yet");
