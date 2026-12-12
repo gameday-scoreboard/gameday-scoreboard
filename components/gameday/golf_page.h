@@ -877,7 +877,8 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
 
   // The words over each lane: place, name, total
   std::array<::golf::LaneFrame, ::golf::kRaceRows> lf{};
-  const ::golf::RaceLayout l = ::golf::race_layout(c.w);
+  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
+  const GolfFont font = l.big ? GolfFont::F12 : GolfFont::F8;
   const size_t laid = ::golf::race_frame(rows, n, l, t, lf);
   bool better = false, lit_any = false;
   for (size_t i = 0; i < laid; i++) {
@@ -891,17 +892,17 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
     uint32_t nc = mine != 0 ? mine : kGolfWhite;
     if (f.lit && (int) (t * 6) % 2 == 0)
       nc = kGolfGold;
-    char name[12], tot[8];
-    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 7 : 3);
+    char name[16], tot[8];
+    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", (size_t) l.name_chars);
     golf_par_text(tot, sizeof(tot), (int) std::lround(f.total));
-    if (wide) {
+    if (l.place_r != 0) {
       char place[8];
       const bool now_place = ::golf::change_progress(t) >= 0.5f;  // as race_frame picks the place
       golf_place_text(place, sizeof(place), f.place, now_place ? tied_now[i] : tied_before[i]);
-      golf_text_r(c, 15, f.y, place, f.place == 1 ? kGolfGold : kGolfDim);
+      golf_text_r(c, l.place_r, f.y, place, f.place == 1 ? kGolfGold : kGolfDim, font);
     }
-    golf_text(c, l.name_x, f.y, name, nc);
-    golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)));
+    golf_text(c, l.name_x, f.y, name, nc, font);
+    golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)), font);
   }
   char head[32];
   if (wide) {
@@ -919,7 +920,7 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
 // ---- How they got here -----------------------------------------------------
 
 inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float s) {
-  const bool wide = c.w >= 128;
+  const bool wide = c.w >= 128, tall = c.h >= 128, strip = c.w >= 256 && !tall;
   ::golf::ClimbRow rows[::golf::kClimbGolfers]{};
   uint32_t colours[::golf::kClimbGolfers]{};
   const size_t n = ps.nnow < ::golf::kClimbGolfers ? ps.nnow : (size_t) ::golf::kClimbGolfers;
@@ -935,14 +936,21 @@ inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState 
     const float k = ::golf::clamp01((s - 0.4f - (float) i * 0.9f) / 1.4f);
     if (k < 1.0f)
       continue;
-    const int y = (int) std::lround(::golf::climb_y((int) i + 1));
+    const int y = (int) std::lround(::golf::climb_y((int) i + 1, c.h));
     const GolfRow *r = golf_row_of(*in.board, ps.now[i].id);
-    char name[8];
-    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 5 : 3);
+    char name[16];
+    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", tall ? 9 : strip ? 12 : wide ? 5 : 3);
     const ::golf::Flag *flag = golf_flag_of(in, ps.now[i].id);
+    // The words beside "now": a flag and the name, or on the square the
+    // name in the bigger font, centred on its line's end, over the places
+    const int x = ::golf::climb_cols(c.w)[3] + 6;
     if (wide) {
-      ::golf::draw_race_flag(c, 71, y + 1, flag);
-      golf_text(c, 80, y, name, colours[i]);
+      if (tall) {
+        golf_text(c, x, y - 2, name, colours[i], GolfFont::F12);
+      } else {
+        ::golf::draw_race_flag(c, strip ? x : 71, y + 1, flag);
+        golf_text(c, strip ? x + 10 : 80, y, name, colours[i]);
+      }
       // From the golfer's place, which counts ties as the place after round
       // 1 does, not the row it is drawn on
       const int now_place = ps.now[i].place != 0 ? (int) ps.now[i].place : (int) (i + 1);
@@ -954,7 +962,10 @@ inline void golf_climb(GolfCanvas &c, const GolfPageIn &in, const GolfPageState 
         snprintf(tag, sizeof(tag), "=");
       else
         snprintf(tag, sizeof(tag), "%d", up);
-      golf_text_r(c, c.w, y, tag, up > 0 ? kGolfUp : kGolfDim);
+      if (tall)
+        golf_text(c, x, y + 10, tag, up > 0 ? kGolfUp : kGolfDim);
+      else
+        golf_text_r(c, c.w, y, tag, up > 0 ? kGolfUp : kGolfDim);
     } else {
       ::golf::draw_race_flag(c, 36, y + 1, flag);
       golf_text(c, 45, y, name, colours[i]);
@@ -996,8 +1007,9 @@ inline void golf_movers(GolfCanvas &c, const GolfPageIn &in, const GolfPageState
     moved[i] = (int8_t) (m > 99 ? 99 : m < -99 ? -99 : m);
   }
   ::golf::draw_movers(c, moved, n, s);
+  const ::golf::MoverLayout ml = ::golf::mover_layout(c.w, c.h);
   for (size_t i = 0; i < n; i++) {
-    const int y = ::golf::kLaneTop + (int) i * ::golf::kMoverRowH;
+    const int y = ml.top + (int) i % ml.per_col * ml.row_h;
     const float k = ::golf::ease_out((s - (float) i * 0.12f) / 0.5f);
     const int dx = (int) ((1.0f - k) * (float) c.w);
     const GolfSeen &g = ps.now[i];
@@ -1008,6 +1020,22 @@ inline void golf_movers(GolfCanvas &c, const GolfPageIn &in, const GolfPageState
     golf_upper(name, sizeof(name), r != nullptr ? r->last : "", wide ? 8 : 5);
     golf_par_text(tot, sizeof(tot), g.total);
     const ::golf::Flag *flag = golf_flag_of(in, g.id);
+    if (ml.z > 1) {
+      // The bigger screens: the arrow, how many places, the name and the
+      // total, in the 12 px font, in the row's column
+      const int x = (int) i / ml.per_col * ml.col_w + dx, ty = y + (ml.bar_h - 12) / 2;
+      const int right = ml.per_col < ::golf::kMoverRows ? x + ml.col_w - 6 : c.w + dx;
+      char big[16];
+      golf_upper(big, sizeof(big), r != nullptr ? r->last : "", ml.per_col < ::golf::kMoverRows ? 10 : 12);
+      if (moved[i] != 0) {
+        char num[4];
+        snprintf(num, sizeof(num), "%d", moved[i] > 0 ? moved[i] : -moved[i]);
+        golf_text(c, x + 15, ty, num, moved[i] > 0 ? kGolfUp : kGolfRed, GolfFont::F12);
+      }
+      golf_text(c, x + 28, ty, big, nc, GolfFont::F12);
+      golf_text_r(c, right, ty, tot, golf_score_rgb(g.total), GolfFont::F12);
+      continue;
+    }
     if (wide) {
       char place[8];
       golf_place_text(place, sizeof(place), g.place, g.tied);
@@ -1027,7 +1055,7 @@ inline void golf_movers(GolfCanvas &c, const GolfPageIn &in, const GolfPageState
     }
     golf_text_r(c, c.w + dx, y, tot, golf_score_rgb(g.total));
   }
-  golf_head_bar(c, wide ? "MOVERS TODAY" : "MOVERS", wide ? "TODAY  TOT" : "");
+  golf_head_bar(c, wide ? "MOVERS TODAY" : "MOVERS", wide && ml.z == 1 ? "TODAY  TOT" : "");
 
   // The ticker, from the same read: the leader's holes, the best round
   // today among the top ten, how many of them are under par. One a turn,
@@ -1975,8 +2003,15 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     golf_wrap(c, y + 6, in.msg_sub, GolfFont::F8, kGolfDim, 2);
     return GolfScene::COUNT;
   }
+  // The parts not drawn for a bigger screen yet (your golfer, the course
+  // map, the hole cam, the films) draw their 128 x 64 picture in its top
+  // left: the map's and the hole cam's backgrounds are that size.
+  GolfCanvas small = c;
+  small.w = c.w < 128 ? c.w : 128;
+  small.h = c.h < 64 ? c.h : 64;
+  small.stride = c.stride > 0 ? c.stride : c.w;
   if (detail::golf_film_direct(ps, in)) {
-    detail::golf_film(c, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
+    detail::golf_film(small, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
     return ps.scene;
   }
   detail::golf_direct(ps, in);
@@ -2002,13 +2037,13 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
       break;
     }
     case GolfScene::GOLFER:
-      detail::golf_golfer(c, in, t);
+      detail::golf_golfer(small, in, t);
       break;
     case GolfScene::COURSE:
-      detail::golf_course(c, in, ps, t);
+      detail::golf_course(small, in, ps, t);
       break;
     case GolfScene::HOLECAM:
-      detail::golf_holecam(c, in, ps);
+      detail::golf_holecam(small, in, ps);
       break;
     default:
       golf_wrap(c, wide ? 14 : 10, "GOLF", GolfFont::F12, kGolfWhite, 1);

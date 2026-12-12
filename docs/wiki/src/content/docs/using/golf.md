@@ -106,6 +106,15 @@ A golfer from a country the panel has no flag for gets a grey box. Places moved 
 
 A single 64x64 panel shows the same scenes with shorter names, three letters on the fairway. Its course map shows the 18 holes side by side, never the whole course at once: on a course the panel has a map of, each is that hole's real shape.
 
+### On a 256x64 or 128x128 screen
+
+On a [bigger screen](/using/panel-sizes/) the leaderboard fills the whole screen, and the scenes take turns as they do on one panel:
+
+- On the 128x128 square, each golfer's place, flag, name and total sit in bigger letters over a fairway as wide as the screen. **How they got here** runs down the whole height, with each name in bigger letters at the end of its line and the places climbed under it. **Movers today** lists the top five in bigger letters, each with a bigger arrow, the places moved and the total.
+- On the 256x64 strip, the fairways run twice as long, with the whole name beside them. **How they got here** spreads across the screen, with each golfer's flag, name and places climbed at the end of their line. **Movers today** puts the top five in two columns, in bigger letters.
+
+On both, **Movers today** shows the total without today's round. **Your golfer**, the **Course map**, the **Hole cam** and the films draw their 128x64 picture in the top left corner of the screen.
+
 The real courses and holes are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
 
 **Your golfer** and the **Hole cam** are for the PGA Tour, the only tour that sends each hole's score. On the LPGA and DP World Tour the page shows the leaderboard only.
