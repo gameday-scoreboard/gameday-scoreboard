@@ -54,6 +54,10 @@ namespace espn {
 // ---- Pixels and words ------------------------------------------------------
 
 using GolfCanvas = ::golf::RaceCanvas;
+// The scenes have layouts for 128 x 64 and smaller, the 256 x 64 strip and
+// the 128 x 128 square. Any other screen bigger than 128 x 64 (three panels
+// side by side, 192 x 64) keeps the 128 x 64 picture in its corner.
+inline bool golf_fills_screen(int w, int h) { return w >= 256 || h >= 128; }
 // F16 and F24 are F8 and F12 at twice the size, each pixel a 2 x 2 block,
 // for the bigger screens: no more font data in the flash.
 enum class GolfFont : uint8_t { F8, F12, F16, F24 };

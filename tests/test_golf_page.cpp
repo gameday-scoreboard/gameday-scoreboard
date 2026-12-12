@@ -1021,6 +1021,16 @@ static void test_message_bigger() {
   CHECK_EQ(st.lit(0, 50, 255, 63), 0);
 }
 
+// Only the strip and the square get a screen-sized picture: three panels
+// side by side keep the 128 x 64 one, as do 128 x 64 and 64 x 64.
+static void test_fills_screen() {
+  CHECK(golf_fills_screen(256, 64));
+  CHECK(golf_fills_screen(128, 128));
+  CHECK(!golf_fills_screen(192, 64));
+  CHECK(!golf_fills_screen(128, 64));
+  CHECK(!golf_fills_screen(64, 64));
+}
+
 static const GolfRow *row_id(const GolfBoard &b, uint32_t id) {
   for (const GolfRow &r : b.rows)
     if (r.id == id)
@@ -2690,6 +2700,7 @@ int main(int argc, char **argv) {
   test_recorded();
   test_recorded_bigger();
   test_message_bigger();
+  test_fills_screen();
   test_read_extras();
   test_card_colours();
   test_course();
