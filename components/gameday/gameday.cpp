@@ -1008,49 +1008,42 @@ void GamedayComponent::schedule_tick_() {
     return;
   int want = ::espn::scheduled_list(this->prefs10_.opt, this->prefs9_.count, now.day_of_week - 1,
                                     now.hour * 60 + now.minute);
-  bool locked = this->favorites_mode_() && this->fav_locked_;
-  Prefs10 &p = this->prefs10_;
-  ::espn::SchedStep st = ::espn::schedule_step(want, p.sched_applied, this->prefs9_.active, locked, this->sched_other_());
-  if (st.start) {
-    if (p.sched_applied == 0) {
-      p.sched_before = this->prefs9_.active;
-      p.sched_sport = this->sport_playing_();
-      p.sched_tourney = this->prefs_tourney_.tourney;
-      p.sched_mode = this->prefs2_.mode;
-    }
-    p.sched_applied = (int8_t) want;
-    this->pref10_.save(&p);
-    this->sync_prefs_();
-    ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) want).c_str());
-    this->set_active_list_((uint8_t) want, false, false);  // not the owner's pick: a panel that is off stays off
+  ::espn::SchedPanel panel;
+  panel.active = this->prefs9_.active;
+  panel.sport = this->sport_playing_();
+  panel.tourney = this->prefs_tourney_.tourney;
+  panel.mode = this->prefs2_.mode;
+  panel.locked = this->favorites_mode_() && this->fav_locked_;
+  panel.other = this->sched_other_();
+  panel.sport_rows = this->sport_rows_();
+  panel.tourney_rows = this->tourney_rows_();
+  const ::espn::SchedTick t = ::espn::schedule_tick(want, sched_saved_(this->prefs10_), panel);
+  if (t.what == ::espn::SchedDo::NOTHING)
+    return;
+  put_sched_(this->prefs10_, t.saved);
+  this->pref10_.save(&this->prefs10_);
+  this->sync_prefs_();
+  if (t.what == ::espn::SchedDo::START) {
+    ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) t.list).c_str());
+    this->set_active_list_((uint8_t) t.list, false, t.owner_pick);  // a panel that is off stays off
     return;
   }
-  if (want == 0 && p.sched_applied != 0 && !locked) {
-    const ::espn::SchedBack back = ::espn::schedule_back(
-        {(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(), this->tourney_rows_());
-    const uint8_t mode = p.sched_mode;
-    p.sched_applied = 0;
-    p.sched_before = 0;
-    p.sched_sport = p.sched_tourney = 0;
-    this->pref10_.save(&p);
-    this->sync_prefs_();
-    if (!st.restore) {
-      // The owner picked something else meanwhile: it stays.
-      if (st.settle)
-        this->save_playing_(back.list, back.sport, back.tourney);
-      this->rebuild_state_(&this->last_fields_);
-      return;
-    }
-    ESP_LOGI(TAG, "Schedule: over, back to %s",
-             back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
-             : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
-             : back.list == 0  ? "every favorite"
-                               : this->list_name_(back.list).c_str());
-    this->play_list_(back.list, back.sport, false, back.tourney, false);
-    if (mode != (uint8_t) Mode::FAVORITES && this->prefs2_.mode == (uint8_t) Mode::FAVORITES &&
-        ::espn::read_mode(mode) >= 0)
-      this->set_mode_(mode, false);
+  const ::espn::SchedBack &back = t.back;
+  if (t.what == ::espn::SchedDo::LET_GO) {
+    // The owner picked something else meanwhile: it stays.
+    if (t.settle)
+      this->save_playing_(back.list, back.sport, back.tourney);
+    this->rebuild_state_(&this->last_fields_);
+    return;
   }
+  ESP_LOGI(TAG, "Schedule: over, back to %s",
+           back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
+           : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
+           : back.list == 0  ? "every favorite"
+                             : this->list_name_(back.list).c_str());
+  this->play_list_(back.list, back.sport, false, back.tourney, t.owner_pick);
+  if (t.mode >= 0 && this->prefs2_.mode == (uint8_t) Mode::FAVORITES)
+    this->set_mode_((uint8_t) t.mode, t.owner_pick);
 }
 
 void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int keep) {
@@ -1113,14 +1106,9 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   }
   this->prefs9_.active = active;
   this->pref9_.save(&this->prefs9_);
-  // The playlist a schedule put on follows its name too, through a rename;
-  // gone, the schedule lets go and what plays stays. So does the one to go
-  // back to: a deleted one gives way to every favorite, since its old number
-  // could point at another playlist, or past the end of the list.
-  p10.sched_applied = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_applied);
-  p10.sched_before = (int8_t) ::espn::list_place_after(old_names, new_names, p10.sched_before);
-  if (p10.sched_applied == 0)
-    p10.sched_before = p10.sched_sport = p10.sched_tourney = 0;
+  // The playlist a schedule put on, and the one to go back to, follow their
+  // names (sched_after_lists).
+  put_sched_(p10, ::espn::sched_after_lists(old_names, new_names, sched_saved_(p10)));
   this->prefs10_ = p10;
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
