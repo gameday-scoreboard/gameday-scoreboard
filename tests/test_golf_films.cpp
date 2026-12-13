@@ -522,6 +522,36 @@ static void test_leader_geometry() {
   CHECK_EQ(leader_sweep_x(128, 3.0f), 7);
 }
 
+// On a 128 x 128 screen the board films' rows are twice as tall: the new
+// leader's and the back nine's 24 px apart from y 16, the cut line's 18 px
+// apart from y 14 with the line 3 px over the row under it.
+static void test_tall_geometry() {
+  CHECK(film_tall(128) && !film_tall(64));
+  CHECK_EQ(leader_row(2, 2, 128, 0.0f, 128).y, 16 + 48);
+  CHECK_EQ(leader_row(2, 2, 128, 2.1f, 128).y, 16);
+  CHECK_EQ(leader_row(1, 2, 128, 2.1f, 128).y, 16 + 48);
+  CHECK_EQ(leader_name_x(128, 0.0f, 128), 22);
+  CHECK_EQ(leader_name_x(128, 2.1f, 128), 31);
+  // 64 tall keeps its own
+  CHECK_EQ(leader_row(2, 2, 128, 0.0f, 64).y, 34);
+  CHECK_EQ(leader_name_x(128, 2.1f, 64), 27);
+  CHECK_EQ(cut_line_y(2.6f, 128), 14 + 54 - 3);
+  CHECK_EQ(cut_line_y(0.0f, 128), 14 + 108 - 3);
+  CHECK_EQ(cut_row_y(0, 0.0f, 128), 14 + 40);
+  CHECK_EQ(cut_row_y(4, 1.0f, 128), 14 + 72);
+  CHECK_EQ(cut_line_y(2.6f, 64), 36);
+  CHECK_EQ(nine_row_y(3, 128), 16 + 72);
+  CHECK_EQ(nine_row_y(3, 64), 46);
+  // The settled line sits between the third and fourth rows' letters
+  const int third_bottom = cut_row_y(2, 3.0f, 128) + 12, fourth_top = cut_row_y(3, 3.0f, 128);
+  CHECK(cut_line_y(3.0f, 128) >= third_bottom && cut_line_y(3.0f, 128) < fourth_top);
+  // The stamp on the third row
+  const FilmTexts ft = film_texts(Film::kCutLine, 3.5f, 128, 128);
+  const FilmText *stamp = ft.find(FilmTextId::kStamp);
+  CHECK(stamp != nullptr);
+  if (stamp != nullptr) CHECK_EQ(stamp->y, 14 + 36 + 2);
+}
+
 static void test_cut_geometry() {
   // Starts under row 6 (y 10 + 54 - 1 = 63), half way through the drop
   // (ease_out 0.75) at slot 3.75 (y 42), settled at slot 3 (y 36).
@@ -1097,6 +1127,7 @@ int main() {
   test_ace_geometry();
   test_leader_geometry();
   test_cut_geometry();
+  test_tall_geometry();
   test_playoff_geometry();
   test_eagle_geometry();
   test_back_nine_geometry();

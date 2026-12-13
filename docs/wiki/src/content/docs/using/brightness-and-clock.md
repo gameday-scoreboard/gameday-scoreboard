@@ -21,7 +21,7 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
 3. Pick **Screen at night**. On keeps the panel lit at the **Night brightness** below it, 1 to 255 like **Brightness** (16 to start). Off turns the screen dark for those hours.
 
-A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. Then the night setting comes back until the end time, also when you picked another page, like the clock, during the game.
+A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
 
 While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
 

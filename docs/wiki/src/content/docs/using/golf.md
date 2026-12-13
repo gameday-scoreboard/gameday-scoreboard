@@ -108,12 +108,12 @@ A single 64x64 panel shows the same scenes with shorter names, three letters on 
 
 ### On a 256x64 or 128x128 screen
 
-On a [bigger screen](/using/panel-sizes/) the leaderboard, your golfer, the course map and the hole cam fill the whole screen, and the scenes take turns as they do on one panel:
+On a [bigger screen](/using/panel-sizes/) every scene and film fills the whole screen, and the scenes take turns as they do on one panel:
 
 - On the 128x128 square, each golfer's place, flag, name and total sit in bigger letters over a fairway as wide as the screen. **How they got here** runs down the whole height, with each name in bigger letters at the end of its line and the places climbed under it. **Movers today** lists the top five in bigger letters, each with a bigger arrow, the places moved and the total. **Your golfer** has the name, place and total in letters twice the size and the flag three times, and the scorecard's two rows of nine with each hole's strokes twice the size. The **Course map** spreads the course across the screen, with the leader and your golfer under it in bigger letters (two rows of nine taller holes when the course isn't known). The **Hole cam** plays the hole on the whole screen.
 - On the 256x64 strip, the fairways run twice as long, with the whole name beside them. **How they got here** spreads across the screen, with each golfer's flag, name and places climbed at the end of their line. **Movers today** puts the top five in two columns, in bigger letters. **Your golfer** runs the name, flag, place and total along the top in big letters, with today's round and the hole they're on between them, and all 18 holes of the scorecard in one row under them. The **Course map** puts all 18 holes side by side under their numbers, with the leader's hole and your golfer's marked in their colours and the two of them along the top. The **Hole cam** plays the whole hole across the strip, and the green close-up keeps its shape in the middle.
 
-On both, **Movers today** shows the total without today's round, and the messages (**Loading the leaderboard**, an event to come) sit in the middle of the screen in bigger letters. The films draw their 128x64 picture in the top left corner of the screen.
+On both, **Movers today** shows the total without today's round, and the messages (**Loading the leaderboard**, an event to come) sit in the middle of the screen in bigger letters. The short films (a hole in one, a new leader, the cut line and the rest) play on the whole screen too; on the square the leaderboard films (a new leader, the cut line, the back nine) have taller rows in bigger letters.
 
 The real courses and holes are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
 
