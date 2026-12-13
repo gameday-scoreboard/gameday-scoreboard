@@ -207,6 +207,13 @@ void GamedayComponent::apply_ufc_job_() {
   }
   // A knockdown or a submission attempt in the bout on, against the card before
   const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
+  // A round ESPN calls over while its clock runs is shown as fought
+  ::espn::ufc_fix_rounds(j.ufc_card, fresh ? &d.card : nullptr);
+  const int on = ::espn::ufc_find(j.ufc_card, d.shown);
+  if (on >= 0 && j.ufc_card.bout[on].fought && (was < 0 || !d.card.bout[was].fought))
+    ESP_LOGI(TAG, "UFC: ESPN says round %u is over but its clock runs (%u:%02u), showing it live",
+             (unsigned) j.ufc_card.bout[on].round, (unsigned) (j.ufc_card.bout[on].clock_s / 60),
+             (unsigned) (j.ufc_card.bout[on].clock_s % 60));
   if (::espn::ufc_moment_read(d.moment, j.ufc_card, fresh ? &d.card : nullptr, now)) {
     const ::espn::UfcBout &b = j.ufc_card.bout[::espn::ufc_find(j.ufc_card, d.moment.bout)];
     ESP_LOGI(TAG, "UFC: %s, %s vs %s, R%u %u:%02u, play %u", d.moment.knockdown ? "knockdown" : "submission attempt",

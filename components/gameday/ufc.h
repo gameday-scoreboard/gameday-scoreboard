@@ -134,6 +134,9 @@ struct UfcBout {
   UfcState state{UfcState::SCHEDULED};
   uint8_t round{0};   // the round on, or the one it ended in
   uint8_t rounds{3};  // scheduled: 3, or 5 for main events and title fights
+  // LIVE although ESPN said STATUS_END_OF_ROUND: its round is being fought
+  // (ufc_fix_rounds)
+  bool fought{false};
   // LIVE: seconds left in the round at the read. FINAL: when in its round
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
@@ -651,6 +654,41 @@ inline uint32_t ufc_read_every(const UfcCard &c, int64_t now, bool held, bool mi
 inline uint32_t ufc_hold_ms(const UfcCard &c, uint32_t held) {
   const int last = ufc_main(c);
   return last >= 0 && c.bout[last].id == held && ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs;
+}
+
+// ESPN can say a round is over for the whole of the next one. On UFC 335's
+// first bout (12/12/2026) its scoreboard and the bout's core status both went
+// from "End R1" (round 1, no clock) straight to "End R2" with round 2's clock
+// running, 2:27, 1:47, 1:08, 0:30, until round 2 really ended (no clock), and
+// then to round 3 in progress. A round ESPN ends late isn't that: on 12/5 it
+// sent round 2 at 0:06, then "End R2" at 0:02, then round 3. So an
+// END_OF_ROUND is the round being fought, and the bout LIVE, when the read
+// before had the bout on in an earlier round, or had it at END_OF_ROUND in
+// this round with more on the clock. ESPN moved that clock about every 40
+// seconds, so two reads 20 seconds apart can have the same time: a round
+// already shown as fought stays so while its clock stands or runs down. No
+// clock is the break again. `before` is the card read just before, null when
+// there was none or it was too old to compare with.
+inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
+  if (before == nullptr || before->event != card.event)
+    return;
+  for (uint8_t i = 0; i < card.n; i++) {
+    UfcBout &b = card.bout[i];
+    if (b.state != UfcState::BREAK || b.clock_s == 0)
+      continue;
+    const int k = ufc_find(*before, b.id);
+    if (k < 0)
+      continue;
+    const UfcBout &was = before->bout[k];
+    const bool next_round = ufc_on(was.state) && was.round != 0 && was.round < b.round;
+    const bool same_round = was.round == b.round;
+    const bool running = same_round && ((was.fought && was.clock_s >= b.clock_s) ||
+                                        (was.state == UfcState::BREAK && was.clock_s > b.clock_s));
+    if (next_round || running) {
+      b.state = UfcState::LIVE;
+      b.fought = true;
+    }
+  }
 }
 
 // Seconds left in the round now, counted down from the read at read_ms
