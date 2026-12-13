@@ -29,7 +29,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors. On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf**, **Showing UFC** or **Showing the score ticker**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors, and the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf**, **Showing UFC** or **Showing the score ticker**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -48,11 +48,13 @@ A strip along the bottom edge of the board has:
 
 Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
+On **Flights**, **F1**, **Golf** and **UFC**, a button under **Showing**, like **Flights settings under Customize**, opens that page's card on the Customize tab. On **Weather**, **Set your town** (or **Change your town**, once one is set) opens the Weather card on the Display tab.
+
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
-During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game.
+During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game. **Turn on for tonight** beside it turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ### Up next
 
@@ -219,7 +221,7 @@ Your own words, pictures and dates on the panel.
 - **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/).
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
-- **Flights**: **Within**, **Facing**, an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
+- **Flights**: **Within**, **Facing**, **Look** (**Take turns**, **Radar**, **Out the window** or **Flight board**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 - **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name. See [UFC](/using/ufc/#what-you-follow).
@@ -259,7 +261,7 @@ Under them, **Help** has **Report a problem**: see [Help](#help).
 
 ### Diagnostics
 
-**Diagnostics** says why the panel last restarted and when (power on, restart, update, crash, froze or a power dip), any crash, freeze or power dip since it was plugged in, free memory, the chip temperature, power dips, the last read from ESPN and the firmware version and build. Under **Signal**, the panel's Wi-Fi signal, it draws the last day of signal, says when the signal is weak, and counts **Wi-Fi drops** with the cause of the last one. **ESPN data** is how much the panel has downloaded from ESPN since it started, for anyone on a capped internet plan.
+**Diagnostics** says why the panel last restarted and when (power on, restart, update, crash, froze or a power dip), any crash, freeze or power dip since it was plugged in, the free memory as **Free PSRAM**, the chip temperature, power dips, the last read from ESPN and the firmware version and build. Under **Signal**, the panel's Wi-Fi signal, it draws the last day of signal, says when the signal is weak, and counts **Wi-Fi drops** with the cause of the last one. **ESPN data** is how much the panel has downloaded from ESPN since it started, for anyone on a capped internet plan.
 
 **Log detail** sets how much the panel writes to its log: **INFO** normally, which keeps the log to what matters. When you're chasing a problem, or support asks for a log, set it to **DEBUG** for every ESPN read and network step. **WARN**, **ERROR** and **NONE** keep less. It goes back to INFO the next time the panel restarts. Home Assistant has the same setting as **Log Level**. A [problem report](#help) says which level the log was kept at, so a report with no warnings shows whether the panel was quiet or set to keep errors only.
 

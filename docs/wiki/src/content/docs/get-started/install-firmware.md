@@ -23,7 +23,7 @@ A USB install from the browser installer is different. It erases whatever was on
 You need a desktop or laptop computer with Chrome or Edge, and a USB cable.
 
 1. Open the installer at [install.gameday-scoreboard.com](https://install.gameday-scoreboard.com/).
-2. Under **Which controller board is it?**, click **Waveshare ESP32-S3-RGB-Matrix**, the board in a Game Day Scoreboard. The Install button appears. (On a board you built on the MoonHub75 pinout, click **MoonHub75 pinout** instead, then the picture that matches your panels.)
+2. Under **Which controller board is it?**, click **Waveshare ESP32-S3-RGB-Matrix**, the board in a Game Day Scoreboard. The Install button appears. (On a board you built on the MoonHub75 pinout, click **MoonHub75 pinout** instead. Setup on the panel's page asks which panels it drives once it's on Wi-Fi.)
 3. Plug the controller into the computer with the USB cable.
 4. Click **Install Game Day Scoreboard** and pick the controller's port when the browser asks.
 5. When the install finishes, click **Next**. The controller restarts, and within about half a minute the same window asks for your Wi-Fi. Pick your network and enter the password.

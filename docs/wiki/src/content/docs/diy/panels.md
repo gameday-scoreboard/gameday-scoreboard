@@ -14,7 +14,7 @@ The display settings live in `firmware/gameday-common.yaml` and the board's pin 
 | Setting | Value |
 | --- | --- |
 | Panel size | 64x64 pixels each |
-| Chain | one row, one or two panels wide (`HORIZONTAL`) |
+| Chain | up to four 64x64 modules on one chain (`HORIZONTAL`): one row of one, two or four, or two rows of two |
 | Scan wiring | `STANDARD_TWO_SCAN` |
 | Clock | 20 MHz |
 | Color depth | 8 bits |

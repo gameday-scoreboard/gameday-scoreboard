@@ -19,7 +19,7 @@ If you already use Home Assistant and want room lighting to celebrate too, [game
 - A device page that mirrors the panel, celebrates with it, lists each favorite's next game, and holds every setting
 - Up to 16 favorite teams from any league, cycling through the ones playing today, with the first four on a WizMote remote's numbered buttons
 - Updates itself over WiFi from the device page when a new release is out, or on its own between 3 and 5 AM if you turn on Install updates automatically
-- Adapts to one 64x64 panel (logos side by side, stacked scores) or one 128x64 panel or two 64x64 side by side (logos at the edges, big scores, records and pips in the middle); one firmware, the count is a setting
+- Adapts to one 64x64 panel (logos side by side, stacked scores), one 128x64 panel or two 64x64 side by side (logos at the edges, big scores, records and pips in the middle), or a bigger screen of 256x64 or 128x128 from two 128x64 or four 64x64 (one game across the whole screen with bigger logos); one firmware, the size is a setting
 
 ## Hardware
 
@@ -41,7 +41,7 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
 3. Once it's on WiFi the panel shows "Scan to pick a team" with a QR code for its own page. Scan it and add your teams there as favorites, or pick them in the Game Day app. Until you pick a team or a mode, from that page, the app or Home Assistant, the ticker asks you to. Holding the controller's boot button for 1.5 seconds shows the QR code, the panel's `gameday-xxxxxx.local` name and its IP address any time.
 
-Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture. Nothing needs reflashing to change teams or layouts.
+Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture: 128x64 or 64x64. For 256x64 or 128x128, click Run setup under Setup on the same tab and pick the size on its first screen. Nothing needs reflashing to change teams or layouts.
 
 ## The device page
 
@@ -57,7 +57,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Big plays | On Full celebrations, each sport's big plays, like a pick-six, a grand slam, a dunk or a hat trick, get their own pixel-art scenes; turn it off to keep only the score and win splashes |
 | Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
 | Remote | Pair a WizMote: tap Add a remote, then press any button on it within 30 seconds. ON/OFF, brightness and NIGHT buttons control the panel |
-| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). Changing it restarts the device |
+| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). A 256x64 or 128x128 screen shows its size here, and Run setup picks between those two. Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
 | Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf, UFC or Score ticker |
