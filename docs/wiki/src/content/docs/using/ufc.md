@@ -71,7 +71,11 @@ On a [bigger screen](/using/panel-sizes/) the board fills the whole screen, with
 - On the 128x128 square, the faces are in the top corners, with the round and its dots between them. Under each face are the fighter's name and record, then the clock across the middle, then **MAIN EVENT** or the part of the card, and the weight class at the bottom. A longer line like **FINAL R4** or a start time takes the place of **MAIN EVENT**.
 - On the 256x64 strip, the faces are at the two ends with the records under them. Between them are the two names, the round, its dots and the clock, and along the bottom the place on the card beside the weight class. A title fight's whole weight class, like **MIDDLEWEIGHT TITLE**, takes the bottom line by itself.
 
-The messages (**Loading the fight card** and the others) sit in the middle of the screen. The flags board, the Up next screen, the countdown, the tale of the tape, the knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
+Between bouts, the Up next screen fills the screen the same way: the faces of the next two fighters where the board has them, under **UP NEXT** on the square. On the square the names and records are under the faces, then how far through the card the bout is, the last result and the weight class. On the strip the two names are between the faces, the records under them, and the last result along the bottom.
+
+The flags board fills the screen too: a taller row for each fighter, with the bar in their corner's color, a bigger flag, the name in bigger letters and the record under it. On the square the round, its dots, the clock in numbers twice the size, the place on the card and the weight class are under the two rows. On the strip they are to the right of the rows.
+
+The messages (**Loading the fight card** and the others) sit in the middle of the screen. The countdown, the tale of the tape, the knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
 
 ### When there's no picture of a fighter
 
