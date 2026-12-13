@@ -75,11 +75,13 @@ Between bouts, the Up next screen fills the screen the same way: the faces of th
 
 The flags board fills the screen too: a taller row for each fighter, with the bar in their corner's color, a bigger flag, the name in bigger letters and the record under it. On the square the round, its dots, the clock in numbers twice the size, the place on the card and the weight class are under the two rows. On the strip they are to the right of the rows.
 
-The messages (**Loading the fight card** and the others) sit in the middle of the screen. The countdown, the tale of the tape, the knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
+Before the card, the countdown and the tale of the tape show the fighters' faces too. On the square the countdown has the event at the top, the faces with **VS** between them and the names under them, then the weight class, the part of the card and when it starts, and the time to go in numbers twice the size. The tale of the tape on the square puts the names, records, heights, reaches and ages under the faces. On the strip both go between the faces at its two ends.
+
+The messages (**Loading the fight card** and the others) sit in the middle of the screen. The knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
 
 ### When there's no picture of a fighter
 
-The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
+The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. On a 256x64 or 128x128 screen the flags also take the faces' place on Up next, the countdown and the tale of the tape. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
 
 When a bout first comes up, the faces can take a few seconds to appear.
 
