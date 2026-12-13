@@ -1,6 +1,6 @@
 ---
 title: "Boards"
-description: "Which ESP32-S3 boards run the Game Day Scoreboard firmware: the Waveshare ESP32-S3-RGB-Matrix, the MoonHub75 pinout, and the flash and PSRAM a board needs."
+description: "Which ESP32-S3 boards run the Game Day Scoreboard firmware: the Waveshare ESP32-S3-RGB-Matrix, the MoonHub75 pinout, how each takes power, and the flash and PSRAM a board needs."
 sidebar:
   order: 2
 ---
@@ -21,6 +21,14 @@ The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and 
 
 To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
 
+### Power the Waveshare board
+
+The board runs on 5 V and takes it two ways: two M3 screw posts, 5 V and GND, or the USB-C port Waveshare lists as the power supply port. Both are on the board's 5 V line. The other USB-C port is for installing firmware and reading logs, and it powers the board from a computer too.
+
+Bolt the supply's 5 V and ground wires to the posts, and use the posts or the power USB-C port, not both at once. A USB-C charger gives 3 A at most, less than a 128x64 screen draws at full white (see [Power](/diy/panels/#power)).
+
+Run the panels' power cables to the supply as well. If a panel's cable has to go on a post, stack its ring on the same screw as the supply's, so the panel's current goes from ring to ring instead of across the board.
+
 :::caution
 The board has no fuse and no reverse-polarity protection. Check the power leads before you plug them in.
 :::
@@ -30,6 +38,10 @@ The board has no fuse and no reverse-polarity protection. Check the power leads 
 The MoonHub75 has a prebuilt firmware. Install it from your browser with the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel.
 
 Its pin map in the firmware also sets up an I2S microphone on GPIO10, GPIO11 and GPIO12, as the MoonHub75 carries one. The scoreboard pages don't use it.
+
+### Power the MoonHub75
+
+The MoonHub75 is an adapter that a [LilyGO T7-S3](https://lilygo.cc/products/t7-s3) plugs into. It takes 5 V on two screw terminals, one for 5 V and one for ground, each with two contacts, and passes it to the T7-S3. Wire them to the same supply as the panels, and run the panels' power cables to the supply, not through these terminals. While you install the firmware, the T7-S3's own USB-C port can power it instead.
 
 ## An ESP32-S3 board wired to the MoonHub75 pinout
 
@@ -50,6 +62,10 @@ R1, G1 and B1 carry the colors for the top half of the panel, and R2, G2 and B2 
 :::tip
 Many panels read the ESP32's 3.3 V signals fine. If yours flickers or shows the wrong colors, put 5 V level shifters (74AHCT245 or similar) between the board and the panel.
 :::
+
+### Power a bare ESP32-S3 board
+
+A dev board takes 5 V on its 5V pin (some boards call it VIN) or from its USB port. Feed the 5V and GND pins from the same supply as the panels, or run the board from USB with the panels on their own supply: the ground wires in the ribbon cable join the two grounds. Before you plug in USB with the 5V pin wired, check your board's schematic, since on some boards the USB port and the 5V pin are joined with nothing between them.
 
 ## Flash and PSRAM
 
