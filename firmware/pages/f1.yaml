@@ -6,8 +6,9 @@
 # battle cam, your driver) the owner picked, taken in turn by Director, the
 # moments (lights out, an overtake, the chequered flag and podium), the
 # running order when no scene fits, and the next session between them. On
-# two rows of two, or four in a row, it is racing_big.h's: the big track in
-# place of the scenes, and the rest laid out for the screen.
+# two rows of two, or four in a row, it is racing_big.h's: in place of the
+# scenes, the big track and the timing tower, taking turns or the one the
+# owner's Look picks (f1look), and the rest laid out for the screen.
 #
 # A frame is pixels on one canvas (the track, the dots, the blocks) and up to
 # kF1Texts lines of text on labels over it, in the panel's Spleen fonts.

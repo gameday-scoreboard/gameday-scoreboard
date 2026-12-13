@@ -480,6 +480,7 @@ struct F1PageIn {
   const F1Director *dir{nullptr};
   F1Outline outline{};
   int follow{-1};          // the followed driver's index in race->car
+  uint8_t look{0};         // the owner's f1look on a bigger screen (racing_settings.h)
   uint32_t now_ms{0};
   bool live{false};        // a session is being followed and its reads are fresh
   const char *session{""};  // f1_session_word of the session followed

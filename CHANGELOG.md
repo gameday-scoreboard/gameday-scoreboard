@@ -37,6 +37,22 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
+F1's new Look keeps the big track or the timing tower up all race on a 256x64 or 128x128 screen, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
+
+### ✨ New
+
+- 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
+- ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map** and the **Hole cam** fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
+- 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
+
+### 🐛 Fixes
+
+- 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
+- 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
+
+## v2026.12.1
+
 Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score ticker runs every game of the day across the screen, F1 draws each race's own circuit, and the device page can send support a problem report.
 
 ### ✨ New
@@ -95,6 +111,7 @@ Switch every goes down to 5 seconds, UFC and the NWSL join the panel, Score tick
 - ⛳ **Search golfers** finds golfers with a common name like Kim or Smith, where players from other sports filled the list, and says to type more of the name when more match than it can show
 - ⚽ **Big plays** in soccer: a late winner right after VAR took off a late goal gets its **LATE GOAL!**, where the board only changed the score
 - 📡 **Live games** with nothing on and a first favorite whose season is over: the ticker no longer says **no update** while ESPN is answering
+- 🔄 After a restart the panel checks for updates once its first scores and logos are in, where the check could land in the middle of reading them and leave start-up short of memory
 - 💾 **Restore a backup**: an **F1** or **Golf** scene this panel's firmware doesn't have yet is left out and listed, and everything else comes back, where it stopped the whole restore
 - ⭐ **Favorite teams** with no favorites yet: add your first team while the final scores are turning and its game comes up right away, where the final scores stayed until you changed the mode
 - 🌦️ **Weather** under **Showing**: when the panel can't read your games right after a restart, it tries again in a minute instead of hours later, so your live score is on the page

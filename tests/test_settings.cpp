@@ -325,7 +325,7 @@ void test_refused() {
       R"({"schema":1,"rotate":0,"down":false})",     R"({"schema":1,"lockon":121,"down":false})",
       R"({"schema":1,"release":10,"down":false})",   R"({"schema":1,"msgevery":31,"down":false})",
       R"({"schema":1,"nightlevel":0,"down":false})", R"({"schema":1,"nightlevel":256,"down":false})",
-      R"({"schema":1,"collide":2,"down":false})",    R"({"schema":1,"panels":3,"down":false})",
+      R"({"schema":1,"collide":2,"down":false})",    R"({"schema":1,"panels":5,"down":false})",
       R"({"schema":1,"panels":0,"down":false})",     R"({"schema":1,"brightness":0,"down":false})",
       R"({"schema":1,"brightness":256,"down":false})", R"({"schema":1,"speed":21,"down":false})",
       R"({"schema":1,"speed":0,"down":false})"};
@@ -572,8 +572,8 @@ void test_other_panel() {
   // layout out of range is still left out.
   refused(R"({"schema":1,"name":"gameday-ffffff","panels":"2"})", "another panel's layout as text");
   refused(R"({"schema":1,"name":"gameday-ffffff","nick":5})", "another panel's nickname as a number");
-  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":3})");
-  SCHECK(in.error.empty() && skipped(in, "panels=3") && in.kept.empty(), "a third panel wasn't left out");
+  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":5})");
+  SCHECK(in.error.empty() && skipped(in, "panels=5") && in.kept.empty(), "a fifth panel wasn't left out");
 
   // Shapes: "panels" wide by "rows", and no "rows" is one row. This panel
   // is two wide in one row.

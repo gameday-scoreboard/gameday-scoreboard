@@ -58,6 +58,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
 #include "board_text.h"
@@ -632,10 +633,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // release one. Off unless the owner turns it on; only in builds with
   // beta_channel (the release builds, gameday-common.yaml).
 #ifdef GAMEDAY_BETA_CHANNEL
-  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta) {
+  // check_every_ms: how often the panel checks the manifest on its own; the
+  // update entity has no interval of its own (update_check_due, auto_update.h).
+  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta,
+                        uint32_t check_every_ms) {
     this->beta_update_ = update;
     this->stable_source_ = stable;
     this->beta_source_ = beta;
+    this->update_every_ms_ = check_every_ms;
   }
   bool follow_beta() const { return this->follow_beta_ != 0; }
 #else
@@ -1531,7 +1536,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t scenes;    // the scenes picked, a bit per ::espn::F1Scene, at least one
     uint8_t moments;   // 1: lights out, overtakes and the flag cut in
     char driver[4];    // the followed driver's code, "NOR"; "" for none
-    uint8_t spare[10];
+    uint8_t look;      // f1look, the look on a bigger screen during races (racing_settings.h); 0 turns
+    uint8_t spare[9];
   } __attribute__((packed));
   static_assert(sizeof(PrefsF1) == 16,
                 "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1601,13 +1607,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
-    // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
-    // the first time the map shows and kept. Only the main loop's page
-    // drawing touches it.
+    bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
+    // The course map's painted holes, the screen's size in RGB565 (16 KB of
+    // PSRAM at 128x64, 32 KB on a 256x64 or 128x128 screen), made the first
+    // time the map shows and kept. Only the main loop's page drawing
+    // touches it.
     uint16_t *map_bg{nullptr};
-    // The hole cam's hole and green, 128x56 RGB565 each (28 KB of PSRAM
-    // together), made the first time the hole cam is picked and kept. Main
-    // loop only.
+    // The hole cam's hole and green, the screen less its 8 px header in
+    // RGB565 each (28 KB of PSRAM together at 128x64, 56 KB on a 256x64
+    // screen, 60 KB on 128x128), made the first time the hole cam is picked
+    // and kept. Main loop only.
     uint16_t *cam_hole_bg{nullptr};
     uint16_t *cam_green_bg{nullptr};
     // The golf moments (golf_moments.h): what each tour's last read looked
@@ -1740,6 +1749,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref10_;
   Prefs10 prefs10_{};
+  // The schedule's fields of a Prefs10, to and from playlists.h's SchedSaved.
+  static ::espn::SchedSaved sched_saved_(const Prefs10 &p) {
+    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode};
+  }
+  static void put_sched_(Prefs10 &p, const ::espn::SchedSaved &s) {
+    p.sched_applied = (int8_t) s.applied;
+    p.sched_before = (int8_t) s.before;
+    p.sched_sport = s.sport;
+    p.sched_tourney = s.tourney;
+    p.sched_mode = s.mode;
+  }
   // Live games or a remote button's team or league is up, not a playlist.
   bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
@@ -2579,6 +2599,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::UpdateCheck update_check_{::espn::UpdateCheck::DONE};  // auto_update.h; main loop only
   uint32_t update_check_ms_{0};                                  // when it started
   void set_update_check_(::espn::UpdateCheck c);
+  // The panel's own manifest checks (update_check_due); main loop only.
+  uint32_t update_every_ms_{0};
+  uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
+  bool update_auto_no_clock_{false};    // the first one ran before the clock was set
+  void update_schedule_tick_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;
@@ -2668,7 +2693,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  ::espn::OwnerGames owner_games_() const;
+  // What the wake and night rules read (wake.h WakeFacts): follow_facts_
+  // fills what followed_live needs, wake_facts_ the rest but the next start.
+  void follow_facts_(::espn::WakeFacts &f) const;
+  ::espn::WakeFacts wake_facts_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;

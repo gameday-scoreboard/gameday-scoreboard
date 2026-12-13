@@ -26,11 +26,28 @@ Recorded on fight night, UFC Fight Night: Adesanya vs Kopylov (event
 - `card_main_r3.json` (21:28): the main event (Adesanya vs Kopylov, five
   rounds) in round 3, 2:17 left; the co-main final in round 4 at 3:48.
 - `card_done.json` (21:46): every bout final.
+- `card_r2_late.json` (15:05) and `card_r2_late_end.json` (15:06): bout 1
+  (Bryczek vs Daniyalbekov) in round 2 at 0:06, then `STATUS_END_OF_ROUND`
+  in round 2 with 0:02 still on the clock, a real end of the round ESPN
+  sent late (the next read had round 3 at 4:12).
 
 Recorded before UFC 335 (event 600061401, 13 bouts, Saturday 2026-12-12):
 
 - `card_pre.json` (2026-12-08): every bout scheduled, the early prelims
   at 22:00 UTC and the main card at 02:00 UTC.
+
+Recorded on UFC 335's night, 2026-12-12, times in UTC. ESPN sent "End R2"
+for the whole of the first bout's round 2 (Conceição vs Rojas, 401936140),
+with round 2's clock running; the bout's core status said the same:
+
+- `card_335_end_r1.json` (22:20:25): `STATUS_END_OF_ROUND`, round 1, no
+  clock.
+- `card_335_r2_said_end.json` (22:23:45): `STATUS_END_OF_ROUND`, round 2,
+  2:27.
+- `card_335_r2_said_end_later.json` (22:24:25): the same at 1:47.
+- `card_335_end_r2.json` (22:26:25): `STATUS_END_OF_ROUND`, round 2, no
+  clock: round 2 over. The next read, at 22:27:45, had round 3 in progress
+  at 4:46.
 
 Edited by hand, because no recording has them: ESPN drops a cancelled
 bout from the card rather than marking it (no 2026 card had one), and

@@ -1469,35 +1469,55 @@ script:
             put(id(gd_clock_sub_lbl), ::espn::clock_date_text(t));
 
   # The other scores list in a bigger screen's second area (other_scores.h):
-  # under the board on two rows of modules, beside it on four in a row. Run
-  # every second; the labels are only set when a row changed.
+  # under the board on two rows of modules, beside it on four in a row, and
+  # in a 64 wide column beside it on three in a row. Run every second; the
+  # labels are only set when a row changed.
   - id: gd_more_draw
     mode: single
     then:
       - lambda: |-
-          int32_t x = 0, y = 0;
+          int32_t x = 0, y = 0, w = 0;
           // One big game takes the whole screen (panel_shape.h).
-          if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y))
+          if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y, &w))
             return;
           static ::espn::OtherView was;  // what the labels show
           static bool placed = false;
-          ::espn::OtherView v;
-          memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
-          id(gameday_ctl).other_scores_view(v);
-          if (!placed) {
-            placed = true;
-            lv_obj_set_pos(id(tt_more), x, y);
-            lv_obj_set_hidden(id(tt_more), false);
-          }
-          if (memcmp(&v, &was, sizeof(v)) == 0)
-            return;
           lv_obj_t *const away[::espn::kOtherRows] = {id(tt_more_a1), id(tt_more_a2), id(tt_more_a3),
                                                       id(tt_more_a4), id(tt_more_a5), id(tt_more_a6)};
           lv_obj_t *const home[::espn::kOtherRows] = {id(tt_more_h1), id(tt_more_h2), id(tt_more_h3),
                                                       id(tt_more_h4), id(tt_more_h5), id(tt_more_h6)};
           lv_obj_t *const status[::espn::kOtherRows] = {id(tt_more_s1), id(tt_more_s2), id(tt_more_s3),
                                                         id(tt_more_s4), id(tt_more_s5), id(tt_more_s6)};
-          for (size_t i = 0; i < ::espn::kOtherRows; i++) {
+          // The 64 wide column has room for two games, each on three lines:
+          // away side, home side, status.
+          const bool narrow = w < 128;
+          const size_t rows = narrow ? 2 : ::espn::kOtherRows;
+          if (!placed) {
+            placed = true;
+            lv_obj_set_pos(id(tt_more), x, y);
+            lv_obj_set_width(id(tt_more), w);
+            if (narrow) {
+              for (size_t i = 0; i < ::espn::kOtherRows; i++) {
+                const bool shown = i < rows;
+                for (lv_obj_t *l : {away[i], home[i], status[i]}) {
+                  lv_obj_set_hidden(l, !shown);
+                  lv_obj_set_width(l, w);
+                  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_LEFT, 0);
+                }
+                const int32_t top = 2 + 32 * (int32_t) i;
+                lv_obj_set_pos(away[i], 0, top);
+                lv_obj_set_pos(home[i], 0, top + 10);
+                lv_obj_set_pos(status[i], 0, top + 20);
+              }
+            }
+            lv_obj_set_hidden(id(tt_more), false);
+          }
+          ::espn::OtherView v;
+          memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
+          id(gameday_ctl).other_scores_view(v);
+          if (memcmp(&v, &was, sizeof(v)) == 0)
+            return;
+          for (size_t i = 0; i < rows; i++) {
             const ::espn::OtherRow &r = v.rows[i];
             if (memcmp(&r, &was.rows[i], sizeof(r)) == 0)
               continue;
@@ -2723,7 +2743,8 @@ lvgl:
                   y: 0
 
         # The second area of a bigger screen (card_size.h): the other scores
-        # list, six rows of away side, home side and status. gd_more_draw
+        # list, six rows of away side, home side and status (two games of
+        # three lines in the 64 wide column of three in a row). gd_more_draw
         # places and fills it; a screen of one card never shows it.
         - obj:
             id: tt_more

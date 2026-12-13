@@ -1510,6 +1510,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
 namespace detail {
 inline void fill_season_filter(JsonDocument &f) {
   f["requestedSeason"]["year"] = true;
+  f["requestedSeason"]["type"] = true;
   f["season"]["year"] = true;
   JsonObject ev = f["events"].add<JsonObject>();
   ev["date"] = true;
@@ -1550,6 +1551,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     return false;
   out = SeasonRead{};
   out.year = (uint16_t) (doc["requestedSeason"]["year"] | (doc["season"]["year"] | 0));
+  out.type = (uint8_t) (doc["requestedSeason"]["type"] | 0);
   int64_t last_post = 0;
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     JsonObjectConst comp = ev["competitions"][0];

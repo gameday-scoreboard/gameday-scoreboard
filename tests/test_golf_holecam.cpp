@@ -223,7 +223,7 @@ static void test_valimaki_birdie(int w, int h) {
   // The ball at the tee during the intro: tee 1/127 of u per pixel across,
   // 1/(area height - 1) down from row 8.
   const CamArea &a = s.area;
-  CHECK(a.x == 0 && a.y == 8 && a.w == w && a.h == (w >= 128 ? 56 : 48), "%s: area", what);
+  CHECK(a.x == 0 && a.y == 8 && a.w == w && a.h == (w >= 128 ? h - 8 : 48), "%s: area", what);
   const CamBall b0 = cam_ball(s.hole, pl, tl, a, 0.6f);
   CHECK(std::fabs(b0.x - g.path[0].u * (w - 1)) < 1e-3f && std::fabs(b0.y - (8 + g.path[0].v * (a.h - 1))) < 1e-3f,
         "%s: ball on the tee at (%.2f, %.2f)", what, b0.x, b0.y);
@@ -302,8 +302,9 @@ static void test_spieth_eagle(int w, int h) {
   CHECK(pl.shots[0].kind == ShotKind::DRIVE && pl.shots[1].kind == ShotKind::APPROACH && pl.shots[2].kind == ShotKind::PUTT,
         "%s: drive, approach, putt", what);
   // The tee is on the left, the green on the right, and the cup on the
-  // green's outline, which is painted plain green.
-  CHECK(s.hole.path[0].u < 0.1f && s.hole.cup.u > 0.8f, "%s: tee %.2f, cup %.2f", what, s.hole.path[0].u, s.hole.cup.u);
+  // green's outline, which is painted plain green. On a 256 x 64 screen the
+  // hole keeps its shape, in the middle of the area.
+  CHECK(w >= 256 ? s.hole.path[0].u < 0.3f && s.hole.cup.u > 0.6f : s.hole.path[0].u < 0.1f && s.hole.cup.u > 0.8f, "%s: tee %.2f, cup %.2f", what, s.hole.path[0].u, s.hole.cup.u);
   CHECK(p.bg(s, s.hole.cup) == k565Green, "%s: green outline under the cup %04X", what, p.bg(s, s.hole.cup));
   // The tee box: 4 by 5 px of tee green round the start of the line.
   const CamPx tee = cam_hole_px(s.area, s.hole.path[0]);
@@ -579,6 +580,12 @@ int main() {
   test_valimaki_birdie(64, 64);
   test_spieth_eagle(128, 64);
   test_spieth_eagle(64, 64);
+  // A 256 x 64 and a 128 x 128 screen: the hole the whole screen under
+  // the header, the close-up with the green its 128 x 64 width.
+  test_valimaki_birdie(256, 64);
+  test_valimaki_birdie(128, 128);
+  test_spieth_eagle(256, 64);
+  test_spieth_eagle(128, 128);
   test_rounds();
   test_curl();
   test_lies();

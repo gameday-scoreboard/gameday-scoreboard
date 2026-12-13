@@ -6736,6 +6736,77 @@ static void test_update_nudge() {
   CHECK_EQ(fresh.since, in.now);
 }
 
+static void test_update_schedule() {
+  const uint32_t six_h = 6u * 3600u * 1000u;
+  // Boot, Wi-Fi and clock up at 6 s, the scan still reading: not yet.
+  UpdateScheduleInputs in;
+  in.network = true;
+  in.clock = true;
+  in.reading = true;
+  in.now_ms = 6000;
+  in.every_ms = six_h;
+  CHECK(!update_check_due(in));
+  // Board ready at 13.8 s but the scan's last reads and the logos still run.
+  in.board_ready = true;
+  in.now_ms = 13832;
+  CHECK(!update_check_due(in));
+  in.reading = false;
+  in.logos = true;
+  CHECK(!update_check_due(in));
+  // Nothing reading, nothing downloading: the first check.
+  in.logos = false;
+  CHECK(update_check_due(in));
+  // Each condition alone holds it back.
+  UpdateScheduleInputs t = in;
+  t.clock = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.board_ready = false;
+  CHECK(!update_check_due(t));
+  t = in;
+  t.network = false;
+  CHECK(!update_check_due(t));
+  // Two minutes after boot it checks whatever else is going on...
+  t = in;
+  t.board_ready = false;
+  t.clock = false;
+  t.reading = true;
+  t.logos = true;
+  t.now_ms = 119999;
+  CHECK(!update_check_due(t));
+  t.now_ms = 120000;
+  CHECK(update_check_due(t));
+  // ...but never with no network, when the updater would skip it.
+  t.network = false;
+  t.now_ms = 600000;
+  CHECK(!update_check_due(t));
+  // After the first check, every six hours, busy or not.
+  t = in;
+  t.last_ms = 20000;
+  t.reading = true;
+  t.now_ms = 20000 + six_h - 1;
+  CHECK(!update_check_due(t));
+  t.now_ms = 20000 + six_h;
+  CHECK(update_check_due(t));
+  // And across millis() wrapping at 49.7 days.
+  t.last_ms = 0xFFFFFFFFu - 1000u;
+  t.now_ms = six_h - 1002u;
+  CHECK(!update_check_due(t));
+  t.now_ms = six_h - 1001u;
+  CHECK(update_check_due(t));
+  // A quiet moment doesn't bring the next check forward.
+  t.reading = false;
+  t.now_ms = t.last_ms + 5000u;
+  CHECK(!update_check_due(t));
+  // The fallback check at 120 s ran with no clock: again once the clock is
+  // set, but not while that check may still run (the 30 s watchdog).
+  CHECK(!update_check_again_due(true, true, true, 120000 + 29999, 120000));
+  CHECK(update_check_again_due(true, true, true, 120000 + 30000, 120000));
+  CHECK(!update_check_again_due(true, false, true, 600000, 120000));  // still no clock
+  CHECK(!update_check_again_due(true, true, false, 600000, 120000));  // no network
+  CHECK(!update_check_again_due(false, true, true, 600000, 120000));  // the first check had the clock
+}
+
 static void test_update_check() {
   // Running until the updater says something or a minute is up.
   UpdateCheck c = UpdateCheck::RUNNING;
@@ -9029,6 +9100,68 @@ static void test_season() {
   CHECK_EQ(season_url(League::MLS, 18267, false), schedule_url(League::MLS, 18267));
   CHECK_EQ(season_url(League::MLS, 18267, true),
            std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/teams/18267/schedule"));
+
+  // A bowl team (Virginia, 12/12/2026): the regular season's list ends at
+  // its last game, 7-5 with nothing ahead, so the postseason's list is read
+  // too. It holds the Pinstripe Bowl, Sat 12/26 at noon Eastern against
+  // Northwestern on ABC, at Yankee Stadium: a neutral site with ESPN
+  // calling Virginia the away side, so the card says "vs".
+  CHECK_EQ(season_post_url(League::NCAA, 258),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/258/schedule?seasontype=3"));
+  SeasonRead uva, bowl;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_uva_2026.json"), 258, uva));
+  CHECK_EQ(uva.year, 2026);
+  CHECK_EQ(uva.type, 2);
+  CHECK_EQ(season_record(uva, Sport::FOOTBALL, ""), std::string("7-5"));
+  CHECK(uva.next.empty() && !uva.post);
+  CHECK(season_wants_post(uva, Sport::FOOTBALL, false));
+  CHECK(!season_wants_post(uva, Sport::FOOTBALL, true));  // between seasons: the recap reads only its own list
+  CHECK(!season_wants_post(uva, Sport::SOCCER, false));
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_uva_2026_post.json"), 258, bowl));
+  CHECK_EQ(bowl.type, 3);
+  CHECK(!season_wants_post(bowl, Sport::FOOTBALL, false));  // already the postseason's list
+  season_take_post(uva, bowl);
+  CHECK_EQ(season_record(uva, Sport::FOOTBALL, ""), std::string("7-5"));
+  CHECK_EQ(uva.year, 2026);
+  CHECK_EQ(uva.next.size(), (size_t) 1);
+  const int64_t pinstripe = 1798304400;  // 2026-12-26 17:00 UTC: 20813 days of 86400 s, plus 17 h
+  const int64_t dec12 = 1797094800;      // 2026-12-12 17:00 UTC, two weeks before
+  if (uva.next.size() == 1) {
+    const SeasonGame &g = uva.next[0];
+    CHECK_EQ(g.kickoff_epoch, pinstripe);
+    CHECK_EQ(g.opp, std::string("NU"));
+    CHECK(!g.home && g.neutral && !g.time_tbd);
+    CHECK_EQ(g.tv, std::string("ABC"));
+    const std::vector<SeasonGame> up = season_upcoming(uva, dec12);
+    CHECK_EQ(up.size(), (size_t) 1);
+    CHECK(season_card(false, true, true, !up.empty(), true) == SeasonCard::SCHEDULE);
+    const struct tm eastern = utc_tm(pinstripe - 5 * 3600);  // EST
+    CHECK_EQ(schedule_line(eastern, g, true), std::string("Sat 12/26 vs NU 12P ABC"));
+    CHECK_EQ(schedule_line(eastern, g, false), std::string("Sat 12/26\nNU 12P"));
+    CHECK(season_upcoming(uva, pinstripe).empty());  // kicked off
+  }
+  // A CFP first round on a campus (Indiana at BYU, Fri 12/18 8 PM Eastern):
+  // not a neutral site, so "@".
+  SeasonRead iu;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_ind_2026_post.json"), 84, iu));
+  CHECK_EQ(iu.next.size(), (size_t) 1);
+  if (iu.next.size() == 1) {
+    const SeasonGame &g = iu.next[0];
+    CHECK(!g.home && !g.neutral);
+    CHECK_EQ(g.kickoff_epoch, (int64_t) 1797642000);  // 2026-12-19 01:00 UTC
+    CHECK_EQ(schedule_line(utc_tm(g.kickoff_epoch - 5 * 3600), g, true), std::string("Fri 12/18 @ BYU 8P ESPN"));
+  }
+  // A team with no bowl (Boston College, 5-7): ESPN's postseason list is
+  // empty and names no season. It parses, and there's still nothing ahead.
+  SeasonRead bc;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_bc_2026_post.json"), 103, bc));
+  CHECK(bc.next.empty() && bc.type == 0 && !bc.post);
+  SeasonRead bc_reg = uva;
+  bc_reg.next.clear();
+  season_take_post(bc_reg, bc);
+  CHECK(bc_reg.next.empty());
+  CHECK_EQ(season_record(bc_reg, Sport::FOOTBALL, ""), std::string("7-5"));
+  CHECK(season_card(false, true, true, false, true) == SeasonCard::NONE);
 
   // Not JSON, or a team not in it.
   CHECK(!parse_season_str("<html>", 6, r));
@@ -12877,6 +13010,7 @@ int main() {
   test_reread_after_poll();
   test_auto_update();
   test_update_nudge();
+  test_update_schedule();
   test_update_check();
   test_update_mark();
   test_boot_log();

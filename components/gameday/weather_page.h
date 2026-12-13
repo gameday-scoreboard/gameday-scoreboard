@@ -53,7 +53,9 @@ constexpr int kWxRainHours = 12;
 // midnight.
 constexpr int kWxLateHour = 21;
 // The next hours: this many columns on a bigger screen, this many hours
-// apart. The line's next hours turn is the first three.
+// apart. The line's next hours turn on a 64x64 or 128x64 is one of the
+// first three, a later one each time the line comes round to it; a held
+// line on a 256x64 or 128x128 writes all three.
 constexpr size_t kWxCols = 6;
 constexpr size_t kWxLineHours = 3;
 constexpr int kWxColStep = 2;
@@ -321,6 +323,7 @@ inline WxLine wx_line_facts(const WxPageIn &in, const WxForecast &f) {
 struct WxTurn {
   WxFact fact{WxFact::HILO};
   uint8_t live{0};
+  uint32_t round{0};  // the times the line has come round to this fact before
 };
 
 inline WxTurn wx_line_turn(const WxLine &l, uint8_t n_live, int64_t epoch) {
@@ -332,8 +335,10 @@ inline WxTurn wx_line_turn(const WxLine &l, uint8_t n_live, int64_t epoch) {
     return t;
   }
   const int64_t k = n_live > 0 ? turn / 2 : turn;
-  if (l.n > 0)
+  if (l.n > 0) {
     t.fact = l.fact[k % l.n];
+    t.round = (uint32_t) (k / l.n);
+  }
   return t;
 }
 
@@ -355,8 +360,10 @@ inline WxFact wx_held_fact(WxHold hold) {
 
 // The words for a fact (not LIVE: the page has the game), in rgb. "" when
 // the read hasn't it. RAIN is rain on the way while there is some; RAIN_WIND
-// is always the chance and the wind.
-inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const WxPageIn &in, const WxForecast &f) {
+// is always the chance and the wind. `round` picks the next hours turn's
+// hour (WxTurn::round).
+inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const WxPageIn &in, const WxForecast &f,
+                         uint32_t round = 0) {
   out[0] = '\0';
   rgb = kWxsLight;
   const bool wide = in.w >= 128, fahr = in.fahrenheit;
@@ -398,17 +405,30 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
       return;
     }
     case WxFact::HOURS: {
-      // "1PM 68° 3PM 73° 5PM 74°" while it fits, "1 PM 68°" on a 64 wide
-      // screen
+      if (!wx_page_big(in.w, in.h)) {
+        // One hour a turn, in 6x12 (wxs_line): "1 PM  68°", "1 PM 68°" on a
+        // 64 wide screen, 2 hours out, then 4, then 6, of those the read has
+        size_t have = 0;
+        while (have < kWxLineHours && wx_hour_at(f, wx_col_hour(now_hour, have)) != nullptr)
+          have++;
+        if (have == 0)
+          return;
+        const int32_t h = wx_col_hour(now_hour, round % have);
+        const int hour = (int) (((h % 24) + 24) % 24);
+        snprintf(out, n, wide ? "%d %s  %d\xC2\xB0" : "%d %s %d\xC2\xB0", hour % 12 == 0 ? 12 : hour % 12,
+                 hour < 12 ? "AM" : "PM", wx_deg(wx_hour_at(f, h)->t10, fahr));
+        return;
+      }
+      // Held on a 256x64 or 128x128: "1PM 68° 3PM 73° 5PM 74°" while it fits
       size_t len = 0;
-      for (size_t i = 0; i < (wide ? kWxLineHours : 1); i++) {
+      for (size_t i = 0; i < kWxLineHours; i++) {
         const int32_t h = wx_col_hour(now_hour, i);
         const WxHourly *w = wx_hour_at(f, h);
         if (w == nullptr)
           break;
         const int hour = (int) (((h % 24) + 24) % 24);
-        snprintf(a, sizeof(a), wide ? "%s%d%s %d\xC2\xB0" : "%s%d %s %d\xC2\xB0", len > 0 ? " " : "",
-                 hour % 12 == 0 ? 12 : hour % 12, hour < 12 ? "AM" : "PM", wx_deg(w->t10, fahr));
+        snprintf(a, sizeof(a), "%s%d%s %d\xC2\xB0", len > 0 ? " " : "", hour % 12 == 0 ? 12 : hour % 12,
+                 hour < 12 ? "AM" : "PM", wx_deg(w->t10, fahr));
         if (wx_letters(out) + wx_letters(a) > max || len + strlen(a) + 1 > n)
           break;
         memcpy(out + len, a, strlen(a) + 1);
@@ -529,8 +549,10 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   }
 
   if (in.hold != WxHold::TURNS) {
+    // Held on the next hours, the hours take turns among themselves
     v.fact = wx_held_fact(in.hold);
-    wx_fact_text(v.line, sizeof(v.line), v.line_rgb, v.fact, in, f);
+    wx_fact_text(v.line, sizeof(v.line), v.line_rgb, v.fact, in, f,
+                 (uint32_t) (in.epoch > 0 ? in.epoch / kWxFactTurnS : 0));
     if (v.line[0] == '\0') {
       // The forecast hasn't it (no sunset in a polar winter): the high and
       // low, which every forecast has, rather than bare ground
@@ -544,7 +566,7 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   if (t.fact == WxFact::LIVE)
     live_line(t.live);
   else
-    wx_fact_text(v.line, sizeof(v.line), v.line_rgb, t.fact, in, f);
+    wx_fact_text(v.line, sizeof(v.line), v.line_rgb, t.fact, in, f, t.round);
 }
 
 // ---- On the screen ----------------------------------------------------------
@@ -576,6 +598,25 @@ struct WxsTexts {
 
 inline int wxs_text_w(const char *s, WxsFont font) { return (int) wx_letters(s) * wxs_cell_w(font); }
 
+// The blank columns left of the first letter's ink in Spleen, for a line
+// that starts with a digit, the minus or a capital, as the weather now
+// does. Lines in different fonts start their ink on one edge with it: the
+// 16x32 digits have two blank columns where Feels like has none.
+inline int wxs_lead(const char *s, WxsFont font) {
+  const char c = s[0];
+  const bool thin = c == '1' || c == 'I';
+  switch (font) {
+    case WxsFont::F32:
+      return thin ? 3 : (c == 'J' || c == 'T') ? 1 : 2;
+    case WxsFont::F24:
+      return thin || c == '-' ? 2 : 1;
+    case WxsFont::F16:
+      return thin || c == '-' ? 1 : 0;
+    default:
+      return thin ? 1 : 0;
+  }
+}
+
 inline void wxs_put(WxsTexts &out, int x, int y, const char *s, WxsFont font, uint32_t rgb, uint32_t edge = 0,
                     bool outlined = false) {
   if (out.n >= kWxsTexts || s == nullptr || s[0] == '\0')
@@ -594,6 +635,22 @@ inline void wxs_put(WxsTexts &out, int x, int y, const char *s, WxsFont font, ui
 inline void wxs_put_c(WxsTexts &out, int cx, int y, const char *s, WxsFont font, uint32_t rgb) {
   const int w = wxs_text_w(s, font);
   wxs_put(out, cx - (w >= 0 ? w / 2 : 0), y, s, font, rgb);
+}
+
+// Where the sky look's weather now starts its ink: x 5, x 3 on a 64 wide
+// screen.
+constexpr int kWxsEdge = 5;
+constexpr int kWxsEdgeSmall = 3;
+
+// The line of facts along the bottom, centered: 5x8 from h - 9, and the next
+// hours turn of a 64x64 or 128x64 in 6x12 a row higher. The hours, AM, PM,
+// the digits, the minus and the ring hang nothing below the line, so its ink
+// takes the rows h - 9 to h - 2 the 5x8 line uses, on the dark ground.
+inline void wxs_line(WxsTexts &out, const F1Frame &f, const WxPageView &v) {
+  if (v.fact == WxFact::HOURS && !wx_page_big(f.w, f.h))
+    wxs_put_c(out, f.w / 2, f.h - 10, v.line, WxsFont::F12, v.line_rgb);
+  else
+    wxs_put_c(out, f.w / 2, f.h - 9, v.line, WxsFont::F8, v.line_rgb);
 }
 
 // The degree sign after the big temperature: a ring 2r+1 across from (x, y),
@@ -668,7 +725,7 @@ inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
     if (f.w >= 256)
       wxs_columns(out, v, 128, 15, 21);
   }
-  wxs_put_c(out, f.w / 2, wx_big_line_top(f), v.line, WxsFont::F8, v.line_rgb);
+  wxs_line(out, f, v);
 }
 
 // The day ahead page: on black, the line and its fill (weather_day.h), the
@@ -745,22 +802,28 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
   const uint32_t edge = wx_sky_outline(v.icon, v.night);
   const bool square = f.h >= 128, strip = !square && f.w >= 256, small = f.w < 128;
   const int digits = (int) wx_letters(v.temp);
+  // The temperature, Feels like and the words start their ink on one edge,
+  // in from the border; the line under them stays centered
+  const int e = small ? kWxsEdgeSmall : kWxsEdge;
   if (square) {
-    wxs_put(out, 4, 22, v.temp, WxsFont::F32, kWxsWhite, edge, true);
-    wxs_degree(f, 6 + 16 * digits, 26, 2, kWxsWhite, edge);
-    wxs_put(out, 4, 54, v.feels, WxsFont::F12, kWxsFeel, edge, true);
-    wxs_put(out, 4, 69, v.words, WxsFont::F12, kWxsWhite, edge, true);
+    const int tx = e - wxs_lead(v.temp, WxsFont::F32);
+    wxs_put(out, tx, 22, v.temp, WxsFont::F32, kWxsWhite, edge, true);
+    wxs_degree(f, tx + 2 + 16 * digits, 26, 2, kWxsWhite, edge);
+    wxs_put(out, e - wxs_lead(v.feels, WxsFont::F12), 54, v.feels, WxsFont::F12, kWxsFeel, edge, true);
+    wxs_put(out, e - wxs_lead(v.words, WxsFont::F12), 69, v.words, WxsFont::F12, kWxsWhite, edge, true);
     wxs_columns(out, v, 1, wx_sky_ground_top(f), 21);
   } else if (small) {
-    wxs_put(out, 2, 0, v.temp, WxsFont::F24, kWxsWhite, edge, true);
-    wxs_degree(f, 3 + 12 * digits, 3, 1, kWxsWhite, edge);
-    wxs_put(out, 2, 25, v.feels, WxsFont::F12, kWxsFeel, edge, true);
-    wxs_put(out, 2, 39, v.words, WxsFont::F8, kWxsWhite, edge, true);
+    const int tx = e - wxs_lead(v.temp, WxsFont::F24);
+    wxs_put(out, tx, 0, v.temp, WxsFont::F24, kWxsWhite, edge, true);
+    wxs_degree(f, tx + 1 + 12 * digits, 3, 1, kWxsWhite, edge);
+    wxs_put(out, e - wxs_lead(v.feels, WxsFont::F12), 25, v.feels, WxsFont::F12, kWxsFeel, edge, true);
+    wxs_put(out, e - wxs_lead(v.words, WxsFont::F8), 39, v.words, WxsFont::F8, kWxsWhite, edge, true);
   } else {
-    wxs_put(out, 3, -2, v.temp, WxsFont::F32, kWxsWhite, edge, true);
-    wxs_degree(f, 5 + 16 * digits, 2, 2, kWxsWhite, edge);
-    wxs_put(out, 3, 28, v.feels, WxsFont::F12, kWxsFeel, edge, true);
-    wxs_put(out, 3, 42, v.words, WxsFont::F8, kWxsWhite, edge, true);
+    const int tx = e - wxs_lead(v.temp, WxsFont::F32);
+    wxs_put(out, tx, -2, v.temp, WxsFont::F32, kWxsWhite, edge, true);
+    wxs_degree(f, tx + 2 + 16 * digits, 2, 2, kWxsWhite, edge);
+    wxs_put(out, e - wxs_lead(v.feels, WxsFont::F12), 28, v.feels, WxsFont::F12, kWxsFeel, edge, true);
+    wxs_put(out, e - wxs_lead(v.words, WxsFont::F8), 42, v.words, WxsFont::F8, kWxsWhite, edge, true);
     if (strip) {
       // The right of the strip: a shade of the outline behind the columns
       for (int y = 12; y < 46; y++)
@@ -769,7 +832,7 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
       wxs_columns(out, v, 123, 15, 22);
     }
   }
-  wxs_put_c(out, f.w / 2, f.h - 9, v.line, WxsFont::F8, v.line_rgb);
+  wxs_line(out, f, v);
 }
 
 // Set by firmware/pages/weather.yaml around a page change the panel makes

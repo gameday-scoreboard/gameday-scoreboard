@@ -582,7 +582,9 @@ std::vector<std::vector<std::string>> calls_to(const std::string &body, const st
 // A playlist's schedule and a tournament row that ends change what the panel
 // follows with nobody at it, so they leave a panel that is off dark. Each call
 // on the way to restart_board_ has to carry owner_pick, or its default (true)
-// fires user_pick, which turns the panel on (gameday-common.yaml).
+// fires user_pick, which turns the panel on (gameday-common.yaml). The
+// schedule passes playlists.h's schedule_tick owner_pick, which
+// test_schedule_walk checks is never true.
 void test_timed_changes_leave_the_panel_off() {
   const std::string src = strip_comments(slurp(kSource));
   // The call, and how many arguments it has with owner_pick, the last one.
@@ -599,7 +601,7 @@ void test_timed_changes_leave_the_panel_off() {
       }
     SCHECK(found >= least, "the source scan found %zu of %s's %zu calls; update test_api.cpp", found, fn.c_str(), least);
   };
-  check("schedule_tick_", "false", 3);
+  check("schedule_tick_", "t.owner_pick", 3);
   check("tourney_tick_", "false", 1);
   check("play_list_", "owner_pick", 2);
   check("set_mode_", "owner_pick", 1);

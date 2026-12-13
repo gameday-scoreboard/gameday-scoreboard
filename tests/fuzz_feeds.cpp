@@ -134,6 +134,12 @@ size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, i
     d.scene = F1Scene::TRACK;
     in.now_ms = now_ms + 700;
     n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
+    // And each look the owner can pick, so a bigger screen draws the timing tower.
+    for (uint8_t look = 1; look < kF1LookPicks; look++) {
+      in.look = look;
+      n += (size_t) f1_page_draw(c.f, in, ps) + f1_frame_sum(c.f);
+    }
+    in.look = 0;
     in.now_ms = now_ms;
     std::vector<F1Moment> moments(r.moment, r.moment + r.nm);
     for (F1MomentKind k : {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH}) {

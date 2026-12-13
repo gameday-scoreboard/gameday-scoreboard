@@ -481,13 +481,16 @@ const homeColleges = (state) => {
       <div class="card" id="f1Card" hidden>
         <h2>F1</h2>
         <div class="cbody">
-          <p class="hint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
+            <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
+          </select></div>
           <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
           <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
           <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
           <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
           <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
         </div>
       </div>
@@ -898,7 +901,7 @@ const homeColleges = (state) => {
     flrad: Number, flface: Number, fllook: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
-    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
+    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
@@ -1861,6 +1864,11 @@ const homeColleges = (state) => {
   });
   const f1Driver = $("#f1Driver");
   f1Driver.onchange = () => setGD({ f1driver: f1Driver.value });
+  const f1Look = $("#f1Look");
+  f1Look.onchange = () => setGD({ f1look: f1Look.value });
+  // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
+  // place of the scenes; firmware from before Look has no f1look.
+  const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
   $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
   // What the page is doing, for the card and under Showing.
   const f1Status = (f) => {
@@ -1880,7 +1888,15 @@ const homeColleges = (state) => {
     $("#f1Now").hidden = !f;
     if (!f) return;
     const picked = f1Picked();
-    document.querySelectorAll(".sw[data-f1]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.f1), "aria-checked"));
+    const big = f1Big();
+    $("#f1LookRow").hidden = !big;
+    $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
+    if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
+    $("#f1DriverHint").textContent = big ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
+    document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
+      setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
+      sw.closest(".ctl").hidden = big;
+    });
     // This weekend's drivers, and the one followed even when it isn't listed
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);

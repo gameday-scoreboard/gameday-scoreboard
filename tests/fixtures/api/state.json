@@ -226,6 +226,7 @@
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
   "f1driver": "NOR",
+  "f1look": 0,
   "golfscenes": "board,golfer,course,holecam",
   "golfmoments": true,
   "golfpage": {

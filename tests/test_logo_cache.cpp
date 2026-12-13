@@ -156,6 +156,31 @@ static void test_bad_png_fails_and_frees() {
   CHECK(runtime_image::fake_decoder::live == 0);
 }
 
+// downloading() is what the first firmware check waits out: true from a
+// prefetch until the task has the bytes, false for a failed logo.
+static void test_downloading() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {200, "PNG one"};
+  http.replies[url(2)] = {200, "not a png"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  CHECK(!c.downloading());  // nothing asked for yet
+  c.prefetch(url(1));
+  CHECK(c.downloading());
+  run_task(c);
+  CHECK(!c.downloading());  // downloaded; only the decode is left, with no connection open
+  c.loop();
+  CHECK(!c.downloading());
+  c.get(url(2));
+  CHECK(c.downloading());
+  run_task(c);
+  c.loop();
+  CHECK(c.missing(url(2)));  // failed
+  CHECK(!c.downloading());
+}
+
 // The task can't start (no room for its stack). The logo stays queued and
 // the next second's loop() starts the task again, for a logo asked for by the
 // board and for one only prefetched. Once started, the task stays and a new
@@ -489,6 +514,7 @@ int main() {
   test_missing();
   test_full_cache_holds_no_decoders();
   test_bad_png_fails_and_frees();
+  test_downloading();
   test_failed_task_start_is_retried();
   test_failed_starts_warn_once();
   test_failed_logo_on_screen_retries();

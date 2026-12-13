@@ -178,6 +178,6 @@ The panel shows no message of its own while it updates. It restarts when the upd
 | **Installing** and a version | The update is running. Keep the panel powered. The page reconnects when the panel is back. |
 | **You're up to date** | The panel has the latest release. |
 | **Could not reach the update server. Try again in a minute.** | After you tap **Check for updates**, the check didn't get an answer. |
-| **Not checked yet** | The panel hasn't checked for updates since it started. It checks a few seconds after its clock is set, or tap **Check for updates**. |
+| **Not checked yet** | The panel hasn't checked for updates since it started. It checks once its first scores and logos are in, within 2 minutes of starting, or tap **Check for updates**. |
 | **You're ahead of the latest release** | The panel runs a newer version than the latest release, like a beta. Nothing to install. |
 | **The update to** a version **didn't take and the panel went back to** another | The new version crashed as it started, so the panel went back to the one it had. It won't install that version on its own again. **Install** tries it once more. |

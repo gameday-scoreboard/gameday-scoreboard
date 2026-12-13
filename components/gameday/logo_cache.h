@@ -64,6 +64,8 @@ class LogoCache {
   // True while the logo is still on its way. A miss starts it, as get() does;
   // a failed logo is not on its way.
   bool waiting(const std::string &url);
+  // True while any logo is queued or downloading.
+  bool downloading();
   // The two URLs about to be shown. They and the two before them are never
   // dropped, so nothing LVGL may still point at is freed.
   void pin(const std::string &team, const std::string &opponent);

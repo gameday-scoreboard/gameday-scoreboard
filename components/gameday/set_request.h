@@ -51,7 +51,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
-                                     "f1scenes", "f1moments", "f1driver", "celebnow", "golfscenes", "walk",
+                                     "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
                                      "ufccards", "ufcfighters"};
 
@@ -599,6 +599,7 @@ enum class SetKind : uint8_t {
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
+  F1_LOOK,      // value, the F1 page's look on a bigger screen in a race: 0 turns, 1 big track, 2 timing tower
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
   WALK,         // value, a phone's setup walkthrough opened (1), ended (0) or reached You're all set (2): walk.h
@@ -888,6 +889,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::GOLF_MOMENTS);
   if (k == "f1moments")
     return on(SetKind::F1_MOMENTS);
+  if (k == "f1look") {
+    op.kind = SetKind::F1_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kF1LookPicks;
+  }
   if (k == "golfscenes") {
     // "golfer,board": the scene words in any order, at least one
     op.kind = SetKind::GOLF_SCENES;
