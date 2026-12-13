@@ -16,6 +16,10 @@ sidebar:
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Set your town on the device page**.
 
+:::note[Coming in the next release]
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within** and **Your window faces**. The **Flights** card on the Customize tab keeps the same settings, plus your own ADS-B receiver.
+:::
+
 The **Flights** card on the device page's Customize tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).

@@ -134,6 +134,10 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
 | **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
 
+:::note[Coming in the next release]
+**Set your town on the device page** becomes **Pick your town at** and the device page's address, like **Pick your town at gameday-74de74.local**: open that address in a browser on the same Wi-Fi, and Home asks for the town right there. A new panel usually finds its town by itself, so it shows this only when it couldn't.
+:::
+
 ## When you hold the button
 
 The button on the controller shows the panel's address and resets it. See [Buttons and resets](/using/buttons-and-resets/).

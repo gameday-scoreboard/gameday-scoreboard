@@ -5008,7 +5008,7 @@ test("weather page: no After the game choice on firmware without it", async ({ p
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", true);
 });
 
-test("weather page: under Showing it says whose forecast, or asks for a town", async ({ page, request }) => {
+test("weather page: picked with no town, Home asks for one right there", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   const showing = page.getByRole("combobox", { name: "Showing" });
@@ -5016,21 +5016,102 @@ test("weather page: under Showing it says whose forecast, or asks for a town", a
   await showing.selectOption("Weather");
   await expect(page.locator("#wxpCtls")).toBeVisible();
   await expect(page.locator("#flCtls")).toBeHidden();
-  await expect(page.locator("#wxpHint")).toHaveText("Weather shows the forecast for your town. Set your town first.");
-  await expect(page.locator("#wxpTown")).toHaveText("Set your town");
-
-  await reset(request, flTown);
-  await page.goto("/");
-  await showing.selectOption("Weather");
-  await expect(page.locator("#wxpHint")).toHaveText(
-    "Weather stays up, through restarts too, until you pick another page. The forecast for Coppell, Texas.");
-  await expect(page.locator("#wxpTown")).toHaveText("Change your town");
-  // The link opens the Weather card's town
-  await page.locator("#wxpTown").click();
-  await expect(page.locator("#town")).toBeVisible();
-  await tab(page, "board");
+  const ask = page.locator("#ptAsk");
+  await expect(ask).toBeVisible();
+  await expect(ask.locator("b")).toHaveText("Where's the panel?");
+  await expect(page.locator("#wxpSet")).toBeHidden();
+  await expect(page.locator("#pageStatus")).toHaveText("Weather · waiting for your town");
+  // Enter with an empty box posts nothing
+  await page.locator("#ptTown").press("Enter");
+  await page.locator("#ptTown").fill("75019");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(ask).toBeHidden();
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
+  await expect(page.locator("#ptPlace small")).toHaveText("The same town as Flights and your home teams.");
+  await expect(page.locator("#pageStatus")).toHaveText(/^Weather · Coppell, Texas · 71°F and cloudy · updated/);
+  // Its settings, as chips, post as they're tapped
+  await expect(page.locator("#wxpSet")).toBeVisible();
+  const looks = page.locator("#wxpLookChips .chip");
+  await expect(looks).toHaveText(["Take turns", "Sky", "Big picture", "Day ahead"]);
+  await expect(page.locator("#wxpLookChips .chip.on")).toHaveText("Sky");
+  await looks.nth(2).click();
+  await expectSet(request, { wxlook: "2" });
+  await expect(page.locator("#wxpLookChips .chip.on")).toHaveText("Big picture");
+  await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
+  await expectSet(request, { wxunit: "2" });
+  await page.locator("#wxpLineChips .chip", { hasText: "Sunset" }).click();
+  await expectSet(request, { wxline: "5" });
+  // Change opens the box with the town in it
+  await page.locator("#ptChange").click();
+  await expect(ask).toBeVisible();
+  await expect(page.locator("#ptTown")).toHaveValue("75019");
   await showing.selectOption("Scoreboard");
   await expect(page.locator("#wxpCtls")).toBeHidden();
+  await expect(page.locator("#pageTown")).toBeHidden();
+  await expect(page.locator("#pageStatus")).toBeHidden();
+});
+
+test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {
+  await reset(request, { town: "nowhere", wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await expect(page.locator("#ptAsk small")).toHaveText('No place found for "nowhere". Try the town and state, or a ZIP code.');
+  await expect(page.locator("#ptTown")).toHaveValue("nowhere");
+});
+
+test("weather page: the town the panel guessed asks whether it's right", async ({ page, request }) => {
+  await reset(request, Object.assign({ townguess: 1 }, flTown));
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  const guess = page.locator("#ptGuess");
+  await expect(guess.locator("b")).toHaveText("Is this your town? Coppell, Texas");
+  await expect(page.locator("#ptPlace")).toBeHidden();
+  // Weather is already up with it: its settings show
+  await expect(page.locator("#wxpSet")).toBeVisible();
+  await guess.getByRole("button", { name: "Yes" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(guess).toBeHidden();
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
+  await expect.poll(async () => (await deviceState(request)).townguess).toBeUndefined();
+  // Change, on a guess, opens the box instead
+  await reset(request, Object.assign({ townguess: 1 }, flTown));
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await guess.getByRole("button", { name: "Change" }).click();
+  await expect(page.locator("#ptAsk")).toBeVisible();
+  await page.locator("#ptTown").fill("Lewisville");
+  await page.locator("#ptTown").press("Enter");
+  await expectSet(request, { town: "Lewisville" });
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Lewisville, Texas");
+});
+
+test("flights page: its look, distance and window are set up under Showing", async ({ page, request }) => {
+  await reset(request, flTown);
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
+  await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
+  const looks = page.locator("#flLookChips .chip");
+  await expect(looks).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
+  await looks.nth(3).click();
+  await expectSet(request, { fllook: "3" });
+  const within = page.locator("#flRadChips .chip");
+  await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
+  await within.nth(3).click();
+  await expectSet(request, { flrad: "3" });
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("25 mi");
+  const face = page.getByRole("combobox", { name: /^Your window faces/ });
+  await face.selectOption({ label: "Southwest" });
+  await expectSet(request, { flface: "6" });
+  await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
+  // With no town, the box asks, and its button says what it's for
+  await reset(request);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
 test("flights: Within and Facing post, in the weather's units, and the card says where home is", async ({ page, request }) => {
@@ -5192,7 +5273,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await tab(page, "board");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
   await expect(page.locator("#flCtls")).toBeVisible();
-  await expect(page.locator("#flNow")).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · 8 planes nearby, from adsb.lol, read 20 s ago · near Coppell, Texas");
   await page.locator("#flGo").click();
   await expect(page.locator("#flCard")).toBeVisible();
   await expect(status).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");

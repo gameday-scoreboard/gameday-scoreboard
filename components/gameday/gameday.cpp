@@ -3120,7 +3120,7 @@ void GamedayComponent::loop() {
                    (unsigned) (this->ufc_.fail.backoff_ms / 1000));
           this->rebuild_state_(&this->last_fields_);
         }
-        if (this->job_.need_wx >= 3) {
+        if (this->job_.need_wx == 3 || this->job_.need_wx == 4) {
           this->kick_fail_ms_ = this->gave_up_ms_;
           this->kick_backoff_ms_ = this->kick_fail_.fail(false, 0, random_uint32());
         } else if (this->job_.need_wx != 0) {
@@ -3132,6 +3132,8 @@ void GamedayComponent::loop() {
             this->wx_lookup_status_ = 0;
             this->wx_lookup_due_ = true;
           }
+          if (this->job_.need_wx == 5 && ++this->wx_where_tries_ < 3 && this->wx_.town[0] == '\0')
+            this->wx_where_due_ = true;
         }
         // need_scan, like need_msg, was set before the task started, so the
         // abandoned task can't have changed it.
@@ -7182,6 +7184,9 @@ void GamedayComponent::load_wx_() {
     this->wx_lookup_due_ = true;
   else if (this->wx_place_known_())
     this->wx_lookup_status_ = 200;
+  if (this->wx_page_.town_by > kTownByOwner)
+    this->wx_page_.town_by = 0;
+  this->wx_where_due_ = this->wx_.town[0] == '\0' && this->wx_page_.town_by != kTownByOwner;
 }
 
 void GamedayComponent::save_wx_() {
@@ -7201,6 +7206,13 @@ void GamedayComponent::set_weather(bool on) {
 
 void GamedayComponent::set_town(const std::string &town) {
   std::string t = ::espn::town_clean(town);
+  // The owner's town from now on, a blank one too: the panel stops guessing.
+  this->wx_where_due_ = false;
+  if (this->wx_page_.town_by != kTownByOwner) {
+    this->wx_page_.town_by = kTownByOwner;
+    this->wx_page_pref_.save(&this->wx_page_);
+    this->rebuild_state_(&this->last_fields_);  // the guess's question goes
+  }
   if (t == this->wx_.town) {
     // The same town again: a lookup that found nothing is tried once more.
     if (!t.empty() && !this->wx_place_known_() && !this->wx_lookup_due_) {
@@ -7234,7 +7246,9 @@ bool GamedayComponent::wx_due_() const {
   const uint32_t now = millis();
   if (this->wx_fail_ms_ != 0 && now - this->wx_fail_ms_ < this->wx_backoff_ms_)
     return false;
-  if (this->wx_lookup_due_)
+  // The guess waits for the clock, like the ESPN reads: a first boot's
+  // first minute often has neither.
+  if ((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_)
     return true;
   // The Weather page on screen reads it with the card off, and during a
   // live game (its bottom row has the score; the read is one small one each
@@ -7282,6 +7296,9 @@ void GamedayComponent::wxp_tick_() {
 void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::WxPageIn in;
   in.town = this->wx_.town[0] != '\0';
+  char addr[48];
+  snprintf(addr, sizeof(addr), "%s.local", App.get_name().c_str());
+  in.addr = addr;
   in.not_found = this->wx_lookup_status_ == 200 && !this->wx_place_known_();
   in.fresh = this->wx_forecast_.valid && this->wx_read_ms_ != 0 && millis() - this->wx_read_ms_ < ::espn::kWxFreshMs;
   in.failing = this->wx_fail_ms_ != 0;
@@ -7354,7 +7371,11 @@ bool GamedayComponent::wx_card_ready_() const {
 void GamedayComponent::start_wx_job_() {
   ::espn::reset_in_place(this->job_);
   this->job_.generation = this->generation_;
-  if (this->wx_lookup_due_) {
+  if (this->wx_where_due_ && this->clock_set_()) {
+    this->wx_where_due_ = false;
+    this->job_.need_wx = 5;
+    this->job_.wx_url = ::espn::where_url();
+  } else if (this->wx_lookup_due_) {
     this->wx_lookup_due_ = false;
     this->job_.need_wx = 1;
     this->job_.wx_town = this->wx_.town;
@@ -7395,12 +7416,14 @@ void GamedayComponent::run_wx_job_() {
     ContainerReader &r;
   } source(reader);
   bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
+             : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
                                              : ::espn::parse_forecast_from(source, j.wx_forecast);
   container->end();
   if (!ok) {
-    static const char *const kWhat[] = {"", "the lookup", "the forecast", "the venue's lookup", "the kickoff hour"};
-    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 5 ? j.need_wx : 0],
+    static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
+                                        "the kickoff hour", "where the panel is"};
+    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 6 ? j.need_wx : 0],
              (unsigned) reader.total());
     return;
   }
@@ -7409,6 +7432,10 @@ void GamedayComponent::run_wx_job_() {
 
 void GamedayComponent::apply_wx_job_() {
   Job &j = this->job_;
+  if (j.need_wx == 5) {
+    this->apply_where_job_();
+    return;
+  }
   if (j.need_wx >= 3) {
     this->apply_kick_job_();
     return;
@@ -7464,6 +7491,50 @@ void GamedayComponent::apply_wx_job_() {
     this->emit_({});  // the card is up: redraw it with the new numbers
   if (this->walk_home_up_())
     this->fire_action_("walk");  // Where's home: its weather
+}
+
+// The town guessed from the panel's internet address. It stands for a
+// lookup that answered, so the forecast is read next; the device page asks
+// whether it's right (townguess in the state document).
+void GamedayComponent::apply_where_job_() {
+  Job &j = this->job_;
+  if (!j.wx_ok) {
+    if (++this->wx_where_tries_ < 3) {
+      const uint32_t now = millis();
+      this->wx_fail_ms_ = now == 0 ? 1 : now;
+      this->wx_backoff_ms_ =
+          this->wx_fail_.fail(::espn::is_throttle_status(j.wx_status), j.wx_retry_after_ms, random_uint32());
+      this->wx_where_due_ = true;
+    } else {
+      this->wx_fail_ms_ = 0;
+      this->wx_fail_.clear();
+      ESP_LOGW(TAG, "Weather: couldn't tell where the panel is; the device page asks for a town");
+    }
+    return;
+  }
+  this->wx_fail_ms_ = 0;
+  this->wx_fail_.clear();
+  // Typed meanwhile, or nothing to go on: the owner's town is the one.
+  if (this->wx_.town[0] != '\0' || this->wx_page_.town_by == kTownByOwner)
+    return;
+  if (j.wx_place.name.empty() || j.wx_place.town.empty()) {
+    ESP_LOGW(TAG, "Weather: the internet address names no town; the device page asks for one");
+    return;
+  }
+  memcpy(this->wx_.town, j.wx_place.town.data(), std::min(j.wx_place.town.size(), sizeof(this->wx_.town) - 1));
+  memset(this->wx_.place, 0, sizeof(this->wx_.place));
+  memcpy(this->wx_.place, j.wx_place.name.data(), std::min(j.wx_place.name.size(), sizeof(this->wx_.place) - 1));
+  memset(this->wx_.country, 0, sizeof(this->wx_.country));
+  if (j.wx_place.country.size() == 2)
+    memcpy(this->wx_.country, j.wx_place.country.data(), 2);
+  this->wx_.lat = j.wx_place.lat;
+  this->wx_.lon = j.wx_place.lon;
+  this->wx_lookup_status_ = 200;
+  this->wx_page_.town_by = kTownByGuess;
+  this->wx_page_pref_.save(&this->wx_page_);
+  ESP_LOGI(TAG, "Weather: guessed %s from the internet address (%.4f, %.4f)", this->wx_.place,
+           (double) this->wx_.lat, (double) this->wx_.lon);
+  this->save_wx_();  // rebuilds the state; the forecast read is due now
 }
 
 void GamedayComponent::wx_fields_(UpdateFields &f) {
@@ -8085,6 +8156,9 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
+  char addr[48];
+  snprintf(addr, sizeof(addr), "%s.local", App.get_name().c_str());
+  in.addr = addr;
   in.fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
   in.err = this->fl_err_;
   in.wait_s = this->fl_wait_s_();
@@ -9190,6 +9264,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // or lookup waits to try again, is how long until it does; held says a
   // game the panel follows is live, so the read waits for it to end.
   doc["town"] = (const char *) this->wx_.town;
+  if (this->town_guessed_())
+    doc["townguess"] = 1;  // from the internet address: the device page asks if it's right
   doc["wxon"] = this->weather_on();
   // The Weather page (weather_page.h) is up on a lit screen, so the forecast
   // is read for it with the card off too.

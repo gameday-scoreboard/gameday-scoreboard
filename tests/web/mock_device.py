@@ -1335,6 +1335,7 @@ def apply_set(kv):
             # set_town(): a new town turns the card on and is looked up; the
             # same town again leaves the switch alone.
             town = message_clean(v.replace("\ufffd", ""), LIMITS["kTownMax"], False)
+            STATE.pop("townguess", None)  # the owner's town now, the same one too
             if town != STATE.get("town", ""):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)

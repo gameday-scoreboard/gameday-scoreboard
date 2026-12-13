@@ -167,6 +167,18 @@ button { font: inherit; color: inherit; }
 .board.dim .mirror { opacity: .35; filter: grayscale(1); }
 .mirrortag { position: absolute; top: 10px; left: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
+.pagestatus { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid #1c222c; border-top: 0; padding: 9px 16px; font-size: 13px; color: var(--muted); }
+.pagestatus b { color: var(--text); font-weight: 600; }
+.pagestatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+.pgplace, .pgask { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 4px; }
+.pgask { border-color: var(--accent); }
+.pgask.col { flex-direction: column; align-items: stretch; }
+.pgplace > div, .pgask > div:first-child { flex: 1; }
+.pgplace small, .pgask small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.pgbtns, .pgrow { display: flex; gap: 8px; }
+.pgrow input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+.pgsub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 0; }
+.pgchips .chip { font-size: 13px; padding: 6px 12px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

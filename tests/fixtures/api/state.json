@@ -186,6 +186,7 @@
     {"id": "golf", "name": "Golf leaderboard", "on": true, "ok": true, "hint": "Pick a tour below, or follow a golfer"}
   ],
   "town": "75019",
+  "townguess": 1,
   "wxon": true,
   "wxpage": false,
   "wxunit": 0,

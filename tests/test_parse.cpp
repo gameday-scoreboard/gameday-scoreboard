@@ -9476,6 +9476,29 @@ static void test_weather() {
   json = "<html>";
   CHECK(!parse_geocode(json, p));
   CHECK_EQ(place_text(std::string(50, 'y'), "", "Chile", "CL").size(), kPlaceMax);
+  // Where the panel is, from its internet address (where_url): the town as
+  // kept, the place as the geocoder would name it, its coordinates.
+  CHECK_EQ(std::string(where_url()), std::string("https://free.freeipapi.com/api/v1/json"));
+  json = slurp("fixtures/wx_where.json");
+  CHECK(parse_where(json, p));
+  CHECK(p.valid);
+  CHECK_EQ(p.town, std::string("Coppell"));
+  CHECK_EQ(p.name, std::string("Coppell, Texas"));
+  CHECK_EQ(p.country, std::string("US"));
+  CHECK(std::fabs(p.lat - 32.9546f) < 0.0001f && std::fabs(p.lon + 97.015f) < 0.0001f);
+  json = "{\"cityName\":\"Lyon\",\"regionName\":\"Auvergne-Rhone-Alpes\",\"countryName\":\"France\","
+         "\"countryCode\":\"FR\",\"latitude\":45.75,\"longitude\":4.85}";
+  CHECK(parse_where(json, p) && p.name == "Lyon, France" && p.town == "Lyon");
+  // An address it can't place (no town, or 0,0): valid, with no name.
+  json = "{\"cityName\":\"\",\"countryCode\":\"\",\"latitude\":0,\"longitude\":0}";
+  CHECK(parse_where(json, p) && p.valid && p.name.empty() && p.town.empty());
+  json = "{\"cityName\":\"Somewhere\",\"latitude\":0,\"longitude\":0}";
+  CHECK(parse_where(json, p) && p.name.empty());
+  // Not its document: a failed read.
+  json = "{\"error\":\"rate limited\"}";
+  CHECK(!parse_where(json, p));
+  json = "<html>";
+  CHECK(!parse_where(json, p));
   // The firmware's entry points read through a WxSource, a byte at a time.
   struct StringSource : WxSource {
     explicit StringSource(const std::string &s) : s(s) {}

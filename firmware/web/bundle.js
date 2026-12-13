@@ -164,6 +164,7 @@ const homeColleges = (state) => {
       <div class="play" id="play"></div>
       <div class="splash" id="splash"></div>
     </section>
+    <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -179,10 +180,21 @@ const homeColleges = (state) => {
           <p class="hint">The Smart board stays up, through restarts too, until you pick another page. Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
           <div class="sbrows" id="sbRows"></div>
         </div>
+        <div id="pageTown" hidden>
+          <div class="pgplace" id="ptPlace" hidden><div><b></b><small></small></div><button class="linkbtn" id="ptChange">Change</button></div>
+          <div class="pgask" id="ptGuess" hidden><div><b></b><small>Your panel found it from its internet address. Weather, Flights and your home teams use the same town.</small></div>
+            <div class="pgbtns"><button class="btn primary" id="ptYes">Yes</button><button class="btn" id="ptNo">Change</button></div></div>
+          <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
+            <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
+        </div>
         <div id="flCtls" hidden>
-          <p class="hint">Flights stays up, through restarts too, until you pick another page.</p>
+          <div class="pgsub">Look</div>
+          <div class="chips pgchips" id="flLookChips" role="group" aria-label="Flights look"></div>
+          <div class="pgsub" id="flRadSub">Within</div>
+          <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
+          <div class="ctl"><label for="flFaceHome">Your window faces<small>Shows the plane you can actually see first.</small></label><select id="flFaceHome"></select></div>
           <p class="hint" id="flNow" hidden></p>
-          <button class="linkbtn" id="flGo">Flights settings under Customize</button>
+          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
           <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
@@ -202,8 +214,15 @@ const homeColleges = (state) => {
           <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
         </div>
         <div id="wxpCtls" hidden>
-          <p class="hint" id="wxpHint"></p>
-          <button class="linkbtn" id="wxpTown">Change your town</button>
+          <div id="wxpSet">
+            <div class="pgsub" id="wxpLookSub">Look</div>
+            <div class="chips pgchips" id="wxpLookChips" role="group" aria-label="Weather look"></div>
+            <div class="pgsub" id="wxpUnitSub">Degrees</div>
+            <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
+            <div class="pgsub" id="wxpLineSub">Bottom line</div>
+            <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+          </div>
+          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
         </div>
       </div>
     </div>
@@ -1916,17 +1935,144 @@ const homeColleges = (state) => {
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
-  $("#wxpTown").onclick = openTown;
-  // Under Showing while Weather is up: what it shows, or that it needs a town.
-  const renderWeatherPage = () => {
-    if (!S) return;
-    const noTown = !S.town;
-    $("#wxpHint").textContent = noTown
-      ? "Weather shows the forecast for your town. Set your town first."
-      : "Weather stays up, through restarts too, until you pick another page." + (S.wx && S.wx.place ? " The forecast for " + S.wx.place + "." : "");
-    $("#wxpTown").textContent = noTown ? "Set your town" : "Change your town";
-  };
   $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+
+  // ---- Weather and Flights set up under Showing ---------------------------
+  // The page picked is set up where it was picked: its town (found by the
+  // panel from its internet address, townguess, or asked for here) and its
+  // settings as chips that post as they're tapped, the panel redrawing at
+  // once. The same settings stay in their cards under Customize and Display.
+  // A row of chips for one setting: opts [value, label]; get reads the
+  // state's value, post sends a new one.
+  const chipRow = (host, opts, get, post) => {
+    host.textContent = "";
+    const chips = opts.map(([v, label]) => {
+      const c = el("button", "chip", label);
+      c.type = "button";
+      c.onclick = () => { post(v); paint(); };
+      host.appendChild(c);
+      return [String(v), c];
+    });
+    const paint = () => {
+      const now = String(get());
+      chips.forEach(([v, c]) => { c.classList.toggle("on", v === now); c.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+    };
+    return paint;
+  };
+  const wxpLook = chipRow($("#wxpLookChips"), [[0, "Take turns"], [1, "Sky"], [2, "Big picture"], [3, "Day ahead"]],
+    () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
+  const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]],
+    () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
+  const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
+    () => S.wxline || 0, (v) => setGD({ wxline: v }));
+  const flLookHome = chipRow($("#flLookChips"), [[0, "Take turns"], [1, "Radar"], [2, "Out the window"], [3, "Flight board"]],
+    () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  let flRadHome = null, flRadUnit = "";
+  const flFaceHome = $("#flFaceHome");
+  Array.from(flFace.options).forEach((o) => flFaceHome.add(new Option(o.textContent, o.value)));
+  flFaceHome.onchange = () => setGD({ flface: flFaceHome.value });
+  // The town: asked for when there is none, or when its lookup found nothing;
+  // a guess asks whether it's right; otherwise the place with Change.
+  let townEdit = false;      // Change was tapped: the box is open
+  let townSaidYes = "";      // the guess said yes to, until the state stops asking
+  const ptTown = $("#ptTown");
+  const postPageTown = async () => {
+    const v = ptTown.value.trim();
+    if (!v) return ptTown.focus();
+    townEdit = false;
+    await setGD({ town: v });
+    renderPageSetup();
+  };
+  $("#ptGo").onclick = postPageTown;
+  ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
+  const openTownBox = () => {
+    townEdit = true;
+    ptTown.value = S.town || "";
+    renderPageSetup();
+    ptTown.focus();
+    ptTown.select();
+  };
+  $("#ptChange").onclick = openTownBox;
+  $("#ptNo").onclick = openTownBox;
+  $("#ptYes").onclick = () => {
+    townSaidYes = S.town;
+    setGD({ town: S.town });  // the same town again: the owner's from now on
+    renderPageSetup();
+  };
+  // The page's town line and the strip under the board, in words.
+  const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  const pageStatusText = (page) => {
+    if (page === "Flights" && S.fl) {
+      const f = S.fl;
+      if (!f.place) return "waiting for your town";
+      return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
+    }
+    if (page === "Weather") {
+      const w = S.wx;
+      if (!S.town || !w || !w.place) return S.town ? "looking up " + S.town : "waiting for your town";
+      if (w.read_s === undefined) return w.place + " · reading the forecast";
+      return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
+    }
+    return "";
+  };
+  const renderPageSetup = () => {
+    if (!S) return;
+    const page = entValue("Select Page");
+    const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
+    const status = $("#pageStatus");
+    const words = wx || fl ? pageStatusText(page) : "";
+    status.hidden = !words;
+    if (words) {
+      const span = status.querySelector("span");
+      span.textContent = " · " + words;
+      span.prepend(el("b", null, page));
+    }
+    const box = $("#pageTown");
+    box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
+    if (box.hidden) return;
+    const w = S.wx || {};
+    const guess = !!S.townguess && S.town !== townSaidYes;
+    if (!S.townguess) townSaidYes = "";
+    const notFound = !!S.town && !w.place && w.lookup === 200;
+    const ask = townEdit || !S.town || notFound;
+    $("#ptAsk").hidden = !ask;
+    $("#ptGuess").hidden = ask || !guess;
+    $("#ptPlace").hidden = ask || guess;
+    $("#ptGo").textContent = fl ? "Show planes" : "Show weather";
+    if (ask) {
+      $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
+      $("#ptAsk small").textContent = notFound
+        ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
+        : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
+      if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+    } else if (guess) {
+      $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
+    } else {
+      const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
+      $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
+        : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
+      $("#ptPlace small").hidden = !w.place;
+    }
+    if (wx) {
+      $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
+      $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
+      $("#wxpLineSub").hidden = $("#wxpLineChips").hidden = S.wxline === undefined;
+      wxpLook(); wxpUnit(); wxpLine();
+      $("#wxpSet").hidden = !w.place;
+    }
+    if (fl) {
+      flLookHome();
+      const unit = /km$/.test(S.fl.radius || "") ? "km" : "mi";
+      if (unit !== flRadUnit) {
+        flRadUnit = unit;
+        flRadHome = chipRow($("#flRadChips"), (unit === "km" ? FL_KM : FL_MI).map((d, i) => [i, d + " " + unit]),
+          () => S.flrad || 0, (v) => setGD({ flrad: v }));
+      }
+      flRadHome();
+      if (document.activeElement !== flFaceHome) flFaceHome.value = String(S.flface || 0);
+    }
+  };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
@@ -3192,7 +3338,7 @@ const homeColleges = (state) => {
     renderF1();
     renderUfc();
     renderGolfPage();
-    renderWeatherPage();
+    renderPageSetup();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
     // Older firmware and the demo build have no beta to follow.
@@ -3769,7 +3915,7 @@ const homeColleges = (state) => {
       $("#ufcCtls").hidden = v !== "UFC";
       $("#tkrCtls").hidden = v !== "Score ticker";
       $("#wxpCtls").hidden = v !== "Weather";
-      if (v === "Weather") renderWeatherPage();
+      renderPageSetup();
     } },
     { name: "Effect", into: "#fxCtls", label: "Effect" },
     { name: "Smart board row 1", into: "#sbRows", label: "Row 1", sbRow: true },

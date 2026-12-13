@@ -1404,7 +1404,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t line;  // ::espn::WxHold
     uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
     uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
-    uint8_t spare[1];
+    // Who set the town: kTownBy*. 0 in a blob saved before it, where a town
+    // there stands for one the owner typed.
+    uint8_t town_by;
   } __attribute__((packed));
   static_assert(sizeof(PrefsWxPage) == 4,
                 "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1413,6 +1415,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_wx_();
   void save_wx_();
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
+  static constexpr uint8_t kTownByOwner = 2;  // typed, cleared, or the guess said yes to
+  static constexpr uint8_t kTownByGuess = 1;  // from the panel's internet address, not yet said yes to
+  // A panel nobody gave a town looks its internet address up once a boot
+  // (weather.h where_url), so Weather and Flights have a place from the start.
+  bool wx_where_due_{false};
+  uint8_t wx_where_tries_{0};  // this boot's; three failed and it waits for the next
+  bool town_guessed_() const { return this->wx_page_.town_by == kTownByGuess && this->wx_.town[0] != '\0'; }
+  void apply_where_job_();
   ::espn::WxForecast wx_forecast_;  // main loop only
   bool wx_lookup_due_{false};       // a town waits for its lookup
   int wx_lookup_status_{-1};  // the last lookup's HTTP status, 0 no answer, -1 waiting or none yet
@@ -1428,7 +1438,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.
   bool wx_new_town_due_() const {
-    return this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
+    return this->wx_where_due_ || this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
@@ -2187,8 +2197,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t season_ms{0};  // how long the read took
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
-    // 3 looks the next game's venue up, 4 reads its kickoff hour, on this
-    // task so it never runs alongside an ESPN read.
+    // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
+    // the town from the panel's internet address, on this task so it never
+    // runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for

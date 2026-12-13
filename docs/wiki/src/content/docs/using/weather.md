@@ -17,6 +17,10 @@ Under **Between games** on the [device page](/using/device-page/#between-games)'
 
 The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
 
+:::note[Coming in the next release]
+A new panel finds its town by itself the first time it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) once where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, and the panel asks freeipapi.com only while it has no town.
+:::
+
 To hide the card and keep the town, tap the **✕** beside **Weather** in the list. **Add a card** brings it back with the same town. To forget the town, clear the box and press **Look up**.
 
 ## What it shows
@@ -138,5 +142,9 @@ If a read fails, the panel tries again a little later, waiting longer each time 
 ## Where the forecast comes from
 
 The panel asks [Open-Meteo](https://open-meteo.com/), a free weather service, for your town's place and forecast. It needs no account or key. Your town and the panel's time zone go to Open-Meteo for the forecast, the time zone so that its days are your days; nothing else about you or the panel does. For the kickoff forecast the panel sends the stadium's city, like "Green Bay, WI", and the hour of kickoff.
+
+:::note[Coming in the next release]
+To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks at most three times, and never again once it has a town.
+:::
 
 The town, the switch, **Degrees**, **Bottom line** and **Weather look** are kept in a [settings backup](/using/backup/).

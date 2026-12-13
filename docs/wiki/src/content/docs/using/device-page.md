@@ -31,6 +31,10 @@ When nothing is on, the board says why, like **No upcoming game for this team**,
 
 When the panel shows a page other than the Scoreboard, the board shows that page in place of the game. On the Smart board it draws the four rows in their colors, and the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). On the other pages it names the page: **Showing the clock**, **Showing effects**, **Showing flights**, **Showing the weather**, **Showing F1**, **Showing golf**, **Showing UFC** or **Showing the score ticker**. Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
+:::note[Coming in the next release]
+On every page other than the Scoreboard, the board shows the panel's own screen, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the effect that's running. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead.
+:::
+
 Two warnings can appear on the board:
 
 - **data stale**: the panel has missed three reads from ESPN in a row, so the score may be old.
@@ -49,6 +53,14 @@ A strip along the bottom edge of the board has:
 Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
 On **Flights**, **F1**, **Golf** and **UFC**, a button under **Showing**, like **Flights settings under Customize**, opens that page's card on the Customize tab. On **Weather**, **Set your town** (or **Change your town**, once one is set) opens the Weather card on the Display tab.
+
+:::note[Coming in the next release]
+**Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
+
+- **The town.** With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change** (see [Weather](/using/weather/#set-your-town)). Once it's set, the town shows with a **Change** button.
+- **The settings.** Weather's **Look**, **Degrees** and **Bottom line**, and Flights' **Look**, **Within** and **Your window faces**, are buttons and a list that change the panel as you tap them. The same settings stay on the Weather and Flights cards.
+- **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
+:::
 
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
