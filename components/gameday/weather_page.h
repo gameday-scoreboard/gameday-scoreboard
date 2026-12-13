@@ -140,6 +140,16 @@ constexpr uint32_t kWxRgbSnow = 0xD8E8FF;
 // A 256x64 strip or a 128x128 square: the hour columns as well as the line.
 inline bool wx_page_big(int w, int h) { return h >= 128 || w >= 256; }
 
+// The hour columns a look shows: six on a strip or a square, three on the
+// big picture's 192x64 (three modules in a row), in the 64 pixels its
+// 128x64 words leave on the right, else none.
+constexpr uint8_t kWxColsThreeWide = 3;
+inline uint8_t wx_page_cols(int w, int h, WxLook look) {
+  if (wx_page_big(w, h))
+    return kWxCols;
+  return look == WxLook::BIG && w >= 192 ? kWxColsThreeWide : 0;
+}
+
 // The line's letters: 12 on a 64 wide screen, else one per 5 pixels.
 inline size_t wx_line_max(int w) { return w < 128 ? 12 : (size_t) w / 5; }
 
@@ -309,7 +319,7 @@ inline WxLine wx_line_facts(const WxPageIn &in, const WxForecast &f) {
     add(WxFact::RAIN_WIND);
   }
   add(WxFact::HILO);
-  if (!wx_page_big(in.w, in.h) && wx_hour_at(f, wx_col_hour(now_hour, 0)) != nullptr)
+  if (wx_page_cols(in.w, in.h, in.look) == 0 && wx_hour_at(f, wx_col_hour(now_hour, 0)) != nullptr)
     add(WxFact::HOURS);
   if (f.humidity != kWxNoFact)
     add(WxFact::HUMIDITY);
@@ -530,9 +540,9 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   if (v.look == WxLook::DAY)
     return;
 
-  if (wx_page_big(in.w, in.h)) {
-    v.cols = kWxCols;
-    for (size_t i = 0; i < kWxCols; i++) {
+  v.cols = wx_page_cols(in.w, in.h, v.look);
+  if (v.cols > 0) {
+    for (size_t i = 0; i < v.cols; i++) {
       const int32_t h = wx_col_hour(now_hour, i);
       WxCol &c = v.col[i];
       wx_hour_text(c.time, sizeof(c.time), (int) (h % 24));
@@ -722,8 +732,8 @@ inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
     wxs_degree(f, 64 + 16 * digits, 2, 2, kWxsWhite, 0, false);
     wxs_put(out, 62, 28, v.feels, WxsFont::F12, kWxsFeel);
     wxs_put(out, 62, 42, v.words, WxsFont::F8, kWxsLight);
-    if (f.w >= 256)
-      wxs_columns(out, v, 128, 15, 21);
+    // Six columns on the strip's right half, three on 192x64's right 64
+    wxs_columns(out, v, 128, 15, 21);
   }
   wxs_line(out, f, v);
 }
