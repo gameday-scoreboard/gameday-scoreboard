@@ -37,15 +37,47 @@ Before a game, a single panel's ticker shows both teams' records after the kicko
 
 The off-season clock shows the date under the time, and the next game goes in the ticker. During setup, the QR code and the words take turns on the screen.
 
+### Bigger screen: 256x64 and 128x128
+
+A 256x64 or 128x128 screen is two 128x64 panels' worth. Some pages are laid out for the whole screen; the rest show the 128x64 picture a Game Day Scoreboard shows, with the rest of the screen dark.
+
+These use the whole screen:
+
+- **Scoreboard**: one game across the whole screen, with the logos at 64 pixels. On 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them. On 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. The ticker runs along the bottom on both.
+- **Clock**: on 128x128, the day, the time in big digits with a small AM or PM, and the date under it. On 256x64, the time in digits as tall as the screen, with AM or PM, the day and the date in a column to its right.
+- **Flights**: every look, Radar, Out the window and Flight board, is drawn for the whole screen.
+- **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
+- **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
+- **Weather**, **Golf**, **F1** and the **Score ticker** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [Score ticker](/using/score-ticker/).
+
+These keep the 128x64 picture:
+
+- **The cards that take turns between games**, like the countdown to your next game, your [message card](/using/messages/#a-message-card), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen.
+- **Celebrations**, like a touchdown or the panel's own **GAME DAY!**: in the middle of a 256x64 screen and the top half of a 128x128 one.
+- **UFC**: in the left end of a 256x64 screen and the top half of a 128x128 one.
+
 ## Changing the panel size
 
 On a panel you built, setup's first screen, **Which panels does it drive?**, offers all four sizes. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
 
-After that, the Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel.
+After that, the Device tab shows **Panel size** as one row with the size the panel runs at. Opened, it has two pictures, **128x64** and **64x64**, the one-row sizes. Only change it if you built your own with one 64x64 panel.
 
 1. Open the device page and go to the Device tab.
 2. Open **Panel size** and click the picture that matches your panel: **128x64**, or **64x64**. Go by the total size: it doesn't matter how many panels make it.
 3. The page says **Restarting as** and the size. The panel restarts with the new layout a second later, and the page reconnects when it's back.
+
+### On a 256x64 or 128x128 screen
+
+**Panel size** shows **256x64** or **128x128**, and when you open it neither picture is lit. Clicking **128x64** or **64x64** restarts the panel as one row of that size, so leave them alone on a bigger screen.
+
+To change between 256x64 and 128x128, or to get a bigger size back after picking a one-row size, use setup:
+
+1. On the Device tab, under **Setup**, click **Run setup**.
+2. Pick **Quick start** or **Make it yours**. Its first screen is **Which panels does it drive?**, with all four sizes.
+3. Click the size, then **Next**. The panel restarts at that size, about 10 seconds.
+4. Setup goes on at **Where is this scoreboard?**. **Skip** leaves each setting as it is, or close setup with the **✕** at its top.
+
+A factory reset also brings setup's size question back, see below.
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
@@ -57,5 +89,6 @@ If the layout doesn't match the panel, the picture looks wrong:
 
 - **The picture shows twice, side by side** (two QR codes during setup, for example): the panel is set to one 64x64 panel but is a 128x64 display. Pick **128x64**.
 - **Half the board is blank, or only part of it shows**: the panel is set to 128x64 but is a single 64x64 panel. Pick **64x64**.
+- **The picture doesn't fit a 256x64 or 128x128 screen**: the panel is set to another size. Pick its size again in setup, as in [On a 256x64 or 128x128 screen](#on-a-256x64-or-128x128-screen). Pieces of the right picture in the wrong order are wiring: see [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
 More fixes are in [Troubleshooting](/help/troubleshooting/).

@@ -34,6 +34,8 @@ The page is about one plane: the nearest one, or the nearest one the way your wi
 - **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
 - **Take turns**: the three looks one after another, 24 seconds each. A new panel starts here.
 
+On a 256x64 or 128x128 screen every look fills the whole screen. See [Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128).
+
 Each look shows as many of these as fit the panel:
 
 - the callsign, like **AAL2192**, or the registration when the plane has no callsign. During an emergency (squawk 7500, 7600 or 7700, or an emergency the plane declares) it is red.

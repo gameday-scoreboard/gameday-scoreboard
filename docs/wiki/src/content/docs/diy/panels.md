@@ -41,7 +41,7 @@ If the two halves of the board show up in the wrong order, swap the two panels.
 
 ## Change the layout
 
-Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, or **64x64** for a single 64x64 panel. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
+Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, or **64x64** for a single 64x64 panel. The panel saves the choice and restarts with the new layout. Nothing needs reflashing. **Panel size** has only those two one-row sizes: on a 256x64 or 128x128 screen, change the size with **Run setup** instead (see [On a 256x64 or 128x128 screen](/using/panel-sizes/#on-a-256x64-or-128x128-screen)).
 
 Factory Reset returns the layout to the build's default and setup asks the size again. The MoonHub75 build starts as one 64x64 panel, the Waveshare build as 128x64. A board installed with the installer's old 128x64 choice runs the MoonHub75 build after its first update, so after a factory reset it starts at 64x64 until you pick again.
 
