@@ -1,6 +1,6 @@
 ---
 title: "FAQ"
-description: "Common questions about Game Day Scoreboard: the offseason, using it outside, Home Assistant, how often it checks scores, running costs, favorites, the remote, updates and how fast support answers."
+description: "Common questions about Game Day Scoreboard: the offseason, 24-hour time, using it outside, Home Assistant, how often it checks scores, running costs, favorites, the remote, updates and how fast support answers."
 sidebar:
   order: 4
 ---
@@ -14,6 +14,10 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 ## Does it work during the offseason?
 
 Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+
+## Can it show 24-hour time?
+
+No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff times and the rest. There's no 24-hour setting, even with a UK, Central Europe or Australia timezone. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 
 ## Can it turn off at night?
 
