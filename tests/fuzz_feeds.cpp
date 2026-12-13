@@ -111,7 +111,7 @@ void f1_when(char *out, size_t n, int64_t at, int64_t now) {
 // race queued and each kind at a few ages, between sessions, and a message.
 size_t f1_draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms, int64_t now) {
   size_t n = 0;
-  static const int kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
   for (const auto &size : kSizes) {
     Canvas c(size[0], size[1]);
     F1PageState ps;
