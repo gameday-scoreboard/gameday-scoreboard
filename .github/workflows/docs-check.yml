@@ -55,6 +55,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Every device page row and /gameday/set key is named on a page or in
+      # scripts/docs_coverage_allow.json with a reason. Runs on every PR,
+      # the no-docs line included: a new row or key nobody documents is what
+      # it catches.
+      - name: Every row and set key is named on a page
+        run: |
+          python3 scripts/docs_coverage.py --selftest
+          python3 scripts/docs_coverage.py
       - name: Check for a docs change
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
