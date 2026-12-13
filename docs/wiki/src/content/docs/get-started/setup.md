@@ -76,7 +76,7 @@ If the panel can't join, it says **Can't join**, the network's name and **Check 
 On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
 :::note[Coming in the next app update]
-When that happens, the iPhone app sees the panel join and moves on to it by itself, so you don't type the password again.
+When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
 :::
 
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
@@ -92,6 +92,8 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 1. On any phone or laptop, join that network. A setup page opens.
 2. Pick your Wi-Fi network and enter the password.
 3. Save.
+
+If the setup page doesn't open by itself, which is common on laptops and on phones with a VPN on, stay on the **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. It's the same page: the networks the panel can see, then **SSID** and **Password** boxes and **Save**.
 
 The page says **Saved**, names the network the panel is joining and what the panel shows once it's on, **Connected**, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 

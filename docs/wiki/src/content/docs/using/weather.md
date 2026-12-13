@@ -58,7 +58,7 @@ The line on the ground shows one thing at a time and moves on to the next every 
 2. Today's high and low, like **Hi 74  Lo 53**. From 9 PM to midnight it's tomorrow's, like **Tomorrow 81 / 63**.
 3. The next hours, one at a time in bigger letters, like **12 PM  68°**. Each time the line comes back to it, it shows a later hour: 2 hours from now, then 4, then 6, then 2 again.
 4. The humidity, like **Humidity 48%**.
-5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first.
+5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first. On a single 64x64 panel a sunrise from 10 AM on, as in Alaska in winter, is **Rise 10:15** so it fits.
 
 When rain, snow or storms have a 50% chance or more in the next 12 hours, the chance of rain's turn says when they start instead, in color, like **Storms after 4 PM** or **Rain now**, and the wind gets a turn of its own. While a game of your team or a favorite is live, every other turn is its score and clock, like **DAL 21 PHI 17  4:12 - 3rd** (**DAL 21-17** on a single 64x64 panel); two live games take those turns in turn. The rest of the line keeps coming up either way, so on a rainy game day you still see the high and low and the next hours.
 
@@ -74,7 +74,7 @@ If you'd rather not wait for the one you want, **Bottom line** under **Weather**
 | **Stay on rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
 | **Stay on the next hours** | **12 PM  68°** in bigger letters, moving to 4 and 6 hours from now every 5 seconds and back. With four panels in a row or two rows of two, all three at once: **12PM 68° 2PM 73° 4PM 74°** |
 | **Stay on humidity** | **Humidity 48%** |
-| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first |
+| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first (**Rise 10:15** on a single 64x64 panel for a sunrise from 10 AM on) |
 
 The numbers keep up with the forecast, but nothing else takes the line: a live score doesn't show on the Weather page, and neither does rain on the way. Pick **Takes turns** to get both back. If the forecast doesn't have the one you picked, like a sunset in the far north in winter, the line shows the high and low.
 

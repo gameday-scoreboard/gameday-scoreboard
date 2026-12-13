@@ -244,8 +244,11 @@ inline int wx_pop_ahead(const WxForecast &f, int32_t now_hour) {
 }
 
 // The next sunrise or sunset after now: "Sunset 5:22 PM" ("Sunset 5:22" on
-// a 64 wide screen). False when the forecast has neither ahead.
-inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_min, bool wide) {
+// a 64 wide screen). A sunrise longer than `max` letters is "Rise 10:15":
+// from 10:00 on, "Sunrise 10:15" overflows a 64 wide screen's 12 (Anchorage
+// in December). False when the forecast has neither ahead.
+inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_min, bool wide,
+                        size_t max = SIZE_MAX) {
   if (f.day0 == 0)
     return false;
   for (size_t i = 0; i < kWxSunDays; i++) {
@@ -257,6 +260,8 @@ inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_mi
       char t[16];
       wx_clock_text(t, sizeof(t), rise_next ? f.sunrise[i] : f.sunset[i], wide);
       snprintf(out, n, "%s %s", rise_next ? "Sunrise" : "Sunset", t);
+      if (rise_next && wx_letters(out) > max)
+        snprintf(out, n, "Rise %s", t);
       return true;
     }
   }
@@ -455,7 +460,7 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
       }
       return;
     case WxFact::SUN:
-      wx_sun_text(out, n, f, in.now_min, wide);
+      wx_sun_text(out, n, f, in.now_min, wide, max);
       return;
     case WxFact::LIVE:
       return;
