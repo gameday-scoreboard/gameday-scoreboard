@@ -81,7 +81,7 @@ The messages (**Loading the fight card** and the others) sit in the middle of th
 
 ### When there's no picture of a fighter
 
-The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
+The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. On a 256x64 or 128x128 screen the flags also take the faces' place on Up next, the countdown and the tale of the tape. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
 
 When a bout first comes up, the faces can take a few seconds to appear.
 
