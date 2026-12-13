@@ -14,11 +14,9 @@ sidebar:
 
 ## Setting it up
 
-Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Set your town on the device page**.
+Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-:::note[Coming in the next release]
 Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within** and **Your window faces**. The **Flights** card on the Customize tab keeps the same settings, plus your own ADS-B receiver.
-:::
 
 The **Flights** card on the device page's Customize tab has these settings:
 
