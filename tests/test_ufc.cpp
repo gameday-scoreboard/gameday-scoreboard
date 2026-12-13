@@ -1072,6 +1072,18 @@ struct Pic {
   UfcPic pic() const { return UfcPic{data.data(), w, h}; }
 };
 
+// The `small` frame is in `big` with its top left at (x, y), pixel for pixel
+static bool same_part(const Frame &big, int x, int y, const Frame &small) {
+  for (int r = 0; r < small.h; r++)
+    for (int k = 0; k < small.w; k++)
+      if (big.px[(size_t) (y + r) * big.w + x + k] != small.px[(size_t) r * small.w + k])
+        return false;
+  return true;
+}
+
+// Two colours no scene uses, for the pictures
+constexpr uint32_t kFaceRed = 0x00FF00, kFaceBlue = 0x00FFFF;
+
 // The square and the strip of a week frame
 struct BigWeek {
   Frame square{128, 128}, strip{256, 64};
@@ -1510,6 +1522,65 @@ static void test_splash_frames() {
           board.save((base + "-5board" + tail).c_str());
       }
     }
+    // A 256x64 or 128x128 screen: the faces as the bout board has them, a
+    // gold bar under the winner's once the word has flashed, and the two
+    // panel splash (128x64 under the faces on the square, 144x64 between them
+    // on the strip) and nothing else
+    const bool won = x.b.red.winner || x.b.blue.winner;
+    for (bool square : {true, false}) {
+      const int fw = square ? 128 : 256, fh = square ? 128 : 64, face = square ? 48 : 56;
+      const int vx = square ? 0 : face, vy = square ? 56 : 0, vw = square ? 128 : 144;
+      Pic p0(square ? 87 : 102, square ? 63 : 74), p1(square ? 87 : 102, square ? 63 : 74);
+      p0.fill(kFaceRed);
+      p1.fill(kFaceBlue);
+      UfcPageIn pics;
+      pics.pic[0] = p0.pic();
+      pics.pic[1] = p1.pic();
+      const uint32_t at[3] = {0, 2000, 8000};
+      const char *step[3] = {"-1on", "-3how", "-4cards"};
+      for (int i = 0; i < 3; i++) {
+        Frame f(fw, fh), part(vw, 64), bare(fw, fh);
+        CHECK(ufc_splash_draw(f.c, x.b, r, s, at[i], &pics));
+        CHECK(ufc_splash_draw(part.c, x.b, r, s, at[i]));
+        CHECK(same_part(f, vx, vy, part));
+        CHECK_EQ(f.count(kFaceRed, 0, 0, face - 1, face - 1), face * face);
+        CHECK_EQ(f.count(kFaceBlue, fw - face, 0, fw - 1, face - 1), face * face);
+        const int bar = won && at[i] >= kUfcFlashMs ? 2 * face : 0;
+        CHECK_EQ(f.lit(0, 0, fw - 1, fh - 1), 2 * face * face + part.lit(0, 0, vw - 1, 63) + bar);
+        if (bar != 0) {
+          const int wx = x.b.red.winner ? 0 : fw - face;
+          CHECK_EQ(f.count(kUfcGold, wx, face + 1, wx + face - 1, face + 2), bar);
+        }
+        // Before the pictures come, the spots are dark
+        CHECK(ufc_splash_draw(bare.c, x.b, r, s, at[i]));
+        CHECK_EQ(bare.lit(0, 0, fw - 1, fh - 1), part.lit(0, 0, vw - 1, 63) + bar);
+        f.save((std::string("splash-") + x.name + step[i] + (square ? "-square" : "-strip")).c_str());
+      }
+    }
+  }
+  // With flags in place of the faces, each 28 pixels in the middle of its spot
+  {
+    const UfcBout &ko = done.bout[12];
+    const UfcResult kr = result("ko", ko.id);
+    UfcSplash ks;
+    ks.bout = ko.id;
+    Pic f0(28, 28), f1(28, 28);
+    f0.fill(kFaceRed);
+    f1.fill(kFaceBlue);
+    UfcPageIn pics;
+    pics.faces = false;
+    pics.pic[0] = f0.pic();
+    pics.pic[1] = f1.pic();
+    Frame q(128, 128), t(256, 64);
+    CHECK(ufc_splash_draw(q.c, ko, kr, ks, 2000, &pics));
+    CHECK(ufc_splash_draw(t.c, ko, kr, ks, 2000, &pics));
+    CHECK_EQ(q.count(kFaceRed, 10, 10, 37, 37), 28 * 28);
+    CHECK_EQ(q.count(kFaceBlue, 90, 10, 117, 37), 28 * 28);
+    CHECK_EQ(q.count(kFaceRed) + q.count(kFaceBlue), 2 * 28 * 28);
+    CHECK_EQ(t.count(kFaceRed, 14, 14, 41, 41), 28 * 28);
+    CHECK_EQ(t.count(kFaceBlue, 214, 14, 241, 41), 28 * 28);
+    q.save("splash-ko-flags-square");
+    t.save("splash-ko-flags-strip");
   }
   // The judges' cards a read or two after the decision: up for their six
   // seconds when they come, once, with the bout board back in between
@@ -1776,6 +1847,46 @@ static void test_moments() {
     CHECK(dark.count(kUfcWhite, 0, 46, w - 1, 63) > 20);  // the round and clock
     CHECK_EQ(dark.lit(0, 18, 1, 63), 0);                  // the word clears the edges
     CHECK_EQ(dark.lit(w - 2, 18, w - 1, 63), 0);
+  }
+  // A 256x64 or 128x128 screen: the whole board still flashes, with the
+  // letters twice the size. On the square KNOCK takes x 24 to 103 and DOWN
+  // 32 to 95; on the strip KNOCKDOWN takes 56 to 199.
+  {
+    Frame lit(128, 128), dark(128, 128), slit(256, 64), sdark(256, 64);
+    CHECK(ufc_moment_draw(lit.c, b, f, 142, f.start_ms));
+    CHECK(ufc_moment_draw(dark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
+    CHECK(ufc_moment_draw(slit.c, b, f, 142, f.start_ms));
+    CHECK(ufc_moment_draw(sdark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
+    lit.save("knockdown-lit-square");
+    dark.save("knockdown-dark-square");
+    slit.save("knockdown-lit-strip");
+    sdark.save("knockdown-dark-strip");
+    // Lit: all gold under the names, with the words cut out of it
+    CHECK(lit.count(kUfcGold) > 128 * 128 / 2);
+    CHECK_EQ(lit.lit(0, 9, 127, 127), lit.count(kUfcGold, 0, 9, 127, 127));
+    CHECK(slit.count(kUfcGold) > 256 * 64 / 2);
+    CHECK_EQ(slit.lit(0, 9, 255, 63), slit.count(kUfcGold, 0, 9, 255, 63));
+    // Dark: the words in gold, then the round and the clock in white
+    const int knock = dark.count(kUfcGold, 24, 22, 103, 53), down2 = dark.count(kUfcGold, 32, 58, 95, 89);
+    CHECK(knock > 300);
+    CHECK(down2 > 200);
+    CHECK_EQ(dark.count(kUfcGold), knock + down2);
+    CHECK(dark.count(kUfcWhite, 0, 94, 127, 125) > 150);
+    CHECK_EQ(dark.count(kUfcWhite), dark.count(kUfcWhite, 0, 94, 127, 125));
+    const int word = sdark.count(kUfcGold, 56, 13, 199, 44);
+    CHECK(word > 500);
+    CHECK_EQ(sdark.count(kUfcGold), word);
+    CHECK(sdark.count(kUfcWhite, 0, 49, 255, 60) > 30);
+    CHECK_EQ(sdark.count(kUfcWhite), sdark.count(kUfcWhite, 0, 49, 255, 60));
+    // The names in their corners' halves
+    for (const Frame *fr : {&lit, &dark}) {
+      CHECK(fr->count(kUfcRed, 0, 0, 63, 8) > 20);
+      CHECK(fr->count(kUfcBlue, 64, 0, 127, 8) > 20);
+    }
+    for (const Frame *fr : {&slit, &sdark}) {
+      CHECK(fr->count(kUfcRed, 0, 0, 127, 8) > 20);
+      CHECK(fr->count(kUfcBlue, 128, 0, 255, 8) > 20);
+    }
   }
   // The submission attempt's line takes the weight class's place
   UfcPageIn in;
@@ -2221,35 +2332,35 @@ static void test_between() {
   CHECK_EQ(fn.count(kA, 0, 9, 21, 30), 22 * 22);
 }
 
+// ufc_view: a part of a bigger canvas that a scene draws in as its own. What
+// it draws lands in the canvas at the canvas's stride, and nowhere else.
+static void test_view() {
+  Frame t(256, 64);
+  UfcCanvas v = ufc_view(t.c, 56, 0, 144, 64);
+  CHECK_EQ(v.w, 144);
+  CHECK_EQ(v.h, 64);
+  CHECK_EQ(v.stride, 256);
+  ufc_fill(v, 0, 0, 143, 63, kUfcGold);
+  CHECK_EQ(t.count(kUfcGold, 56, 0, 199, 63), 144 * 64);
+  CHECK_EQ(t.count(kUfcGold), 144 * 64);
+  // A view of a view: x 64 to 73, rows 4 and 5 of the canvas
+  UfcCanvas in = ufc_view(v, 8, 4, 10, 2);
+  ufc_fill(in, 0, 0, 9, 1, kUfcRed);
+  CHECK_EQ(t.count(kUfcRed, 64, 4, 73, 5), 20);
+  CHECK_EQ(t.count(kUfcRed), 20);
+  Frame q(128, 128);
+  UfcCanvas u = ufc_view(q.c, 0, 56, 128, 64);
+  ufc_fill(u, 0, 0, 127, 63, kUfcGold);
+  CHECK_EQ(q.count(kUfcGold, 0, 56, 127, 119), 128 * 64);
+  CHECK_EQ(q.count(kUfcGold), 128 * 64);
+}
+
 // The page's messages (GamedayComponent::ufc_draw) drawn whole at every
 // shape: each frame differs from the same message without its last word,
 // so the last line made it onto the panel. At 64 wide a line holds 12
 // letters, so the stopped-reads message wraps to four: "No fight", "data
 // right", "now, trying", "again" (worked out by hand). The strip holds 51
 // letters a line, so each message is one line there.
-// A scene with no layout of its own draws in the top left 128x64 of a
-// bigger canvas (ufc_card_part); ufc_card_rest clears the rest and leaves
-// that corner as the scene drew it
-static void test_card_rest() {
-  const int shapes[][2] = {{256, 64}, {128, 128}};
-  for (const auto &sh : shapes) {
-    Frame f(sh[0], sh[1]);
-    ufc_fill(f.c, 0, 0, sh[0] - 1, sh[1] - 1, kUfcGold);
-    const UfcCanvas part = ufc_card_part(f.c);
-    CHECK_EQ(part.w, 128);
-    CHECK_EQ(part.h, 64);
-    CHECK_EQ(part.stride, sh[0]);
-    ufc_card_rest(f.c);
-    CHECK_EQ(f.count(kUfcGold, 0, 0, 127, 63), 128 * 64);
-    CHECK_EQ(f.count(kUfcGold), 128 * 64);
-  }
-  // On a two panel canvas there is no rest
-  Frame two(128, 64);
-  ufc_fill(two.c, 0, 0, 127, 63, kUfcGold);
-  ufc_card_rest(two.c);
-  CHECK_EQ(two.count(kUfcGold), 128 * 64);
-}
-
 static void test_messages() {
   const char *msgs[] = {"No fight data right now, trying again", "Loading the fight card",
                         "The bouts aren't listed yet", "No fight card listed right now",
@@ -2431,7 +2542,7 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
   test_messages();
-  test_card_rest();
+  test_view();
   test_info_wait();
   test_read_every();
   test_words();

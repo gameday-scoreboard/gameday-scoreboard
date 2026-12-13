@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The UFC page's moments during a bout: a knockdown flashes the whole board
-// with the word, the round and the clock, and a submission attempt takes the
-// weight class's line for a few seconds.
+// with the word, the round and the clock (twice the size on a 256x64 or
+// 128x128 screen), and a submission attempt takes the weight class's line for
+// a few seconds.
 //
 // ESPN's scoreboard lists a bout's last ten plays, each an id and a type with
 // no fighter, so the board says what happened and not to whom. The same play
@@ -103,7 +104,7 @@ inline bool ufc_moment_draw(UfcCanvas &c, const UfcBout &b, const UfcMoment &m, 
   const uint32_t ms = now_ms - m.start_ms;
   if (m.play == 0 || !m.knockdown || m.bout != b.id || !ufc_on(b.state) || ms >= kUfcDownMs)
     return false;
-  const bool wide = c.w >= 128;
+  const bool wide = c.w >= 128, big = ufc_fills(c), square = ufc_square(c);
   const bool lit = ms < kUfcDownFlashMs && (ms / kUfcDownStepMs) % 2 == 0;
   const uint32_t word = lit ? 0x000000 : kUfcGold, small = lit ? 0x000000 : kUfcWhite;
   const int top = wide ? 9 : 18, cx = c.w / 2;
@@ -111,16 +112,36 @@ inline bool ufc_moment_draw(UfcCanvas &c, const UfcBout &b, const UfcMoment &m, 
   ufc_fill(c, 0, top, c.w - 1, c.h - 1, lit ? kUfcGold : 0x000000);
   // Both names stay, in their corners' colours
   char text[24];
-  ufc_fit(text, sizeof(text), detail::ufc_name_or_tba(b.red), 12);
+  const size_t letters = c.w > 128 ? 20 : 12;
+  ufc_fit(text, sizeof(text), detail::ufc_name_or_tba(b.red), letters);
   if (wide)
-    ufc_text_c(c, 32, 0, text, kUfcRed, UfcFont::F8);
+    ufc_text_c(c, c.w / 4, 0, text, kUfcRed, UfcFont::F8);
   else
     ufc_text(c, 0, 0, text, kUfcRed, UfcFont::F8);
-  ufc_fit(text, sizeof(text), detail::ufc_name_or_tba(b.blue), 12);
+  ufc_fit(text, sizeof(text), detail::ufc_name_or_tba(b.blue), letters);
   if (wide)
-    ufc_text_c(c, 96, 0, text, kUfcBlue, UfcFont::F8);
+    ufc_text_c(c, c.w * 3 / 4, 0, text, kUfcBlue, UfcFont::F8);
   else
     ufc_text_r(c, 64, 9, text, kUfcBlue, UfcFont::F8);
+  // The round and the clock
+  char when[24];
+  const int k = snprintf(when, sizeof(when), "R%u ", (unsigned) b.round);
+  ufc_clock_text(when + k, sizeof(when) - k, clock_s);
+  if (square) {
+    // Letters twice the size: KNOCK, DOWN, then the round and the clock
+    ufc_text_big(c, cx, 22, "KNOCK", word);
+    ufc_text_big(c, cx, 58, "DOWN", word);
+    if ((int) strlen(when) * 16 <= c.w)
+      ufc_text_big(c, cx, 94, when, small);
+    else
+      ufc_text_c(c, cx, 102, when, small, UfcFont::F16);
+    return true;
+  }
+  if (big) {
+    ufc_text_big(c, cx, 13, "KNOCKDOWN", word);  // 144 of the 256 pixels
+    ufc_text_c(c, cx, 49, when, small, UfcFont::F12);
+    return true;
+  }
   if (wide) {
     // The 6x12 font doubled: 108 of the 128 pixels
     const char *s = "KNOCKDOWN";
@@ -133,13 +154,10 @@ inline bool ufc_moment_draw(UfcCanvas &c, const UfcBout &b, const UfcMoment &m, 
     ufc_text_c(c, cx, 20, "KNOCK", word, UfcFont::F16);
     ufc_text_c(c, cx, 35, "DOWN", word, UfcFont::F16);
   }
-  // The round and the clock
-  const int k = snprintf(text, sizeof(text), "R%u ", (unsigned) b.round);
-  ufc_clock_text(text + k, sizeof(text) - k, clock_s);
   if (wide)
-    ufc_text_c(c, cx, 47, text, small, UfcFont::F12);
+    ufc_text_c(c, cx, 47, when, small, UfcFont::F12);
   else
-    ufc_text_c(c, cx, 54, text, small, UfcFont::F8);
+    ufc_text_c(c, cx, 54, when, small, UfcFont::F8);
   return true;
 }
 
