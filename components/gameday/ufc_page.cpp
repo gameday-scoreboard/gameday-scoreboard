@@ -9,6 +9,9 @@
 #include "ufc_splash.h"
 
 #include <cstring>
+#include <new>
+
+#include "esp_heap_caps.h"
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -286,33 +289,61 @@ void GamedayComponent::apply_ufc_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-// One frame into the canvas at the card's width (card_size.h): a single panel draws
-// the left half.
+// One frame into the canvas at the card's width (card_size.h): a single
+// panel draws the left half. The 256x64 strip and the 128x128 square get a
+// picture their own size in PSRAM the first time the page draws, made once
+// and kept, as the Golf page's: the size is set at start-up.
 void GamedayComponent::ufc_frame_() {
   lv_obj_t *cv = this->ufc_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
   if (buf == nullptr || buf->data == nullptr)
     return;
-  const int32_t w = card_w();
+  lv_display_t *disp = lv_display_get_default();
+  const int32_t dw = lv_display_get_horizontal_resolution(disp), dh = lv_display_get_vertical_resolution(disp);
+  ::espn::UfcCanvas screen;
+  screen.w = (int) dw;
+  screen.h = (int) dh;
+  const bool fills = ::espn::ufc_fills(screen);
+  if (fills && (dw > (int32_t) buf->header.w || dh > (int32_t) buf->header.h) && !this->ufc_.big_tried) {
+    this->ufc_.big_tried = true;
+    const uint32_t size = LV_DRAW_BUF_SIZE(dw, dh, LV_COLOR_FORMAT_RGB565);
+    void *data = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+    void *head = heap_caps_malloc(sizeof(lv_draw_buf_t), MALLOC_CAP_SPIRAM);
+    if (data == nullptr || head == nullptr) {
+      // Without it the page keeps its 128 x 64 picture
+      ESP_LOGW(TAG, "UFC page: no room for a %dx%d picture", (int) dw, (int) dh);
+      heap_caps_free(data);
+      heap_caps_free(head);
+    } else {
+      lv_draw_buf_t *big = new (head) lv_draw_buf_t();
+      lv_draw_buf_init(big, dw, dh, LV_COLOR_FORMAT_RGB565, 0, data, size);
+      lv_draw_buf_set_flag(big, LV_IMAGE_FLAGS_MODIFIABLE);
+      lv_canvas_set_draw_buf(cv, big);
+      lv_obj_set_size(cv, dw, dh);  // the page's canvas was sized 128 x 64
+      buf = big;
+    }
+  }
   ::espn::UfcCanvas c;
   c.px = (uint16_t *) buf->data;
   c.stride = (int) (buf->header.stride / 2);
+  const int32_t w = fills ? dw : card_w(), h = fills ? dh : kCardH;
   c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
-  c.h = 64;
+  c.h = h < (int32_t) buf->header.h ? (int) h : (int) buf->header.h;
   this->ufc_draw(c);
   lv_obj_invalidate(cv);
 }
 
-// The bout's pictures from the logo cache, asked for the first time it is
-// drawn. Faces unless ESPN has no picture of one of them, then both flags.
+// The bout's pictures from the logo cache at the size the board draws them
+// (`face` pixels a side), asked for the first time it is drawn. Faces
+// unless ESPN has no picture of one of them, then both flags.
 // The cache asks again for a failed one, so a face missed over a bad
 // connection comes up later.
-void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in) {
+void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, int face, ::espn::UfcPageIn &in) {
   const ::espn::UfcFighter *corner[2] = {&b.red, &b.blue};
   char url[2][128];
   int none = -1;  // a corner with no face
   for (int i = 0; i < 2; i++) {
-    ::espn::ufc_face_url(url[i], sizeof(url[i]), corner[i]->id, wide);
+    ::espn::ufc_face_url(url[i], sizeof(url[i]), corner[i]->id, face);
     this->ufc_picture_(url[i], in.pic[i]);
     if (url[i][0] == '\0' || this->logos_.missing(url[i]))
       none = i;
@@ -384,7 +415,8 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
       wk.red = &d.tape[0];
       wk.blue = &d.tape[1];
     }
-    ::espn::ufc_week_draw(c, wk);
+    ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
+    ::espn::ufc_week_draw(part, wk);
     return;
   }
   in.card = &d.card;
@@ -392,8 +424,11 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
   in.last = &d.result;
+  // The splash and the knockdown draw the two panel picture in the top left
+  // of the strip and the square (ufc_card_part)
+  ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
-      ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
+      ::espn::ufc_splash_draw(part, b, d.result, d.splash, millis() - d.splash.start_ms))
     return;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
   if (tnow != 0 && b.start > tnow) {
@@ -401,8 +436,10 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     ::espn::ufc_when_text(when, sizeof(when), b.start, tnow);
     in.when = when;
   }
-  this->ufc_pictures_(b, c.w >= 128, in);
-  if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))
+  // Up next draws the two panel picture there too, with its 28 pixel faces
+  const bool part_faces = ::espn::ufc_fills(c) && ::espn::ufc_between(d.card, b);
+  this->ufc_pictures_(b, part_faces ? ::espn::ufc_face_side(part) : ::espn::ufc_face_side(c), in);
+  if (::espn::ufc_moment_draw(part, b, d.moment, in.clock_s, millis()))
     return;
   in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());
   ::espn::ufc_draw(c, in);

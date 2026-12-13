@@ -742,11 +742,17 @@ struct Frame {
   }
 };
 
+// Each frame at 128x64 and 64x64, and for the pictures at 128x128 and 256x64 too
 static void draw_both(const char *name, const UfcPageIn &in, Frame &wide, Frame &narrow) {
   ufc_draw(wide.c, in);
   ufc_draw(narrow.c, in);
   wide.save((std::string(name) + "-128").c_str());
   narrow.save((std::string(name) + "-64").c_str());
+  Frame square(128, 128), strip(256, 64);
+  ufc_draw(square.c, in);
+  ufc_draw(strip.c, in);
+  square.save((std::string(name) + "-square").c_str());
+  strip.save((std::string(name) + "-strip").c_str());
 }
 
 static void test_frames() {
@@ -797,6 +803,24 @@ static void test_frames() {
   draw_both("title", in, tw, tn);
   CHECK(tw.count(kUfcGold, 0, 56, 127, 63) > 30);
   CHECK(tn.count(kUfcGold, 0, 56, 63, 63) > 30);
+  {
+    // On the strip MIDDLEWEIGHT TITLE (18 letters, 90 pixels) is whole and
+    // the place gives way to it; on the square it has the bottom line
+    Frame ts(256, 64), tq(128, 128);
+    ufc_draw(ts.c, in);
+    ufc_draw(tq.c, in);
+    int x0 = 256, x1 = -1;
+    for (int x = 0; x < 256; x++)
+      if (ts.count(kUfcGold, x, 56, x, 63) > 0) {
+        x0 = x < x0 ? x : x0;
+        x1 = x;
+      }
+    CHECK(x0 >= 83 && x0 <= 85);
+    CHECK(x1 >= 170 && x1 <= 172);
+    CHECK_EQ(ts.count(kUfcGrey, 56, 56, 199, 63), 0);  // no MAIN EVENT beside it
+    CHECK(tq.count(kUfcGold, 0, 119, 127, 126) > 30);
+    CHECK(tq.count(kUfcGrey, 0, 109, 127, 116) > 30);  // MAIN EVENT over it
+  }
 
   // The co-main's result: the loser dimmed, and when in round 4 it ended
   in.bout = 12;
@@ -1717,11 +1741,16 @@ struct Pic {
 static void test_pictures() {
   // Where they come from: the links opened by hand on 12/8/2026
   char url[128];
-  ufc_face_url(url, sizeof(url), 4285679, true);
+  ufc_face_url(url, sizeof(url), 4285679, 28);
   CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4285679.png&w=51&h=37");
-  ufc_face_url(url, sizeof(url), 4294967295u, false);
+  ufc_face_url(url, sizeof(url), 4294967295u, 22);
   CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4294967295.png&w=40&h=29");
-  ufc_face_url(url, sizeof(url), 0, true);
+  // The square's and the strip's: ESPN sent these sizes, opened by hand on 12/12/2026
+  ufc_face_url(url, sizeof(url), 4285679, 48);
+  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4285679.png&w=87&h=63");
+  ufc_face_url(url, sizeof(url), 4285679, 56);
+  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4285679.png&w=102&h=74");
+  ufc_face_url(url, sizeof(url), 0, 28);
   CHECK_STR(url, "");
   ufc_flag_url(url, sizeof(url), "ngr");
   CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=14&h=14");
@@ -1811,6 +1840,34 @@ static void test_pictures() {
     const int top = next ? 9 : 0;  // under UP NEXT
     CHECK_EQ(narrow.count(kA, 0, top, 21, top + 21), 22 * 22);
     CHECK_EQ(narrow.count(kB, 42, top, 63, top + 21), 22 * 22);
+
+    // The square's 48 pixel faces in its top corners and the strip's 56 at
+    // its ends, each whole. Up next draws the two panel board in the top
+    // left, with its 28 pixel faces.
+    Pic q0(87, 63), q1(87, 63), s0(102, 74), s1(102, 74);
+    q0.fill(kA), q1.fill(kB), s0.fill(kA), s1.fill(kB);
+    Frame square(128, 128), strip(256, 64);
+    in.pic[0] = next ? w0.pic() : q0.pic(), in.pic[1] = next ? w1.pic() : q1.pic();
+    ufc_draw(square.c, in);
+    square.save((name + "-faces-square").c_str());
+    in.pic[0] = next ? w0.pic() : s0.pic(), in.pic[1] = next ? w1.pic() : s1.pic();
+    ufc_draw(strip.c, in);
+    strip.save((name + "-faces-strip").c_str());
+    if (next) {
+      CHECK_EQ(square.count(kA, 1, 9, 28, 36), 28 * 28);
+      CHECK_EQ(square.lit(0, 64, 127, 127), 0);
+      CHECK_EQ(strip.count(kB, 99, 9, 126, 36), 28 * 28);
+      CHECK_EQ(strip.lit(128, 0, 255, 63), 0);
+    } else {
+      CHECK_EQ(square.count(kA), 48 * 48);
+      CHECK_EQ(square.count(kA, 0, 0, 47, 47), 48 * 48);
+      CHECK_EQ(square.count(kB, 80, 0, 127, 47), 48 * 48);
+      CHECK(square.lit(0, 64, 127, 127) > 150);  // the bottom half has the record, the clock or VS, the weight
+      CHECK_EQ(strip.count(kA), 56 * 56);
+      CHECK_EQ(strip.count(kA, 0, 0, 55, 55), 56 * 56);
+      CHECK_EQ(strip.count(kB, 200, 0, 255, 55), 56 * 56);
+      CHECK(strip.lit(128, 0, 199, 63) > 100);  // the right half's name and clock
+    }
 
     // Flags and rows: ESPN's 14x14 flag is solid in columns 2 to 13 of rows 4
     // to 11, with two pale columns (alpha 133 in a 12x12 one) that stay dark
