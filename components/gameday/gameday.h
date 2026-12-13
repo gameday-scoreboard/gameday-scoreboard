@@ -309,6 +309,10 @@ class GamedaySelect : public select::Select, public Component {
 //                                    (30 when left out), then back; a new one replaces it.
 //                                    400 with "error" when refused (preview.h gdpv_check)
 //   POST /gameday/preview/stop       ends it now
+//   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
+//                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
+//                                    latest, 409 while the copying starts (asking starts it, and
+//                                    30 s with no ask stops it)
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.

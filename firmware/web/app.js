@@ -1312,7 +1312,7 @@ const homeColleges = (state) => {
       if (r.status === 404) {
         mirror.gone = true;
         mirrorShow(false);
-      } else if (r.status === 503) {
+      } else if (r.status === 409) {
         wait = 300;  // the panel starts copying on its next loop
       } else if (r.ok && r.status !== 204) {
         const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");

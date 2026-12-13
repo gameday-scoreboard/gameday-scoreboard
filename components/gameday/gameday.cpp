@@ -11792,11 +11792,12 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
 #ifdef USE_LVGL
   // The screen as drawn: RGB565, little-endian, row by row. X-Frame-Size is
   // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
-  // back the seq it has (?seq=) gets 204 when nothing changed since. 503
-  // while the copying starts, which takes one loop.
+  // back the seq it has (?seq=) gets 204 when nothing changed since. 409
+  // while the copying starts, which takes one loop (the web server sends only
+  // a few codes, and anything else as 500).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
     if (!this->mirror_.asked(millis())) {
-      request->send(503, "application/json", "{\"error\":\"starting\"}");
+      request->send(409, "application/json", "{\"error\":\"starting\"}");
       return;
     }
     // Two buffers: the web server keeps a header's text until it sends.
@@ -11808,7 +11809,7 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     }
     const uint8_t *pic = this->mirror_.snapshot();
     if (pic == nullptr) {
-      request->send(503, "application/json", "{\"error\":\"starting\"}");
+      request->send(409, "application/json", "{\"error\":\"starting\"}");
       return;
     }
     auto *res = request->beginResponse(200, "application/octet-stream", pic, this->mirror_.bytes());

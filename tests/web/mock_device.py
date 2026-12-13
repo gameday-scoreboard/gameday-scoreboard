@@ -38,7 +38,7 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
                          exists (for screenshots). fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
-                         started copying yet (503)
+                         started copying yet (409)
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -2290,7 +2290,7 @@ class Handler(BaseHTTPRequestHandler):
             if "screen" in FAIL:
                 return self._json(404, {"error": "unknown route"})
             if "screen_starting" in FAIL:
-                return self._json(503, {"error": "starting"})
+                return self._json(409, {"error": "starting"})
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)
