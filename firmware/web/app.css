@@ -167,8 +167,9 @@ button { font: inherit; color: inherit; }
 .board.dim .mirror { opacity: .35; filter: grayscale(1); }
 .mirrortag { position: absolute; top: 10px; left: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
-.pagestatus { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid #1c222c; border-top: 0; padding: 9px 16px; font-size: 13px; color: var(--muted); }
-.pagestatus b { color: var(--text); font-weight: 600; }
+.pagestatus { display: flex; align-items: center; gap: 10px; background: #0d1015; border-top: 1px solid #1c222c; padding: 9px 16px; font-size: 13px; color: #9aa4b2; }
+.pagestatus b { color: #e8edf3; font-weight: 600; }
+#wxpCtls > .hint { margin-top: 12px; }
 .pagestatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 .pgplace, .pgask { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 4px; }
 .pgask { border-color: var(--accent); }
@@ -178,6 +179,12 @@ button { font: inherit; color: inherit; }
 .pgbtns, .pgrow { display: flex; gap: 8px; }
 .pgrow input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
 .pgsub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 0; }
+.looktiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+@media (max-width: 560px) { .looktiles { grid-template-columns: repeat(2, 1fr); } }
+.looktile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; cursor: pointer; color: var(--muted); font-size: 12px; text-align: center; position: relative; }
+.looktile img { display: block; width: 100%; aspect-ratio: 2 / 1; image-rendering: pixelated; border-radius: 5px; background: #000; margin-bottom: 5px; }
+.looktile.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.looktile.on::after { content: "✓"; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {

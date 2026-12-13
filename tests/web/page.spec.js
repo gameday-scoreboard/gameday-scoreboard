@@ -5032,12 +5032,18 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#pageStatus")).toHaveText(/^Weather · Coppell, Texas · 71°F and cloudy · updated/);
   // Its settings, as chips, post as they're tapped
   await expect(page.locator("#wxpSet")).toBeVisible();
-  const looks = page.locator("#wxpLookChips .chip");
-  await expect(looks).toHaveText(["Take turns", "Sky", "Big picture", "Day ahead"]);
-  await expect(page.locator("#wxpLookChips .chip.on")).toHaveText("Sky");
-  await looks.nth(2).click();
+  // The looks as pictures of the panel, Take turns showing them in turn
+  const looks = page.locator("#wxpLookChips .looktile");
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  await expect(looks.locator("img").first()).toHaveJSProperty("complete", true);
+  expect(await looks.locator("img").first().evaluate((i) => i.naturalWidth)).toBe(128);
+  await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Sky");
+  const turns = looks.nth(3).locator("img");
+  const first = await turns.getAttribute("src");
+  await expect.poll(() => turns.getAttribute("src"), { timeout: 5000 }).not.toBe(first);
+  await looks.nth(1).click();
   await expectSet(request, { wxlook: "2" });
-  await expect(page.locator("#wxpLookChips .chip.on")).toHaveText("Big picture");
+  await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Big picture");
   await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
   await expectSet(request, { wxunit: "2" });
   await page.locator("#wxpLineChips .chip", { hasText: "Sunset" }).click();
@@ -5092,9 +5098,9 @@ test("flights page: its look, distance and window are set up under Showing", asy
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
   await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
-  const looks = page.locator("#flLookChips .chip");
-  await expect(looks).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
-  await looks.nth(3).click();
+  const looks = page.locator("#flLookChips .looktile");
+  await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "Take turns"]);
+  await looks.nth(2).click();
   await expectSet(request, { fllook: "3" });
   const within = page.locator("#flRadChips .chip");
   await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
