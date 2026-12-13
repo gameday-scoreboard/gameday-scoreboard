@@ -171,6 +171,10 @@ In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or *
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Panel size** offers the four sizes the device page has: **128x64**, **64x64**, **256x64** and **128x128**. Tap the row to see them, and change it only if you built your own panel. On **256x64** or **128x128**, **Big screen shows** picks **One big game** or **Game plus other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** On a 128x64 or 64x64 panel, nothing new shows until you open the row. The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 :::
 
