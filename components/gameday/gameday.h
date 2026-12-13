@@ -1654,6 +1654,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
+    bool big_tried{false};  // a screen-sized picture for the strip or the square was asked for (ufc_frame_)
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
@@ -1680,7 +1681,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
   void ufc_frame_();
-  void ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in);
+  void ufc_pictures_(const ::espn::UfcBout &b, int face, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);
   bool ufc_due_();    // a read due now
   void start_ufc_job_();

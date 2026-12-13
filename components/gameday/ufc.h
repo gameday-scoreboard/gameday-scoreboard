@@ -86,14 +86,17 @@ constexpr uint32_t kUfcSubAttempt = 16, kUfcKnockdown = 17;
 // it at a recorded card. In espn_parse.cpp.
 void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
-// A fighter's headshot, 600x436 at ESPN, scaled to fit the board: 51x37 for
-// two panels, 40x29 for one. ESPN's resizer can't cut to the face, so the
-// page draws the middle of its top (ufc_pic). "" for no fighter.
-inline void ufc_face_url(char *out, size_t n, uint32_t athlete, bool wide) {
+// A fighter's headshot, 600x436 at ESPN, scaled so the board's `face` x face
+// square is the middle of its top: 51x37 for a 28 pixel face (two panels),
+// 40x29 for 22 (one), 87x63 for 48 (the 128x128 square), 102x74 for 56 (the
+// 256x64 strip). ESPN's resizer can't cut to the face, so the page draws the
+// middle of its top (ufc_pic), and every size frames the head alike. "" for
+// no fighter.
+inline void ufc_face_url(char *out, size_t n, uint32_t athlete, int face) {
   out[0] = '\0';
   if (athlete != 0)
     snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/%u.png&w=%d&h=%d",
-             (unsigned) athlete, wide ? 51 : 40, wide ? 37 : 29);
+             (unsigned) athlete, (face * 51 + 14) / 28, (face * 37 + 14) / 28);
 }
 
 // A country's flag in a 14x14 picture: solid in 12 columns from the third,
