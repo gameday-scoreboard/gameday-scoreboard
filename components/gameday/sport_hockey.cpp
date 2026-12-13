@@ -210,16 +210,11 @@ std::string hockey_clock_text(const GameSnapshot &s) {
   if (s.state == GameState::IN && shootout(s))
     return "SO";
   if (hockey_late_intermission(s))
-    return hockey_intermission_text(s);
+    return clock_detail(hockey_intermission_text(s));
   bool has_clock = s.display_clock.find(':') != std::string::npos && s.period > 0;
   bool special = s.short_detail.find(':') == std::string::npos;
-  if (!has_clock || special) {
-    std::string t = s.short_detail;
-    size_t dash = t.find(" - ");
-    if (dash != std::string::npos)
-      t.replace(dash, 3, " ");
-    return t;
-  }
+  if (!has_clock || special)
+    return clock_detail(s.short_detail);
   return s.display_clock + " " + period_name(s.period, hockey_overtimes(s.nhl));
 }
 
