@@ -607,6 +607,27 @@ void test_timed_changes_leave_the_panel_off() {
   check("set_mode_", "owner_pick", 1);
 }
 
+// The schedule's flash writes in the order test_schedule_walk's power cuts
+// model: the mark before anything plays, the schedule's fields after the
+// last write that changes what plays (save_playing_, set_active_list_,
+// play_list_, set_mode_), so a cut between them leaves the mark or a
+// playlist that isn't playing, both of which the next tick finishes.
+void test_schedule_writes_in_order() {
+  const std::string body =
+      function_body(strip_comments(slurp(kSource)), "void GamedayComponent::schedule_tick_(");
+  const size_t mark = body.find("put_sched_(this->prefs10_, t.mark)");
+  const size_t saved = body.find("put_sched_(this->prefs10_, t.saved)");
+  SCHECK(mark != std::string::npos && saved != std::string::npos,
+         "the source scan found no mark or saved fields in schedule_tick_; update test_api.cpp");
+  SCHECK(body.find("put_sched_", saved + 1) == std::string::npos, "schedule_tick_ saves its fields more than twice");
+  for (const char *call : {"this->save_playing_(", "this->set_active_list_(", "this->play_list_(", "this->set_mode_("}) {
+    const size_t at = body.find(call);
+    SCHECK(at != std::string::npos, "the source scan found no %s in schedule_tick_; update test_api.cpp", call);
+    SCHECK(at > mark || std::string(call) == "this->save_playing_(", "schedule_tick_: %s comes before the mark", call);
+    SCHECK(at < saved, "schedule_tick_: %s comes after the schedule's fields are saved", call);
+  }
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -628,6 +649,7 @@ int main() {
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
+  test_schedule_writes_in_order();
   test_button_team_leaves_gaps();
   test_wifi_route();
   test_set_params();

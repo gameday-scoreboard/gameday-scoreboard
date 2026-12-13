@@ -699,7 +699,11 @@ void GamedayComponent::setup() {
     // every playlist keeps its days, hours and options.
     this->prefs10_.sched_applied = this->prefs10_.sched_before = 0;
     this->prefs10_.sched_sport = this->prefs10_.sched_mode = this->prefs10_.sched_tourney = 0;
+    this->prefs10_.sched_pending = 0;
   }
+  if (this->prefs10_.sched_applied == 0 || (this->prefs10_.sched_pending != (uint8_t) ::espn::SchedDo::START &&
+                                            this->prefs10_.sched_pending != (uint8_t) ::espn::SchedDo::GO_BACK))
+    this->prefs10_.sched_pending = 0;
   if (::espn::tourney_info(this->prefs10_.sched_tourney) == nullptr)
     this->prefs10_.sched_tourney = 0;  // none, or a row this firmware doesn't have
   this->load_leaderboards_();
@@ -1020,30 +1024,39 @@ void GamedayComponent::schedule_tick_() {
   const ::espn::SchedTick t = ::espn::schedule_tick(want, sched_saved_(this->prefs10_), panel);
   if (t.what == ::espn::SchedDo::NOTHING)
     return;
-  put_sched_(this->prefs10_, t.saved);
-  this->pref10_.save(&this->prefs10_);
-  this->sync_prefs_();
-  if (t.what == ::espn::SchedDo::START) {
-    ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) t.list).c_str());
-    this->set_active_list_((uint8_t) t.list, false, t.owner_pick);  // a panel that is off stays off
-    return;
-  }
   const ::espn::SchedBack &back = t.back;
   if (t.what == ::espn::SchedDo::LET_GO) {
     // The owner picked something else meanwhile: it stays.
     if (t.settle)
       this->save_playing_(back.list, back.sport, back.tourney);
-    this->rebuild_state_(&this->last_fields_);
-    return;
+  } else {
+    // Each of the writes below goes to flash on its own. The mark first: a
+    // power cut before the schedule's fields are saved again leaves it, and
+    // the next tick plays the same again (playlists.h, schedule_tick).
+    if (this->prefs10_.sched_pending != 0)
+      ESP_LOGI(TAG, "Schedule: the panel restarted halfway through, doing it again");
+    put_sched_(this->prefs10_, t.mark);
+    this->pref10_.save(&this->prefs10_);
+    this->sync_prefs_();
+    if (t.what == ::espn::SchedDo::START) {
+      ESP_LOGI(TAG, "Schedule: playing %s", this->list_name_((uint8_t) t.list).c_str());
+      this->set_active_list_((uint8_t) t.list, false, t.owner_pick);  // a panel that is off stays off
+    } else {
+      ESP_LOGI(TAG, "Schedule: over, back to %s",
+               back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
+               : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
+               : back.list == 0  ? "every favorite"
+                                 : this->list_name_(back.list).c_str());
+      this->play_list_(back.list, back.sport, false, back.tourney, t.owner_pick);
+      if (t.mode >= 0 && this->prefs2_.mode == (uint8_t) Mode::FAVORITES)
+        this->set_mode_((uint8_t) t.mode, t.owner_pick);
+    }
   }
-  ESP_LOGI(TAG, "Schedule: over, back to %s",
-           back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
-           : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
-           : back.list == 0  ? "every favorite"
-                             : this->list_name_(back.list).c_str());
-  this->play_list_(back.list, back.sport, false, back.tourney, t.owner_pick);
-  if (t.mode >= 0 && this->prefs2_.mode == (uint8_t) Mode::FAVORITES)
-    this->set_mode_((uint8_t) t.mode, t.owner_pick);
+  put_sched_(this->prefs10_, t.saved);
+  this->pref10_.save(&this->prefs10_);
+  this->sync_prefs_();
+  if (t.what != ::espn::SchedDo::START)
+    this->rebuild_state_(&this->last_fields_);  // the state's sched, 0 now
 }
 
 void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int keep) {
@@ -12886,7 +12899,7 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
         keep.tourney != this->prefs_tourney_.tourney)
       this->save_playing_(keep.list, keep.sport, keep.tourney);
     p.sched_applied = p.sched_before = 0;
-    p.sched_sport = p.sched_mode = p.sched_tourney = 0;
+    p.sched_sport = p.sched_mode = p.sched_tourney = p.sched_pending = 0;
     this->pref10_.save(&p);
     ESP_LOGI(TAG, "Schedule: restored pick, the hours start again");
     this->rebuild_state_(&this->last_fields_);
