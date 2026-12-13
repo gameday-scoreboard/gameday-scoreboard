@@ -56,7 +56,9 @@ does, the switch first. "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
 "report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
-answers 404. GET /_log lists the /gameday/set, /gameday/action,
+answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
+screen shows and Serpentine: the request is answered and nothing changes.
+GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
@@ -1158,6 +1160,10 @@ def apply_set(kv):
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
     for k, v in kv:
+        # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
+        # store_), so the panel keeps what it had and doesn't restart.
+        if "nosave" in FAIL and k in ("panels", "big", "serpentine"):
+            continue
         before = fav_refs()
         if k == "mode":
             # read_mode(): My team's 0 is Favorites.

@@ -37,15 +37,28 @@ Before a game, a single panel's ticker shows both teams' records after the kicko
 
 The off-season clock shows the date under the time, and the next game goes in the ticker. During setup, the QR code and the words take turns on the screen.
 
+### Bigger screen: 256x64 and 128x128
+
+**Big screen shows** under **Panel size** picks what the scoreboard draws:
+
+- **One big game**, the first choice: the team logos at full size, 64 pixels, with big score digits. On 128x128 the two logos sit side by side in the top half with the scores, clock and status under them. On 256x64 there is a logo at each end and the scores in the middle.
+- **Game plus other scores**: the game as a 128x64 panel shows it, and the other favorites' scores in the room left, one game a row: under the game on 128x128, to its right on 256x64.
+
+The other pages, like the clock, weather and effects, fill the whole bigger screen either way.
+
 ## Changing the panel size
 
 On a panel you built, setup's first screen, **Which panels does it drive?**, offers all four sizes. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
 
-After that, the Device tab shows **Panel size** as one row, **128x64** or **64x64**. Only change it if you built your own with one 64x64 panel.
+After that, the Device tab shows **Panel size** as one row with the size the panel runs at. Only change it if you built your own panel.
 
 1. Open the device page and go to the Device tab.
-2. Open **Panel size** and click the picture that matches your panel: **128x64**, or **64x64**. Go by the total size: it doesn't matter how many panels make it.
+2. Open **Panel size** and click the picture that matches your panel: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: two 64x64 panels side by side count as 128x64.
 3. The page says **Restarting as** and the size. The panel restarts with the new layout a second later, and the page reconnects when it's back.
+
+On 256x64 or 128x128, **Panel size** also has **Big screen shows**, **One big game** or **Game plus other scores** (see [above](#bigger-screen-256x64-and-128x128)). On 128x128 it has **Serpentine** too, off at first: turn it on if one panel is mounted upside down because the HUB75 cable between them is short, and the bottom panel's picture turns over to match. See [Panels](/diy/panels/#bigger-screens-256x64-and-128x128). Each of these restarts the panel, as a new size does.
+
+If the panel couldn't save a change, the page says so instead of waiting for a restart, and you can make the change again.
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 

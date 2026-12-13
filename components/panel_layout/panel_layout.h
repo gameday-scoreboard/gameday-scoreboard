@@ -35,7 +35,7 @@ class PanelLayout : public Component {
   bool bigger() const { return panel_shape::bigger(this->cols_, this->rows_); }
   bool big_game() const { return panel_shape::big_game(this->cols_, this->rows_, this->big_); }
   void set_big(uint8_t big);
-  // Two rows wired serpentine: one row hangs upside down, for builds
+  // Two rows wired serpentine: the bottom row hangs upside down, for builds
   // whose short cables can't reach back across. Off, every row is the same way
   // up. A change is saved and restarts a screen that has two rows.
   bool serpentine() const { return this->serpentine_; }

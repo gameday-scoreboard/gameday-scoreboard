@@ -532,7 +532,7 @@ enum class SetKind : uint8_t {
   OPP,       // on
   PANELS,    // value modules wide, mask rows; PanelLayout refuses a shape it can't drive
   BIG,       // value, what a bigger screen shows (panel_shape.h kBigGame, kBigScores)
-  SERPENTINE,  // on, two rows with one upside down (PanelLayout::set_serpentine)
+  SERPENTINE,  // on, two rows with the bottom row upside down (PanelLayout::set_serpentine)
   BOOTADDR,  // on
   LOCKON,    // value, minutes
   RELEASE,   // value, seconds
