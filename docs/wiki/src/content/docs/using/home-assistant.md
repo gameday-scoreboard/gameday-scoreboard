@@ -31,7 +31,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Install Updates Automatically** | The same switch as on the device page. See [Firmware updates](/using/updates/). |
 | **Check for Updates**, **Refresh Now**, **Reboot** | The device page's buttons. |
 | **Reset Wi-Fi**, **Factory Reset** | The resets. See [The boot button and resets](/using/buttons-and-resets/). |
-| **WizMote Auto-Discovery**, **WizMote MAC Address**, **WizMote Status**, **Clear WizMote Pairing** | Pairing a WiZmote. Auto-Discovery listens for a new remote for 30 seconds, then turns itself off. See [WiZmote remote](/using/remote/). |
+| **WizMote Auto-Discovery**, **WizMote MAC Address**, **WizMote Status**, **Clear WizMote Pairing** | Pairing a WiZmote. Auto-Discovery listens for a new remote for 30 seconds, then turns itself off. Setting **WizMote MAC Address** to a remote's address pairs that remote at once, with no 30-second window. See [WiZmote remote](/using/remote/#pair-from-home-assistant). |
 | **IP**, **ESPN Data** | The panel's IP address, and how much it has downloaded from ESPN since it started. |
 | **Log Level** | How much the panel writes to its log: INFO normally, DEBUG while troubleshooting, or WARN, ERROR or NONE for less. Back to INFO at every restart. See [Diagnostics](/using/device-page/#diagnostics). |
 | **Message** | A banner over the board. See [Messages](#messages). |
@@ -39,7 +39,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 
 A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readings (**Free Heap (PSRAM)**, **Free Heap (internal)** and **Largest Free Block (internal)**), are there but turned off until you turn them on in Home Assistant.
 
-Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Set them on the device page or in the app.
+Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Game-day wake**, **After the game**, the **Between games** cards, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page or in the app. To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
 A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
 
