@@ -171,7 +171,7 @@ In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or *
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Panel size** offers the four sizes the device page has: **128x64**, **64x64**, **256x64** and **128x128**. Tap the row to see them, and change it only if you built your own panel. On **256x64** or **128x128**, **Big screen shows** picks **One big game** or **Game plus other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** On a 128x64 or 64x64 panel, nothing new shows until you open the row. The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
+On iPhone, **Panel size** offers four sizes: **128x64**, **64x64**, **256x64** and **128x128**. Tap the row to see them, and change it only if you built your own panel. On **256x64** or **128x128**, **Big screen shows** picks **One big game** or **Game plus other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** On a 128x64 or 64x64 panel, nothing new shows until you open the row. The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
 :::note[Coming in the next app update]
