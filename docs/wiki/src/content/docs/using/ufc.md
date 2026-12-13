@@ -64,6 +64,15 @@ On a two-panel (128x64) board:
 
 On one 64x64 panel the faces are in the top corners, with the round and its dots between them. Under them are the two names, the clock, and the weight class (**TITLE FIGHT** in gold for a title fight). Records show only on the two-panel board. A long name is cut to fit.
 
+### On a 256x64 or 128x128 screen
+
+On a [bigger screen](/using/panel-sizes/) the board fills the whole screen, with bigger faces and the round clock in numbers twice the size:
+
+- On the 128x128 square, the faces are in the top corners, with the round and its dots between them. Under each face are the fighter's name and record, then the clock across the middle, then **MAIN EVENT** or the part of the card, and the weight class at the bottom. A longer line like **FINAL R4** or a start time takes the place of **MAIN EVENT**.
+- On the 256x64 strip, the faces are at the two ends with the records under them. Between them are the two names, the round, its dots and the clock, and along the bottom the place on the card beside the weight class. A title fight's whole weight class, like **MIDDLEWEIGHT TITLE**, takes the bottom line by itself.
+
+The messages (**Loading the fight card** and the others) sit in the middle of the screen. The flags board, the Up next screen, the countdown, the tale of the tape, the knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
+
 ### When there's no picture of a fighter
 
 The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
