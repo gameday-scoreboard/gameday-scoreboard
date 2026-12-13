@@ -2106,29 +2106,71 @@ static void test_between() {
   CHECK_EQ(fn.count(kA, 0, 9, 21, 30), 22 * 22);
 }
 
-// The page's messages (GamedayComponent::ufc_draw) drawn whole at both
-// widths: each frame differs from the same message without its last word,
+// The page's messages (GamedayComponent::ufc_draw) drawn whole at every
+// shape: each frame differs from the same message without its last word,
 // so the last line made it onto the panel. At 64 wide a line holds 12
 // letters, so the stopped-reads message wraps to four: "No fight", "data
-// right", "now, trying", "again" (worked out by hand).
+// right", "now, trying", "again" (worked out by hand). The strip holds 51
+// letters a line, so each message is one line there.
+// A scene with no layout of its own draws in the top left 128x64 of a
+// bigger canvas (ufc_card_part); ufc_card_rest clears the rest and leaves
+// that corner as the scene drew it
+static void test_card_rest() {
+  const int shapes[][2] = {{256, 64}, {128, 128}};
+  for (const auto &sh : shapes) {
+    Frame f(sh[0], sh[1]);
+    ufc_fill(f.c, 0, 0, sh[0] - 1, sh[1] - 1, kUfcGold);
+    const UfcCanvas part = ufc_card_part(f.c);
+    CHECK_EQ(part.w, 128);
+    CHECK_EQ(part.h, 64);
+    CHECK_EQ(part.stride, sh[0]);
+    ufc_card_rest(f.c);
+    CHECK_EQ(f.count(kUfcGold, 0, 0, 127, 63), 128 * 64);
+    CHECK_EQ(f.count(kUfcGold), 128 * 64);
+  }
+  // On a two panel canvas there is no rest
+  Frame two(128, 64);
+  ufc_fill(two.c, 0, 0, 127, 63, kUfcGold);
+  ufc_card_rest(two.c);
+  CHECK_EQ(two.count(kUfcGold), 128 * 64);
+}
+
 static void test_messages() {
   const char *msgs[] = {"No fight data right now, trying again", "Loading the fight card",
-                        "The bouts aren't listed yet", "No fight card listed right now"};
+                        "The bouts aren't listed yet", "No fight card listed right now",
+                        "No fighter you follow on this card", "Fight cards is off in UFC settings"};
+  const int shapes[][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
   for (const char *m : msgs) {
     const std::string full = m;
     const std::string cut = full.substr(0, full.rfind(' '));
-    for (int w : {64, 128}) {
+    for (const auto &sh : shapes) {
       UfcPageIn a, b;
       a.msg_title = b.msg_title = "UFC";
       a.msg_sub = full.c_str();
       b.msg_sub = cut.c_str();
-      Frame fa(w, 64), fb(w, 64);
+      Frame fa(sh[0], sh[1]), fb(sh[0], sh[1]);
       ufc_draw(fa.c, a);
       ufc_draw(fb.c, b);
       if (fa.px == fb.px)
-        printf("FAIL: \"%s\" at %d wide draws the same as without its last word\n", m, w);
+        printf("FAIL: \"%s\" at %dx%d draws the same as without its last word\n", m, sh[0], sh[1]);
       CHECK(fa.px != fb.px);
     }
+  }
+  // On the strip each message is one line in the 5x8 letters, centred on
+  // x 128: L letters start at 128 - 5L/2, so the last letter's cell is the
+  // 5 columns before 128 + 5L/2 (the 37-letter stopped-reads message ends
+  // at x 220, where a 31-letter line would end at x 205)
+  for (const char *m : msgs) {
+    UfcPageIn a;
+    a.msg_title = "UFC";
+    a.msg_sub = m;
+    Frame fs(256, 64);
+    ufc_draw(fs.c, a);
+    const int n = (int) strlen(m), end = 128 - 5 * n / 2 + 5 * n;
+    if (fs.count(kUfcSoft, end - 5, 36, end - 1, 43) == 0)
+      printf("FAIL: \"%s\" on the strip has no last letter at x %d\n", m, end - 5);
+    CHECK(fs.count(kUfcSoft, end - 5, 36, end - 1, 43) > 0);
+    CHECK_EQ(fs.count(kUfcSoft, 0, 45, 255, 63), 0);  // one line only
   }
   // The four-line message at 64x64: the title lifts by the 7 rows the last
   // line would hang over (14 + 22 + 3 * 9 + 8 = 71 rows), so the lines sit
@@ -2274,6 +2316,7 @@ int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--frames") == 0)
     g_frames = argv[2];
   test_messages();
+  test_card_rest();
   test_info_wait();
   test_read_every();
   test_words();

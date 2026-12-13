@@ -417,6 +417,8 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     }
     ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
     ::espn::ufc_week_draw(part, wk);
+    if (::espn::ufc_fills(c))
+      ::espn::ufc_card_rest(c);
     return;
   }
   in.card = &d.card;
@@ -425,11 +427,16 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.result = d.result.bout == b.id ? &d.result : nullptr;
   in.last = &d.result;
   // The splash and the knockdown draw the two panel picture in the top left
-  // of the strip and the square (ufc_card_part)
-  ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
+  // of the strip and the square (ufc_card_part); the rest is cleared only
+  // when one of them drew, as ufc_draw clears the whole canvas itself
+  const bool fills = ::espn::ufc_fills(c);
+  ::espn::UfcCanvas part = fills ? ::espn::ufc_card_part(c) : c;
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
-      ::espn::ufc_splash_draw(part, b, d.result, d.splash, millis() - d.splash.start_ms))
+      ::espn::ufc_splash_draw(part, b, d.result, d.splash, millis() - d.splash.start_ms)) {
+    if (fills)
+      ::espn::ufc_card_rest(c);
     return;
+  }
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
   if (tnow != 0 && b.start > tnow) {
     // Before its part of the card, with the card under way: when that starts
@@ -437,10 +444,13 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     in.when = when;
   }
   // Up next draws the two panel picture there too, with its 28 pixel faces
-  const bool part_faces = ::espn::ufc_fills(c) && ::espn::ufc_between(d.card, b);
+  const bool part_faces = fills && ::espn::ufc_between(d.card, b);
   this->ufc_pictures_(b, part_faces ? ::espn::ufc_face_side(part) : ::espn::ufc_face_side(c), in);
-  if (::espn::ufc_moment_draw(part, b, d.moment, in.clock_s, millis()))
+  if (::espn::ufc_moment_draw(part, b, d.moment, in.clock_s, millis())) {
+    if (fills)
+      ::espn::ufc_card_rest(c);
     return;
+  }
   in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());
   ::espn::ufc_draw(c, in);
 }

@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Every Golf scene and film fills a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
+Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
 
 ### ✨ New
 

@@ -160,15 +160,23 @@ inline int ufc_face_side(const UfcCanvas &c) {
   return c.w >= 128 ? 28 : 22;
 }
 
-// A bigger canvas cleared, and its top left 128x64 to draw a two panel
-// scene in, for the scenes with no layout of their own on a bigger screen
-inline UfcCanvas ufc_card_part(UfcCanvas &c) {
-  ufc_fill(c, 0, 0, c.w - 1, c.h - 1, 0x000000);
+// A bigger canvas's top left 128x64 to draw a two panel scene in, for the
+// scenes with no layout of their own on a bigger screen. The scene clears
+// its own 128x64; ufc_card_rest clears the rest of the canvas.
+inline UfcCanvas ufc_card_part(const UfcCanvas &c) {
   UfcCanvas part = c;
   part.w = c.w < 128 ? c.w : 128;
   part.h = c.h < 64 ? c.h : 64;
   part.stride = c.stride != 0 ? c.stride : c.w;
   return part;
+}
+
+// The canvas outside ufc_card_part, cleared
+inline void ufc_card_rest(UfcCanvas &c) {
+  if (c.w > 128)
+    ufc_fill(c, 128, 0, c.w - 1, c.h < 64 ? c.h - 1 : 63, 0x000000);
+  if (c.h > 64)
+    ufc_fill(c, 0, 64, c.w - 1, c.h - 1, 0x000000);
 }
 
 // ---- What a frame says -----------------------------------------------------
@@ -367,7 +375,10 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
   size_t len[kMaxLines];
   int n = 0;
   const char *s = in.msg_sub != nullptr ? in.msg_sub : "";
-  const size_t max = (size_t) (w / 5);
+  // A line holds the letters that fit across, 51 on the strip, up to what
+  // `line` below holds
+  constexpr size_t kLineMax = 55;
+  const size_t fit = (size_t) (w / 5), max = fit < kLineMax ? fit : kLineMax;
   while (n < kMaxLines) {
     while (*s == ' ')
       s++;
@@ -397,7 +408,7 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
     const int y = top + 22 + i * 9;
     if (y + 8 > c.h)
       break;
-    char line[32];
+    char line[kLineMax + 1];
     const size_t k = len[i] < sizeof(line) ? len[i] : sizeof(line) - 1;
     memcpy(line, at[i], k);
     line[k] = '\0';
