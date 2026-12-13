@@ -415,10 +415,14 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
       wk.red = &d.tape[0];
       wk.blue = &d.tape[1];
     }
-    ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
-    ::espn::ufc_week_draw(part, wk);
-    if (::espn::ufc_fills(c))
-      ::espn::ufc_card_rest(c);
+    if (::espn::ufc_fills(c)) {
+      // The faces (or flags) at the bout board's size
+      ::espn::UfcPageIn pics;
+      this->ufc_pictures_(b, ::espn::ufc_face_side(c), 28, pics);
+      wk.pic[0] = pics.pic[0], wk.pic[1] = pics.pic[1];
+      wk.faces = pics.faces;
+    }
+    ::espn::ufc_week_draw(c, wk);
     return;
   }
   in.card = &d.card;

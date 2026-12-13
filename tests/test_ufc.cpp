@@ -1051,11 +1051,59 @@ static void test_when() {
   CHECK_STR(t, "");
 }
 
-static void draw_week(const char *name, const UfcWeekIn &in, Frame &wide, Frame &narrow) {
+// A picture as the logo cache holds one: RGB565 low byte first, then alpha.
+// Clear until pixels are set.
+struct Pic {
+  int w, h;
+  std::vector<uint8_t> data;
+  Pic(int w, int h) : w(w), h(h), data((size_t) w * h * 3, 0) {}
+  void set(int x, int y, uint32_t rgb, uint8_t alpha) {
+    const size_t i = (size_t) y * w + x;
+    const uint16_t v = Frame::c565(rgb);
+    data[i * 2] = (uint8_t) (v & 0xFF);
+    data[i * 2 + 1] = (uint8_t) (v >> 8);
+    data[(size_t) w * h * 2 + i] = alpha;
+  }
+  void fill(uint32_t rgb) {
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+        set(x, y, rgb, 255);
+  }
+  UfcPic pic() const { return UfcPic{data.data(), w, h}; }
+};
+
+// The square and the strip of a week frame
+struct BigWeek {
+  Frame square{128, 128}, strip{256, 64};
+};
+
+// A week frame at all four shapes. The square and the strip get solid faces
+// at the bout board's sizes, and each is whole in its spot: the square's in
+// its top corners (under the event on the countdown), the strip's at its ends.
+static void draw_week(const char *name, const UfcWeekIn &in, Frame &wide, Frame &narrow, BigWeek *big = nullptr) {
   ufc_week_draw(wide.c, in);
   ufc_week_draw(narrow.c, in);
   wide.save((std::string(name) + "-128").c_str());
   narrow.save((std::string(name) + "-64").c_str());
+  const uint32_t kA = 0x00FF00, kB = 0xFF00FF;
+  Pic q0(87, 63), q1(87, 63), s0(102, 74), s1(102, 74);
+  q0.fill(kA), q1.fill(kB), s0.fill(kA), s1.fill(kB);
+  BigWeek own;
+  BigWeek &b = big != nullptr ? *big : own;
+  UfcWeekIn w = in;
+  w.pic[0] = q0.pic(), w.pic[1] = q1.pic();
+  ufc_week_draw(b.square.c, w);
+  b.square.save((std::string(name) + "-square").c_str());
+  w.pic[0] = s0.pic(), w.pic[1] = s1.pic();
+  ufc_week_draw(b.strip.c, w);
+  b.strip.save((std::string(name) + "-strip").c_str());
+  const int top = ufc_tape_turn(in) ? 0 : 17;
+  CHECK_EQ(b.square.count(kA), 48 * 48);
+  CHECK_EQ(b.square.count(kA, 0, top, 47, top + 47), 48 * 48);
+  CHECK_EQ(b.square.count(kB, 80, top, 127, top + 47), 48 * 48);
+  CHECK_EQ(b.strip.count(kA), 56 * 56);
+  CHECK_EQ(b.strip.count(kA, 0, 0, 55, 55), 56 * 56);
+  CHECK_EQ(b.strip.count(kB, 200, 0, 255, 55), 56 * 56);
 }
 
 static void test_week_frames() {
@@ -1080,7 +1128,8 @@ static void test_week_frames() {
   in.now = kMain335 - 3 * 86400 - 3 * 3600;
   CHECK(!ufc_tape_turn(in));
   Frame ww(128, 64), wn(64, 64);
-  draw_week("week-3-days", in, ww, wn);
+  BigWeek wb;
+  draw_week("week-3-days", in, ww, wn, &wb);
   in.now += 10;
   CHECK(!ufc_tape_turn(in));
   CHECK(ww.count(kUfcGold, 36, 0, 92, 15) > 60);  // UFC 335
@@ -1090,6 +1139,22 @@ static void test_week_frames() {
   CHECK(wn.count(kUfcRed, 0, 12, 63, 19) > 40);
   CHECK(wn.count(kUfcBlue, 0, 20, 63, 27) > 30);
   CHECK(wn.count(kUfcWhite, 0, 48, 63, 63) > 60);
+  // The square: UFC 335 over the faces, the names under them, 3 DAYS in the
+  // doubled letters at the bottom, across most of the width
+  CHECK(wb.square.count(kUfcGold, 36, 0, 92, 15) > 60);
+  CHECK(wb.square.count(kUfcRed, 0, 66, 63, 77) > 30);
+  CHECK(wb.square.count(kUfcBlue, 64, 66, 127, 77) > 20);
+  CHECK(wb.square.count(kUfcGrey, 48, 36, 79, 47) > 10);  // VS between the faces
+  CHECK(wb.square.count(kUfcWhite, 0, 96, 127, 127) > 300);
+  // 6 letters 16 wide, centred: x 16 to 111
+  CHECK(wb.square.lit(16, 96, 23, 127) > 0);
+  CHECK(wb.square.lit(104, 96, 111, 127) > 0);
+  CHECK_EQ(wb.square.lit(0, 96, 15, 127) + wb.square.lit(112, 96, 127, 127), 0);
+  // The strip: the two panel countdown between the faces, centred on the strip
+  CHECK(wb.strip.count(kUfcGold, 100, 0, 156, 15) > 60);
+  CHECK(wb.strip.count(kUfcRed, 56, 16, 127, 27) > 40);
+  CHECK(wb.strip.count(kUfcBlue, 128, 16, 199, 27) > 30);
+  CHECK(wb.strip.count(kUfcWhite, 56, 48, 199, 63) > 60);
 
   // Fight day: the countdown and the tape, ten seconds each
   in.now = kMain335 - 5 * 3600;  // an even ten seconds
@@ -1099,7 +1164,20 @@ static void test_week_frames() {
   in.now += 10;
   CHECK(ufc_tape_turn(in));
   Frame tw(128, 64), tn(64, 64);
-  draw_week("tape", in, tw, tn);
+  BigWeek tb;
+  draw_week("tape", in, tw, tn, &tb);
+  // The square's tape under the faces, the strip's between them: a value at
+  // each side of every row
+  for (int y : {69, 82, 95, 108}) {
+    CHECK(tb.square.count(kUfcWhite, 0, y, 45, y + 11) > 10);
+    CHECK(tb.square.count(kUfcWhite, 82, y, 127, y + 11) > 10);
+  }
+  CHECK(tb.square.count(kUfcRed, 0, 57, 63, 64) > 20);  // the names over the rows
+  CHECK(tb.square.count(kUfcBlue, 64, 57, 127, 64) > 20);
+  for (int y : {13, 26, 39, 52}) {
+    CHECK(tb.strip.count(kUfcWhite, 56, y, 101, y + 11) > 10);
+    CHECK(tb.strip.count(kUfcWhite, 154, y, 199, y + 11) > 10);
+  }
   CHECK(tw.px != dw.px);
   for (int y : {13, 26, 39, 52}) {  // a value at each side of every row
     CHECK(tw.count(kUfcWhite, 0, y, 45, y + 11) > 10);
@@ -1163,6 +1241,11 @@ static void test_week_frames() {
       draw_week("fit", in, w, n);
       CHECK_EQ(w.lit(0, 16, 0, 63) + w.lit(127, 16, 127, 63), 0);
       CHECK_EQ(n.lit(0, 28, 0, 47) + n.lit(63, 28, 63, 47), 0);
+      // No face drawn over (draw_week) and, on the square, the names and
+      // lines under the faces inside the screen's outer columns
+      BigWeek fb;
+      draw_week("fit", in, w, n, &fb);
+      CHECK_EQ(fb.square.lit(0, 66, 0, 95) + fb.square.lit(127, 66, 127, 95), 0);
     }
   }
 }
@@ -1716,27 +1799,6 @@ static void test_moments() {
 }
 
 // ---- Pictures ---------------------------------------------------------------
-
-// A picture as the logo cache holds one: RGB565 low byte first, then alpha.
-// Clear until pixels are set.
-struct Pic {
-  int w, h;
-  std::vector<uint8_t> data;
-  Pic(int w, int h) : w(w), h(h), data((size_t) w * h * 3, 0) {}
-  void set(int x, int y, uint32_t rgb, uint8_t alpha) {
-    const size_t i = (size_t) y * w + x;
-    const uint16_t v = Frame::c565(rgb);
-    data[i * 2] = (uint8_t) (v & 0xFF);
-    data[i * 2 + 1] = (uint8_t) (v >> 8);
-    data[(size_t) w * h * 2 + i] = alpha;
-  }
-  void fill(uint32_t rgb) {
-    for (int y = 0; y < h; y++)
-      for (int x = 0; x < w; x++)
-        set(x, y, rgb, 255);
-  }
-  UfcPic pic() const { return UfcPic{data.data(), w, h}; }
-};
 
 static void test_pictures() {
   // Where they come from: the links opened by hand on 12/8/2026
