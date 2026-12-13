@@ -1754,6 +1754,8 @@ static void test_pictures() {
   CHECK_STR(url, "");
   ufc_flag_url(url, sizeof(url), "ngr");
   CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=14&h=14");
+  ufc_flag_url(url, sizeof(url), "ngr", 28);  // a bigger screen's flag
+  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=28&h=28");
   ufc_flag_url(url, sizeof(url), "");
   CHECK_STR(url, "");
 
@@ -1842,22 +1844,30 @@ static void test_pictures() {
     CHECK_EQ(narrow.count(kB, 42, top, 63, top + 21), 22 * 22);
 
     // The square's 48 pixel faces in its top corners and the strip's 56 at
-    // its ends, each whole. Up next draws the two panel board in the top
-    // left, with its 28 pixel faces.
+    // its ends, each whole. Up next has them too, the square's under its UP
+    // NEXT line.
     Pic q0(87, 63), q1(87, 63), s0(102, 74), s1(102, 74);
     q0.fill(kA), q1.fill(kB), s0.fill(kA), s1.fill(kB);
     Frame square(128, 128), strip(256, 64);
-    in.pic[0] = next ? w0.pic() : q0.pic(), in.pic[1] = next ? w1.pic() : q1.pic();
+    in.pic[0] = q0.pic(), in.pic[1] = q1.pic();
     ufc_draw(square.c, in);
     square.save((name + "-faces-square").c_str());
-    in.pic[0] = next ? w0.pic() : s0.pic(), in.pic[1] = next ? w1.pic() : s1.pic();
+    in.pic[0] = s0.pic(), in.pic[1] = s1.pic();
     ufc_draw(strip.c, in);
     strip.save((name + "-faces-strip").c_str());
     if (next) {
-      CHECK_EQ(square.count(kA, 1, 9, 28, 36), 28 * 28);
-      CHECK_EQ(square.lit(0, 64, 127, 127), 0);
-      CHECK_EQ(strip.count(kB, 99, 9, 126, 36), 28 * 28);
-      CHECK_EQ(strip.lit(128, 0, 255, 63), 0);
+      CHECK_EQ(square.count(kA), 48 * 48);
+      CHECK_EQ(square.count(kA, 0, 10, 47, 57), 48 * 48);
+      CHECK_EQ(square.count(kB, 80, 10, 127, 57), 48 * 48);
+      CHECK(square.count(kUfcGold, 0, 0, 127, 7) > 30);  // UP NEXT
+      CHECK(square.count(kUfcRed, 0, 58, 63, 73) > 20);           // the names under the faces
+      CHECK(square.count(kUfcBlue, 64, 58, 127, 73) > 20);
+      CHECK(square.lit(0, 86, 127, 127) > 80);  // the bout count, LAST and the weight class
+      CHECK_EQ(strip.count(kA), 56 * 56);
+      CHECK_EQ(strip.count(kA, 0, 0, 55, 55), 56 * 56);
+      CHECK_EQ(strip.count(kB, 200, 0, 255, 55), 56 * 56);
+      CHECK(strip.count(kUfcRed, 56, 10, 199, 21) > 20);  // the names between the faces
+      CHECK(strip.count(kUfcBlue, 56, 32, 199, 43) > 20);
     } else {
       CHECK_EQ(square.count(kA), 48 * 48);
       CHECK_EQ(square.count(kA, 0, 0, 47, 47), 48 * 48);
@@ -1879,8 +1889,51 @@ static void test_pictures() {
     in.pic[0] = in.pic[1] = flag.pic();
     Frame rw(128, 64), rn(64, 64);
     draw_both((name + "-rows").c_str(), in, rw, rn);
+    // On the square and the strip: ESPN's 28x28 flag, solid in columns 4 to
+    // 27 of rows 8 to 23, pale in the first four
+    Pic flag28(28, 28);
+    for (int y = 8; y < 24; y++)
+      for (int x = 0; x < 28; x++)
+        flag28.set(x, y, x < 4 ? kOut : kA, x < 4 ? 133 : 255);
+    in.pic[0] = in.pic[1] = flag28.pic();
+    Frame rq(128, 128), rs(256, 64);
+    ufc_draw(rq.c, in);
+    rq.save((name + "-rows-square").c_str());
+    ufc_draw(rs.c, in);
+    rs.save((name + "-rows-strip").c_str());
+    for (Frame *r : {&rq, &rs}) {
+      CHECK_EQ(r->count(kA), 2 * 24 * 16);
+      CHECK_EQ(r->count(kOut), 0);
+      if (next) {
+        // Up next: each flag in the middle of a face's spot, 48 on the
+        // square under UP NEXT (from 10, 20) and 56 on the strip (from 14, 14)
+        const bool sq = r->h == 128;
+        const int x = sq ? 10 : 14, y = sq ? 20 : 14, right = sq ? 80 + 10 : 200 + 14;
+        CHECK_EQ(r->count(kA, x + 4, y + 8, x + 27, y + 23), 24 * 16);
+        CHECK_EQ(r->count(kA, right + 4, y + 8, right + 27, y + 23), 24 * 16);
+        CHECK(r->count(kUfcRed) > 20);
+        CHECK(r->count(kUfcBlue) > 20);
+        continue;
+      }
+      // The rows: the flag from x 3, the rows at y 0 and 29, 28 tall
+      CHECK_EQ(r->count(kA, 7, 8, 30, 23), 24 * 16);
+      CHECK_EQ(r->count(kA, 7, 37, 30, 52), 24 * 16);
+      CHECK_EQ(r->count(kUfcRed, 0, 0, 2, 27), 3 * 28);  // the corner bars
+      CHECK_EQ(r->count(kUfcBlue, 0, 29, 2, 56), 3 * 28);
+      CHECK(r->lit(33, 1, 143 < r->w ? 143 : r->w - 1, 16) > 30);  // the names in the 8x16 letters
+      CHECK(r->lit(33, 30, 143 < r->w ? 143 : r->w - 1, 45) > 20);
+      CHECK(r->lit(33, 19, 80, 26) > 10);  // the records
+    }
+    if (!next) {
+      // The square's state, clock, place and weight under the rows, the
+      // strip's right of them
+      CHECK(rq.lit(0, 58, 127, 127) > 150);
+      CHECK_EQ(rq.lit(33, 0, 127, 0), 0);
+      CHECK(rs.lit(146, 0, 255, 63) > 150);
+      CHECK_EQ(rs.lit(0, 58, 145, 63), 0);  // nothing under the strip's rows
+    }
     if (next) {
-      // Up next has no flags: the names and records stand alone
+      // Up next has no flags at 128x64 and 64x64: the names and records stand alone
       CHECK_EQ(rw.count(kA) + rn.count(kA), 0);
       CHECK(rn.count(kUfcSoft, 32, 19, 63, 35) > 20);
       continue;
