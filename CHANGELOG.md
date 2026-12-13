@@ -49,6 +49,7 @@ F1's new Look keeps the big track or the timing tower up all race on a 256x64 or
 
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
 
 ## v2026.12.1
