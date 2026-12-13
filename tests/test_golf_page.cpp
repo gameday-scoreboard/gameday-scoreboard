@@ -1021,14 +1021,70 @@ static void test_message_bigger() {
   CHECK_EQ(st.lit(0, 50, 255, 63), 0);
 }
 
-// Only the strip and the square get a screen-sized picture: three panels
-// side by side keep the 128 x 64 one, as do 128 x 64 and 64 x 64.
+// The strip, the square and three panels side by side get a screen-sized
+// picture; 128 x 64 and 64 x 64 keep the 128 x 64 one. Only three in a row
+// splits it into the scene and the side column.
 static void test_fills_screen() {
   CHECK(golf_fills_screen(256, 64));
   CHECK(golf_fills_screen(128, 128));
-  CHECK(!golf_fills_screen(192, 64));
+  CHECK(golf_fills_screen(192, 64));
   CHECK(!golf_fills_screen(128, 64));
   CHECK(!golf_fills_screen(64, 64));
+  CHECK(golf_side_column(192, 64));
+  CHECK(!golf_side_column(256, 64));
+  CHECK(!golf_side_column(128, 128));
+  CHECK(!golf_side_column(128, 64));
+  CHECK(!golf_side_column(64, 64));
+}
+
+// Three panels in a row (192 x 64): the scene draws its 128 x 64 picture on
+// the left, the same pixels as on a 128 x 64 screen, and the column beside it
+// lists the top of the board, seven golfers 9 px apart, the leader's name in
+// gold and the totals in red. Valimaki (followed, 12th) isn't in the top
+// seven, so he takes the seventh line in his colour in place of Penge. A
+// message keeps the whole width.
+static void test_three_wide() {
+  GolfBoard b = rsm_board(false, 100);
+  const std::vector<GolfExtra> extra = rsm_extra();
+  GolfPageIn in = page_in(b, &extra, 1000 + 3000, kGolfAllScenes);
+  GolfPageState ps3, ps2;
+  Pic three(192, 64), two(128, 64);
+  GolfCanvas c3 = three.canvas(), c2 = two.canvas();
+  in.now_ms = 1000;
+  CHECK(golf_draw(c3, in, ps3) == GolfScene::BOARD);
+  CHECK(golf_draw(c2, in, ps2) == GolfScene::BOARD);
+  in.now_ms = 1000 + 3000;
+  golf_draw(c3, in, ps3);
+  golf_draw(c2, in, ps2);
+  save(three, "three_wide_race");
+  int same = 0;
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 128; x++)
+      same += three.at(x, y) == two.at(x, y);
+  CHECK_EQ(same, 128 * 64);
+  // The rule at x 128, then seven lines of words, nothing under them
+  CHECK_EQ(three.count_in(kGolfRule, 128, 0, 128, 63), 64);
+  for (int i = 0; i < 7; i++)
+    CHECK(three.lit(129, i * 9, 191, i * 9 + 7) > 20);
+  CHECK_EQ(three.lit(129, 63, 191, 63), 0);
+  CHECK(three.count_in(kGolfGold, 147, 0, 191, 7) > 5);     // GREYSERMAN, leader
+  CHECK(three.count_in(kGolfRed, 170, 0, 191, 62) > 40);    // the totals
+  CHECK(three.count_in(kGolferColours[0], 147, 54, 191, 61) > 5);  // VALIMAKI
+  CHECK_EQ(three.count_in(kGolfWhite, 147, 54, 191, 61), 0);       // not PENGE
+  // Names cut to fit: "-13" is 15 px, so 5 letters from x 148
+  CHECK_EQ(three.lit(173, 0, 176, 7), 0);
+  CHECK_EQ(three.lit(129, 0, 129, 63), 0);  // a pixel clear of the rule
+  // A message keeps the whole width (no rule, words past x 128 for a long one)
+  GolfPageIn msg;
+  msg.msg_title = "GOLF";
+  msg.msg_sub = "No scores right now, trying again";
+  GolfPageState psm;
+  Pic m(192, 64);
+  GolfCanvas cm = m.canvas();
+  CHECK(golf_draw(cm, msg, psm) == GolfScene::COUNT);
+  save(m, "three_wide_message");
+  CHECK_EQ(m.count_in(kGolfRule, 128, 0, 128, 63), 0);
+  CHECK(m.lit(129, 0, 191, 63) > 0);
 }
 
 // The strip's round and hole lines start at x 168, after a place like T10
@@ -2711,6 +2767,7 @@ int main(int argc, char **argv) {
   test_recorded_bigger();
   test_message_bigger();
   test_fills_screen();
+  test_three_wide();
   test_strip_round_x();
   test_read_extras();
   test_card_colours();

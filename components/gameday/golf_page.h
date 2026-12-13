@@ -55,9 +55,12 @@ namespace espn {
 
 using GolfCanvas = ::golf::RaceCanvas;
 // The scenes have layouts for 128 x 64 and smaller, the 256 x 64 strip and
-// the 128 x 128 square. Any other screen bigger than 128 x 64 (three panels
-// side by side, 192 x 64) keeps the 128 x 64 picture in its corner.
-inline bool golf_fills_screen(int w, int h) { return w >= 256 || h >= 128; }
+// the 128 x 128 square. Three panels side by side (192 x 64) get a picture
+// their own size too: the 128 x 64 scene on the left and the leaders in a
+// 64 px column beside it (golf_side_column).
+inline bool golf_fills_screen(int w, int h) { return w >= 192 || h >= 128; }
+inline bool golf_side_column(int w, int h) { return w >= 192 && w < 256 && h < 128; }
+constexpr int kGolfColumnRows = 7;  // golfers in the side column, 9 px apart
 
 // Your golfer on the strip: the place starts at x 124 in the 24 px letters
 // and the round and hole lines sit after it, at x 168, or 4 px past a
@@ -2095,6 +2098,45 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       golf_film_text(c, texts.at[i], word, shirt, t);
 }
 
+// The side column on three panels in a row: the top of the board, one
+// golfer a line in the 8 px letters (place, surname, total), beside the
+// 128 x 64 scene the way the game page lists other scores. A followed golfer
+// past the lines shown takes the last line. Column x 0 is a dim rule.
+inline void golf_column(GolfCanvas &c, const GolfPageIn &in) {
+  golf_fill(c, 0, 0, 0, c.h - 1, kGolfRule);
+  if (in.board == nullptr)
+    return;
+  const GolfRow *show[kGolfColumnRows];
+  int n = 0;
+  for (const GolfRow &r : in.board->rows)
+    if (n < kGolfColumnRows && golf_drawable(r))
+      show[n++] = &r;
+  const GolfRow *you = golf_your_golfer(in);
+  if (you != nullptr && golf_drawable(*you) && n == kGolfColumnRows) {
+    bool listed = false;
+    for (int i = 0; i < n; i++)
+      listed = listed || show[i] == you;
+    if (!listed)
+      show[n - 1] = you;
+  }
+  for (int i = 0; i < n; i++) {
+    const GolfRow &r = *show[i];
+    const int y = i * 9;
+    char place[8], name[16], tot[8];
+    int total = 0;
+    golf_score(r.score, total);
+    golf_place_text(place, sizeof(place), r.place, r.tied, r.gone);
+    golf_par_text(tot, sizeof(tot), total);
+    // The name stops a space short of the total
+    const int x = 20, room = (c.w - golf_text_w(tot) - 3 - x) / golf_cell_w(GolfFont::F8);
+    golf_upper(name, sizeof(name), r.last, (size_t) (room < 1 ? 1 : room));
+    const uint32_t mine = golf_follow_rgb(in, r.id);
+    golf_text_r(c, x - 3, y, place, kGolfDim);  // T10 from x 2, a pixel clear of the rule
+    golf_text(c, x, y, name, mine != 0 ? mine : r.place == 1 ? kGolfGold : kGolfWhite);
+    golf_text_r(c, c.w, y, tot, golf_score_rgb(total));
+  }
+}
+
 }  // namespace detail
 
 // A message: the title over the line under it. On one panel or 128 x 64,
@@ -2121,6 +2163,22 @@ inline void golf_message(GolfCanvas &c, const char *title, const char *sub) {
 // Draws one frame: clears the canvas, lets Director pick the scene, and
 // draws it, or the message. The page calls this several times a second.
 inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps) {
+  // Three panels in a row: the scene at 128 x 64 on the left, the leaders
+  // beside it. A message keeps the whole width.
+  if (golf_side_column(c.w, c.h) && in.board != nullptr && in.msg_title[0] == '\0') {
+    const int stride = c.stride > 0 ? c.stride : c.w;
+    GolfCanvas left = c, col = c;
+    left.w = 128;
+    left.stride = col.stride = stride;
+    col.px = c.px != nullptr ? c.px + 128 : nullptr;
+    col.w = c.w - 128;
+    if (col.px != nullptr)
+      for (int y = 0; y < col.h; y++)
+        memset(col.px + (size_t) y * stride, 0, sizeof(uint16_t) * (size_t) col.w);
+    const GolfScene s = golf_draw(left, in, ps);
+    detail::golf_column(col, in);
+    return s;
+  }
   if (c.px != nullptr)
     for (int y = 0; y < c.h; y++)
       memset(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), 0, sizeof(uint16_t) * (size_t) c.w);
