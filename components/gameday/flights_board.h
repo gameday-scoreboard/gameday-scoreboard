@@ -431,12 +431,40 @@ inline void flb_128x128(F1Frame &f, const FlScene &s) {
     flb_next(f, s, 109);
 }
 
+// 192x64 (three modules in a row): the 128x64 board under the head bar that
+// runs the whole width, and in the 64 pixels right of it the next two planes,
+// nearest first, each its label over its distance, as the square's NEXT rows
+// have them.
+inline void flb_192x64(F1Frame &f, const FlScene &s) {
+  flb_128x64(f, s);
+  constexpr int kX = 132, kTop = 13;  // under the 10 + 1 + 1 rows of the head bar
+  const int right = f.w - 2;
+  f1_line(f, 129, kTop, 129, f.h - 1, kFlDim);
+  flb_text(f, kX, kTop + 1, "NEXT", kFlGrey, F1Font::F8);
+  uint8_t rows = 0;
+  for (uint8_t i = 0; i < s.sky->n && rows < 2; i++) {
+    if (i == s.card)
+      continue;
+    const Plane &q = s.sky->p[i];
+    const uint32_t rgb = rows == 0 ? kFlWhite : kFlLight;
+    const int y = kTop + 10 + 18 * rows++;
+    char dist[16];
+    flb_text(f, kX, y, plane_label(q), q.emergency ? kFlRed : rgb, F1Font::F8);
+    flb_text(f, right, y + 8, dist_text(dist, sizeof(dist), q.dist_km, s.metric), kFlGrey, F1Font::F8,
+             F1Align::RIGHT);
+  }
+  if (rows == 0)
+    flb_text(f, kX, kTop + 10, "none", kFlGrey, F1Font::F8);
+}
+
 inline void fl_board(F1Frame &f, const FlScene &s) {
   fl_frame_clear(f);
   if (f.w >= 256)
     flb_256x64(f, s);
   else if (f.h >= 128)
     flb_128x128(f, s);
+  else if (f.w >= 192)
+    flb_192x64(f, s);
   else if (f.w >= 128)
     flb_128x64(f, s);
   else

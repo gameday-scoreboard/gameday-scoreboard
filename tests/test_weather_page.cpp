@@ -942,7 +942,7 @@ static void ink_rows(const WxsText &t, int &top, int &bottom) {
 // coldest temperatures in F and C.
 static void test_big_layout() {
   static uint16_t px[256 * 128], pic[256 * 128];
-  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  const int sizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
   const WxForecast base = coppell();
   int drawn = 0;
   for (const auto &wh : sizes) {
@@ -1057,6 +1057,12 @@ static void test_big_layout() {
         CHECK_EQ((int) out.n, 4 + 15);
         CHECK_EQ((int) out.t[3].y, 15);
         CHECK_EQ(out.t[3].x + wxs_text_w(out.t[3].s, WxsFont::F8) / 2, 128 + 10);
+      } else if (wh[0] == 192) {
+        // Three modules in a row: three columns in the right 64
+        CHECK_EQ((int) out.n, 4 + 9);
+        CHECK_EQ((int) out.t[3].y, 15);
+        CHECK_EQ(out.t[3].x + wxs_text_w(out.t[3].s, WxsFont::F8) / 2, 128 + 10);
+        CHECK_EQ(out.t[9].x + wxs_text_w(out.t[9].s, WxsFont::F8) / 2, 128 + 42 + 10);
       } else {
         CHECK_EQ((int) out.n, 4);
       }
@@ -1082,6 +1088,36 @@ static void test_big_layout() {
     CHECK(out.t[0].font == WxsFont::F16 && out.t[0].x == 36 && out.t[0].y == 9);
     CHECK_EQ(px[11 * 64 + 37 + 24 + 1], f1_565(kWxsWhite));  // the ring's top
   }
+}
+
+// Three modules in a row, 192x64: the big picture has three hour columns in
+// the 64 pixels right of its words and leaves the next hours off its line;
+// the sky and the day ahead fill the width as they are and keep the line's
+// next hours turn.
+static void test_three_wide() {
+  const WxForecast f = coppell();
+  WxPageIn in = page_in(at(3, 20), 192, 64);
+  WxPageView sky;
+  wx_page_compose(in, f, sky);
+  CHECK_EQ((int) sky.cols, 0);
+  CHECK(has(round_of(in, f), "5 AM  42\xC2\xB0"));
+  in.look = WxLook::BIG;
+  WxPageView big;
+  wx_page_compose(in, f, big);
+  CHECK(big.look == WxLook::BIG);
+  CHECK_EQ((int) big.cols, (int) kWxColsThreeWide);
+  CHECK_STR(big.col[0].time, "5AM");
+  CHECK_STR(big.col[0].temp, "42\xC2\xB0");
+  CHECK_STR(big.col[2].time, "9AM");
+  const auto r = round_of(in, f);
+  CHECK_EQ(r.size(), (size_t) 3);
+  CHECK(!has(r, "5 AM  42\xC2\xB0"));
+  // The other shapes are as they were
+  CHECK_EQ((int) wx_page_cols(128, 64, WxLook::BIG), 0);
+  CHECK_EQ((int) wx_page_cols(64, 64, WxLook::BIG), 0);
+  CHECK_EQ((int) wx_page_cols(256, 64, WxLook::SKY), (int) kWxCols);
+  CHECK_EQ((int) wx_page_cols(128, 128, WxLook::DAY), (int) kWxCols);
+  CHECK_EQ((int) wx_page_cols(192, 64, WxLook::DAY), 0);
 }
 
 static void test_showing_and_after() {
@@ -1404,6 +1440,7 @@ int main() {
   test_layout();
   test_looks();
   test_big_layout();
+  test_three_wide();
   test_day();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);

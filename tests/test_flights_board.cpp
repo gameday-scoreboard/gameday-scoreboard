@@ -143,6 +143,35 @@ static void test_256x64() {
   CHECK(tidy(f));
 }
 
+// Three modules in a row, 192x64: the 128x64 board where it is, the head bar
+// the whole width, and the next two planes in the 64 pixels on the right.
+static void test_192x64() {
+  Scene sc;
+  scene(sc);
+  const F1Frame small = draw(sc, 128, 64);
+  F1Frame f = draw(sc, 192, 64);
+  CHECK(at(f, "SOUTHWEST", 2, 1, F1Font::F8, 0xFFFFFF));
+  CHECK(at(f, "SWA1555", 155, 1, F1Font::F8, 0xFFFFFF));  // at the right end of the bar
+  for (uint8_t i = 0; i < small.nt; i++) {
+    if (strcmp(small.t[i].s, "SWA1555") == 0)
+      continue;
+    const F1Text &t = small.t[i];
+    CHECK(at(f, t.s, t.x, t.y, t.font, t.rgb));
+  }
+  CHECK(at(f, "NEXT", 132, 14, F1Font::F8, kFlGrey));
+  CHECK(at(f, "JTL939", 132, 23, F1Font::F8, kFlWhite));
+  CHECK(at(f, "N5NR", 132, 41, F1Font::F8, kFlLight));
+  CHECK(exact(f, "EJA926") == nullptr);  // two planes fit
+  CHECK(f.nt == small.nt + 5);
+  CHECK(px(f, 129, 30) == f1_565(kFlDim) && px(f, 191, 5) != 0);  // the line, the bar out to the edge
+  CHECK(tidy(f));
+  // One plane in the sky: "none" under NEXT
+  sc.sky.n = 1;
+  f = draw(sc, 192, 64);
+  CHECK(at(f, "none", 132, 23, F1Font::F8, kFlGrey));
+  CHECK(tidy(f));
+}
+
 static void test_128x128() {
   Scene sc;
   scene(sc);
@@ -529,7 +558,8 @@ static void test_any_sky_is_tidy() {
   static const char *const kRoutes[][2] = {{"DAL", "HOU"}, {"SFO", "KGYI"}, {"KTKI", "LAX"}, {"KTKI", "KGYI"}};
   static const char *const kTypesSeen[] = {"B77W", "K35R", "CL30", "ZZZZ", ""};
   static const int32_t kAlts[] = {41000, 60000, -1200, 0, kAltUnknown};
-  for (const auto &wh : kSizes)
+  static const int kAllSizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
+  for (const auto &wh : kAllSizes)
     for (const char *call : kCalls)
       for (int r = -1; r < 4; r++)
         for (const char *type : kTypesSeen)
@@ -559,6 +589,7 @@ int main() {
   test_64();
   test_128x64();
   test_256x64();
+  test_192x64();
   test_128x128();
   test_bar_colors();
   test_no_airline();
