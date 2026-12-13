@@ -49,7 +49,7 @@ people; this file is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.11.3, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
