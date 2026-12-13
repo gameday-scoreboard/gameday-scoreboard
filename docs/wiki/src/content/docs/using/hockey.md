@@ -22,7 +22,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The clock and period** under the scores, like "12:34 2nd".
 - **Overtime** reads "OT". In the playoffs, where overtime goes on until someone scores, later periods read "2OT", "3OT" and so on.
 - **A shootout**, in the regular season, reads "SO".
-- **Intermissions** show ESPN's words, like "End of 1st", and the ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
+- **Intermissions** show ESPN's words, like "End of 1st", except after the second overtime and later ones, which read "End 2OT", "End 3OT" and so on to fit the clock row. The ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
 - **The ticker** with the last play. Turn it off with **Last play** under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
 
 On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
