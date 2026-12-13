@@ -1,8 +1,9 @@
 // Host tests for the UFC page (components/gameday/ufc.h, ufc_page.h): the
 // scoreboard and bout parsers on ESPN documents recorded on fight night
 // (UFC Fight Night: Adesanya vs Kopylov, 12/5/2026, and UFC 335, 12/12) and
-// before UFC 335, which bout the board shows for each follow choice, how often
-// it reads, the round clock and a round ESPN calls over while it's fought, the names and records, the fighters' pictures, the bout board
+// before UFC 335, which bout the board shows for each follow choice, how
+// often it reads, the round clock and a round ESPN calls over while it's
+// fought, the names and records, the fighters' pictures, the bout board
 // drawn at both widths, and the knockdown flash (ufc_moment.h).
 // Build with `make` in tests/.
 //   ./build/test_ufc --frames DIR    also writes the frames as PPM pictures
