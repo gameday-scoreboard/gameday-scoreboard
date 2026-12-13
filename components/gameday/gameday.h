@@ -1681,7 +1681,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
   void ufc_frame_();
-  void ufc_pictures_(const ::espn::UfcBout &b, int face, ::espn::UfcPageIn &in);
+  void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);
   bool ufc_due_();    // a read due now
   void start_ufc_job_();
