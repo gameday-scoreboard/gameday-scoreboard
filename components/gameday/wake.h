@@ -134,17 +134,20 @@ struct OwnerGames {
   bool scan_other{false};  // and another game of the owner's, which nothing reads while away
 };
 
-// For the night schedule. Away, a scan is too old to go by: no new one comes,
-// so a game it had on would keep the panel bright all night.
+// For the night schedule. Away, the game on the board counts until its final
+// is read, so picking a page during a night game doesn't bring the night
+// setting back early. A scan is too old to go by: no new one comes, so a game
+// it had on would keep the panel bright all night.
 inline bool owner_live_night(const OwnerGames &o) {
-  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed;
+  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed || (o.away && o.board);
 }
 
 // For Wake and After the game. Picking a page isn't the game ending, so away
-// the game counts until its final is read. Another game of the owner's counts
-// until the Scoreboard is back, since nothing reads its final.
+// the game counts until its final is read (owner_live_night). In Live games
+// another game of the owner's counts until the Scoreboard is back, since
+// nothing reads its final.
 inline bool owner_live_wake(const OwnerGames &o) {
-  return owner_live_night(o) || (o.away && (o.others ? o.scan_other : o.board));
+  return owner_live_night(o) || (o.away && o.others && o.scan_other);
 }
 
 struct WakeInputs {

@@ -5948,8 +5948,10 @@ void GamedayComponent::apply_job_() {
     }
   }
   // The once-a-minute read while away (job_away_) keeps the board current,
-  // but doesn't make a game the owner left count as on for night mode or
-  // the automatic update (followed_game_live_).
+  // but isn't a read for followed_live (wake.h): a game the owner turned the
+  // panel off during doesn't light it, and the automatic update doesn't wait
+  // on it (followed_game_live_). On a picked page the night schedule and the
+  // wake go by the game on the board instead (owner_live_night).
   if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
     this->game_read_ms_ = millis();
     // A job that read no game (a cup's team read, the season list, the
