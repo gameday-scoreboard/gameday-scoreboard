@@ -236,21 +236,23 @@ constexpr uint32_t kLeaderSweepGold = 0x785A0A;  // (120, 90, 10)
 // the rows at leader_row() over it.
 inline void draw_new_leader(RaceCanvas &c, float t, int j) {
   int w = c.w, h = c.h;
-  bool wide = film_wide(w);
-  int rh = wide ? 12 : 10;
+  bool wide = film_wide(w), tall = film_tall(h);
+  // The bar round the row's text: 1 px above the 8 px letters, or 5 above
+  // the 12 px ones on the square
+  const int y0 = tall ? -5 : -1, y1 = tall ? kTallRowH - 8 : (wide ? 12 : 10) - 2;
   film_clear(c);
-  LeaderRow r = leader_row(j, j, w, t);
+  LeaderRow r = leader_row(j, j, w, t, h);
   if (r.visible) {
-    draw_race_rect(c, 0, r.y - 1, w - 1, r.y + rh - 2, kLeaderBarGold);
+    draw_race_rect(c, 0, r.y + y0, w - 1, r.y + y1, kLeaderBarGold);
     int sx = leader_sweep_x(w, t);
     for (int d = -3; d <= 3; d++) {
       int x = sx + d;
       if (x < 0 || x >= w) continue;
       uint32_t rgb = scale_rgb(kLeaderSweepGold, 1.0f - (d < 0 ? -d : d) / 4.0f);
-      for (int y = r.y - 1; y <= r.y + rh - 2; y++) c.put(x, y, rgb);
+      for (int y = r.y + y0; y <= r.y + y1; y++) c.put(x, y, rgb);
     }
     if (film_time(Film::kNewLeader, t).phase >= kLeaderCrown)
-      draw_crown(c, wide ? 20 : 13, r.y - 2 - leader_crown_drop(t));
+      draw_crown(c, tall ? 22 : wide ? 20 : 13, r.y + (tall ? 2 : -2) - leader_crown_drop(t));
   }
   film_header_band(c);
   if (film_time(Film::kNewLeader, t).phase == kLeaderLead) film_footer_band(c, h - 9);
@@ -266,7 +268,7 @@ inline void draw_cut_line(RaceCanvas &c, float t) {
   int w = c.w, h = c.h;
   film_clear(c);
   FilmTime ft = film_time(Film::kCutLine, t);
-  int ly = cut_line_y(t);
+  int ly = cut_line_y(t, h);
   uint32_t rgb = ft.phase >= kCutSettle ? kFilmRed : scale_rgb(kFilmRed, 0.8f);
   for (int x = 0; x < w; x += 4) {
     c.put(x, ly, rgb);
@@ -467,9 +469,12 @@ inline void draw_back_nine(RaceCanvas &c, float t, const int *gaps, const uint32
   film_header_band(c);
   if (gaps == nullptr || colours == nullptr) return;
   if (n > 4) n = 4;
+  // The bar a row under its name: 2 px thick under the 12 px letters
+  const bool tall = film_tall(c.h);
   for (int i = 0; i < n; i++) {
-    int y = nine_row_y(i) + 9;
-    draw_race_line(c, 1, y, nine_bar_w(c.w, gaps[i], t), y, scale_rgb(colours[i], 0.6f));
+    int y = nine_row_y(i, c.h) + (tall ? 15 : 9);
+    for (int k = 0; k < (tall ? 2 : 1); k++)
+      draw_race_line(c, 1, y + k, nine_bar_w(c.w, gaps[i], t), y + k, scale_rgb(colours[i], 0.6f));
   }
 }
 

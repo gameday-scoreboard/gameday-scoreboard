@@ -37,12 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-F1's new Look keeps the big track or the timing tower up all race on a 256x64 or 128x128 screen, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
+Every Golf scene and film fills a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
 
 ### ✨ New
 
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
-- ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map** and the **Hole cam** fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
+- ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 
@@ -50,6 +50,7 @@ F1's new Look keeps the big track or the timing tower up all race on a 256x64 or
 
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
 
 ## v2026.12.1

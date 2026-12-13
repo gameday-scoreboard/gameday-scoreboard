@@ -294,6 +294,48 @@ static void test_live_games_night() {
   CHECK(same_steps(p.steps, {{23 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 30, WakeStep::SLEEP}}));
 }
 
+// Favorite teams through the night hours, the night schedule dark from 11 PM
+// to 7 AM and After the game on Turn off. The panel starts off and the wake
+// turns it on for a 10:30 PM NHL game; the owner picks the Clock at 12:15 AM,
+// and the final is read at 1:05 AM. Like Live games, the Clock keeps the panel
+// lit until the final, and the night setting comes back with the Clock up.
+static void test_favorites_night_clock() {
+  const int start = 22 * 60;
+  const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
+  const int clock_from = 24 * 60 + 15;
+
+  Panel p;
+  p.wake.on = 1;
+  p.wake.after = (uint8_t) After::OFF;
+  p.night.on = 1;
+  p.night.screen_off = 1;
+  p.power(false);
+
+  Expect e{"Favorite teams night, Clock picked", {
+      {22 * 60 + 15, kOff},
+      {22 * 60 + 30, kNear},
+      {23 * 60, kGame},
+      {25 * 60 + 5, kNightGame},   // the Clock picked at 12:15 AM: still the game
+      {25 * 60 + 35, kDark},       // the final with the Clock up: the night setting is back
+      {27 * 60, kAsleep},
+  }};
+
+  for (int m = start; m < 27 * 60; m++) {
+    WakeFacts f;
+    f.favorites = true;
+    f.showing = m >= clock_from ? Showing::PICKED : Showing::BOARD;
+    if (m >= kick && m < final) {
+      // The board shows the live favorite, read once a minute on the Clock
+      f.fav_in = true;
+      f.board_in = true;
+    }
+    if (m < kick)
+      f.kick = at_minute(kick);
+    e.check(m, p.tick(m, f, League::NHL, League::NHL));
+  }
+  CHECK(same_steps(p.steps, {{22 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 35, WakeStep::SLEEP}}));
+}
+
 // The rules the walks build their inputs with, one at a time.
 static void test_facts() {
   WakeFacts f;
@@ -306,6 +348,14 @@ static void test_facts() {
   f.showing = Showing::PICKED;
   CHECK(!followed_live(f));
   CHECK(owner_games(f).away);
+  // but the game on the board, read once a minute there, still counts for
+  // the night schedule and the wake until its final
+  CHECK(owner_live_night(owner_games(f)));
+  CHECK(owner_live_wake(owner_games(f)));
+  f.fav_in = false;
+  CHECK(!owner_live_night(owner_games(f)));
+  CHECK(!owner_live_wake(owner_games(f)));
+  f.fav_in = true;
   f.weather = true;
   CHECK(followed_live(f));
   CHECK(!owner_games(f).away);
@@ -365,6 +415,7 @@ int main() {
   test_facts();
   test_favorites_day();
   test_live_games_night();
+  test_favorites_night_clock();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
