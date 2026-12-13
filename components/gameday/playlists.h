@@ -681,10 +681,8 @@ inline SchedTick schedule_tick(int want, const SchedSaved &saved, const SchedPan
       t.mark = saved;
       return t;
     }
-    if (saved.pending == (uint8_t) SchedDo::GO_BACK) {
-      t = schedule_go_back(saved, panel);
-      return t;  // saved: all 0
-    }
+    if (saved.pending == (uint8_t) SchedDo::GO_BACK)
+      return schedule_go_back(saved, panel);
   }
   const SchedStep st = schedule_step(want, saved.applied, panel.active, panel.locked, panel.other);
   if (st.start) {
