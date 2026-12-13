@@ -2291,6 +2291,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown route"})
             if "screen_starting" in FAIL:
                 return self._json(409, {"error": "starting"})
+            if entity("Select Page")["value"] == "Effects":
+                return self._json(200, {"drawn": "effects"})
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)

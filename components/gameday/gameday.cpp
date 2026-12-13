@@ -11794,8 +11794,14 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
   // while the copying starts, which takes one loop (the web server sends only
-  // a few codes, and anything else as 500).
+  // a few codes, and anything else as 500). Effects draws straight into the
+  // HUB75 display with LVGL paused, so while it is up there is no picture
+  // here, and the answer says so as JSON in place of a stale one.
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
+    if (this->fx_page_is_("Effects")) {
+      request->send(200, "application/json", "{\"drawn\":\"effects\"}");
+      return;
+    }
     if (!this->mirror_.asked(millis())) {
       request->send(409, "application/json", "{\"error\":\"starting\"}");
       return;

@@ -4224,6 +4224,10 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await request.post("/select/Select%20Page/set?option=Smart%20board");
   await expect(mirror).toBeVisible();
   await expect(page.locator("#sbView")).toBeHidden();
+  // Effects is drawn outside the panel's pages: the board names the effect
+  await request.post("/select/Select%20Page/set?option=Effects");
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#pageView")).toHaveText("Playing the Matrix effect");
   await request.post("/select/Select%20Page/set?option=Scoreboard");
   await expect(mirror).toBeHidden();
   await expect(page.locator("#mirrorTag")).toBeHidden();
@@ -4248,7 +4252,7 @@ test("on firmware without the live screen the board names the page the panel sho
   const view = page.locator("#pageView");
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
-  const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
+  const pages = [["Clock", "Showing the clock"], ["Effects", "Playing the Matrix effect"],
     ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"], ["Score ticker", "Showing the score ticker"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));

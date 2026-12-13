@@ -1248,7 +1248,9 @@ const homeColleges = (state) => {
   // own pixels, read twice a second while this tab is in view. The answer is
   // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
   // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
-  // route answers 404, and the board keeps the page's name.
+  // route answers 404, and the board keeps the page's name. Effects is drawn
+  // outside the panel's own pages, so there is no picture of it to read: the
+  // board says which effect is playing instead.
   const MIRROR_MS = 500;
   const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, buf: null, w: 0, h: 0 };
   const mirrorCanvas = $("#mirror");
@@ -1357,10 +1359,12 @@ const homeColleges = (state) => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
     const on = page === "Smart board";
-    mirrorWant(away);
+    const fx = page === "Effects";
+    mirrorWant(away && !fx);
     $("#board").classList.toggle("away", away);
     $("#pageView").hidden = !away || on;
-    $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
+    const effect = fx && entValue("Effect");
+    $("#pageView").textContent = !away || on ? "" : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
     $("#sbView").hidden = !on;
     if (!on) return;
     let any = false;
