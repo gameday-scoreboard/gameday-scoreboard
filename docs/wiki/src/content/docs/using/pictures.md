@@ -41,8 +41,10 @@ The picture card works like the [message card](/using/messages/#a-message-card):
 - It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**.
 - It takes turns with the message card, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message card on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**.
 
+The iPhone app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
+
 :::note[Coming in the next app update]
-When a message card on **Whenever no game is on** holds the board, a picture you add gets no turn, and the app says so, on iPhone and Android: "Added, but the message card holds the board between games, so the picture won't come up." To give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**. The note changes back to "It's up next" once you do.
+The Android app says so too when a message card holds the board.
 :::
 
 ## Delete a picture

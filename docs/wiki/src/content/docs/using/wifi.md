@@ -89,8 +89,10 @@ After you save, the panel checks which networks it can see. If the new one is in
 
 If your phone isn't on the new network, the page can't reach the panel after the switch. Join your phone to that network, then open the panel's address again.
 
+The Game Day app on iPhone has **Add network** too, under Wi-Fi networks in **Device**.
+
 :::note[Coming in the next app update]
-The Game Day app gets **Add network** too.
+The Android app gets **Add network** too.
 :::
 
 ## When Wi-Fi drops
