@@ -3461,28 +3461,31 @@ test("a Panel size change the panel restarted without says so after the reload",
   await expect(page.locator("#toast")).not.toHaveText(/restarted without/);
 });
 
-// A change that did save keeps waiting for the restart: the page saw it in
-// the state once and stops asking.
+// A change that did save keeps waiting for the restart: the page reads the
+// state back once, sees the change, and only probes the restart after that.
+// Counted in the order the requests come, not timed.
 test("a Panel size change the panel saved keeps waiting for the restart", async ({ page, request }) => {
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
   await unfold(page, "#matrixCard");
   await toastLog(page);
-  let at = 0;
-  const reads = [];
-  page.on("request", (r) => { if (at && new URL(r.url()).pathname === "/gameday/state") reads.push(Date.now() - at); });
-  at = Date.now();
+  const order = [];
+  let on = false;
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (on && (path === "/gameday/state" || path === "/update/Firmware")) order.push(path === "/gameday/state" ? "state" : "probe");
+  });
+  on = true;
   await page.getByRole("radio", { name: "Game plus other scores" }).click();
   await expectSet(request, { big: "scores" });
-  // The read back, 5 seconds or more after the change.
-  await expect.poll(() => reads.filter((t) => t >= 5000).length, { timeout: 15000 }).toBeGreaterThan(0);
-  const seen = reads.length;
-  // Two more probes of the restart, and no more state reads.
-  let probes = 0;
-  page.on("request", (r) => { if (new URL(r.url()).pathname === "/update/Firmware") probes++; });
-  await expect.poll(() => probes, { timeout: 15000 }).toBeGreaterThan(1);
-  expect(reads.length).toBe(seen);
+  // From the first probe of the restart on: the read back, then two more
+  // probes after it. (A state read before the first probe is the page's
+  // usual read after a set.)
+  const waiting = () => (order.includes("probe") ? order.slice(order.indexOf("probe")) : []);
+  const probesAfterRead = () => (waiting().includes("state") ? waiting().slice(waiting().indexOf("state") + 1).filter((x) => x === "probe").length : 0);
+  await expect.poll(probesAfterRead, { timeout: 20000 }).toBeGreaterThan(1);
+  expect(waiting().filter((x) => x === "state")).toHaveLength(1);
   await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game plus other scores/);
   expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting to show Game plus other scores"]);
 });

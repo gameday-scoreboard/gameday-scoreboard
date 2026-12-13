@@ -4711,6 +4711,9 @@ const homeColleges = (state) => {
   // that fails skips the restart, so a panel still up 5 seconds on without it
   // never took it. One that went down is checked again after the reload.
   const waitForReboot = (fromVersion, line, want) => {
+    // The 5 second read assumes a panel that took the change is down by then:
+    // panel_layout restarts 1 second after the save. A panel still up then,
+    // without the change, never took it.
     const landed = want && Object.keys(want).length ? landedAs(want) : null;
     const started = Date.now();
     let sawDown = false;
