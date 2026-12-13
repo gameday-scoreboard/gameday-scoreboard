@@ -392,9 +392,9 @@ static void check_frame(const F1Frame &f, const char *what) {
 
 // Every scene and moment at every size, at this point in the race.
 static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms) {
-  static F1PageState ps[4];
-  static const int kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
-  for (int z = 0; z < 4; z++) {
+  static F1PageState ps[5];
+  static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
+  for (int z = 0; z < 5; z++) {
     F1Frame f;
     f.w = kSizes[z][0];
     f.h = kSizes[z][1];

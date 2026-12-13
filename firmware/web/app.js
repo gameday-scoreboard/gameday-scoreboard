@@ -3545,9 +3545,28 @@ const homeColleges = (state) => {
   // panels as a tile's value, and the other keys as the state has them.
   const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
   const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
+  // A change the panel restarted for, kept over the reload for this tab and 10
+  // minutes: the first state after it says whether the change is there.
+  const WANT_KEY = "restartWant";
+  const keepWant = (want) => {
+    try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
+  };
+  let wantChecked = false;
+  const checkWant = () => {
+    if (wantChecked) return;
+    wantChecked = true;
+    let w = null;
+    try {
+      w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
+      sessionStorage.removeItem(WANT_KEY);
+    } catch (_) {}
+    if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+      toast("The panel restarted without that change. Try again.");
+  };
   let panelSending = false;  // a Panel size change is on its way to the panel
   const renderPanels = () => {
     if (!S || !S.panels) return;
+    checkWant();
     const rows = S.rows || 1;
     const cur = shapeOf(S);
     $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
@@ -3576,7 +3595,7 @@ const homeColleges = (state) => {
       panelSending = false;
       if (!ok) return wait(false);
       toast(as);
-      waitForReboot("", as + ". This page reconnects when the panel is back.", landedAs(want));
+      waitForReboot("", as + ". This page reconnects when the panel is back.", want);
       toBoard();
     };
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
@@ -3688,7 +3707,7 @@ const homeColleges = (state) => {
       if (typeof doc.big === "string" && took("big")) want.big = doc.big;
       if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
       const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-      waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", landedAs(want));
+      waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
       toBoard();
       return;
     }
@@ -4682,10 +4701,12 @@ const homeColleges = (state) => {
     showPane("board");
     $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  // landed: for a settings change, given the panel's state, whether the change
-  // is there. The panel answers a set before it saves, and a save that fails
-  // skips the restart, so a panel still up 5 seconds on without it never took it.
-  const waitForReboot = (fromVersion, line, landed) => {
+  // want: for a settings change, what the panel's state should read once it
+  // took it (landedAs). The panel answers a set before it saves, and a save
+  // that fails skips the restart, so a panel still up 5 seconds on without it
+  // never took it. One that went down is checked again after the reload.
+  const waitForReboot = (fromVersion, line, want) => {
+    const landed = want && Object.keys(want).length ? landedAs(want) : null;
     const started = Date.now();
     let sawDown = false;
     let sawInstalling = false;
@@ -4720,7 +4741,11 @@ const homeColleges = (state) => {
           const changed = j.current_version && fromVersion !== "" && j.current_version !== fromVersion;
           const settled = !String(j.state || "").toUpperCase().includes("INSTALLING");
           // Once the device has been seen down, a settled answer means it is back.
-          if (changed || (sawDown && settled)) { location.reload(); return; }
+          if (changed || (sawDown && settled)) {
+            if (landed) keepWant(want);
+            location.reload();
+            return;
+          }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
           // version failed (a download or checksum error): say so now. One

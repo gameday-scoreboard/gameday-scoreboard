@@ -3441,6 +3441,26 @@ test("a Panel size change the panel didn't save says so and can be made again", 
   await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(0);
 });
 
+// A save that failed on a panel that restarts anyway (the restart was already
+// under way): the page reloads, and the first state after it says the change
+// isn't there.
+test("a Panel size change the panel restarted without says so after the reload", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 1 }, ["nosave_restart"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await page.getByRole("button", { name: "128x128", exact: true }).click();
+  await expectSet(request, { panels: "2x2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
+  await expect(page.locator("#toast")).toHaveText("The panel restarted without that change. Try again.", { timeout: 20000 });
+  await expect(page.locator("#gone")).toBeHidden();
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  // Read once: another reload says nothing.
+  await page.reload();
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#toast")).not.toHaveText(/restarted without/);
+});
+
 // A change that did save keeps waiting for the restart: the page saw it in
 // the state once and stops asking.
 test("a Panel size change the panel saved keeps waiting for the restart", async ({ page, request }) => {

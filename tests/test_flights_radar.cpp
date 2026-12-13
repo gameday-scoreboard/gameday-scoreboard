@@ -15,11 +15,13 @@ struct Screen {
   int w, h, cx, cy, r;
   int at[4][2];
 };
-static const Screen kScreens[4] = {
+static const Screen kScreens[5] = {
     {64, 64, 32, 22, 21, {{32, 19}, {27, 24}, {42, 30}, {43, 11}}},
     {128, 64, 31, 32, 30, {{31, 28}, {24, 35}, {45, 44}, {46, 17}}},
     {256, 64, 32, 32, 30, {{32, 28}, {25, 35}, {46, 44}, {47, 17}}},
     {128, 128, 64, 46, 44, {{64, 41}, {53, 50}, {84, 63}, {86, 24}}},
+    // Three modules in a row: the strip's scope, its card 64 pixels narrower
+    {192, 64, 32, 32, 30, {{32, 28}, {25, 35}, {46, 44}, {47, 17}}},
 };
 static const Screen &kSquare = kScreens[3];
 
@@ -255,6 +257,16 @@ static void test_details() {
   CHECK(says(f, "1,875 ft  185 mph", kFlWhite) && says(f, "Overhead in 24 s", kFlCyan));
   CHECK(says(f, "next JTL939", kFlGrey));
 
+  // 192x64: the strip's card to the nearer edge, the speed and the next
+  // plane left out, the route in its full size
+  f = draw(kScreens[4], sc.s);
+  CHECK(says(f, "Southwest", kFlGrey) && says(f, "DAL > HOU", kFlGold) && says(f, "737-700", kFlLight));
+  CHECK(text(f, "DAL > HOU")->font == F1Font::F16);
+  CHECK(says(f, "1,875 ft", kFlWhite) && says(f, "Overhead in 24 s", kFlCyan));
+  CHECK(text(f, "next JTL939") == nullptr && count(f, 0xEBEBF0) == 0);
+  for (int i = 0; i < f.nt; i++)
+    CHECK(f.t[i].x + f1_text_w(f.t[i].s, f.t[i].font) <= 190);
+
   f = draw(kSquare, sc.s);
   CHECK(says(f, "DAL > HOU", kFlGold) && says(f, "737-700 1,875ft 185mph", kFlLight));
   CHECK(says(f, "Overhead in 24 s", kFlCyan));
@@ -294,7 +306,7 @@ static void test_no_route() {
 
     sc.sky.p[0].reg[0] = '\0';
     f = draw(k, sc.s);
-    CHECK(says(f, k.w == 256 ? "Boeing 737-700" : "737-700", kFlLight));
+    CHECK(says(f, k.w >= 192 ? "Boeing 737-700" : "737-700", kFlLight));
     CHECK(tidy(f, k, sc.s));
 
     // No callsign: the registration is the label; nothing at all, the address

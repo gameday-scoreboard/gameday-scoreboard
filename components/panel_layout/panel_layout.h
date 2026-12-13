@@ -27,7 +27,8 @@ class PanelLayout : public Component {
   uint8_t rows() const { return this->rows_; }
   uint8_t max_cols() const { return this->max_cols_; }
   uint8_t max_rows() const { return this->max_rows_; }
-  // Saves the new shape and reboots a second later so the page can answer.
+  // Saves the new shape and reboots a second later so the page can answer;
+  // a shape that didn't save keeps the old one and doesn't reboot.
   void set_shape(uint8_t cols, uint8_t rows);
   // What a bigger screen shows (panel_shape.h kBigGame, kBigScores). A change
   // is saved and restarts the device, as a new shape does.
