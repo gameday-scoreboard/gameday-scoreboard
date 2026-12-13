@@ -1743,7 +1743,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // them there and zeroes this byte, so it is spare again.
     uint8_t old_golf_tours;
     uint8_t sched_tourney;  // the tournament row playing before (tourney.h), 1 up; 0 = none, as older firmware saved
-    uint8_t spare[2];
+    // A start or end of the hours saved but not done yet (a SchedDo, 0 none),
+    // left by a power cut halfway through. Was spare: 0 from older firmware.
+    uint8_t sched_pending;
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(Prefs10) == 104,
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1751,7 +1754,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   Prefs10 prefs10_{};
   // The schedule's fields of a Prefs10, to and from playlists.h's SchedSaved.
   static ::espn::SchedSaved sched_saved_(const Prefs10 &p) {
-    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode};
+    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode, p.sched_pending};
   }
   static void put_sched_(Prefs10 &p, const ::espn::SchedSaved &s) {
     p.sched_applied = (int8_t) s.applied;
@@ -1759,6 +1762,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     p.sched_sport = s.sport;
     p.sched_tourney = s.tourney;
     p.sched_mode = s.mode;
+    p.sched_pending = s.pending;
   }
   // Live games or a remote button's team or league is up, not a playlist.
   bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
