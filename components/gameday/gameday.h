@@ -42,6 +42,7 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "screen_mirror.h"
 #include "countdown.h"
 #include "espn_parse.h"
 #include "fav_names.h"
@@ -1181,6 +1182,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // 0 while none plays. preview_dark_ is the main loop's screen_dark(), read
   // by the web server task to refuse a preview nobody would see.
   ::espn::PreviewBody preview_in_;
+#ifdef USE_LVGL
+  // GET /gameday/screen: the screen as drawn, for the device page and the apps.
+  ScreenMirror mirror_;
+#endif
   std::mutex preview_mutex_;
   ::espn::PreviewBody preview_next_;
   ::espn::GdpvInfo preview_next_info_;

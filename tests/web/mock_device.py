@@ -31,6 +31,14 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/screen   the screen as drawn (screen_mirror.h): RGB565 little-endian,
+                         X-Frame-Size "128x64", X-Frame-Seq (two a second here);
+                         204 when ?seq= is the current one. The picture is a frame
+                         in a color for the page in Select Page with a bar that
+                         moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
+                         exists (for screenshots). fail "screen" is firmware
+                         without it (404), "screen_starting" a panel that hasn't
+                         started copying yet (503)
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -79,6 +87,7 @@ import itertools
 import json
 import os
 import re
+import struct
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -2178,6 +2187,25 @@ def apply_demo(q):
         DEMO["kind"] = "off"
 
 
+def screen_frame(page, seq):
+    """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
+    a color for the page and a bar at a column that moves with seq."""
+    d = os.environ.get("MOCK_SCREEN_DIR")
+    if d:
+        f = Path(d) / (page + ".rgb565")
+        if f.is_file():
+            return f.read_bytes()
+    w, h = 128, 64
+    color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
+    px = [0] * (w * h)
+    for x in range(w):
+        px[x] = px[(h - 1) * w + x] = color
+    for y in range(h):
+        px[y * w] = px[y * w + w - 1] = color
+        px[y * w + 2 + seq % (w - 4)] = 0xFFFF
+    return struct.pack("<%dH" % (w * h), *px)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2257,6 +2285,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/screen":
+            if "screen" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "screen_starting" in FAIL:
+                return self._json(503, {"error": "starting"})
+            seq = str(int(time.time() * 2))
+            if parse_qs(u.query).get("seq", [""])[0] == seq:
+                self.send_response(204)
+                self.end_headers()
+                return
+            body = screen_frame(entity("Select Page")["value"], int(seq))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Frame-Size", "128x64")
+            self.send_header("X-Frame-Seq", seq)
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if u.path == "/gameday/report":
             if "report" in FAIL:
                 return self._json(404, {"error": "unknown route"})

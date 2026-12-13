@@ -2966,6 +2966,7 @@ void GamedayComponent::loop() {
     this->draw_(this->last_fields_);
 #ifdef USE_LVGL
   PageChanger::get().tick(millis());  // a page change held too long goes ahead
+  this->mirror_.tick(millis());  // GET /gameday/screen starts and stops the copying
 #endif
 #ifdef GAMEDAY_BETA_CHANNEL
   if (this->update_check_ == ::espn::UpdateCheck::RUNNING)
@@ -11712,6 +11713,37 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     request->send(200, "application/json", body.c_str());
     return;
   }
+#ifdef USE_LVGL
+  // The screen as drawn: RGB565, little-endian, row by row. X-Frame-Size is
+  // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
+  // back the seq it has (?seq=) gets 204 when nothing changed since. 503
+  // while the copying starts, which takes one loop.
+  if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
+    if (!this->mirror_.asked(millis())) {
+      request->send(503, "application/json", "{\"error\":\"starting\"}");
+      return;
+    }
+    // Two buffers: the web server keeps a header's text until it sends.
+    char num[12], size[16];
+    snprintf(num, sizeof(num), "%u", (unsigned) this->mirror_.seq());
+    if (request->arg("seq") == num) {
+      request->send(204);
+      return;
+    }
+    const uint8_t *pic = this->mirror_.snapshot();
+    if (pic == nullptr) {
+      request->send(503, "application/json", "{\"error\":\"starting\"}");
+      return;
+    }
+    auto *res = request->beginResponse(200, "application/octet-stream", pic, this->mirror_.bytes());
+    res->addHeader("X-Frame-Seq", num);
+    snprintf(size, sizeof(size), "%dx%d", this->mirror_.width(), this->mirror_.height());
+    res->addHeader("X-Frame-Size", size);
+    res->addHeader("Cache-Control", "no-store");
+    request->send(res);
+    return;
+  }
+#endif
   // Free heap right now, in KiB, for bench and burn-in scripts. The Free Heap
   // sensors only read every 5 minutes so Home Assistant isn't logging them.
   if (url == StringRef("/gameday/heap") && request->method() == HTTP_GET) {

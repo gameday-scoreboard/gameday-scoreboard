@@ -4148,8 +4148,8 @@ test("the Brightness slider sets the panel's light's brightness, 1 to 255", asyn
   await expect(page.locator(".boardctl .val")).toHaveText("78%");
 });
 
-test("the board shows the Smart board's rows, in their colors, while the panel shows it", async ({ page, request }) => {
-  await reset(request);
+test("on firmware without the live screen the board shows the Smart board's rows, in their colors", async ({ page, request }) => {
+  await reset(request, {}, ["screen"]);
   await page.goto("/");
   const post = (path) => request.post(path);
   await post("/text/Smart%20board%20row%201/set?value=" + encodeURIComponent("[red] Front Door [#00FF64]Locked"));
@@ -4199,8 +4199,51 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await expect(lines.nth(0)).toHaveText("Empty");
 });
 
-test("the board names the page the panel shows instead of its game message", async ({ page, request }) => {
+test("the board shows the panel's own screen on a page other than the Scoreboard", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const mirror = page.locator("#mirror");
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(mirror).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#msg")).toBeHidden();
+  // The mock's picture is a frame in a color: the top left LED is lit.
+  const lit = () => mirror.evaluate((c) => {
+    const d = c.getContext("2d").getImageData(Math.floor(c.width / 256), Math.floor(c.width / 256), 1, 1).data;
+    return d[0] + d[1] + d[2] > 200;
+  });
+  await expect.poll(lit).toBe(true);
+  // It keeps reading: the moving bar changes the picture.
+  const shot = () => mirror.evaluate((c) => c.toDataURL());
+  const first = await shot();
+  await expect.poll(shot, { timeout: 5000 }).not.toBe(first);
+  // The Smart board is drawn from the panel too, not from the rows
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#sbView")).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#mirrorTag")).toBeHidden();
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
+test("the board names the page while the panel starts sending its screen", async ({ page, request }) => {
+  await reset(request, {}, ["screen_starting"]);
+  await page.goto("/");
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await expect(page.locator("#pageView")).toHaveText("Showing the weather");
+  await expect(page.locator("#mirror")).toBeHidden();
+  await reset(request);  // the panel started copying
+  await expect(page.locator("#mirror")).toBeVisible();
+  await expect(page.locator("#pageView")).toBeHidden();
+});
+
+test("on firmware without the live screen the board names the page the panel shows", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] }, ["screen"]);
   await page.goto("/");
   const view = page.locator("#pageView");
   await expect(page.locator("#msg")).toHaveText("No live games right now");
@@ -4232,16 +4275,16 @@ test("a live game on the board gives way to the page the panel shows", async ({ 
   await expect(page.locator("#gstate")).toBeVisible();
   await expect(page.locator("#tA")).toBeVisible();
   await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(page.locator("#pageView")).toHaveText("Showing the clock");
+  await expect(page.locator("#mirror")).toBeVisible();
   await expect(page.locator("#gstate")).toBeHidden();
   await expect(page.locator("#tA")).toBeHidden();
   await request.post("/select/Select%20Page/set?option=Scoreboard");
-  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#mirror")).toBeHidden();
   await expect(page.locator("#tA")).toBeVisible();
 });
 
-test("an empty Smart board says where its rows come from", async ({ page, request }) => {
-  await reset(request);
+test("on firmware without the live screen an empty Smart board says where its rows come from", async ({ page, request }) => {
+  await reset(request, {}, ["screen"]);
   await page.goto("/");
   await request.post("/select/Select%20Page/set?option=Smart%20board");
   await expect(page.locator("#sbView .sbhint")).toHaveText("Send rows from Home Assistant");

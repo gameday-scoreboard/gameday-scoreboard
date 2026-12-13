@@ -155,6 +155,8 @@ const homeColleges = (state) => {
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
       <div class="pageview" id="pageView" hidden></div>
+      <canvas class="mirror" id="mirror" hidden aria-label="What the panel shows now"></canvas>
+      <div class="mirrortag" id="mirrorTag" hidden><i></i>Live from your panel</div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -1223,10 +1225,121 @@ const homeColleges = (state) => {
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
+  // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
+  // While a page other than the Scoreboard is up, the board shows the panel's
+  // own pixels, read twice a second while this tab is in view. The answer is
+  // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
+  // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
+  // route answers 404, and the board keeps the page's name.
+  const MIRROR_MS = 500;
+  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, buf: null, w: 0, h: 0 };
+  const mirrorCanvas = $("#mirror");
+  const mirrorShow = (on) => {
+    mirror.shown = on;
+    mirrorCanvas.hidden = !on;
+    $("#mirrorTag").hidden = !on;
+    $("#board").classList.toggle("mirrored", on);
+  };
+  // Each pixel a round LED, the size the board's width allows, no taller
+  // than 384 CSS pixels for a square screen.
+  const mirrorDraw = () => {
+    const { buf, w, h } = mirror;
+    if (!buf) return;
+    const room = Math.max(160, $("#board").clientWidth - 36);
+    const p = Math.max(2, Math.min(Math.floor(room / w), Math.floor(384 / h), 8));
+    const dpr = window.devicePixelRatio || 1;
+    const cw = w * p, ch = h * p;
+    if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
+      mirrorCanvas.width = Math.round(cw * dpr);
+      mirrorCanvas.height = Math.round(ch * dpr);
+      mirrorCanvas.style.width = cw + "px";
+      mirrorCanvas.style.height = ch + "px";
+    }
+    const g = mirrorCanvas.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, cw, ch);
+    const r = p * 0.42;
+    // The dark LEDs first, in one path, then each lit one in its color.
+    g.fillStyle = "#0d1015";
+    g.beginPath();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (buf[y * w + x]) continue;
+        g.moveTo(x * p + p / 2 + r, y * p + p / 2);
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+      }
+    }
+    g.fill();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = buf[y * w + x];
+        if (!v) continue;
+        g.fillStyle = `rgb(${((v >> 11) * 255 / 31) | 0},${(((v >> 5) & 63) * 255 / 63) | 0},${((v & 31) * 255 / 31) | 0})`;
+        g.beginPath();
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+        g.fill();
+      }
+    }
+  };
+  const mirrorNext = (ms) => {
+    clearTimeout(mirror.timer);
+    mirror.timer = mirror.want && !mirror.gone ? setTimeout(mirrorRead, ms) : 0;
+  };
+  const mirrorRead = async () => {
+    if (!mirror.want || mirror.gone || mirror.busy) return;
+    if (document.hidden) return mirrorNext(MIRROR_MS);
+    mirror.busy = true;
+    let wait = MIRROR_MS;
+    const ctl = new AbortController();
+    const kill = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch("/gameday/screen?seq=" + encodeURIComponent(mirror.seq), { cache: "no-store", signal: ctl.signal });
+      if (r.status === 404) {
+        mirror.gone = true;
+        mirrorShow(false);
+      } else if (r.status === 503) {
+        wait = 300;  // the panel starts copying on its next loop
+      } else if (r.ok && r.status !== 204) {
+        const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");
+        const data = await r.arrayBuffer();
+        const w = size ? +size[1] : 0, h = size ? +size[2] : 0;
+        if (w > 0 && h > 0 && data.byteLength === w * h * 2) {
+          mirror.buf = new Uint16Array(data);  // little-endian, as the panel keeps it
+          mirror.w = w;
+          mirror.h = h;
+          mirror.seq = r.headers.get("X-Frame-Seq") || "";
+          if (mirror.want) {
+            mirrorShow(true);
+            mirrorDraw();
+          }
+        }
+      }
+    } catch (e) {
+      wait = 2000;
+    }
+    clearTimeout(kill);
+    mirror.busy = false;
+    mirrorNext(wait);
+  };
+  const mirrorWant = (on) => {
+    if (on === mirror.want) return;
+    mirror.want = on;
+    mirror.seq = "";
+    if (!on) {
+      mirrorShow(false);
+      mirror.buf = null;
+    }
+    mirrorNext(0);
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) mirrorNext(0); });
+  window.addEventListener("resize", () => { if (mirror.shown) mirrorDraw(); });
+
   const renderPage = () => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
     const on = page === "Smart board";
+    mirrorWant(away);
     $("#board").classList.toggle("away", away);
     $("#pageView").hidden = !away || on;
     $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";

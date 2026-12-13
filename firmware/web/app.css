@@ -162,6 +162,11 @@ button { font: inherit; color: inherit; }
 .board.away .ticker, .board.away .play, .board.away .splash { display: none; }
 .board.away { padding-top: 18px; }
 .sbview { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
+.board .mirror { display: block; margin: 0 auto 4px; }
+.board.mirrored .pageview, .board.mirrored .sbview { display: none; }
+.board.dim .mirror { opacity: .35; filter: grayscale(1); }
+.mirrortag { position: absolute; top: 10px; left: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
