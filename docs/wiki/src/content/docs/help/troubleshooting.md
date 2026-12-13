@@ -37,7 +37,7 @@ If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wa
 
 Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
 
-**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. That address alone opens the device page, so add `/wifi` for the setup page.
+**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. On a panel that was set up before, that address alone opens the device page instead, so add `/wifi` for the setup page.
 
 ## The panel says Lost Wi-Fi
 
