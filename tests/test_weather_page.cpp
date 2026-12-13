@@ -639,6 +639,39 @@ static void test_held() {
   part.n_hours = 0;
   CHECK_STR(held(part, at(5, 0), WxHold::RAIN_WIND, 64, 64), "Wind 20 mph");
 
+  // A sunrise from 10:00 on, as in Anchorage in December (10:15 AM, sunset
+  // 3:41 PM): "Sunrise 10:15" is 13 letters, so 64 wide says "Rise 10:15".
+  // The wider screens and a sunrise before 10 keep "Sunrise".
+  WxForecast north = f;
+  for (size_t i = 0; i < kWxSunDays; i++) {
+    north.sunrise[i] = 10 * 60 + 15;
+    north.sunset[i] = 15 * 60 + 41;
+  }
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Rise 10:15");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 64), "Sunrise 10:15 AM");
+  CHECK_STR(held(north, now, WxHold::SUN, 256, 64), "Sunrise 10:15 AM");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 128), "Sunrise 10:15 AM");
+  // The fuzz input that found it: a sunrise at 12:06 PM
+  for (size_t i = 0; i < kWxSunDays; i++)
+    north.sunrise[i] = 12 * 60 + 6;
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Rise 12:06");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 64), "Sunrise 12:06 PM");
+  for (size_t i = 0; i < kWxSunDays; i++)
+    north.sunrise[i] = 9 * 60 + 59;
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Sunrise 9:59");
+  // In the turns too
+  north.sunrise[1] = north.sunrise[2] = 10 * 60 + 15;
+  const std::vector<std::string> turns = round_of(page_in(now, 64, 64), north);
+  CHECK(has(turns, "Rise 10:15") && !has(turns, "Sunrise 10:15"));
+  // A sunset from 10:00 on is 12 letters and keeps its word
+  WxForecast late = f;
+  for (size_t i = 0; i < kWxSunDays; i++) {
+    late.sunrise[i] = 6 * 60;
+    late.sunset[i] = 22 * 60 + 15;
+  }
+  CHECK_STR(held(late, now, WxHold::SUN, 64, 64), "Sunset 10:15");
+  CHECK_STR(held(late, now, WxHold::SUN, 128, 64), "Sunset 10:15 PM");
+
   // A fact the read hasn't: the high and low, never bare ground
   WxForecast bare = f;
   bare.humidity = bare.wind10 = kWxNoFact;

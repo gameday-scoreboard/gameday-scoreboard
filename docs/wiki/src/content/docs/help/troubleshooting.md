@@ -33,6 +33,12 @@ If the panel can't join, it says **Can't join**, the network's name and **Check 
 
 If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in to those pages. Set it up on a home network or a phone hotspot instead.
 
+## The setup page doesn't open on the panel's hotspot
+
+Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
+
+**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. On a panel that was set up before, that address alone opens the device page instead, so add `/wifi` for the setup page.
+
 ## The panel says Lost Wi-Fi
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back and the score returns.
