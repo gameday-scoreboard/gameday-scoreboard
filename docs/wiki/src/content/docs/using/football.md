@@ -37,7 +37,7 @@ On a single 64x64 panel, which has no room for the records under the logos, the 
 At kickoff the board switches to the live scoreboard:
 
 - **Scores** in large type in the middle.
-- **The game clock and quarter** under them, like "12:34 2nd", or "OT" in overtime.
+- **The game clock and quarter** under them, like "12:34 2nd", or "OT" in overtime. College overtimes after the first read "2OT", "3OT" and so on, and the break after one reads "End 2OT".
 - **Down and distance** under the clock, like "3rd & 4". It turns red in the red zone.
 - **Possession**: a gold line under the abbreviation of the team with the ball. The abbreviations stay in team colors.
 - **Timeout pips** under each logo: three bars per team, lit gold for each timeout left and dim for each one used.

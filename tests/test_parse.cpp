@@ -2123,6 +2123,73 @@ static void test_clock_text() {
   s.display_clock = "";
   s.short_detail = "12:34 - 4th";
   CHECK_EQ(clock_text(s), std::string("12:34 4th"));
+
+  // Between college overtimes ESPN says "End of 2nd OT", 13 characters; the
+  // clock row holds 10 between the records on a wide board, 12 on a single
+  // panel. The board names the period the way it does with a clock running.
+  s.display_clock = "0:00";
+  s.period = 6;
+  s.short_detail = "End of 2nd OT";
+  CHECK_EQ(clock_text(s), std::string("End 2OT"));
+  s.period = 7;
+  s.short_detail = "End of 3rd OT";
+  CHECK_EQ(clock_text(s), std::string("End 3OT"));
+  s.short_detail = "End of 3OT";
+  CHECK_EQ(clock_text(s), std::string("End 3OT"));
+  s.period = 9;
+  s.short_detail = "End of 5th OT";
+  CHECK_EQ(clock_text(s), std::string("End 5OT"));
+  s.period = 5;
+  s.short_detail = "End of OT";
+  CHECK_EQ(clock_text(s), std::string("End of OT"));
+  s.short_detail = "End of 1st OT";
+  CHECK_EQ(clock_text(s), std::string("End OT"));
+  s.short_detail = "End of 4th Quarter";  // not an overtime: left alone
+  CHECK_EQ(clock_text(s), std::string("End of 4th Quarter"));
+}
+
+// The clock row's text from ESPN's between-period words, every league that
+// has numbered overtimes: none is wider than the row's 10 characters.
+static void test_clock_detail() {
+  CHECK_EQ(clock_detail("End of 2nd OT"), std::string("End 2OT"));
+  CHECK_EQ(clock_detail("End of 2OT"), std::string("End 2OT"));
+  CHECK_EQ(clock_detail("End of 11th OT"), std::string("End 11OT"));
+  CHECK_EQ(clock_detail("4.5 - 2nd"), std::string("4.5 2nd"));
+  CHECK_EQ(clock_detail("End of 1st"), std::string("End of 1st"));
+  CHECK_EQ(clock_detail("End of 2nd OTx"), std::string("End of 2nd OTx"));
+  CHECK_EQ(clock_detail("End of 2"), std::string("End of 2"));
+  CHECK_EQ(clock_detail("End of "), std::string("End of "));
+  CHECK_EQ(clock_detail(""), std::string(""));
+  for (const char *d : {"End of 2nd OT", "End of 3rd OT", "End of 4th OT", "End of 2OT", "End of 3OT", "End of OT",
+                        "End of 1st", "End of 2nd", "End of 3rd", "End of 4th", "Halftime"})
+    CHECK(clock_detail(d).size() <= 10);
+
+  // Hockey: the NHL playoffs and college games number their overtimes.
+  GameSnapshot h = live(2, 2);
+  h.sport = Sport::HOCKEY;
+  h.nhl.playoffs = true;
+  h.period = 5;
+  h.display_clock = "0:00";
+  h.short_detail = "End of 2nd OT";
+  CHECK_EQ(clock_text(h), std::string("End 2OT"));
+  CHECK_EQ(ha_period_text(h), std::string("End of 2nd OT"));  // Home Assistant keeps ESPN's words
+  // Late in that intermission ESPN has moved on to the 3rd overtime.
+  h.period = 6;
+  h.display_clock = "20:00";
+  h.short_detail = "20:00 - 3OT";
+  h.last_play = "End of 2nd Overtime";
+  CHECK(hockey_late_intermission(h));
+  CHECK_EQ(clock_text(h), std::string("End 2OT"));
+  CHECK_EQ(ha_period_text(h), std::string("End of 2OT"));
+
+  // Basketball names its breaks itself ("End 2OT"); ESPN's own words reach
+  // the row only outside a known phase.
+  GameSnapshot b = live(90, 90);
+  b.sport = Sport::BASKETBALL;
+  b.period = 6;
+  b.nba.phase = Phase::OTHER;
+  b.short_detail = "End of 2OT";
+  CHECK_EQ(clock_text(b), std::string("End 2OT"));
 }
 
 static void test_color() {
@@ -12924,6 +12991,7 @@ int main() {
   test_live_games();
   test_upcoming();
   test_clock_text();
+  test_clock_detail();
   test_color();
   test_favorites();
   test_fav_read_due();

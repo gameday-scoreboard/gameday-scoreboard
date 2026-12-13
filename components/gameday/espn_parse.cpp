@@ -886,14 +886,29 @@ std::string clock_text(const GameSnapshot &s) {
     return volleyball_clock_text(s);
   bool has_clock = s.display_clock.find(':') != std::string::npos && s.period > 0;
   bool special = s.short_detail.find(':') == std::string::npos;  // Halftime, End of 3rd, Delayed, Final
-  if (!has_clock || special) {
-    std::string t = s.short_detail;
-    size_t dash = t.find(" - ");
-    if (dash != std::string::npos)
-      t.replace(dash, 3, " ");
-    return t;
-  }
+  if (!has_clock || special)
+    return clock_detail(s.short_detail);
   return s.display_clock + " " + period_name(s.period);
+}
+
+std::string clock_detail(const std::string &short_detail) {
+  std::string t = short_detail;
+  size_t dash = t.find(" - ");
+  if (dash != std::string::npos)
+    t.replace(dash, 3, " ");
+  static const char kEnd[] = "End of ";
+  const size_t start = sizeof(kEnd) - 1;
+  if (t.compare(0, start, kEnd) != 0)
+    return t;
+  size_t digits = 0;
+  while (start + digits < t.size() && t[start + digits] >= '0' && t[start + digits] <= '9')
+    digits++;
+  if (digits == 0)
+    return t;  // "End of 1st", "End of OT"
+  const std::string n = t.substr(start, digits), rest = t.substr(start + digits);
+  if (rest != "OT" && rest != "st OT" && rest != "nd OT" && rest != "rd OT" && rest != "th OT")
+    return t;
+  return n == "1" ? "End OT" : "End " + n + "OT";
 }
 
 const char *state_name(GameState s) {

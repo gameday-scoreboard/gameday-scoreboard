@@ -75,6 +75,10 @@ If the panel can't join, it says **Can't join**, the network's name and **Check 
 
 On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
+:::note[Coming in the next app update]
+When that happens, the iPhone app sees the panel join and moves on to it by itself, so you don't type the password again.
+:::
+
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
 
 After those 30 seconds a new panel goes back to **Scan to set up**.

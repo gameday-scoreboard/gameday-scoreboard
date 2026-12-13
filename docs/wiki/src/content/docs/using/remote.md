@@ -38,6 +38,12 @@ The panel pairs with one remote at a time. **Pair a different remote** in the **
 In the Game Day app, **Remote** pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4. Until your app has it, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
 :::
 
+### Pair from Home Assistant
+
+If you know the remote's address, you can pair it from [Home Assistant](/using/home-assistant/) without pressing anything. Set the panel's **WizMote MAC Address** text entity to it, written like `aa:bb:cc:dd:ee:ff`, and the panel pairs that remote at once, with no 30-second window. It replaces a remote that was paired before. **WizMote Status** then says **Paired:** and the address.
+
+Two places show a remote's address: **WizMote Status** on a panel it's already paired with, and the panel's log, where a press from a remote that isn't paired writes **Unpaired WizMote** and its address.
+
 ## The buttons
 
 | Button | What it does |

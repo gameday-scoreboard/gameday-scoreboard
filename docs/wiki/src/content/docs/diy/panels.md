@@ -14,7 +14,7 @@ The display settings live in `firmware/gameday-common.yaml` and the board's pin 
 | Setting | Value |
 | --- | --- |
 | Panel size | 64x64 pixels each |
-| Chain | one row, one or two panels wide (`HORIZONTAL`) |
+| Chain | up to four 64x64 modules on one chain (`HORIZONTAL`): one row of one, two or four, or two rows of two |
 | Scan wiring | `STANDARD_TWO_SCAN` |
 | Clock | 20 MHz |
 | Color depth | 8 bits |
@@ -56,7 +56,42 @@ Power the bigger screens from a supply rated for all their panels together (see 
 
 ## Power
 
-Power the panels from a 5 V supply rated for them. The panel's listing gives the current it draws at full brightness; size the supply for the panel maker's rating, and add up both panels if you chain two.
+The panels and the board all run on 5 V. Size the supply by how many 64x64 modules the screen has. A 128x64 panel counts as two.
+
+### What a panel draws
+
+Full white is the most a panel draws. These figures come from wall readings on two test screens, one 128x64 panel and two 64x64 panels side by side, worked back to amps at 5 V for a supply that turns 80 to 88% of what it takes from the wall into 5 V. They include the board, which is a small part of it.
+
+| Screen | Full white, brightness 255 | Full white, brightness 128 |
+| --- | --- | --- |
+| Each 64x64 module | about 2 A (1.9 to 2.3 A) | about 1.4 A |
+| One 128x64 panel or two 64x64 | 3.8 to 4.5 A | 2.6 to 2.9 A |
+
+Brightness 255 is where a new install starts, so the first column is what a panel draws out of the box. The firmware doesn't limit the current. The Brightness setting on the device page is the only thing that lowers it. A scoreboard screen, mostly dark with logos and digits, is far lighter: the two 64x64 panels drew about 1 A showing a game. The 2-second white screen of the [test screen](/diy/whats-different/#no-factory-check) and a bright picture or effect can still reach full white, so size the supply for it.
+
+### Supply size
+
+| Modules | Screen | Supply |
+| --- | --- | --- |
+| 1 | One 64x64 panel | 5 V, 3 A or more |
+| 2 | One 128x64 panel, or two 64x64 | 5 V, 6 A or more |
+| 4 | 256x64 or 128x128 | 5 V, 12 A or more |
+
+Each size leaves about a third more than full white draws at brightness 255. Four modules weren't measured: that row is the two-module figure doubled. If your panel's listing gives a higher maximum current than the table, size for the listing.
+
+A USB-C phone charger gives 3 A at most at 5 V. That's enough for one 64x64 module, but not for a 128x64 screen at full white.
+
+### Run the power leads
+
+A HUB75 panel takes power on its own 4-pin socket, two 5 V pins and two ground pins, apart from the ribbon cable. Panels usually come with a power cable that has two of those plugs, for two panels, and ring or fork ends for the supply. The ribbon cable carries only the picture signals and a ground.
+
+- Run each panel's power cable to the supply's 5 V and ground terminals, not through the board.
+- On four modules, run two power cables, both to the supply. If the supply runs out of screw terminals, join the wires on a terminal block rated for the supply's full current.
+- Give the board its own pair of wires from the same supply. One supply for both keeps the board and the panels on the same ground. [Boards](/diy/boards/) says where each board takes its power.
+- Keep the wires from the supply short and at least as thick as the panel's own power cable. At 5 V, a long thin wire drops enough voltage at full white to dim the panel or restart the board.
+- Check the polarity before you plug in: red to 5 V, black to ground. The Waveshare board has no reverse-polarity protection.
+
+### Brightness and a weak supply
 
 A new install starts at full brightness (255 of 255), and a panel that already has a brightness keeps it after an update. A phone charger or a weak supply can dip at full white and restart the panel. Change the brightness with the Brightness setting on the device page.
 
