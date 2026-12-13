@@ -168,15 +168,16 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
   if (cols == this->cols_ && rows == this->rows_)
     return;
   // Both saves or neither, and no restart without them: a width saved without
-  // its rows boots a shape the list refuses, which falls back to the default
-  // size. The device page reads the state back and says the change didn't save.
+  // its rows boots another shape, or one the list refuses and replaces with the
+  // default size. The device page reads the state back and says the change
+  // didn't save.
   if (!this->store_(this->pref_, cols)) {
     ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
     return;
   }
   if (!this->store_(this->rows_pref_, rows)) {
     if (!this->store_(this->pref_, this->cols_))
-      ESP_LOGW(TAG, "Couldn't put the saved width back to %u", this->cols_);
+      ESP_LOGW(TAG, "Couldn't put the saved width back to %u: the next restart may come up %ux%u", this->cols_, cols, this->rows_);
     ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
     return;
   }

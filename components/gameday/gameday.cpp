@@ -12598,6 +12598,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::PANELS:
         if (this->panels_ != nullptr)
           this->panels_->set_shape((uint8_t) op.value, (uint8_t) op.mask);
+        dirty = true;  // a saved shape shows before the restart, so the page's read back finds it
         break;
       case ::espn::SetKind::BIG:
         if (this->panels_ != nullptr)
