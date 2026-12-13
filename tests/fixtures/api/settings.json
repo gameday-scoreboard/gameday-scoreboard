@@ -46,6 +46,7 @@
   "wakelead": 15,
   "after": "off",
   "holidayfx": true,
+  "takeover": true,
   "cards": {
     "next": true,
     "clock": false,

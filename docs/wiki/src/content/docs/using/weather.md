@@ -33,10 +33,15 @@ At night a clear sky shows a moon instead of a sun.
 
 **Weather** is also a page of its own under **Showing**, after Flights. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-- **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page.
+- **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
 - **Between games:** set **After the game** to **Show the weather** (under **Screen** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 The page works whether the weather card's switch is on or off.
+
+
+### When your team plays
+
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off, right under **Showing** on Home with Weather up, to keep Weather up through your games.
 
 ### What the page shows
 

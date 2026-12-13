@@ -1,7 +1,9 @@
 {
   "state": {
+    "takeback": "string",
     "after": "string",
     "holidayfx": "bool",
+    "takeover": "bool",
     "ages": "object",
     "board": "string",
     "built": "string",
@@ -392,6 +394,7 @@
   "settings": {
     "after": "string",
     "holidayfx": "bool",
+    "takeover": "bool",
     "autoupd": "bool",
     "banner": "bool",
     "best": "bool",

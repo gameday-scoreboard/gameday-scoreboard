@@ -1964,6 +1964,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wxp_tick_ms_{0};
   void wxp_tick_();  // from loop()
   bool wxp_watch_() const { return this->showing_ == ::espn::Showing::PICKED && this->wxp_on_; }
+  // Games take over (wake.h, take_over_step): the picked page a game of the
+  // owner's took the panel from, 1 Flights, 2 Weather, 0 none. Not kept
+  // through a restart: the picked page comes back up and is taken again.
+  uint8_t take_from_{0};
+  bool take_was_game_{false};
+  void take_tick_(const ::espn::WakeInputs &in);  // from wake_tick_()
+  // A picked Flights page with Games take over on reads the owner's games
+  // as the picked Weather page does, so their next start is known.
+  bool fl_watch_() const {
+    return this->showing_ == ::espn::Showing::PICKED && this->fl_on_ && this->wake_.notake == 0 &&
+           this->fl_pinned_ != nullptr && *this->fl_pinned_;
+  }
+  bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_(); }
   ::espn::Showing showing_{::espn::Showing::BOARD};
   ::espn::Showing showing_now_() const;
   void showing_tick_();  // from loop(): a picked page stops the reads, the Scoreboard brings them back

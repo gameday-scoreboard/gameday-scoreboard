@@ -78,6 +78,7 @@
     "wakelead": "Set by Game-day wake, Turns on, After the game and Holiday effects (Display) on the device page; no page lists the API's keys yet.",
     "after": "Set by Game-day wake, Turns on, After the game and Holiday effects (Display) on the device page; no page lists the API's keys yet.",
     "holidayfx": "Set by Game-day wake, Turns on, After the game and Holiday effects (Display) on the device page; no page lists the API's keys yet.",
+    "takeover": "Set by Games take over under Showing on the device page's Home tab; no page lists the API's keys yet.",
     "remote1": "Set by the remote's button picks (Device, Remote) on the device page; no page lists the API's keys yet.",
     "remote2": "Set by the remote's button picks (Device, Remote) on the device page; no page lists the API's keys yet.",
     "remote3": "Set by the remote's button picks (Device, Remote) on the device page; no page lists the API's keys yet.",

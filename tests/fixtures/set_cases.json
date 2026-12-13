@@ -20,7 +20,7 @@
     "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "serpentine": false, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "wxline": 0, "wxlook": 1, "leaderboards": "golf:", "favnames": {},
     "flrad": 1, "flface": 0, "fllook": 0, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "f1look": 0, "golfscenes": "board,golfer,course,holecam", "golfmoments": true, "ufccards": "main", "ufcfighters": "",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
-    "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true
+    "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
   },
   "cases": [
     {"name": "mode 5 is Live games", "set": [["mode", "5"]], "expect": {"mode": 5}},
@@ -298,6 +298,8 @@
     {"name": "effects after the game", "start": {"after": "clock"}, "set": [["after", "effects"]], "expect": {"after": "effects"}},
     {"name": "holiday effects off", "start": {"after": "effects"}, "set": [["holidayfx", "0"]], "expect": {"holidayfx": false, "after": "effects"}},
     {"name": "holiday effects back on", "set": [["holidayfx", "0"], ["holidayfx", "1"]], "expect": {"holidayfx": true}},
+    {"name": "games take over off", "set": [["takeover", "0"]], "expect": {"takeover": false}},
+    {"name": "games take over back on", "set": [["takeover", "0"], ["takeover", "1"]], "expect": {"takeover": true}},
     {"name": "flights after the game", "start": {"after": "clock"}, "set": [["after", "flights"]], "expect": {"after": "flights"}},
     {"name": "weather after the game", "start": {"after": "flights"}, "set": [["after", "weather"]], "expect": {"after": "weather"}},
     {"name": "an after-the-game choice this firmware doesn't have is refused", "start": {"after": "clock"}, "set": [["after", "fireworks"]],

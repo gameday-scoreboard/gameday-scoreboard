@@ -291,6 +291,8 @@
   "wakelead": 15,
   "after": "off",
   "holidayfx": true,
+  "takeover": true,
+  "takeback": "",
   "wake_now": "",
   "autoupd": false,
   "beta": false,

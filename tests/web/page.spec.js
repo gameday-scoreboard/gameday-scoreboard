@@ -4928,6 +4928,7 @@ const SWITCHES = {
   nightscreen: { tab: "display", state: { night: true } },
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
+  takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
   match: { tab: "display", state: ALL_SPORTS },
@@ -4964,6 +4965,7 @@ test("every on/off switch on the page has a row in the switch table", async ({ p
 for (const [key, row] of Object.entries(SWITCHES)) {
   test(`switch ${key}: a tap posts the other value, a second tap posts it back`, async ({ page, request }) => {
     await reset(request, row.state);
+    if (row.page) await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(row.page));
     await page.goto("/");
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
@@ -6512,4 +6514,37 @@ test("on firmware from before You're all set, the payoff plays a celebration for
   await toPayoff();
   await thenAPost("College");
   expect(await celebs()).toEqual([]);
+});
+
+test("games take over: its switch on Weather and Flights, and the page that comes back while a game has the panel", async ({ page, request }) => {
+  await reset(request, { town: "Coppell", wx: { place: "Coppell, Texas", lookup: 200, read: 200, read_s: 30, unit: "F", temp: 60, code: 0 } });
+  await page.goto("/");
+  const row = page.locator("#takeRow");
+  await expect(row).toBeHidden();  // the Scoreboard
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(row).toBeVisible();
+  const sw = row.locator('.sw[data-set="takeover"]');
+  await expect(sw).toHaveAttribute("aria-checked", "true");
+  await sw.click();
+  await expectSet(request, { takeover: "0" });
+  await expect(sw).toHaveAttribute("aria-checked", "false");
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await expect(row).toBeVisible();
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(row).toBeHidden();
+  // A game of the owner's took the panel from Flights
+  await reset(request, { takeback: "flights" });
+  await page.reload();
+  const back = page.locator("#takeBack");
+  await expect(back).toBeVisible();
+  await expect(back).toContainText("Flights comes back after the final.");
+  await page.locator("#takeBackNow").click();
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Flights" } });
+  await expect(back).toBeHidden();
+  // Firmware from before it: no switch
+  await reset(request, { takeover: null, takeback: null });
+  await page.reload();
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(page.locator("#pageTown")).toBeVisible();
+  await expect(row).toBeHidden();
 });

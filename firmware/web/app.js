@@ -167,6 +167,8 @@ const homeColleges = (state) => {
     <div class="card showcard">
       <div class="cbody">
         <div id="showCtls"></div>
+        <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
+          <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
         <div id="fxCtls" hidden>
           <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
           <p class="hint">The effect stays on until you pick another page.</p>
@@ -182,6 +184,7 @@ const homeColleges = (state) => {
           <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
             <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
         </div>
+        <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
         <div id="flCtls" hidden>
           <div class="pgsub">Look</div>
           <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
@@ -946,7 +949,7 @@ const homeColleges = (state) => {
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
     night: (v) => v === "1", nightscreen: (v) => v === "1", nightstart: String, nightend: String, nightlevel: Number,
-    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1",
+    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1", takeover: (v) => v === "1",
   };
   const sameForm = {
     mode: (a, b) => (a || 0) === (b || 0),
@@ -2069,6 +2072,16 @@ const homeColleges = (state) => {
       const span = status.querySelector("span");
       span.textContent = " · " + words;
       span.prepend(el("b", null, page));
+    }
+    // Games take over (wake.h): its switch on Weather and Flights, and while
+    // a game of the owner's has the panel, the page that comes back after
+    $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
+    const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
+    $("#takeBack").hidden = !back || page !== "Scoreboard";
+    if (back) {
+      $("#takeBack small").textContent = back + " comes back after the final.";
+      $("#takeBackNow").textContent = "Back to " + back + " now";
+      $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
     }
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town

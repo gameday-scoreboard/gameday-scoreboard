@@ -3301,7 +3301,9 @@ void GamedayComponent::loop() {
   }
   // A picked Weather page reads the owner's games for its bottom row, as
   // seldom as a dark screen does (standby_read_due_()).
-  const bool watch = picked && this->wxp_watch_() && !this->standby_;
+  // A picked Flights page with Games take over on does too, for the next
+  // start that takes the panel (take_tick_()).
+  const bool watch = picked && this->games_watch_() && !this->standby_;
   const bool away = picked || this->standby_;
   // A picked page other than Weather reads nothing for night mode or Wake.
   const bool due = !(picked && !watch) && (this->standby_ || watch) && this->standby_read_due_();
@@ -4182,6 +4184,51 @@ void GamedayComponent::wake_tick_() {
   }
   if (changed)
     this->rebuild_state_(&this->last_fields_);
+  this->take_tick_(in);
+}
+
+void GamedayComponent::take_tick_(const ::espn::WakeInputs &in) {
+  const FxState *f = this->fx_state_;
+  if (f == nullptr || f->page == nullptr)
+    return;
+  const bool fl_pick = this->fl_pinned_ != nullptr && *this->fl_pinned_;
+  const bool wx_pick = this->wxp_pinned_ != nullptr && *this->wxp_pinned_;
+  ::espn::TakeInputs t;
+  t.on = this->wake_.notake == 0;
+  t.game_time = ::espn::take_game_time(this->wake_, this->wake_state_, in);
+  t.picked = this->fx_page_is_("Flights") && fl_pick ? 1 : this->fx_page_is_("Weather") && wx_pick ? 2 : 0;
+  t.on_board = this->fx_page_is_("Scoreboard");
+  t.still_picked = this->take_from_ == 1 ? fl_pick : this->take_from_ == 2 ? wx_pick : false;
+  uint8_t back = 0;
+  const uint8_t was = this->take_from_;
+  switch (::espn::take_over_step(this->take_from_, this->take_was_game_, t, back)) {
+    case ::espn::TakeStep::TAKE:
+      ESP_LOGI(TAG, "Games take over: a game of yours is near or on, so the Scoreboard until its final; %s after",
+               this->take_from_ == 1 ? "Flights" : "Weather");
+      // The page's own flag keeps it picked through the change (pages/flights.yaml, pages/weather.yaml)
+      if (this->take_from_ == 1)
+        ::espn::fl_flags().own_change = true;
+      else
+        ::espn::wxp_flags().own_change = true;
+      this->fx_set_page_("Scoreboard");
+      break;
+    case ::espn::TakeStep::GIVE_BACK:
+      ESP_LOGI(TAG, "Games take over: %s, so back to %s", t.on ? "the game is over" : "turned off",
+               back == 1 ? "Flights" : "Weather");
+      if (back == 1)
+        ::espn::fl_flags().own_change = true;
+      else
+        ::espn::wxp_flags().own_change = true;
+      this->fx_set_page_(back == 1 ? "Flights" : "Weather");
+      break;
+    case ::espn::TakeStep::DROP:
+      ESP_LOGI(TAG, "Games take over: another page was picked, which stays");
+      break;
+    case ::espn::TakeStep::NONE:
+      break;
+  }
+  if (was != this->take_from_)
+    this->rebuild_state_(&this->last_fields_);
 }
 
 void GamedayComponent::set_chip_temp(float c) {
@@ -4808,8 +4855,8 @@ void GamedayComponent::standby_tick_() {
 // While dark, a read only when it could light the screen again (showing.h,
 // standby_every_ms).
 bool GamedayComponent::standby_read_due_() const {
-  // Lit, this is the picked Weather page's watch on the owner's games.
-  const bool watch = !this->standby_ && this->wxp_watch_();
+  // Lit, this is the picked Weather or Flights page's watch on the owner's games.
+  const bool watch = !this->standby_ && this->games_watch_();
   const bool night_dark = this->power_on_ && this->display_on();
   if (!watch && !night_dark && !this->wake_.on)
     return false;
@@ -9212,6 +9259,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wakelead"] = this->wake_.lead;
   doc["after"] = ::espn::after_word(this->wake_.after);
   doc["holidayfx"] = this->wake_.noholiday == 0;
+  doc["takeover"] = this->wake_.notake == 0;
+  // The picked page a game of the owner's took the panel from, which comes
+  // back after the final: "flights", "weather" or "".
+  doc["takeback"] = this->take_from_ == 1 ? "flights" : this->take_from_ == 2 ? "weather" : "";
   doc["wake_now"] =
       ::espn::wake_word(this->wake_state_.asleep, this->wake_clock_, this->wake_smart_, this->wake_fx_, this->wake_fl_,
                         this->wake_wxp_);
@@ -12795,6 +12846,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::HOLIDAYFX:
         wake.noholiday = op.on ? 0 : 1;
+        break;
+      case ::espn::SetKind::TAKEOVER:
+        wake.notake = op.on ? 0 : 1;
         break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;
