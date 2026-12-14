@@ -47,13 +47,16 @@ class ScreenMirror {
     if (this->live_ == nullptr) {
       this->w_ = lv_display_get_horizontal_resolution(disp);
       this->h_ = lv_display_get_vertical_resolution(disp);
-      const size_t bytes = this->bytes();
-      this->live_ = static_cast<uint16_t *>(::espn::psram_alloc(bytes));
-      this->out_ = static_cast<uint16_t *>(::espn::psram_alloc(bytes));
-      if (this->live_ == nullptr || this->out_ == nullptr)
+      this->live_ = static_cast<uint16_t *>(::espn::psram_alloc(this->bytes()));
+      if (this->live_ == nullptr)
         return;
-      memset(this->live_, 0, bytes);
+      memset(this->live_, 0, this->bytes());
     }
+    // Retry a copy buffer that failed on its own, so a request can't wait on 409 forever
+    if (this->out_ == nullptr)
+      this->out_ = static_cast<uint16_t *>(::espn::psram_alloc(this->bytes()));
+    if (this->out_ == nullptr)
+      return;
     lv_display_add_event_cb(disp, flush_, LV_EVENT_FLUSH_START, this);
     // Everything drawn again, so the picture starts whole.
     lv_obj_invalidate(lv_screen_active());
