@@ -1839,7 +1839,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "F1", "Golf", "UFC"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
   await expectSet(request, { live: "mlb,nhl,nba" });
@@ -1861,6 +1861,23 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["NCAAF"]);
   await page.locator("#liveChips .chip", { hasText: /^NFL$/ }).click();
   await expectSet(request, { live: "ncaa,nfl", mode: "5" });
+});
+
+test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues", async ({ page, request }) => {
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, livesp: "" });
+  await page.goto("/");
+  const f1 = page.locator("#liveChips .chip", { hasText: /^F1$/ });
+  const ufc = page.locator("#liveChips .chip", { hasText: /^UFC$/ });
+  await expect(f1).not.toHaveClass(/\bon\b/);
+  await f1.click();
+  await expectSet(request, { livesp: "f1" });
+  await expect(f1).toHaveClass(/\bon\b/);
+  // The leagues are left as they are
+  await expect(chipsOn(page)).toHaveText(["MLB", "F1"]);
+  await ufc.click();
+  await expectSet(request, { livesp: "f1,ufc" });
+  await f1.click();
+  await expectSet(request, { livesp: "ufc" });
 });
 
 const chip = (page, tab) => page.locator("#liveChips .chip", { hasText: new RegExp("^" + tab + "$") });
@@ -2025,7 +2042,7 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
   // No favorites and no leagues picked: every league, as a new panel reads.
   await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
-  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip").count());
+  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip[data-lg]").count());
   // The first tap there picks that one league, not the other eleven.
   await chip(page, "NBA").click();
   await expectSet(request, { live: "nba" });

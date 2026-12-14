@@ -47,7 +47,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### ✨ New
 
-- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves in **Favorite teams** while the driver, golfer or fighter you follow is on, and take turns with a game of your teams
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home

@@ -289,7 +289,7 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
-    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
+    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
     "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
@@ -1306,6 +1306,10 @@ def apply_set(kv):
             keys = [lg for lg in GAME_LEAGUES if lg in v.split(",")]
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
+        elif k == "livesp":
+            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            words = [w.strip() for w in v.split(",")]
+            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
         elif k == "tz":
             i = timezone_index(v)
             if i >= 0:
