@@ -11,11 +11,11 @@ sidebar:
 
 Set **Showing** to **UFC** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores.
 
-Under **Showing**, a status line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
+A status line under the board on Home says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
 ## What you follow
 
-The **UFC** card on the device page's Customize tab has two settings. **UFC settings under Customize**, under **Showing**, opens it.
+Two settings sit right under **Showing** on the device page's Home tab while UFC is up, and on the **UFC** card on the Customize tab.
 
 **Fight cards** is how much of every card you see:
 
@@ -129,7 +129,7 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - Sometimes ESPN keeps saying the last round is over after the next one starts, while that round's clock runs. The panel goes by the clock: once it sees the round number go up, or the clock run down between two reads, it shows the round live, like **R2** and **1:47**. If the panel comes on in the middle of a round like that, it shows **END R2** until ESPN's clock moves, which can take up to about 40 seconds.
-- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. The first time posted can be off until ESPN corrects it.
+- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. After a KO or a submission, ESPN first posts the time left on the round clock and puts in the official time 2 to 4 minutes later, along with how it happened (**Punch**, **Rear Naked Choke**). So for those minutes the board shows **KO R1** with no time, and the splash shows the round alone, then the official time, like **0:58**, once ESPN has it.
 - ESPN doesn't say which fighter was knocked down, or who went for the submission, so the board doesn't either.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 

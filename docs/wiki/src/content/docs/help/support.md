@@ -36,6 +36,12 @@ For anything else, `http://<your panel's address>/gameday/report` gathers what w
 
 Built from source? `python3 scripts/crash_report.py <panel address>` in the firmware repo prints the same report and turns its addresses into file and line numbers, using the matching release's firmware or `--elf` for your own build.
 
-## Orders and returns
+## Returns, warranty and missing orders
 
-For orders, shipping and returns, go to the store at [gameday-scoreboard.com](https://gameday-scoreboard.com).
+Use the [return and warranty form](https://support.gameday-scoreboard.com/claim) for a Game Day Scoreboard you bought:
+
+- **Return it for a refund** within 30 days of delivery.
+- **Something's wrong with it**, covered for 1 year from delivery.
+- **It didn't arrive**, if tracking says delivered and it isn't there, or it's late or stuck.
+
+We reply by email within one business day. If a return or a repair is covered, we email you a prepaid label, so please don't ship anything before it comes. You can also email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com) with your order number.

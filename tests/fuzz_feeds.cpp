@@ -619,7 +619,7 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         char t[48];
         ufc_state_text(t, sizeof(t), b, card, in.when);
         n += strlen(t) + strlen(ufc_place_text(card, i, in_info));
-        ufc_big_text(t, sizeof(t), b, in.clock_s);
+        ufc_big_text(t, sizeof(t), b, in.clock_s, in.result);
         n += strlen(t);
       }
     }
