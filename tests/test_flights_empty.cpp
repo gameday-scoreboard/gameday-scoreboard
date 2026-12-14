@@ -241,6 +241,19 @@ static void test_choice() {
   CHECK(fl_far_after(0, s, 3.0f));    // none within 3 km: look farther
   CHECK(!fl_far_after(0, s, 4.0f));   // one within 4 km
   CHECK(!fl_far_after(1, s, 3.0f));   // the weather picked: never farther
+
+  // Nothing to show farther out: only a read that went out that far may say
+  // none is there. A 5 mi read (8.05 km) that just switched on looking
+  // farther says where the next read looks; a 50 mi read (80.47 km) says none.
+  char sub[40];
+  fl_far_none(sub, sizeof(sub), "50 mi", 8.05f, 80.47f);
+  CHECK(std::string(sub) == "Looking out 50 mi");
+  fl_far_none(sub, sizeof(sub), "50 mi", 80.47f, 80.47f);
+  CHECK(std::string(sub) == "No planes within 50 mi");
+  fl_far_none(sub, sizeof(sub), "80 km", 0.0f, 80.0f);  // no read yet
+  CHECK(std::string(sub) == "Looking out 80 km");
+  fl_far_none(sub, sizeof(sub), "120 km", 120.0f, 120.0f);  // the owner's own distance is past 80 km
+  CHECK(std::string(sub) == "No planes within 120 km");
   CHECK(!fl_far_after(2, s, 3.0f));
   Sky none;
   CHECK(fl_far_after(0, none, 16.09f));  // an empty read

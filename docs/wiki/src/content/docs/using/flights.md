@@ -80,6 +80,7 @@ Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
 - **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within a minute, looks out to 50 miles.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.

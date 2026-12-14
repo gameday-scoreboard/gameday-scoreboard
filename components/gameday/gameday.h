@@ -1545,6 +1545,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Looking farther out (flempty 0): the last read found no plane within
   // the distance, so the reads go out to fl_far_km until one is. Main loop.
   bool fl_far_{false};
+  float fl_read_far_km_{0};  // how far out the read in fl_data_.sky went. Main loop.
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};

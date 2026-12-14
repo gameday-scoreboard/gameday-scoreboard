@@ -131,6 +131,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
 | **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
+| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |
 | **Quiet sky**, **No planes within 50 mi** | Looking farther out found no plane within 50 miles either. | Nothing. |
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
 | **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |

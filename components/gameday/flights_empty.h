@@ -46,6 +46,14 @@ inline bool fl_far_after(uint8_t pick, const Sky &read, float near_km) {
   return true;
 }
 
+// The line under "Quiet sky" when looking farther out finds no plane to
+// show. read_km is how far the read on hand went: until a read has gone out
+// to far_km, saying nothing is within it would be a guess, so it says where
+// the next read looks ("Looking out 50 mi").
+inline void fl_far_none(char *out, size_t n, const char *far, float read_km, float far_km) {
+  snprintf(out, n, read_km + 0.5f < far_km ? "Looking out %s" : "No planes within %s", far);
+}
+
 // The planes within the distance, for under the Space Station and the
 // clock: "No planes within 10 mi", "3 planes within 10 mi"; on one panel
 // "Quiet sky", "3 planes".

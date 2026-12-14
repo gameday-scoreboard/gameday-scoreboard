@@ -8236,6 +8236,7 @@ void GamedayComponent::apply_fl_job_() {
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
+  this->fl_read_far_km_ = j.fl_radius_km;
   // Looking farther out: no plane within the distance, so the next reads go
   // farther until one is within it again.
   const bool far = ::espn::fl_far_after(this->fl_.empty, sky, this->fl_radius_km_());
@@ -8346,7 +8347,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       planes_within(far_km);
       if (sky.n == 0) {
         char sub[48];
-        snprintf(sub, sizeof(sub), "No planes within %s", far);
+        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_read_far_km_, far_km);
         ::espn::fl_message(v, "Quiet sky", sub);
         return false;
       }
