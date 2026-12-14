@@ -43,10 +43,12 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
 - 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
+- ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 
 ### ✨ New
 
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves in **Favorite teams** while the driver, golfer or fighter you follow is on, and take turns with a game of your teams
+- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any page other than the Scoreboard, **Up next** and the **Favorite teams** and **Live games** cards fold into one line with **Back to scores**

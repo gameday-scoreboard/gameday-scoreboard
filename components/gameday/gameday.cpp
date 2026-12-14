@@ -7898,6 +7898,10 @@ void GamedayComponent::load_fl_() {
     this->fl_.face = 0;
   if (this->fl_.look >= ::espn::kFlLookPicks)
     this->fl_.look = 0;
+  if (this->fl_.rare >= ::espn::kFlRareModes)
+    this->fl_.rare = 0;
+  if (this->fl_.kind >= ::espn::kFlRareKinds)
+    this->fl_.kind = 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7933,8 +7937,10 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
   static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
-  ESP_LOGI(TAG, "Flights: within %s, facing %s, look %s", radius,
-           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f), kLooks[this->fl_.look]);
+  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s", radius, kLooks[this->fl_.look],
+           this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF            ? "off"
+           : this->fl_.kind == (uint8_t) ::espn::FlRareKind::MILITARY ? "on Flights, military"
+                                                                        : "on Flights, notable");
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -8182,13 +8188,21 @@ void GamedayComponent::apply_fl_job_() {
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
-  const int card = ::espn::pick_card(sky, this->fl_card_, this->fl_.face);
-  if (card >= 0)
+  const int card = ::espn::pick_card(sky, this->fl_card_, (::espn::FlRareMode) this->fl_.rare,
+                                     (::espn::FlRareKind) this->fl_.kind);
+  if (card >= 0 && strcmp(sky.p[card].hex, this->fl_card_) != 0) {
     memcpy(this->fl_card_, sky.p[card].hex, sizeof(this->fl_card_));
-  else
+    this->fl_card_ms_ = now;
+  } else if (card < 0) {
     this->fl_card_[0] = '\0';
-  ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s", (unsigned) sky.heard,
-           rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none");
+  }
+  ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
+           rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
+           card >= 0 ? (int) lroundf(::espn::plane_elev_deg(sky.p[card])) : 0,
+           card >= 0 && this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF &&
+                   ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind) != ::espn::FlRare::NONE
+               ? ", rare"
+               : "");
   this->rebuild_state_(&this->last_fields_);
 }
 
@@ -8227,7 +8241,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
         card = i;
     if (card < 0)
-      card = ::espn::pick_card(sky, nullptr, this->fl_.face);
+      card = ::espn::pick_card(sky, nullptr, (::espn::FlRareMode) this->fl_.rare,
+                               (::espn::FlRareKind) this->fl_.kind);
     if (card >= 0) {
       const FlRouteSlot *r = this->fl_route_slot_(sky.p[card].call);
       if (r != nullptr && ::espn::route_fits(r->route, sky.p[card]))
@@ -8248,6 +8263,13 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.ms = now - this->fl_on_ms_;
   if (this->clock_set_())
     s.hour = (int8_t) this->time_->now().hour;
+  // A rare plane's banner for its first 20 s on the card, counted from when
+  // the page came up if it took the card while another page showed.
+  const uint32_t start =
+      (int32_t) (this->fl_card_ms_ - this->fl_on_ms_) > 0 ? this->fl_card_ms_ : this->fl_on_ms_;
+  if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_card_) == 0 &&
+      now - start < ::espn::kFlRareBannerMs)
+    s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
   ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms), f, s);
   return true;
 }
@@ -9405,6 +9427,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;
+  doc["flrare"] = this->fl_.rare;
+  doc["flkind"] = this->fl_.kind;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -12835,6 +12859,12 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_LOOK:
         fl.look = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_RARE:
+        fl.rare = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_KIND:
+        fl.kind = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));
