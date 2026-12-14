@@ -182,10 +182,30 @@ bool FlashMap::check_tables_() {
   return true;
 }
 
+// A line is kept only if it is printable text ending inside its slot. The
+// release firmware runs between a move and the way back, and its own
+// RTC_NOINIT variables can sit where this build keeps the log, so a line
+// can come back damaged while the mark survives (61dd00, 12/13: /flashmap
+// answered with a control character after a release had run).
+static bool line_ok(const char *line) {
+  for (size_t i = 0; i < LOG_LINE; i++) {
+    if (line[i] == '\0')
+      return true;
+    if (line[i] < 0x20 || line[i] > 0x7E || line[i] == '"' || line[i] == '\\')
+      return false;
+  }
+  return false;
+}
+
 void FlashMap::setup() {
-  if (step_log.mark != RTC_MARK) {
+  if (step_log.mark != RTC_MARK || step_log.boot > 1000000) {
     memset(&step_log, 0, sizeof step_log);
     step_log.mark = RTC_MARK;
+  }
+  step_log.next %= LOG_LINES;
+  for (auto &line : step_log.lines) {
+    if (!line_ok(line))
+      memset(line, 0, LOG_LINE);
   }
   step_log.boot++;
   RAMAllocator<uint8_t> alloc;
