@@ -704,7 +704,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await showing.selectOption("Effects");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Effects" } });
   await expect(page.locator("#fxCtls")).toBeVisible();
-  await expect(page.locator("#fxCtls p.hint")).toContainText("stays on until you pick another page");
+  await expect(page.locator("#fxCtls p.hint")).toHaveCount(0);
   const effect = page.getByRole("combobox", { name: "Effect", exact: true });
   const palette = page.getByRole("combobox", { name: "Palette" });
   const speed = page.getByRole("slider", { name: "Speed", exact: true });
@@ -4226,6 +4226,37 @@ test("the board names the page the panel shows instead of its game message", asy
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("on a page other than the Scoreboard, the sports parts of Home fold into one line", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const sports = page.locator("#sportsHome");
+  const fold = page.locator("#sportsFold");
+  await expect(page.locator("#modes")).toBeVisible();
+  await expect(page.locator("#favbar")).toBeVisible();
+  await expect(fold).toBeHidden();
+  const pages = [["Weather", "Weather"], ["Flights", "Flights"], ["F1", "F1"], ["Golf", "Golf"], ["UFC", "UFC"],
+    ["Clock", "the clock"], ["Score ticker", "the score ticker"], ["Effects", "an effect"], ["Smart board", "the Smart board"]];
+  for (const [name, words] of pages) {
+    await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
+    await expect(fold).toBeVisible();
+    await expect(page.locator("#sportsFoldText")).toHaveText("Your teams and Live games wait down here while " + words + " is up.");
+    await expect(sports).toBeHidden();
+    await expect(page.locator("#modes")).toBeHidden();
+    await expect(page.locator("#favName")).toBeHidden();
+    await expect(page.getByText("None of your teams are playing")).toBeHidden();
+  }
+  // Every page's Showing card is free of the old "stays up" filler
+  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#f1Ctls", "#golfpCtls", "#ufcCtls", "#tkrCtls", "#wxpCtls"])
+    await expect(page.locator(id)).not.toContainText("until you pick another page");
+  // Back to scores puts the Scoreboard up, and the sports parts come back
+  await page.getByRole("button", { name: "Back to scores" }).click();
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Scoreboard" } });
+  await expect(page.getByRole("combobox", { name: "Showing" })).toHaveValue("Scoreboard");
+  await expect(fold).toBeHidden();
+  await expect(page.locator("#modes")).toBeVisible();
+  await expect(page.locator("#favbar")).toBeVisible();
+});
+
 test("a live game on the board gives way to the page the panel shows", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
@@ -4979,8 +5010,7 @@ test("weather page: under Showing it says whose forecast, or asks for a town", a
   await reset(request, flTown);
   await page.goto("/");
   await showing.selectOption("Weather");
-  await expect(page.locator("#wxpHint")).toHaveText(
-    "Weather stays up, through restarts too, until you pick another page. The forecast for Coppell, Texas.");
+  await expect(page.locator("#wxpHint")).toHaveText("The forecast for Coppell, Texas.");
   await expect(page.locator("#wxpTown")).toHaveText("Change your town");
   // The link opens the Weather card's town
   await page.locator("#wxpTown").click();
