@@ -1409,7 +1409,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
     uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
     // Who set the town: kTownBy*. 0 in a blob saved before it, where a town
-    // there stands for one the owner typed.
+    // there, or an empty one in a saved weather blob, is the owner's.
     uint8_t town_by;
   } __attribute__((packed));
   static_assert(sizeof(PrefsWxPage) == 4,
@@ -1421,6 +1421,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
   static constexpr uint8_t kTownByOwner = 2;  // typed, cleared, or the guess said yes to
   static constexpr uint8_t kTownByGuess = 1;  // from the panel's internet address, not yet said yes to
+  static_assert(kTownByOwner == 2 && kTownByGuess == 1, "weather.h town_guess_at_boot reads the same numbers");
   // A panel nobody gave a town looks its internet address up once a boot
   // (weather.h where_url), so Weather and Flights have a place from the start.
   bool wx_where_due_{false};
