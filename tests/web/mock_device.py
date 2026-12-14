@@ -1365,7 +1365,7 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 8:
                 STATE["flface"] = int(v)
         elif k == "fllook":
-            if whole_int(v) and 0 <= int(v) <= 3:
+            if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
         elif k == "flrx":
             if fl_text_ok(v):
@@ -1817,7 +1817,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3), "f1look": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "f1look": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

@@ -45,7 +45,7 @@ These use the whole screen:
 
 - **Scoreboard**: one game across the whole screen, with the logos at 64 pixels. On 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them. On 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. The ticker runs along the bottom on both.
 - **Clock**: on 128x128, the day, the time in big digits with a small AM or PM, and the date under it. On 256x64, the time in digits as tall as the screen, with AM or PM, the day and the date in a column to its right.
-- **Flights**: every look, Radar, Out the window and Flight board, is drawn for the whole screen.
+- **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
 - **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
 - **Weather**, **Golf**, **F1** and the **Score ticker** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [Score ticker](/using/score-ticker/).
