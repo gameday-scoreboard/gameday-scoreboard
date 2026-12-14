@@ -56,6 +56,10 @@ A line under the board says **Running warm** or **Power dipped** while the panel
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game. **Turn on for tonight** beside it turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
+### While another page is up
+
+**Up next**, **Favorite teams or Live games** and the line under them are about the Scoreboard, so while the panel shows any other page they fold into one line, like **Your teams and Live games wait down here while Weather is up.** **Back to scores** beside it puts the Scoreboard back on the panel, and they come back with it. Your favorites and playlists stay on the Teams tab the whole time.
+
 ### Up next
 
 In Favorite teams, the **Up next** list has one row per favorite: the live score, the final, or the next kickoff and channel. The row the panel is showing now is highlighted. **No game scheduled** means ESPN lists no game for that team, and **Not checked yet** means the panel hasn't read that team from ESPN yet.

@@ -166,33 +166,29 @@ const homeColleges = (state) => {
         <div id="showCtls"></div>
         <div id="fxCtls" hidden>
           <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
-          <p class="hint">The effect stays on until you pick another page.</p>
         </div>
         <div id="sbCtls" hidden>
-          <p class="hint">The Smart board stays up, through restarts too, until you pick another page. Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
+          <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
           <div class="sbrows" id="sbRows"></div>
         </div>
         <div id="flCtls" hidden>
-          <p class="hint">Flights stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="flNow" hidden></p>
           <button class="linkbtn" id="flGo">Flights settings under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
-          <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="f1Now" hidden></p>
           <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
         </div>
         <div id="golfpCtls" hidden>
-          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
+          <p class="hint">It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
           <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
         </div>
         <div id="ufcCtls" hidden>
-          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="ufcNow" hidden></p>
           <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
         </div>
         <div id="tkrCtls" hidden>
-          <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
+          <p class="hint">It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
         </div>
         <div id="wxpCtls" hidden>
           <p class="hint" id="wxpHint"></p>
@@ -210,6 +206,7 @@ const homeColleges = (state) => {
       <button class="btn" id="nightBtn" hidden></button>
     </div>
 
+    <div id="sportsHome">
     <section class="upnext" id="upnext" hidden>
       <div class="uh">Up next</div>
       <div class="ul" id="upnextList"></div>
@@ -227,6 +224,11 @@ const homeColleges = (state) => {
       <div class="favctls">
         <div class="stepper" id="favListRow" hidden><label for="favList">Playing</label><span id="favListMark" hidden></span><select id="favList"></select></div>
       </div>
+    </div>
+    </div>
+    <div class="teambar sportsfold" id="sportsFold" hidden>
+      <div class="lg" id="sportsFoldText"></div>
+      <button class="linkbtn" id="sportsBack">Back to scores</button>
     </div>
     </section>
 
@@ -1218,10 +1220,17 @@ const homeColleges = (state) => {
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
+  // How the fold line under Showing names a page other than the Scoreboard.
+  const PAGE_UP = { Clock: "the clock", Effects: "an effect", "Smart board": "the Smart board", "Score ticker": "the score ticker" };
   const renderPage = () => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
     const on = page === "Smart board";
+    // Up next, the mode buttons and their bars are about the Scoreboard: on
+    // another page they fold into one line with the way back.
+    $("#sportsHome").hidden = away;
+    $("#sportsFold").hidden = !away;
+    $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
     $("#pageView").hidden = !away || on;
     $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
@@ -1803,11 +1812,14 @@ const homeColleges = (state) => {
   const renderWeatherPage = () => {
     if (!S) return;
     const noTown = !S.town;
-    $("#wxpHint").textContent = noTown
+    const line = noTown
       ? "Weather shows the forecast for your town. Set your town first."
-      : "Weather stays up, through restarts too, until you pick another page." + (S.wx && S.wx.place ? " The forecast for " + S.wx.place + "." : "");
+      : S.wx && S.wx.place ? "The forecast for " + S.wx.place + "." : "";
+    $("#wxpHint").textContent = line;
+    $("#wxpHint").hidden = !line;
     $("#wxpTown").textContent = noTown ? "Set your town" : "Change your town";
   };
+  $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
   $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
