@@ -5118,6 +5118,40 @@ test("weather page: the town the panel guessed asks whether it's right", async (
   await expect(page.locator("#ptPlace b")).toHaveText("Weather for Lewisville, Texas");
 });
 
+test("weather page: a town the panel never got keeps asking, and keeps what was typed", async ({ page, request }) => {
+  await reset(request, Object.assign({ townguess: 1 }, flTown));
+  // Every post answered 500; each town post and its one retry are counted
+  let refused = 0;
+  await page.route("**/gameday/set*", (route) => {
+    if (/[?&]town=/.test(route.request().url())) refused++;
+    return route.fulfill({ status: 500, body: '{"error":"busy"}' });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  // Yes the panel never got: the question stays
+  const guess = page.locator("#ptGuess");
+  await guess.getByRole("button", { name: "Yes" }).click();
+  await expect.poll(() => refused).toBe(2);
+  await expect(guess).toBeVisible();
+  await expect(page.locator("#ptPlace")).toBeHidden();
+  // A town typed after Change: the box stays open with it
+  await guess.getByRole("button", { name: "Change" }).click();
+  await page.locator("#ptTown").fill("Lewisville");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expect.poll(() => refused).toBe(4);
+  await expect(page.locator("#ptAsk")).toBeVisible();
+  await expect(page.locator("#ptTown")).toHaveValue("Lewisville");
+  // No town yet: the ZIP code typed stays in the box
+  await reset(request);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await page.locator("#ptTown").fill("75019");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expect.poll(() => refused).toBe(6);
+  await expect(page.locator("#ptAsk b")).toHaveText("Where's the panel?");
+  await expect(page.locator("#ptTown")).toHaveValue("75019");
+});
+
 test("flights page: its look, distance and window are set up under Showing", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
