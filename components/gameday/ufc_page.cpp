@@ -98,7 +98,7 @@ void GamedayComponent::ufc_tick_() {
     const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
     on = page != nullptr && strcmp(page, "UFC") == 0;
   }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  on = (on || this->sport_up_(::espn::SportUp::UFC)) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == d.on)
     return;
   d.on = on;

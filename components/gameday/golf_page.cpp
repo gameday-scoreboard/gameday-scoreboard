@@ -200,7 +200,7 @@ void GamedayComponent::golf_page_tick_() {
     const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
     on = page != nullptr && strcmp(page, "Golf") == 0;
   }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  on = (on || this->sport_up_(::espn::SportUp::GOLF)) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == this->golf_page_.on)
     return;
   this->golf_page_.on = on;
