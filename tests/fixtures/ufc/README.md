@@ -49,6 +49,14 @@ with round 2's clock running; the bout's core status said the same:
   clock: round 2 over. The next read, at 22:27:45, had round 3 in progress
   at 4:46.
 
+The main event (Oliveira vs Lopes, 401913649), ended by a KO in round 1 at
+0:58, on 2026-12-13 UTC:
+
+- `card_335_main_final_left.json` (04:55:05): `STATUS_FINAL`, round 1,
+  "4:04", the clock left when the bout stopped.
+- `card_335_main_final_official.json` (04:58:25): the same bout at "0:58",
+  the official time.
+
 Edited by hand, because no recording has them: ESPN drops a cancelled
 bout from the card rather than marking it (no 2026 card had one), and
 every recorded card had all its bouts and fighters.
@@ -80,6 +88,11 @@ read 2026-12-09: `draw` (401867662, Padilla vs Mederos, 2026-04-11),
 `no_contest` (401800640, Aspinall vs Gane, 2025-10-25), `majority`
 (401830936, Klein vs Rebecki, 2025-10-25), `dq` (401640423, Severino vs
 Lima, 2024-03-23) and `doctor` (401698646, Rongzhu vs Padilla, 2024-09-07).
+From UFC 335 (2026-12-12): `335_ko_early` (401913649 at 04:54:45 UTC, "4:04",
+"KO/TKO" with no description yet) and `335_ko` (the same at 04:58:25, "0:58",
+"Punch"), and `cnc` (401936998, Cavalcanti vs Montague, at 23:55:45 UTC,
+"could-not-continue" at "2:20", two minutes after it read "Submission" at
+"2:52").
 
 - `card_results.json`: those five past bouts as the site scoreboard has
   them, put together by hand under one made-up event.
