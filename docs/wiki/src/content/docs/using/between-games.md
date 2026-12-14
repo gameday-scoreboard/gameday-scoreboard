@@ -21,7 +21,7 @@ When none of your teams is playing, the panel doesn't have to sit on a scoreboar
 
 ## Cards that take turns on the scoreboard
 
-On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **Between games** on the device page's Home tab. See [Between games on the device page](/using/device-page/#between-games).
+On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **Between games** on the device page's Display tab. See [Between games on the device page](/using/device-page/#between-games).
 
 - [Countdowns](/using/countdowns/): to your next game, and to a day you pick.
 - [Weather](/using/weather/): your town's forecast.
