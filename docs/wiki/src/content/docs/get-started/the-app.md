@@ -68,6 +68,15 @@ On iPhone, when **Showing** is on anything but **Scoreboard**, the top of the Bo
 On Android, when **Showing** is on another page than **Scoreboard**, the top of the Board says what the panel is showing instead of the game, like **Showing the clock** or **Showing the weather**. On the **Smart board** it shows the board's rows in their colors, as the panel draws them, or **Send rows from Home Assistant** while every row is empty. The app shows the rows but doesn't change them; send them from Home Assistant or the device page. See [Smart board](/using/smart-board/).
 :::
 
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with them:
+
+- On any page but **Scoreboard** and **Effects**, the top of the Board shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
+- On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
+- On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within** and **Your window faces** for Flights. A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
+- **Games take over** is there too. On, one of your games takes the panel near its start and the page comes back after the final. While a game has it, the Board says **Your game has the panel**, with **Back to Weather now** (or Flights).
+:::
+
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of the Board until it's back. If the panel doesn't answer at all, the Board says **Can't reach** and the panel's name, with what to check.
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
@@ -292,6 +301,10 @@ On iPhone, **Customize** has **Flights** after the date countdown, like the devi
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window** or **Flight board** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with rare planes, **Flights** on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
 :::
 
 :::note[Coming in the next app update]
