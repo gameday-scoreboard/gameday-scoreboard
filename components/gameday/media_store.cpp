@@ -326,6 +326,7 @@ std::string MediaStore::commit(const LibItem &fields, uint32_t &id) {
   char path[40];
   this->path_(it.id, it.kind, path, sizeof(path));
   if (::rename(UPLOAD, path) != 0) {
+    ESP_LOGW(TAG, "Couldn't move the upload to %s (errno %d)", path, errno);
     ::unlink(UPLOAD);
     return "The panel couldn't save that picture.";
   }
@@ -355,7 +356,8 @@ bool MediaStore::remove(uint32_t id) {
     // The list first, then the file: a power cut between leaves a file no
     // list names, which costs room but never shows a missing picture.
     this->save_index_();
-    ::unlink(path);
+    if (::unlink(path) != 0)
+      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) id, path, errno);
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) id);
     return true;
   }

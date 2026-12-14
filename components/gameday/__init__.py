@@ -10,7 +10,7 @@ from pathlib import Path
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import http_request, light, number, runtime_image, time, web_server_base
-from esphome.components.esp32 import add_idf_component, add_idf_sdkconfig_option, add_src_cmake
+from esphome.components.esp32 import add_idf_component, add_idf_sdkconfig_option, add_src_cmake, require_vfs_dir
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
@@ -202,6 +202,11 @@ async def to_code(config):
         add_idf_component(name="joltwallet/littlefs", ref="1.20.1")
         # Its caches and file handles in PSRAM, not internal RAM.
         add_idf_sdkconfig_option("CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM", True)
+        # ESPHome 2026.11 turns CONFIG_VFS_SUPPORT_DIR off by default, and in
+        # ESP-IDF 5.5 that option carries stat, unlink and rename as well as
+        # opendir: without it every rename into the library failed with ENOSYS
+        # (errno 88, seen on a Waveshare panel's first upload).
+        require_vfs_dir()
     if CONF_BETA_CHANNEL in config:
         conf = config[CONF_BETA_CHANNEL]
         cg.add_define("GAMEDAY_BETA_CHANNEL")
