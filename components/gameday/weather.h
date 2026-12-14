@@ -158,6 +158,15 @@ inline std::string geocode_url(const std::string &town) {
 // has given a town yet (freeipapi.com: free, also for products, no key).
 inline const char *where_url() { return "https://free.freeipapi.com/api/v1/json"; }
 
+// Whether the panel guesses its town at boot. town_by is who set the town: 0 not known, 1 the guess, 2 the owner.
+// A saved weather blob with no town and town_by 0 comes from a firmware that kept no source.
+// Its empty town counts as the owner's, because that owner may have cleared it on purpose.
+inline bool town_guess_at_boot(bool blob_saved, bool has_town, uint8_t town_by) {
+  if (has_town || town_by == 2)
+    return false;
+  return !(blob_saved && town_by == 0);
+}
+
 // tz_iana is the panel's timezone (timezones.h), so "today" is the panel's day.
 inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
   char buf[64];

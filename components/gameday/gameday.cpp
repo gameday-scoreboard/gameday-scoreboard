@@ -3132,7 +3132,8 @@ void GamedayComponent::loop() {
             this->wx_lookup_status_ = 0;
             this->wx_lookup_due_ = true;
           }
-          if (this->job_.need_wx == 5 && ++this->wx_where_tries_ < 3 && this->wx_.town[0] == '\0')
+          if (this->job_.need_wx == 5 && ++this->wx_where_tries_ < 3 && this->wx_.town[0] == '\0' &&
+              this->wx_page_.town_by != kTownByOwner)
             this->wx_where_due_ = true;
         }
         // need_scan, like need_msg, was set before the task started, so the
@@ -7209,7 +7210,8 @@ void GamedayComponent::load_wx_() {
     this->wx_page_ = PrefsWxPage{};
   this->wx_page_.line = (uint8_t) ::espn::wx_hold_from_stored(this->wx_page_.line);
   this->wx_pref_ = global_preferences->make_preference<PrefsWx>(fnv1_hash("gameday_wx_v1"));
-  if (!this->wx_pref_.load(&this->wx_))
+  const bool wx_saved = this->wx_pref_.load(&this->wx_);
+  if (!wx_saved)
     this->wx_ = PrefsWx{};  // no town: no card
   this->wx_.town[::espn::kTownMax] = '\0';
   this->wx_.place[::espn::kPlaceMax] = '\0';
@@ -7233,7 +7235,7 @@ void GamedayComponent::load_wx_() {
     this->wx_lookup_status_ = 200;
   if (this->wx_page_.town_by > kTownByOwner)
     this->wx_page_.town_by = 0;
-  this->wx_where_due_ = this->wx_.town[0] == '\0' && this->wx_page_.town_by != kTownByOwner;
+  this->wx_where_due_ = ::espn::town_guess_at_boot(wx_saved, this->wx_.town[0] != '\0', this->wx_page_.town_by);
 }
 
 void GamedayComponent::save_wx_() {
@@ -7545,6 +7547,9 @@ void GamedayComponent::apply_wx_job_() {
 // whether it's right (townguess in the state document).
 void GamedayComponent::apply_where_job_() {
   Job &j = this->job_;
+  // A town typed or cleared while the guess was out is the owner's, so drop the guess and its failure
+  if (this->wx_.town[0] != '\0' || this->wx_page_.town_by == kTownByOwner)
+    return;
   if (!j.wx_ok) {
     if (++this->wx_where_tries_ < 3) {
       const uint32_t now = millis();
@@ -7561,9 +7566,6 @@ void GamedayComponent::apply_where_job_() {
   }
   this->wx_fail_ms_ = 0;
   this->wx_fail_.clear();
-  // Typed meanwhile, or nothing to go on: the owner's town is the one.
-  if (this->wx_.town[0] != '\0' || this->wx_page_.town_by == kTownByOwner)
-    return;
   if (j.wx_place.name.empty() || j.wx_place.town.empty()) {
     ESP_LOGW(TAG, "Weather: the internet address names no town; the device page asks for one");
     return;
