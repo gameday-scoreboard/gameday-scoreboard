@@ -60,7 +60,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). A 256x64 or 128x128 screen shows its size here, and Run setup picks between those two. Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf, UFC or Score ticker |
+| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf or UFC |
 | Refresh scores, Reboot | Re-fetch right away, restart |
 
 ## Home Assistant is optional
