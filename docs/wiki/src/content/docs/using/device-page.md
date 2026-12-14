@@ -48,13 +48,17 @@ A strip along the bottom edge of the board has:
 
 Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
-On **F1**, **Golf** and **UFC**, a button under **Showing**, like **F1 settings under Customize**, opens that page's card on the Customize tab.
-
 **Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
 
 - **The town.** With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change** (see [Weather](/using/weather/#set-your-town)). Once it's set, the town shows with a **Change** button.
 - **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within** and **Your window faces**, sit under it. Each change shows on the panel as you tap it, and the same settings stay on the Weather and Flights cards.
 - **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
+
+**F1**, **Golf** and **UFC** are set up right under **Showing** too, with the same settings as their cards on the Customize tab. A tap changes the panel at once, and the card shows the change.
+
+- **F1**: **Scenes** (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**; tap one to turn it on or off, and one always stays on), or **Look** in their place on a 256x64 or 128x128 screen, then **Follow** and **Moments**. The status line under the board says what the page is reading, like **F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago**. See [F1](/using/f1/).
+- **Golf**: **Scenes** (**Leaderboard**, **Your golfer**, **Course map**, **Hole cam**) and **Moments**. See [Golf](/using/golf/#the-golf-page).
+- **UFC**: **Fight cards** and **Fighters**, with a search box to follow a fighter by name. The status line under the board says which bout is on. See [UFC](/using/ufc/#what-you-follow).
 
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
