@@ -31,7 +31,8 @@ constexpr float kFlTripMinKt = 50.0f;
 // receivers send no climb rate (an A319 at 550 ft a minute from DFW read 0).
 constexpr int32_t kFlTripLowFt = 10000;
 
-enum class FlPhase : uint8_t { GROUND, CLIMB_OUT, CLIMB, CRUISE, DESCEND, LANDING };
+// FLYING: no altitude and no climb rate, so it could be at cruise or on approach
+enum class FlPhase : uint8_t { GROUND, CLIMB_OUT, CLIMB, CRUISE, DESCEND, LANDING, FLYING };
 
 struct FlTrip {
   float done{0};        // how far along the route, 0 at the start to 1 at the end
@@ -70,6 +71,8 @@ inline FlTrip fl_trip(const Route &r, const Plane &p) {
     t.phase = FlPhase::LANDING;
   else if (low && near_from)
     t.phase = FlPhase::CLIMB_OUT;
+  else if (p.alt_ft == kAltUnknown)
+    t.phase = FlPhase::FLYING;
   return t;
 }
 
@@ -102,6 +105,9 @@ inline const char *fl_phase_text(char *out, size_t n, const FlTrip &t, const Rou
       break;
     case FlPhase::CRUISE:
       snprintf(out, n, "Cruising");
+      break;
+    case FlPhase::FLYING:
+      snprintf(out, n, "In flight");
       break;
     case FlPhase::DESCEND:
       snprintf(out, n, "Descending");

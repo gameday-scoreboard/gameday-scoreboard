@@ -142,8 +142,10 @@ static void test_phase() {
        "ATL in 1h8m"},
       {9.82f, kAltUnknown, 278, -1500, false, FlPhase::LANDING, "Landing at ATL in 2 min", "Landing", "From DFW",
        "ATL in 2m"},
-      // No altitude and level is just level, wherever it is
-      {9.82f, kAltUnknown, 278, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 2 min", "ATL in 2m"},
+      // No altitude and no climb rate says nothing about the phase: 2 min out could be
+      // landing, so it isn't called cruising, there or halfway
+      {9.82f, kAltUnknown, 278, 0, false, FlPhase::FLYING, "In flight", "In flight", "ATL in 2 min", "ATL in 2m"},
+      {5, kAltUnknown, 450, 0, false, FlPhase::FLYING, "In flight", "In flight", "ATL in 40 min", "ATL in 40m"},
       // Level but low near an end: on approach or departure (seen on a panel: an A319
       // at 550 ft a mile from DFW with no climb rate). 55.6 km at 278 kt is 6.48 min
       {9.5f, 550, 278, 0, false, FlPhase::LANDING, "Landing at ATL in 6 min", "Landing", "From DFW", "ATL in 6m"},
