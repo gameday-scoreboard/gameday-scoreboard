@@ -5201,7 +5201,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // A panel from before rare planes: no rows for them
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
   await page.reload();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await pickPage(page, "Flights");
   await expect(page.locator("#flRadChips")).toBeVisible();
   await expect(page.locator("#flRareChips")).toBeHidden();
   await expect(page.locator("#flKindChips")).toBeHidden();
