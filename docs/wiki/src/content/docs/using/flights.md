@@ -5,7 +5,7 @@ sidebar:
   order: 13.6
 ---
 
-**Flights** shows the planes flying near your home in place of the scoreboard: the nearest one's callsign, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's the fifth page under **Showing**, after the Scoreboard, the Clock, Effects and the Smart board. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
+**Flights** shows the planes flying near your home in place of the scoreboard: the callsign of the one highest in your sky, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's the fifth page under **Showing**, after the Scoreboard, the Clock, Effects and the Smart board. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
 
 ## Turning it on
 
@@ -16,12 +16,11 @@ sidebar:
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within** and **Your window faces**. The **Flights** card on the Customize tab keeps the same settings, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes** and **Which planes**. The **Flights** card on the Customize tab keeps **Look** and **Within**, plus your own ADS-B receiver.
 
 The **Flights** card on the device page's Customize tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
-- **Facing**: the way your window faces. The panel then shows the nearest plane in that direction, the one you can see, and falls back to the nearest plane anywhere when nothing is that way. **Any direction** shows the nearest plane.
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
@@ -34,7 +33,7 @@ With **Games take over** on (it's on to start), a game of your own teams, the te
 
 ## What the panel shows
 
-The page is about one plane: the nearest one, or the nearest one the way your window faces. It stays on that plane until another is clearly nearer, so it doesn't flip between two planes at about the same distance. **Look** on the Flights card picks how the panel draws it:
+The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. **Look** on the Flights card picks how the panel draws it:
 
 - **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
 - **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
@@ -52,11 +51,22 @@ Each look shows as many of these as fit the panel:
 - the aircraft type, like **737-800**
 - the altitude and ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - on The trip, how far along its route the plane is and where it is in its flight
-- how far away it is and in which direction, like **2.4 mi SW**
+- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed.
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
 The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
+
+### Rare planes
+
+A military plane, or a notable one, takes the page first when it's within your **Within** distance. For its first 20 seconds on the page it shows with a banner across the top in place of the look: **RARE PLANE MILITARY** on red for a military plane, **RARE PLANE A380** (its type) on gold for a standout type, **RARE PLANE NOTABLE** on gold for another notable one. Under the banner are its callsign, its type, what makes it stand out, like **Biggest airliner**, its altitude and where to look. Then the page goes back to your look, still on that plane. A single panel shows a shorter banner, like **MILITARY** or **RARE A380**.
+
+The two settings sit under **Showing** on Home with Flights up:
+
+- **Rare planes**: **On Flights** (to start) or **Off**. Off, a rare plane is picked like any other.
+- **Which planes**: **Military**, only planes adsb.lol marks as military, or **Notable** (to start), which adds the planes adsb.lol marks as interesting, like NASA and government planes, and standout types: the A380, the 747, the Beluga, the Dreamlifter, the An-124, the C-5 Galaxy, the B-52, the B-1 and B-2 bombers, the U-2, the AWACS, the E-6, the V-22 Osprey, the Chinook, the Black Hawk, the DC-3, the MD-11 and DC-10, and warbirds like the B-17, the B-29, the P-51 Mustang and the Spitfire.
+
+A rare plane on the ground doesn't count: it has to be up there to look at.
 
 Instead of a plane, the panel shows a message when it has none to show:
 

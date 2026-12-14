@@ -220,7 +220,8 @@ struct FlSkyWords {
   uint32_t line_rgb;
   char type[12], wide[24];  // "737-700", "Boeing 737-700"
   char alt[16], speed[16];
-  char where[24];  // "1.2 mi N"; "" when it is about to pass overhead
+  char where[24];  // where to look, "Look up 16° N" or "16° N"; "" when it is about to pass overhead
+  char brief[12];  // the same short, "16° N", for a line with no room for the words
   unsigned secs;   // until then
   bool over;
 };
@@ -233,7 +234,7 @@ inline void fl_sky_tight(char *s) {
   *out = '\0';
 }
 
-inline void fl_sky_words(FlSkyWords &w, const FlScene &s, bool tight) {
+inline void fl_sky_words(FlSkyWords &w, const FlScene &s, bool tight, bool words) {
   const Plane &p = s.sky->p[s.card];
   w = FlSkyWords{};
   w.label = plane_label(p);
@@ -256,8 +257,10 @@ inline void fl_sky_words(FlSkyWords &w, const FlScene &s, bool tight) {
   w.over = cpa_overhead(s.cpa);
   if (w.over)
     w.secs = (unsigned) lroundf(s.cpa.secs);
-  else
-    where_text(w.where, sizeof(w.where), p, s.metric);
+  else {
+    look_text(w.where, sizeof(w.where), p, words);
+    look_text(w.brief, sizeof(w.brief), p, false);
+  }
 }
 
 // A text from x, if it ends by x1. Returns where the next one starts.
@@ -353,7 +356,8 @@ inline void fl_sky_text_square(F1Frame &f, const FlSkyWords &w, const FlScene &s
   x = fl_sky_left(f, 1, f.w, low, w.alt, kFlWhite, F1Font::F8, 4);
   x = fl_sky_left(f, x, f.w, low, w.speed, kFlWhite, F1Font::F8, 3);
   if (!w.over) {
-    fl_sky_right(f, x, x1, low, w.where, kFlLight, F1Font::F8);
+    if (!fl_sky_right(f, x, x1, low, w.where, kFlLight, F1Font::F8))
+      fl_sky_right(f, x, x1, low, w.brief, kFlLight, F1Font::F8);
     return;
   }
   char t[16];
@@ -391,7 +395,7 @@ inline void fl_sky(F1Frame &f, const FlScene &s) {
   fl_sky_far(f, r, s, y0, art.h);
   fl_sky_plane(f, r, t, art, y0, p, s.ms);
   FlSkyWords w;
-  fl_sky_words(w, s, !strip);
+  fl_sky_words(w, s, !strip, !small);
   if (strip)
     fl_sky_text_strip(f, w, s);
   else if (square)

@@ -5,6 +5,7 @@
 
 #include "flights_board.h"
 #include "flights_radar.h"
+#include "flights_rare.h"
 #include "flights_sky.h"
 #include "flights_trip.h"
 
@@ -26,6 +27,10 @@ inline FlLook fl_look_now(uint8_t pick, uint32_t ms, bool route) {
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
   if (s.sky == nullptr || s.card >= s.sky->n)
     return;
+  if (s.rare != FlRare::NONE) {
+    fl_rare(f, s);  // a rare plane's banner takes the place of any look
+    return;
+  }
   switch (look) {
     case FlLook::RADAR:
       fl_radar(f, s);

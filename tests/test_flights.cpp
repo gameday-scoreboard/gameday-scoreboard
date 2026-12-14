@@ -406,49 +406,87 @@ static Sky sky_of(std::initializer_list<Plane> planes) {
   return s;
 }
 
+// A plane dist_km out at alt_ft, not moving.
+static Plane up(const char *hex, float dist_km, int32_t alt_ft, float brg_deg = 0) {
+  Plane p = at(hex, dist_km, brg_deg);
+  p.alt_ft = alt_ft;
+  return p;
+}
+
 static void test_pick() {
-  CHECK(facing_ok(123, 0));
-  CHECK(facing_ok(0, 1));
-  CHECK(facing_ok(60, 1));
-  CHECK(!facing_ok(61, 1));
-  CHECK(facing_ok(300, 1));
-  CHECK(!facing_ok(299, 1));
-  CHECK(facing_ok(180, 5));
-  CHECK(facing_ok(260, 7));
-  CHECK(!facing_ok(90, 7));
-
   Sky empty;
-  CHECK_EQ(pick_card(empty, "", 0), -1);
-  CHECK_EQ(pick_card(empty, "abc", 3), -1);
+  CHECK_EQ(pick_card(empty, ""), -1);
+  CHECK_EQ(pick_card(empty, "abc"), -1);
 
-  // Keeps the current plane against one only a little nearer.
-  Sky s = sky_of({at("b", 4.5f, 10), at("a", 5, 20)});
-  CHECK_EQ(pick_card(s, nullptr, 0), 0);
-  CHECK_EQ(pick_card(s, "", 0), 0);
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  // Nearer by more than 25% and 1 km: switches.
-  s = sky_of({at("b", 3.5f, 10), at("a", 5, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 0);
-  // Far out, 25% is the margin: 20 km against 16 stays, against 14 switches.
-  s = sky_of({at("b", 16, 10), at("a", 20, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  s = sky_of({at("b", 14, 10), at("a", 20, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 0);
-  // Close in, the 1 km floor: 2 km against 1.2 stays.
-  s = sky_of({at("b", 1.2f, 10), at("a", 2, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  // The current plane left the read: the nearest.
-  CHECK_EQ(pick_card(s, "gone", 0), 0);
+  // How high: 10,000 ft (3.048 km) at 3.048 km out is 45 degrees.
+  CHECK_NEAR(plane_elev_deg(up("a", 3.048f, 10000)), 45.0, 0.01);
+  Plane g = up("g", 1, 0);
+  g.ground = true;
+  CHECK_NEAR(plane_elev_deg(g), -90.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(at("n", 1, 0)), -90.0, 0.01);  // no altitude
 
-  // Facing: the window looks north, so the plane to the north gets the card
-  // though one to the south is nearer.
-  s = sky_of({at("s", 3, 180), at("n", 8, 10)});
-  CHECK_EQ(pick_card(s, "", 1), 1);
-  CHECK_EQ(pick_card(s, "", 5), 0);
-  // Nothing in view to the east: the nearest overall.
-  CHECK_EQ(pick_card(s, "", 3), 0);
-  // The current plane out of view gives way.
-  CHECK_EQ(pick_card(s, "s", 1), 1);
+  // The highest in the sky wins, not the nearest: 10,000 ft at 10 km (17
+  // degrees) over 2,000 ft at 3 km (11.5), and either over a plane on the
+  // ground next door.
+  Sky s = sky_of({g, up("low", 3, 2000), up("high", 10, 10000)});
+  CHECK_EQ(pick_card(s, nullptr), 2);
+  CHECK_EQ(pick_card(s, ""), 2);
+  // The current plane stays against one under 5 degrees higher...
+  s = sky_of({up("a", 10, 10000), up("cur", 3, 1800)});  // 17 against 10.4
+  CHECK_EQ(pick_card(s, "cur"), 0);
+  s = sky_of({up("a", 10, 7000), up("cur", 3, 1800)});  // 12 against 10.4
+  CHECK_EQ(pick_card(s, "cur"), 1);
+  // ...and the highest takes over when the current one left the read.
+  CHECK_EQ(pick_card(s, "gone"), 0);
+
+  // About to pass overhead jumps the line: 8 km south, heading north at
+  // 300 kt, low (6.5 degrees), against one at 40 degrees that has the card.
+  Plane over = up("over", 8, 3000, 180);
+  over.track = 0;
+  over.gs_kt = 300;
+  s = sky_of({up("top", 4, 11000), over});
+  CHECK_EQ(pick_card(s, nullptr), 1);
+  CHECK_EQ(pick_card(s, "top"), 1);
+
+  // A rare plane goes first when rare planes are on, even low and far.
+  Plane mil = up("mil", 30, 3000);
+  mil.military = 1;
+  s = sky_of({up("top", 4, 11000), over, mil});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS), 2);
+  CHECK_EQ(pick_card(s, "top", FlRareMode::ON_FLIGHTS), 2);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::OFF), 1);
+  // Notable ones count only for Notable.
+  Plane gov = up("gov", 30, 3000);
+  gov.interesting = 1;
+  Plane big = up("big", 30, 3000);
+  snprintf(big.type, sizeof(big.type), "A388");
+  s = sky_of({up("top", 4, 11000), gov});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE), 1);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::MILITARY), 0);
+  s = sky_of({up("top", 4, 11000), big});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS), 1);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::MILITARY), 0);
+
+  // Why a plane is rare.
+  CHECK(plane_rare(mil, FlRareKind::MILITARY) == FlRare::MILITARY);
+  CHECK(plane_rare(gov, FlRareKind::NOTABLE) == FlRare::NOTABLE);
+  CHECK(plane_rare(big, FlRareKind::NOTABLE) == FlRare::TYPE);
+  CHECK(plane_rare(up("x", 3, 3000), FlRareKind::NOTABLE) == FlRare::NONE);
+  mil.ground = true;
+  CHECK(plane_rare(mil, FlRareKind::NOTABLE) == FlRare::NONE);  // on the ground it isn't
+  CHECK_STR(rare_type_line("A388"), "Biggest airliner");
+  CHECK_STR(rare_type_line("C5M"), "C-5 Galaxy");
+  CHECK(rare_type_line("B738") == nullptr);
+  CHECK(rare_type_line("") == nullptr);
+  CHECK(rare_type_line(nullptr) == nullptr);
+
+  // Where to look.
+  char t[24];
+  CHECK_STR(look_text(t, sizeof(t), up("a", 3.048f, 10000, 45), true), "Look up 45\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 3.048f, 10000, 45), false), "45\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 40, 5000, 225), true), "Low in the SW");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 40, 5000, 225), false), "Low SW");
+  CHECK_EQ(f1_text_w("52\u00B0 NE", F1Font::F8), 6 * 5);
 }
 
 static void test_names() {
