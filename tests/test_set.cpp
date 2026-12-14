@@ -1751,6 +1751,9 @@ void test_remote_pages() {
              remote_parse("clock", t) && t.kind == (uint8_t) RemoteKind::CLOCK && remote_text(t) == "clock" &&
              remote_parse("smartboard", t) && t.kind == (uint8_t) RemoteKind::SMART && remote_text(t) == "smartboard",
          "the three plain pages");
+  SCHECK(remote_parse("pictures", t) && t.kind == (uint8_t) RemoteKind::PICTURES && remote_text(t) == "pictures" &&
+             remote_is_page(t.kind) && remote_resolve(1, t, {}, {}).kind == RemoteKind::PICTURES,
+         "the Pictures page: a page, needing no favorites");
   SCHECK(!remote_parse("Clock", t) && !remote_parse("smart board", t) && !remote_parse("effects", t) &&
              !remote_parse("page:clock", t),
          "a page by any other word is refused");
@@ -1925,7 +1928,7 @@ void test_remote() {
   future.league = 200;
   a = remote_resolve(2, future, favs, names);
   SCHECK(a.kind == RemoteKind::FAVORITE && a.gone, "a league this firmware doesn't know: the default");
-  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::FXLIST, "FXLIST is the last kind a saved button can hold");
+  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::PICTURES, "PICTURES is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
   const uint16_t solo = 1u << 3;  // favs[3], NHL 25

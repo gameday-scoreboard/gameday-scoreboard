@@ -1,0 +1,28 @@
+# Pictures: the owner's own pictures and GIFs as a page under "Showing",
+# after Effects. With one kept on (Keep it on on the device page) it stays
+# up, its GIF looping, until somebody picks something else; picked here
+# with none kept on, it shows each picture in turn for its time on screen,
+# like a picture frame. Each picture shows whole, in the middle of the
+# screen, pixel for pixel when it fits and smaller when it doesn't
+# (components/gameday/picture.h, picture_view.cpp).
+#
+# Picked under Showing, Pictures stays up through restarts and power cuts
+# (the component saves the pick with the pictures) until somebody picks
+# something else there. The screens that tell the owner something (Wi-Fi,
+# a banner, the night schedule) are on LVGL's top layer and show over it.
+#
+# Only the page here: its image and words are made by the component, in
+# PSRAM, and the pick comes back after a restart in gameday-common.yaml's
+# on_boot with Golf's, so nothing is added to internal RAM but the page.
+
+lvgl:
+  pages:
+    - id: gd_pics_page
+      bg_color: 0x000000
+      scrollbar_mode: "OFF"
+
+lvgl_page_manager:
+  pages:
+    - page: gd_pics_page
+      friendly_name: "Pictures"
+      order: 15

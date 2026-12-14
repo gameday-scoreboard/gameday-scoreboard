@@ -304,10 +304,11 @@ enum class RemoteKind : uint8_t {
   EFFECTS = 10,
   LEAGUE = 11,
   FXLIST = 12,
+  PICTURES = 13,  // the Pictures page (pages/pictures.yaml)
 };
 // The highest kind this firmware knows; a saved button past it (flash from a
 // newer build) goes back to its own favorite at boot.
-constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::FXLIST;
+constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::PICTURES;
 constexpr size_t kRemoteNameMax = 16;  // a playlist's or effect playlist's name (playlists.h kListNameMax)
 // EFFECTS keeps its setup in the fields the other kinds use, so a saved
 // button stays the same size: name is the effect (the panel's spelling; the
@@ -326,7 +327,7 @@ constexpr uint8_t kRemoteFxDefault = 128;  // speed and intensity left out of fx
 // A button that changes Showing, rather than what the panel follows.
 inline bool remote_is_page(uint8_t kind) {
   return (kind >= (uint8_t) RemoteKind::SCOREBOARD && kind <= (uint8_t) RemoteKind::EFFECTS) ||
-         kind == (uint8_t) RemoteKind::FXLIST;
+         kind == (uint8_t) RemoteKind::FXLIST || kind == (uint8_t) RemoteKind::PICTURES;
 }
 
 // The effects and palettes this build has, which only the effects package
@@ -425,7 +426,8 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
                 {"live", RemoteKind::LIVE},
                 {"scoreboard", RemoteKind::SCOREBOARD},
                 {"clock", RemoteKind::CLOCK},
-                {"smartboard", RemoteKind::SMART}};
+                {"smartboard", RemoteKind::SMART},
+                {"pictures", RemoteKind::PICTURES}};
   for (const auto &w : kWords)
     if (v == w.word) {
       t.kind = (uint8_t) w.kind;
@@ -507,6 +509,8 @@ inline std::string remote_text(const RemoteTarget &t) {
       return "clock";
     case RemoteKind::SMART:
       return "smartboard";
+    case RemoteKind::PICTURES:
+      return "pictures";
     case RemoteKind::EFFECTS:
       return "fx:" + remote_name(t) + "," + remote_fx_palette(t) + "," + std::to_string((unsigned) t.sport) + "," +
              std::to_string((unsigned) (t.id & 0xFF));

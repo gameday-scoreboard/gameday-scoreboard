@@ -336,10 +336,34 @@ static void test_check() {
   CHECK(c.info.w == 64 && c.info.h == 32);
   CHECK(c.info.frames == 1 && c.info.loop_ms == 0);
 
+  // Past 128 by 64 now: up to the biggest screen, 256x64 or 128x128.
   d = load("tall.png");
-  CHECK(pic_check(d.data(), d.size()).error == "Pictures can be up to 128 by 64 pixels.");
+  c = pic_check(d.data(), d.size());
+  CHECK(c.error.empty() && c.info.w == 64 && c.info.h == 65);
   d = load("wide.gif");
-  CHECK(pic_check(d.data(), d.size()).error == "Pictures can be up to 128 by 64 pixels.");
+  c = pic_check(d.data(), d.size());
+  CHECK(c.error.empty() && c.info.w == 129 && c.info.h == 64);
+  // A PNG's size is read from its header: these say 256x64, 128x128,
+  // 257x64, 128x129 and 200x100 (20,000 pixels, more than a 128x128 screen).
+  auto png_head = [](uint32_t w, uint32_t h) {
+    std::vector<uint8_t> v = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+    for (uint32_t x : {w, h})
+      for (int i = 3; i >= 0; i--)
+        v.push_back((uint8_t) (x >> (8 * i)));
+    v.insert(v.end(), {8, 2, 0, 0, 0});
+    return v;
+  };
+  const std::string too_big = "Pictures can be up to 256 by 64 or 128 by 128 pixels.";
+  d = png_head(256, 64);
+  CHECK(pic_check(d.data(), d.size()).error.empty());
+  d = png_head(128, 128);
+  CHECK(pic_check(d.data(), d.size()).error.empty());
+  d = png_head(257, 64);
+  CHECK(pic_check(d.data(), d.size()).error == too_big);
+  d = png_head(128, 129);
+  CHECK(pic_check(d.data(), d.size()).error == too_big);
+  d = png_head(200, 100);
+  CHECK(pic_check(d.data(), d.size()).error == too_big);
 
   const uint8_t jpeg[8] = {0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 'J', 'F'};
   CHECK(pic_check(jpeg, sizeof jpeg).error == "Pictures can be PNG or GIF files.");
@@ -380,6 +404,53 @@ static void test_turns() {
   CHECK(pic_scale(128, 64) == 128);
   CHECK(pic_scale(64, 64) == 256);
   CHECK(pic_scale(128, 128) == 256);
+  // A 128x128 picture on a 256x64 strip: half its height fits, so half size.
+  CHECK(pic_scale(128, 256, 128, 64) == 128);
+  // A 256x64 one on a 128x128 square: half its width.
+  CHECK(pic_scale(256, 128, 64, 128) == 128);
+  // A 256x64 one on a 64x64 panel: a quarter.
+  CHECK(pic_scale(256, 64, 64, 64) == 64);
+
+  // Each picture's own time and whether it plays between games, in the byte
+  // that was spare: 0 is how every picture saved before them reads.
+  PicInfo own;
+  CHECK(pic_time_ms(own) == 10000 && pic_between(own));
+  own.flags = (uint8_t) pic_time_index(30);
+  CHECK(pic_time_ms(own) == 30000 && pic_page_ms(own) == 30000);
+  own.flags = (uint8_t) (pic_time_index(5) | kPicSkipBetween);
+  CHECK(pic_time_ms(own) == 5000 && !pic_between(own));
+  own.flags = 7;  // a time this firmware doesn't offer: the old 10 s
+  CHECK(pic_time_ms(own) == 10000);
+  CHECK(pic_time_index(15) == -1 && pic_time_index(60) == 4);
+  // A GIF with a 60 s time plays whole passes up to 60 s, not 30.
+  own.flags = (uint8_t) pic_time_index(60);
+  own.loop_ms = 7000;
+  CHECK(pic_page_ms(own) == 60000);
+  own.loop_ms = 25000;  // three passes is 75 s: held to its time
+  CHECK(pic_page_ms(own) == 60000);
+  // A 5 s still picture, and a short GIF at 5 s: one pass of 3.2 s twice.
+  own.flags = (uint8_t) pic_time_index(5);
+  own.loop_ms = 3200;
+  CHECK(pic_page_ms(own) == 6400);
+
+  // Between games only the pictures that play there take turns.
+  PicInfo two[kPicSlots];
+  two[0].kind = two[2].kind = (uint8_t) PicKind::GIF;
+  two[0].flags = kPicSkipBetween;
+  CHECK(pic_next_slot(two, -1) == 0 && pic_next_slot(two, -1, true) == 2);
+  CHECK(pic_next_slot(two, 2, true) == 2);
+  two[2].flags = kPicSkipBetween;
+  CHECK(pic_next_slot(two, -1, true) == -1 && pic_next_slot(two, -1) == 0);
+
+  // How often the card comes up: the owner's 1, 3, 5 or 10 minutes, else 3.
+  PicPrefs pp;
+  CHECK(pic_every(pp) == 3);
+  for (int m : {1, 3, 5, 10}) {
+    pp.every = (uint8_t) m;
+    CHECK(pic_every(pp) == m);
+  }
+  pp.every = 7;
+  CHECK(pic_every(pp) == 3);
 
   CHECK(pic_fits(64 * 1024, 300 * 1024));
   CHECK(!pic_fits(64 * 1024, 190 * 1024));  // would leave under 128 KB

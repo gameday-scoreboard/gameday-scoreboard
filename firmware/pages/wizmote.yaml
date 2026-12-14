@@ -158,14 +158,16 @@ gameday:
                 id(gd_fx).engine().set_intensity(id(gameday_ctl).remote_fx_intensity());
                 id(gd_fx).notify_state_change();
               }
-              const char *page = want == K::EFFECTS ? "Effects"
-                                 : want == K::CLOCK ? "Clock"
-                                 : want == K::SMART ? "Smart board"
-                                                    : "Scoreboard";
-              const char *page_id = want == K::EFFECTS ? "gd_fx_page"
-                                    : want == K::CLOCK ? "page_time_date"
-                                    : want == K::SMART ? "gd_sb_page"
-                                                       : "gameday_live";
+              const char *page = want == K::EFFECTS    ? "Effects"
+                                 : want == K::CLOCK    ? "Clock"
+                                 : want == K::SMART    ? "Smart board"
+                                 : want == K::PICTURES ? "Pictures"
+                                                       : "Scoreboard";
+              const char *page_id = want == K::EFFECTS    ? "gd_fx_page"
+                                    : want == K::CLOCK    ? "page_time_date"
+                                    : want == K::SMART    ? "gd_sb_page"
+                                    : want == K::PICTURES ? "gd_pics_page"
+                                                          : "gameday_live";
               // current_option() is empty, with a null c_str(), before the first page
               const auto cur = id(page_manager).current_option();
               if (!cur.empty() && strcmp(cur.c_str(), page) == 0) {

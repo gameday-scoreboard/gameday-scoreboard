@@ -849,6 +849,7 @@ inline RemoteAction remote_resolve(uint8_t button, const RemoteTarget &t, const 
     case RemoteKind::SCOREBOARD:
     case RemoteKind::CLOCK:
     case RemoteKind::SMART:
+    case RemoteKind::PICTURES:
       a.kind = (RemoteKind) t.kind;
       return a;
     case RemoteKind::EFFECTS: {

@@ -1409,8 +1409,8 @@ script:
           lv_obj_set_hidden(id(gd_wx), false);
 
   # The picture card (components/gameday/picture.h): the owner's picture,
-  # centered on black, at half size when it is wider than the display, or
-  # nothing. The component owns the pixels; this points the image at them.
+  # centered on black over the whole screen, smaller when it is bigger than
+  # the screen, or nothing. The component owns the pixels; this points the image at them.
   # The build keeps no LVGL image cache (LV_CACHE_DEF_SIZE 0), so nothing
   # holds on to a canvas the component has freed.
   - id: gd_picture_card
@@ -1422,7 +1422,10 @@ script:
             lv_image_set_src(id(tt_picture_img), id(gd_logo_blank)->get_lv_image_dsc());
             return;
           }
-          const int32_t W = gameday::card_w();
+          // The whole screen, not the card: a picture as big as a 128x128
+          // or 256x64 screen fills it, a smaller one sits in its middle.
+          lv_display_t *disp = lv_display_get_default();
+          const int32_t W = lv_display_get_horizontal_resolution(disp), H = lv_display_get_vertical_resolution(disp);
           const uint16_t w = id(gameday_ctl).picture_width(), h = id(gameday_ctl).picture_height();
           memset(&dsc, 0, sizeof(dsc));
           dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -1432,11 +1435,12 @@ script:
           dsc.header.stride = w * 2;
           dsc.data = id(gameday_ctl).picture_pixels();
           dsc.data_size = (uint32_t) w * h * 2;
-          lv_obj_set_size(id(tt_picture), W, 64);
+          lv_obj_set_pos(id(tt_picture), 0, 0);
+          lv_obj_set_size(id(tt_picture), W, H);
           lv_image_set_src(id(tt_picture_img), &dsc);
           lv_obj_set_size(id(tt_picture_img), w, h);
           lv_image_set_pivot(id(tt_picture_img), w / 2, h / 2);
-          lv_image_set_scale(id(tt_picture_img), ::espn::pic_scale(w, W));
+          lv_image_set_scale(id(tt_picture_img), ::espn::pic_scale(w, W, h, H));
           lv_obj_center(id(tt_picture_img));
           lv_obj_move_foreground(id(tt_picture));
           lv_obj_set_hidden(id(tt_picture), false);

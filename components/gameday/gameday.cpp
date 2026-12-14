@@ -2075,6 +2075,7 @@ void GamedayComponent::remote_number(uint8_t n) {
     case ::espn::RemoteKind::CLOCK:
     case ::espn::RemoteKind::SMART:
     case ::espn::RemoteKind::EFFECTS:
+    case ::espn::RemoteKind::PICTURES:
       ESP_LOGI(TAG, "Remote button %u: Showing %s", (unsigned) n,
                ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str());
       this->remote_show_(a.kind, this->prefs11_.btn[n - 1]);
@@ -9103,8 +9104,16 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       p["f"] = slots[s].frames;
       p["b"] = slots[s].bytes;
       p["id"] = slots[s].id;
+      p["t"] = ::espn::pic_time_ms(slots[s]) / 1000;  // seconds on screen
+      p["bg"] = ::espn::pic_between(slots[s]);       // plays between games
     }
     doc["picroom"] = (uint32_t) this->pictures_.room();
+    const ::espn::PicPrefs pp = this->pictures_.prefs();
+    doc["picevery"] = ::espn::pic_every(pp);
+    doc["picpage"] = pp.page != 0;  // Pictures picked under Showing
+    doc["picpin"] = pp.pinned;      // the slot kept on there, 0 for each in turn
+    doc["picnow"] = this->picture_now_slot_() + 1;
+    doc["uihide"] = pp.hidden;
   }
   doc["cdname"] = (const char *) this->countdown_.name;
   doc["cddate"] = ::espn::countdown_date_text(this->countdown_.ymd);
@@ -10109,6 +10118,12 @@ void GamedayComponent::msg_tick_() {
   const uint32_t page_ms = std::max(::espn::kMsgPageMs, this->msg_roll_ms_);
   ::espn::MsgTurn turn =
       ::espn::msg_turn(on, between, this->msg_shown_, now - this->msg_since_ms_, this->msg_every_, page_ms);
+  // On Whenever no game is on the message stays up page after page, so a
+  // picture whose turn has come gets the board: the message comes down
+  // after its page and waits for the picture to go by.
+  if (this->msg_every_ == 0 && turn != ::espn::MsgTurn::HIDE && turn != ::espn::MsgTurn::NONE &&
+      this->picture_due_(now))
+    turn = turn == ::espn::MsgTurn::NEXT ? ::espn::MsgTurn::HIDE : ::espn::MsgTurn::NONE;
   if (turn == ::espn::MsgTurn::NONE)
     return;
   if (turn == ::espn::MsgTurn::HIDE) {
@@ -11442,13 +11457,20 @@ void GamedayComponent::picture_show_(int slot) {
 void GamedayComponent::picture_tick_() {
   const uint32_t now = millis();
   // A GIF's frames keep their own time, checked every loop.
-  if (this->pic_shown_ && this->pictures_.tick(now))
-    this->fire_action_("picture_frame");
+  if (this->pictures_.shown() && this->pictures_.tick(now)) {
+    if (this->pic_shown_)
+      this->fire_action_("picture_frame");
+    else
+      this->picture_view_frame_();
+  }
   if (now - this->pic_tick_ms_ < 250)
     return;
   this->pic_tick_ms_ = now;
   ::espn::PicInfo slots[::espn::kPicSlots];
   this->pictures_.slots(slots);
+  // Show now or the Pictures page has the picture (picture_view.cpp).
+  if (this->picture_view_tick_(now, slots))
+    return;
   // Deleted or replaced while it was up.
   if (this->pic_shown_ && slots[this->pictures_.shown_slot()].id != this->pictures_.shown_id()) {
     this->picture_show_(-1);
@@ -11460,17 +11482,31 @@ void GamedayComponent::picture_tick_() {
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
-  const int next = ::espn::pic_next_slot(slots, this->pic_last_);
+  const int next = ::espn::pic_next_slot(slots, this->pic_last_, true);
   const bool on = next >= 0 && this->card_on(::espn::Card::PICTURE);
   ::espn::MsgTurn turn = ::espn::msg_turn(on, between, this->pic_shown_, now - this->pic_since_ms_,
-                                          ::espn::kPicEveryMin, this->pictures_.page_ms());
+                                          ::espn::pic_every(this->pictures_.prefs()), this->pictures_.page_ms());
   if (turn == ::espn::MsgTurn::NONE)
     return;
   this->picture_show_(turn == ::espn::MsgTurn::SHOW ? next : -1);
 }
 
+bool GamedayComponent::picture_due_(uint32_t now) {
+  if (this->pic_shown_ || !this->card_on(::espn::Card::PICTURE))
+    return false;
+  if (now - this->pic_since_ms_ < (uint32_t) ::espn::pic_every(this->pictures_.prefs()) * 60u * 1000u)
+    return false;
+  ::espn::PicInfo slots[::espn::kPicSlots];
+  this->pictures_.slots(slots);
+  return ::espn::pic_next_slot(slots, -1, true) >= 0;
+}
+
 // GET ?slot=N: the file as uploaded. POST a PNG or GIF body: keep it in the
-// first free slot. POST delete=N: delete that one. Slots count from 1 here.
+// first free slot. POST delete=N: delete that one. POST show=N: Show now.
+// POST keep=N: the Pictures page with that one kept on (keep=0: each in
+// turn). POST set=N with time=<seconds> and/or between=0|1: that picture's
+// own settings. POST every=<minutes>: how often the card comes up between
+// games. Slots count from 1 here.
 void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   if (request->method() == HTTP_GET) {
     const int slot = atoi(request->arg("slot").c_str()) - 1;
@@ -11487,6 +11523,65 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   }
   if (request->method() != HTTP_POST) {
     request->send(400, "application/json", "{\"error\":\"GET or POST\"}");
+    return;
+  }
+  if (request->hasParam("show") || request->hasParam("keep") || request->hasParam("set") ||
+      request->hasParam("every")) {
+    ::espn::PicInfo slots[::espn::kPicSlots];
+    this->pictures_.slots(slots);
+    auto kept = [&](const char *key, int &slot) {
+      slot = atoi(request->arg(key).c_str()) - 1;
+      return slot >= 0 && slot < ::espn::kPicSlots && slots[slot].kind != (uint8_t) ::espn::PicKind::NONE;
+    };
+    int slot = -1;
+    if (request->hasParam("show")) {
+      if (!kept("show", slot)) {
+        request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+        return;
+      }
+      this->defer([this, slot]() { this->picture_now_(slot); });
+    } else if (request->hasParam("keep")) {
+      if (!kept("keep", slot) && request->arg("keep") != "0") {
+        request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+        return;
+      }
+      this->defer([this, slot]() { this->picture_keep_(slot); });
+    } else if (request->hasParam("set")) {
+      if (!kept("set", slot)) {
+        request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+        return;
+      }
+      uint8_t flags = slots[slot].flags;
+      if (request->hasParam("time")) {
+        const int t = ::espn::pic_time_index(atoi(request->arg("time").c_str()));
+        if (t < 0) {
+          request->send(400, "application/json", "{\"error\":\"time is 5, 10, 20, 30 or 60\"}");
+          return;
+        }
+        flags = (uint8_t) ((flags & ~::espn::kPicTimeMask) | t);
+      }
+      if (request->hasParam("between"))
+        flags = request->arg("between") == "0" ? (uint8_t) (flags | ::espn::kPicSkipBetween)
+                                               : (uint8_t) (flags & ~::espn::kPicSkipBetween);
+      this->defer([this, slot, flags]() {
+        this->pictures_.set_flags(slot, flags);
+        this->rebuild_state_(&this->last_fields_);
+      });
+    } else {
+      const int every = atoi(request->arg("every").c_str());
+      if (!::espn::pic_every_ok(every)) {
+        request->send(400, "application/json", "{\"error\":\"every is 1, 3, 5 or 10\"}");
+        return;
+      }
+      this->defer([this, every]() {
+        ::espn::PicPrefs p = this->pictures_.prefs();
+        p.every = (uint8_t) every;
+        this->pictures_.set_prefs(p);
+        ESP_LOGI(TAG, "Picture card: every %d minutes between games", every);
+        this->rebuild_state_(&this->last_fields_);
+      });
+    }
+    request->send(200, "application/json", "{\"ok\":true}");
     return;
   }
   if (request->hasParam("delete")) {
@@ -11522,10 +11617,28 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   this->defer([this, slot]() {
     this->picture_show_(-1);
     this->pic_last_ = slot - 1;
-    this->pic_since_ms_ = millis() - (uint32_t) ::espn::kPicEveryMin * 60u * 1000u;
+    this->pic_since_ms_ = millis() - (uint32_t) ::espn::pic_every(this->pictures_.prefs()) * 60u * 1000u;
     this->rebuild_state_(&this->last_fields_);
   });
   request->send(200, "application/json", ("{\"ok\":true,\"slot\":" + std::to_string(slot + 1) + "}").c_str());
+}
+
+// POST hide=<number>: the device page's cards the owner hid, a bit each
+// (firmware/web/app.js HIDE_CARDS), kept on the panel so every phone and
+// browser shows the same ones. The number is in /gameday/state as uihide.
+void GamedayComponent::handle_ui_(AsyncWebServerRequest *request) {
+  if (request->method() != HTTP_POST || !request->hasParam("hide")) {
+    request->send(400, "application/json", "{\"error\":\"POST hide=<number>\"}");
+    return;
+  }
+  const uint32_t hide = (uint32_t) strtoul(request->arg("hide").c_str(), nullptr, 10);
+  this->defer([this, hide]() {
+    ::espn::PicPrefs p = this->pictures_.prefs();
+    p.hidden = hide;
+    this->pictures_.set_prefs(p);
+    this->rebuild_state_(&this->last_fields_);
+  });
+  request->send(200, "application/json", "{\"ok\":true}");
 }
 
 // ---- The preview mode (preview.h, pages/preview.yaml) ------------------------
@@ -11789,6 +11902,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/picture")) {
     this->handle_picture_(request);
+    return;
+  }
+  if (url == StringRef("/gameday/ui")) {
+    this->handle_ui_(request);
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {
