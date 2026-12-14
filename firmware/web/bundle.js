@@ -135,6 +135,7 @@ const homeColleges = (state) => {
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
       <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
       <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
+      <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -526,6 +527,19 @@ const homeColleges = (state) => {
     </div>
     </section>
 
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+      <div class="card libcard">
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
+        <div class="cbody">
+          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
+          <div class="libgrid" id="libGrid"></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+        </div>
+      </div>
+    </section>
+
     <section class="pane" id="pane-device" data-tab="device" role="tabpanel" aria-labelledby="tab-device" hidden>
     <div class="grid">
       <div class="card">
@@ -805,12 +819,13 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize and Device. The open one is
-  // in the address (#teams), so a reload stays on it.
+  // Home, Teams, Display, Customize, Pictures (only on a panel with a media
+  // library) and Device. The open one is in the address (#teams), so a
+  // reload stays on it.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
   const showPane = (k) => {
-    if (!paneTabs.some((b) => b.dataset.tab === k)) k = "board";
+    if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
     for (const b of paneTabs) {
@@ -821,7 +836,7 @@ const homeColleges = (state) => {
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
   };
-  paneTabs.forEach((b, i) => {
+  paneTabs.forEach((b) => {
     b.onclick = () => {
       showPane(b.dataset.tab);
       window.scrollTo(0, 0);
@@ -829,12 +844,15 @@ const homeColleges = (state) => {
     b.onkeydown = (ev) => {
       const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
       if (!step) return;
-      const next = paneTabs[(i + step + paneTabs.length) % paneTabs.length];
+      let next = b;
+      do next = paneTabs[(paneTabs.indexOf(next) + step + paneTabs.length) % paneTabs.length]; while (next.hidden);
       next.focus();
       next.click();
     };
   });
-  showPane(location.hash.slice(1));
+  // The Pictures tab shows once the library answers, so the address keeps the ask.
+  let askedPane = location.hash.slice(1);
+  showPane(askedPane);
 
   // ---- helpers ---------------------------------------------------------
   let toastTimer;
@@ -3328,7 +3346,8 @@ const homeColleges = (state) => {
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
-    $("#picCard").hidden = S.pics === undefined;
+    $("#picCard").hidden = S.pics === undefined || libOn();
+    $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
     const pics = S.pics || [];
@@ -3427,6 +3446,639 @@ const homeColleges = (state) => {
     picAddedNote();
     scheduleState(APPLY_MS + 100);
   };
+
+  // ---- GIF codec: the media library's fit screen ---------------------------------
+  // Plain JS: the panel serves this page with no internet promised. The decoder
+  // follows components/gameday/gif.h: transparent and disposed pixels are black
+  // (the panel has no background), a delay of 0 or 1 hundredths is 100 ms.
+  // The encoder writes full frames on one global palette of up to 256 colors.
+  let gifRest = 0;
+  // Lets the page draw between frames of the heavy work.
+  const gifBreathe = async () => {
+    if (performance.now() - gifRest < 30) return;
+    await new Promise((r) => setTimeout(r));
+    gifRest = performance.now();
+  };
+  // One image's LZW data at d[p] to put(index). The position after its
+  // blocks, or -1 when the file ends first.
+  const gifLzw = (d, p, put) => {
+    const min = d[p++];
+    if (!(min >= 2 && min <= 8)) return -1;
+    const clear = 1 << min, eoi = clear + 1, pre = new Uint16Array(4096), suf = new Uint8Array(4096), stk = new Uint8Array(4097);
+    for (let i = 0; i < clear; i++) suf[i] = i;
+    let size = min + 1, avail = clear + 2, old = -1, first = 0, bits = 0, nb = 0, left = 0;
+    for (;;) {
+      while (nb < size) {
+        if (!left) {
+          if (p >= d.length) return -1;
+          if (!(left = d[p++])) return p;
+        }
+        if (p >= d.length) return -1;
+        bits |= d[p++] << nb;
+        nb += 8;
+        left--;
+      }
+      let code = bits & ((1 << size) - 1);
+      bits >>>= size;
+      nb -= size;
+      if (code === clear) { size = min + 1; avail = clear + 2; old = -1; continue; }
+      if (code === eoi) break;
+      if (old < 0) {
+        if (code >= clear) return -1;
+        put(code);
+        first = old = code;
+        continue;
+      }
+      const was = code;
+      let sp = 0;
+      if (code > avail) return -1;
+      if (code === avail) { stk[sp++] = first; code = old; }
+      while (code >= clear) { stk[sp++] = suf[code]; code = pre[code]; }
+      stk[sp++] = first = suf[code];
+      while (sp) put(stk[--sp]);
+      if (avail < 4096) {
+        pre[avail] = old;
+        suf[avail++] = first;
+        if (avail === 1 << size && size < 12) size++;
+      }
+      old = was;
+    }
+    p += left;
+    while (p < d.length) { const n = d[p++]; if (!n) return p; p += n; }
+    return -1;
+  };
+  // Each whole frame as RGBA (one buffer, drawn over) to onFrame(rgba, ms, n).
+  const gifDecode = async (d, onFrame) => {
+    const sig = String.fromCharCode(...d.subarray(0, 6));
+    const w = d[6] | (d[7] << 8), h = d[8] | (d[9] << 8);
+    if ((sig !== "GIF87a" && sig !== "GIF89a") || !w || !h) throw new Error("not a GIF");
+    let p = 13, gct = null, n = 0, delay = -1, trans = -1, disposal = 0, disp = 0, rect = null, saved = null;
+    if (d[10] & 0x80) { gct = d.subarray(p, p + (6 << (d[10] & 7))); p += 6 << (d[10] & 7); }
+    const rgba = new Uint8ClampedArray(w * h * 4), px = new Uint32Array(rgba.buffer);
+    px.fill(0xff000000);
+    while (p > 0 && p < d.length) {
+      const b = d[p++];
+      if (b === 0x21) {
+        if (d[p] === 0xf9 && d[p + 1] >= 4) {
+          const g = d[p + 2];
+          disposal = (g >> 2) & 7;
+          delay = d[p + 3] | (d[p + 4] << 8);
+          trans = g & 1 ? d[p + 5] : -1;
+        }
+        p++;
+        while (p < d.length && d[p]) p += d[p] + 1;
+        p++;
+        continue;
+      }
+      if (b !== 0x2c || p + 9 > d.length) break;
+      if (rect && (disp === 2 || (disp === 3 && saved)))
+        for (let y = rect[1]; y < rect[3]; y++)
+          for (let x = rect[0]; x < rect[2]; x++) px[y * w + x] = disp === 2 ? 0xff000000 : saved[y * w + x];
+      const fx = d[p] | (d[p + 1] << 8), fy = d[p + 2] | (d[p + 3] << 8), fw = d[p + 4] | (d[p + 5] << 8), fh = d[p + 6] | (d[p + 7] << 8), pk = d[p + 8];
+      p += 9;
+      let tab = gct;
+      if (pk & 0x80) { tab = d.subarray(p, p + (6 << (pk & 7))); p += 6 << (pk & 7); }
+      const pal = new Uint32Array(256).fill(0xff000000);
+      for (let i = 0; tab && i < tab.length / 3; i++) pal[i] = 0xff000000 | (tab[3 * i + 2] << 16) | (tab[3 * i + 1] << 8) | tab[3 * i];
+      if (disposal === 3) saved = px.slice();
+      const il = pk & 0x40;
+      let x = 0, row = 0, pass = 0, step = il ? 8 : 1;
+      p = gifLzw(d, p, (i) => {
+        if (row >= fh) return;
+        if (i !== trans && fx + x < w && fy + row < h) px[(fy + row) * w + fx + x] = pal[i];
+        if (++x < fw) return;
+        x = 0;
+        row += step;
+        while (il && row >= fh && pass < 3) { pass++; row = [0, 4, 2, 1][pass]; step = [8, 8, 4, 2][pass]; }
+      });
+      disp = disposal;
+      rect = [fx, fy, Math.min(w, fx + fw), Math.min(h, fy + fh)];
+      await onFrame(rgba, delay <= 1 ? 100 : delay * 10, n++);
+      await gifBreathe();
+      delay = trans = -1;
+      disposal = 0;
+    }
+    if (!n) throw new Error("no frames");
+    return { w, h, n };
+  };
+  // One frame's color indexes as GIF LZW bytes. dict: 1 << 20 zeroed slots, left zeroed.
+  const gifLzwOut = (idx, min, dict) => {
+    const out = new Uint8Array(idx.length * 2 + 16), used = [];
+    const clear = 1 << min, eoi = clear + 1;
+    let o = 0, acc = 0, nb = 0, size = min + 1, next = eoi + 1;
+    const emit = (c) => {
+      acc |= c << nb;
+      nb += size;
+      while (nb >= 8) { out[o++] = acc & 255; acc >>>= 8; nb -= 8; }
+    };
+    emit(clear);
+    let pfx = idx[0];
+    for (let i = 1; i < idx.length; i++) {
+      const k = idx[i], key = (pfx << 8) | k;
+      if (dict[key]) { pfx = dict[key]; continue; }
+      emit(pfx);
+      if (next < 4096) {
+        dict[key] = next;
+        used.push(key);
+        // The reader widens its codes one entry later than it is made here.
+        if (next++ === 1 << size && size < 12) size++;
+      } else {
+        emit(clear);
+        for (const u of used) dict[u] = 0;
+        used.length = 0;
+        size = min + 1;
+        next = eoi + 1;
+      }
+      pfx = k;
+    }
+    emit(pfx);
+    if (next < 4096 && next === 1 << size && size < 12) size++;
+    emit(eoi);
+    if (nb > 0) out[o++] = acc & 255;
+    for (const u of used) dict[u] = 0;
+    return out.subarray(0, o);
+  };
+  // frames: [{px: RGBA w*h*4, ms}], all w by h, alpha ignored. A looping GIF Blob.
+  const gifEncode = async (w, h, frames, progress) => {
+    // The colors: every one when there are 256 or fewer, so pixel art stays exact.
+    const exact = new Map();
+    let many = false;
+    for (const f of frames) {
+      const px = f.px;
+      for (let i = 0, last = -1; i < px.length && !many; i += 4) {
+        const c = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
+        if (c === last || exact.has(c)) continue;
+        last = c;
+        if (exact.size === 256) many = true;
+        else exact.set(c, exact.size);
+      }
+      if (many) break;
+    }
+    let pal = [...exact.keys()];
+    if (many) {
+      // Median cut over 15-bit colors of sampled pixels, each box's average its color.
+      const cnt = new Float64Array(32768 * 4), stride = 4 * Math.max(1, Math.floor(frames.length * w * h / 300000));
+      for (const f of frames)
+        for (let i = 0; i < f.px.length; i += stride) {
+          const r = f.px[i], g = f.px[i + 1], b = f.px[i + 2], j = (((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)) * 4;
+          cnt[j]++; cnt[j + 1] += r; cnt[j + 2] += g; cnt[j + 3] += b;
+        }
+      const box = (bins) => {
+        const lo = [31, 31, 31], hi = [0, 0, 0];
+        let n = 0;
+        for (const j of bins) {
+          n += cnt[j * 4];
+          for (let q = 0; q < 3; q++) {
+            const v = (j >> (10 - 5 * q)) & 31;
+            if (v < lo[q]) lo[q] = v;
+            if (v > hi[q]) hi[q] = v;
+          }
+        }
+        const ch = [0, 1, 2].reduce((a, q) => (hi[q] - lo[q] > hi[a] - lo[a] ? q : a), 0);
+        return { bins, n, ch, score: bins.length > 1 ? (hi[ch] - lo[ch]) * n : -1 };
+      };
+      const all = [];
+      for (let j = 0; j < 32768; j++) if (cnt[j * 4]) all.push(j);
+      const boxes = [box(all)];
+      while (boxes.length < 256) {
+        let bi = 0;
+        boxes.forEach((b, i) => { if (b.score > boxes[bi].score) bi = i; });
+        const b = boxes[bi];
+        if (b.score < 0) break;
+        const sh = 10 - 5 * b.ch;
+        b.bins.sort((x, y) => ((x >> sh) & 31) - ((y >> sh) & 31));
+        let cut = b.bins.length - 1;
+        for (let i = 0, half = 0; i < b.bins.length - 1; i++) {
+          half += cnt[b.bins[i] * 4];
+          if (half >= b.n / 2) { cut = i + 1; break; }
+        }
+        boxes.splice(bi, 1, box(b.bins.slice(0, cut)), box(b.bins.slice(cut)));
+      }
+      pal = boxes.map((b) => {
+        const s = [1, 2, 3].map((q) => Math.round(b.bins.reduce((a, j) => a + cnt[j * 4 + q], 0) / b.n));
+        return (s[0] << 16) | (s[1] << 8) | s[2];
+      });
+    }
+    const bits = Math.max(1, Math.ceil(Math.log2(pal.length))), min = Math.max(2, bits);
+    // Each pixel's nearest palette color, remembered per 15-bit color.
+    const cache = new Int16Array(32768).fill(-1);
+    const near = (r, g, b) => {
+      const j = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      if (cache[j] >= 0) return cache[j];
+      let best = 0, bd = Infinity;
+      pal.forEach((c, i) => {
+        const dr = (c >> 16) - r, dg = ((c >> 8) & 255) - g, db = (c & 255) - b, dd = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+        if (dd < bd) { bd = dd; best = i; }
+      });
+      return (cache[j] = best);
+    };
+    const out = [];
+    const u16 = (v) => out.push(v & 255, (v >> 8) & 255);
+    const text = (t) => { for (const ch of t) out.push(ch.charCodeAt(0)); };
+    text("GIF89a");
+    u16(w); u16(h);
+    out.push(0xf0 | (bits - 1), 0, 0);
+    for (let i = 0; i < 1 << bits; i++) { const c = pal[i] || 0; out.push(c >> 16, (c >> 8) & 255, c & 255); }
+    if (frames.length > 1) { out.push(0x21, 0xff, 11); text("NETSCAPE2.0"); out.push(3, 1, 0, 0, 0); }
+    // A frame the same as the one before only adds its time to it.
+    const kept = [];
+    for (let n = 0; n < frames.length; n++) {
+      const px = frames[n].px, idx = new Uint8Array(w * h);
+      for (let i = 0; i < idx.length; i++) {
+        const r = px[4 * i], g = px[4 * i + 1], b = px[4 * i + 2];
+        idx[i] = many ? near(r, g, b) : exact.get((r << 16) | (g << 8) | b);
+      }
+      const prev = kept[kept.length - 1];
+      if (prev && prev.idx.every((v, i) => v === idx[i])) prev.ms += frames[n].ms;
+      else kept.push({ idx, ms: frames[n].ms });
+      if (progress) progress(n + 1, frames.length);
+      await gifBreathe();
+    }
+    const dict = new Int16Array(1 << 20);
+    for (const f of kept) {
+      const cs = Math.min(65535, Math.max(2, Math.round(f.ms / 10)));
+      out.push(0x21, 0xf9, 4, 4, cs & 255, cs >> 8, 0, 0, 0x2c, 0, 0, 0, 0);
+      u16(w); u16(h);
+      out.push(0, min);
+      const data = gifLzwOut(f.idx, min, dict);
+      for (let i = 0; i < data.length; i += 255) {
+        const k = Math.min(255, data.length - i);
+        out.push(k);
+        for (let j = 0; j < k; j++) out.push(data[i + j]);
+      }
+      out.push(0);
+      await gifBreathe();
+    }
+    out.push(0x3b);
+    return new Blob([new Uint8Array(out)], { type: "image/gif" });
+  };
+  // ---- end GIF codec
+
+  // ---- media library (GET /gameday/library) ------------------------------------------
+  // The owner's own GIFs and pictures in the panel's media area, on a tab of
+  // their own. Firmware without the area answers 404 or mounted false, and
+  // the Customize tab's four-picture card stays.
+  let L = null;          // the library as the panel last answered, null when it has none
+  let libPick = null;    // Select mode: the ids picked, null outside it
+  const libOn = () => !!(L && L.mounted);
+  const LIB_RULES = [[1, "Between games"], [2, "After your team wins"], [4, "Game day morning"], [8, "A time of day"], [16, "On a date"]];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const libClock = (t) => clock12(Math.floor(t / 60) + ":" + (t % 60));
+  const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
+  const libKB = (b) => Math.ceil(b / 1024) + " KB";
+  const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+  // A POST to the library: the panel's answer, or {error} for the owner.
+  const libPost = async (query, body) => {
+    try {
+      const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+    } catch (_) {
+      return { error: "Device did not respond. Try again." };
+    }
+  };
+  // tries: how many more times to ask when the panel doesn't answer.
+  const libLoad = async (tries = 0) => {
+    try {
+      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
+      if (r.status !== 404 && !r.ok) throw new Error();
+      const j = r.ok ? await r.json() : null;
+      L = j && j.mounted ? j : null;
+    } catch (_) {
+      if (tries > 0) setTimeout(() => libLoad(tries - 1), 5000);
+      return;
+    }
+    $("#tab-pictures").hidden = !L;
+    if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
+    askedPane = "";
+    if (!L && curPane === "pictures") showPane("board");
+    if (S) renderPics();
+    libRender();
+  };
+  const libTags = (it) => [L.showing === it.id && "On now", it.r & 32 && "Pinned", ...LIB_RULES.map(([bit, words]) =>
+    it.r & bit && (bit === 8 ? libClock(it.t) : bit === 16 ? (it.m ? MONTHS[it.m - 1] + " " + it.d : "") : bit === 2 ? "Wins" : bit === 4 ? "Mornings" : words))].filter(Boolean);
+  const libRender = () => {
+    if (!L) return;
+    const items = L.items || [];
+    $("#libCount").textContent = "Yours (" + items.length + ")";
+    $("#libSpace").textContent = libMB(L.used) + " of " + libMB(L.total) + " used";
+    $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
+    $("#libEmpty").hidden = items.length > 0;
+    $("#libSelect").hidden = !items.length;
+    if (libPick) libPick = new Set([...libPick].filter((id) => items.some((it) => it.id === id)));
+    $("#libSelect").textContent = libPick ? "Cancel" : "Select";
+    $("#libSelBar").hidden = !libPick;
+    $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
+    $("#libDel").disabled = !libPick || !libPick.size;
+    const grid = $("#libGrid");
+    grid.textContent = "";
+    grid.classList.toggle("picking", !!libPick);
+    for (const it of items) {
+      const tile = el("button", "libtile");
+      const pic = el("span", "libimg");
+      const img = el("img");
+      img.src = "/gameday/library?file=" + it.id;
+      img.alt = "";
+      pic.appendChild(img);
+      const tags = el("span", "libtags");
+      for (const t of libTags(it)) tags.appendChild(el("i", "", t));
+      tile.append(pic, el("span", "libname", it.n), tags);
+      if (libPick) {
+        const on = libPick.has(it.id);
+        tile.setAttribute("role", "checkbox");
+        tile.setAttribute("aria-checked", String(on));
+        tile.classList.toggle("on", on);
+        tile.onclick = () => { on ? libPick.delete(it.id) : libPick.add(it.id); libRender(); };
+      } else {
+        tile.onclick = () => libSheet(it.id);
+      }
+      grid.appendChild(tile);
+    }
+  };
+  const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
+  $("#libAdd").onclick = libFilePick;
+  $("#libEmpty").onclick = libFilePick;
+  $("#libFile").onchange = () => { const f = $("#libFile").files[0]; if (f) libFit(f); };
+  $("#pane-pictures").ondragover = (ev) => ev.preventDefault();
+  $("#pane-pictures").ondrop = (ev) => {
+    ev.preventDefault();
+    const f = ev.dataTransfer.files[0];
+    if (f && L) libFit(f);
+  };
+  $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
+  $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  $("#libDel").onclick = async () => {
+    const ids = [...libPick];
+    if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
+    const j = await libPost("delete=" + ids.join(","));
+    if (j.error) { toast(j.error); return; }
+    toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
+    libPick = null;
+    libLoad();
+  };
+  // A sheet over the page; Escape, the backdrop or close() takes it down.
+  const libLayer = (label, html) => {
+    const sh = el("div", "lsheet");
+    sh.innerHTML = `<div class="lpanel libpanel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
+    const close = () => { sh.remove(); if (sh.onclose) sh.onclose(); };
+    sh.onclick = (ev) => { if (ev.target === sh) close(); };
+    sh.onkeydown = (ev) => { if (ev.key === "Escape") close(); };
+    document.body.appendChild(sh);
+    return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
+  };
+  // One picture: its name, Show now, when it plays, pin, keep and delete.
+  const libSheet = (id) => {
+    let it = L.items.find((x) => x.id === id);
+    const [sh, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><button class="btn" data-x>Done</button></div>
+      <div class="libimg big" style="--ar:${$("#libGrid").style.getPropertyValue("--ar") || "2/1"}"><img alt="" src="/gameday/library?file=${id}"></div>
+      <label class="fl">Name<input class="field" maxlength="31" data-n></label>
+      <div class="actions"><button class="btn primary" data-play>Show now</button></div>
+      <div class="sub">Plays</div><div class="chips" data-rules></div>
+      <div class="ctl" data-trow><label for="libT">At</label><input type="time" id="libT" data-t></div>
+      <div class="ctl" data-drow><label>On</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>
+      <div class="ctl"><label>Pin as the idle screen</label><button class="sw" data-pin aria-label="Pin as the idle screen"></button></div>
+      <div class="ctl"><label>Keep through a factory reset</label><button class="sw" data-keep aria-label="Keep through a factory reset"></button></div>
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
+    q("x").onclick = close;
+    MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
+    const chips = LIB_RULES.map(([bit, words]) => {
+      const c = el("button", "chip", words);
+      c.onclick = () => {
+        const cur = Object.assign({}, it, { r: it.r ^ bit });
+        // A time of day starts at noon, a date at today, until picked.
+        if (bit === 8 && cur.r & 8 && !it.t) cur.t = 720;
+        if (bit === 16 && cur.r & 16 && !it.m) { const now = new Date(); cur.m = now.getMonth() + 1; cur.d = now.getDate(); }
+        save(cur);
+      };
+      q("rules").appendChild(c);
+      return c;
+    });
+    const sync = () => {
+      it = L && L.items.find((x) => x.id === id);
+      if (!it) { close(); return; }
+      if (document.activeElement !== q("n")) q("n").value = it.n;
+      chips.forEach((c, i) => setOn(c, !!(it.r & LIB_RULES[i][0]), "aria-pressed"));
+      q("trow").hidden = !(it.r & 8);
+      q("t").value = String(Math.floor(it.t / 60)).padStart(2, "0") + ":" + String(it.t % 60).padStart(2, "0");
+      q("drow").hidden = !(it.r & 16);
+      q("m").value = String(it.m || 1);
+      const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(it.m || 1) - 1];
+      q("d").textContent = "";
+      for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
+      q("d").value = String(Math.min(days, it.d || 1));
+      setOn(q("pin"), !!(it.r & 32), "aria-checked");
+      setOn(q("keep"), !!it.keep, "aria-checked");
+    };
+    const save = async (cur) => {
+      const j = await libPost(qs({ set: id, n: cur.n, r: cur.r, t: cur.t, m: cur.m, d: cur.d, keep: cur.keep }));
+      toast(j.error || "Saved");
+      await libLoad();
+      sync();
+    };
+    q("n").onchange = () => {
+      const n = q("n").value.trim();
+      if (!n) { q("n").value = it.n; return; }
+      if (n !== it.n) save(Object.assign({}, it, { n }));
+    };
+    q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
+    q("t").onchange = () => {
+      const [hh, mm] = q("t").value.split(":").map(Number);
+      if (hh >= 0 && mm >= 0) save(Object.assign({}, it, { t: hh * 60 + mm }));
+    };
+    q("m").onchange = q("d").onchange = () => save(Object.assign({}, it, { m: Number(q("m").value), d: Number(q("d").value) }));
+    q("pin").onclick = () => save(Object.assign({}, it, { r: it.r ^ 32 }));
+    q("keep").onclick = () => save(Object.assign({}, it, { keep: it.keep ? 0 : 1 }));
+    q("play").onclick = async () => {
+      const j = await libPost("play=" + id);
+      toast(j.error || "Showing on the panel");
+      libLoad();
+    };
+    q("del").onclick = async () => {
+      if (!confirm("Delete " + it.n + " from the panel?")) return;
+      const j = await libPost("delete=" + id);
+      if (j.error) { toast(j.error); return; }
+      toast("Deleted");
+      close();
+      libLoad();
+    };
+    sync();
+    q("x").focus();
+  };
+
+  // The fit screen: the file drawn at the panel's own size (up to the
+  // library's largest), Fit, Fill (dragged to the part that shows) or
+  // Stretch, and a speed for a GIF. An animated GIF goes as a GIF made here,
+  // anything else as a PNG.
+  const libFit = async (file) => {
+    const tw = Math.min(64 * ((S && S.panels) || 2), L.w || 128), th = Math.min(64 * ((S && S.rows) || 1), L.h || 64);
+    const [sh, close, q] = libLayer("Fit to the panel", `<div class="lhead"><h3>Fit to the panel</h3></div>
+      <canvas class="libprev" width="${tw}" height="${th}" data-prev></canvas>
+      <div class="ctl"><label>Size</label><div class="seg" role="radiogroup" aria-label="Size" data-mode><button role="radio" data-v="fit">Fit</button><button role="radio" data-v="fill">Fill</button><button role="radio" data-v="stretch">Stretch</button></div></div>
+      <p class="hint" data-drag hidden>Drag the picture to pick the part that shows.</p>
+      <div class="ctl" data-speedrow hidden><label>Speed</label><div class="seg" role="radiogroup" aria-label="Speed" data-speed><button role="radio" data-v="2">Slower</button><button role="radio" data-v="1">Normal</button><button role="radio" data-v="0.5">Faster</button><button role="radio" data-v="0.25">Fastest</button></div></div>
+      <label class="fl">Name<input class="field" maxlength="31" data-n></label>
+      <p class="libsize" role="status" data-size>Reading the file...</p>
+      <div class="actions"><button class="btn" data-x>Cancel</button><button class="btn primary" data-send disabled>Send to panel</button></div>`);
+    let alive = true, timer = 0, gen = 0, blob = null;
+    sh.onclose = () => { alive = false; clearTimeout(timer); };
+    q("x").onclick = close;
+    q("x").focus();
+    q("n").value = file.name.replace(/\.[^.]*$/, "").slice(0, 31);
+    const note = (t, bad) => { q("size").textContent = t; q("size").classList.toggle("bad", !!bad); };
+    // The file at a size that still fills the panel: frames of ImageData.
+    const frames = [];
+    let iw = 0, ih = 0;
+    const scaled = (src, w, h) => {
+      const s = Math.min(1, Math.max(tw / w, th / h));
+      iw = Math.max(1, Math.round(w * s));
+      ih = Math.max(1, Math.round(h * s));
+      const c = el("canvas");
+      c.width = iw;
+      c.height = ih;
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(src, 0, 0, iw, ih);
+      return g.getImageData(0, 0, iw, ih);
+    };
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+        const full = el("canvas");
+        await gifDecode(bytes, (rgba, ms, n) => {
+          if (!alive) throw new Error("closed");
+          if (!n) { full.width = bytes[6] | (bytes[7] << 8); full.height = bytes[8] | (bytes[9] << 8); }
+          full.getContext("2d").putImageData(new ImageData(rgba, full.width, full.height), 0, 0);
+          frames.push({ img: scaled(full, full.width, full.height), ms });
+          note("Reading frame " + (n + 1) + "...");
+        });
+      } else {
+        const url = URL.createObjectURL(file);
+        const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+        URL.revokeObjectURL(url);
+        frames.push({ img: scaled(img, img.naturalWidth, img.naturalHeight), ms: 0 });
+      }
+    } catch (_) {
+      if (alive) note("That file isn't a picture the browser can open.", true);
+      return;
+    }
+    if (!alive) return;
+    // The panel plays up to L.frames: drop frames evenly, their time to the ones kept.
+    const cap = L.frames || 1500;
+    const kept = [];
+    frames.forEach((f, i) => {
+      const k = Math.floor((i * Math.min(cap, frames.length)) / frames.length);
+      if (kept[k]) kept[k].ms += f.ms;
+      else kept[k] = Object.assign({}, f);
+    });
+    const anim = kept.length > 1;
+    q("speedrow").hidden = !anim;
+    let mode = "fit", speed = 1, fx = 0.5, fy = 0.5, shown = 0;
+    const scratch = el("canvas");
+    scratch.width = iw;
+    scratch.height = ih;
+    const sg = scratch.getContext("2d");
+    // Where the file lands on the panel in each mode.
+    const place = () => {
+      if (mode === "stretch") return [0, 0, tw, th];
+      const k = (mode === "fit" ? Math.min : Math.max)(tw / iw, th / ih), w = iw * k, h = ih * k;
+      return mode === "fit" ? [(tw - w) / 2, (th - h) / 2, w, h] : [(tw - w) * fx, (th - h) * fy, w, h];
+    };
+    const draw = (g, f) => {
+      sg.putImageData(f.img, 0, 0);
+      const [x, y, w, h] = place();
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, tw, th);
+      // Smoothing only when shrinking, so small pixel art grows sharp.
+      g.imageSmoothingEnabled = w < iw || h < ih;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(scratch, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const delay = (f) => Math.max(20, Math.round(f.ms * speed));
+    const pg = q("prev").getContext("2d");
+    const play = () => {
+      clearTimeout(timer);
+      if (!alive) return;
+      draw(pg, kept[shown]);
+      if (anim) timer = setTimeout(() => { shown = (shown + 1) % kept.length; play(); }, delay(kept[shown]));
+    };
+    // The file for the panel, and whether it fits.
+    const build = async () => {
+      const my = ++gen;
+      blob = null;
+      q("send").disabled = true;
+      const out = el("canvas");
+      out.width = tw;
+      out.height = th;
+      const og = out.getContext("2d", { willReadFrequently: true });
+      let b;
+      if (anim) {
+        const px = [];
+        for (const f of kept) {
+          draw(og, f);
+          px.push({ px: og.getImageData(0, 0, tw, th).data, ms: delay(f) });
+          await gifBreathe();
+          if (my !== gen) return;
+        }
+        b = await gifEncode(tw, th, px, (n, all) => { if (my === gen) note("Making the GIF: frame " + n + " of " + all); });
+      } else {
+        draw(og, kept[0]);
+        b = await new Promise((ok) => out.toBlob(ok, "image/png"));
+      }
+      if (my !== gen || !alive) return;
+      const room = Math.min(L.max, L.total - L.used);
+      const fits = b && b.size <= room;
+      note(b ? libKB(b.size) + " of " + libKB(L.max) + ". " + (fits ? "Fits." : b.size > L.max ? "Too big. Try Fit, or a shorter GIF." : "Not enough room left. Delete a picture first.") : "That file couldn't be made.", !fits);
+      blob = fits ? b : null;
+      q("send").disabled = !blob;
+    };
+    const seg = (box, val, set) => {
+      const sync = () => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === String(val()))));
+      box.onclick = (ev) => {
+        const b = ev.target.closest("button");
+        if (!b) return;
+        set(b.dataset.v);
+        sync();
+        q("drag").hidden = mode !== "fill";
+        q("prev").classList.toggle("drag", mode === "fill");
+        play();
+        build();
+      };
+      sync();
+    };
+    seg(q("mode"), () => mode, (v) => { mode = v; });
+    seg(q("speed"), () => speed, (v) => { speed = Number(v); });
+    // Fill: a drag moves the picture under the panel's window.
+    const prev = q("prev");
+    prev.onpointerdown = (ev) => {
+      if (mode !== "fill") return;
+      prev.setPointerCapture(ev.pointerId);
+      let x0 = ev.clientX, y0 = ev.clientY;
+      const unit = tw / prev.getBoundingClientRect().width;
+      prev.onpointermove = (e) => {
+        const [, , w, h] = place();
+        if (w > tw) fx = Math.min(1, Math.max(0, fx - ((e.clientX - x0) * unit) / (w - tw)));
+        if (h > th) fy = Math.min(1, Math.max(0, fy - ((e.clientY - y0) * unit) / (h - th)));
+        x0 = e.clientX;
+        y0 = e.clientY;
+        play();
+      };
+      prev.onpointerup = () => { prev.onpointermove = null; build(); };
+    };
+    q("send").onclick = async () => {
+      const name = q("n").value.trim() || "Picture";
+      q("send").disabled = true;
+      note("Sending...");
+      const j = await libPost(qs({ name, r: 1, keep: 1 }), blob);
+      if (!alive) return;
+      if (j.error) { note("Not added: " + j.error, true); q("send").disabled = false; return; }
+      toast("Sent to the panel");
+      close();
+      libLoad();
+    };
+    play();
+    build();
+  };
+  libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
@@ -3559,7 +4211,13 @@ const homeColleges = (state) => {
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
   const BACKUP_MAX = 16384;
-  const BACKUP_FILE_MAX = 65536;
+  // A file with the media library's pictures in it (base64) is far bigger.
+  const BACKUP_FILE_MAX = 32 << 20;
+  const b64 = (u8) => {
+    let t = "";
+    for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+    return btoa(t);
+  };
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   // tries: how many more times to ask when the panel doesn't answer.
   const probeBackup = async (tries = 0) => {
@@ -3580,6 +4238,21 @@ const homeColleges = (state) => {
   $("#bkExport").onclick = async () => {
     const doc = await probeBackup();
     if (!doc) { toast("Device did not respond. Try again."); return; }
+    // The library's files ride along, each with its name and rules.
+    if (libOn() && L.items.length) {
+      backupNote("Saving your pictures...");
+      doc.library = [];
+      for (const it of L.items) {
+        try {
+          const r = await fetch("/gameday/library?file=" + it.id);
+          if (!r.ok) throw new Error();
+          doc.library.push({ n: it.n, k: it.k, r: it.r, t: it.t, m: it.m, d: it.d, keep: it.keep, data: b64(new Uint8Array(await r.arrayBuffer())) });
+        } catch (_) {
+          backupNote("Not saved: " + it.n + " didn't come from the panel. Try again.");
+          return;
+        }
+      }
+    }
     const day = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const name = (doc.name || "gameday") + "-settings-" + day.getFullYear() + "-" + pad(day.getMonth() + 1) + "-" + pad(day.getDate()) + ".json";
@@ -3605,6 +4278,9 @@ const homeColleges = (state) => {
       backupNote("That file isn't a settings backup.");
       return;
     }
+    // Pictures go back one at a time after the settings.
+    const lib = Array.isArray(doc.library) ? doc.library : [];
+    delete doc.library;
     const body = JSON.stringify(doc);
     if (new TextEncoder().encode(body).length > BACKUP_MAX) {
       backupNote("That backup is too big for the panel to take.");
@@ -3628,12 +4304,32 @@ const homeColleges = (state) => {
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
+      if (lib.length) backupNote($("#bkNote").textContent + " Import the file again once the panel is back to bring back your pictures.");
       waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
       toBoard();
       return;
     }
     toast("Settings restored");
     scheduleState(APPLY_MS + 100);
+    if (lib.length) libRestore(lib);
+  };
+  // Each picture not already on the panel (same name and size) goes back.
+  const libRestore = async (lib) => {
+    await libLoad();
+    if (!libOn()) { backupNote($("#bkNote").textContent + " This panel has no room for pictures, so the file's " + plural(lib.length, "picture") + " stayed out."); return; }
+    let back = 0, had = 0, why = "";
+    for (const p of lib) {
+      let data;
+      try { data = Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0)); } catch (_) { why = why || "a picture in the file is damaged."; continue; }
+      if (L.items.some((it) => it.n === p.n && it.b === data.length)) { had++; continue; }
+      const j = await libPost(qs({ name: p.n, r: p.r | 0, keep: p.keep ? 1 : 0, t: p.t | 0, m: p.m | 0, d: p.d | 0 }),
+        new Blob([data], { type: p.k === "png" ? "image/png" : "image/gif" }));
+      if (j.error) why = why || j.error;
+      else back++;
+    }
+    toast(plural(back, "picture") + " came back" + (had ? ", " + had + " already here" : ""));
+    if (why) backupNote($("#bkNote").textContent + " Not every picture came back: " + why);
+    libLoad();
   };
 
   // ---- controls --------------------------------------------------------

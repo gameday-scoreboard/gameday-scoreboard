@@ -8,6 +8,9 @@ substitutions:
   version: "2026.12.1"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
+  # The media library, on a board whose flash map has a media area
+  # (gameday-waveshare.yaml turns it on with its map).
+  media_library: "false"
   # Where the panel looks for new releases. A bench build can point it at a
   # test manifest with -s update_source <url>.
   update_source: "https://install.gameday-scoreboard.com/firmware/${variant}/manifest.json"
@@ -821,6 +824,7 @@ gameday:
   http_request_id: http_client
   # The state's "board", which the apps send with an idea.
   board: "${variant}"
+  media: ${media_library}
   time_id: ha_time
   panel_layout_id: gd_panels
   # Its brightness is kept in the settings backup with the component's own settings.
