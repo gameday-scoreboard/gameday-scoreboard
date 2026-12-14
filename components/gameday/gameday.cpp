@@ -7940,8 +7940,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
   static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
-  ESP_LOGI(TAG, "Flights: within %s, facing %s, look %s", radius,
-           p.face == 0 ? "any way" : ::espn::compass8((p.face - 1) * 45.0f), kLooks[this->fl_.look]);
+  ESP_LOGI(TAG, "Flights: within %s, look %s", radius, kLooks[this->fl_.look]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -8189,7 +8188,7 @@ void GamedayComponent::apply_fl_job_() {
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
-  const int card = ::espn::pick_card(sky, this->fl_card_, this->fl_.face);
+  const int card = ::espn::pick_card(sky, this->fl_card_);
   if (card >= 0)
     memcpy(this->fl_card_, sky.p[card].hex, sizeof(this->fl_card_));
   else
@@ -8234,7 +8233,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
         card = i;
     if (card < 0)
-      card = ::espn::pick_card(sky, nullptr, this->fl_.face);
+      card = ::espn::pick_card(sky, nullptr);
     if (card >= 0) {
       const FlRouteSlot *r = this->fl_route_slot_(sky.p[card].call);
       if (r != nullptr && ::espn::route_fits(r->route, sky.p[card]))

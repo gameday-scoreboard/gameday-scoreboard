@@ -489,8 +489,9 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
     if (route_ok)
       n += route_fits(route, p);
   }
-  const uint8_t facing = (uint8_t) (knobs % 10);
-  const int first = pick_card(read, nullptr, facing);
+  const FlRareMode mode = (FlRareMode) (knobs % kFlRareModes);
+  const FlRareKind kind = (FlRareKind) (knobs / 3 % kFlRareKinds);
+  const int first = pick_card(read, nullptr, mode, kind);
   // The page a while after the read: the planes moved on, nearest first,
   // the card kept if it is still there, and the route when it fits.
   for (float secs : {0.0f, 30.0f, 240.0f}) {
@@ -506,7 +507,7 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
       if (strcmp(sky.p[i].hex, read.p[first].hex) == 0)
         card = i;
     if (card < 0)
-      card = pick_card(sky, first >= 0 ? read.p[first].hex : nullptr, facing);
+      card = pick_card(sky, first >= 0 ? read.p[first].hex : nullptr, mode, kind);
     const Route *r = card >= 0 && route_ok && route_fits(route, sky.p[card]) ? &route : nullptr;
     for (int k = 0; k < 8; k++) {
       FlPageIn in;

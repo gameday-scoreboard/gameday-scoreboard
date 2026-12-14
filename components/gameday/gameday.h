@@ -1491,7 +1491,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // settings in their own blob, fixed size with spare bytes like the wake's.
   struct PrefsFl {
     uint8_t rad;   // the distance step, 0 to kFlRadiusSteps - 1
-    uint8_t face;  // the way the owner's window faces, 0 any, 1 to 8 for N to NW
+    uint8_t face;  // kept and ignored: the way the owner's window faced, 0 any, 1 to 8 for N to NW
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
     uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)

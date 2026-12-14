@@ -190,7 +190,6 @@ const homeColleges = (state) => {
           <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
           <div class="pgsub" id="flRadSub">Within</div>
           <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
-          <div class="ctl"><label for="flFaceHome">Your window faces<small>Shows the plane you can actually see first.</small></label><select id="flFaceHome"></select></div>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
@@ -480,10 +479,6 @@ const homeColleges = (state) => {
           <p class="hint" id="flHome"></p>
           <button class="linkbtn" id="flTown" hidden>Set your town in Weather first</button>
           <div class="ctl"><label for="flRad">Within</label><select id="flRad"></select></div>
-          <div class="ctl"><label for="flFace">Facing<small>Pick the way your window faces to show the plane you can see.</small></label><select id="flFace">
-            <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
-            <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
-          </select></div>
           <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
             <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
           </select></div>
@@ -1892,7 +1887,6 @@ const homeColleges = (state) => {
   const FL_MI = [5, 10, 15, 25, 50];
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
-  const flFace = $("#flFace");
   const flLook = $("#flLook");
   const flRx = $("#flRx");
   const rxSeen = { flrx: null };
@@ -1901,7 +1895,6 @@ const homeColleges = (state) => {
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
-  flFace.onchange = () => setGD({ flface: flFace.value });
   flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
@@ -2014,9 +2007,6 @@ const homeColleges = (state) => {
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
   let flRadHome = null, flRadUnit = "";
-  const flFaceHome = $("#flFaceHome");
-  Array.from(flFace.options).forEach((o) => flFaceHome.add(new Option(o.textContent, o.value)));
-  flFaceHome.onchange = () => setGD({ flface: flFaceHome.value });
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
   let townEdit = false;      // Change was tapped: the box is open
@@ -2126,7 +2116,6 @@ const homeColleges = (state) => {
           () => S.flrad || 0, (v) => setGD({ flrad: v }));
       }
       flRadHome();
-      if (document.activeElement !== flFaceHome) flFaceHome.value = String(S.flface || 0);
     }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
@@ -2158,7 +2147,6 @@ const homeColleges = (state) => {
       (unit === "km" ? FL_KM : FL_MI).forEach((d, i) => flRad.add(new Option(d + " " + unit, String(i))));
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
-    if (document.activeElement !== flFace) flFace.value = String(S.flface);
     if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
     fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
