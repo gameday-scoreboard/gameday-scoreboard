@@ -31,6 +31,7 @@ struct FlScene {
   bool metric{false};
   uint32_t ms{0};  // since the page came up, for what moves (a sweep, a plane crossing)
   int8_t hour{-1};  // the hour where the panel is, 0 to 23; -1 before the clock is set
+  FlRare rare{FlRare::NONE};  // why the card's plane is rare while its banner shows (flights_rare.h), else NONE
 };
 
 constexpr uint32_t kFlWhite = 0xFFFFFF, kFlLight = 0xC0C0C0, kFlGrey = 0x909090, kFlDim = 0x404040,

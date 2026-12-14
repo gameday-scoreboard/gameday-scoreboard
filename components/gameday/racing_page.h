@@ -169,7 +169,9 @@ inline uint8_t f1_letter_space(const char *s, F1Font font) {
 
 // As LVGL measures a label: the cells, and the spacing between letters.
 inline int f1_text_w(const char *s, F1Font font) {
-  const int n = (int) strlen(s);
+  int n = 0;  // letters, not bytes: "°" is two in UTF-8
+  for (const char *c = s; *c; c++)
+    n += ((uint8_t) *c & 0xC0) != 0x80;
   return n * f1_cell_w(font) + (n > 1 ? (n - 1) * f1_letter_space(s, font) : 0);
 }
 
