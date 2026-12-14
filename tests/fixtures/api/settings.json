@@ -78,6 +78,8 @@
   "flrad": 1,
   "flface": 0,
   "fllook": 0,
+  "flrare": 0,
+  "flkind": 0,
   "flrx": "",
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
