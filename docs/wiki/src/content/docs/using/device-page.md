@@ -46,9 +46,7 @@ A strip along the bottom edge of the board has:
 - **Brightness**, shown as a percent
 - **Refresh scores**, which reads your teams from ESPN again right away. Use it when the board looks wrong, for example after a game moved.
 
-Under it, **Showing** picks the page the panel shows, by picture: a tile for each page, **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects**, **Smart board**, **Score ticker**, **F1**, **Golf** and **UFC**, each with a picture of what the panel draws there. Tap a tile to put that page up; the page showing now has a check mark, and the mark moves when the page is changed from the app or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
-
-On **F1**, **Golf** and **UFC**, a button under **Showing**, like **F1 settings under Customize**, opens that page's card on the Customize tab.
+Under it, **Showing** picks the page the panel shows, by picture: a tile for each page, **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects**, **Smart board**, **F1**, **Golf** and **UFC**, each with a picture of what the panel draws there. Tap a tile to put that page up; the page showing now has a check mark, and the mark moves when the page is changed from the app or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
 **Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
 
@@ -56,11 +54,21 @@ On **F1**, **Golf** and **UFC**, a button under **Showing**, like **F1 settings 
 - **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within** and **Your window faces**, sit under it. Each change shows on the panel as you tap it, and the same settings stay on the Weather and Flights cards.
 - **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
+**F1**, **Golf** and **UFC** are set up right under **Showing** too, with the same settings as their cards on the Customize tab. A tap changes the panel at once, and the card shows the change.
+
+- **F1**: **Scenes** (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**; tap one to turn it on or off, and one always stays on), or **Look** in their place on a 256x64 or 128x128 screen, then **Follow** and **Moments**. The status line under the board says what the page is reading, like **F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago**. See [F1](/using/f1/).
+- **Golf**: **Scenes** (**Leaderboard**, **Your golfer**, **Course map**, **Hole cam**) and **Moments**. See [Golf](/using/golf/#the-golf-page).
+- **UFC**: **Fight cards** and **Fighters**, with a search box to follow a fighter by name. The status line under the board says which bout is on. See [UFC](/using/ufc/#what-you-follow).
+
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game. **Turn on for tonight** beside it turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+
+### While another page is up
+
+**Up next**, **Favorite teams or Live games** and the line under them are about the Scoreboard, so while the panel shows any other page they fold into one line, like **Your teams and Live games wait down here while Weather is up.** **Back to scores** beside it puts the Scoreboard back on the panel, and they come back with it. Your favorites and playlists stay on the Teams tab the whole time.
 
 ### Up next
 
