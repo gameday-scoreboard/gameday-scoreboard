@@ -1,4 +1,4 @@
-# F1: a Grand Prix weekend as a page under "Showing" after Weather. The
+# F1: a Grand Prix weekend as a page the Scoreboard puts up (sport_turn.h). The
 # component reads the weekend and, during a session, a round of timing every
 # 10 s, only while this page is up on a lit screen (components/gameday/
 # gameday.cpp, f1_due_). What each frame holds on one or two modules is
@@ -15,52 +15,13 @@
 # gd_f1_draw makes both the first time the page shows, the size of the
 # screen, in PSRAM.
 #
-# Picked under Showing, F1 stays up through restarts and power cuts
-# (gd_f1_pinned) until somebody picks something else there, as Flights does.
-# The screens that tell the owner something (Wi-Fi, a banner, the night
-# schedule) are on LVGL's top layer and show over it.
-
-globals:
-  # Showing is on F1 because somebody picked it there, so it comes back
-  # after a restart
-  - id: gd_f1_pinned
-    type: bool
-    restore_value: yes
-    initial_value: 'false'
-
-esphome:
-  on_boot:
-    # After the page manager has published its default page (Scoreboard)
-    - priority: -200.0
-      then:
-        - lambda: |-
-            id(page_manager).add_on_state_callback([](size_t index) {
-              const char *page = id(page_manager).option_at(index);
-              const bool f1 = page != nullptr && strcmp(page, "F1") == 0;
-              if (::espn::f1_flags().own_change) {
-                ::espn::f1_flags().own_change = false;
-                return;
-              }
-              if (f1 != id(gd_f1_pinned)) {
-                id(gd_f1_pinned) = f1;
-                id(gd_f1_pin_sync).execute();
-                ESP_LOGI("f1", f1 ? "F1 picked under Showing"
-                                  : "F1 no longer picked under Showing");
-              }
-            });
-            if (id(gd_f1_pinned)) {
-              ESP_LOGI("f1", "Back on F1 after a restart");
-              ::espn::f1_flags().own_change = true;
-              id(page_manager).show_page("gd_f1_page");
-            }
+# The Scoreboard puts it up while a driver the owner follows is in a race,
+# a sprint or qualifying (Favorite teams), or with the F1 chip in Live games
+# (live_sports.h); Showing stays on Scoreboard. The screens that tell the
+# owner something (Wi-Fi, a banner, the night schedule) are on LVGL's top
+# layer and show over it.
 
 script:
-  # Into flash at once, as gd_fl_pin_sync does for Flights.
-  - id: gd_f1_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   - id: gd_f1_draw
     mode: single
     then:
@@ -173,8 +134,3 @@ lvgl:
         then:
           - script.execute: gd_f1_draw
 
-lvgl_page_manager:
-  pages:
-    - page: gd_f1_page
-      friendly_name: "F1"
-      order: 50

@@ -43,7 +43,10 @@ def options(texts):
 
 
 def tree_texts():
-    return [p.read_text(encoding="utf-8") for p in sorted((ROOT / "firmware").rglob("*.yaml"))]
+    # Not ESPHome's own build folder (firmware/.esphome), whose cached
+    # packages have pages of their own; git ignores it, as ref_texts does.
+    paths = (ROOT / "firmware").rglob("*.yaml")
+    return [p.read_text(encoding="utf-8") for p in sorted(paths) if not any(part.startswith(".") for part in p.relative_to(ROOT).parts)]
 
 
 def ref_texts(ref):

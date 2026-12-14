@@ -8331,14 +8331,9 @@ void GamedayComponent::f1_tick_() {
   if (now - this->f1_data_.tick_ms < 250)
     return;
   this->f1_data_.tick_ms = now;
-  bool on = false;
-  const FxState *f = this->fx_state_;
-  if (f != nullptr && f->page != nullptr) {
-    auto at = f->page->active_index();
-    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
-    on = page != nullptr && strcmp(page, "F1") == 0;
-  }
-  on = (on || this->sport_up_(::espn::SportUp::F1)) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  // Up only when the Scoreboard puts it up (sport_up.cpp): Showing has no
+  // page of its own for it.
+  const bool on = this->sport_up_(::espn::SportUp::F1) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on != this->f1_data_.on) {
     this->f1_data_.on = on;
     if (on) {

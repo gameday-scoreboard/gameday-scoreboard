@@ -153,10 +153,7 @@
     "Effects",
     "Smart board",
     "Flights",
-    "Weather",
-    "F1",
-    "Golf",
-    "UFC"
+    "Weather"
   ],
   "sensor/Free Heap (PSRAM)": [],
   "sensor/RSSI": [],

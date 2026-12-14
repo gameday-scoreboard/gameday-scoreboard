@@ -216,12 +216,10 @@ esphome:
               id(page_manager).show_page("page_time_date");
             }
             // The Golf and UFC pages (pages/golf.yaml, pages/ufc.yaml): their
-            // canvases to the component, which keeps each pick in the page's
-            // preference. Here and not in an on_boot of their own: each one
-            // takes 36 bytes of internal RAM (its trigger, automation and
-            // action), and the build sits at its static RAM cap
-            // (firmware/budget.json). One callback for both, and one flag
-            // for the page put back after a restart.
+            // canvases to the component. Here and not in an on_boot of their
+            // own: each one takes 36 bytes of internal RAM (its trigger,
+            // automation and action), and the build sits at its static RAM
+            // cap (firmware/budget.json).
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             // F1, Golf and UFC on the Scoreboard (components/gameday/
@@ -232,24 +230,10 @@ esphome:
               lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
               p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
             });
-            id(page_manager).add_on_state_callback([](size_t index) {
-              const char *page = id(page_manager).option_at(index);
-              if (::espn::golf_page_flags().own_change) {
-                ::espn::golf_page_flags().own_change = false;
-                return;
-              }
-              id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
-              id(gameday_ctl).set_ufc_pinned(page != nullptr && strcmp(page, "UFC") == 0);
-            });
-            if (id(gameday_ctl).golf_pinned()) {
-              ESP_LOGI("golf", "Back on Golf after a restart");
-              ::espn::golf_page_flags().own_change = true;
-              id(page_manager).show_page("gd_golfp_page");
-            } else if (id(gameday_ctl).ufc_pinned()) {
-              ESP_LOGI("ufc", "Back on UFC after a restart");
-              ::espn::golf_page_flags().own_change = true;
-              id(page_manager).show_page("gd_ufc_page");
-            }
+            // Showing has no Golf or UFC any more: a pick saved by firmware
+            // that had them is let go, so the panel starts on the Scoreboard.
+            id(gameday_ctl).set_golf_pinned(false);
+            id(gameday_ctl).set_ufc_pinned(false);
 
 external_components:
   - source:
