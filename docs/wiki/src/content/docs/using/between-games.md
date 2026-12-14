@@ -1,0 +1,34 @@
+---
+title: "Between games"
+description: "What the panel shows when your teams aren't playing: the planes overhead, the weather, light effects, a clock, your pictures and your own messages."
+sidebar:
+  order: 4.6
+---
+
+When none of your teams is playing, the panel doesn't have to sit on a scoreboard. There are two ways to fill the time, and they work together.
+
+## A page that takes over after the final
+
+**After the game**, under **Screen** on the device page's Display tab or in the app, picks a page the panel switches to once your game's final has been up a while. It stays there until a set time before your next game, then the scoreboard comes back by itself. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+
+- [Flights](/using/flights/): the planes flying near your home, with the nearest one's airline, route, altitude and distance. No account needed.
+- [Weather](/using/weather/#the-weather-page): the sky outside, moving, with the temperature, what it feels like and the next few hours.
+- [Effects](/using/effects/#between-games): one of 52 moving light patterns, in your team's colors to start.
+- [The clock](/using/brightness-and-clock/#game-day-wake-and-after-the-game): the time and your next game, in that team's colors.
+- [Smart board](/using/smart-board/): your own rows of live text, usually from Home Assistant.
+
+**After the game** can also turn the panel off, and **Game-day wake** turns it back on before your next game.
+
+## Cards that take turns on the scoreboard
+
+On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **Between games** on the device page's Home tab. See [Between games on the device page](/using/device-page/#between-games).
+
+- [Countdowns](/using/countdowns/): to your next game, and to a day you pick.
+- [Weather](/using/weather/): your town's forecast.
+- [Pictures](/using/pictures/): your own picture or animated GIF.
+- [Your own messages](/using/messages/): a message card between games, or a banner over the board.
+- [News headlines](/using/news/), [Schedule and season recap](/using/schedule/), [College Top 25](/using/top-25/) and [Golf leaderboards](/using/golf/).
+
+Your own countdown, the weather and the message card keep their turns while the clock or an effect is up, so the two mix.
+
+You can also pick any of these pages yourself at any time, under **Showing** on the Home tab.
