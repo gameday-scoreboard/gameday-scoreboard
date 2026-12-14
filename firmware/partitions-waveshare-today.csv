@@ -1,0 +1,11 @@
+# Waveshare ESP32-S3-RGB-Matrix (32 MB flash): the map every release up to
+# 2026.12 runs, ESPHome's default for 32 MB written out with offsets (read
+# back from a 2026.11 Waveshare build's partition-table.bin). The flash map
+# move build (gameday-waveshare-mapmove.yaml) is built on it, and checks that
+# nvs, otadata and phy_init sit here before it moves.
+# Name,    Type, SubType,  Offset,    Size
+otadata, data, ota, 0x9000, 0x2000
+phy_init, data, phy, 0xb000, 0x1000
+app0, app, ota_0, 0x10000, 0xFC0000
+app1, app, ota_1, 0xFD0000, 0xFC0000
+nvs, data, nvs, 0x1F90000, 0x70000

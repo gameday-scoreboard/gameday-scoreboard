@@ -577,6 +577,34 @@ jobs:
           name: demo-${{ matrix.variant }}
           path: ${{ steps.esphome.outputs.name }}
 
+  build-flash-map:
+    # The one-time builds that move a Waveshare panel to the media flash map
+    # and back over Wi-Fi (components/flash_map). Test files on the run only:
+    # the artifact names don't match publish's firmware-* pattern.
+    name: Build waveshare flash map ${{ matrix.way }}
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    needs: branch-rules
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - way: move
+            yaml: firmware/gameday-waveshare-mapmove.yaml
+          - way: back
+            yaml: firmware/gameday-waveshare-mapback.yaml
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build firmware
+        id: esphome
+        uses: esphome/build-action@v7
+        with:
+          yaml-file: ${{ matrix.yaml }}
+          version: ${{ env.ESPHOME_VERSION }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flashmap-${{ matrix.way }}-waveshare
+          path: ${{ steps.esphome.outputs.name }}
+
   publish-beta:
     # The beta channel, from one build of the beta branch:
     # install.gameday-scoreboard.com/firmware/<variant>-beta/, the release builds,

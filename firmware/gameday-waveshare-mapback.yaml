@@ -1,0 +1,21 @@
+# One-time build that moves a Waveshare panel from the media flash map back
+# to today's map (partitions-waveshare-today.csv) over Wi-Fi: the way back
+# from gameday-waveshare-mapmove.yaml without a USB cable. Test firmware only,
+# never released. Pictures and GIFs kept in the media area are lost; settings
+# survive. After it moves, install a release update as usual.
+#
+# allow_partition_access also lets anyone on the network write the bootloader
+# and the partition table through the open OTA port while this build runs.
+packages:
+  base: !include gameday-waveshare.yaml
+
+esp32:
+  # Built for the media map, which it starts on.
+  partitions: partitions-waveshare-media.csv
+
+ota:
+  - id: !extend gd_ota_esphome
+    allow_partition_access: true
+
+flash_map:
+  table: partitions-waveshare-today.csv
