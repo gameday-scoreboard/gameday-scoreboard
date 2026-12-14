@@ -156,8 +156,7 @@
     "Weather",
     "F1",
     "Golf",
-    "UFC",
-    "Score ticker"
+    "UFC"
   ],
   "sensor/Free Heap (PSRAM)": [],
   "sensor/RSSI": [],

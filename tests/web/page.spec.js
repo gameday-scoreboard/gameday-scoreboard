@@ -675,25 +675,13 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
   await expect(page.locator('.sw[data-set="play"]')).toHaveClass(/\bon\b/);
 });
 
-test("Showing Score ticker says which games it runs, only while it is up", async ({ page, request }) => {
-  await reset(request);
-  await page.goto("/");
-  const hint = page.locator("#tkrCtls");
-  await expect(hint).toBeHidden();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Score ticker");
-  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Score ticker" } });
-  await expect(hint).toContainText("today's games in your favorites' leagues");
-  await request.post("/select/Select%20Page/set?option=Scoreboard");
-  await expect(hint).toBeHidden();
-});
-
 test("Showing Effects reveals the effect controls, and they post", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -4253,7 +4241,7 @@ test("on firmware without the live screen the board names the page the panel sho
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
   const pages = [["Clock", "Showing the clock"], ["Effects", "Playing the Matrix effect"],
-    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"], ["Score ticker", "Showing the score ticker"]];
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(view).toHaveText(words);
@@ -4282,7 +4270,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
   await expect(page.locator("#favbar")).toBeVisible();
   await expect(fold).toBeHidden();
   const pages = [["Weather", "Weather"], ["Flights", "Flights"], ["F1", "F1"], ["Golf", "Golf"], ["UFC", "UFC"],
-    ["Clock", "the clock"], ["Score ticker", "the score ticker"], ["Effects", "an effect"], ["Smart board", "the Smart board"]];
+    ["Clock", "the clock"], ["Effects", "an effect"], ["Smart board", "the Smart board"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(fold).toBeVisible();
@@ -4293,7 +4281,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
     await expect(page.getByText("None of your teams are playing")).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
-  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#f1Ctls", "#golfpCtls", "#ufcCtls", "#tkrCtls", "#wxpCtls"])
+  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#f1Ctls", "#golfpCtls", "#ufcCtls", "#wxpCtls"])
     await expect(page.locator(id)).not.toContainText("until you pick another page");
   // Back to scores puts the Scoreboard up, and the sports parts come back
   await page.getByRole("button", { name: "Back to scores" }).click();
