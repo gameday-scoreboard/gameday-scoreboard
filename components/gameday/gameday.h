@@ -67,7 +67,6 @@
 #include "screen_picture.h"
 #include "other_scores.h"
 #include "scroll_speed.h"
-#include "score_ticker.h"
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
@@ -697,12 +696,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_ufc_pinned(bool pinned);
   // What the UFC page draws now (ufc_page.h), into its canvas. Main loop only.
   void ufc_draw(::espn::UfcCanvas &c);
-  // The Score ticker page (firmware/pages/score_ticker.yaml), whose canvas
-  // score_ticker.cpp makes the first time it shows, and Score ticker picked
-  // under Showing, so it comes back after a restart.
-  void set_tkr_page(lv_obj_t *page) { this->strip_.page.obj = page; }
-  bool tkr_pinned() const { return this->strip_.page.pinned != 0; }
-  void set_tkr_pinned(bool pinned);
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1409,7 +1402,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
     uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
     // Who set the town: kTownBy*. 0 in a blob saved before it, where a town
-    // there stands for one the owner typed.
+    // there, or an empty one in a saved weather blob, is the owner's.
     uint8_t town_by;
   } __attribute__((packed));
   static_assert(sizeof(PrefsWxPage) == 4,
@@ -1421,6 +1414,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
   static constexpr uint8_t kTownByOwner = 2;  // typed, cleared, or the guess said yes to
   static constexpr uint8_t kTownByGuess = 1;  // from the panel's internet address, not yet said yes to
+  static_assert(kTownByOwner == 2 && kTownByGuess == 1, "weather.h town_guess_at_boot reads the same numbers");
   // A panel nobody gave a town looks its internet address up once a boot
   // (weather.h where_url), so Weather and Flights have a place from the start.
   bool wx_where_due_{false};
@@ -2819,23 +2813,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // only: the worker parses a day into job_.strip_games, and apply_strip_job_
   // copies it in here.
   struct Strip {
-    // The Score ticker page (score_ticker.h, score_ticker.cpp), which shows
-    // the same days. In here, so it adds no static RAM.
-    struct Page {
-      lv_obj_t *obj{nullptr};     // the page
-      lv_obj_t *canvas{nullptr};  // the screen's size, made when it first shows
-      lv_draw_buf_t buf{};
-      ESPPreferenceObject pref;
-      uint8_t pinned{0};  // 1: picked under Showing, saved as this one byte
-      bool on{false};     // the page is up on a lit screen
-      bool dirty{false};  // draw again though nothing moved
-      uint32_t tick_ms{0}, step_ms{0};
-      uint16_t favs{0}, mask{0};  // the favorites' leagues, and all the page reads (tkr_leagues)
-      uint16_t fresh{0};          // the ones with a day to show (tkr_fresh)
-      ::espn::TkrCrawl crawl;
-      ::espn::TkrSays says{::espn::TkrSays::LOADING};
-      F1Data::Fail refused;  // ESPN refused a day read (403, 429): every league waits
-    } page;
     ::espn::StripReads reads{};  // each followed league's day read
     ::espn::StripList games;
     uint32_t turn{0};       // the pass the ticker shows
@@ -2843,19 +2820,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t still_ms{0};   // a line that fits doesn't scroll: it turns on this clock
     uint32_t a{0}, b{0};    // the board's game's teams, which the strip leaves out
     bool board{false};      // the board shows a game, so the strip goes after its line
-    uint16_t cut{0};        // leagues waiting kStripRetryMs after a read stopped for the flip, not a failed one
     uint32_t cuts{0};       // day reads stopped for the board's read, since boot
     lv_obj_t *lbl{nullptr};
     float speed{NAN};
     PsString own;  // the board's own line as last drawn
     char line[::espn::kStripLine]{};  // the line with this pass's games, reused for each draw
   };
-  void load_tkr_();
-  void tkr_tick_();  // from loop(): whether the page is up, and its crawl
-  bool tkr_mask_();  // works out the page's leagues; true when they changed
-  void tkr_look_(bool again);
-  void tkr_day_(uint8_t league, bool ok);  // a league's day read ended
-  void tkr_frame_();
   size_t strip_leagues_(uint8_t out[::espn::kStripKept]) const;
   int strip_due_() const;  // a league whose day read is due, -1 for none
   void start_strip_job_(uint8_t league);

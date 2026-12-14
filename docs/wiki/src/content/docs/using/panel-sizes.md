@@ -48,7 +48,7 @@ These use the whole screen:
 - **Flights**: every look, Radar, Out the window and Flight board, is drawn for the whole screen.
 - **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
 - **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
-- **Weather**, **Golf**, **F1** and the **Score ticker** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [Score ticker](/using/score-ticker/).
+- **Weather**, **Golf** and **F1** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen) and [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:
 

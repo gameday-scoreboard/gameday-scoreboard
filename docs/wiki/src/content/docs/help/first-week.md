@@ -72,6 +72,6 @@ It checks for new versions by itself. When one is ready, the app and the setting
 
 - **From the scoreboard:** on the settings page, open the Device tab and tap **Report a problem**. It sends us the details we'd ask for, and you see everything before it goes.
 - **By email:** [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). We reply within one business day. A photo of the screen helps.
-- **Returns and warranty:** 30 days to return it, with a prepaid label, and a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim).
+- **Returns and warranty:** 30 days to return it, with a prepaid label, and a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
 
 There's no subscription and no account. Scores come from ESPN for free, as long as it's on Wi-Fi.

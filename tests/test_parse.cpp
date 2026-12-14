@@ -9479,6 +9479,13 @@ static void test_weather() {
   // Where the panel is, from its internet address (where_url): the town as
   // kept, the place as the geocoder would name it, its coordinates.
   CHECK_EQ(std::string(where_url()), std::string("https://free.freeipapi.com/api/v1/json"));
+  // Guessed at boot only for a panel with no town that nobody set: never saved, or a guess not yet said yes to.
+  CHECK(town_guess_at_boot(false, false, 0));
+  CHECK(town_guess_at_boot(true, false, 1));
+  CHECK(!town_guess_at_boot(true, false, 0));  // cleared on a firmware that kept no source
+  CHECK(!town_guess_at_boot(true, false, 2));
+  CHECK(!town_guess_at_boot(true, true, 0));
+  CHECK(!town_guess_at_boot(true, true, 1));
   json = slurp("fixtures/wx_where.json");
   CHECK(parse_where(json, p));
   CHECK(p.valid);

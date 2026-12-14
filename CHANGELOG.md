@@ -37,7 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
+The device page shows the panel's screen live, a panel finds its own town, your team's game takes over a picked Flights or Weather page, and Golf, UFC and F1 fill a 256x64 or 128x128 screen.
+
+### ⚠️ Heads up
+
+- 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
+- 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
 
 ### ⚠️ Heads up
 
@@ -47,8 +52,8 @@ Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the 
 
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
-- 📍 A new panel finds its town by itself and asks **Is this your town?**, and **Weather** and **Flights** are set up right under **Showing** on Home
-- 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game takes the panel near its start and hands it back after the final (**Games take over**, on to start)
+- 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
+- 🏠 **Home** on the device page: while the panel shows Weather, Flights or any page other than the Scoreboard, **Up next** and the **Favorite teams** and **Live games** cards fold into one line with **Back to scores**
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board, the countdown and the tale of the tape fill it too
@@ -58,6 +63,7 @@ Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the 
 
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
 - 📋 A playlist's **Plays on** hours still start, and still end on what played before, when the power goes out right as they switch, where the panel could skip that night's hours or stay on the playlist every night after
 - 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason

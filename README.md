@@ -2,7 +2,7 @@
 
 ![A final score on the panel: HBR 24, IRN 10, HBR WINS!](docs/wiki/src/assets/final-hbr-irn.jpg)
 
-A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards.
+A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards. Between games it can show the planes flying near you, the weather, a clock, light effects, your pictures or a message.
 
 Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
@@ -60,7 +60,7 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). A 256x64 or 128x128 screen shows its size here, and Run setup picks between those two. Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf, UFC or Score ticker |
+| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf or UFC |
 | Refresh scores, Reboot | Re-fetch right away, restart |
 
 ## Home Assistant is optional

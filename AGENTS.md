@@ -272,6 +272,10 @@ over is its own PR, never a side effect of another change.
   passwords or keys to the default build. The README section "On your
   network" explains why.
 - Team logos come from ESPN at runtime. Don't commit league or team logos.
+- Showing (the page select) lists screens: Scoreboard, Clock, Effects, Smart
+  board, Flights, Weather. A new sport or event is followed under Favorites
+  or Live games and drawn by the Scoreboard, not added as a Showing option.
+  CI holds a PR that adds one until the maintainers label it `showing-ok`.
 - A PR that changes what an owner sees or does adds one bullet under
   `## Unreleased` at the top of CHANGELOG.md, in its group (`### ⚠️ Heads
   up`, `### ✨ New` or `### 🐛 Fixes`): one short line for the owner,

@@ -179,6 +179,7 @@ button { font: inherit; color: inherit; }
 .pgbtns, .pgrow { display: flex; gap: 8px; }
 .pgrow input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
 .pgsub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 0; }
+.pgsub small { display: block; font-size: 12px; font-weight: 400; margin-top: 2px; }
 .looktiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
 @media (max-width: 560px) { .looktiles { grid-template-columns: repeat(2, 1fr); } }
 .looktile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; cursor: pointer; color: var(--muted); font-size: 12px; text-align: center; position: relative; }
@@ -249,6 +250,9 @@ button { font: inherit; color: inherit; }
 /* the mode bars' line is a sentence, not a team name: it wraps */
 .favbar .name, .livebar .name { white-space: normal; }
 .teambar .lg { color: var(--muted); font-size: 12px; }
+/* On a page other than the Scoreboard the sports parts fold into this line */
+.sportsfold .lg { font-size: 14px; }
+.sportsfold .linkbtn { flex: none; margin-top: 0; font-size: 14px; }
 .btn {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
   padding: 9px 14px; cursor: pointer; font-weight: 600; white-space: nowrap;
