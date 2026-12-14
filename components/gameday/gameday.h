@@ -1710,10 +1710,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
-  bool sport_board_() const;   // the Scoreboard is up on a lit screen and can put a sport up
+  bool sport_board_();         // the Scoreboard is up on a lit screen and can put a sport up (guard_brightness isn't const)
   bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
-  bool f1_watch_() const;      // a driver followed: the weekend is read with the page down
-  bool ufc_watch_() const;     // a fighter followed: the card is read with the page down
+  bool f1_watch_();            // a driver followed: the weekend is read with the page down
+  bool ufc_watch_();           // a fighter followed: the card is read with the page down
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
   void ufc_frame_();
   void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);

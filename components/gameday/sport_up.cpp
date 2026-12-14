@@ -20,7 +20,7 @@ static const char *const TAG = "gameday.sport";
 // The Scoreboard is on a lit screen in Favorite teams, with the clock set and
 // no demo playing: the only time it puts a sport up, or reads to find one.
 // Live games' leagues don't take part yet.
-bool GamedayComponent::sport_board_() const {
+bool GamedayComponent::sport_board_() {
   return this->favorites_mode_() && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
          this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
          !this->demo_playing_();
@@ -30,11 +30,11 @@ bool GamedayComponent::sport_up_(::espn::SportUp s) const {
   return this->sport_.turn.up == s && this->showing_now_() == ::espn::Showing::BOARD;
 }
 
-bool GamedayComponent::f1_watch_() const {
+bool GamedayComponent::f1_watch_() {
   return this->f1_data_.prefs.driver[0] != '\0' && this->sport_board_();
 }
 
-bool GamedayComponent::ufc_watch_() const {
+bool GamedayComponent::ufc_watch_() {
   return this->ufc_.follow.fighter[0].id != 0 && this->sport_board_();
 }
 
