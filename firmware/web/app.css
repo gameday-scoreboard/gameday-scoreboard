@@ -268,7 +268,6 @@ button { font: inherit; color: inherit; }
 /* A between-games card with nothing to show yet: greyed, with what it needs. */
 .ctl.waiting label { color: var(--muted); }
 .ctl.waiting .card-hint { color: var(--warn); }
-.ctl.pic img { width: auto; height: 32px; max-width: 64px; object-fit: contain; image-rendering: pixelated; background: #000; border-radius: 3px; }
 .card .sub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
 .card .sub:first-of-type { margin-top: 4px; }
 .ctl .val { color: var(--muted); font-size: 12px; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -769,3 +768,38 @@ body.wizopen { overflow: hidden; }
 .wizlogo[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; color: var(--text); }
 .wizlogo:disabled { cursor: default; opacity: .75; }
 .wizhome .linkbtn { font-size: 13px; }
+
+/* Your pictures: a gallery of tiles in the panel's shape, each picture drawn
+   as the panel draws it, and the open one's settings under them. */
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.phead h2 { margin: 0; }
+.picgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.picgrid > .hint { grid-column: 1 / -1; margin: 0; }
+.pictile { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--well); color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.pictile.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.picbox { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: var(--ar, 2 / 1); background: #000; }
+.picbox img { display: block; image-rendering: pixelated; }
+.picbox i { position: absolute; left: 5px; top: 4px; font-style: normal; font-size: 10px; background: rgba(0, 0, 0, .72); border-radius: 6px; padding: 1px 6px; color: #d6dde7; }
+.picbox i.pin { color: #ffd000; }
+.picbox i.now { color: #2ed573; }
+.picbox i.rot { color: #4da3ff; }
+.picname { display: block; font-size: 12px; padding: 4px 8px; color: var(--ink2); }
+.picsheet { border-top: 1px solid var(--rule); margin-top: 12px; padding-top: 4px; }
+/* The fit screen: the panel at its real shape, its pixels drawn big. */
+.picframe { background: #000; border: 6px solid #1b1f27; border-radius: 8px; aspect-ratio: var(--ar, 2 / 1); touch-action: none; }
+.picframe.drag { cursor: grab; }
+.picframe canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 4px; }
+.seg button { flex: 1; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 0; cursor: pointer; }
+.seg button.on { background: var(--pick); color: var(--accent); font-weight: 600; }
+.meter { height: 7px; border-radius: 4px; background: var(--pick); overflow: hidden; margin: 10px 0 2px; }
+.meter b { display: block; height: 100%; width: 0; background: var(--green); }
+.meter b.over { background: var(--red); }
+/* Hiding cards on Display: a hidden card is gone until Hide cards or Show hidden. */
+.hidebar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.hidebar .hint { flex: 1; margin: 0; }
+.hidebtn { display: none; float: right; font-size: 12px; padding: 4px 9px; margin: 0 0 6px 8px; }
+.pane.editing .hidebtn { display: inline-block; }
+.card.ownhide { display: none; }
+.pane.editing .card.ownhide, .pane.showhid .card.ownhide { display: block; opacity: .5; }
+.card.ownhide[hidden] { display: none !important; }

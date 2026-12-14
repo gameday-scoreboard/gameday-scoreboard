@@ -65,7 +65,7 @@ The holiday's effect plays all day, from midnight to midnight on the panel's own
 
 An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/favorites/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
 
-To make one, open the device page's **Customize** tab and find **Effect playlists**:
+To make one, open the device page's **Display** tab and find **Effect playlists**:
 
 1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist.
 2. Tap **Add an effect**. The new effect starts as whatever the panel is showing now, so you can try an effect, palette, speed and intensity on the Home tab first and then add it. Change any of them in the row after: the effect and palette from their lists, the speed and intensity with their sliders.

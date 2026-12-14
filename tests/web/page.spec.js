@@ -118,7 +118,7 @@ const staysAs = async (locator, texts, ms) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100))
     expect(await locator.allTextContents()).toEqual(texts);
 };
-// The page is five tabs (Home, Teams, Display, Customize, Device) and only the
+// The page is five tabs (Home, Teams, Display, Pictures, Device) and only the
 // open one shows, so a test opens a control's tab before it taps or sees it.
 // A reload stays on the tab, which the address keeps.
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
@@ -693,7 +693,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]);
+  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Pictures", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
@@ -746,7 +746,7 @@ const lastFx = async (request) => (await fxPosts(request)).pop();
 test("effect playlists: made, edited, played, stopped by a hand pick, deleted", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#fxCard");
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading")).toHaveText("Effect playlists");
@@ -811,7 +811,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
 
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
-  await tab(page, "customize");
+  await tab(page, "display");
   await slideTo("Intensity 2 in Party", 40);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
@@ -837,7 +837,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect.poll(async () => (await deviceState(request)).fxlist).toBe(0);
 
   // Deleted, after a yes.
-  await tab(page, "customize");
+  await tab(page, "display");
   page.once("dialog", (d) => d.accept());
   await card.getByRole("button", { name: "Delete Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([]);
@@ -1212,7 +1212,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
     "Another NHL team...", "Another men's college hockey team..."]);
   await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(["All women's college volleyball live games",
     "Another women's college volleyball team..."]);
-  await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
+  await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects", "Pictures"]);
   await expect(b1.locator(":scope > option")).toHaveText(["Its own favorite", "All favorites", "Live games", "Nothing"]);
   await expect(b1).toHaveValue("fav");
   await expect(btns.nth(0).locator("label small")).toHaveText("Favorite 1: Dallas Cowboys.");
@@ -1451,7 +1451,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   const b1 = btns.nth(0).locator("select");
   // Under Showing, in full, beside the team playlist of the same name; one with no effects isn't offered.
   const showing = b1.locator('optgroup[label="Showing"] option');
-  await expect(showing).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects", "Effect playlist: Party", "Effect playlist: Calm"]);
+  await expect(showing).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects", "Pictures", "Effect playlist: Party", "Effect playlist: Calm"]);
   await expect(b1.locator('optgroup[label="Your playlists"] option')).toHaveText(["Party"]);
   await b1.selectOption("fxlist:Party");
   await expectSet(request, { remote1: "fxlist:Party" });
@@ -1462,7 +1462,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   await expect(b1).toHaveValue("fxlist:Party");
   await expect(b1.locator("option:checked")).toHaveText("Effect playlist: Party");
   // The effect playlist's row says which button plays it.
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#fxListCtls .fxlist").nth(0).locator(".pbtn")).toHaveText("Button 1");
   await expect(page.locator("#fxListCtls .fxlist").nth(1).locator(".pbtn")).toHaveText("Button 2");
   // Calm emptied and Party deleted: both buttons fall back to their own favorites, and say so.
@@ -1485,7 +1485,7 @@ test("a remote button set to an effect playlist follows it through a rename", as
     remote: [{ v: "fav" }, { v: "fav" }, { v: "fxlist:Party" }, { v: "fav" }],
   });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const name = page.locator("#fxListCtls .fxlist").nth(0).locator(".pname");
   await name.fill("Disco");
   await name.press("Enter");
@@ -2171,9 +2171,10 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
 
-  // The cards you make are switched where they are made, on the Customize tab.
-  await page.locator("#cardList .also").getByRole("button", { name: "Change them under Customize" }).click();
-  await expect(page.locator("#pane-customize")).toBeVisible();
+  // The cards you make are switched where they are made: the message and the
+  // countdown on their own cards on Display, pictures on the Pictures tab.
+  await page.locator("#cardList .also").getByRole("button", { name: "Change them on their cards" }).click();
+  await expect(page.locator("#msgCard")).toBeInViewport();
   // No day picked, no message and no picture yet.
   await expect(own("custom").locator(".card-hint")).toHaveText("Pick its day first");
   await expect(own("message").locator(".card-hint")).toHaveText("Add text or a list first");
@@ -2199,7 +2200,7 @@ test("between games: a card with nothing to show says what it needs, and its swi
 test("between games: the custom countdown posts its name and day", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#cdClear")).toBeHidden();
   await page.locator("#cdname").fill("Christmas");
   await page.locator("#cdname").press("Tab");
@@ -2232,7 +2233,7 @@ test("between games: firmware from before the list has a switch per card, each p
     await expectSet(request, { [key]: on ? "0" : "1" });
     await expect.poll(async () => (await deviceState(request))[key]).toBe(!on);
   }
-  // Nor the Customize cards' own switches.
+  // Nor the switches on the cards you make.
   await expect(page.locator(".cardsw:not([hidden])")).toHaveCount(0);
 
   // And firmware from before each card leaves its row out.
@@ -2388,119 +2389,209 @@ test("between games: firmware from before the degrees, bottom line and look sett
   await expect(page.locator("#wxLookRow")).toBeHidden();
 });
 
-test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
-  await reset(request);
+const picFile = (name, mimeType) => ({ name, mimeType,
+  buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
+const picUploads = async (request) => (await (await request.get("/_log")).json())
+  .filter((p) => p.path === "/gameday/picture" && p.bytes > 0);
+
+test("pictures: the fit screen sizes any picture to the panel before it goes", async ({ page, request }) => {
+  await reset(request);  // two panels in a row: 128 by 64
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "pictures");
   await expect(page.locator("#picCard")).toBeVisible();
-  const pic = (name, mimeType) => ({ name, mimeType,
-    buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
-  const uploads = async () => (await (await request.get("/_log")).json())
-    .filter((p) => p.path === "/gameday/picture" && !p.q.delete);
+  await expect(page.locator("#picList")).toContainText("No pictures yet");
 
-  // A PNG that fits the panel goes byte for byte.
-  await page.setInputFiles("#picFile", pic("blue.png", "image/png"));
-  await expect(page.locator("#picNote")).toHaveText("Added. It's up next between games.");
-  await expect(page.locator("#picList .pic")).toHaveCount(1);
-  await expect(page.locator("#picList .pic label").first()).toHaveText("PNG64 by 32, 1 KB");
-  await expect(page.locator("#picList img").first()).toHaveAttribute("src", /^\/gameday\/picture\?slot=1&id=/);
-  expect((await uploads())[0]).toMatchObject({ bytes: 121, type: "image/png" });
-
-  // So does a GIF.
-  await page.setInputFiles("#picFile", pic("box_d2.gif", "image/gif"));
-  await expect(page.locator("#picList .pic")).toHaveCount(2);
-  await expect(page.locator("#picList .pic label").nth(1)).toHaveText(/^GIF, 4 frames128 by 64/);
-
-  // A still too tall for the panel is redrawn to fit, as a PNG.
-  await page.setInputFiles("#picFile", pic("tall.png", "image/png"));
-  await expect(page.locator("#picList .pic")).toHaveCount(3);
-  const st = await deviceState(request);
-  expect(st.pics[2]).toMatchObject({ s: 3, k: "png", w: 63, h: 64 });
-
-  // A GIF too wide never leaves the browser.
-  await page.setInputFiles("#picFile", pic("wide.gif", "image/gif"));
-  await expect(page.locator("#picNote")).toHaveText("That GIF is 129 by 64 pixels. A GIF can be up to 128 by 64; resize it first.");
-  expect(await uploads()).toHaveLength(3);
-
-  // Delete the first.
-  page.once("dialog", (d) => d.accept());
-  await page.locator("#picList .pic").first().locator("button").click();
-  await expect(page.locator("#picList .pic")).toHaveCount(2);
-  expect((await deviceState(request)).pics.map((p) => p.s)).toEqual([2, 3]);
-
-  // Firmware from before the picture card leaves the card out.
-  await reset(request, { pics: null, picroom: null });
-  await page.goto("/");
-  await tab(page, "customize");
-  await expect(page.locator("#hostname")).not.toBeEmpty();
+  // A picture the panel's shape is stretched to fill it, and goes as a PNG.
+  await page.setInputFiles("#picFile", picFile("blue.png", "image/png"));
+  await expect(page.locator("#picFitCard")).toBeVisible();
   await expect(page.locator("#picCard")).toBeHidden();
+  await expect(page.locator("#picPrevSize")).toHaveText("As it shows on your panel, 128 by 64. The picture is 64 by 32.");
+  await expect(page.locator('#picFit button[data-fit="stretch"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#picSize")).toHaveText(/^\d+ KB of 64 KB\. Fits\.$/);
+  await page.locator("#picSend").click();
+  await expect(page.locator("#picFitCard")).toBeHidden();
+  await expect(page.locator("#picNote")).toHaveText("Added. It's up next between games, and Show now puts it up right away.");
+  await expect(page.locator("#picList .pictile")).toHaveCount(1);
+  expect((await picUploads(request))[0]).toMatchObject({ type: "image/png" });
+  expect((await deviceState(request)).pics[0]).toMatchObject({ s: 1, k: "png", w: 128, h: 64 });
+  // Its settings open with it.
+  await expect(page.locator("#picSheet")).toBeVisible();
+  await expect(page.locator("#picSheetName")).toHaveText("Picture 1: PNG");
+
+  // A GIF too wide for the panel used to be refused: now it is redrawn, every frame.
+  await page.setInputFiles("#picFile", picFile("box_d2.gif", "image/gif"));
+  await expect(page.locator("#picPrevSize")).toHaveText("As it shows on your panel, 128 by 64. The picture is 128 by 64, 4 frames.");
+  await expect(page.locator("#picSpeedRow")).toBeVisible();
+  await expect(page.locator("#picSend")).toBeEnabled();
+  await page.locator("#picSpeed").selectOption("2");
+  await expect(page.locator("#picSend")).toBeEnabled();
+  await page.locator("#picSend").click();
+  await expect(page.locator("#picList .pictile")).toHaveCount(2);
+  const gif = (await deviceState(request)).pics[1];
+  expect(gif).toMatchObject({ s: 2, k: "gif", w: 128, h: 64, f: 4 });
+  expect((await picUploads(request))[1]).toMatchObject({ type: "image/gif" });
+
+  // A picture of another shape fills the screen; Fit shows all of it.
+  await page.setInputFiles("#picFile", picFile("tall.png", "image/png"));
+  await expect(page.locator('#picFit button[data-fit="fill"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#picFitHint")).toHaveText("Fills the screen. Drag the picture to choose the part that shows.");
+  await page.locator('#picFit button[data-fit="fit"]').click();
+  await expect(page.locator("#picFitHint")).toHaveText("All of it shows, with black where it doesn't fill the screen.");
+  await expect(page.locator("#picSend")).toBeEnabled();
+  await page.locator("#picSend").click();
+  await expect(page.locator("#picList .pictile")).toHaveCount(3);
+  expect((await deviceState(request)).pics[2]).toMatchObject({ s: 3, k: "png", w: 63, h: 64 });
+
+  // Cancel sends nothing.
+  const before = (await picUploads(request)).length;
+  await page.setInputFiles("#picFile", picFile("wide.gif", "image/gif"));
+  await expect(page.locator("#picFitCard")).toBeVisible();
+  await page.locator("#picCancel").click();
+  await expect(page.locator("#picFitCard")).toBeHidden();
+  await expect(page.locator("#picCard")).toBeVisible();
+  expect(await picUploads(request)).toHaveLength(before);
+
+  // Not a picture at all.
+  await page.setInputFiles("#picFile", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await expect(page.locator("#picNote")).toHaveText("That file isn't a picture the browser can open.");
+  await expect(page.locator("#picFitCard")).toBeHidden();
 });
 
-// message.h msg_turn: every 0 never hides the card between games, so the
-// picture card never gets a turn. Every other Show it does.
-const PIC_NEXT = "Added. It's up next between games.";
-const PIC_HELD = "Added, but the message card holds the board between games, so the picture won't come up. Under Message card, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn.";
-
-const LIST = "http://192.168.1.5/names.txt";
-for (const [what, state, note] of [
-  ["a message on Every minute", { msg: "Wings $5", msgevery: 1 }, PIC_NEXT],
-  ["a message on Whenever no game is on", { msg: "Wings $5", msgevery: 0 }, PIC_HELD],
-  ["no message on Whenever no game is on", { msg: "", msgevery: 0 }, PIC_NEXT],
-  ["the message card off on Whenever no game is on", { msg: "Wings $5", msgevery: 0, off: "message" }, PIC_NEXT],
-  ["a list that was read", { msgurl: LIST, msgevery: 0, msgread: { status: 200, entries: 412 } }, PIC_HELD],
-  ["a list on its first page", { msgurl: LIST, msgevery: 0, msgread: { status: 200 } }, PIC_HELD],
-  ["a list read before whose last read failed", { msgurl: LIST, msgevery: 0, msgread: { status: 0, entries: 412 } }, PIC_HELD],
-  ["a list not read yet", { msgurl: LIST, msgevery: 0 }, PIC_HELD],
-  ["a list that can't be reached, with old text behind it", { msg: "Wings $5", msgurl: LIST, msgevery: 0, msgread: { status: 0 } }, PIC_NEXT],
-  ["a list that answers an error", { msgurl: LIST, msgevery: 0, msgread: { status: 404 } }, PIC_NEXT],
-  ["an empty list", { msgurl: LIST, msgevery: 0, msgread: { status: 200, entries: 0 } }, PIC_NEXT],
-  ["a list on Every 5 minutes", { msgurl: LIST, msgevery: 5, msgread: { status: 200, entries: 412 } }, PIC_NEXT],
-]) {
-  test("pictures: the note after adding one, with " + what, async ({ page, request }) => {
-    const { off, ...set } = state;
-    await reset(request, set);
-    if (off) await request.post("/gameday/set?cards=" + off + ":0");
-    await page.goto("/");
-    await tab(page, "customize");
-    await expect(page.locator("#picCard")).toBeVisible();
-    await page.setInputFiles("#picFile", { name: "blue.png", mimeType: "image/png",
-      buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) });
-    await expect(page.locator("#picNote")).toHaveText(note);
-    await expect(page.locator("#picList .pic")).toHaveCount(1);
-    await expect(page.locator("#picNote")).toHaveText(note);
-  });
-}
-
-test("pictures: the note follows Show it, and no other note does", async ({ page, request }) => {
-  await reset(request, { msg: "Wings $5", msgevery: 0 });
+test("pictures: a big GIF on a 128x128 screen is thinned until it fits 64 KB", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
-  await tab(page, "customize");
-  const pic = (name, mimeType) => ({ name, mimeType,
-    buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
-  await page.setInputFiles("#picFile", pic("blue.png", "image/png"));
-  await expect(page.locator("#picNote")).toHaveText(PIC_HELD);
-  await page.locator("#msgEvery").selectOption("2");
-  await page.locator("#msgSave").click();
-  await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
+  await tab(page, "pictures");
+  await page.setInputFiles("#picFile", picFile("noise_big.gif", "image/gif"));
+  await expect(page.locator("#picPrevSize")).toHaveText("As it shows on your panel, 128 by 128. The picture is 128 by 128, 6 frames.");
+  await expect(page.locator("#picSize")).toHaveText(/^\d+ KB of 64 KB\. Fits\. \d of 6 frames dropped to fit\.$/, { timeout: 15000 });
+  await page.locator("#picSend").click();
+  await expect(page.locator("#picList .pictile")).toHaveCount(1);
+  const up = (await picUploads(request))[0];
+  expect(up.type).toBe("image/gif");
+  expect(up.bytes).toBeLessThanOrEqual(64 * 1024);
+  const p = (await deviceState(request)).pics[0];
+  expect(p).toMatchObject({ k: "gif", w: 128, h: 128 });
+  expect(p.f).toBeLessThan(6);
+});
 
-  // A refused file's note stays as it is when the setting changes.
-  const wide = "That GIF is 129 by 64 pixels. A GIF can be up to 128 by 64; resize it first.";
-  await page.setInputFiles("#picFile", pic("wide.gif", "image/gif"));
-  await expect(page.locator("#picNote")).toHaveText(wide);
-  await page.locator("#msgEvery").selectOption("0");
-  await page.locator("#msgSave").click();
-  await expect.poll(async () => (await deviceState(request)).msgevery).toBe(0);
-  await expect(page.locator("#picNote")).toHaveText(wide);
+test("pictures: show now, keep it on, time on screen, between games and how often", async ({ page, request }) => {
+  const two = [1, 2].map((s) => ({ s, k: "gif", w: 128, h: 64, f: 4, b: 9000, id: s, t: 10, bg: true }));
+  await reset(request, { pics: two });
+  await page.goto("/");
+  await tab(page, "pictures");
+  await expect(page.locator("#picList .pictile")).toHaveCount(2);
+  await expect(page.locator("#picList .pictile i")).toHaveText(["Between games", "Between games"]);
+  await expect(page.locator("#picSheet")).toBeHidden();
+  await page.locator("#picList .pictile").nth(1).click();
+  await expect(page.locator("#picSheetName")).toHaveText("Picture 2: GIF, 4 frames");
+
+  await page.locator("#picShow").click();
+  await expect.poll(async () => (await deviceState(request)).picnow).toBe(2);
+  await expect(page.locator("#picList .pictile").nth(1).locator("i")).toHaveText("Showing now");
+
+  await page.locator("#picTime").selectOption("30");
+  await expect.poll(async () => (await deviceState(request)).pics[1].t).toBe(30);
+  await page.locator("#picBg").click();
+  await expect.poll(async () => (await deviceState(request)).pics[1].bg).toBe(false);
+  await expect(page.locator("#picBg")).toHaveAttribute("aria-checked", "false");
+
+  await page.locator("#picEvery").selectOption("5");
+  await expect.poll(async () => (await deviceState(request)).picevery).toBe(5);
+
+  // Keep it on: the Pictures page, with this one on.
+  await reset(request, { pics: two });
+  await page.reload();
+  await page.locator("#picList .pictile").first().click();
+  await page.locator("#picKeep").click();
+  await expect(page.locator("#picKeep")).toHaveText("Kept on");
+  await expect(page.locator("#picKeep")).toBeDisabled();
+  await expect(page.locator("#picList .pictile").first().locator("i")).toHaveText("Kept on");
+  await expect(page.locator("#picPageNow")).toHaveText("On the panel now, keeping picture 1 on.");
+  await tab(page, "board");
+  await expect(page.locator("#picsCtls")).toBeVisible();
+  await expect(page.locator("#picsNow")).toHaveText("Pictures stays up, through restarts too, until you pick another page. Keeping picture 1 on.");
+  // Each in turn from the Pictures tab.
+  await tab(page, "pictures");
+  await page.locator("#picPageGo").click();
+  await expect(page.locator("#picPageNow")).toHaveText("On the panel now, each picture in turn.");
+  await expect(page.locator("#picPageGo")).toBeDisabled();
+  const log = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/picture").map((p) => p.q);
+  expect(log).toEqual(expect.arrayContaining([{ keep: "1" }, { keep: "0" }]));
+});
+
+test("pictures: Pictures is a remote button choice, and older firmware has none of it", async ({ page, request }) => {
+  await reset(request, { pics: [{ s: 1, k: "png", w: 64, h: 64, f: 1, b: 900, id: 1, t: 10, bg: true }] });
+  await page.goto("/");
+  await tab(page, "pictures");
+  await page.locator("#picList .pictile").first().click();
+  await expect(page.locator("#picShow")).toBeVisible();
+  // Firmware before Show now: the gallery and Delete only.
+  await reset(request, { pics: [{ s: 1, k: "png", w: 64, h: 64, f: 1, b: 900, id: 1 }], picevery: null, picpage: null, picpin: null, picnow: null });
+  await page.reload();
+  await page.locator("#picList .pictile").first().click();
+  await expect(page.locator("#picSheet")).toBeVisible();
+  await expect(page.locator("#picShow")).toBeHidden();
+  await expect(page.locator("#picKeep")).toBeHidden();
+  await expect(page.locator("#picEveryRow")).toBeHidden();
+  await expect(page.locator("#picPageCard")).toBeHidden();
+  // Firmware from before the picture card leaves it all out.
+  await reset(request, { pics: null, picroom: null });
+  await page.reload();
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#picCard")).toBeHidden();
+  await expect(page.locator("#picBetweenCard")).toBeHidden();
 });
 
 test("pictures: the add button says when the panel keeps 4", async ({ page, request }) => {
-  const four = [1, 2, 3, 4].map((s) => ({ s, k: "png", w: 64, h: 64, f: 1, b: 900, id: s }));
+  const four = [1, 2, 3, 4].map((s) => ({ s, k: "png", w: 64, h: 64, f: 1, b: 900, id: s, t: 10, bg: true }));
   await reset(request, { pics: four, picroom: 0 });
   await page.goto("/");
-  await tab(page, "customize");
-  await expect(page.locator("#picList .pic")).toHaveCount(4);
+  await tab(page, "pictures");
+  await expect(page.locator("#picList .pictile")).toHaveCount(4);
   await expect(page.locator("#picAdd")).toBeDisabled();
-  await expect(page.locator("#picAdd")).toHaveText("4 pictures kept");
+  await expect(page.locator("#picAdd")).toHaveText("4 kept");
+  // Delete one.
+  await page.locator("#picList .pictile").first().click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#picDel").click();
+  await expect(page.locator("#picList .pictile")).toHaveCount(3);
+  await expect(page.locator("#picAdd")).toBeEnabled();
+});
+
+test("display: cards can be hidden, kept on the panel, and shown again", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.locator("#hideBar")).toBeVisible();
+  await expect(page.locator("#f1Card .hidebtn")).toBeHidden();
+  await page.locator("#hideEdit").click();
+  await expect(page.locator("#hideEdit")).toHaveText("Done");
+  await page.locator("#recCard .hidebtn").click();
+  // Team records is the fourth card in HIDE_CARDS: bit 3.
+  await expect.poll(async () => (await deviceState(request)).uihide).toBe(8);
+  await expect(page.locator("#recCard .hidebtn")).toHaveText("Show this card");
+  await page.locator("#hideEdit").click();
+  await expect(page.locator("#recCard")).toBeHidden();
+  await expect(page.locator("#hideHint")).toHaveText("1 card hidden. Show hidden");
+  // Another browser sees the same: the panel keeps it.
+  await page.reload();
+  await expect(page.locator("#recCard")).toBeHidden();
+  await page.locator("#hideShow").click();
+  await expect(page.locator("#recCard")).toBeVisible();
+  await page.locator("#hideShow").click();
+  await expect(page.locator("#recCard")).toBeHidden();
+  // Shown again from Hide cards.
+  await page.locator("#hideEdit").click();
+  await page.locator("#recCard .hidebtn").click();
+  await expect.poll(async () => (await deviceState(request)).uihide).toBe(0);
+  await page.locator("#hideEdit").click();
+  await expect(page.locator("#recCard")).toBeVisible();
+  await expect(page.locator("#hideHint")).toHaveText("");
+  // Older firmware keeps nothing, so offers nothing.
+  await reset(request, { uihide: null });
+  await page.reload();
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#hideBar")).toBeHidden();
 });
 
 test("follow beta: off by default, posts 0 and 1, hidden when the firmware has no beta channel", async ({ page, request }) => {
@@ -3342,7 +3433,7 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
 // A 128x64 owner sees no 64x64 wording anywhere until the Panel size row is
 // opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);
-const everyTab = ["board", "teams", "display", "customize", "device"];
+const everyTab = ["board", "teams", "display", "pictures", "device"];
 
 test("a 128x64 panel shows no 64x64 wording until Panel size is opened", async ({ page, request }) => {
   await reset(request);
@@ -3996,7 +4087,7 @@ const actions = async (request) =>
 test("the banner posts its text and seconds, and Take down posts no text", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgCard")).toBeVisible();
   await page.locator("#sayGo").click();
   await expect(page.locator("#toast")).toHaveText("Type the banner first");
@@ -4015,7 +4106,7 @@ test("the banner posts its text and seconds, and Take down posts no text", async
 test("a banner the box takes reaches the panel, emoji and all", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#sayCard")).toBeVisible();
   // 179 characters, 664 bytes as an address.
   const party = "🎉".repeat(10) + " HAPPY BIRTHDAY JAKE! " + "🎂".repeat(10) + " Wings $5 & pitchers $8 till 7, nachos half off! " +
@@ -4313,7 +4404,7 @@ test("the nickname box hides on firmware without it", async ({ page, request }) 
 test("the message card posts its text, address and timing, and Clear turns it off", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await page.locator("#msgText").fill("Wings $5 till 7\nPints $3");
   await page.locator("#msgEvery").selectOption("0");
   await page.locator("#msgSave").click();
@@ -4344,7 +4435,7 @@ const toastLog = (page) => page.evaluate(() => {
 test("a message and a list address that are both full still save", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   // 200 and 160 characters, what the boxes and the panel take: 702 bytes in an address
   const msg = "Wings $5, ".repeat(20).slice(0, 199) + "!";
   const url = "https://example.com/" + "a/".repeat(70);
@@ -4362,7 +4453,7 @@ test("a message and a list address that are both full still save", async ({ page
 test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {
   await reset(request, { msg: "Old text" }, ["set"]);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgText")).toHaveValue("Old text");
   await toastLog(page);
   await page.locator("#msgText").fill("Wings $5 till 7");
@@ -4458,21 +4549,21 @@ test("the message card says how the list's last read went, and hides on firmware
   const url = "https://example.com/messages.txt";
   await reset(request, { msgurl: url, msgread: { status: 200, entries: 412 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgUrl")).toHaveValue(url);
   await expect(page.locator("#msgRead")).toHaveText("The list has 412 entries.");
   await reset(request, { msgurl: url, msgread: { status: 404 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgRead")).toHaveText("That address answered with an error (HTTP 404). It tries again in a few minutes.");
   await reset(request, { msgurl: url, msgread: { status: 0 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgRead")).toHaveText("The panel couldn't reach that address. It tries again in a few minutes.");
 
   await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#msgCard")).toBeHidden();
 });
@@ -4897,8 +4988,8 @@ const SWITCHES = {
   top25: { tab: "display", state: OLD_CARDS },
   news: { tab: "display", state: OLD_CARDS },
   wxon: { tab: "display", state: OLD_CARDS },
-  f1moments: { tab: "customize" },
-  golfmoments: { tab: "customize" },
+  f1moments: { tab: "display" },
+  golfmoments: { tab: "display" },
   autoupd: { tab: "device" },
   beta: { tab: "device" },
   bootaddr: { tab: "device", unfold: "#setupCard" },
@@ -4948,7 +5039,7 @@ const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
   await reset(request, { flrad: null, flface: null, fllook: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#flCard")).toBeHidden();
   await tab(page, "display");
@@ -4993,7 +5084,7 @@ test("weather page: under Showing it says whose forecast, or asks for a town", a
 test("flights: Within and Facing post, in the weather's units, and the card says where home is", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#flCard");
   await expect(card).toBeVisible();
   await expect(page.locator("#flHome")).toHaveText("Planes near Coppell, Texas");
@@ -5020,7 +5111,7 @@ test("flights: Within and Facing post, in the weather's units, and the card says
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(within.locator("option")).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
   await expect(within).toHaveValue("3");
 });
@@ -5028,7 +5119,7 @@ test("flights: Within and Facing post, in the weather's units, and the card says
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
   await expect(go).toBeVisible();
@@ -5067,7 +5158,7 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
 test("flights: a receiver address typed and not saved yet outlasts a setting changed beside it and a failed save", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const rx = page.locator("#flRx");
   await rx.fill("192.168.1.50");
   await choose(page.locator("#flFace"), "3");
@@ -5090,7 +5181,7 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
 test("flights: the receiver address saves and clears, and one with a space stays here", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const rx = page.getByRole("textbox", { name: /^ADS-B receiver/ });
   await expect(page.locator("#flRxClear")).toBeHidden();
   await rx.fill("192.168.1.50 ");
@@ -5109,7 +5200,7 @@ test("flights: the receiver address saves and clears, and one with a space stays
 test("flights: the adsb.lol key saves and clears and is never shown", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const key = page.locator("#flKey");
   await expect(key).toHaveAttribute("type", "password");
   await expect(page.locator("#flKeySet")).toBeHidden();
@@ -5127,7 +5218,7 @@ test("flights: the adsb.lol key saves and clears and is never shown", async ({ p
   expect(await page.content()).not.toContain("ab12-secret-key");
   // A reload shows the same, with nothing in the box.
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#flKeySet")).toBeVisible();
   await expect(page.locator("#flKeyNew")).toBeHidden();
   expect(await page.content()).not.toContain("ab12-secret-key");
@@ -5143,7 +5234,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await reset(request, flTown);
   await page.goto("/");
   const status = page.locator("#flStatus");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(status).toHaveText("Not reading: Flights isn't on screen");
   // Up under Showing: the mock's first read, said under Showing too.
   await tab(page, "board");
@@ -5171,7 +5262,7 @@ for (const [o, want] of [
     await reset(request, Object.assign({}, flTown, o));
     await request.post("/select/Select%20Page/set?option=Flights");
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#flStatus")).toHaveText(want);
   });
 }
@@ -5179,7 +5270,7 @@ for (const [o, want] of [
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#flCard");
   await expect(card).toContainText(
     "Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:");
@@ -5197,7 +5288,7 @@ test("flights: the credit line and its links are always on the card", async ({ p
 test("golf page: no card on firmware without the golf page", async ({ page, request }) => {
   await reset(request, { golfscenes: null, golfpage: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#golfpCard")).toBeHidden();
 });
@@ -5205,7 +5296,7 @@ test("golf page: no card on firmware without the golf page", async ({ page, requ
 test("golf page: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
   await reset(request, { golfscenes: "golfer" });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#golfpCard");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
@@ -5252,7 +5343,7 @@ const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, car
 test("f1: no card on firmware without the F1 page", async ({ page, request }) => {
   await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#f1Card")).toBeHidden();
 });
@@ -5260,7 +5351,7 @@ test("f1: no card on firmware without the F1 page", async ({ page, request }) =>
 test("f1: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
   await reset(request, { f1scenes: "track,driver" });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#f1Card");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
@@ -5291,7 +5382,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 128x64: the scenes, no Look
   await reset(request, { panels: 2, rows: 1, f1look: 0 });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#f1Card");
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Track map")).toBeVisible();
@@ -5299,7 +5390,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 128x128: Look, which posts its number, and Moments stays
   await reset(request, { panels: 2, rows: 2, f1look: 0 });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   const look = page.locator("#f1Look");
   await expect(look).toBeVisible();
   await expect(look).toHaveValue("0");
@@ -5313,7 +5404,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 256x64 as well
   await reset(request, { panels: 4, rows: 1, f1look: 1 });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(look).toHaveValue("1");
   await expect(sw("Gap ribbon")).toBeHidden();
 });
@@ -5321,7 +5412,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
 test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {
   await reset(request, { f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const follow = page.locator("#f1Driver");
   await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
   await expect(follow).toHaveValue("BOT");
@@ -5335,7 +5426,7 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await reset(request);
   await page.goto("/");
   const status = page.locator("#f1Status");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(status).toHaveText("Not reading: F1 isn't on screen");
   // Up under Showing: the mock's recorded race, said under Showing too
   await tab(page, "board");
@@ -5362,7 +5453,7 @@ for (const [f1, words] of [
     await reset(request, { f1 });
     await request.post("/select/Select%20Page/set?option=F1");
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#f1Status")).toHaveText(words);
   });
 }
@@ -5484,7 +5575,7 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
 
   // Still followed after a reload, from the panel; the row's button stops it.
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(cards).toHaveValue("off");
   await expect(page.locator("#ufcMine .ctl")).toHaveText(/Bruno Silva/);
   await page.getByRole("button", { name: "Stop following Bruno Silva" }).click();
@@ -5498,7 +5589,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) =>
     route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#ufcMine .ctl")).toHaveCount(8);
   await page.locator("#ufcQ").fill("adesanya");
   await page.locator("#ufcFound .tile").click();
@@ -5507,7 +5598,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
 
   await reset(request, { ufccards: null });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#golfpCard")).toBeVisible();
   await expect(page.locator("#ufcCard")).toBeHidden();
 });

@@ -32,6 +32,11 @@ class PictureCard {
   // "" when kept, else what to tell the owner.
   std::string add(const uint8_t *data, size_t size, int &slot);
   bool remove(int slot);
+  // A picture's own settings (picture.h, PicInfo::flags), saved with it.
+  bool set_flags(int slot, uint8_t flags);
+  // The panel's picture settings (PicPrefs), saved when they change.
+  ::espn::PicPrefs prefs() const;
+  void set_prefs(const ::espn::PicPrefs &p);
   // The file in a slot, as uploaded. False when the slot is empty.
   bool read(int slot, ::espn::PsVector<uint8_t> &out) const;
 
@@ -57,6 +62,7 @@ class PictureCard {
 
   mutable std::mutex lock_;
   ::espn::PicInfo slots_[::espn::kPicSlots];
+  ::espn::PicPrefs prefs_;
 
   int shown_slot_{-1};
   uint32_t shown_id_{0};

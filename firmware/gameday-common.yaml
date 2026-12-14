@@ -226,6 +226,7 @@ esphome:
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             id(gameday_ctl).set_tkr_page(id(gd_tkr_page)->obj);
+            id(gameday_ctl).set_pics_page(id(gd_pics_page)->obj, id(spleen_8)->get_lv_font());
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               if (::espn::golf_page_flags().own_change) {
@@ -235,6 +236,7 @@ esphome:
               id(gameday_ctl).set_golf_pinned(page != nullptr && strcmp(page, "Golf") == 0);
               id(gameday_ctl).set_ufc_pinned(page != nullptr && strcmp(page, "UFC") == 0);
               id(gameday_ctl).set_tkr_pinned(page != nullptr && strcmp(page, "Score ticker") == 0);
+              id(gameday_ctl).set_pics_picked(page != nullptr && strcmp(page, "Pictures") == 0);
             });
             if (id(gameday_ctl).golf_pinned()) {
               ESP_LOGI("golf", "Back on Golf after a restart");
@@ -248,6 +250,10 @@ esphome:
               ESP_LOGI("ticker", "Back on Score ticker after a restart");
               ::espn::golf_page_flags().own_change = true;
               id(page_manager).show_page("gd_tkr_page");
+            } else if (id(gameday_ctl).pics_picked()) {
+              ESP_LOGI("picture", "Back on Pictures after a restart");
+              ::espn::golf_page_flags().own_change = true;
+              id(page_manager).show_page("gd_pics_page");
             }
 
 external_components:
@@ -293,6 +299,8 @@ packages:
   golf_page: !include pages/golf.yaml
   # A fight card: the bout on, its round and clock, the fighters' records
   ufc_page: !include pages/ufc.yaml
+  # The owner's pictures and GIFs, one kept on or each in turn (the Pictures page)
+  pictures: !include pages/pictures.yaml
   # Every game of the day crawling across the screen (the Score ticker page)
   score_ticker: !include pages/score_ticker.yaml
   # Factory check (the flag factory_flash.py leaves, or POST /gameday/action?do=qc)

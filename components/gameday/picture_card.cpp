@@ -21,6 +21,7 @@ static const char *const NVS_NAMESPACE = "gd_pics";
 using ::espn::kPicSlots;
 using ::espn::PicInfo;
 using ::espn::PicKind;
+using ::espn::PicPrefs;
 
 namespace {
 
@@ -70,10 +71,18 @@ bool decode_png(const uint8_t *data, size_t size, uint16_t *canvas, uint32_t w, 
 
 }  // namespace
 
+static const char *const PREFS_KEY = "c";
+
 void PictureCard::setup() {
   nvs_handle_t h;
   if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK)
     return;  // nothing uploaded yet
+  {
+    ::espn::PicPrefs p;
+    size_t len = sizeof(p);
+    if (nvs_get_blob(h, PREFS_KEY, &p, &len) == ESP_OK && len == sizeof(p))
+      this->prefs_ = p;
+  }
   bool stale[kPicSlots] = {};
   bool any_stale = false;
   for (int s = 0; s < kPicSlots; s++) {
@@ -210,6 +219,56 @@ bool PictureCard::remove(int slot) {
   }
   ESP_LOGI(TAG, "Picture %d deleted", slot + 1);
   return true;
+}
+
+bool PictureCard::set_flags(int slot, uint8_t flags) {
+  if (slot < 0 || slot >= kPicSlots)
+    return false;
+  PicInfo info;
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    if (this->slots_[slot].kind == (uint8_t) PicKind::NONE)
+      return false;
+    if (this->slots_[slot].flags == flags)
+      return true;
+    this->slots_[slot].flags = flags;
+    info = this->slots_[slot];
+  }
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+  if (err == ESP_OK) {
+    char ik[4];
+    info_key(slot, ik);
+    err = nvs_set_blob(h, ik, &info, sizeof(PicInfo));
+    nvs_commit(h);
+    nvs_close(h);
+  }
+  if (err != ESP_OK)
+    ESP_LOGW(TAG, "Saving picture %d's settings failed: %s", slot + 1, esp_err_to_name(err));
+  return err == ESP_OK;
+}
+
+::espn::PicPrefs PictureCard::prefs() const {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  return this->prefs_;
+}
+
+void PictureCard::set_prefs(const ::espn::PicPrefs &p) {
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    if (memcmp(&p, &this->prefs_, sizeof(p)) == 0)
+      return;
+    this->prefs_ = p;
+  }
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+  if (err == ESP_OK) {
+    err = nvs_set_blob(h, PREFS_KEY, &p, sizeof(PicPrefs));
+    nvs_commit(h);
+    nvs_close(h);
+  }
+  if (err != ESP_OK)
+    ESP_LOGW(TAG, "Saving the picture settings failed: %s", esp_err_to_name(err));
 }
 
 bool PictureCard::read(int slot, ::espn::PsVector<uint8_t> &out) const {

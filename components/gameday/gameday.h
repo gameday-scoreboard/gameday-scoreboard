@@ -772,8 +772,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_season_roll_ms(uint32_t ms) { this->season_roll_ms_ = ms; }
   // The picture card (picture.h): gd_picture_card draws the picture up now
   // (RGB565, picture_width() x picture_height()) or hides the card when none
-  // is; "picture_frame" says a GIF's next frame is on the canvas.
-  bool picture_shown() const { return this->pictures_.shown(); }
+  // is; "picture_frame" says a GIF's next frame is on the canvas. The same
+  // picture can be up on the Pictures page or as Show now instead
+  // (picture_view.cpp), never as the card at the same time.
+  bool picture_shown() const { return this->pic_shown_ && this->pictures_.shown(); }
+  // The Pictures page (pages/pictures.yaml, picture_view.cpp): its page and
+  // the font for its "no pictures yet" words, and whether it is picked under
+  // Showing (saved, so it comes back after a restart).
+  void set_pics_page(lv_obj_t *page, const lv_font_t *font);
+  bool pics_picked() const { return this->pictures_.prefs().page != 0; }
+  void set_pics_picked(bool picked);
   uint16_t picture_width() const { return this->pictures_.width(); }
   uint16_t picture_height() const { return this->pictures_.height(); }
   const uint8_t *picture_pixels() const { return this->pictures_.pixels(); }
@@ -1171,7 +1179,23 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t pic_tick_ms_{0};
   void picture_tick_();
   void picture_show_(int slot);
+  // The minutes between the card's turns have passed and a picture that
+  // plays between games is waiting (a message card on Whenever no game is
+  // on gives way to it).
+  bool picture_due_(uint32_t now);
   void handle_picture_(AsyncWebServerRequest *request);
+  void handle_ui_(AsyncWebServerRequest *request);
+  // Show now and the Pictures page (picture_view.cpp). Their LVGL objects
+  // and timers live in PSRAM (PicView), made at boot, so the component in
+  // internal RAM grows by one pointer.
+  struct PicView;
+  PicView *pv_{nullptr};
+  void picture_now_(int slot);
+  void picture_keep_(int slot);
+  // True while Show now or the Pictures page has the picture, so the card stays down.
+  bool picture_view_tick_(uint32_t now, const ::espn::PicInfo *slots);
+  void picture_view_frame_();
+  int picture_now_slot_() const;  // Show now's picture, -1 when none
   PsString picture_body_;  // an upload's body, gathered by handleBody
   // The preview mode (preview.h, POST /gameday/preview). handleBody fills
   // preview_in_ on the web server task; handleRequest checks it and hands it

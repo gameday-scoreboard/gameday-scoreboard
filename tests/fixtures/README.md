@@ -94,6 +94,9 @@ so the LZW code size reaches 12 bits), `box_d2.gif` and `box_d3.gif` (a red
 box stepping 20 px right over four 128x64 frames cropped to what changed,
 disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 `wide.gif` (129x64), `blue.png` (64x32) and `tall.png` (64x65).
+`noise_big.gif` (128x128, six frames of 255-color noise, 135 KB, so the
+device page has to thin its frames to fit 64 KB) was made on 2026-12-14
+by the device page's own GIF encoder from seeded random pixels.
 
 Game summaries (`.../summary?event=<id>`, the document the Game leaders card
 reads at halftime and the final), recorded 2026-10-28. Each is trimmed to its

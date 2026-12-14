@@ -15,7 +15,7 @@ Under **Showing**, a status line says what the page is doing, like **UFC FIGHT N
 
 ## What you follow
 
-The **UFC** card on the device page's Customize tab has two settings. **UFC settings under Customize**, under **Showing**, opens it.
+The **UFC** card on the device page's Display tab has two settings. **UFC settings under Display**, under **Showing**, opens it.
 
 **Fight cards** is how much of every card you see:
 

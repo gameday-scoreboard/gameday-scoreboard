@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// The picture card: the owner's own PNG or GIF, between games. Up to four
-// pictures are kept in the settings flash; the card shows the next one each
-// turn, a GIF animating. Nothing shows until one is uploaded. The rules,
-// pure, with no ESPHome includes, so the host tests and the fuzzer run them.
+// The owner's own pictures, PNG or GIF. Up to four are kept in the settings
+// flash. They show three ways: as a card between games (the next one each
+// turn, every few minutes), on the Pictures page (one kept on, or each in
+// turn, as a picture frame), and "Show now" over whatever is up. A GIF
+// animates. Nothing shows until one is uploaded. The rules, pure, with no
+// ESPHome includes, so the host tests and the fuzzer run them.
 #pragma once
 
 #include <cstddef>
@@ -20,21 +22,42 @@ constexpr size_t kPicMaxBytes = 64 * 1024;
 // A picture never leaves less than this free in the settings flash, so the
 // panel's own settings always have room.
 constexpr size_t kPicFlashReserve = 128 * 1024;
-constexpr int kPicMaxW = 128;
-constexpr int kPicMaxH = 64;
+// Up to the biggest screen: a 256x64 strip or a 128x128 square, 32 KB of
+// RGB565 in PSRAM while one is up.
+constexpr int kPicMaxW = 256;
+constexpr int kPicMaxH = 128;
+constexpr int kPicMaxPixels = 128 * 128;
 // A GIF longer than this is refused: its frames are decoded once at upload
 // to check it, on the web server's task.
 constexpr uint32_t kPicMaxFrames = 300;
-constexpr int kPicEveryMin = 3;               // minutes between the card's turns
-constexpr uint32_t kPicPageMs = 10 * 1000;    // a picture's time on the board
-constexpr uint32_t kPicMaxPageMs = 30 * 1000;  // a GIF plays through once, up to this
+constexpr int kPicEveryMin = 3;               // minutes between the card's turns, until the owner picks
+constexpr uint32_t kPicPageMs = 10 * 1000;    // a picture's time on the board, until the owner picks
+constexpr uint32_t kPicMaxPageMs = 30 * 1000;  // a GIF plays through once, up to this or its own time
+
+// How often the card comes up between games, the owner's pick.
+inline bool pic_every_ok(int m) { return m == 1 || m == 3 || m == 5 || m == 10; }
+
+// A picture's own settings, in PicInfo's spare byte: the low three bits its
+// time on screen (kPicTimes, 0 is the 10 s every picture had before), and
+// kPicSkipBetween when it stays out of the card between games.
+constexpr uint8_t kPicTimeMask = 7;
+constexpr uint8_t kPicSkipBetween = 0x80;
+inline constexpr uint8_t kPicTimes[] = {10, 5, 20, 30, 60};  // seconds
+constexpr int kPicTimeN = sizeof(kPicTimes);
+// The index of a time in seconds, -1 for one not offered.
+inline int pic_time_index(int secs) {
+  for (int i = 0; i < kPicTimeN; i++)
+    if (kPicTimes[i] == secs)
+      return i;
+  return -1;
+}
 
 enum class PicKind : uint8_t { NONE = 0, PNG = 1, GIF = 2 };
 
 // What the panel keeps about a stored picture, in its own small blob.
 struct PicInfo {
   uint8_t kind{0};  // PicKind
-  uint8_t spare{0};
+  uint8_t flags{0};  // the time and kPicSkipBetween above; 0 in a picture saved before them
   uint16_t w{0}, h{0};
   uint16_t frames{0};
   uint32_t bytes{0};
@@ -44,6 +67,26 @@ struct PicInfo {
 // PictureCard's setup erases a picture whose PicInfo has another size.
 static_assert(sizeof(PicInfo) == 20,
               "PicInfo is saved: a new size needs a new preference key or a migration, not a new number");
+
+inline uint32_t pic_time_ms(const PicInfo &p) {
+  const int i = p.flags & kPicTimeMask;
+  return (uint32_t) (i < kPicTimeN ? kPicTimes[i] : kPicTimes[0]) * 1000u;
+}
+inline bool pic_between(const PicInfo &p) { return (p.flags & kPicSkipBetween) == 0; }
+
+// The panel's own picture settings, kept beside the pictures (gd_pics "c"):
+// how often the card comes up, the picture kept on the Pictures page, and
+// which device page cards the owner hid. All zero is how a panel starts.
+struct PicPrefs {
+  uint8_t every{0};   // minutes between the card's turns, 0 for kPicEveryMin
+  uint8_t pinned{0};  // the slot kept on the Pictures page plus one, 0 for each in turn
+  uint8_t page{0};    // 1: Pictures picked under Showing, so it comes back after a restart
+  uint8_t spare{0};
+  uint32_t hidden{0};  // the device page's cards hidden, a bit each (firmware/web/app.js HIDE_CARDS)
+};
+static_assert(sizeof(PicPrefs) == 8,
+              "PicPrefs is saved: a new size needs a new preference key or a migration, not a new number");
+inline int pic_every(const PicPrefs &p) { return pic_every_ok(p.every) ? p.every : kPicEveryMin; }
 
 struct PicCheck {
   PicInfo info;
@@ -72,7 +115,10 @@ inline PicKind pic_sniff(const uint8_t *data, size_t size) {
   return PicKind::NONE;
 }
 
-inline std::string pic_too_big_text() { return "Pictures can be up to 128 by 64 pixels."; }
+inline std::string pic_too_big_text() { return "Pictures can be up to 256 by 64 or 128 by 128 pixels."; }
+inline bool pic_size_ok(uint32_t w, uint32_t h) {
+  return w <= (uint32_t) kPicMaxW && h <= (uint32_t) kPicMaxH && w * h <= (uint32_t) kPicMaxPixels;
+}
 
 // Checks an upload before it is kept. A PNG's size comes from its header
 // (PictureCard::add() then decodes it once with pngle, which the host
@@ -103,7 +149,7 @@ inline PicCheck pic_check(const uint8_t *data, size_t size) {
       out.error = "That PNG file is damaged.";
       return out;
     }
-    if (w > (uint32_t) kPicMaxW || h > (uint32_t) kPicMaxH) {
+    if (!pic_size_ok(w, h)) {
       out.error = pic_too_big_text();
       return out;
     }
@@ -121,7 +167,7 @@ inline PicCheck pic_check(const uint8_t *data, size_t size) {
     out.error = "That GIF file is damaged.";
     return out;
   }
-  if (gif.width() > kPicMaxW || gif.height() > kPicMaxH) {
+  if (!pic_size_ok(gif.width(), gif.height())) {
     out.error = pic_too_big_text();
     return out;
   }
@@ -149,28 +195,38 @@ inline PicCheck pic_check(const uint8_t *data, size_t size) {
   return out;
 }
 
-// How long the card stays up: a still picture its page time, a GIF one
-// pass, at least the page time and at most kPicMaxPageMs.
+// How long a picture stays up: a still picture its own time, a GIF whole
+// passes until that time is up, and at most kPicMaxPageMs or its own time.
 inline uint32_t pic_page_ms(const PicInfo &p) {
+  const uint32_t time = pic_time_ms(p);
   if (p.loop_ms == 0)
-    return kPicPageMs;
+    return time;
   uint32_t ms = p.loop_ms;
-  // Short loops play whole passes until the page time is up.
-  while (ms < kPicPageMs)
+  // Short loops play whole passes until the time is up.
+  while (ms < time)
     ms += p.loop_ms;
-  return ms > kPicMaxPageMs ? kPicMaxPageMs : ms;
+  const uint32_t most = time > kPicMaxPageMs ? time : kPicMaxPageMs;
+  return ms > most ? most : ms;
 }
 
-// The scale the board draws a picture at, in LVGL's 256ths: half size when
-// it is wider than the display (a 128-wide picture on one 64x64 panel), so
-// all of it shows.
-inline int pic_scale(int pic_w, int display_w) { return pic_w > display_w ? 128 : 256; }
+// The scale the board draws a picture at, in LVGL's 256ths: smaller when it
+// is bigger than the space it has (a 128-wide picture on one 64x64 panel,
+// a 128x128 one on a 256x64 strip), so all of it shows; else as it is.
+inline int pic_scale(int pic_w, int display_w, int pic_h = 0, int display_h = 0) {
+  int s = 256;
+  if (pic_w > display_w)
+    s = display_w * 256 / pic_w;
+  if (pic_h > 0 && display_h > 0 && pic_h > display_h && display_h * 256 / pic_h < s)
+    s = display_h * 256 / pic_h;
+  return s < 1 ? 1 : s;
+}
 
 // The next stored picture after slot `after` (-1 for the first), or -1.
-inline int pic_next_slot(const PicInfo *slots, int after) {
+// between: only those that play between games.
+inline int pic_next_slot(const PicInfo *slots, int after, bool between = false) {
   for (int i = 1; i <= kPicSlots; i++) {
     const int s = ((after < 0 ? -1 : after) + i + kPicSlots) % kPicSlots;
-    if (slots[s].kind != (uint8_t) PicKind::NONE)
+    if (slots[s].kind != (uint8_t) PicKind::NONE && (!between || pic_between(slots[s])))
       return s;
   }
   return -1;

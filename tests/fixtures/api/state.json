@@ -153,7 +153,9 @@
       "h": 64,
       "f": 12,
       "b": 23514,
-      "id": 2849137201
+      "id": 2849137201,
+      "t": 10,
+      "bg": true
     },
     {
       "s": 3,
@@ -162,10 +164,17 @@
       "h": 64,
       "f": 1,
       "b": 4180,
-      "id": 117440513
+      "id": 117440513,
+      "t": 20,
+      "bg": false
     }
   ],
   "picroom": 65536,
+  "picevery": 3,
+  "picpage": false,
+  "picpin": 0,
+  "picnow": 0,
+  "uihide": 0,
   "cdname": "Christmas",
   "cddate": "2026-12-25",
   "gameleaders": true,
