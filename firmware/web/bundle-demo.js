@@ -196,6 +196,9 @@ const homeColleges = (state) => {
           <div class="pgsub" id="flRadSub">Within</div>
           <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
           <div class="ctl"><label for="flFaceHome">Your window faces<small>Shows the plane you can actually see first.</small></label><select id="flFaceHome"></select></div>
+          <div class="pgsub" id="flEmptySub">When the sky is empty</div>
+          <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
+          <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
@@ -926,7 +929,7 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, fllook: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
@@ -2018,6 +2021,8 @@ const homeColleges = (state) => {
   const flLookHome = lookTiles($("#flLookChips"),
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
+    () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
   const flFaceHome = $("#flFaceHome");
   Array.from(flFace.options).forEach((o) => flFaceHome.add(new Option(o.textContent, o.value)));
@@ -2132,6 +2137,10 @@ const homeColleges = (state) => {
       }
       flRadHome();
       if (document.activeElement !== flFaceHome) flFaceHome.value = String(S.flface || 0);
+      // Firmware without them leaves them out of its state
+      $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
+      $("#flIssRow").hidden = S.fliss === undefined;
+      flEmptyHome();
     }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");

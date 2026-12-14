@@ -16,7 +16,7 @@ sidebar:
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within** and **Your window faces**. The **Flights** card on the Customize tab keeps the same settings, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Your window faces**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Customize tab keeps the look, distance and window settings, plus your own ADS-B receiver.
 
 The **Flights** card on the device page's Customize tab has these settings:
 
@@ -56,22 +56,45 @@ When a plane's heading and speed will bring it within about a mile and a quarter
 
 The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
 
+## When the sky is empty
+
+When no plane is within your **Within** distance, **When the sky is empty** under **Showing** on Home picks what the panel shows until one is:
+
+- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known. A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
+- **Show the weather**: the [Weather](/using/weather/) page's look for your town, until a plane comes within your distance.
+- **Show the clock**: the time, the date, and **No planes within 10 mi** under them.
+
+## The Space Station
+
+With **Show the Space Station passing over** on (it's on to start), the page shows the International Space Station while it is more than 10 degrees above the horizon from your home, whether or not there are planes nearby. A pass lasts a few minutes. The page says **ISS overhead**, where to look, like **Look NW, 62° up** (on a single panel **Look NW** and **62° up**), and whether you can see it:
+
+- **Bright**: the Station is lit by the sun while the sky at your home is dark, so you can see it with your own eyes as a bright, steady dot moving across the sky.
+- **Daytime**: the sky at your home is too light to see it.
+- **In shadow**: the Station is in the Earth's shadow, so it's dark.
+
+Along the bottom on two panels, the page says what the planes are doing, like **No planes within 10 mi**.
+
+## Messages
+
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
+- **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
 
 ## Where the data comes from
 
-Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-run network of ADS-B receivers whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Neither needs an account.
+Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-run network of ADS-B receivers whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Where the Space Station is comes from [Where the ISS at?](https://wheretheiss.at), a free position service. None of them needs an account.
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
 The panel reads only while Flights is on screen and the panel is lit. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
 A route is looked up once for the plane the page is about and kept for 3 hours.
+
+The Space Station's position is read every 2 minutes while Flights is on screen, and every 15 seconds once it is within about 1,500 miles of your home, so a pass shows within seconds of the Station rising past 10 degrees. These reads don't count toward adsb.lol's limit.
 
 ## Faster updates
 
@@ -80,4 +103,4 @@ A route is looked up once for the plane the page is about and kept for 3 hours.
 
 ## Your location
 
-Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance. A route lookup sends only the plane's callsign. Your receiver is read on your own network, so nothing about it leaves your home.
+Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.

@@ -4929,6 +4929,7 @@ const SWITCHES = {
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
+  fliss: { tab: "board", page: "Flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
   match: { tab: "display", state: ALL_SPORTS },
@@ -5117,6 +5118,15 @@ test("flights page: its look, distance and window are set up under Showing", asy
   const face = page.getByRole("combobox", { name: /^Your window faces/ });
   await face.selectOption({ label: "Southwest" });
   await expectSet(request, { flface: "6" });
+  // When the sky is empty: looking farther out until another is picked
+  const empty = page.locator("#flEmptyChips .chip");
+  await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
+  await expect(page.locator("#flEmptyChips .chip.on")).toHaveText("Look farther out");
+  await empty.nth(2).click();
+  await expectSet(request, { flempty: "2" });
+  await expect.poll(async () => (await deviceState(request)).flempty).toBe(2);
+  await expect(page.locator("#flEmptyChips .chip.on")).toHaveText("Show the clock");
+  await expect(page.getByRole("switch", { name: "Show the Space Station passing over" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
   // With no town, the box asks, and its button says what it's for
   await reset(request);
@@ -5124,6 +5134,16 @@ test("flights page: its look, distance and window are set up under Showing", asy
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
+});
+
+test("flights page: firmware without the empty sky and Space Station settings shows neither", async ({ page, request }) => {
+  await reset(request, Object.assign({ flempty: null, fliss: null }, flTown));
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
+  await expect(page.locator("#flEmptyChips")).toBeHidden();
+  await expect(page.locator("#flEmptySub")).toBeHidden();
+  await expect(page.locator("#flIssRow")).toBeHidden();
 });
 
 test("flights: Within and Facing post, in the weather's units, and the card says where home is", async ({ page, request }) => {

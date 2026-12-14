@@ -48,6 +48,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_empty.h"
 #include "flights_looks.h"
 #include "flights_page.h"
 #include "racing_page.h"
@@ -1495,7 +1496,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
     uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
-    uint8_t spare[5];
+    uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
+    uint8_t no_iss;  // fliss off: 1 leaves the Space Station out (0, on, is what older blobs hold)
+    uint8_t spare[3];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1515,6 +1518,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky sky;
     FlRouteSlot routes[::espn::kFlRouteCache];
     uint8_t route_next{0};
+    // The Space Station (flights_iss.h): the last two good reads, the
+    // newest second, and when it came; the last try, and the wait after a
+    // failure.
+    ::espn::Iss iss[2];
+    uint32_t iss_ms{0}, iss_try_ms{0};
+    uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
+    ::espn::Backoff iss_fail;
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -1532,6 +1542,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
   ::espn::Backoff fl_fail_;
   char fl_card_[8]{};  // the card's plane, by its address; "" for none
+  // Looking farther out (flempty 0): the last read found no plane within
+  // the distance, so the reads go out to fl_far_km until one is. Main loop.
+  bool fl_far_{false};
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};
@@ -1544,6 +1557,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_fl_job_();
   bool fl_metric_() const { return !this->wx_fahrenheit_(); }
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
+  // How far the reads go now: the distance, or farther while the sky is empty.
+  float fl_read_km_() const {
+    return this->fl_far_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+  }
+  // Where the Space Station is from home now, moved on from the last read;
+  // up_deg -90 with none fresh, or fliss off.
+  ::espn::IssLook fl_iss_now_(uint32_t now) const;
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
@@ -2231,7 +2251,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t wx_retry_after_ms{0};
     // The Flights page (flights.h): 1 reads the planes near home from the
     // owner's receiver, 2 from adsb.lol, 3 looks the card's plane's route up
-    // on adsbdb, on this task like the weather.
+    // on adsbdb, 4 reads where the Space Station is from wheretheiss.at, on
+    // this task like the weather.
     uint8_t need_fl{0};
     std::string fl_url;
     std::string fl_key;  // the owner's adsb.lol key, "" for none
@@ -2240,6 +2261,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky fl_sky;
     char fl_call[9]{};  // the callsign a route lookup is for
     ::espn::Route fl_route;
+    ::espn::Iss fl_iss;
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none

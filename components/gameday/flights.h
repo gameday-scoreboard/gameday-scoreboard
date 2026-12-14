@@ -67,6 +67,11 @@ constexpr uint8_t kFlRadiusSteps = 5;
 constexpr uint8_t kFlRadiusDefault = 1;
 constexpr uint8_t kFlRadiusMi[kFlRadiusSteps] = {5, 10, 15, 25, 50};
 constexpr uint8_t kFlRadiusKm[kFlRadiusSteps] = {10, 15, 25, 40, 80};
+// When the sky is empty (the flempty setting): 0 the page looks farther
+// out, 1 it shows the weather, 2 the clock.
+constexpr uint8_t kFlEmptyPicks = 3;
+// How far looking farther out reads: 50 mi, or 80 km.
+constexpr uint8_t kFlFarMi = 50, kFlFarKm = 80;
 
 struct Plane {
   char hex[8]{};   // ICAO address, lowercase; a leading "~" marks one the receiver made up
@@ -605,6 +610,13 @@ inline float fl_radius_km(uint8_t step, bool metric) {
   if (step >= kFlRadiusSteps)
     step = kFlRadiusDefault;
   return metric ? (float) kFlRadiusKm[step] : kFlRadiusMi[step] * kKmPerMi;
+}
+
+// How far looking farther out reads, in km: kFlFarMi or kFlFarKm by the
+// owner's unit, or the distance they set when that is already as far.
+inline float fl_far_km(uint8_t step, bool metric) {
+  const float far = metric ? (float) kFlFarKm : kFlFarMi * kKmPerMi, near = fl_radius_km(step, metric);
+  return far > near ? far : near;
 }
 
 // The radius adsb.lol is asked for: whole nautical miles, rounded up.
