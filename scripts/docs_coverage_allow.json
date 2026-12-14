@@ -28,6 +28,7 @@
     "collide": "Set by Take over, After the final and Two games at once (Teams) on the device page; no page lists the API's keys yet.",
     "today": "Set by Only today's games, Jump to the action and Score banner (Teams) on the device page; no page lists the API's keys yet.",
     "live": "Set by the Live games league chips (Home) on the device page; no page lists the API's keys yet.",
+    "livesp": "Set by the F1, Golf and UFC chips in Live games (Home) on the device page; no page lists the API's keys yet.",
     "autoupd": "Set by Install updates automatically and Follow beta (Device) on the device page; no page lists the API's keys yet.",
     "match": "Set by the Ticker switches (Display) on the device page; no page lists the API's keys yet.",
     "countdown": "Older firmware's Between games switches, kept for older apps; the device page sets the cards key.",
