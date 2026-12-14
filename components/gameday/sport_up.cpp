@@ -48,7 +48,7 @@ bool GamedayComponent::sport_live_() const { return this->live_mode_(); }
 // The Scoreboard is on a lit screen in Favorite teams or Live games, with the
 // clock set and no demo playing: the only time it puts a sport up, or reads
 // to find one.
-bool GamedayComponent::sport_board_() const {
+bool GamedayComponent::sport_board_() {
   return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
          this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
          !this->demo_playing_();
@@ -66,9 +66,9 @@ bool GamedayComponent::ufc_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveUfc) != 0 : this->ufc_.follow.fighter[0].id != 0;
 }
 
-bool GamedayComponent::f1_watch_() const { return this->f1_follows_() && this->sport_board_(); }
+bool GamedayComponent::f1_watch_() { return this->f1_follows_() && this->sport_board_(); }
 
-bool GamedayComponent::ufc_watch_() const { return this->ufc_follows_() && this->sport_board_(); }
+bool GamedayComponent::ufc_watch_() { return this->ufc_follows_() && this->sport_board_(); }
 
 // The tours read to find a round on: the followed golfers' in Favorite
 // teams, the Golf page's own tours with the Golf chip in Live games.
