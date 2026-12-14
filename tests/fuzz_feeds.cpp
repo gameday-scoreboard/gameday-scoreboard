@@ -490,7 +490,7 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
       n += route_fits(route, p);
   }
   const FlRareMode mode = (FlRareMode) (knobs % kFlRareModes);
-  const FlRareKind kind = (FlRareKind) (knobs / 3 % kFlRareKinds);
+  const FlRareKind kind = (FlRareKind) (knobs / kFlRareModes % kFlRareKinds);
   const int first = pick_card(read, nullptr, mode, kind);
   // The page a while after the read: the planes moved on, nearest first,
   // the card kept if it is still there, and the route when it fits.

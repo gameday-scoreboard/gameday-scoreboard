@@ -190,6 +190,11 @@ const homeColleges = (state) => {
           <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
           <div class="pgsub" id="flRadSub">Within</div>
           <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
+          <div class="pgsub" id="flRareSub">Rare planes</div>
+          <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
+          <div class="pgsub" id="flKindSub">Which planes</div>
+          <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
+          <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
@@ -2007,6 +2012,8 @@ const homeColleges = (state) => {
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
   let flRadHome = null, flRadUnit = "";
+  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
+  const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
   let townEdit = false;      // Change was tapped: the box is open
@@ -2116,6 +2123,11 @@ const homeColleges = (state) => {
           () => S.flrad || 0, (v) => setGD({ flrad: v }));
       }
       flRadHome();
+      // A panel from before rare planes sends no flrare: no rows for them.
+      const rare = S.flrare !== undefined;
+      $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
+      $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
+      flRareHome(); flKindHome();
     }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");

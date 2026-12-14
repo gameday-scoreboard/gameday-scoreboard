@@ -1495,7 +1495,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
     uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
-    uint8_t spare[5];
+    uint8_t rare;  // what rare planes do, a FlRareMode (flights.h): 0, an older blob's spare, On Flights
+    uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
+    uint8_t spare[3];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1532,6 +1534,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
   ::espn::Backoff fl_fail_;
   char fl_card_[8]{};  // the card's plane, by its address; "" for none
+  uint32_t fl_card_ms_{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};

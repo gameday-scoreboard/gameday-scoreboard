@@ -39,8 +39,13 @@ through `update_important` in the panel's state.
 
 Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
 
+### ⚠️ Heads up
+
+- ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** (**Your window faces**) is gone. **Out the window** says where to look, like **Look up 52° NE**
+
 ### ✨ New
 
+- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A new panel finds its town by itself and asks **Is this your town?**, and **Weather** and **Flights** are set up right under **Showing** on Home
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game takes the panel near its start and hands it back after the final (**Games take over**, on to start)

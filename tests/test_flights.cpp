@@ -453,7 +453,7 @@ static void test_pick() {
   mil.military = 1;
   s = sky_of({up("top", 4, 11000), over, mil});
   CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS), 2);
-  CHECK_EQ(pick_card(s, "top", FlRareMode::TAKE), 2);
+  CHECK_EQ(pick_card(s, "top", FlRareMode::ON_FLIGHTS), 2);
   CHECK_EQ(pick_card(s, nullptr, FlRareMode::OFF), 1);
   // Notable ones count only for Notable.
   Plane gov = up("gov", 30, 3000);
