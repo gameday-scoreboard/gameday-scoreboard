@@ -8206,7 +8206,8 @@ void GamedayComponent::apply_fl_job_() {
   ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
            rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
            card >= 0 ? (int) lroundf(::espn::plane_elev_deg(sky.p[card])) : 0,
-           card >= 0 && ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind) != ::espn::FlRare::NONE
+           card >= 0 && this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF &&
+                   ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind) != ::espn::FlRare::NONE
                ? ", rare"
                : "");
   this->rebuild_state_(&this->last_fields_);

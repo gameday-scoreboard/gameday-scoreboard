@@ -49,7 +49,7 @@ Each look shows as many of these as fit the panel:
 - the route in gold, like **DFW > ORD**, when one is known and it fits where the plane is and the way it's heading. Otherwise the registration or the aircraft type.
 - the aircraft type, like **737-800**
 - the altitude and ground speed, with an arrow on the Flight board when the plane is climbing or descending
-- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**.
+- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed.
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 

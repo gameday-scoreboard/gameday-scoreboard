@@ -41,7 +41,7 @@ Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the 
 
 ### ⚠️ Heads up
 
-- ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** (**Your window faces**) is gone. **Out the window** says where to look, like **Look up 52° NE**
+- ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 
 ### ✨ New
 
