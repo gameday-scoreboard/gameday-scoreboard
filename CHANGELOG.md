@@ -43,9 +43,6 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
 - 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
-
-### ⚠️ Heads up
-
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 
 ### ✨ New
