@@ -12,3 +12,4 @@ Start with the page that fits what you're seeing.
 - [What the panel is telling you](/help/panel-messages/): every message and icon the panel shows when something is wrong or it needs you, and what to do about it.
 - [FAQ](/help/faq/): the offseason, using it outside, Home Assistant, how often it checks scores and other common questions.
 - [Get support](/help/support/): email us about a panel you bought, or open a GitHub issue for a panel you built.
+- [Return and warranty form](https://support.gameday-scoreboard.com/claim): start a return within 30 days, a warranty claim, or tell us an order didn't arrive.
