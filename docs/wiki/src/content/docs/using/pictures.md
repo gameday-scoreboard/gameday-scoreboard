@@ -89,6 +89,8 @@ Tap a picture to choose when it plays. More than one can be on:
 
 A picture stays up for 10 seconds, or plays once through if it's a longer GIF, up to a minute. **Show now** puts it up at once.
 
+Pictures play on the scoreboard. With another page picked under **Showing** (the clock, weather or a UFC card, say), the turns and the pinned picture wait until the scoreboard is back.
+
 ### Delete, keep and back up
 
 Tap **Select**, pick the ones to go, and tap **Delete**.
