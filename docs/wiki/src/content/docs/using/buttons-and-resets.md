@@ -1,13 +1,13 @@
 ---
-title: "The boot button and resets"
-description: "What a press or a hold of the controller's button does, and what Reset Wi-Fi and Factory reset keep and clear."
+title: "The top button and resets"
+description: "What a press or a hold of the button on top of the scoreboard does, and what Reset Wi-Fi and Factory reset keep and clear."
 sidebar:
   order: 14
 ---
 
-The controller has one button, the boot button. A quick press turns the panel on or off. Holding it shows the panel's address or resets it, so you can get back in without the app or the device page.
+The scoreboard has one button, on top of its case: the top button. A quick press turns the panel on or off. Holding it shows the panel's address or resets it, so you can get back in without the app or the device page.
 
-A scoreboard with a button on the top of its case works the same way: that button does everything the boot button does, and either one works.
+On a panel you built, the board's boot button does the same. See [What's different from a Game Day Scoreboard](/diy/whats-different/#the-boot-button).
 
 ## Presses and holds
 
@@ -28,11 +28,11 @@ Holding longer resets the panel, but nothing resets until you let go. Hold it an
 | 20 to 30 seconds | **Let go to erase all**, and how long to hold to cancel | the panel does a factory reset |
 | Past 30 seconds | **Let go to cancel** | nothing is reset |
 
-Holding the button on a panel that is off turns it on, so you can see the countdown. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the hold lights these screens, and the panel goes dark again about 20 seconds after you let go.
+Holding the top button on a panel that is off turns it on, so you can see the countdown. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the hold lights these screens, and the panel goes dark again about 20 seconds after you let go.
 
 ## Reset Wi-Fi
 
-Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** at the bottom of the device page's Device tab.
+Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the top button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** at the bottom of the device page's Device tab.
 
 The panel restarts into setup, showing **Scan to set up** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network, then the night schedule has it again. In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
 

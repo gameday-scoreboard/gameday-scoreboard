@@ -49,7 +49,7 @@ A running [effect](/using/effects/) dims with the night brightness like the boar
 
 You can also turn it off and on with:
 
-- a quick press of the boot button on the controller
+- a quick press of the button on top of the scoreboard
 - **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
