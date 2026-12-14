@@ -194,18 +194,32 @@ const homeColleges = (state) => {
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
-          <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
-          <p class="hint" id="f1Now" hidden></p>
-          <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
+          <div id="f1Set">
+            <div class="pgsub" id="f1pSceneSub">Scenes<small>One stays on screen; two or more take turns.</small></div>
+            <div class="chips pgchips" id="f1pSceneChips" role="group" aria-label="F1 scenes"></div>
+            <div class="pgsub" id="f1pLookSub" hidden>Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></div>
+            <div class="chips pgchips" id="f1pLookChips" role="group" aria-label="F1 look" hidden></div>
+            <div class="ctl"><label for="f1pDriver">Follow<small id="f1pDriverHint"></small></label><select id="f1pDriver"></select></div>
+            <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          </div>
         </div>
         <div id="golfpCtls" hidden>
-          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
-          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+          <div id="golfpSet">
+            <div class="pgsub">Scenes<small>One stays on screen; more take turns.</small></div>
+            <div class="chips pgchips" id="golfpSceneChips" role="group" aria-label="Golf scenes"></div>
+            <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+          </div>
+          <p class="hint">It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
         </div>
         <div id="ufcCtls" hidden>
-          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
-          <p class="hint" id="ufcNow" hidden></p>
-          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
+          <div id="ufcSet" hidden>
+            <div class="pgsub">Fight cards<small>The bouts the page shows on every card.</small></div>
+            <div class="chips pgchips" id="ufcpCardChips" role="group" aria-label="Fight cards"></div>
+            <div class="pgsub">Fighters<small>A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</small></div>
+            <div id="ufcpMine"></div>
+            <input type="search" id="ufcpQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters to follow" autocomplete="off" spellcheck="false">
+            <div class="tiles" id="ufcpFound"></div>
+          </div>
         </div>
         <div id="tkrCtls" hidden>
           <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
@@ -1960,6 +1974,29 @@ const homeColleges = (state) => {
     };
     return paint;
   };
+  // Scenes as chips that each turn on and off, one always kept on: opts
+  // [key, label] in the panel's order, so what is posted reads back the same;
+  // picked reads the keys on, post sends them joined with commas.
+  const sceneChips = (host, opts, picked, post) => {
+    host.textContent = "";
+    const chips = opts.map(([k, label]) => {
+      const c = el("button", "chip", label);
+      c.type = "button";
+      c.onclick = () => {
+        const on = new Set(picked());
+        if (on.has(k)) on.delete(k);
+        else on.add(k);
+        if (!on.size) return toast("Keep at least one scene on.");
+        post(opts.map(([o]) => o).filter((o) => on.has(o)).join(","));
+      };
+      host.appendChild(c);
+      return [k, c];
+    });
+    return () => {
+      const on = picked();
+      chips.forEach(([k, c]) => setOn(c, on.includes(k), "aria-pressed"));
+    };
+  };
   // Each look as the panel draws it on 128x64, read from a test panel's own
   // screen (GET /gameday/screen): what a tap on the tile puts up.
   const LOOK_PICS = {
@@ -2059,6 +2096,8 @@ const homeColleges = (state) => {
       if (w.read_s === undefined) return w.place + " · reading the forecast";
       return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
     }
+    if (page === "F1" && S.f1) return f1Status(S.f1);
+    if (page === "UFC" && S.ufc) return ufcStatus(S.ufc);
     return "";
   };
   const renderPageSetup = () => {
@@ -2066,7 +2105,7 @@ const homeColleges = (state) => {
     const page = entValue("Select Page");
     const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
     const status = $("#pageStatus");
-    const words = wx || fl ? pageStatusText(page) : "";
+    const words = pageStatusText(page);
     status.hidden = !words;
     if (words) {
       const span = status.querySelector("span");
@@ -2181,15 +2220,21 @@ const homeColleges = (state) => {
       setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  const f1Driver = $("#f1Driver");
-  f1Driver.onchange = () => setGD({ f1driver: f1Driver.value });
+  // Follow: on the card, and under Showing while F1 is up.
+  const f1Drivers = [$("#f1Driver"), $("#f1pDriver")];
+  f1Drivers.forEach((s) => { s.onchange = () => setGD({ f1driver: s.value }); });
   const f1Look = $("#f1Look");
   f1Look.onchange = () => setGD({ f1look: f1Look.value });
   // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
   // place of the scenes; firmware from before Look has no f1look.
   const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
-  $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
-  // What the page is doing, for the card and under Showing.
+  // Under Showing, the same settings as chips.
+  const f1pScenes = sceneChips($("#f1pSceneChips"),
+    [["track", "Track map"], ["ribbon", "Gap ribbon"], ["battle", "Battle cam"], ["driver", "Your driver"]],
+    f1Picked, (v) => setGD({ f1scenes: v }));
+  const f1pLook = chipRow($("#f1pLookChips"), [[0, "Take turns"], [1, "Big track"], [2, "Timing tower"]],
+    () => S.f1look || 0, (v) => setGD({ f1look: v }));
+  // What the page is doing, for the card and the strip under the board.
   const f1Status = (f) => {
     if (!f.on) return "Not reading: F1 isn't on screen";
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
@@ -2204,33 +2249,40 @@ const homeColleges = (state) => {
   const renderF1 = () => {
     const f = S.f1;
     $("#f1Card").hidden = !f;  // firmware from before the F1 page
-    $("#f1Now").hidden = !f;
+    $("#f1Set").hidden = !f;
     if (!f) return;
     const picked = f1Picked();
     const big = f1Big();
     $("#f1LookRow").hidden = !big;
     $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
     if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
-    $("#f1DriverHint").textContent = big ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
+    $("#f1DriverHint").textContent = $("#f1pDriverHint").textContent = big
+      ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
     document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
     });
+    $("#f1pSceneSub").hidden = $("#f1pSceneChips").hidden = big;
+    $("#f1pLookSub").hidden = $("#f1pLookChips").hidden = !big;
+    f1pScenes();
+    f1pLook();
     // This weekend's drivers, and the one followed even when it isn't listed
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
     const sig = codes.join(",");
     if (sig !== f1DriverSig) {
       f1DriverSig = sig;
-      f1Driver.textContent = "";
-      f1Driver.add(new Option("Nobody", ""));
-      codes.forEach((c) => f1Driver.add(new Option(c, c)));
+      f1Drivers.forEach((s) => {
+        s.textContent = "";
+        s.add(new Option("Nobody", ""));
+        codes.forEach((c) => s.add(new Option(c, c)));
+      });
     }
-    if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
-    $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+    f1Drivers.forEach((s) => { if (document.activeElement !== s) s.value = S.f1driver || ""; });
+    $("#f1Status").textContent = f1Status(f);
   };
   // ---- the UFC page (components/gameday/ufc.h) ------------------------
-  // What the page is doing, under Showing.
+  // What the page is doing, for the strip under the board.
   const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
                       break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
   const ufcStatus = (u) => {
@@ -2268,79 +2320,85 @@ const homeColleges = (state) => {
   // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
   // type more of the name, since the one wanted may be past it.
   const SEARCH_MAX = 25;
-  let ufcFound = [];
-  let ufcNote = "";
-  let ufcSeq = 0;
-  let ufcTimer = 0;
-  const renderUfcFound = () => {
-    const box = $("#ufcFound");
-    const mine = ufcMine();
-    box.textContent = "";
-    if (ufcNote) box.appendChild(el("p", "hint", ufcNote));
-    for (const it of ufcFound) {
-      const on = mine.some((f) => f.id === it.id);
-      const tile = el("button", "tile" + (on ? " on" : ""));
-      tile.setAttribute("aria-pressed", String(on));
-      if (it.img) {
-        const img = el("img");
-        img.alt = "";
-        img.onerror = () => img.remove();
-        img.src = it.img;
-        tile.appendChild(img);
+  // The fighters followed with a search box, on the card and under Showing
+  // while UFC is up: each place keeps its own search. Returns its redraw.
+  const ufcFinder = (mineBox, q, foundBox) => {
+    let found = [];
+    let note = "";
+    let seq = 0;
+    let timer = 0;
+    let sig = null;
+    const renderFound = () => {
+      const mine = ufcMine();
+      foundBox.textContent = "";
+      if (note) foundBox.appendChild(el("p", "hint", note));
+      for (const it of found) {
+        const on = mine.some((f) => f.id === it.id);
+        const tile = el("button", "tile" + (on ? " on" : ""));
+        tile.setAttribute("aria-pressed", String(on));
+        if (it.img) {
+          const img = el("img");
+          img.alt = "";
+          img.onerror = () => img.remove();
+          img.src = it.img;
+          tile.appendChild(img);
+        }
+        tile.appendChild(el("div", "n", it.name));
+        tile.onclick = () => ufcToggle(it.id, it.name);
+        foundBox.appendChild(tile);
       }
-      tile.appendChild(el("div", "n", it.name));
-      tile.onclick = () => ufcToggle(it.id, it.name);
-      box.appendChild(tile);
-    }
+    };
+    const show = (n, f) => { note = n; found = f || []; renderFound(); };
+    q.oninput = () => {
+      const text = q.value.trim();
+      clearTimeout(timer);
+      const mySeq = ++seq;
+      if (text.length < 3) return show("");
+      show("Searching ESPN...");
+      timer = setTimeout(() => {
+        fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(text))
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((j) => {
+            if (mySeq !== seq) return;
+            const items = j.items || [];
+            const fighters = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+              .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
+            show(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
+              : fighters.length ? "" : "No fighter matches", fighters);
+          })
+          .catch(() => { if (mySeq === seq) show("Couldn't reach ESPN's search. Try again in a moment."); });
+      }, 300);
+    };
+    return () => {
+      if (S.ufcfighters === sig) return;
+      sig = S.ufcfighters;
+      mineBox.textContent = "";
+      for (const f of ufcMine()) {
+        const row = el("div", "ctl");
+        row.appendChild(el("label", null, f.name));
+        const ctl = el("span", "favmove");
+        const b = el("button", null, "✕");
+        b.title = "Stop following";
+        b.setAttribute("aria-label", "Stop following " + f.name);
+        b.onclick = () => ufcToggle(f.id, f.name);
+        ctl.appendChild(b);
+        row.appendChild(ctl);
+        mineBox.appendChild(row);
+      }
+      renderFound();
+    };
   };
-  const ufcShow = (note, found) => { ufcNote = note; ufcFound = found || []; renderUfcFound(); };
-  $("#ufcQ").oninput = () => {
-    const q = $("#ufcQ").value.trim();
-    clearTimeout(ufcTimer);
-    const seq = ++ufcSeq;
-    if (q.length < 3) return ufcShow("");
-    ufcShow("Searching ESPN...");
-    ufcTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((j) => {
-          if (seq !== ufcSeq) return;
-          const items = j.items || [];
-          const found = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
-            .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
-          ufcShow(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
-            : found.length ? "" : "No fighter matches", found);
-        })
-        .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
-    }, 300);
-  };
+  const ufcFighters = [ufcFinder($("#ufcMine"), $("#ufcQ"), $("#ufcFound")), ufcFinder($("#ufcpMine"), $("#ufcpQ"), $("#ufcpFound"))];
   $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
-  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
-  let ufcSig = null;
+  const ufcpCards = chipRow($("#ufcpCardChips"), [["main", "Main event"], ["maincard", "Main card"], ["all", "Whole card"], ["off", "Off"]],
+    () => S.ufccards, (v) => setGD({ ufccards: v }));
   const renderUfc = () => {
-    const u = S.ufc;
-    $("#ufcNow").hidden = !u;  // firmware from before the UFC page
-    if (u) $("#ufcNow").textContent = ufcStatus(u);
-    $("#ufcCard").hidden = $("#ufcGo").hidden = !S.ufccards;  // and from before its settings
+    // firmware from before the UFC page's settings
+    $("#ufcCard").hidden = $("#ufcSet").hidden = !S.ufccards;
     if (!S.ufccards) return;
     $("#ufcCards").value = S.ufccards;
-    if (S.ufcfighters === ufcSig) return;
-    ufcSig = S.ufcfighters;
-    const box = $("#ufcMine");
-    box.textContent = "";
-    for (const f of ufcMine()) {
-      const row = el("div", "ctl");
-      row.appendChild(el("label", null, f.name));
-      const ctl = el("span", "favmove");
-      const b = el("button", null, "✕");
-      b.title = "Stop following";
-      b.setAttribute("aria-label", "Stop following " + f.name);
-      b.onclick = () => ufcToggle(f.id, f.name);
-      ctl.appendChild(b);
-      row.appendChild(ctl);
-      box.appendChild(row);
-    }
-    renderUfcFound();
+    ufcpCards();
+    ufcFighters.forEach((r) => r());
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
@@ -2356,12 +2414,17 @@ const homeColleges = (state) => {
       setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  // Under Showing, the same scenes as chips.
+  const golfpScenes = sceneChips($("#golfpSceneChips"),
+    [["board", "Leaderboard"], ["golfer", "Your golfer"], ["course", "Course map"], ["holecam", "Hole cam"]],
+    golfPicked, (v) => setGD({ golfscenes: v }));
   const renderGolfPage = () => {
-    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    // firmware from before the golf page
+    $("#golfpCard").hidden = $("#golfpSet").hidden = !S.golfscenes;
     if (!S.golfscenes) return;
     const picked = golfPicked();
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
+    golfpScenes();
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.

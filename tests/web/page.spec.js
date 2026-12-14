@@ -4969,7 +4969,8 @@ for (const [key, row] of Object.entries(SWITCHES)) {
     await page.goto("/");
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
-    const sw = page.locator(`.sw[data-set="${key}"]`);
+    // The tab's own copy: a page's switch is under Showing on Home too
+    const sw = page.locator(`.pane:not([hidden]) .sw[data-set="${key}"]`);
     await expect(sw).toBeVisible();
     const was = (await deviceState(request))[key];
     expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
@@ -5372,14 +5373,46 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
 });
 
-test("golf page: picked under Showing, its settings are a tap away", async ({ page, request }) => {
-  await reset(request);
+test("golf page: picked under Showing, its scenes and Moments are right there", async ({ page, request }) => {
+  await reset(request, { golfscenes: "board,course" });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Golf");
+  const ctls = page.locator("#golfpCtls");
+  await expect(ctls).toBeVisible();
+  await expect(ctls).not.toContainText("under Customize");
+  expect((await deviceState(request)).golfpage.on).toBe(true);
+  const chip = (name) => page.locator("#golfpSceneChips .chip", { hasText: name });
+  await expect(chip("Leaderboard")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("Your golfer")).toHaveAttribute("aria-pressed", "false");
+  await expect(chip("Course map")).toHaveAttribute("aria-pressed", "true");
+  // Posted in the panel's order, and the Customize card follows
+  await chip("Hole cam").click();
+  await expectSet(request, { golfscenes: "board,course,holecam" });
+  await expect(chip("Hole cam")).toHaveAttribute("aria-pressed", "true");
+  await chip("Leaderboard").click();
+  await expectSet(request, { golfscenes: "course,holecam" });
+  await chip("Course map").click();
+  await expectSet(request, { golfscenes: "holecam" });
+  await chip("Hole cam").click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
+  expect((await deviceState(request)).golfscenes).toBe("holecam");
+  const moments = ctls.getByRole("switch", { name: "Moments" });
+  await expect(moments).toHaveAttribute("aria-checked", "true");
+  await moments.click();
+  await expectSet(request, { golfmoments: "0" });
+  await tab(page, "customize");
+  const card = page.locator("#golfpCard");
+  await expect(card.getByRole("switch", { name: "Hole cam" })).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByRole("switch", { name: "Leaderboard" })).toHaveAttribute("aria-checked", "false");
+  await expect(card.getByRole("switch", { name: "Moments" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("golf page: no settings under Showing on firmware without the golf page", async ({ page, request }) => {
+  await reset(request, { golfscenes: null });
   await page.goto("/");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Golf");
   await expect(page.locator("#golfpCtls")).toBeVisible();
-  expect((await deviceState(request)).golfpage.on).toBe(true);
-  await page.locator("#golfpGo").click();
-  await expect(page.locator("#golfpCard")).toBeVisible();
+  await expect(page.locator("#golfpSet")).toBeHidden();
 });
 
 // f1 as the firmware sends it, with what a test changes.
@@ -5477,10 +5510,68 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await tab(page, "board");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("F1");
   await expect(page.locator("#f1Ctls")).toBeVisible();
-  await expect(page.locator("#f1Now")).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
-  await page.locator("#f1Go").click();
+  await expect(page.locator("#pageStatus")).toHaveText("F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+  await tab(page, "customize");
   await expect(page.locator("#f1Card")).toBeVisible();
   await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
+});
+
+test("f1: picked under Showing, its scenes, Follow and Moments are right there", async ({ page, request }) => {
+  await reset(request, { f1scenes: "track,driver", f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("F1");
+  const ctls = page.locator("#f1Ctls");
+  await expect(ctls).toBeVisible();
+  await expect(ctls).not.toContainText("under Customize");
+  const chip = (name) => page.locator("#f1pSceneChips .chip", { hasText: name });
+  await expect(chip("Track map")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("Gap ribbon")).toHaveAttribute("aria-pressed", "false");
+  await expect(chip("Your driver")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#f1pLookChips")).toBeHidden();
+  // Posted in the panel's order, and one is kept on
+  await chip("Battle cam").click();
+  await expectSet(request, { f1scenes: "track,battle,driver" });
+  await expect(chip("Battle cam")).toHaveAttribute("aria-pressed", "true");
+  await chip("Track map").click();
+  await expectSet(request, { f1scenes: "battle,driver" });
+  await chip("Your driver").click();
+  await expectSet(request, { f1scenes: "battle" });
+  await chip("Battle cam").click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
+  expect((await deviceState(request)).f1scenes).toBe("battle");
+  // Follow lists the weekend's drivers and keeps the one followed
+  const follow = page.locator("#f1pDriver");
+  await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
+  await expect(follow).toHaveValue("BOT");
+  await follow.selectOption("NOR");
+  await expectSet(request, { f1driver: "NOR" });
+  const moments = ctls.getByRole("switch", { name: "Moments" });
+  await moments.click();
+  await expectSet(request, { f1moments: "0" });
+  // The Customize card shows the same settings
+  await tab(page, "customize");
+  const card = page.locator("#f1Card");
+  await expect(card.getByRole("switch", { name: "Battle cam", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByRole("switch", { name: "Track map", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#f1Driver")).toHaveValue("NOR");
+  await expect(card.getByRole("switch", { name: "Moments" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("f1: on a bigger screen Look takes the scenes' place under Showing", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2, f1look: 0 });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("F1");
+  const looks = page.locator("#f1pLookChips");
+  await expect(looks).toBeVisible();
+  await expect(page.locator("#f1pSceneChips")).toBeHidden();
+  await expect(page.locator("#f1Ctls")).toContainText("During races and sprints");
+  const chip = (name) => looks.locator(".chip", { hasText: name });
+  await expect(chip("Take turns")).toHaveAttribute("aria-pressed", "true");
+  await chip("Timing tower").click();
+  await expectSet(request, { f1look: "2" });
+  await expect.poll(async () => (await deviceState(request)).f1look).toBe(2);
+  await expect(chip("Timing tower")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("Take turns")).toHaveAttribute("aria-pressed", "false");
 });
 
 // One page load per case, as with the flights status line above.
@@ -5514,7 +5605,7 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
   await expect(page.locator("#ufcCtls")).toBeVisible();
   expect((await deviceState(request)).ufc.on).toBe(true);
   // The mock's recorded main event, round 3 with 2:17 left
-  await expect(page.locator("#ufcNow")).toHaveText("UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
+  await expect(page.locator("#pageStatus")).toHaveText("UFC · UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
   const cases = [
     [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
     // Reads failing after one worked: said, with the last good read's age
@@ -5537,7 +5628,7 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
     await reset(request, { ufc, ...follow });
     await request.post("/select/Select%20Page/set?option=UFC");
     await page.goto("/");
-    await expect(page.locator("#ufcNow")).toHaveText(words);
+    await expect(page.locator("#pageStatus")).toHaveText("UFC · " + words);
   }
   // Off the page it doesn't read
   await reset(request);
@@ -5560,7 +5651,7 @@ for (const [ufc, ufcRead, want] of [
     await reset(request, { ufc, ages: { ...NO_AGES, ufc_read_s: ufcRead } });
     await request.post("/select/Select%20Page/set?option=UFC");
     await page.goto("/");
-    await expect(page.locator("#ufcNow")).toHaveText(want);
+    await expect(page.locator("#pageStatus")).toHaveText("UFC · " + want);
   });
 }
 
@@ -5585,14 +5676,14 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
   });
   await page.goto("/");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("UFC");
-  await page.locator("#ufcGo").click();
+  await tab(page, "customize");
   const cards = page.getByRole("combobox", { name: "Fight cards" });
   await expect(cards).toHaveValue("main");
   await cards.selectOption("Off");
   await expectSet(request, { ufccards: "off" });
   expect((await deviceState(request)).ufccards).toBe("off");
 
-  const q = page.getByRole("searchbox", { name: "Search fighters" });
+  const q = page.getByRole("searchbox", { name: "Search fighters", exact: true });
   await q.fill("br");
   await q.fill("bruno");
   const tiles = page.locator("#ufcFound .tile");
@@ -5646,6 +5737,45 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
   await tab(page, "customize");
   await expect(page.locator("#golfpCard")).toBeVisible();
   await expect(page.locator("#ufcCard")).toBeHidden();
+});
+
+test("ufc page: picked under Showing, Fight cards and Fighters are right there", async ({ page, request }) => {
+  await reset(request);
+  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) =>
+    route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("UFC");
+  const ctls = page.locator("#ufcCtls");
+  await expect(ctls).toBeVisible();
+  await expect(ctls).not.toContainText("under Customize");
+  const chip = (name) => page.locator("#ufcpCardChips .chip", { hasText: name });
+  await expect(chip("Main event")).toHaveAttribute("aria-pressed", "true");
+  await chip("Whole card").click();
+  await expectSet(request, { ufccards: "all" });
+  await expect(chip("Whole card")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("Main event")).toHaveAttribute("aria-pressed", "false");
+  // Follow a fighter from here; the row's button stops it
+  await page.locator("#ufcpQ").fill("adesanya");
+  const tile = page.locator("#ufcpFound .tile");
+  await tile.click();
+  await expectSet(request, { ufcfighters: "4285679:Israel Adesanya" });
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#ufcpMine .ctl")).toHaveText(/Israel Adesanya/);
+  // The Customize card shows the same, with its own search left empty
+  await tab(page, "customize");
+  await expect(page.getByRole("combobox", { name: "Fight cards" })).toHaveValue("all");
+  await expect(page.locator("#ufcMine .ctl")).toHaveText(/Israel Adesanya/);
+  await expect(page.locator("#ufcFound .tile")).toHaveCount(0);
+  await tab(page, "board");
+  await ctls.getByRole("button", { name: "Stop following Israel Adesanya" }).click();
+  await expectSet(request, { ufcfighters: "" });
+  await expect(page.locator("#ufcpMine .ctl")).toHaveCount(0);
+  // Firmware from before the page's settings: no settings under Showing
+  await reset(request, { ufccards: null });
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("UFC");
+  await expect(ctls).not.toHaveAttribute("hidden");
+  await expect(page.locator("#ufcSet")).toBeHidden();
 });
 
 // ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------

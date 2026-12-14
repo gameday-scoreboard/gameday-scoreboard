@@ -42,7 +42,7 @@ Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the 
 ### ✨ New
 
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
-- 📍 A new panel finds its town by itself and asks **Is this your town?**, and **Weather** and **Flights** are set up right under **Showing** on Home
+- 📍 A new panel finds its town by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game takes the panel near its start and hands it back after the final (**Games take over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
