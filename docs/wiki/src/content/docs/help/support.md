@@ -44,4 +44,4 @@ Use the [return and warranty form](https://support.gameday-scoreboard.com/claim)
 - **Something's wrong with it**, covered for 1 year from delivery.
 - **It didn't arrive**, if tracking says delivered and it isn't there, or it's late or stuck.
 
-We reply by email within one business day. If a return or a repair is covered, we email you a prepaid label, so please don't ship anything before it comes. You can also email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com) with your order number.
+We reply by email within one business day. If it's covered, we email you a return label, so please don't ship anything before it comes. For a warranty claim the label is free. For a return for a refund, the label's cost comes out of your refund. You can also email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com) with your order number.
