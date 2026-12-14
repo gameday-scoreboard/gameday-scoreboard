@@ -8,7 +8,7 @@ export default defineConfig({
 		starlight({
 			title: 'Game Day Scoreboard',
 			description:
-				'How to set up, use and build the Game Day Scoreboard, a standalone LED scoreboard for your team.',
+				'How to set up, use and build the Game Day Scoreboard, an LED scoreboard that follows your teams live and shows the planes overhead, the weather and more between games.',
 			logo: { src: './src/assets/logo.svg', replacesTitle: false },
 			favicon: '/favicon.svg',
 			social: [

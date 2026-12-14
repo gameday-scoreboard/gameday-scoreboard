@@ -12,6 +12,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [The device page](/using/device-page/): the live board, the team chooser and every setting.
 - [Show: Favorite teams, Live games](/using/modes/): what the panel follows and what it shows when nothing is on.
 - [Favorite teams](/using/favorites/): up to 16 teams in priority order.
+- [Between games](/using/between-games/): the planes overhead, the weather, effects, a clock, pictures and messages when your teams aren't playing.
 - [Countdowns](/using/countdowns/): to the next game, and to a day you pick.
 - [College Top 25](/using/top-25/): the AP poll between games, while you follow a college team.
 - [News headlines](/using/news/): ESPN headlines for your teams between games.
