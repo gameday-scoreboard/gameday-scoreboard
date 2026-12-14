@@ -55,7 +55,8 @@ inline FlTrip fl_trip(const Route &r, const Plane &p) {
   t.done = sum > 0 ? t.from_km / sum : 0;
   if (std::isfinite(p.gs_kt) && p.gs_kt >= kFlTripMinKt)
     t.eta_s = t.to_km / (p.gs_kt * kKmPerNm) * 3600.0f;
-  const int dir = p.alt_ft == kAltUnknown ? 0 : vrate_dir(p.vrate_fpm);
+  // The climb rate counts without an altitude: some feeds send one and not the other
+  const int dir = vrate_dir(p.vrate_fpm);
   const bool near_from = t.from_km <= t.to_km && t.from_km < kFlTripNearKm;
   const bool near_to = t.to_km < t.from_km && t.to_km < kFlTripNearKm;
   const bool low = p.alt_ft != kAltUnknown && p.alt_ft < kFlTripLowFt;

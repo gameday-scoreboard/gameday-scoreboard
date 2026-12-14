@@ -136,8 +136,14 @@ static void test_phase() {
       // On the ground at each end
       {0.01f, 0, 12, 0, true, FlPhase::GROUND, "On the ground at DFW", "On ground", "To ATL", "To ATL"},
       {9.99f, 0, 12, 0, true, FlPhase::GROUND, "On the ground at ATL", "On ground", "From DFW", "At ATL"},
-      // Climbing with no altitude isn't known to climb
-      {1, kAltUnknown, 480, 1500, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 1h 8m", "ATL in 1h8m"},
+      // No altitude: the climb rate still says which way it goes. 0.18 degrees, 20.0 km,
+      // from ATL at 278 kt is 2.3 min
+      {1, kAltUnknown, 480, 1500, false, FlPhase::CLIMB_OUT, "Climbing out of DFW", "Climbing out", "ATL in 1h 8m",
+       "ATL in 1h8m"},
+      {9.82f, kAltUnknown, 278, -1500, false, FlPhase::LANDING, "Landing at ATL in 2 min", "Landing", "From DFW",
+       "ATL in 2m"},
+      // No altitude and level is just level, wherever it is
+      {9.82f, kAltUnknown, 278, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 2 min", "ATL in 2m"},
       // Level but low near an end: on approach or departure (seen on a panel: an A319
       // at 550 ft a mile from DFW with no climb rate). 55.6 km at 278 kt is 6.48 min
       {9.5f, 550, 278, 0, false, FlPhase::LANDING, "Landing at ATL in 6 min", "Landing", "From DFW", "ATL in 6m"},
