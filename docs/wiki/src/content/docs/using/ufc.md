@@ -11,6 +11,10 @@ sidebar:
 
 Set **Showing** to **UFC** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores.
 
+### On the Scoreboard
+
+With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round.
+
 A status line under the board on Home says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
 ## What you follow

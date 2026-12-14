@@ -100,6 +100,7 @@
 #include "showing.h"
 #include "update_nudge.h"
 #include "weather.h"
+#include "sport_turn.h"
 #include "weather_page.h"
 #include "wifi_history.h"
 #ifdef GAMEDAY_DEMO
@@ -703,6 +704,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_tkr_page(lv_obj_t *page) { this->strip_.page.obj = page; }
   bool tkr_pinned() const { return this->strip_.page.pinned != 0; }
   void set_tkr_pinned(bool pinned);
+  // F1, Golf and UFC on the Scoreboard (sport_turn.h): gameday-common.yaml
+  // hands over how to put a sport's page up, or the board's page back
+  // (SportUp::NONE). Captureless, so a plain pointer: no std::function here.
+  void set_sport_show(void (*show)(uint8_t sport)) { this->sport_.show = show; }
+  // The F1 page is up on a lit screen, picked or put up by the Scoreboard
+  // (pages/f1.yaml draws it only then).
+  bool f1_up() const { return this->f1_data_.on; }
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1700,6 +1708,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   UfcData &ufc_{psram_object<UfcData>()};
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
+  // F1, Golf and UFC on the Scoreboard (sport_turn.h), in PSRAM: what the
+  // Scoreboard has up of the three, and how to put a page up.
+  struct SportPick {
+    ::espn::SportTurn turn;
+    uint32_t tick_ms{0};
+    void (*show)(uint8_t sport){nullptr};
+  };
+  SportPick &sport_{psram_object<SportPick>()};
+  void sport_tick_();          // from loop()
+  bool sport_board_() const;   // the Scoreboard is up on a lit screen and can put a sport up
+  bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
+  bool f1_watch_() const;      // a driver followed: the weekend is read with the page down
+  bool ufc_watch_() const;     // a fighter followed: the card is read with the page down
+  uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
   void ufc_frame_();
   void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);

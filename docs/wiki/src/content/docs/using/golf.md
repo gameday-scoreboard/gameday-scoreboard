@@ -87,6 +87,10 @@ Some things the board shows only as ESPN has them:
 
 Set **Showing** to **Golf** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores for games.
 
+### On the Scoreboard
+
+With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round.
+
 It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
 
 While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.

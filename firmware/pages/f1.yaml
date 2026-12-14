@@ -155,14 +155,13 @@ script:
           }
 
 interval:
-  # Five frames a second while the page is up: the dots glide between reads
-  # and Director takes its turns.
+  # Five frames a second while the page is up on a lit screen, picked under
+  # Showing or put up by the Scoreboard for a driver followed: the dots glide
+  # between reads and Director takes its turns.
   - interval: 200ms
     then:
       - lambda: |-
-          // current_option() is empty, with a null c_str(), before the first page
-          const auto cur = id(page_manager).current_option();
-          if (!cur.empty() && strcmp(cur.c_str(), "F1") == 0)
+          if (id(gameday_ctl).f1_up())
             id(gd_f1_draw).execute();
 
 lvgl:

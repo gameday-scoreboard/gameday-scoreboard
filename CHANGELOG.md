@@ -45,6 +45,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### ✨ New
 
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves in **Favorite teams** while the driver, golfer or fighter you follow is on, and take turns with a game of your teams
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any page other than the Scoreboard, **Up next** and the **Favorite teams** and **Live games** cards fold into one line with **Back to scores**

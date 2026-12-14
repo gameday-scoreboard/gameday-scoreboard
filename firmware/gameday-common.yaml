@@ -226,6 +226,14 @@ esphome:
             id(gameday_ctl).set_golf_canvas(id(gd_golfp_canvas));
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             id(gameday_ctl).set_tkr_page(id(gd_tkr_page)->obj);
+            // F1, Golf and UFC on the Scoreboard (components/gameday/
+            // sport_turn.h): how the component puts a sport's page up while
+            // Showing stays on Scoreboard, and the board's page back (0).
+            id(gameday_ctl).set_sport_show([](uint8_t sport) {
+              lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
+              lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+              p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
+            });
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               if (::espn::golf_page_flags().own_change) {
