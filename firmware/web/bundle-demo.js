@@ -1565,8 +1565,11 @@ const homeColleges = (state) => {
   const renderLiveChips = () => {
     const host = $("#liveChips");
     const on = liveKeys();
+    // F1, Golf and UFC (livesp): with one on, the board puts that sport up
+    // while a race, a round or a bout is on, taking turns with the live game.
+    const sp = String(S.livesp || "").split(",").filter(Boolean);
     if (host.children.length) {
-      for (const b of host.children) setOn(b, on.includes(b.dataset.lg), "aria-pressed");
+      for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
       return;
     }
     for (const lg of Object.keys(LEAGUES)) {
@@ -1581,6 +1584,20 @@ const homeColleges = (state) => {
         const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
+        if (String(S.mode || 0) !== "5") params.mode = 5;
+        setGD(params);
+      };
+      host.appendChild(b);
+    }
+    if (S.livesp === undefined) return;
+    for (const [key, name] of [["f1", "F1"], ["golf", "Golf"], ["ufc", "UFC"]]) {
+      const b = el("button", "chip", name);
+      b.dataset.sp = key;
+      setOn(b, sp.includes(key), "aria-pressed");
+      b.onclick = () => {
+        const cur = String(S.livesp || "").split(",").filter(Boolean);
+        const next = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+        const params = { livesp: next.join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
         setGD(params);
       };

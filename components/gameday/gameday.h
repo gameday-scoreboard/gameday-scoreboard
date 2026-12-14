@@ -415,6 +415,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_favorites_take_over(bool on);
   // Live mode's leagues as keys ("nfl,mlb"); "" = the leagues you follow.
   void set_live_leagues(const std::string &keys);
+  // The F1, Golf and UFC chips in Live games (live_sports.h), a bit each.
+  void set_live_sports(uint8_t mask);
+  uint8_t live_sports() const { return this->sport_.live.mask; }
   void set_live_mask_(uint16_t mask);
   // The leagues Live mode scans: a league button's one while it is in use
   // (held_league_), else the owner's own (own_live_leagues_).
@@ -1707,14 +1710,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::SportTurn turn;
     uint32_t tick_ms{0};
     void (*show)(uint8_t sport){nullptr};
+    ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
+    ESPPreferenceObject live_pref;
   };
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
+  void load_sport_();
   bool sport_board_() const;   // the Scoreboard is up on a lit screen and can put a sport up
   bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
   bool f1_watch_() const;      // a driver followed: the weekend is read with the page down
   bool ufc_watch_() const;     // a fighter followed: the card is read with the page down
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
+  uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
+  bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
+  bool f1_follows_() const;    // F1 is followed in this mode
+  bool ufc_follows_() const;   // UFC is followed in this mode
   void ufc_frame_();
   void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);

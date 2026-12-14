@@ -732,6 +732,7 @@ void GamedayComponent::setup() {
   this->load_f1_();
   this->load_golf_page_();
   this->load_ufc_();
+  this->load_sport_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -9176,6 +9177,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   int live_only = this->held_league_();
   doc["live_only"] = live_only >= 0 ? ::espn::league_key((League) live_only) : "";
   doc["live_auto"] = this->prefs7_.live_mask == 0;
+  char live_sports[16];
+  ::espn::live_sports_keys(this->live_sports(), live_sports);
+  doc["livesp"] = live_sports;
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
@@ -10910,7 +10914,7 @@ void GamedayComponent::golf_tick_() {
   // of the golfers followed are read so the Scoreboard knows when one is on
   // the course (sport_turn.h).
   const uint8_t up_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
-  const uint8_t page_slots = up_slots | (this->sport_board_() ? this->golf_fav_slots_() : 0);
+  const uint8_t page_slots = up_slots | (this->sport_board_() ? this->golf_watch_slots_() : 0);
   const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
   uint8_t slots = card_slots | page_slots;
   if (slots == 0) {
@@ -12574,6 +12578,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::LIVE:
         this->set_live_mask_(op.mask);
+        break;
+      case ::espn::SetKind::LIVESP:
+        this->set_live_sports((uint8_t) op.mask);
         break;
       case ::espn::SetKind::FAVS: {
         for (const auto &bad : op.refused)

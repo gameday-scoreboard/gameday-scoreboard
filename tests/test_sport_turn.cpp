@@ -135,6 +135,23 @@ static void test_ufc() {
   CHECK(!ufc_on_for(UfcCard{}, f, 0));
 }
 
+static void test_live_chips() {
+  // The Golf chip: any round being played, no golfer needed
+  CHECK(golf_round_on(golf_board(true, false, 5, GolfGone::NO)));
+  CHECK(!golf_round_on(golf_board(false, false, 5, GolfGone::NO)));
+  CHECK(!golf_round_on(GolfBoard{}));
+  // The UFC chip: any bout walking out, fought or just held
+  CHECK(ufc_any_on(ufc_card(UfcState::LIVE, 31), 0));
+  CHECK(ufc_any_on(ufc_card(UfcState::WALKOUT, 31), 0));
+  CHECK(ufc_any_on(ufc_card(UfcState::FINAL, 31), 502));
+  CHECK(!ufc_any_on(ufc_card(UfcState::SCHEDULED, 31), 0));
+  // Bout 501 ended earlier and isn't held: nothing on
+  CHECK(!ufc_any_on(ufc_card(UfcState::SCHEDULED, 31), 0));
+  CHECK(!ufc_any_on(UfcCard{}, 0));
+  // The F1 chip: f1_on_for with "follows" true for any driver
+  CHECK(f1_on_for(weekend(F1Kind::RACE, F1State::IN, kNow - 60), kNow, true));
+}
+
 static void test_want() {
   CHECK(sport_want(SportUp::NONE, false, false, false) == SportUp::NONE);
   CHECK(sport_want(SportUp::NONE, true, false, false) == SportUp::F1);
@@ -232,6 +249,7 @@ int main() {
   test_f1();
   test_golf();
   test_ufc();
+  test_live_chips();
   test_want();
   test_step();
   printf("%d checks, %d failed\n", checks, failures);

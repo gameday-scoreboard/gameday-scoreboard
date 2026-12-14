@@ -83,6 +83,23 @@ inline uint32_t sport_turn_ms(int switch_s) {
   return (switch_s > (int) kSportTurnMinS ? (uint32_t) switch_s : kSportTurnMinS) * 1000u;
 }
 
+// Live games with the Golf chip: a round being played on the tour, whoever
+// is out there.
+inline bool golf_round_on(const GolfBoard &b) { return b.valid && b.round_live; }
+
+// Live games with the UFC chip: any bout walking out, fought, or just ended
+// (held), whoever is in it.
+inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
+  if (!c.valid)
+    return false;
+  for (uint8_t i = 0; i < c.n; i++) {
+    const UfcBout &b = c.bout[i];
+    if (ufc_on(b.state) || ufc_walking(b.state) || (held != 0 && b.id == held && b.state == UfcState::FINAL))
+      return true;
+  }
+  return false;
+}
+
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
 // one never keeps a short one off the board.

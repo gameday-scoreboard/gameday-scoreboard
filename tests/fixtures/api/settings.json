@@ -19,6 +19,7 @@
   "banner": true,
   "favtake": true,
   "live": [],
+  "livesp": "",
   "tz": "US Central",
   "tzauto": true,
   "down": true,

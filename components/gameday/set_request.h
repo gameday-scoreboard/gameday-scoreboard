@@ -21,6 +21,7 @@
 #include "hook.h"
 #include "leaderboards.h"
 #include "leagues.h"
+#include "live_sports.h"
 #include "message.h"
 #include "night.h"
 #include "../panel_layout/panel_shape.h"
@@ -41,7 +42,7 @@ namespace espn {
 constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
-                                    "favs",   "today",    "live",   "autoupd", "count",   "match",
+                                    "favs",   "today",    "live",   "livesp", "autoupd", "count",   "match",
                                     "beta",   "countdown", "top25", "cdname", "cddate", "gameleaders", "msg",
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
@@ -540,6 +541,7 @@ enum class SetKind : uint8_t {
   FAVS,      // teams, in priority order
   TODAY,     // on
   LIVE,      // mask, 0 = auto
+  LIVESP,    // mask: F1, Golf and UFC chips in Live games (live_sports.h)
   AUTOUPD,   // on
   COUNT,     // on, baseball
   MATCH,     // on, soccer
@@ -723,6 +725,11 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "live") {
     op.kind = SetKind::LIVE;
     op.mask = live_mask_from_keys(v);
+    return true;
+  }
+  if (k == "livesp") {
+    op.kind = SetKind::LIVESP;
+    op.mask = live_sports_from_keys(v);
     return true;
   }
   if (k == "favs") {
