@@ -1192,6 +1192,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t lib_morning_until_ms_{0};  // a bench request's pretend game day morning
   void library_setup_();
   void library_tick_();
+  const char *library_waiting_(uint32_t now) const;
   bool library_show_(uint32_t id, LibMode mode);
   void library_hide_();
   void library_won_(const std::string &event_id);

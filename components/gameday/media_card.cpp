@@ -150,6 +150,36 @@ void GamedayComponent::library_won_(const std::string &event_id) {
   ESP_LOGI(TAG, "Your team won: its pictures come up in 20 s");
 }
 
+// What keeps the turns from coming round right now, for the list's
+// "waiting" ("" when nothing does). Read on the web server's task from flags
+// the main loop writes; a stale answer only misnames a moment.
+const char *GamedayComponent::library_waiting_(uint32_t now) const {
+  if (this->standby_)
+    return "screen off";
+  if (this->showing_ == ::espn::Showing::PICKED)
+    return "a page is picked";
+  if (this->demo_playing_())
+    return "demo";
+  if (this->last_fields_.game_state == "IN")
+    return "game on";
+  if (::espn::msg_trouble(this->misses_, this->captive_,
+                          ::espn::clock_late(this->clock_set_(), this->since_join_ms_())))
+    return "no internet or no clock";
+  if (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_hold_ms_)
+    return "splash";
+  if (this->gdcard_shown_)
+    return "game day card";
+  if (this->msg_shown_ || now - this->msg_since_ms_ < ::espn::kMsgPageMs)
+    return "message card";
+  if (this->news_shown_ || now - this->news_since_ms_ < ::espn::kMsgPageMs)
+    return "news card";
+  if (this->list_card_up_())
+    return "list card";
+  if (this->season_shown_)
+    return "season card";
+  return "";
+}
+
 void GamedayComponent::library_tick_() {
   const uint32_t now = millis();
   // A GIF's frames keep their own time, checked every loop.
@@ -316,11 +346,12 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     char buf[256];
     snprintf(buf, sizeof(buf),
              "{\"mounted\":%s,\"used\":%u,\"total\":%u,\"max\":%u,\"w\":%d,\"h\":%d,\"frames\":%u,\"showing\":%u,"
-             "\"items\":[",
+             "\"waiting\":\"%s\",\"items\":[",
              this->media_.mounted() ? "true" : "false", (unsigned) this->media_.used(),
              (unsigned) this->media_.total(), (unsigned) ::espn::kLibMaxBytes, ::espn::kPicMaxW, ::espn::kPicMaxH,
              (unsigned) ::espn::kLibMaxFrames,
-             (unsigned) (this->pictures_.shown_slot() == ::espn::kPicSlots ? this->pictures_.shown_id() : 0));
+             (unsigned) (this->pictures_.shown_slot() == ::espn::kPicSlots ? this->pictures_.shown_id() : 0),
+             this->library_waiting_(millis()));
     out += buf;
     ::espn::LibItem *items = static_cast<LibItem *>(::espn::psram_alloc(sizeof(LibItem) * kLibMax));
     const int n = this->media_.list(items, kLibMax);
