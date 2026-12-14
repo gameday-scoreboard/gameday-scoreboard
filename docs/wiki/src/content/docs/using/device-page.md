@@ -46,7 +46,7 @@ A strip along the bottom edge of the board has:
 - **Brightness**, shown as a percent
 - **Refresh scores**, which reads your teams from ESPN again right away. Use it when the board looks wrong, for example after a game moved.
 
-Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
+Under it, **Showing** picks the page the panel shows, by picture: a tile for each page, **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects**, **Smart board**, **Score ticker**, **F1**, **Golf** and **UFC**, each with a picture of what the panel draws there. Tap a tile to put that page up; the page showing now has a check mark, and the mark moves when the page is changed from the app or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
 On **F1**, **Golf** and **UFC**, a button under **Showing**, like **F1 settings under Customize**, opens that page's card on the Customize tab.
 

@@ -2006,6 +2006,56 @@ const homeColleges = (state) => {
       if (pics.length > 1 && img.offsetParent) img.src = pics[lookTurn % pics.length];
     });
   }, 2000);
+  // Each page under Showing as the panel draws it on 128x64, read from a test
+  // panel's screen like the looks above: the Scoreboard is the demo build's
+  // made-up teams (no real team's logo), Smart board four example rows and
+  // F1 a recorded race. Weather and Flights use their first look's picture.
+  const PAGE_PICS = {
+    "Weather": LOOK_PICS.wx2,
+    "Flights": LOOK_PICS.fl1,
+    "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
+    "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
+    "Score ticker": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX///+UkZQgwosAtsVBldVzcXMYZcUAfcUgXcUxMDEAAADZyzdcAAABpklEQVR42u2XO46DMBCGp96O1iVlWnfUruhpcgAXXMASJ0A5QqpA2CSaU+74EYPNU9pIu0pAmRjxz3z5xx6KAP7ygrcBNPHzJmHIcIM4B2DD/CURkoSAUc7Z5DQMN4hgzLBRDqnIcIOoAdTS1I/YnDVRAxgu5KyJLwHoU0kmchLcIE4O0nlpcs4bJnEHfB7gcXrU9YnuLgAmbI6UEm9SlvRdOhE8QNDVCZEL7HIC4ONkvVy+dDgAFUq0qxe9gy5HQUsIwGlAaQBWhBiQvwJQ9wDACCBLlDcHAIwAgqILHFAt7VXswAFInHAQAsAlRpsoSyeCp/ebKAYAUzoHsOLIQQBYPcYpgGnBDZJ2ODtI1v4Q4Adpfxt3wJsAeHblXN99F4UJm5Nie9DRpulhJCql8K5URauCDDleMxIo46gjBOjPSKTySunH9wp7ABrdAw4BIBRfDuDcAqjFfg9a1/8TULjwAFXFDgzfO2h1Ze/AG1hoocAhANMA4A3MAyx/BtAbmAeMjxE3HSPPnoCiOEaDlJKP1HZAoo5wkAxgfxv/K+Az/7n+IeAHvDa9DwpvB4oAAAAASUVORK5CYII=",
+    "Golf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAM1BMVEX////m5ubm4ubNys3/ygD/sgApkTEpiSlaWVoQWRD/KCn2HBjeHCkQTBAQMKwQFBAAAAAU5oU3AAACxUlEQVR42u1ZgZajIAwUrriUut38/9ceBoghYkuBXvf6yvMhK10ZhmQIcYIXlwmMMf6ONbYg/OXb+Gi9DHWk3xmIfeFWKBqLv2OTnmGdmms1xSHw5exlNDZV6XHqNay3DCFeOn+yPdORgfASY54BYJ0jEbADsHbEJUhMHwDga0O9Jv7HAwxoApUzAHKiNQwQZwOWALhdbSORdUoAxmTIGHElAMwICQA3wpe74f8N4OzL91rOt1qzL3/my2X+vgMAl1JdsdBaRevVwKypBcAlB+DwygEEW1KKAchMdiQAhwBciYGTUosv5K9RSfoB+EoyUAQQxl8kA0zQ2gBMEYBz6+wRwNoqAFjKAHoZmHcMgGQgFxRphCUC2gEQDf/MDWfBwLsI0d3JY+srlfNtANau9c/P6XQKbii2DyCvJHtoB+CiGDAAFq8NwOYFTBHQFXQ/A0GIQLjhUwBM0yED0gvEEnAdoEp3A9iECAQDNtxGAzi2AbkE1lqbx9XZRsg2hCE24HZG+Ho3fO+I6LYUW1z/YAI+GNl2Q0iRPDtl8VC3HYB0Q0tCdFVX5QsXQcjsDzHoTgacVEJLVcYAH5YiM037dBmA9/wmBmKtQqFz3Z4BICwtALgQFZdgSRERi4UfA9BqA5DpUNkG8kC1ywZCUPiJiH6LFBeFiBI6bNFlfNwXEdUKUVKewiGtKyKqFiIGQB7SisNOUxsDeyECFoaI3FI7gHohYmKghy9BnRAdGOEYGxgjRJ+I6JkR0ZbKY9U4AFVCxG1ej2WgQoi2XT9JUS0DgyIiyEOBB5JUgyKidgCjIqL8y8ZgI/xERL85IloWtSZL5TFMfGeITjkuR2QpQeEBLEpsx8APZHxPHpcjskgDByB2YnYgY2FRPpgXgMcyJM4VdSAugUzXaz7/dgA8WQ13AaTZ1gHoyREdCxHIAxnr+OSI3uGz3V+I6pt3LkDqBgAAAABJRU5ErkJggg==",
+    "UFC": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEXm4ub/sgCLjYtBjf//KCkAAACxfKtzAAAB6ElEQVR42u2UTXKDMAyFvfEBvOACnuEETG4Ae/Oj+1+lek92gNAkkKaTphMig5Dlz5Is4uSHl3sCIEhf9SFwwFR0DMwFvWBf+s32DAh0sIvPvpKQF0Fkoa/tRwDVrwJCNQNQCjj2AXnOgD4DVvabEfTVKoICWNmPACS8HHAlBWsMexbAsmGWgK3d/YVv4T8ApraTtpsoAmknmXBvW50d9BcjfJtGmtPYnEyBFIBMZ+HPLJwhYOBeI2SkUIPhHqB7DDC1vHUMwFKosWZsrgE0ewNwUYFZAARAuH3TaA0yQCtxLYUMYABrwM4arACM/y4gHyMVPUATO0YFDKyBnp4B8nnOgM+38GzAEFF2LbzeVcO9NltULdp53ALUOPMa3VMP1FRhI9QctewARAPESA37cnFEO9wHIGZ8/zkCdpFFMOyO4CKFwwDdNQOorYq4A/C+jeSTqskl8TD65JPTh+p4ioNKTf3gPW9cFMe1uhCe4Okrnb1wIm/iHWzJMPsAcL4ECOLbpJAcAMkAyivh2kRe5r0rqC1AFoA5AkmrCG4D5iLy1eWCZoCTc1puW8TPX9pzAck5Dusv0x0aig29AwBnjKVuY3cK7KZXApB/qQEWau7JxuMRLG1vAPjuGA8BLhspF5L652v87voCqpa0yBrZhEkAAAAASUVORK5CYII=",
+  };
+  // A 128x64 picture drawn here: Effects draws past the panel's screen copy,
+  // so its tile is a wave pattern like its Distortion Waves effect, and a
+  // page with no picture yet shows its name.
+  const drawnPic = (draw) => {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, 128, 64);
+    draw(g);
+    return c.toDataURL();
+  };
+  const pagePics = {};
+  const pagePic = (page) => {
+    if (PAGE_PICS[page]) return PAGE_PICS[page];
+    if (!pagePics[page]) {
+      pagePics[page] = drawnPic((g) => {
+        if (page === "Effects") {
+          for (let y = 0; y < 64; y++) {
+            for (let x = 0; x < 128; x++) {
+              const v = Math.sin(x / 9) + Math.sin(y / 7) + Math.sin((x + y) / 13) + Math.sin(Math.hypot(x - 64, y - 32) / 8);
+              g.fillStyle = `hsl(${Math.round((v + 4) * 45)},100%,50%)`;
+              g.fillRect(x, y, 1, 1);
+            }
+          }
+          return;
+        }
+        g.fillStyle = "#fff";
+        g.font = "12px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(page, 64, 32);
+      });
+    }
+    return pagePics[page];
+  };
   const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
   const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3];
   const wxpLook = lookTiles($("#wxpLookChips"),
@@ -3966,7 +4016,7 @@ const homeColleges = (state) => {
     // onValue: the effect controls show only while the panel is on its Effects
     // page, whoever put it there (this page, Home Assistant, or the panel
     // taking the screen back), so it follows the entity's value, not the tap.
-    { name: "Select Page", into: "#showCtls", label: "Showing", onValue: (v) => {
+    { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
@@ -4181,6 +4231,61 @@ const homeColleges = (state) => {
     return { update(ev) { raw = String(ev.value ?? ev.state ?? ""); if (form.hidden) show(); } };
   };
 
+  // Showing as a tile per page, each with a picture of what the panel draws
+  // there (pagePic), in place of a dropdown. The pages come from the
+  // entity's options, so a page newer than this list still gets a tile,
+  // after the others.
+  const PAGE_ORDER = ["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board", "Score ticker", "F1", "Golf", "UFC"];
+  const pageTiles = (def, e, host) => {
+    host.appendChild(el("div", "pgsub pghead", def.label));
+    const grid = el("div", "looktiles pagetiles");
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", def.label);
+    host.appendChild(grid);
+    let known = "";  // what the panel last said
+    let shown = "";  // the tile marked, a tap's page until the panel answers
+    let opts = [];
+    const paint = (v) => {
+      shown = v;
+      grid.querySelectorAll(".looktile").forEach((t) => {
+        const on = t.dataset.page === v;
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    const build = (options) => {
+      opts = options.slice();
+      grid.textContent = "";
+      const order = PAGE_ORDER.filter((p) => opts.includes(p)).concat(opts.filter((p) => !PAGE_ORDER.includes(p)));
+      for (const p of order) {
+        const t = el("button", "looktile");
+        t.type = "button";
+        t.dataset.page = p;
+        const img = el("img");
+        img.alt = "";
+        img.src = pagePic(p);
+        img.dataset.pics = img.src;
+        t.append(img, el("span", null, p));
+        // A tap the panel never got goes back to what it last said.
+        t.onclick = async () => {
+          if (p === shown) return;
+          paint(p);
+          if (!(await post(e.id, "set", { option: p })) && shown === p) paint(known);
+        };
+        grid.appendChild(t);
+      }
+      paint(shown);
+    };
+    build(e.option || []);
+    return {
+      update(ev) {
+        if (ev.option && ev.option.join("\n") !== opts.join("\n")) build(ev.option);
+        known = ev.value;
+        paint(known);
+      },
+    };
+  };
+
   const buildControl = (def, e) => {
     const domain = domainOf(e);
     const host = $(def.into);
@@ -4207,6 +4312,7 @@ const homeColleges = (state) => {
       return { update() {} };
     }
     if (domain === "light") return buildLight(def, e, host);
+    if (def.tiles) return pageTiles(def, e, host);
     const row = el("div", def.icon ? "ctl c-" + def.icon : "ctl");
     const label = el("label", null, def.label);
     const id ="ctl-" + def.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
