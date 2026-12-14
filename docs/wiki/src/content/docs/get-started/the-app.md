@@ -69,7 +69,7 @@ On Android, when **Showing** is on another page than **Scoreboard**, the top of 
 :::
 
 :::note[Coming in the next app update]
-On iPhone, once the panel runs firmware with them:
+On iPhone and Android, once the panel runs firmware with them:
 
 - On any page but **Scoreboard** and **Effects**, the top of the Board shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
 - On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
