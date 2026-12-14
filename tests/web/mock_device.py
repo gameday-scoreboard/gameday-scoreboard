@@ -34,8 +34,10 @@ routes with the response shapes from components/gameday/gameday.cpp:
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
-  POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
-                         400 with "error" when refused (picture.h)
+  POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N,
+                         show=N, keep=N (0 for each in turn), set=N with time= and
+                         between=, every=M; 400 with "error" when refused (picture.h)
+  POST /gameday/ui       hide=<number>, the device page's hidden cards (uihide)
 
 /?demo loads bundle-demo.js instead, the demo build's page, and
 GET/POST /gameday/demo answer as demo.cpp does.
@@ -290,6 +292,8 @@ INITIAL = {
     "msg": "", "msgurl": "", "msgevery": 2, "nick": "",
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
+    # Show now, the Pictures page and the hidden cards (picture_view.cpp, PicPrefs).
+    "picevery": 3, "picpage": False, "picpin": 0, "picnow": 0, "uihide": 0,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
     "hook": "", "pregame": 15,
     # The weather card (weather.h): the town, the switch and the degrees (0
@@ -364,7 +368,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
      "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Pictures", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -468,6 +472,11 @@ def entity_post(path, q):
         # Showing leaving Effects ends the effect playlist (set_fx_controls).
         if e["name"] == "Select Page" and q["option"] != "Effects":
             STATE["fxlist"] = 0
+        # Picked under Showing, Pictures is kept; away from it, so is no picture (set_pics_picked).
+        if e["name"] == "Select Page":
+            STATE["picpage"] = q["option"] == "Pictures"
+            if not STATE["picpage"]:
+                STATE["picpin"] = 0
         # The Home Assistant select: a name plays it, None stops it.
         if e["name"] == "Effect playlist":
             names = [pl["n"] for pl in STATE["fxlists"]]
@@ -532,15 +541,15 @@ def add_picture(raw):
         frames = max(1, raw.count(b"\x21\xf9\x04"))
     else:
         return 400, {"error": "Pictures can be PNG or GIF files."}
-    if w > 128 or h > 64:
-        return 400, {"error": "Pictures can be up to 128 by 64 pixels."}
+    if w > 256 or h > 128 or w * h > 128 * 128:
+        return 400, {"error": "Pictures can be up to 256 by 64 or 128 by 128 pixels."}
     free = [s for s in range(1, 5) if s not in PIC_FILES]
     if not free:
         return 400, {"error": "The panel keeps 4 pictures. Delete one to add another."}
     slot = free[0]
     PIC_FILES[slot] = raw
     STATE["pics"] = [p for p in STATE["pics"] if p["s"] != slot] + [
-        {"s": slot, "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "id": 1000 + len(LOG)}]
+        {"s": slot, "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "id": 1000 + len(LOG), "t": 10, "bg": True}]
     STATE["pics"].sort(key=lambda p: p["s"])
     STATE["picroom"] = 0 if len(PIC_FILES) == 4 else PIC_MAX
     return 200, {"ok": True, "slot": slot}
@@ -1486,6 +1495,14 @@ def apply_set(kv):
         STATE["nightstart"], STATE["nightend"] = hours
 
 
+def set_page(name):
+    """Showing moved by the panel itself (the Pictures page's Keep it on)."""
+    e = entity("Select Page")
+    e["state"] = e["value"] = name
+    STATE["fxlist"] = 0
+    PUSHED.append(copy.deepcopy(e))
+
+
 def entity(name):
     return next(e for e in ENTITIES if e["name"] == name)
 
@@ -2405,12 +2422,50 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append({"path": u.path, "q": q, "bytes": n, "type": self.headers.get("Content-Type", "")})
             if "delete" in q:
                 slot = atoi(q["delete"])
-                if PIC_FILES.pop(slot, None) is None:
+                # A picture a test's reset listed has no file here, but is kept all the same.
+                if PIC_FILES.pop(slot, None) is None and not any(p["s"] == slot for p in STATE["pics"] or []):
                     return self._json(404, {"error": "no picture there"})
                 STATE["pics"] = [p for p in STATE["pics"] if p["s"] != slot]
                 STATE["picroom"] = PIC_MAX
+                if STATE["picpin"] == slot:
+                    STATE["picpin"] = 0
                 return self._json(200, {"ok": True})
+            if "every" in q:
+                if atoi(q["every"]) not in (1, 3, 5, 10):
+                    return self._json(400, {"error": "every is 1, 3, 5 or 10"})
+                STATE["picevery"] = atoi(q["every"])
+                return self._json(200, {"ok": True})
+            if "keep" in q and q["keep"] == "0":
+                STATE["picpage"], STATE["picpin"] = True, 0
+                set_page("Pictures")
+                return self._json(200, {"ok": True})
+            for key in ("show", "keep", "set"):
+                if key in q:
+                    slot = atoi(q[key])
+                    pic = next((p for p in STATE["pics"] if p["s"] == slot), None)
+                    if pic is None:
+                        return self._json(404, {"error": "no picture there"})
+                    if key == "show":
+                        STATE["picnow"] = slot
+                    elif key == "keep":
+                        STATE["picpage"], STATE["picpin"] = True, slot
+                        set_page("Pictures")
+                    else:
+                        if "time" in q:
+                            if atoi(q["time"]) not in (5, 10, 20, 30, 60):
+                                return self._json(400, {"error": "time is 5, 10, 20, 30 or 60"})
+                            pic["t"] = atoi(q["time"])
+                        if "between" in q:
+                            pic["bg"] = q["between"] != "0"
+                    return self._json(200, {"ok": True})
             return self._json(*add_picture(raw))
+        if u.path == "/gameday/ui":
+            q = {k: v[0] for k, v in pairs.items()}
+            LOG.append({"path": u.path, "q": q})
+            if "hide" not in q:
+                return self._json(400, {"error": "POST hide=<number>"})
+            STATE["uihide"] = atoi(q["hide"])
+            return self._json(200, {"ok": True})
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)

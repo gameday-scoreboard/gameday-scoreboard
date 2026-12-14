@@ -13,7 +13,7 @@ A change is saved on the panel the moment you make it, from the page, the app, H
 
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number or slider goes back to what the panel has. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
-The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
+The page is split into five tabs: **Home**, **Teams**, **Display**, **Pictures** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
@@ -48,9 +48,9 @@ A strip along the bottom edge of the board has:
 
 Under it, **Showing** picks the page the panel shows: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights**, **Weather**, **F1**, **Golf**, **UFC** or **Score ticker**. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
-On **Flights**, **F1**, **Golf** and **UFC**, a button under **Showing**, like **Flights settings under Customize**, opens that page's card on the Customize tab. On **Weather**, **Set your town** (or **Change your town**, once one is set) opens the Weather card on the Display tab.
+On **Flights**, **F1**, **Golf** and **UFC**, a button under **Showing**, like **Flights settings under Display**, opens that page's card on the Display tab. On **Pictures**, a line says which picture is kept on, and **Your pictures** opens the Pictures tab. On **Weather**, **Set your town** (or **Change your town**, once one is set) opens the Weather card on the Display tab.
 
-**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
+**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Display tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
@@ -187,7 +187,7 @@ What the panel shows when no game is on. **Countdown to the next game**, on unle
 
 **Showing now, in this order** lists the cards that are on, in the order they take turns. Tap a card to see what it does, and for **Weather** and **Golf leaderboard** its settings; the **✕** beside it turns it off. **Add a card** lists the cards that are off, under **Game info**, **Sports news** and **More**, each with an **Add** button.
 
-The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards on the Customize tab. While they're on, the list names them under **Also taking turns**, with a link to the Customize tab.
+The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards: the message card and the date countdown on the Display tab, pictures on the Pictures tab. While they're on, the list names them under **Also taking turns**, with a link to those cards.
 
 The cards, in the order they take turns:
 
@@ -196,9 +196,9 @@ The cards, in the order they take turns:
 | **Next game** | The next game's board. Off, the panel shows the [clock](/using/brightness-and-clock/#the-off-season-clock) between games instead, with the next game under the time. |
 | **Clock** | The clock between seasons, when no game is coming up for weeks. Off, the next game's board stays up instead; in Live games with nothing in the last week and no favorite to show, the board says there are no live games. |
 | **Countdown to the next game** | The countdown to your next game. |
-| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Customize tab. |
-| Message card | The [message card](/using/messages/)'s turns. Set and switched on the Customize tab. |
-| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab; they stay saved while it's off. |
+| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Display tab. |
+| Message card | The [message card](/using/messages/)'s turns. Set and switched on the Display tab. |
+| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Pictures tab; they stay saved while it's off. |
 | **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. In [Live games](/using/modes/#live-games) with **Switch every** at 15 seconds or less, the card doesn't show while another game is on: there's no time for the read and its turn before the panel moves to it. |
 | **College Top 25** | The AP poll between games while you follow a college football or men's college basketball team. See [College Top 25](/using/top-25/). |
 | **Schedule** | A favorite's next three games, for teams in every league but MLB. See [Schedule and season recap](/using/schedule/). |
@@ -212,13 +212,12 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast. **Bottom line** picks whether the [Weather page](/using/weather/#the-line-along-the-bottom)'s bottom line takes turns or stays on one thing. **Weather look** picks the page's [look](/using/weather/#pick-a-look): **Sky**, **Big picture**, **Day ahead**, or **Take turns**.
 
-## Customize
+### Your own cards and the sport pages
 
-Your own words, pictures and dates on the panel.
+Under **Between games** come the cards you make and the settings for the sport pages:
 
 - **Banner**: your words over whatever the panel shows, for **Seconds on screen**. **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/).
 - **Message card**: your own text, or a list from a web address, that takes turns with the scoreboard between games, with **Show it** for how often. See [Your own messages](/using/messages/).
-- **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/).
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Facing**, **Look** (**Take turns**, **Radar**, **Out the window** or **Flight board**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
@@ -226,7 +225,15 @@ Your own words, pictures and dates on the panel.
 - **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 - **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name. See [UFC](/using/ufc/#what-you-follow).
 
-The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
+The Message card and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
+
+### Hide cards
+
+**Hide cards** at the top of the Display tab puts a **Hide this card** button on each card. Tap it on the cards you never use, then **Done**. A line at the top says how many are hidden, and **Show hidden** brings them back for a look. The panel keeps the list, so the page shows the same cards on every phone and computer.
+
+## Pictures
+
+Your own pictures and GIFs: a gallery of what the panel keeps, drawn the shape of your screen, with **+ Add** for another. Tap one for **Show now**, **Keep it on**, **Play between games**, **Time on screen** and **Delete**. Under it, **Between games** has the switch for the picture card and **How often** it comes up, and **Pictures page** says whether the page is on the panel, with **Show them in turn**. See [Pictures](/using/pictures/).
 
 ## Device
 

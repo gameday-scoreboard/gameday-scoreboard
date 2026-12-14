@@ -134,7 +134,7 @@ const homeColleges = (state) => {
       <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
       <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
-      <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
+      <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17.5l5-5 4 4 2.5-2.5 4.5 4.5"/></svg><span>Pictures</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -180,21 +180,25 @@ const homeColleges = (state) => {
         <div id="flCtls" hidden>
           <p class="hint">Flights stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="flNow" hidden></p>
-          <button class="linkbtn" id="flGo">Flights settings under Customize</button>
+          <button class="linkbtn" id="flGo">Flights settings under Display</button>
         </div>
         <div id="f1Ctls" hidden>
           <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="f1Now" hidden></p>
-          <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
+          <button class="linkbtn" id="f1Go">F1 settings under Display</button>
         </div>
         <div id="golfpCtls" hidden>
           <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
-          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
+          <button class="linkbtn" id="golfpGo">Golf settings under Display</button>
         </div>
         <div id="ufcCtls" hidden>
           <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
           <p class="hint" id="ufcNow" hidden></p>
-          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
+          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Display</button>
+        </div>
+        <div id="picsCtls" hidden>
+          <p class="hint" id="picsNow"></p>
+          <button class="linkbtn" id="picsGo">Your pictures</button>
         </div>
         <div id="tkrCtls" hidden>
           <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
@@ -290,8 +294,9 @@ const homeColleges = (state) => {
     </section>
 
     <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
+    <div class="hidebar" id="hideBar" hidden><span class="hint" id="hideHint"></span><button class="btn" id="hideEdit">Hide cards</button></div>
     <div class="grid">
-      <div class="card">
+      <div class="card" id="screenCard">
         <h2>Screen</h2>
         <div class="cbody">
           <div id="panelCtls"></div>
@@ -317,7 +322,7 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" id="tickerCard">
         <h2>Ticker</h2>
         <div class="cbody">
           <p class="hint">What scrolls along the bottom of the panel during a game.</p>
@@ -340,14 +345,14 @@ const homeColleges = (state) => {
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" id="recCard">
         <h2>Team records</h2>
         <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
           <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
         </select></div>
       </div>
-      <div class="card">
+      <div class="card" id="celebCard">
         <h2>Celebrations</h2>
         <div class="cbody">
           <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
@@ -397,11 +402,6 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-customize" data-tab="customize" role="tabpanel" aria-labelledby="tab-customize" hidden>
-    <div class="grid">
       <div class="card" id="sayCard" hidden>
         <h2>Banner</h2>
         <div class="cbody">
@@ -425,17 +425,6 @@ const homeColleges = (state) => {
             <option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option>
           </select></div>
           <div class="actions"><button class="btn primary" id="msgSave">Save</button><button class="btn" id="msgClear">Clear</button></div>
-        </div>
-      </div>
-      <div class="card" id="picCard" hidden>
-        <h2>Pictures</h2>
-        <div class="cbody">
-          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
-          <p class="hint">Up to 4 of your own pictures or GIFs.</p>
-          <div id="picList"></div>
-          <p class="hint" id="picNote" hidden></p>
-          <div class="actions"><button class="btn primary" id="picAdd">Add a picture</button></div>
-          <input type="file" id="picFile" accept="image/png,image/gif,image/jpeg,image/webp" hidden>
         </div>
       </div>
       <div class="card" id="cdOwnCard" hidden>
@@ -521,6 +510,63 @@ const homeColleges = (state) => {
           <div id="ufcMine"></div>
           <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
           <div class="tiles" id="ufcFound"></div>
+        </div>
+      </div>
+    </div>
+    </section>
+
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+    <div class="grid">
+      <div class="card" id="picCard" hidden>
+        <div class="phead"><h2>Your pictures</h2><button class="btn primary" id="picAdd">+ Add</button></div>
+        <div class="cbody">
+          <p class="hint" id="picIntro">Up to 4 of your own pictures or GIFs. Any photo or GIF works: it's fitted to your panel before it goes.</p>
+          <div class="picgrid" id="picList"></div>
+          <div class="picsheet" id="picSheet" hidden>
+            <div class="sub" id="picSheetName"></div>
+            <div class="actions"><button class="btn primary" id="picShow">Show now</button><button class="btn" id="picKeep">Keep it on</button></div>
+            <div class="ctl"><label>Play between games<small>Takes turns with the other cards when no game is on.</small></label><button class="sw" id="picBg" role="switch" aria-label="Play between games"></button></div>
+            <div class="ctl"><label for="picTime">Time on screen<small>Between games, after Show now, and on the Pictures page. A GIF plays whole loops.</small></label><select id="picTime">
+              <option value="5">5 seconds</option><option value="10">10 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option>
+            </select></div>
+            <p class="hint" id="picInfo"></p>
+            <div class="actions"><button class="btn danger" id="picDel">Delete</button></div>
+          </div>
+          <p class="hint" id="picNote" hidden></p>
+          <input type="file" id="picFile" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="card" id="picFitCard" hidden>
+        <h2>Fit it to your panel</h2>
+        <div class="cbody">
+          <div class="picframe" id="picFrame"><canvas id="picPrev" width="64" height="64"></canvas></div>
+          <p class="hint" id="picPrevSize"></p>
+          <div class="seg" id="picFit" role="group" aria-label="Fit"><button data-fit="fit" aria-pressed="false">Fit</button><button data-fit="fill" aria-pressed="false">Fill</button><button data-fit="stretch" aria-pressed="false">Stretch</button></div>
+          <p class="hint" id="picFitHint"></p>
+          <div class="ctl" id="picSpeedRow" hidden><label for="picSpeed">Speed</label><select id="picSpeed">
+            <option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option>
+          </select></div>
+          <div class="meter" aria-hidden="true"><b id="picMeter"></b></div>
+          <p class="hint" id="picSize">Working it out...</p>
+          <div class="actions"><button class="btn" id="picCancel">Cancel</button><button class="btn primary" id="picSend" disabled>Send to panel</button></div>
+        </div>
+      </div>
+      <div class="card" id="picBetweenCard" hidden>
+        <h2>Between games</h2>
+        <div class="cbody">
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+          <div class="ctl" id="picEveryRow" hidden><label for="picEvery">How often</label><select id="picEvery">
+            <option value="1">Every minute</option><option value="3">Every 3 minutes</option><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option>
+          </select></div>
+          <p class="hint">Pictures take turns with your message card too, even on Whenever no game is on.</p>
+        </div>
+      </div>
+      <div class="card" id="picPageCard" hidden>
+        <h2>Pictures page</h2>
+        <div class="cbody">
+          <p class="hint" id="picPageNow"></p>
+          <div class="actions"><button class="btn" id="picPageGo">Show them in turn</button></div>
+          <p class="hint">Like Clock and Effects on Home: pick Pictures under Showing, or put it on a remote button, to use the panel as a picture frame.</p>
         </div>
       </div>
     </div>
@@ -805,11 +851,13 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize and Device. The open one is
-  // in the address (#teams), so a reload stays on it.
+  // Home, Teams, Display, Pictures and Device. The open one is
+  // in the address (#teams), so a reload stays on it. The Customize tab's
+  // cards moved to Display, so an old #customize opens Display.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
   const showPane = (k) => {
+    if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k)) k = "board";
     if (k === curPane) return;
     curPane = k;
@@ -1219,7 +1267,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC", "Score ticker": "Showing the score ticker" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC", "Score ticker": "Showing the score ticker", Pictures: "Showing your pictures" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1491,8 +1539,8 @@ const homeColleges = (state) => {
   // order the panel shows them), and the rest behind Add a card. A card newer
   // firmware adds shows with no change here. A card with nothing to show yet
   // is greyed with what it needs. The cards you make (the date countdown, the
-  // message card, pictures) are switched on the Customize tab, where they are
-  // made, and only named here.
+  // message card, pictures) are switched where they are made, on their own
+  // cards (pictures on the Pictures tab), and only named here.
   const cardAbout = {
     next: "The next game's board: the teams, the day and the time.",
     clock: "The time in your team's colors, when no game is coming up for weeks. With Next game off, the clock shows instead of the next game.",
@@ -1655,8 +1703,13 @@ const homeColleges = (state) => {
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      const go = el("button", "linkbtn", "Change them under Customize");
-      go.onclick = () => { showPane("customize"); window.scrollTo(0, 0); };
+      const onlyPics = own.length === 1 && own[0] === OWN_CARDS.picture;
+      const go = el("button", "linkbtn", onlyPics ? "Change them under Pictures" : "Change them on their cards");
+      go.onclick = () => {
+        if (onlyPics) { showPane("pictures"); window.scrollTo(0, 0); return; }
+        const c = cards.find((x) => x.on && x.id === "message") ? "#msgCard" : cards.find((x) => x.on && x.id === "custom") ? "#cdOwnCard" : null;
+        if (c) $(c).scrollIntoView({ block: "start" }); else showPane("pictures");
+      };
       also.appendChild(go);
       host.appendChild(also);
     }
@@ -1674,7 +1727,7 @@ const homeColleges = (state) => {
       if (sel) had.setSelectionRange(sel[0], sel[1]);
     }
   };
-  // The Show between games switch on each Customize card.
+  // The Show between games switch on each card you make.
   const renderOwnCards = (cards) => {
     for (const row of document.querySelectorAll(".cardsw")) {
       const c = cards.find((x) => x.id === row.dataset.card);
@@ -1813,7 +1866,7 @@ const homeColleges = (state) => {
       : "Weather stays up, through restarts too, until you pick another page." + (S.wx && S.wx.place ? " The forecast for " + S.wx.place + "." : "");
     $("#wxpTown").textContent = noTown ? "Set your town" : "Change your town";
   };
-  $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+  $("#flGo").onclick = () => { showPane("display"); $("#flCard").scrollIntoView({ block: "start" }); };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
@@ -1874,7 +1927,7 @@ const homeColleges = (state) => {
   // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
   // place of the scenes; firmware from before Look has no f1look.
   const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
-  $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
+  $("#f1Go").onclick = () => { showPane("display"); $("#f1Card").scrollIntoView({ block: "start" }); };
   // What the page is doing, for the card and under Showing.
   const f1Status = (f) => {
     if (!f.on) return "Not reading: F1 isn't on screen";
@@ -2001,7 +2054,7 @@ const homeColleges = (state) => {
     }, 300);
   };
   $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
-  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
+  $("#ufcGo").onclick = () => { showPane("display"); $("#ufcCard").scrollIntoView({ block: "start" }); };
   let ufcSig = null;
   const renderUfc = () => {
     const u = S.ufc;
@@ -2042,7 +2095,7 @@ const homeColleges = (state) => {
       setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
+  $("#golfpGo").onclick = () => { showPane("display"); $("#golfpCard").scrollIntoView({ block: "start" }); };
   const renderGolfPage = () => {
     $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
     if (!S.golfscenes) return;
@@ -2819,6 +2872,7 @@ const homeColleges = (state) => {
     // Effect playlists, in full so they never read as a team playlist; one
     // with no effects can't play, so it isn't offered.
     groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
+      .concat(S && S.picevery !== undefined ? [["pictures", "Pictures"]] : [])
       .concat(fxLists().filter((l) => l.fx.length).map((l) => ["fxlist:" + l.n, "Effect playlist: " + l.n]))]);
     return groups;
   };
@@ -3093,6 +3147,7 @@ const homeColleges = (state) => {
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
     renderPics();
+    renderHidden();
     renderEvents();
   };
 
@@ -3302,131 +3357,655 @@ const homeColleges = (state) => {
 
   // ---- pictures ----------------------------------------------------------------
   // The panel keeps up to four PNG or GIF files (GET /gameday/picture?slot=N
-  // is one as uploaded). A still image is fitted to the panel here and sent
-  // as a PNG; a GIF can't be redrawn in the browser, so it goes as it is.
+  // is one as uploaded), each up to the screen's size. Adding one opens the
+  // fit screen: any photo or GIF is drawn into the panel's size here (Fit,
+  // Fill or Stretch, dragged to the part that shows), a GIF re-encoded with
+  // its frames thinned until it fits in 64 KB, and only then sent. Each
+  // picture has Show now, Keep it on (the Pictures page with it on), its time
+  // on screen and whether it plays between games, all kept on the panel.
   const PIC_MAX = 64 * 1024;
-  // The note after an upload is up: it follows the message card's settings.
-  let picAdded = false;
-  const picNote = (t) => { picAdded = false; const n = $("#picNote"); n.textContent = t; n.hidden = !t; };
-  // A message card on Whenever no game is on never comes down between games
-  // (msg_turn in message.h), so a picture gets no turn. A list that couldn't
-  // be read, or is empty, leaves the board free.
-  const msgHolds = () => {
-    const card = (S.cards || []).find((c) => c.id === "message");
-    if (S.msgevery !== 0 || (card && !card.on)) return false;
-    if (!S.msgurl) return !!(S.msg || "").trim();
-    const read = S.msgread || {};
-    if (read.entries !== undefined) return read.entries > 0;
-    return read.status === undefined || read.status === 200;
-  };
-  const picAddedNote = () => {
-    picNote(msgHolds()
-      ? "Added, but the message card holds the board between games, so the picture won't come up. Under Message card, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
-      : "Added. It's up next between games.");
-    picAdded = true;
-  };
+  const screenW = () => Math.min(256, 64 * ((S && S.panels) || 1));
+  const screenH = () => Math.min(128, 64 * ((S && S.rows) || 1));
+  const picNote = (t) => { const n = $("#picNote"); n.textContent = t; n.hidden = !t; };
+  const picKind = (p) => (p.k === "gif" && p.f > 1 ? "GIF, " + p.f + " frames" : p.k.toUpperCase());
+  let picSel = 0;  // the picture whose settings are open, 0 for none
   let picShown = null;
+  const picPost = async (q, done) => {
+    try {
+      const r = await fetch("/gameday/picture?" + new URLSearchParams(q), { method: "POST" });
+      if (!r.ok) throw new Error();
+    } catch (_) {
+      toast("Device did not respond. Try again.");
+      return false;
+    }
+    if (done) toast(done);
+    scheduleState(APPLY_MS + 100);
+    return true;
+  };
+  const picKept = () => (S && S.picpage && S.picpin ? (S.pics || []).find((p) => p.s === S.picpin) : null);
+  // Home, under Showing, while the Pictures page is up.
+  const renderPicsHome = () => {
+    if (!S || S.pics === undefined) return;
+    const kept = picKept();
+    $("#picsNow").textContent = "Pictures stays up, through restarts too, until you pick another page. " +
+      (!(S.pics || []).length ? "No pictures yet: add them under Pictures." : kept ? "Keeping picture " + kept.s + " on." : "Each picture in turn, for its time on screen.");
+  };
   const renderPics = () => {
-    // Older firmware has no picture card.
-    $("#picCard").hidden = S.pics === undefined;
-    if (S.pics === undefined) return;
-    if (picAdded) picAddedNote();
+    const has = S.pics !== undefined;
+    const fitting = !$("#picFitCard").hidden;
+    const modern = has && S.picevery !== undefined;
+    $("#picCard").hidden = !has || fitting;
+    $("#picBetweenCard").hidden = !has || fitting;
+    $("#picPageCard").hidden = !modern || fitting;
+    if (!has) return;
+    renderPicsHome();
     const pics = S.pics || [];
     $("#picAdd").disabled = !S.picroom;
-    $("#picAdd").textContent = pics.length >= 4 ? "4 pictures kept" : "Add a picture";
-    // The thumbnails load from the panel, so only when the list changes.
-    const key = JSON.stringify(pics);
-    if (key === picShown) return;
-    picShown = key;
-    const list = $("#picList");
-    list.textContent = "";
-    pics.forEach((p) => {
-      const row = el("div", "ctl pic");
-      const img = el("img");
-      img.src = "/gameday/picture?slot=" + p.s + "&id=" + p.id;
-      img.alt = "Picture " + p.s;
-      img.width = p.w;
-      img.height = p.h;
-      const kb = Math.max(1, Math.round(p.b / 1024));
-      const what = p.k === "gif" && p.f > 1 ? "GIF, " + p.f + " frames" : p.k.toUpperCase();
-      const label = el("label", "", what);
-      label.appendChild(el("small", "", p.w + " by " + p.h + ", " + kb + " KB"));
-      const del = el("button", "btn danger", "Delete");
-      del.onclick = async () => {
-        if (!confirm("Delete this picture from the panel?")) return;
-        try {
-          const r = await fetch("/gameday/picture?delete=" + p.s, { method: "POST" });
-          if (!r.ok) throw new Error();
-        } catch (_) {
-          toast("Device did not respond. Try again.");
-          return;
-        }
-        toast("Picture deleted");
-        scheduleState(APPLY_MS + 100);
-      };
-      row.append(img, label, del);
-      list.appendChild(row);
-    });
-  };
-  // A still image drawn into the panel's size, all of it showing, on black.
-  const fitPicture = (file, maxW, maxH) => new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const s = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
-      const c = el("canvas");
-      c.width = Math.max(1, Math.round(img.naturalWidth * s));
-      c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      const g = c.getContext("2d");
-      g.imageSmoothingQuality = "high";
-      g.drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error())), "image/png");
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error()); };
-    img.src = url;
-  });
-  $("#picAdd").onclick = () => { $("#picFile").value = ""; $("#picFile").click(); };
-  $("#picFile").onchange = async () => {
-    const f = $("#picFile").files[0];
-    if (!f) return;
-    const maxW = Math.min(128, 64 * (S.panels || 1));
-    let body = f;
-    if (f.type === "image/gif") {
-      const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
-      const w = head[6] | (head[7] << 8), h = head[8] | (head[9] << 8);
-      if (w > 128 || h > 64) { picNote("That GIF is " + w + " by " + h + " pixels. A GIF can be up to 128 by 64; resize it first."); return; }
-    } else {
-      try {
-        // A PNG that already fits goes as it is, so pixel art stays exact.
-        const fits = f.type === "image/png" && f.size <= PIC_MAX && await new Promise((ok) => {
-          const u = URL.createObjectURL(f);
-          const i = new Image();
-          i.onload = () => { URL.revokeObjectURL(u); ok(i.naturalWidth <= maxW && i.naturalHeight <= 64); };
-          i.onerror = () => { URL.revokeObjectURL(u); ok(false); };
-          i.src = u;
-        });
-        if (!fits) body = await fitPicture(f, maxW, 64);
-      } catch (_) {
-        picNote("That file isn't a picture the browser can open.");
-        return;
+    $("#picAdd").textContent = pics.length >= 4 ? "4 kept" : "+ Add";
+    $("#picEveryRow").hidden = !modern;
+    if (modern && document.activeElement !== $("#picEvery")) $("#picEvery").value = String(S.picevery);
+    if (modern) {
+      const kept = picKept();
+      $("#picPageNow").textContent = !S.picpage ? "Not on the panel now." : kept ? "On the panel now, keeping picture " + kept.s + " on." : "On the panel now, each picture in turn.";
+      $("#picPageGo").disabled = !pics.length || (!!S.picpage && !S.picpin);
+    }
+    const W = screenW(), H = screenH();
+    const key = JSON.stringify([pics, W, H, S.picpin, S.picpage, S.picnow, picSel]);
+    if (key !== picShown) {
+      picShown = key;
+      const list = $("#picList");
+      list.textContent = "";
+      list.style.setProperty("--ar", W + " / " + H);
+      if (!pics.length) list.appendChild(el("p", "hint", "No pictures yet. + Add puts your first one on the panel."));
+      for (const p of pics) {
+        const t = el("button", "pictile" + (p.s === picSel ? " sel" : ""));
+        t.type = "button";
+        t.setAttribute("aria-pressed", String(p.s === picSel));
+        const box = el("span", "picbox");
+        const img = el("img");
+        img.src = "/gameday/picture?slot=" + p.s + "&id=" + p.id;
+        img.alt = "Picture " + p.s;
+        // As the panel draws it: pixel for pixel when it fits, smaller when it doesn't.
+        const sc = Math.min(1, W / p.w, H / p.h);
+        img.style.width = (p.w * sc / W) * 100 + "%";
+        img.style.height = (p.h * sc / H) * 100 + "%";
+        box.appendChild(img);
+        if (S.picnow === p.s) box.appendChild(el("i", "now", "Showing now"));
+        else if (S.picpage && S.picpin === p.s) box.appendChild(el("i", "pin", "Kept on"));
+        else if (modern && p.bg !== false) box.appendChild(el("i", "rot", "Between games"));
+        t.append(box, el("span", "picname", "Picture " + p.s));
+        t.onclick = () => { picSel = picSel === p.s ? 0 : p.s; renderPics(); };
+        list.appendChild(t);
       }
     }
-    if (body.size > PIC_MAX) { picNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to 64 KB."); return; }
-    picNote("Sending...");
-    let r, j;
+    const sel = pics.find((p) => p.s === picSel);
+    if (!sel) picSel = 0;
+    $("#picSheet").hidden = !sel;
+    if (!sel) return;
+    $("#picSheetName").textContent = "Picture " + sel.s + ": " + picKind(sel);
+    const keptOn = !!S.picpage && S.picpin === sel.s;
+    $("#picShow").hidden = $("#picKeep").hidden = !modern;
+    $("#picKeep").textContent = keptOn ? "Kept on" : "Keep it on";
+    $("#picKeep").disabled = keptOn;
+    $("#picBg").closest(".ctl").hidden = !modern;
+    $("#picTime").closest(".ctl").hidden = !modern;
+    setOn($("#picBg"), sel.bg !== false, "aria-checked");
+    if (document.activeElement !== $("#picTime")) $("#picTime").value = String(sel.t || 10);
+    $("#picInfo").textContent = sel.w + " by " + sel.h + ", " + Math.max(1, Math.round(sel.b / 1024)) + " KB";
+  };
+  $("#picShow").onclick = () => picPost({ show: picSel }, "Showing it on the panel now");
+  $("#picKeep").onclick = () => picPost({ keep: picSel }, "Kept on the panel until you pick something else");
+  // Kept here at once, so a second tap before the next read turns it back.
+  $("#picBg").onclick = async () => {
+    const p = (S.pics || []).find((x) => x.s === picSel);
+    if (!p) return;
+    const on = p.bg === false;
+    if (await picPost({ set: p.s, between: on ? 1 : 0 })) { p.bg = on; renderPics(); }
+  };
+  $("#picTime").onchange = async () => {
+    const p = (S.pics || []).find((x) => x.s === picSel), t = Number($("#picTime").value);
+    if (p && await picPost({ set: p.s, time: t })) p.t = t;
+  };
+  $("#picEvery").onchange = () => picPost({ every: $("#picEvery").value }, "Pictures " + $("#picEvery").selectedOptions[0].textContent.toLowerCase() + " between games");
+  $("#picPageGo").onclick = () => picPost({ keep: 0 }, "The Pictures page shows each in turn");
+  $("#picsGo").onclick = () => { showPane("pictures"); window.scrollTo(0, 0); };
+  $("#picDel").onclick = async () => {
+    if (!confirm("Delete this picture from the panel?")) return;
     try {
-      r = await fetch("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
-      j = await r.json().catch(() => ({}));
+      const r = await fetch("/gameday/picture?delete=" + picSel, { method: "POST" });
+      if (!r.ok) throw new Error();
     } catch (_) {
-      picNote("");
       toast("Device did not respond. Try again.");
       return;
     }
-    if (!r.ok) { picNote("Not added: " + (j.error || "the panel answered " + r.status + ".")); return; }
-    picAddedNote();
+    S.pics = (S.pics || []).filter((p) => p.s !== picSel);
+    if (S.picpin === picSel) S.picpin = 0;
+    picSel = 0;
+    renderPics();
+    toast("Picture deleted");
     scheduleState(APPLY_MS + 100);
   };
+
+  // A GIF's frames, each composed whole as a browser shows it (RGBA, w x h),
+  // with its delay in ms. Pure, so the frames are what the file says.
+  const gifDecode = (b) => {
+    if (b.length < 13 || String.fromCharCode(b[0], b[1], b[2]) !== "GIF") throw new Error("not a GIF");
+    const w = b[6] | (b[7] << 8), h = b[8] | (b[9] << 8);
+    if (!w || !h) throw new Error("no size");
+    let pos = 13;
+    let gct = null;
+    if (b[10] & 0x80) { const n = 2 << (b[10] & 7); gct = b.subarray(pos, pos + 3 * n); pos += 3 * n; }
+    const canvas = new Uint8ClampedArray(w * h * 4);
+    const frames = [];
+    let delay = 100, transp = -1, disposal = 0;
+    const subBlocks = () => {
+      const parts = [];
+      let len = 0;
+      while (pos < b.length) {
+        const n = b[pos++];
+        if (!n) break;
+        parts.push(b.subarray(pos, pos + n));
+        len += n;
+        pos += n;
+      }
+      const out = new Uint8Array(len);
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out;
+    };
+    while (pos < b.length && frames.length < 600) {
+      const t = b[pos++];
+      if (t === 0x3B) break;
+      if (t === 0x21) {
+        const label = b[pos++];
+        if (label === 0xF9 && b[pos] >= 4) {
+          const pk = b[pos + 1];
+          disposal = (pk >> 2) & 7;
+          const cs = b[pos + 2] | (b[pos + 3] << 8);
+          delay = cs <= 1 ? 100 : cs * 10;
+          transp = pk & 1 ? b[pos + 4] : -1;
+        }
+        subBlocks();
+        continue;
+      }
+      if (t !== 0x2C) break;
+      const fx = b[pos] | (b[pos + 1] << 8), fy = b[pos + 2] | (b[pos + 3] << 8);
+      const fw = b[pos + 4] | (b[pos + 5] << 8), fh = b[pos + 6] | (b[pos + 7] << 8);
+      const pk = b[pos + 8];
+      pos += 9;
+      let ct = gct;
+      if (pk & 0x80) { const n = 2 << (pk & 7); ct = b.subarray(pos, pos + 3 * n); pos += 3 * n; }
+      const minCode = b[pos++];
+      const data = subBlocks();
+      // LZW
+      const px = new Uint8Array(fw * fh);
+      const clear = 1 << minCode, eoi = clear + 1;
+      const prefix = new Int16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
+      let size = minCode + 1, mask = (1 << size) - 1, next = eoi + 1, old = -1, first = 0;
+      let bits = 0, acc = 0, di = 0, op = 0;
+      for (let i = 0; i < clear; i++) { prefix[i] = -1; suffix[i] = i; }
+      while (op < px.length) {
+        while (bits < size && di < data.length) { acc |= data[di++] << bits; bits += 8; }
+        if (bits < size) break;
+        let code = acc & mask;
+        acc >>>= size;
+        bits -= size;
+        if (code === clear) { size = minCode + 1; mask = (1 << size) - 1; next = eoi + 1; old = -1; continue; }
+        if (code === eoi) break;
+        let sp = 0, c = code;
+        if (old < 0) { px[op++] = suffix[code]; old = code; first = code; continue; }
+        if (code >= next) { stack[sp++] = first; c = old; }
+        while (c >= clear && sp < 4096) { stack[sp++] = suffix[c]; c = prefix[c]; }
+        first = suffix[c];
+        stack[sp++] = first;
+        while (sp && op < px.length) px[op++] = stack[--sp];
+        if (next < 4096) {
+          prefix[next] = old;
+          suffix[next] = first;
+          next++;
+          if (next > mask && size < 12) { size++; mask = (1 << size) - 1; }
+        }
+        old = code;
+      }
+      // Interlaced rows come in four passes.
+      let rows = null;
+      if (pk & 0x40) {
+        rows = [];
+        for (const [st, step] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = st; y < fh; y += step) rows.push(y);
+      }
+      const before = disposal === 3 ? canvas.slice() : null;
+      for (let r = 0; r < fh; r++) {
+        const y = fy + (rows ? rows[r] : r);
+        if (y >= h) continue;
+        for (let x = 0; x < fw; x++) {
+          if (fx + x >= w) continue;
+          const ci = px[r * fw + x];
+          if (ci === transp || !ct || 3 * ci + 2 >= ct.length) continue;
+          const o = (y * w + fx + x) * 4;
+          canvas[o] = ct[3 * ci]; canvas[o + 1] = ct[3 * ci + 1]; canvas[o + 2] = ct[3 * ci + 2]; canvas[o + 3] = 255;
+        }
+      }
+      frames.push({ data: canvas.slice(), delay });
+      if (disposal === 2) {
+        for (let y = fy; y < Math.min(h, fy + fh); y++) canvas.fill(0, (y * w + fx) * 4, (y * w + Math.min(w, fx + fw)) * 4);
+      } else if (disposal === 3 && before) {
+        canvas.set(before);
+      }
+      delay = 100; transp = -1; disposal = 0;
+    }
+    if (!frames.length) throw new Error("no frames");
+    return { w, h, frames };
+  };
+
+  // RGBA frames into a GIF that loops: one palette for all (median cut), and
+  // from the second frame on only the pixels that changed, the rest
+  // transparent over the frame before (the panel's player draws it so).
+  const gifEncode = (frames, w, h, colors) => {
+    const n = Math.max(2, Math.min(255, colors));
+    // Up to 60,000 pixels from across the frames choose the palette.
+    const samples = [];
+    const total = frames.length * w * h;
+    const step = Math.max(1, Math.floor(total / 60000));
+    for (let i = 0; i < total; i += step) {
+      const f = frames[Math.floor(i / (w * h))].data, o = (i % (w * h)) * 4;
+      samples.push((f[o] << 16) | (f[o + 1] << 8) | f[o + 2]);
+    }
+    let boxes = [samples];
+    while (boxes.length < n) {
+      let bi = -1, br = 0, bc = 0;
+      boxes.forEach((bx, i) => {
+        if (bx.length < 2) return;
+        for (let c = 0; c < 3; c++) {
+          let lo = 255, hi = 0;
+          for (const v of bx) { const x = (v >> (16 - 8 * c)) & 255; if (x < lo) lo = x; if (x > hi) hi = x; }
+          if (hi - lo > br) { br = hi - lo; bi = i; bc = c; }
+        }
+      });
+      if (bi < 0) break;
+      const bx = boxes[bi].sort((a, b2) => ((a >> (16 - 8 * bc)) & 255) - ((b2 >> (16 - 8 * bc)) & 255));
+      const mid = bx.length >> 1;
+      boxes.splice(bi, 1, bx.slice(0, mid), bx.slice(mid));
+    }
+    const pal = boxes.filter((bx) => bx.length).map((bx) => {
+      let r = 0, g = 0, b2 = 0;
+      for (const v of bx) { r += (v >> 16) & 255; g += (v >> 8) & 255; b2 += v & 255; }
+      return [Math.round(r / bx.length), Math.round(g / bx.length), Math.round(b2 / bx.length)];
+    });
+    const TR = 255;  // the transparent index, never a color
+    const cache = new Int16Array(32768).fill(-1);
+    const nearest = (r, g, b2) => {
+      const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b2 >> 3);
+      if (cache[k] >= 0) return cache[k];
+      let best = 0, bd = 1e9;
+      for (let i = 0; i < pal.length; i++) {
+        const dr = pal[i][0] - r, dg = pal[i][1] - g, db = pal[i][2] - b2;
+        const d = dr * dr * 2 + dg * dg * 4 + db * db * 3;
+        if (d < bd) { bd = d; best = i; }
+      }
+      return (cache[k] = best);
+    };
+    const out = [];
+    const put = (...v) => { for (const x of v) out.push(x & 255); };
+    const put16 = (v) => put(v, v >> 8);
+    put(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    put16(w); put16(h); put(0xF7, 0, 0);
+    for (let i = 0; i < 256; i++) { const c = pal[i] || [0, 0, 0]; put(c[0], c[1], c[2]); }
+    put(0x21, 0xFF, 11); for (const ch of "NETSCAPE2.0") put(ch.charCodeAt(0)); put(3, 1, 0, 0, 0);
+    let prev = null;
+    let kept = 0;
+    let lastDelayAt = -1;
+    for (const f of frames) {
+      const idx = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const o = i * 4;
+        const a = f.data[o + 3];
+        idx[i] = nearest(f.data[o] * a / 255 | 0, f.data[o + 1] * a / 255 | 0, f.data[o + 2] * a / 255 | 0);
+      }
+      let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+      if (prev) {
+        x0 = w; y0 = h; x1 = -1; y1 = -1;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (idx[i] !== prev[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) {
+          // Nothing changed: the frame before stays up longer.
+          const cs = (out[lastDelayAt] | (out[lastDelayAt + 1] << 8)) + Math.max(2, Math.round(f.delay / 10));
+          out[lastDelayAt] = Math.min(65535, cs) & 255; out[lastDelayAt + 1] = Math.min(65535, cs) >> 8;
+          continue;
+        }
+      }
+      const fw = x1 - x0 + 1, fh = y1 - y0 + 1;
+      const px = new Uint8Array(fw * fh);
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+        const i = (y0 + y) * w + x0 + x;
+        px[y * fw + x] = prev && idx[i] === prev[i] ? TR : idx[i];
+      }
+      put(0x21, 0xF9, 4, (1 << 2) | (prev ? 1 : 0));
+      lastDelayAt = out.length;
+      put16(Math.max(2, Math.round(f.delay / 10)));
+      put(TR, 0);
+      put(0x2C); put16(x0); put16(y0); put16(fw); put16(fh); put(0);
+      // LZW, 8-bit codes
+      put(8);
+      const bytes = [];
+      let acc = 0, nb = 0;
+      const emit = (code, size) => { acc |= code << nb; nb += size; while (nb >= 8) { bytes.push(acc & 255); acc >>>= 8; nb -= 8; } };
+      const dict = new Map();
+      let size = 9, next = 258;
+      emit(256, size);
+      let cur = px[0];
+      for (let i = 1; i < px.length; i++) {
+        const k = px[i];
+        const key = cur * 256 + k;
+        const hit = dict.get(key);
+        if (hit !== undefined) { cur = hit; continue; }
+        emit(cur, size);
+        if (next < 4096) {
+          dict.set(key, next++);
+          if (next > (1 << size) && size < 12) size++;
+        } else {
+          emit(256, size);
+          dict.clear(); size = 9; next = 258;
+        }
+        cur = k;
+      }
+      emit(cur, size);
+      emit(257, size);
+      if (nb > 0) bytes.push(acc & 255);
+      for (let i = 0; i < bytes.length; i += 255) { const chunk = bytes.slice(i, i + 255); put(chunk.length); for (const x of chunk) out.push(x); }
+      put(0);
+      prev = idx;
+      kept++;
+    }
+    put(0x3B);
+    return { bytes: new Uint8Array(out), frames: kept };
+  };
+
+  // The fit screen. src: the picture's frames at up to 512 px a side; then
+  // what goes to the panel, worked out again after each change.
+  const fit = { src: null, mode: "fill", ox: 0.5, oy: 0.5, out: null, gen: 0, anim: 0, busy: false };
+  const picBudget = () => Math.min(PIC_MAX, S && S.picroom ? S.picroom : PIC_MAX);
+  const fitBox = (sw, sh, W, H, mode, ox, oy) => {
+    if (mode === "stretch") return { sx: 0, sy: 0, sw, sh, ow: W, oh: H };
+    if (mode === "fit") {
+      const s = Math.min(W / sw, H / sh);
+      return { sx: 0, sy: 0, sw, sh, ow: Math.max(1, Math.round(sw * s)), oh: Math.max(1, Math.round(sh * s)) };
+    }
+    const s = Math.max(W / sw, H / sh), cw = W / s, ch = H / s;
+    return { sx: (sw - cw) * ox, sy: (sh - ch) * oy, sw: cw, sh: ch, ow: W, oh: H };
+  };
+  // The frames drawn into the panel's size, the delays at the speed picked.
+  const fitFrames = (only) => {
+    const src = fit.src, W = screenW(), H = screenH();
+    const box = fitBox(src.w, src.h, W, H, fit.mode, fit.ox, fit.oy);
+    const sc = document.createElement("canvas");
+    sc.width = src.w; sc.height = src.h;
+    const sg = sc.getContext("2d");
+    const oc = document.createElement("canvas");
+    oc.width = box.ow; oc.height = box.oh;
+    const og = oc.getContext("2d", { willReadFrequently: true });
+    // Shrunk smoothly; grown pixel by pixel, so small pixel art stays sharp.
+    og.imageSmoothingEnabled = box.ow < box.sw || box.oh < box.sh;
+    og.imageSmoothingQuality = "high";
+    const speed = Number($("#picSpeed").value) || 1;
+    const list = only ? src.frames.slice(0, 1) : src.frames;
+    return { w: box.ow, h: box.oh, frames: list.map((f) => {
+      sg.putImageData(new ImageData(f.data, src.w, src.h), 0, 0);
+      og.fillStyle = "#000";
+      og.fillRect(0, 0, box.ow, box.oh);
+      og.drawImage(sc, box.sx, box.sy, box.sw, box.sh, 0, 0, box.ow, box.oh);
+      return { data: og.getImageData(0, 0, box.ow, box.oh).data, delay: Math.max(20, f.delay / speed) };
+    }) };
+  };
+  const thin = (frames) => {
+    const out = [];
+    for (let i = 0; i < frames.length; i += 2) out.push({ data: frames[i].data, delay: frames[i].delay + (frames[i + 1] ? frames[i + 1].delay : 0) });
+    return out;
+  };
+  const drawPreview = (o, i) => {
+    const c = $("#picPrev"), W = screenW(), H = screenH();
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, W, H);
+    const f = o.frames[i % o.frames.length];
+    g.putImageData(new ImageData(f.data, o.w, o.h), Math.floor((W - o.w) / 2), Math.floor((H - o.h) / 2));
+    return f.delay;
+  };
+  const animate = (o) => {
+    clearTimeout(fit.anim);
+    let i = 0;
+    const step = () => {
+      const d = drawPreview(o, i++);
+      if (o.frames.length > 1 && !$("#picFitCard").hidden) fit.anim = setTimeout(step, d);
+    };
+    step();
+  };
+  // Works out the file: a still picture as a PNG (a GIF when that is
+  // smaller than the room), a GIF with its frames thinned until it fits.
+  const fitWork = async () => {
+    const gen = ++fit.gen;
+    $("#picSend").disabled = true;
+    $("#picSize").textContent = "Working it out...";
+    await new Promise((r) => setTimeout(r, 30));
+    if (gen !== fit.gen || !fit.src) return;
+    const o = fitFrames(false);
+    const budget = picBudget();
+    let frames = o.frames, colors = 255, blob = null, note = "";
+    const had = frames.length;
+    while (frames.length > 300) frames = thin(frames);
+    if (frames.length === 1) {
+      const c = document.createElement("canvas");
+      c.width = o.w; c.height = o.h;
+      c.getContext("2d").putImageData(new ImageData(frames[0].data, o.w, o.h), 0, 0);
+      blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    }
+    while (!blob || blob.size > budget) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (gen !== fit.gen) return;
+      const g = gifEncode(frames, o.w, o.h, colors);
+      blob = new Blob([g.bytes], { type: "image/gif" });
+      if (blob.size <= budget) break;
+      if (frames.length > 1) frames = thin(frames);
+      else if (colors > 16) colors = Math.floor(colors / 2);
+      else { blob = null; break; }
+    }
+    if (gen !== fit.gen) return;
+    if (frames.length < had) note = " " + (had - frames.length) + " of " + had + " frames dropped to fit.";
+    else if (colors < 255) note = " Fewer colors to fit.";
+    fit.out = blob;
+    const used = blob ? blob.size : budget;
+    $("#picMeter").style.width = Math.min(100, used / budget * 100) + "%";
+    $("#picMeter").classList.toggle("over", !blob);
+    $("#picSize").textContent = blob
+      ? Math.max(1, Math.round(blob.size / 1024)) + " KB of " + Math.round(budget / 1024) + " KB. Fits." + note
+      : "Too big for the room left on the panel, even thinned. Delete a picture, or try Fit.";
+    $("#picSend").disabled = !blob;
+    animate({ w: o.w, h: o.h, frames });
+  };
+  let fitTimer = 0;
+  const fitSoon = () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitWork, 200); };
+  const fitRender = () => {
+    for (const b of document.querySelectorAll("#picFit button")) setOn(b, b.dataset.fit === fit.mode, "aria-pressed");
+    const src = fit.src, W = screenW(), H = screenH();
+    $("#picPrevSize").textContent = "As it shows on your panel, " + W + " by " + H + ". The picture is " + src.w0 + " by " + src.h0 +
+      (src.frames.length > 1 ? ", " + src.frames.length + " frames." : ".");
+    $("#picFitHint").textContent = fit.mode === "fill" ? "Fills the screen. Drag the picture to choose the part that shows."
+      : fit.mode === "fit" ? "All of it shows, with black where it doesn't fill the screen." : "All of it fills the screen, squeezed to fit.";
+    $("#picFrame").classList.toggle("drag", fit.mode === "fill");
+    $("#picFrame").style.setProperty("--ar", W + " / " + H);
+    $("#picSpeedRow").hidden = src.frames.length < 2;
+  };
+  const fitClose = () => {
+    clearTimeout(fit.anim);
+    fit.gen++;
+    fit.src = fit.out = null;
+    $("#picFitCard").hidden = true;
+    renderPics();
+  };
+  // Any picture the browser opens: a GIF frame by frame, anything else as one still.
+  const fitOpen = async (file) => {
+    picNote("");
+    let src;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let w, h, frames;
+      if (String.fromCharCode(bytes[0], bytes[1], bytes[2]) === "GIF") {
+        ({ w, h, frames } = gifDecode(bytes));
+      } else {
+        const bm = await createImageBitmap(file);
+        w = bm.width; h = bm.height;
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const g = c.getContext("2d");
+        g.drawImage(bm, 0, 0);
+        frames = [{ data: g.getImageData(0, 0, w, h).data, delay: 0 }];
+      }
+      // Kept at up to 512 px a side: plenty for any screen, and light to redraw.
+      const s = Math.min(1, 512 / Math.max(w, h));
+      const sw = Math.max(1, Math.round(w * s)), sh = Math.max(1, Math.round(h * s));
+      if (s < 1) {
+        const a = document.createElement("canvas"); a.width = w; a.height = h;
+        const b2 = document.createElement("canvas"); b2.width = sw; b2.height = sh;
+        const ag = a.getContext("2d"), bg = b2.getContext("2d", { willReadFrequently: true });
+        bg.imageSmoothingQuality = "high";
+        frames = frames.map((f) => {
+          ag.putImageData(new ImageData(f.data, w, h), 0, 0);
+          bg.clearRect(0, 0, sw, sh);
+          bg.drawImage(a, 0, 0, sw, sh);
+          return { data: bg.getImageData(0, 0, sw, sh).data, delay: f.delay };
+        });
+      }
+      src = { w: sw, h: sh, w0: w, h0: h, frames };
+    } catch (_) {
+      picNote("That file isn't a picture the browser can open.");
+      return;
+    }
+    fit.src = src;
+    fit.ox = fit.oy = 0.5;
+    // A picture the panel's shape already: as it is; anything else fills.
+    fit.mode = Math.abs(src.w0 / src.h0 - screenW() / screenH()) < 0.02 ? "stretch" : "fill";
+    $("#picSpeed").value = "1";
+    $("#picFitCard").hidden = false;
+    renderPics();
+    fitRender();
+    fitWork();
+    $("#picFitCard").scrollIntoView({ block: "start" });
+  };
+  for (const b of document.querySelectorAll("#picFit button")) b.onclick = () => { fit.mode = b.dataset.fit; fitRender(); fitWork(); };
+  $("#picSpeed").onchange = fitWork;
+  $("#picCancel").onclick = fitClose;
+  // Drag on Fill moves the part of the picture that shows.
+  let fitDrag = null;
+  $("#picFrame").onpointerdown = (e) => {
+    if (!fit.src || fit.mode !== "fill") return;
+    fitDrag = { x: e.clientX, y: e.clientY, ox: fit.ox, oy: fit.oy };
+    $("#picFrame").setPointerCapture(e.pointerId);
+  };
+  $("#picFrame").onpointermove = (e) => {
+    if (!fitDrag) return;
+    const r = $("#picFrame").getBoundingClientRect(), W = screenW(), H = screenH();
+    const box = fitBox(fit.src.w, fit.src.h, W, H, "fill", 0, 0);
+    const dx = (e.clientX - fitDrag.x) / r.width * W, dy = (e.clientY - fitDrag.y) / r.height * H;
+    const roomX = fit.src.w - box.sw, roomY = fit.src.h - box.sh;
+    fit.ox = roomX > 0 ? Math.min(1, Math.max(0, fitDrag.ox - dx * box.sw / W / roomX)) : 0.5;
+    fit.oy = roomY > 0 ? Math.min(1, Math.max(0, fitDrag.oy - dy * box.sh / H / roomY)) : 0.5;
+    clearTimeout(fit.anim);
+    drawPreview(fitFrames(true), 0);
+    fitSoon();
+  };
+  $("#picFrame").onpointerup = $("#picFrame").onpointercancel = () => { fitDrag = null; };
+  $("#picSend").onclick = async () => {
+    const body = fit.out;
+    if (!body) return;
+    $("#picSend").disabled = true;
+    $("#picSize").textContent = "Sending...";
+    let r, j;
+    try {
+      r = await fetch("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type }, body });
+      j = await r.json().catch(() => ({}));
+    } catch (_) {
+      $("#picSend").disabled = false;
+      toast("Device did not respond. Try again.");
+      return;
+    }
+    if (!r.ok) {
+      $("#picSend").disabled = false;
+      $("#picSize").textContent = "Not added: " + (j.error || "the panel answered " + r.status + ".");
+      return;
+    }
+    fitClose();
+    picSel = j.slot || 0;
+    picNote("Added. It's up next between games, and Show now puts it up right away.");
+    scheduleState(APPLY_MS + 100);
+  };
+  $("#picAdd").onclick = () => { $("#picFile").value = ""; $("#picFile").click(); };
+  $("#picFile").onchange = () => {
+    const f = $("#picFile").files[0];
+    if (f) fitOpen(f);
+  };
+
+  // ---- hiding cards on Display -------------------------------------------------
+  // Cards an owner never uses can be hidden, and come back from Show hidden.
+  // Kept on the panel (POST /gameday/ui, uihide in /gameday/state) so every
+  // phone and browser hides the same ones. A card's bit is its place here:
+  // new cards go at the end.
+  const HIDE_CARDS = ["screenCard", "tickerCard", "vizCard", "recCard", "celebCard", "cdCard", "sayCard", "msgCard", "cdOwnCard", "fxCard", "flCard", "f1Card", "golfpCard", "ufcCard"];
+  let hideEditing = false, hideShowAll = false;
+  const hideMask = () => (S && S.uihide) || 0;
+  const setHidden = async (i, hide) => {
+    const m = (hide ? hideMask() | (1 << i) : hideMask() & ~(1 << i)) >>> 0;
+    try {
+      const r = await fetch("/gameday/ui?hide=" + m, { method: "POST" });
+      if (!r.ok) throw new Error();
+    } catch (_) {
+      toast("Device did not respond. Try again.");
+      return;
+    }
+    S.uihide = m;
+    renderHidden();
+    scheduleState(APPLY_MS + 100);
+  };
+  HIDE_CARDS.forEach((id, i) => {
+    const c = $("#" + id);
+    if (!c) return;
+    const b = el("button", "btn hidebtn");
+    b.type = "button";
+    b.onclick = () => setHidden(i, !(hideMask() & (1 << i)));
+    c.prepend(b);
+  });
+  const renderHidden = () => {
+    const ok = !!S && S.uihide !== undefined;
+    $("#hideBar").hidden = !ok;
+    const pane = $("#pane-display");
+    if (!ok) { pane.classList.remove("editing", "showhid"); return; }
+    const m = hideMask();
+    let n = 0;
+    HIDE_CARDS.forEach((id, i) => {
+      const c = $("#" + id);
+      if (!c) return;
+      const h = !!(m & (1 << i));
+      c.classList.toggle("ownhide", h);
+      if (h && !c.hidden) n++;
+      const b = c.querySelector(".hidebtn");
+      b.textContent = h ? "Show this card" : "Hide this card";
+      b.setAttribute("aria-pressed", String(h));
+    });
+    if (!n) hideShowAll = false;
+    pane.classList.toggle("editing", hideEditing);
+    pane.classList.toggle("showhid", hideShowAll);
+    $("#hideEdit").textContent = hideEditing ? "Done" : "Hide cards";
+    $("#hideHint").textContent = "";
+    if (n) {
+      $("#hideHint").textContent = n + (n === 1 ? " card hidden. " : " cards hidden. ");
+      const t = el("button", "linkbtn", hideShowAll ? "Hide them again" : "Show hidden");
+      t.id = "hideShow";
+      t.onclick = () => { hideShowAll = !hideShowAll; renderHidden(); };
+      $("#hideHint").appendChild(t);
+    }
+  };
+  $("#hideEdit").onclick = () => { hideEditing = !hideEditing; renderHidden(); };
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
@@ -3655,6 +4234,8 @@ const homeColleges = (state) => {
       $("#golfpCtls").hidden = v !== "Golf";
       $("#ufcCtls").hidden = v !== "UFC";
       $("#tkrCtls").hidden = v !== "Score ticker";
+      $("#picsCtls").hidden = v !== "Pictures";
+      if (v === "Pictures") renderPicsHome();
       $("#wxpCtls").hidden = v !== "Weather";
       if (v === "Weather") renderWeatherPage();
     } },
