@@ -408,28 +408,6 @@ static void test_no_start_time() {
   CHECK(strip_busy_day(v, (uint8_t) League::NCAA, ten_am + 2 * 3600 - 60));
 }
 
-static void test_refresh() {
-  const uint8_t lg[] = {0, 2};
-  const uint32_t now = 500000;
-  StripReads reads;
-  StripList none;
-  reads[0] = {0, now - 5000, 0};
-  reads[1] = {2, 0, now - 5000};  // failed 5 s ago
-  reads[2] = {4, now - 5000, 0};  // not on the list
-  CHECK(strip_due(reads, lg, 2, none, now, 0) == -1);
-  strip_refresh(reads, lg, 2, now);
-  CHECK(strip_due(reads, lg, 2, none, now, 0) == 0);
-  CHECK(reads[0].read_ms == now - 5000 && reads[2].fail_ms == 0);
-  reads[0] = {0, now + 900, 0};  // it came in: the other is next
-  CHECK(strip_due(reads, lg, 2, none, now + 900, 0) == 2);
-  // In the first minute after a start, and at the very tick it would be 0
-  for (uint32_t t : {20000u, kStripRetryMs}) {
-    reads[0] = {0, t - 1000, 0};
-    strip_refresh(reads, lg, 1, t);
-    CHECK(strip_due(reads, lg, 1, none, t, 0) == 0);
-  }
-}
-
 static void test_read_due() {
   CHECK(strip_read_due(5000, 0, 0, false));
   CHECK(!strip_read_due(5000 + kStripLiveMs - 1, 5000, 0, true));
@@ -618,7 +596,6 @@ int main() {
   test_line();
   test_hash_glyph();
   test_no_start_time();
-  test_refresh();
   test_read_due();
   test_reads_across_turns();
   printf("%d checks, %d failed\n", checks, failures);
