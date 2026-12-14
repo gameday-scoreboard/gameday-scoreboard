@@ -695,7 +695,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await reset(request);
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
-    await expectPage(page, "Scoreboard");
+  await expectPage(page, "Scoreboard");
   await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board", "Score ticker", "F1", "Golf", "UFC"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
@@ -4945,7 +4945,7 @@ for (const { id, on, card, state, was, pick, sent } of [
 test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-    const bright = page.getByRole("slider", { name: "Brightness" });
+  const bright = page.getByRole("slider", { name: "Brightness" });
   await expectPage(page, "Scoreboard");
   await expect(bright).not.toHaveValue("100");
   const was = await bright.inputValue();
@@ -5061,7 +5061,7 @@ test("weather page: no After the game choice on firmware without it", async ({ p
 test("weather page: picked with no town, Home asks for one right there", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-    await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
+  await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
   await pickPage(page, "Weather");
   await expect(page.locator("#wxpCtls")).toBeVisible();
   await expect(page.locator("#flCtls")).toBeHidden();
