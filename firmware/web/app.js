@@ -915,6 +915,7 @@ const homeColleges = (state) => {
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
+    livesp: String,
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
@@ -1563,9 +1564,11 @@ const homeColleges = (state) => {
       b.dataset.sp = key;
       setOn(b, sp.includes(key), "aria-pressed");
       b.onclick = () => {
+        // From the value as it is now (a tap held until the panel has it),
+        // in the panel's order, so the state reads back the same text.
         const cur = String(S.livesp || "").split(",").filter(Boolean);
-        const next = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
-        const params = { livesp: next.join(",") };
+        const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+        const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
         setGD(params);
       };
