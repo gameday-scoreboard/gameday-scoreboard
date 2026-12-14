@@ -1,0 +1,27 @@
+# One-time build that moves a Waveshare panel from today's flash map to the
+# media map (partitions-waveshare-media.csv) over Wi-Fi. Test firmware only,
+# never released.
+#
+# Install it like any update (esphome upload, or the panel's own updater from
+# a manifest that points at it). About 90 s after a good boot it moves the
+# map: if it isn't running from the first app slot it copies itself there and
+# restarts, then rewrites the partition table and restarts again
+# (components/flash_map). Settings survive: nvs keeps its offset and size.
+# GET /flashmap shows the map, the running slot and each step.
+#
+# allow_partition_access also lets anyone on the network write the bootloader
+# and the partition table through the open OTA port while this build runs.
+# Only this build turns it on; the next normal update turns it off again.
+packages:
+  base: !include gameday-waveshare.yaml
+
+esp32:
+  # Built for today's map, which it starts on.
+  partitions: partitions-waveshare-today.csv
+
+ota:
+  - id: !extend gd_ota_esphome
+    allow_partition_access: true
+
+flash_map:
+  table: partitions-waveshare-media.csv

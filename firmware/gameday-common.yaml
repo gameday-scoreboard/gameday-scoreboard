@@ -258,8 +258,9 @@ external_components:
     # Wi-Fi networks can you see" request and going back to the saved network
     # when a handover fails (components/improv_ble). saved_networks keeps up
     # to five Wi-Fi networks where ESPHome keeps one. crash_report keeps the
-    # last crash's backtrace in flash.
-    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report]
+    # last crash's backtrace in flash. flash_map is only in the one-time
+    # flash map move build (gameday-waveshare-mapmove.yaml).
+    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, flash_map]
   - source: github://pavlov-net/lvgl-page-manager@v0.3.0
     components: [lvgl_page_manager]
 
@@ -382,6 +383,7 @@ ota:
   # still brings back Effects and its playlist if somebody picked them
   # (gd_fx_installing); an install that fails lets go of that again.
   - platform: esphome
+    id: gd_ota_esphome
     on_begin:
       - lambda: 'id(gd_fx_installing) = true;'
       - script.execute:
