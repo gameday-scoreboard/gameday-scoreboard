@@ -223,8 +223,8 @@ static void test_order() {
     for (size_t i = 0; i < a.size(); i++)
       CHECK_STR(b[i].away, a[i].away);
   }
-  // Two big days: the list keeps them whole, and the ticker runs at most
-  // kStripMax of them, the live ones of both leagues first.
+  // Two big days: each league keeps its own best, so neither crowds out the
+  // other, and the ticker runs at most kStripMax of them.
   StripList big;
   for (uint8_t lg : {1, 2}) {
     StripList day;
@@ -235,7 +235,7 @@ static void test_order() {
     }
     strip_add_day(big, day);
   }
-  CHECK(big.size() == 80);
+  CHECK(big.size() == 2 * kStripMax);
   CHECK(std::count_if(big.begin(), big.end(), [](const StripGame &g) {
           return g.league == 1 && g.state == StripState::LIVE;
         }) == 10);
