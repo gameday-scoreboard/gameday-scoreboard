@@ -10,3 +10,9 @@ substitutions:
 packages:
   controller: !include controllers/waveshare.yaml
   common: !include gameday-common.yaml
+
+# The media map: two 10 MB app slots and an 11.5 MiB LittleFS area for the
+# owner's GIFs and pictures, with nvs where today's map has it so settings
+# survive the move. MoonHub75 boards stay on ESPHome's default map.
+esp32:
+  partitions: partitions-waveshare-media.csv
