@@ -590,6 +590,10 @@ static void test_page() {
   fl_compose(in, empty, -1, nullptr, v);
   CHECK(v.screen == FlScreen::MESSAGE);
   CHECK_STR(v.sub, "Set your town on the device page");
+  in.addr = "gameday-74de74.local";
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  in.addr = nullptr;
 
   in.home = true;
   fl_compose(in, empty, -1, nullptr, v);

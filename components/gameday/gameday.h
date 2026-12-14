@@ -42,6 +42,7 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "screen_mirror.h"
 #include "countdown.h"
 #include "espn_parse.h"
 #include "fav_names.h"
@@ -308,6 +309,10 @@ class GamedaySelect : public select::Select, public Component {
 //                                    (30 when left out), then back; a new one replaces it.
 //                                    400 with "error" when refused (preview.h gdpv_check)
 //   POST /gameday/preview/stop       ends it now
+//   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
+//                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
+//                                    latest, 409 while the copying starts (asking starts it, and
+//                                    30 s with no ask stops it)
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -1181,6 +1186,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // 0 while none plays. preview_dark_ is the main loop's screen_dark(), read
   // by the web server task to refuse a preview nobody would see.
   ::espn::PreviewBody preview_in_;
+#ifdef USE_LVGL
+  // GET /gameday/screen: the screen as drawn, for the device page and the apps.
+  ScreenMirror mirror_;
+#endif
   std::mutex preview_mutex_;
   ::espn::PreviewBody preview_next_;
   ::espn::GdpvInfo preview_next_info_;
@@ -1399,7 +1408,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t line;  // ::espn::WxHold
     uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
     uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
-    uint8_t spare[1];
+    // Who set the town: kTownBy*. 0 in a blob saved before it, where a town
+    // there, or an empty one in a saved weather blob, is the owner's.
+    uint8_t town_by;
   } __attribute__((packed));
   static_assert(sizeof(PrefsWxPage) == 4,
                 "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1408,6 +1419,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_wx_();
   void save_wx_();
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
+  static constexpr uint8_t kTownByOwner = 2;  // typed, cleared, or the guess said yes to
+  static constexpr uint8_t kTownByGuess = 1;  // from the panel's internet address, not yet said yes to
+  static_assert(kTownByOwner == 2 && kTownByGuess == 1, "weather.h town_guess_at_boot reads the same numbers");
+  // A panel nobody gave a town looks its internet address up once a boot
+  // (weather.h where_url), so Weather and Flights have a place from the start.
+  bool wx_where_due_{false};
+  uint8_t wx_where_tries_{0};  // this boot's; three failed and it waits for the next
+  bool town_guessed_() const { return this->wx_page_.town_by == kTownByGuess && this->wx_.town[0] != '\0'; }
+  void apply_where_job_();
   ::espn::WxForecast wx_forecast_;  // main loop only
   bool wx_lookup_due_{false};       // a town waits for its lookup
   int wx_lookup_status_{-1};  // the last lookup's HTTP status, 0 no answer, -1 waiting or none yet
@@ -1423,7 +1443,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.
   bool wx_new_town_due_() const {
-    return this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
+    return this->wx_where_due_ || this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
@@ -1945,6 +1965,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wxp_tick_ms_{0};
   void wxp_tick_();  // from loop()
   bool wxp_watch_() const { return this->showing_ == ::espn::Showing::PICKED && this->wxp_on_; }
+  // Games take over (wake.h, take_over_step): the picked page a game of the
+  // owner's took the panel from, 1 Flights, 2 Weather, 0 none. Not kept
+  // through a restart: the picked page comes back up and is taken again.
+  uint8_t take_from_{0};
+  bool take_was_game_{false};
+  void take_tick_(const ::espn::WakeInputs &in);  // from wake_tick_()
+  // A picked Flights page with Games take over on reads the owner's games
+  // as the picked Weather page does, so their next start is known.
+  bool fl_watch_() const {
+    return this->showing_ == ::espn::Showing::PICKED && this->fl_on_ && this->wake_.notake == 0 &&
+           this->fl_pinned_ != nullptr && *this->fl_pinned_;
+  }
+  bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_(); }
   ::espn::Showing showing_{::espn::Showing::BOARD};
   ::espn::Showing showing_now_() const;
   void showing_tick_();  // from loop(): a picked page stops the reads, the Scoreboard brings them back
@@ -2182,8 +2215,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t season_ms{0};  // how long the read took
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
-    // 3 looks the next game's venue up, 4 reads its kickoff hour, on this
-    // task so it never runs alongside an ESPN read.
+    // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
+    // the town from the panel's internet address, on this task so it never
+    // runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for

@@ -37,10 +37,16 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Golf and the UFC board fill a 256x64 or 128x128 screen, F1's new Look keeps the big track or the timing tower up all race there, the Weather sky look lines its words up on one edge, and a lapped F1 car no longer reads one lap too many.
+The device page shows the panel's screen live, a panel finds its own town, your team's game takes over a picked Flights or Weather page, and Golf, UFC and F1 fill a 256x64 or 128x128 screen.
+
+### ⚠️ Heads up
+
+- 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
 
 ### ✨ New
 
+- 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
+- 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather** and **Flights** are set up right under **Showing** on Home
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any page other than the Scoreboard, **Up next** and the **Favorite teams** and **Live games** cards fold into one line with **Back to scores**
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip

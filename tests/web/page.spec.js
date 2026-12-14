@@ -4148,8 +4148,8 @@ test("the Brightness slider sets the panel's light's brightness, 1 to 255", asyn
   await expect(page.locator(".boardctl .val")).toHaveText("78%");
 });
 
-test("the board shows the Smart board's rows, in their colors, while the panel shows it", async ({ page, request }) => {
-  await reset(request);
+test("on firmware without the live screen the board shows the Smart board's rows, in their colors", async ({ page, request }) => {
+  await reset(request, {}, ["screen"]);
   await page.goto("/");
   const post = (path) => request.post(path);
   await post("/text/Smart%20board%20row%201/set?value=" + encodeURIComponent("[red] Front Door [#00FF64]Locked"));
@@ -4199,13 +4199,60 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await expect(lines.nth(0)).toHaveText("Empty");
 });
 
-test("the board names the page the panel shows instead of its game message", async ({ page, request }) => {
+test("the board shows the panel's own screen on a page other than the Scoreboard", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const mirror = page.locator("#mirror");
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(mirror).toBeHidden();
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#msg")).toBeHidden();
+  // The mock's picture is a frame in a color: the top left LED is lit.
+  const lit = () => mirror.evaluate((c) => {
+    const d = c.getContext("2d").getImageData(Math.floor(c.width / 256), Math.floor(c.width / 256), 1, 1).data;
+    return d[0] + d[1] + d[2] > 200;
+  });
+  await expect.poll(lit).toBe(true);
+  // It keeps reading: the moving bar changes the picture.
+  const shot = () => mirror.evaluate((c) => c.toDataURL());
+  const first = await shot();
+  await expect.poll(shot, { timeout: 5000 }).not.toBe(first);
+  // The Smart board is drawn from the panel too, not from the rows
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#sbView")).toBeHidden();
+  // Effects is drawn outside the panel's pages: the board names the effect
+  await request.post("/select/Select%20Page/set?option=Effects");
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#pageView")).toHaveText("Playing the Matrix effect");
+  await request.post("/select/Select%20Page/set?option=Scoreboard");
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#mirrorTag")).toBeHidden();
+  await expect(page.locator("#msg")).toHaveText("No live games right now");
+  await expect(page.locator("#tA")).toBeVisible();
+});
+
+test("the board names the page while the panel starts sending its screen", async ({ page, request }) => {
+  await reset(request, {}, ["screen_starting"]);
+  await page.goto("/");
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await expect(page.locator("#pageView")).toHaveText("Showing the weather");
+  await expect(page.locator("#mirror")).toBeHidden();
+  await reset(request);  // the panel started copying
+  await expect(page.locator("#mirror")).toBeVisible();
+  await expect(page.locator("#pageView")).toBeHidden();
+});
+
+test("on firmware without the live screen the board names the page the panel shows", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] }, ["screen"]);
   await page.goto("/");
   const view = page.locator("#pageView");
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
-  const pages = [["Clock", "Showing the clock"], ["Effects", "Showing effects"],
+  const pages = [["Clock", "Showing the clock"], ["Effects", "Playing the Matrix effect"],
     ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"], ["Score ticker", "Showing the score ticker"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
@@ -4263,16 +4310,16 @@ test("a live game on the board gives way to the page the panel shows", async ({ 
   await expect(page.locator("#gstate")).toBeVisible();
   await expect(page.locator("#tA")).toBeVisible();
   await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(page.locator("#pageView")).toHaveText("Showing the clock");
+  await expect(page.locator("#mirror")).toBeVisible();
   await expect(page.locator("#gstate")).toBeHidden();
   await expect(page.locator("#tA")).toBeHidden();
   await request.post("/select/Select%20Page/set?option=Scoreboard");
-  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator("#mirror")).toBeHidden();
   await expect(page.locator("#tA")).toBeVisible();
 });
 
-test("an empty Smart board says where its rows come from", async ({ page, request }) => {
-  await reset(request);
+test("on firmware without the live screen an empty Smart board says where its rows come from", async ({ page, request }) => {
+  await reset(request, {}, ["screen"]);
   await page.goto("/");
   await request.post("/select/Select%20Page/set?option=Smart%20board");
   await expect(page.locator("#sbView .sbhint")).toHaveText("Send rows from Home Assistant");
@@ -4912,6 +4959,7 @@ const SWITCHES = {
   nightscreen: { tab: "display", state: { night: true } },
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
+  takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
   match: { tab: "display", state: ALL_SPORTS },
@@ -4948,6 +4996,7 @@ test("every on/off switch on the page has a row in the switch table", async ({ p
 for (const [key, row] of Object.entries(SWITCHES)) {
   test(`switch ${key}: a tap posts the other value, a second tap posts it back`, async ({ page, request }) => {
     await reset(request, row.state);
+    if (row.page) await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(row.page));
     await page.goto("/");
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
@@ -4996,7 +5045,7 @@ test("weather page: no After the game choice on firmware without it", async ({ p
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", true);
 });
 
-test("weather page: under Showing it says whose forecast, or asks for a town", async ({ page, request }) => {
+test("weather page: picked with no town, Home asks for one right there", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   const showing = page.getByRole("combobox", { name: "Showing" });
@@ -5004,20 +5053,108 @@ test("weather page: under Showing it says whose forecast, or asks for a town", a
   await showing.selectOption("Weather");
   await expect(page.locator("#wxpCtls")).toBeVisible();
   await expect(page.locator("#flCtls")).toBeHidden();
-  await expect(page.locator("#wxpHint")).toHaveText("Weather shows the forecast for your town. Set your town first.");
-  await expect(page.locator("#wxpTown")).toHaveText("Set your town");
-
-  await reset(request, flTown);
-  await page.goto("/");
-  await showing.selectOption("Weather");
-  await expect(page.locator("#wxpHint")).toHaveText("The forecast for Coppell, Texas.");
-  await expect(page.locator("#wxpTown")).toHaveText("Change your town");
-  // The link opens the Weather card's town
-  await page.locator("#wxpTown").click();
-  await expect(page.locator("#town")).toBeVisible();
-  await tab(page, "board");
+  const ask = page.locator("#ptAsk");
+  await expect(ask).toBeVisible();
+  await expect(ask.locator("b")).toHaveText("Where's the panel?");
+  await expect(page.locator("#wxpSet")).toBeHidden();
+  await expect(page.locator("#pageStatus")).toHaveText("Weather · waiting for your town");
+  // Enter with an empty box posts nothing
+  await page.locator("#ptTown").press("Enter");
+  await page.locator("#ptTown").fill("75019");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(ask).toBeHidden();
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
+  await expect(page.locator("#ptPlace small")).toHaveText("The same town as Flights and your home teams.");
+  await expect(page.locator("#pageStatus")).toHaveText(/^Weather · Coppell, Texas · 71°F and cloudy · updated/);
+  // Its settings, as chips, post as they're tapped
+  await expect(page.locator("#wxpSet")).toBeVisible();
+  // The looks as pictures of the panel, Take turns showing them in turn
+  const looks = page.locator("#wxpLookChips .looktile");
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  await expect(looks.locator("img").first()).toHaveJSProperty("complete", true);
+  expect(await looks.locator("img").first().evaluate((i) => i.naturalWidth)).toBe(128);
+  await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Sky");
+  const turns = looks.nth(3).locator("img");
+  const first = await turns.getAttribute("src");
+  await expect.poll(() => turns.getAttribute("src"), { timeout: 5000 }).not.toBe(first);
+  await looks.nth(1).click();
+  await expectSet(request, { wxlook: "2" });
+  await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Big picture");
+  await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
+  await expectSet(request, { wxunit: "2" });
+  await page.locator("#wxpLineChips .chip", { hasText: "Sunset" }).click();
+  await expectSet(request, { wxline: "5" });
+  // Change opens the box with the town in it
+  await page.locator("#ptChange").click();
+  await expect(ask).toBeVisible();
+  await expect(page.locator("#ptTown")).toHaveValue("75019");
   await showing.selectOption("Scoreboard");
   await expect(page.locator("#wxpCtls")).toBeHidden();
+  await expect(page.locator("#pageTown")).toBeHidden();
+  await expect(page.locator("#pageStatus")).toBeHidden();
+});
+
+test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {
+  await reset(request, { town: "nowhere", wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await expect(page.locator("#ptAsk small")).toHaveText('No place found for "nowhere". Try the town and state, or a ZIP code.');
+  await expect(page.locator("#ptTown")).toHaveValue("nowhere");
+});
+
+test("weather page: the town the panel guessed asks whether it's right", async ({ page, request }) => {
+  await reset(request, Object.assign({ townguess: 1 }, flTown));
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  const guess = page.locator("#ptGuess");
+  await expect(guess.locator("b")).toHaveText("Is this your town? Coppell, Texas");
+  await expect(page.locator("#ptPlace")).toBeHidden();
+  // Weather is already up with it: its settings show
+  await expect(page.locator("#wxpSet")).toBeVisible();
+  await guess.getByRole("button", { name: "Yes" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(guess).toBeHidden();
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
+  await expect.poll(async () => (await deviceState(request)).townguess).toBeUndefined();
+  // Change, on a guess, opens the box instead
+  await reset(request, Object.assign({ townguess: 1 }, flTown));
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await guess.getByRole("button", { name: "Change" }).click();
+  await expect(page.locator("#ptAsk")).toBeVisible();
+  await page.locator("#ptTown").fill("Lewisville");
+  await page.locator("#ptTown").press("Enter");
+  await expectSet(request, { town: "Lewisville" });
+  await expect(page.locator("#ptPlace b")).toHaveText("Weather for Lewisville, Texas");
+});
+
+test("flights page: its look, distance and window are set up under Showing", async ({ page, request }) => {
+  await reset(request, flTown);
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
+  await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
+  const looks = page.locator("#flLookChips .looktile");
+  await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "Take turns"]);
+  await looks.nth(2).click();
+  await expectSet(request, { fllook: "3" });
+  const within = page.locator("#flRadChips .chip");
+  await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
+  await within.nth(3).click();
+  await expectSet(request, { flrad: "3" });
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("25 mi");
+  const face = page.getByRole("combobox", { name: /^Your window faces/ });
+  await face.selectOption({ label: "Southwest" });
+  await expectSet(request, { flface: "6" });
+  await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
+  // With no town, the box asks, and its button says what it's for
+  await reset(request);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
 test("flights: Within and Facing post, in the weather's units, and the card says where home is", async ({ page, request }) => {
@@ -5179,7 +5316,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await tab(page, "board");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
   await expect(page.locator("#flCtls")).toBeVisible();
-  await expect(page.locator("#flNow")).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · 8 planes nearby, from adsb.lol, read 20 s ago · near Coppell, Texas");
   await page.locator("#flGo").click();
   await expect(page.locator("#flCard")).toBeVisible();
   await expect(status).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
@@ -6408,4 +6545,37 @@ test("on firmware from before You're all set, the payoff plays a celebration for
   await toPayoff();
   await thenAPost("College");
   expect(await celebs()).toEqual([]);
+});
+
+test("games take over: its switch on Weather and Flights, and the page that comes back while a game has the panel", async ({ page, request }) => {
+  await reset(request, { town: "Coppell", wx: { place: "Coppell, Texas", lookup: 200, read: 200, read_s: 30, unit: "F", temp: 60, code: 0 } });
+  await page.goto("/");
+  const row = page.locator("#takeRow");
+  await expect(row).toBeHidden();  // the Scoreboard
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(row).toBeVisible();
+  const sw = row.locator('.sw[data-set="takeover"]');
+  await expect(sw).toHaveAttribute("aria-checked", "true");
+  await sw.click();
+  await expectSet(request, { takeover: "0" });
+  await expect(sw).toHaveAttribute("aria-checked", "false");
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await expect(row).toBeVisible();
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(row).toBeHidden();
+  // A game of the owner's took the panel from Flights
+  await reset(request, { takeback: "flights" });
+  await page.reload();
+  const back = page.locator("#takeBack");
+  await expect(back).toBeVisible();
+  await expect(back).toContainText("Flights comes back after the final.");
+  await page.locator("#takeBackNow").click();
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Flights" } });
+  await expect(back).toBeHidden();
+  // Firmware from before it: no switch
+  await reset(request, { takeover: null, takeback: null });
+  await page.reload();
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await expect(page.locator("#pageTown")).toBeVisible();
+  await expect(row).toBeHidden();
 });

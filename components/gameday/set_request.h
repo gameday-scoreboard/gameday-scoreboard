@@ -49,7 +49,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
                                     "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
-                                    "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
+                                    "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
@@ -574,6 +574,7 @@ enum class SetKind : uint8_t {
   WAKE_LEAD,    // value, minutes before the start, kWakeLeadMin to kWakeLeadMax
   AFTER,        // value, After the game: an After
   HOLIDAYFX,    // on, Holiday effects inside After the game: Effects (fx_theme.h)
+  TAKEOVER,     // on, Games take over a picked Flights or Weather page (wake.h, take_over_due)
   NEWS,         // on, the news card between games (news.h)
   TOWN,         // text, the weather card's town (weather.h); "" clears it and turns the card off
   WXON,         // on, the weather card between games
@@ -984,6 +985,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::WAKE);
   if (k == "holidayfx")
     return on(SetKind::HOLIDAYFX);
+  if (k == "takeover")
+    return on(SetKind::TAKEOVER);
   if (k == "town") {
     op.kind = SetKind::TOWN;
     op.text = town_clean(v);

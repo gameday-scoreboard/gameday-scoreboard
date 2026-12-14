@@ -31,6 +31,14 @@ routes with the response shapes from components/gameday/gameday.cpp:
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/screen   the screen as drawn (screen_mirror.h): RGB565 little-endian,
+                         X-Frame-Size "128x64", X-Frame-Seq (two a second here);
+                         204 when ?seq= is the current one. The picture is a frame
+                         in a color for the page in Select Page with a bar that
+                         moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
+                         exists (for screenshots). fail "screen" is firmware
+                         without it (404), "screen_starting" a panel that hasn't
+                         started copying yet (409)
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -79,6 +87,7 @@ import itertools
 import json
 import os
 import re
+import struct
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -326,7 +335,7 @@ INITIAL = {
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
-    "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "wake_now": "",
+    "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -1326,6 +1335,7 @@ def apply_set(kv):
             # set_town(): a new town turns the card on and is looked up; the
             # same town again leaves the switch alone.
             town = message_clean(v.replace("\ufffd", ""), LIMITS["kTownMax"], False)
+            STATE.pop("townguess", None)  # the owner's town now, the same one too
             if town != STATE.get("town", ""):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)
@@ -1465,6 +1475,10 @@ def apply_set(kv):
                 STATE["big"] = v
         elif k == "holidayfx":
             STATE["holidayfx"] = v == "1"
+        elif k == "takeover":
+            STATE["takeover"] = v == "1"
+            if v != "1":
+                STATE["takeback"] = ""
         elif k == "celebrate":
             if v in ("0", "1", "2"):
                 STATE["celebrate"] = int(v)
@@ -2178,6 +2192,25 @@ def apply_demo(q):
         DEMO["kind"] = "off"
 
 
+def screen_frame(page, seq):
+    """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
+    a color for the page and a bar at a column that moves with seq."""
+    d = os.environ.get("MOCK_SCREEN_DIR")
+    if d:
+        f = Path(d) / (page + ".rgb565")
+        if f.is_file():
+            return f.read_bytes()
+    w, h = 128, 64
+    color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
+    px = [0] * (w * h)
+    for x in range(w):
+        px[x] = px[(h - 1) * w + x] = color
+    for y in range(h):
+        px[y * w] = px[y * w + w - 1] = color
+        px[y * w + 2 + seq % (w - 4)] = 0xFFFF
+    return struct.pack("<%dH" % (w * h), *px)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2257,6 +2290,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/screen":
+            if "screen" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "screen_starting" in FAIL:
+                return self._json(409, {"error": "starting"})
+            if entity("Select Page")["value"] == "Effects":
+                return self._json(200, {"drawn": "effects"})
+            seq = str(int(time.time() * 2))
+            if parse_qs(u.query).get("seq", [""])[0] == seq:
+                self.send_response(204)
+                self.end_headers()
+                return
+            body = screen_frame(entity("Select Page")["value"], int(seq))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Frame-Size", "128x64")
+            self.send_header("X-Frame-Seq", seq)
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if u.path == "/gameday/report":
             if "report" in FAIL:
                 return self._json(404, {"error": "unknown route"})

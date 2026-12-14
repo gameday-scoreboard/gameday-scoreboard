@@ -355,6 +355,7 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
 }
 
 bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
+bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
 bool parse_forecast_from(WxSource &input, WxForecast &out) { return parse_forecast(input, out); }
 bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
 bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {

@@ -155,6 +155,8 @@ const homeColleges = (state) => {
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
       <div class="pageview" id="pageView" hidden></div>
+      <canvas class="mirror" id="mirror" hidden aria-label="What the panel shows now"></canvas>
+      <div class="mirrortag" id="mirrorTag" hidden><i></i>Live from your panel</div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -162,6 +164,7 @@ const homeColleges = (state) => {
       <div class="play" id="play"></div>
       <div class="splash" id="splash"></div>
     </section>
+    <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -169,6 +172,8 @@ const homeColleges = (state) => {
     <div class="card showcard">
       <div class="cbody">
         <div id="showCtls"></div>
+        <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
+          <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
         <div id="fxCtls" hidden>
           <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
         </div>
@@ -176,9 +181,21 @@ const homeColleges = (state) => {
           <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
           <div class="sbrows" id="sbRows"></div>
         </div>
+        <div id="pageTown" hidden>
+          <div class="pgplace" id="ptPlace" hidden><div><b></b><small></small></div><button class="linkbtn" id="ptChange">Change</button></div>
+          <div class="pgask" id="ptGuess" hidden><div><b></b><small>Your panel found it from its internet address. Weather, Flights and your home teams use the same town.</small></div>
+            <div class="pgbtns"><button class="btn primary" id="ptYes">Yes</button><button class="btn" id="ptNo">Change</button></div></div>
+          <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
+            <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
+        </div>
+        <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
         <div id="flCtls" hidden>
-          <p class="hint" id="flNow" hidden></p>
-          <button class="linkbtn" id="flGo">Flights settings under Customize</button>
+          <div class="pgsub">Look</div>
+          <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
+          <div class="pgsub" id="flRadSub">Within</div>
+          <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
+          <div class="ctl"><label for="flFaceHome">Your window faces<small>Shows the plane you can actually see first.</small></label><select id="flFaceHome"></select></div>
+          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="f1Ctls" hidden>
           <p class="hint" id="f1Now" hidden></p>
@@ -196,8 +213,15 @@ const homeColleges = (state) => {
           <p class="hint">It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
         </div>
         <div id="wxpCtls" hidden>
-          <p class="hint" id="wxpHint"></p>
-          <button class="linkbtn" id="wxpTown">Change your town</button>
+          <div id="wxpSet">
+            <div class="pgsub" id="wxpLookSub">Look</div>
+            <div class="looktiles" id="wxpLookChips" role="group" aria-label="Weather look"></div>
+            <div class="pgsub" id="wxpUnitSub">Degrees</div>
+            <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
+            <div class="pgsub" id="wxpLineSub">Bottom line</div>
+            <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+          </div>
+          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
         </div>
       </div>
     </div>
@@ -933,7 +957,7 @@ const homeColleges = (state) => {
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
     night: (v) => v === "1", nightscreen: (v) => v === "1", nightstart: String, nightend: String, nightlevel: Number,
-    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1",
+    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1", takeover: (v) => v === "1",
   };
   const sameForm = {
     mode: (a, b) => (a || 0) === (b || 0),
@@ -1225,12 +1249,126 @@ const homeColleges = (state) => {
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
+  // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
+  // While a page other than the Scoreboard is up, the board shows the panel's
+  // own pixels, read twice a second while this tab is in view. The answer is
+  // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
+  // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
+  // route answers 404, and the board keeps the page's name. Effects is drawn
+  // outside the panel's own pages, so there is no picture of it to read: the
+  // board says which effect is playing instead.
+  const MIRROR_MS = 500;
+  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, buf: null, w: 0, h: 0 };
+  const mirrorCanvas = $("#mirror");
+  const mirrorShow = (on) => {
+    mirror.shown = on;
+    mirrorCanvas.hidden = !on;
+    $("#mirrorTag").hidden = !on;
+    $("#board").classList.toggle("mirrored", on);
+  };
+  // Each pixel a round LED, the size the board's width allows, no taller
+  // than 384 CSS pixels for a square screen.
+  const mirrorDraw = () => {
+    const { buf, w, h } = mirror;
+    if (!buf) return;
+    const room = Math.max(160, $("#board").clientWidth - 36);
+    const p = Math.max(2, Math.min(Math.floor(room / w), Math.floor(384 / h), 8));
+    const dpr = window.devicePixelRatio || 1;
+    const cw = w * p, ch = h * p;
+    if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
+      mirrorCanvas.width = Math.round(cw * dpr);
+      mirrorCanvas.height = Math.round(ch * dpr);
+      mirrorCanvas.style.width = cw + "px";
+      mirrorCanvas.style.height = ch + "px";
+    }
+    const g = mirrorCanvas.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, cw, ch);
+    const r = p * 0.42;
+    // The dark LEDs first, in one path, then each lit one in its color.
+    g.fillStyle = "#0d1015";
+    g.beginPath();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (buf[y * w + x]) continue;
+        g.moveTo(x * p + p / 2 + r, y * p + p / 2);
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+      }
+    }
+    g.fill();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = buf[y * w + x];
+        if (!v) continue;
+        g.fillStyle = `rgb(${((v >> 11) * 255 / 31) | 0},${(((v >> 5) & 63) * 255 / 63) | 0},${((v & 31) * 255 / 31) | 0})`;
+        g.beginPath();
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+        g.fill();
+      }
+    }
+  };
+  const mirrorNext = (ms) => {
+    clearTimeout(mirror.timer);
+    mirror.timer = mirror.want && !mirror.gone ? setTimeout(mirrorRead, ms) : 0;
+  };
+  const mirrorRead = async () => {
+    if (!mirror.want || mirror.gone || mirror.busy) return;
+    if (document.hidden) return mirrorNext(MIRROR_MS);
+    mirror.busy = true;
+    let wait = MIRROR_MS;
+    const ctl = new AbortController();
+    const kill = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch("/gameday/screen?seq=" + encodeURIComponent(mirror.seq), { cache: "no-store", signal: ctl.signal });
+      if (r.status === 404) {
+        mirror.gone = true;
+        mirrorShow(false);
+      } else if (r.status === 409) {
+        wait = 300;  // the panel starts copying on its next loop
+      } else if (r.ok && r.status !== 204) {
+        const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");
+        const data = await r.arrayBuffer();
+        const w = size ? +size[1] : 0, h = size ? +size[2] : 0;
+        if (w > 0 && h > 0 && data.byteLength === w * h * 2) {
+          mirror.buf = new Uint16Array(data);  // little-endian, as the panel keeps it
+          mirror.w = w;
+          mirror.h = h;
+          mirror.seq = r.headers.get("X-Frame-Seq") || "";
+          if (mirror.want) {
+            mirrorShow(true);
+            mirrorDraw();
+          }
+        }
+      }
+    } catch (e) {
+      wait = 2000;
+    }
+    clearTimeout(kill);
+    mirror.busy = false;
+    mirrorNext(wait);
+  };
+  const mirrorWant = (on) => {
+    if (on === mirror.want) return;
+    mirror.want = on;
+    mirror.seq = "";
+    if (!on) {
+      mirrorShow(false);
+      mirror.buf = null;
+    }
+    mirrorNext(0);
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) mirrorNext(0); });
+  window.addEventListener("resize", () => { if (mirror.shown) mirrorDraw(); });
+
   // How the fold line under Showing names a page other than the Scoreboard.
   const PAGE_UP = { Clock: "the clock", Effects: "an effect", "Smart board": "the Smart board", "Score ticker": "the score ticker" };
   const renderPage = () => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
     const on = page === "Smart board";
+    const fx = page === "Effects";
+    mirrorWant(away && !fx);
     // Up next, the mode buttons and their bars are about the Scoreboard: on
     // another page they fold into one line with the way back.
     $("#sportsHome").hidden = away;
@@ -1238,7 +1376,8 @@ const homeColleges = (state) => {
     $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
     $("#pageView").hidden = !away || on;
-    $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
+    const effect = fx && entValue("Effect");
+    $("#pageView").textContent = !away || on ? "" : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
     $("#sbView").hidden = !on;
     if (!on) return;
     let any = false;
@@ -1812,20 +1951,200 @@ const homeColleges = (state) => {
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
-  $("#wxpTown").onclick = openTown;
-  // Under Showing while Weather is up: what it shows, or that it needs a town.
-  const renderWeatherPage = () => {
-    if (!S) return;
-    const noTown = !S.town;
-    const line = noTown
-      ? "Weather shows the forecast for your town. Set your town first."
-      : S.wx && S.wx.place ? "The forecast for " + S.wx.place + "." : "";
-    $("#wxpHint").textContent = line;
-    $("#wxpHint").hidden = !line;
-    $("#wxpTown").textContent = noTown ? "Set your town" : "Change your town";
-  };
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
   $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+
+  // ---- Weather and Flights set up under Showing ---------------------------
+  // The page picked is set up where it was picked: its town (found by the
+  // panel from its internet address, townguess, or asked for here) and its
+  // settings as chips that post as they're tapped, the panel redrawing at
+  // once. The same settings stay in their cards under Customize and Display.
+  // A row of chips for one setting: opts [value, label]; get reads the
+  // state's value, post sends a new one.
+  const chipRow = (host, opts, get, post) => {
+    host.textContent = "";
+    const chips = opts.map(([v, label]) => {
+      const c = el("button", "chip", label);
+      c.type = "button";
+      c.onclick = () => { post(v); paint(); };
+      host.appendChild(c);
+      return [String(v), c];
+    });
+    const paint = () => {
+      const now = String(get());
+      chips.forEach(([v, c]) => { c.classList.toggle("on", v === now); c.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+    };
+    return paint;
+  };
+  // Each look as the panel draws it on 128x64, read from a test panel's own
+  // screen (GET /gameday/screen): what a tap on the tile puts up.
+  const LOOK_PICS = {
+    wx1: "data:image/png;base64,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",
+    wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
+    wx3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlqgq8CUkZRUmdAIsOIIquYIo+oAvtkAtuUAsuZndpBKWXMIUnkAanQAZXMAYXEAXXcAWXUAW2QAUm0AUlwATF8sR2QASGAARF4ARU4AQFYAPFUAPkYAN0wANUEANjgAMD8AMDEALDkAKDQAKSkAJC4AICoAISAAHCMAGB0AFCAAFBgAFBAAAAAaQTNXAAADJElEQVR42tWZDVvaMBCA0whPFQsioGN2fkzZUDaX///vltzl4/LRktpKt/ep12spvTeXgDzAxMiw/Et5wyHvKcC0A0Mg0Xfm/KgAjwXUszg+N3I7O4MAu1hAB6bbwp0FBl+KdoCTB+CQu71X3uELGAlBO8Cj23lD4na05HG/Ny31rUFCwLXS9JLTDsRTwIXtuWioHddPC9D6tgN0SOTOPGy4PyMiKTCZQIBdQsCrH60Bgb3wFhuc89eASC8/KSDrVhUEtSMCevUH9QdGDbwimB7QoX+mgOp8VSUMTiaA45/PIcAOZ6FFoCgKl/cVgKmfE2A1tL8VF7gVCZ/u4PDn2y0EtVNncgSsRdGrD6r+1mN+XACGrGNfAWmwjQRERgd02f4CH/h3bNYA9mEwgQq2j3we6F8YmMI2gsDUF6hGEwgOTycg/gGByl8NpxfQcz8dRaDSAsEaPJ3A1N9PRxMQYwmEi0+M/TLsJjCzwe5OLTDTQccRBQbvAMv5KDqTYBh+DUguFB1WQRslxtLluQKG3gKlsFuOAbtCMhyyMFXL7A4skatGkW7vFGWp2l+W+Wtgs7lWEAtvRi5gimadeiDKLotwg1xrrhzGQP7NLHkCZX4LjMDGiSyDWZE4gUvLUC/DW8R3cLMiIemSCFyWhkEEbmORlePaSZlTRKCZbIG6TipQlzWwStAicG5pFqh9pMEXjaku0xvD2mKdklJa7TzBEQGJEXAqjpsE60acynmjCntAYo/6ziFL26RVJqkms9VqoQkt2HfJg0ddNzpRqbuvGtShuTlOSS0WvgoIGJ6enh4a+BaiFFyWRhsSWZBaUNgLEGiESINHwBndW1CD5ubY1w29PAHLbrdrVbE8ZnCfwPmhDfuJvMTsWnm2oBDNzXGOlBEg/IiROpjsOvGcIBRibz6v7ewt0sZlafY5euyA6PqHtySvfdknQEv2HnE4/AK02gFTes5k/nUR5JFmNfYHeT8VvwPYf/Sz3XgC6icWAd9t49Z8oQ4513YSUBsG/Iq9UVSHjGu7TkGWgOvA4AKZbf2sKYAbkdHldGAUARz4ZDK8wGfyF/Co2Evee40OAAAAAElFTkSuQmCC",
+    fl1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///9B4v/FwsX/sgCUkZR73v8An0IAlD4AiTkAgTkAdjEAbTEAbSkxWWoAYykAWSAAVSB7UABiRABBQEEjSFMAUCAATCAASCAASBgARBgAQBgAPBgoLBsAOBgANBgANBAAMBAALBAAKBAAJBAAJAgAIAgAHAggGAAAGAgAFAgAEAgAEAAADAAACAAABAAAAABjrC30AAAEeUlEQVR42s2Zi3aiMBCGg6JSba203j0q1prqWpv3f7vN/YKZEAW7y7EBgfJ//DMEM0Gk5vJe8//RfwywMEsFAGKLWSNzUbNb7FQt0ucgWJxvYPerF0CquGupjwyF5zsA0O0aNWwz3Qpg3SgR1sQA9LrdAfEAAAhBAFICMNoIBOj1RqPBwAvAEPwAIqhm7eaAtWEYAYBebzIZjV4hAA9CMAeM0aiUlEAIetMpAxjBABThDgDXCOdRsQGybDYVBMYC7HtCagP4kzDL5vNZ2QJMKgiaA8iyxWI+kwQ6DTGpIPAAEKR7JPvBK+0vd0RZtlwyAhGE1yCATdBYV/y0WioCboEL0AEzsSmAp9XKIVAWAACGoCGA/nq9NgSWBQKg0wEJmgLYGgJhgUxDLPU7nYcC9IvtdqMIeBC4BYVYfCHQBBQgJfwvTflGuZVHgwCDPpXZKhNkELpcmTlAD3bAJ4EBcBkh5GnTCIDdbscQNobgKRNZAOaAsgACSG8AeH7++OAIzARB0KdBsABeqA2ABe9CMHUCYe9RWyGAz/1eIWw4QX8us0AAjFlT+C3QAEzavetU7qkEGB4OB4EgTRgs6aMwKQFcExgArkjATEjDAMMjxvhw+FQIm2cWBUqgAMYCwE/QBMDpeDwyBGYDRRhu14xAWMAANurkAgTwPoY2RghgdP5zUgzUht2wYGFYzrkFFGBPKgDqdkST7+/v8/nEIBjDK3NhywmoBe7bsHgEwOzn53K5SAjKMDlQFzjBbFIBwAjqA4j+5IdhcIj5kdqwpwir5fQXAYjEuKwoxYkyUIQ1JSj9ICkeDCAkKAaFwIfddhkF0KILa9UWX/iGaW4CkG5cznhnja0CAOxjGqHv2QcBYGcpnG8UIHAU6xC0iJKxHWixthW2AHaA5GyJccDWVnFw5O8DyHPVVAIoZcvsW0Lgl2DKbdoT5pEAMuH0obuTUGrkGiD/zX7AAmD67TbtiB4O4I9BzvXb7SBA5LtA1CaiAYQKl2UhsAGgt2GpJuMMPqX27QC+HAAAzA2KMoxuDEC5QwsCaAt4DgT0TQiQfUE+TLZKIMKQ0G9CgCAnbySv0pc5YPuNNENkCK4BFMFbnmNYXwNIu62/qxBUAAAE1AHzeyAwLlD1Ty3mSUICJQEiXgsIH5cZgKIIjIxqVZ0RUP7jI8IvPTYkobFhA6NjoBD8pUfHJDQ6rlWPR97inxyKfkE1olJ94Lr21RAAiQPwdT+yMoxCfZDD5xBYo3FcoW/6AdnjI6tTLj+QwQgtHH1NgCv0dQjkB90PsLgKQSeyToi058QXgkgAh6AC4KpSev0OVDd/A4B1WREB3sbUimvNiCH/hV9UJsRUyxucNdOXHsMhWDx02k7f3RgA8M2YkCSBLu8eYOclVWGSCmNvDvjnjPhlxbWTRDWWamJoEnGmtRP5pgylAy+Rs2YGwEKxbzmxHEncHd5E5UIbAREzb2hpsztL3BCUeaRJJGLmdBw5c6rcl0oggLNKmpw7ThLTlBywHRc3T9ws+eez538BJuAQlClhGiEAAAAASUVORK5CYII=",
+    fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////u6vZB4v/FwsWwwu60srSsvu6svtWgteiHoNeUkZRzkc1qicU5gb05fb0xebQxdbQxcbQpbawpaawpZawgYaQgXaQgWaQYVZwYUJwYTJQQSJRBQEEpPFoQRJQQQIsIPIsIOIsIOIMINIMIMHsILHsILHMIKHPNHCkICBAAJGoAIGoAIGIAHGIAGFoAAABUD0lEAAACiUlEQVR42u2Wi1bcIBBAZ0GbNl1ttVWrru9HTVub//+7BhgCww4hbkI4p8frhoRHmJuB5Ah/CwO731rNI/C6C5XmdQ5g1xvnCd8J/FmOimuE38thFi5ohF9LUm03LSvAAD8LA88cLx3Py8ALLGgATzzK4GkJ4JFHCbysHvMTE9AGq2HmEXhgWY3mYSJJgavh39VUBViv1587Pmk+Kj7s7d2v3sT9BOCOZTvIfk/YczcJuI3Cx98yu50G3IxChd5obmYGrsew7wSuZwYuR4DZv8wBXKTB+BdZgPMkJvx5JuBHYeBskOosN3A6iPk/8jQjcJKgOskLfC8MfFueRoMVOOYwQ5rjPJDJ4YgDBY5mIpiNVOGrAUOytQHGDQtmI1X4YsCQQY00EvwB0e6GGexmNScwp8PGP9Nac8hAhkfa+56GnZUIHDT+mdb6anPgIMMj7cF0/KzQFqYTAFAWugTXqhpMR2t7DbU56lpfhCX2vkUAglKHsxL02gjoMCYQU9ZzCNBMeCJRgTqPADgJ11fjn1sIv8VeDSHUIZyAXmssiQB4+6ENBFRo+tQ1tiQFVGz8dZdDGYBwGewmrOtehV+OZAaE0hCpJcgpILAMBFrz6uFL572AI15DX2NEBszzi7bAh0gIfHhhMlD+S/gu8L8ISNkdyUGMgJTq1hYLKcmMtKQXOqK7lczvT5kUaMNfP3a73Q3QV65o0Z/tNIURltwS+PZBBiSm1j25/zi63RQuDc7BqulsebKhgB/aLYS0k/RlYGDbpZtXBhsCnzkhIL3cBo8QWwLv8JegJWlyjd4SRAXsZgu2dWQTul1HN6EdF+xQ6xkR2OGNm/Gm9y9heQFRiA1STAATsCmegX93hiQ4I2p8FQAAAABJRU5ErkJggg==",
+    fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
+  };
+  // A row of looks as pictures: opts [value, label, pictures]; more than one
+  // picture (Take turns) shows them in turn while the tile is on screen.
+  const lookTiles = (host, opts, get, post) => {
+    host.textContent = "";
+    const tiles = opts.map(([v, label, pics]) => {
+      const t = el("button", "looktile");
+      t.type = "button";
+      const img = el("img");
+      img.alt = "";
+      img.src = pics[0];
+      img.dataset.pics = pics.join(" ");
+      t.append(img, el("span", null, label));
+      t.onclick = () => { post(v); paint(); };
+      host.appendChild(t);
+      return [String(v), t];
+    });
+    const paint = () => {
+      const now = String(get());
+      tiles.forEach(([v, t]) => { t.classList.toggle("on", v === now); t.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+    };
+    return paint;
+  };
+  let lookTurn = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    lookTurn++;
+    document.querySelectorAll(".looktile img").forEach((img) => {
+      const pics = img.dataset.pics.split(" ");
+      if (pics.length > 1 && img.offsetParent) img.src = pics[lookTurn % pics.length];
+    });
+  }, 2000);
+  const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
+  const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3];
+  const wxpLook = lookTiles($("#wxpLookChips"),
+    [[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [0, "Take turns", WX_LOOKS]],
+    () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
+  const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]],
+    () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
+  const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
+    () => S.wxline || 0, (v) => setGD({ wxline: v }));
+  const flLookHome = lookTiles($("#flLookChips"),
+    [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [0, "Take turns", FL_LOOKS]],
+    () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  let flRadHome = null, flRadUnit = "";
+  const flFaceHome = $("#flFaceHome");
+  Array.from(flFace.options).forEach((o) => flFaceHome.add(new Option(o.textContent, o.value)));
+  flFaceHome.onchange = () => setGD({ flface: flFaceHome.value });
+  // The town: asked for when there is none, or when its lookup found nothing;
+  // a guess asks whether it's right; otherwise the place with Change.
+  let townEdit = false;      // Change was tapped: the box is open
+  let townSaidYes = "";      // the guess said yes to, until the state stops asking
+  const ptTown = $("#ptTown");
+  const postPageTown = async () => {
+    const v = ptTown.value.trim();
+    if (!v) return ptTown.focus();
+    townEdit = false;
+    await setGD({ town: v });
+    renderPageSetup();
+  };
+  $("#ptGo").onclick = postPageTown;
+  ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
+  const openTownBox = () => {
+    townEdit = true;
+    ptTown.value = S.town || "";
+    renderPageSetup();
+    ptTown.focus();
+    ptTown.select();
+  };
+  $("#ptChange").onclick = openTownBox;
+  $("#ptNo").onclick = openTownBox;
+  $("#ptYes").onclick = () => {
+    townSaidYes = S.town;
+    setGD({ town: S.town });  // the same town again: the owner's from now on
+    renderPageSetup();
+  };
+  // The page's town line and the strip under the board, in words.
+  const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  const pageStatusText = (page) => {
+    if (page === "Flights" && S.fl) {
+      const f = S.fl;
+      if (!f.place) return "waiting for your town";
+      return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
+    }
+    if (page === "Weather") {
+      const w = S.wx;
+      if (!S.town || !w || !w.place) return S.town ? "looking up " + S.town : "waiting for your town";
+      if (w.read_s === undefined) return w.place + " · reading the forecast";
+      return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
+    }
+    return "";
+  };
+  const renderPageSetup = () => {
+    if (!S) return;
+    const page = entValue("Select Page");
+    const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
+    const status = $("#pageStatus");
+    const words = wx || fl ? pageStatusText(page) : "";
+    status.hidden = !words;
+    if (words) {
+      const span = status.querySelector("span");
+      span.textContent = " · " + words;
+      span.prepend(el("b", null, page));
+    }
+    // Games take over (wake.h): its switch on Weather and Flights, and while
+    // a game of the owner's has the panel, the page that comes back after
+    $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
+    const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
+    $("#takeBack").hidden = !back || page !== "Scoreboard";
+    if (back) {
+      $("#takeBack small").textContent = back + " comes back after the final.";
+      $("#takeBackNow").textContent = "Back to " + back + " now";
+      $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
+    }
+    const box = $("#pageTown");
+    box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
+    if (box.hidden) return;
+    const w = S.wx || {};
+    const guess = !!S.townguess && S.town !== townSaidYes;
+    if (!S.townguess) townSaidYes = "";
+    const notFound = !!S.town && !w.place && w.lookup === 200;
+    const ask = townEdit || !S.town || notFound;
+    $("#ptAsk").hidden = !ask;
+    $("#ptGuess").hidden = ask || !guess;
+    $("#ptPlace").hidden = ask || guess;
+    $("#ptGo").textContent = fl ? "Show planes" : "Show weather";
+    if (ask) {
+      $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
+      $("#ptAsk small").textContent = notFound
+        ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
+        : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
+      if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+    } else if (guess) {
+      $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
+    } else {
+      const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
+      $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
+        : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
+      $("#ptPlace small").hidden = !w.place;
+    }
+    if (wx) {
+      $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
+      $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
+      $("#wxpLineSub").hidden = $("#wxpLineChips").hidden = S.wxline === undefined;
+      wxpLook(); wxpUnit(); wxpLine();
+      $("#wxpSet").hidden = !w.place;
+    }
+    if (fl) {
+      flLookHome();
+      const unit = /km$/.test(S.fl.radius || "") ? "km" : "mi";
+      if (unit !== flRadUnit) {
+        flRadUnit = unit;
+        flRadHome = chipRow($("#flRadChips"), (unit === "km" ? FL_KM : FL_MI).map((d, i) => [i, d + " " + unit]),
+          () => S.flrad || 0, (v) => setGD({ flrad: v }));
+      }
+      flRadHome();
+      if (document.activeElement !== flFaceHome) flFaceHome.value = String(S.flface || 0);
+    }
+  };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
@@ -1844,7 +2163,6 @@ const homeColleges = (state) => {
   const renderFlights = () => {
     const f = S.fl;
     $("#flCard").hidden = !f;  // firmware from before the Flights page
-    $("#flNow").hidden = !f;
     if (!f) return;
     $("#flHome").textContent = f.place ? "Planes near " + f.place : "";
     $("#flHome").hidden = !f.place;
@@ -1862,7 +2180,7 @@ const homeColleges = (state) => {
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
-    $("#flStatus").textContent = $("#flNow").textContent = flStatus(f);
+    $("#flStatus").textContent = flStatus(f);
   };
   // ---- the F1 page (components/gameday/racing.h) ------------------------
   // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
@@ -3091,7 +3409,7 @@ const homeColleges = (state) => {
     renderF1();
     renderUfc();
     renderGolfPage();
-    renderWeatherPage();
+    renderPageSetup();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
     // Older firmware and the demo build have no beta to follow.
@@ -3668,7 +3986,7 @@ const homeColleges = (state) => {
       $("#ufcCtls").hidden = v !== "UFC";
       $("#tkrCtls").hidden = v !== "Score ticker";
       $("#wxpCtls").hidden = v !== "Weather";
-      if (v === "Weather") renderWeatherPage();
+      renderPageSetup();
     } },
     { name: "Effect", into: "#fxCtls", label: "Effect" },
     { name: "Smart board row 1", into: "#sbRows", label: "Row 1", sbRow: true },

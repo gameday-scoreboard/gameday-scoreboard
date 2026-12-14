@@ -1,7 +1,9 @@
 {
   "state": {
+    "takeback": "string",
     "after": "string",
     "holidayfx": "bool",
+    "takeover": "bool",
     "ages": "object",
     "board": "string",
     "built": "string",
@@ -131,6 +133,7 @@
     "hookpost.sent": "int",
     "hookpost.status": "int",
     "town": "string",
+    "townguess": "int",
     "wxon": "bool",
     "wxpage": "bool",
     "wxunit": "int",
@@ -391,6 +394,7 @@
   "settings": {
     "after": "string",
     "holidayfx": "bool",
+    "takeover": "bool",
     "autoupd": "bool",
     "banner": "bool",
     "best": "bool",

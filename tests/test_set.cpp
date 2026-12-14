@@ -380,6 +380,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
+  bool takeover = s.wake.notake == 0;
+  flag("takeover", takeover);
+  s.wake.notake = takeover ? 0 : 1;
   // Effect playlists as the state has them, through their set text.
   if (o["fxlists"].is<JsonArrayConst>()) {
     std::string text;
@@ -669,6 +672,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::RECORDS: s.records = op.value; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
     case SetKind::PANELS:
@@ -869,6 +873,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wakelead"] = s.wake.lead;
   doc["after"] = after_word(s.wake.after);
   doc["holidayfx"] = s.wake.noholiday == 0;
+  doc["takeover"] = s.wake.notake == 0;
 }
 
 void test_fixture_cases() {

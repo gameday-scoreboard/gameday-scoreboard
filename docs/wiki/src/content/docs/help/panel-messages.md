@@ -125,7 +125,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Loading scores** | The Score ticker page is reading the day's games for the first time. | Wait. See [Score ticker](/using/score-ticker/#when-theres-nothing-to-show). |
 | **No games today** | None of the leagues the Score ticker page shows has a game today. | Nothing, or add leagues. See [Which games](/using/score-ticker/#which-games). |
 | **No scores right now, trying again**, with no **GOLF** over it | The Score ticker page can't read the day's games. | Check the internet connection. The scores come back once a read works. |
-| **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
+| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
 | **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
