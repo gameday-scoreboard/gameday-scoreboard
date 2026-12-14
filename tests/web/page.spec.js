@@ -5015,7 +5015,7 @@ const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 
 const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, read_s: -1, wait_s: 0, err: "none", place: "", radius: "" }, o);
 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
-  await reset(request, { flrad: null, flface: null, fllook: null, flrx: null, flkey_set: null, fl: null });
+  await reset(request, { flrad: null, flface: null, fllook: null, flrare: null, flkind: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
   await tab(page, "customize");
   await expect(page.locator("#hostname")).not.toBeEmpty();
@@ -5152,7 +5152,7 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
   await expect(page.locator("#ptTown")).toHaveValue("75019");
 });
 
-test("flights page: its look, distance and window are set up under Showing", async ({ page, request }) => {
+test("flights page: its look, distance and rare planes are set up under Showing", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
   await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
@@ -5168,10 +5168,34 @@ test("flights page: its look, distance and window are set up under Showing", asy
   await within.nth(3).click();
   await expectSet(request, { flrad: "3" });
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("25 mi");
-  const face = page.getByRole("combobox", { name: /^Your window faces/ });
-  await face.selectOption({ label: "Southwest" });
-  await expectSet(request, { flface: "6" });
+  // The panel picks the plane: there's no window to set
+  await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
+  const rare = page.locator("#flRareChips .chip");
+  await expect(rare).toHaveText(["Off", "On Flights"]);
+  await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
+  const kind = page.locator("#flKindChips .chip");
+  await expect(kind).toHaveText(["Military", "Notable"]);
+  await expect(page.locator("#flKindChips .chip.on")).toHaveText("Notable");
+  await kind.nth(0).click();
+  await expectSet(request, { flkind: "1" });
+  await expect(page.locator("#flKindChips .chip.on")).toHaveText("Military");
+  // Off hides which planes count
+  await rare.nth(0).click();
+  await expectSet(request, { flrare: "1" });
+  await expect(page.locator("#flRareChips .chip.on")).toHaveText("Off");
+  await expect(page.locator("#flKindChips")).toBeHidden();
+  await expect(page.locator("#flRareHint")).toBeHidden();
+  await rare.nth(1).click();
+  await expectSet(request, { flrare: "0" });
+  await expect(page.locator("#flKindChips")).toBeVisible();
   await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
+  // A panel from before rare planes: no rows for them
+  await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
+  await page.reload();
+  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await expect(page.locator("#flRadChips")).toBeVisible();
+  await expect(page.locator("#flRareChips")).toBeHidden();
+  await expect(page.locator("#flKindChips")).toBeHidden();
   // With no town, the box asks, and its button says what it's for
   await reset(request);
   await page.reload();
@@ -5180,7 +5204,7 @@ test("flights page: its look, distance and window are set up under Showing", asy
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
-test("flights: Within and Facing post, in the weather's units, and the card says where home is", async ({ page, request }) => {
+test("flights: Within and Look post, in the weather's units, and the card says where home is", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
   await tab(page, "customize");
@@ -5194,12 +5218,7 @@ test("flights: Within and Facing post, in the weather's units, and the card says
   await within.selectOption({ label: "25 mi" });
   await expectSet(request, { flrad: "3" });
   await expect(within).toHaveValue("3");
-  const facing = card.getByRole("combobox", { name: /^Facing/ });
-  await expect(facing).toHaveValue("0");
-  await expect(facing.locator("option").first()).toHaveText("Any direction");
-  await facing.selectOption({ label: "Southwest" });
-  await expectSet(request, { flface: "6" });
-  await expect.poll(async () => (await deviceState(request)).flface).toBe(6);
+  await expect(card.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
   const look = card.getByRole("combobox", { name: /^Look/ });
   await expect(look).toHaveValue("0");
   await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
@@ -5260,8 +5279,8 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
   await tab(page, "customize");
   const rx = page.locator("#flRx");
   await rx.fill("192.168.1.50");
-  await choose(page.locator("#flFace"), "3");
-  await expectSet(request, { flface: "3" });
+  await choose(page.locator("#flLook"), "3");
+  await expectSet(request, { fllook: "3" });
   await expect(rx).toHaveValue("192.168.1.50");
 
   await reset(request, flTown, ["set"]);
