@@ -292,6 +292,8 @@ On iPhone, **Customize** has **Flights** after the date countdown, like the devi
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window** or **Flight board** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
+
+On iPhone, when **Showing** on the Board is on **Flights**, it also has **When the sky is empty**: **Look farther out**, **Show the weather** or **Show the clock**, and the switch **Show the Space Station passing over** (see [Flights](/using/flights/)). The line under **Showing** says when the panel is looking farther out, like **No planes within 10 mi, showing the nearest out to 50 mi**, and starts with **Showing the Space Station** while the Station passes over. Each shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
