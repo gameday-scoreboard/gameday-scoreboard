@@ -11,6 +11,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "media_lib.h"
 #include "pngle.h"
 
 namespace esphome::gameday {
@@ -69,6 +70,11 @@ bool decode_png(const uint8_t *data, size_t size, uint16_t *canvas, uint32_t w, 
 }
 
 }  // namespace
+
+bool pic_decode_png(const uint8_t *data, size_t size, uint32_t w, uint32_t h) {
+  ::espn::PsVector<uint16_t> canvas((size_t) w * h);
+  return decode_png(data, size, canvas.data(), w, h);
+}
 
 void PictureCard::setup() {
   nvs_handle_t h;
@@ -249,6 +255,21 @@ bool PictureCard::show(int slot) {
   }
   if (info.kind == (uint8_t) PicKind::NONE || !this->read(slot, this->file_))
     return false;
+  return this->show_loaded_(slot, info);
+}
+
+bool PictureCard::show_file(const PicInfo &info, ::espn::PsVector<uint8_t> &file) {
+  this->hide();
+  if (info.kind == (uint8_t) PicKind::NONE || file.empty())
+    return false;
+  this->file_.swap(file);
+  if (!this->show_loaded_(kPicSlots, info))
+    return false;
+  this->page_ms_ = ::espn::lib_page_ms(info.loop_ms);
+  return true;
+}
+
+bool PictureCard::show_loaded_(int slot, const PicInfo &info) {
   this->w_ = info.w;
   this->h_ = info.h;
   this->canvas_.assign((size_t) info.w * info.h, 0);

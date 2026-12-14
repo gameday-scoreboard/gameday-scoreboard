@@ -1,0 +1,15 @@
+# Waveshare ESP32-S3-RGB-Matrix (32 MB flash) with a media area for the
+# owner's GIFs and pictures. Today's release map (ESPHome's default for 32 MB,
+# read back from a 2026.11 Waveshare build's partition-table.bin) is:
+#   otadata 0x9000 8K, phy_init 0xb000 4K, app0 0x10000 and app1 0xfd0000
+#   (16128K each), nvs 0x1f90000 448K.
+# This map keeps otadata, phy_init and nvs at exactly those offsets and sizes,
+# so saved settings survive the move, shrinks both app slots to 10 MB and gives
+# the space between app1 and nvs (11.5 MiB) to a LittleFS partition, "media".
+# Name,    Type, SubType,  Offset,    Size
+otadata,   data, ota,      0x9000,    0x2000
+phy_init,  data, phy,      0xb000,    0x1000
+app0,      app,  ota_0,    0x10000,   0xA00000
+app1,      app,  ota_1,    0xA10000,  0xA00000
+media,     data, littlefs, 0x1410000, 0xB80000
+nvs,       data, nvs,      0x1F90000, 0x70000

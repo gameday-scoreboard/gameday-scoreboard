@@ -11,6 +11,10 @@
 
 namespace esphome::gameday {
 
+// Decodes a whole PNG of w x h once into a scratch canvas in PSRAM. False
+// for a damaged file or another size. Uploads check with it.
+bool pic_decode_png(const uint8_t *data, size_t size, uint32_t w, uint32_t h);
+
 // The owner's pictures (picture.h): kept in the settings flash (NVS) in a
 // namespace of their own, and the one on the board decoded into an RGB565
 // canvas in PSRAM. Nothing is allocated while no picture is up.
@@ -38,6 +42,10 @@ class PictureCard {
   // Main loop: the picture on the board.
   // Loads a slot and draws its first frame. False when it can't.
   bool show(int slot);
+  // Shows a file from the media library (media_store.h), which hands it
+  // over (it is swapped out of file). The card then counts it as slot
+  // kPicSlots, with the library item's id as its upload id.
+  bool show_file(const ::espn::PicInfo &info, ::espn::PsVector<uint8_t> &file);
   // Frees the file and the canvas.
   void hide();
   // Draws a GIF's next frame when it is due. True when one was drawn.
@@ -54,6 +62,7 @@ class PictureCard {
 
  protected:
   size_t flash_free_() const;
+  bool show_loaded_(int slot, const ::espn::PicInfo &info);  // file_ holds the file
 
   mutable std::mutex lock_;
   ::espn::PicInfo slots_[::espn::kPicSlots];

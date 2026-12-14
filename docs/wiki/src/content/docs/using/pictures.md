@@ -59,3 +59,42 @@ To stop the pictures for a while without deleting them, turn off **Show between 
 Pictures live in the same memory as the panel's settings. The panel always keeps room for its settings, so on a panel with a lot saved it may take fewer or smaller pictures; the device page says so when one doesn't fit.
 
 Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel.
+
+## The picture library
+
+A Game Day Scoreboard on the Waveshare board with the media flash layout has a picture library instead of the 4 pictures above: about 11.5 MB of its own, room for well over a hundred 128 by 64 GIFs. It starts empty and holds only what you add.
+
+On the [device page](/using/device-page/), **Pictures** shows **Yours** with how many you have, how much room they take ("3.1 MB of 11.5 MB used") and a tile for each, playing in the shape of your screen. With none yet, it says **Add your first GIF**.
+
+### Add one
+
+Tap **Add** and pick a GIF, PNG, JPG or WebP of any size. A fit screen shows it at your screen's real size:
+
+- **Fit** keeps all of it, with black around it. **Fill** covers the screen; drag the picture to choose the part that shows. **Stretch** fills the screen and changes its shape.
+- **Speed** plays a GIF slower or faster.
+- The meter shows how big the file will be. A file can be up to 1 MB, and a GIF up to 1,500 frames.
+
+**Send to panel** keeps it, and it comes up on the panel right away.
+
+### When each one plays
+
+Tap a picture to choose when it plays. More than one can be on:
+
+- **Between games**: it takes turns every 3 minutes, like the picture card. New pictures start with this on.
+- **After your team wins**: it comes up about 20 seconds after one of your teams wins, once the win screen has had its turn.
+- **Game day morning**: it joins the turns before noon on a day one of your teams plays, until the game starts.
+- **A time of day**: it comes up at that time once a day, unless a game is live.
+- **On a date**: on that day each year, like a birthday, it plays first in every turn.
+- **Pin as the idle screen**: it stays on the screen between games, until a game comes on.
+
+A picture stays up for 10 seconds, or plays once through if it's a longer GIF, up to a minute. **Show now** puts it up at once.
+
+Pictures play on the scoreboard. With another page picked under **Showing** (the clock, weather or a UFC card, say), the turns and the pinned picture wait until the scoreboard is back.
+
+### Delete, keep and back up
+
+Tap **Select**, pick the ones to go, and tap **Delete**.
+
+Each picture has **Keep through a factory reset**, on for a new one. **Factory Reset** deletes only the pictures with it off. A [settings backup](/using/backup/) saved from the device page carries the library's pictures too, and loading the backup adds back the ones the panel doesn't have.
+
+Moving a panel to the media flash layout, or back, starts the library empty.

@@ -604,6 +604,7 @@ void GamedayComponent::setup() {
   this->logos_.set_px(this->logo_px());
   this->logos_.setup();
   this->pictures_.setup();
+  this->library_setup_();  // media_card.cpp; nothing on a board without a media area
   this->pref_ = global_preferences->make_preference<Prefs>(fnv1_hash("gameday_prefs_v1"));
   if (!this->pref_.load(&this->prefs_)) {
     this->prefs_ = Prefs{};
@@ -3010,7 +3011,10 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
-  this->picture_tick_();
+  if (this->media_.mounted())
+    this->library_tick_();  // media_card.cpp
+  else
+    this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
@@ -3603,7 +3607,7 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
-      return ::espn::pic_next_slot(slots, -1) >= 0;
+      return ::espn::pic_next_slot(slots, -1) >= 0 || this->media_.count() > 0;
     }
     case ::espn::Card::WEATHER:
       return this->wx_place_known_();  // the town was found
@@ -6653,6 +6657,10 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
 #endif
   ::espn::CelebPlan celeb = ::espn::decide_celebration(this->prev_, g, splash, this->celebrations(), neutral,
                                                        this->opponent_splashes(), this->big_plays());
+  // The media library's "after your team wins" pictures (media_card.cpp),
+  // whatever the celebrations are set to. It latches by game.
+  if (!neutral && splash.text.find("WINS") != std::string::npos && ::espn::celeb_team_won(g))
+    this->library_won_(g.event_id);
   // Only a fresh read shows a three or a big play; this emit_ also runs for redraws.
   if (::espn::celeb_latched(celeb.kind) && !this->celeb_latch_.take(g, celeb.kind, millis()))
     celeb = ::espn::CelebPlan{};
@@ -11791,6 +11799,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     this->handle_picture_(request);
     return;
   }
+  if (url == StringRef("/gameday/library")) {
+    this->handle_library_(request);  // media_card.cpp
+    return;
+  }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {
     this->handle_preview_(request, url == StringRef("/gameday/preview/stop"));
     return;
@@ -12758,6 +12770,13 @@ void GamedayComponent::handleBody(AsyncWebServerRequest *request, uint8_t *data,
                                   size_t total) {
   if (request_path(request) == StringRef("/gameday/preview")) {
     this->preview_in_.add(data, len, index, total);
+    return;
+  }
+  if (request_path(request) == StringRef("/gameday/library")) {
+    // Written to the media area as it arrives (media_store.h), never held whole.
+    if (index == 0)
+      this->media_.begin(total);
+    this->media_.append(data, len);
     return;
   }
   if (request_path(request) == StringRef("/gameday/picture")) {

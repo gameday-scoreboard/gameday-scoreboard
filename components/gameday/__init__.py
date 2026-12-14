@@ -10,7 +10,7 @@ from pathlib import Path
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import http_request, light, number, runtime_image, time, web_server_base
-from esphome.components.esp32 import add_src_cmake
+from esphome.components.esp32 import add_idf_component, add_idf_sdkconfig_option, add_src_cmake, require_vfs_dir
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
@@ -42,6 +42,10 @@ CONF_ON_GAME_EVENT = "on_game_event"
 # remote and the device page start and stop. Off in release firmware.
 CONF_DEMO = "demo"
 CONF_BOARD = "board"
+# The media library (media_lib.h): the owner's GIFs and pictures in a
+# LittleFS area of the flash map. Only a build whose partition table has a
+# "media" data partition turns it on (gameday-waveshare.yaml).
+CONF_MEDIA = "media"
 # "Follow beta" on the device page (release builds): points the
 # update entity at the beta manifest instead of the release one. The demo
 # build never updates, so it has none.
@@ -130,6 +134,7 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         # The controller the build is for, the state's "board" (waveshare or
         # moonhub75).
         cv.Optional(CONF_BOARD, default=""): cv.string,
+        cv.Optional(CONF_MEDIA, default=False): cv.boolean,
         cv.Optional(CONF_BETA_CHANNEL): cv.Schema(
             {
                 cv.Required(CONF_UPDATE_ID): cv.use_id(HttpRequestUpdate),
@@ -190,6 +195,18 @@ async def to_code(config):
         cg.add_define("GAMEDAY_TZ_PARSED")
     if config[CONF_DEMO]:
         cg.add_define("GAMEDAY_DEMO")
+    if config[CONF_MEDIA]:
+        cg.add_define("GAMEDAY_MEDIA")
+        # ESPHome strips every filesystem out by default; LittleFS comes from
+        # the IDF component registry (the version ESP-IDF 5.5's own example uses).
+        add_idf_component(name="joltwallet/littlefs", ref="1.20.1")
+        # Its caches and file handles in PSRAM, not internal RAM.
+        add_idf_sdkconfig_option("CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM", True)
+        # ESPHome 2026.11 turns CONFIG_VFS_SUPPORT_DIR off by default, and in
+        # ESP-IDF 5.5 that option carries stat, unlink and rename as well as
+        # opendir: without it every rename into the library failed with ENOSYS
+        # (errno 88, seen on a Waveshare panel's first upload).
+        require_vfs_dir()
     if CONF_BETA_CHANNEL in config:
         conf = config[CONF_BETA_CHANNEL]
         cg.add_define("GAMEDAY_BETA_CHANNEL")

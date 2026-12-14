@@ -23,6 +23,7 @@
 #include "logo_cache.h"
 #include "score_strip.h"
 #include "picture_card.h"
+#include "media_store.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/component.h"
@@ -1173,6 +1174,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void picture_show_(int slot);
   void handle_picture_(AsyncWebServerRequest *request);
   PsString picture_body_;  // an upload's body, gathered by handleBody
+  // The media library (media_lib.h, media_store.h, media_card.cpp): on a
+  // board whose flash map has a media area, the picture card plays the
+  // library's pictures by their play rules instead of the four slots.
+  // Everything below but media_ is main loop only; media_ has its own lock.
+  MediaStore media_;
+  enum class LibMode : uint8_t { NONE, TURN, PIN, EVENT };
+  LibMode lib_mode_{LibMode::NONE};
+  int lib_last_{-1};               // the list index the last turn showed
+  uint32_t lib_seen_version_{0};   // media_.version() lib_items_ was copied at
+  ::espn::LibItem *lib_items_{nullptr};  // a copy of the list, kLibMax in PSRAM
+  uint16_t *lib_fired_{nullptr};   // the day each item's time of day last fired, kLibMax in PSRAM
+  int lib_count_{0};
+  int lib_win_last_{-1};
+  uint32_t lib_win_due_ms_{0};     // when the win's picture comes up, 0 for none
+  uint32_t lib_win_event_{0};      // a hash of the game it was for
+  uint32_t lib_morning_until_ms_{0};  // a bench request's pretend game day morning
+  void library_setup_();
+  void library_tick_();
+  const char *library_waiting_(uint32_t now) const;
+  bool library_show_(uint32_t id, LibMode mode);
+  void library_hide_();
+  void library_won_(const std::string &event_id);
+  ::espn::LibNow library_now_();
+  void handle_library_(AsyncWebServerRequest *request);
   // The preview mode (preview.h, POST /gameday/preview). handleBody fills
   // preview_in_ on the web server task; handleRequest checks it and hands it
   // over in preview_next_ under preview_mutex_; the main loop takes it into
