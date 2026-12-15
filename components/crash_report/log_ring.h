@@ -38,6 +38,7 @@ inline bool keep(uint8_t level, const char *tag) {
       "saved_networks", "panel_layout",      "wifi",             "http_request", "http_request.idf",
       "http_request.update", "http_request.ota", "esphome.ota",   "ota",          "safe_mode",
       "app",          "component",           "api",              "api.connection",
+      "storage",
   };
   if (level == 0 || level > LEVEL_WARN || tag == nullptr)
     return false;
