@@ -80,24 +80,37 @@ inline Saved saved_shape(bool has_record, SavedShape record, Shape keys) {
   return Saved{true, left_over ? shape : keys};
 }
 
-// Saves a shape: the record, then the older keys, width first, as
-// saved_shape() expects. keys is what the older keys hold and follows each
-// write that worked. write_record(const SavedShape &) and
-// write_key(bool rows_key, uint8_t value) return true when flash holds the
-// value afterwards. True when the record holds the shape: the setting is
-// saved, even if the older keys aren't.
+// Copies a shape to the older keys, width first, as saved_shape() expects.
+// keys is what they hold and follows each write that worked;
+// write_key(bool rows_key, uint8_t value) returns true when flash holds the
+// value afterwards. A width that didn't save leaves the rows alone: rows
+// written without their width would read as a change from an older release.
+template<typename WriteKey> inline void copy_to_keys(Shape shape, Shape &keys, WriteKey write_key) {
+  if (!write_key(false, shape.cols))
+    return;
+  keys.cols = shape.cols;
+  if (write_key(true, shape.rows))
+    keys.rows = shape.rows;
+}
+
+// Saves a shape: the record, then the older keys (copy_to_keys).
+// write_record(const SavedShape &) returns true when flash holds it
+// afterwards. True when the record holds the shape: the setting is saved,
+// even if the older keys aren't.
 template<typename WriteRecord, typename WriteKey>
 inline bool save_shape(uint8_t cols, uint8_t rows, Shape &keys, WriteRecord write_record, WriteKey write_key) {
   if (!write_record(SavedShape{cols, rows, keys.cols, keys.rows}))
     return false;
-  // A width that didn't save leaves the rows alone: rows written without
-  // their width would read as a change from an older release.
-  if (write_key(false, cols)) {
-    keys.cols = cols;
-    if (write_key(true, rows))
-      keys.rows = rows;
-  }
+  copy_to_keys(Shape{cols, rows}, keys, write_key);
   return true;
+}
+
+// At boot: the older keys lag the record they lost to (a copy that stopped
+// partway), so a panel taken back to an older release would start at
+// another shape. Copy the record's shape to them once more.
+inline bool keys_lag(bool has_record, SavedShape record, Saved saved, Shape keys) {
+  return has_record && saved.has && saved.shape.cols == record.cols && saved.shape.rows == record.rows &&
+         (keys.cols != record.cols || keys.rows != record.rows);
 }
 
 // What a panel starts in, worked out at boot from what flash holds:

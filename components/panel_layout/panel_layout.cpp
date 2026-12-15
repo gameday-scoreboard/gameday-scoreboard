@@ -7,6 +7,7 @@
 #include "esphome/core/log.h"
 
 #include <cstring>
+#include <type_traits>
 
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -111,6 +112,10 @@ static bool save_built(uint8_t value) {
 }
 
 template<typename T> bool PanelLayout::store_(ESPPreferenceObject &pref, const T &value) {
+  // A blob loads only at the size it was saved with: a setting saved from an
+  // int would never read back into its byte at boot.
+  static_assert(std::is_same<T, uint8_t>::value || std::is_same<T, panel_shape::SavedShape>::value,
+                "panel_layout saves a byte or the shape record");
   if (pref.save(&value) && global_preferences->sync())
     return true;
   // sync() reports a failure when any pending save fails, often another
@@ -158,6 +163,12 @@ void PanelLayout::setup() {
     // build with another default can't change it.
     ESP_LOGI(TAG, "No saved panel shape, starting as %ux%u", boot.shape.cols, boot.shape.rows);
     this->save_shape_(boot.shape.cols, boot.shape.rows);
+  } else if (panel_shape::keys_lag(had_record, record, saved, this->keys_)) {
+    ESP_LOGI(TAG, "Copying panel shape %ux%u to the keys older releases read, which hold %ux%u", record.cols,
+             record.rows, this->keys_.cols, this->keys_.rows);
+    panel_shape::copy_to_keys(saved.shape, this->keys_, [this](bool rows_key, uint8_t value) {
+      return this->store_(rows_key ? this->rows_pref_ : this->pref_, value);
+    });
   }
   cols = boot.shape.cols;
   rows = boot.shape.rows;
@@ -225,7 +236,7 @@ void PanelLayout::set_serpentine(bool on) {
   // One row has no second row to turn over: saved for the day it gets one.
   const bool drawn = this->rows_ > 1;
   ESP_LOGI(TAG, "Serpentine %s%s", on ? "on" : "off", drawn ? ", restarting" : "");
-  if (!this->store_(this->serpentine_pref_, on ? 1 : 0)) {
+  if (!this->store_(this->serpentine_pref_, (uint8_t) (on ? 1 : 0))) {
     ESP_LOGW(TAG, "Couldn't save serpentine, keeping it %s", this->serpentine_ ? "on" : "off");
     return;
   }

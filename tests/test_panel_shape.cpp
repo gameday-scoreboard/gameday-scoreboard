@@ -299,12 +299,23 @@ static bool save(Nvs &n, int cols, int rows, unsigned fail) {
 }
 
 // One boot of this firmware: the shape it starts in, saving the default on a
-// fresh install as setup() does.
-static Shape start(Nvs &n, int default_cols) {
-  const panel_shape::Saved s = panel_shape::saved_shape(n.has_record, n.record, keys_of(n));
+// fresh install, or copying the record to older keys that lag it, as setup()
+// does. Key writes fail as in save() (2 the width, 4 the rows).
+static Shape start(Nvs &n, int default_cols, unsigned fail = 0) {
+  Shape keys = keys_of(n);
+  const panel_shape::Saved s = panel_shape::saved_shape(n.has_record, n.record, keys);
   const BootShape b = boot_shape(s.has, s.shape, false, 0, default_cols, kMaxCols, kMaxRows);
-  if (b.save_shape)
+  if (b.save_shape) {
     save(n, b.shape.cols, b.shape.rows, 0);
+  } else if (panel_shape::keys_lag(n.has_record, n.record, s, keys)) {
+    panel_shape::copy_to_keys(s.shape, keys, [&](bool rows_key, uint8_t v) {
+      if (fail & (rows_key ? 4 : 2))
+        return false;
+      (rows_key ? n.has_rows : n.has_cols) = true;
+      (rows_key ? n.rows : n.cols) = v;
+      return true;
+    });
+  }
   return b.shape;
 }
 
@@ -340,6 +351,8 @@ static void test_failed_writes() {
           const Shape want = (fail & 1) ? from : to;
           const Shape got = start(n, 2);
           CHECK_SHAPE(got, want.cols, want.rows);
+          // After that boot a release without the record starts there too.
+          CHECK_SHAPE(keys_of(n), want.cols, want.rows);
           // And again at the restart after that.
           CHECK_SHAPE(start(n, 2), want.cols, want.rows);
           runs++;
@@ -386,6 +399,26 @@ static void test_width_only() {
   CHECK(save(n, 2, 2, 4));  // the rows key fails
   CHECK(n.cols == 2 && n.rows == 1);
   CHECK_SHAPE(start(n, 2), 2, 2);
+
+  // The next boot copies 128x128 to the older keys, so a release without the
+  // record starts there too.
+  CHECK(n.cols == 2 && n.rows == 2);
+
+  // A copy at boot that fails leaves the keys as they were and the shape
+  // alone, and the boot after that tries again.
+  Nvs k;
+  save(k, 4, 1, 0);
+  save(k, 2, 2, 2 | 4);  // neither older key saves
+  CHECK(k.cols == 4 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2, 2), 2, 2);
+  CHECK(k.cols == 4 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2, 4), 2, 2);  // the width saves, the rows don't
+  CHECK(k.cols == 2 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2), 2, 2);
+  CHECK(k.cols == 2 && k.rows == 2);
+  // Keys that agree with the record aren't written again.
+  CHECK_SHAPE(start(k, 2, 2 | 4), 2, 2);
+  CHECK(k.cols == 2 && k.rows == 2);
 
   // The record fails: nothing changes, and the older keys aren't touched.
   Nvs m;
