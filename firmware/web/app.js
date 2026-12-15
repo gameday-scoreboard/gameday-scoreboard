@@ -196,34 +196,6 @@ const homeColleges = (state) => {
           <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
-        <div id="f1Ctls" hidden>
-          <div id="f1Set">
-            <div class="pgsub" id="f1pSceneSub">Scenes<small>One stays on screen; two or more take turns.</small></div>
-            <div class="chips pgchips" id="f1pSceneChips" role="group" aria-label="F1 scenes"></div>
-            <div class="pgsub" id="f1pLookSub" hidden>Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></div>
-            <div class="chips pgchips" id="f1pLookChips" role="group" aria-label="F1 look" hidden></div>
-            <div class="ctl"><label for="f1pDriver">Follow<small id="f1pDriverHint"></small></label><select id="f1pDriver"></select></div>
-            <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          </div>
-        </div>
-        <div id="golfpCtls" hidden>
-          <div id="golfpSet">
-            <div class="pgsub">Scenes<small>One stays on screen; more take turns.</small></div>
-            <div class="chips pgchips" id="golfpSceneChips" role="group" aria-label="Golf scenes"></div>
-            <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
-          </div>
-          <p class="hint">It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
-        </div>
-        <div id="ufcCtls" hidden>
-          <div id="ufcSet" hidden>
-            <div class="pgsub">Fight cards<small>The bouts the page shows on every card.</small></div>
-            <div class="chips pgchips" id="ufcpCardChips" role="group" aria-label="Fight cards"></div>
-            <div class="pgsub">Fighters<small>A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</small></div>
-            <div id="ufcpMine"></div>
-            <input type="search" id="ufcpQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters to follow" autocomplete="off" spellcheck="false">
-            <div class="tiles" id="ufcpFound"></div>
-          </div>
-        </div>
         <div id="wxpCtls" hidden>
           <div id="wxpSet">
             <div class="pgsub" id="wxpLookSub">Look</div>
@@ -322,6 +294,47 @@ const homeColleges = (state) => {
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
           </select></div>
           </div>
+        </div>
+      </div>
+      <div class="card" id="f1Card" hidden>
+        <h2>F1</h2>
+        <div class="cbody">
+          <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
+            <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
+          </select></div>
+          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
+          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
+          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <p class="hint" id="f1Status"></p>
+        </div>
+      </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
+      <div class="card" id="ufcCard" hidden>
+        <h2>UFC</h2>
+        <div class="cbody">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+          </select></div>
+          <div class="sub">Fighters</div>
+          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+          <div id="ufcMine"></div>
+          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+          <div class="tiles" id="ufcFound"></div>
+          <p class="hint" id="ufcStatus"></p>
         </div>
       </div>
     </div>
@@ -515,46 +528,6 @@ const homeColleges = (state) => {
           <p class="hint" id="flStatus"></p>
           <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
-        </div>
-      </div>
-      <div class="card" id="f1Card" hidden>
-        <h2>F1</h2>
-        <div class="cbody">
-          <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
-          <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
-            <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
-          </select></div>
-          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
-          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
-          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
-          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
-          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
-          <p class="hint" id="f1Status"></p>
-        </div>
-      </div>
-      <div class="card" id="golfpCard" hidden>
-        <h2>Golf page</h2>
-        <div class="cbody">
-          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
-          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
-          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
-          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
-          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
-          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
-        </div>
-      </div>
-      <div class="card" id="ufcCard" hidden>
-        <h2>UFC</h2>
-        <div class="cbody">
-          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
-            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
-          </select></div>
-          <div class="sub">Fighters</div>
-          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
-          <div id="ufcMine"></div>
-          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
-          <div class="tiles" id="ufcFound"></div>
         </div>
       </div>
     </div>
@@ -942,6 +915,7 @@ const homeColleges = (state) => {
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
+    livesp: String,
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
@@ -1253,7 +1227,7 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
@@ -1560,8 +1534,11 @@ const homeColleges = (state) => {
   const renderLiveChips = () => {
     const host = $("#liveChips");
     const on = liveKeys();
+    // F1, Golf and UFC (livesp): with one on, the board puts that sport up
+    // while a race, a round or a bout is on, taking turns with the live game.
+    const sp = String(S.livesp || "").split(",").filter(Boolean);
     if (host.children.length) {
-      for (const b of host.children) setOn(b, on.includes(b.dataset.lg), "aria-pressed");
+      for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
       return;
     }
     for (const lg of Object.keys(LEAGUES)) {
@@ -1576,6 +1553,22 @@ const homeColleges = (state) => {
         const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
         if (!next.length) return toast("Pick at least one league");
         const params = { live: next.join(",") };
+        if (String(S.mode || 0) !== "5") params.mode = 5;
+        setGD(params);
+      };
+      host.appendChild(b);
+    }
+    if (S.livesp === undefined) return;
+    for (const [key, name] of [["f1", "F1"], ["golf", "Golf"], ["ufc", "UFC"]]) {
+      const b = el("button", "chip", name);
+      b.dataset.sp = key;
+      setOn(b, sp.includes(key), "aria-pressed");
+      b.onclick = () => {
+        // From the value as it is now (a tap held until the panel has it),
+        // in the panel's order, so the state reads back the same text.
+        const cur = String(S.livesp || "").split(",").filter(Boolean);
+        const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+        const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
         if (String(S.mode || 0) !== "5") params.mode = 5;
         setGD(params);
       };
@@ -1982,29 +1975,6 @@ const homeColleges = (state) => {
     };
     return paint;
   };
-  // Scenes as chips that each turn on and off, one always kept on: opts
-  // [key, label] in the panel's order, so what is posted reads back the same;
-  // picked reads the keys on, post sends them joined with commas.
-  const sceneChips = (host, opts, picked, post) => {
-    host.textContent = "";
-    const chips = opts.map(([k, label]) => {
-      const c = el("button", "chip", label);
-      c.type = "button";
-      c.onclick = () => {
-        const on = new Set(picked());
-        if (on.has(k)) on.delete(k);
-        else on.add(k);
-        if (!on.size) return toast("Keep at least one scene on.");
-        post(opts.map(([o]) => o).filter((o) => on.has(o)).join(","));
-      };
-      host.appendChild(c);
-      return [k, c];
-    });
-    return () => {
-      const on = picked();
-      chips.forEach(([k, c]) => setOn(c, on.includes(k), "aria-pressed"));
-    };
-  };
   // Each look as the panel draws it on 128x64, read from a test panel's own
   // screen (GET /gameday/screen): what a tap on the tile puts up.
   const LOOK_PICS = {
@@ -2046,6 +2016,54 @@ const homeColleges = (state) => {
       if (pics.length > 1 && img.offsetParent) img.src = pics[lookTurn % pics.length];
     });
   }, 2000);
+  // Each page under Showing as the panel draws it on 128x64, read from a test
+  // panel's screen like the looks above: the Scoreboard is the demo build's
+  // made-up teams (no real team's logo) and Smart board four example rows.
+  // Weather and Flights use their first look's picture.
+  const PAGE_PICS = {
+    "Weather": LOOK_PICS.wx2,
+    "Flights": LOOK_PICS.fl1,
+    "Scoreboard": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJFBMVEX///+9yr3/0gC9vr05iUopaTEgZcUYWawIOBDNECm0DCAAAABtKEqUAAACJ0lEQVR42u2VMW7rMAyGNRbQpM1z1zdq1AV6hJ4gV8jwlqehgK9g9AbtItRDYOty7ydlyZJjJ1bykIcCJQSFosRPJMXAwt8p4gewDjj50+n4GyMsPz5HDD/WAXiEJfmO4+dDAccjpVACxvoIYg3gjhqM96bgPx4MyGrAb1j1jI/vxEXnXZPufcDwQwnIiua/nif5tQog32F4/6eAsvOuSQAM5xHsrQHcUYPhQgpkF0KmhZPeCbGIwHeXAeSVFrJYrwPOajA7uAWA37B4xlXJAI4AWUr7OlEULOFqAVkJGCBcJUCUMCHvBfj/CUATybyRfj6u3wPg2Cqj4qZDcjdAxlmyKmdDHcDNrmijjb/jKoC6ThIgBS95VEQg8wiAuQmAf0CswW0A7/ytACfCI041CKHUFPHxnYiPqceXlH52SHn6/ggOh0PL8krTWzvPbGhfosFitskc5q7rZsBSrLKqbSwASrWkMSRJswn48xSP2LZRls9Ca8hDNUARp6ELtgBiCVBE4Cvt5Is92r0KQOCqDZFzBgkA5AVAnsIEoCvtXkBWRAC4iE0sYqtSDdQZ4MozNqV5fsZ97dKfWQxshjvR9BqqNl5DDUZ20RcApgCwyr6YTAIAB6hhECbSgs5+vAFPHQB6FeBhCxHFXVrhcG94iZXpiwi0BmFOge71bMCupt0J4BNA620AuYVUQwQc8BTaHIEXequIdBfnntUg5haWiI5qUCH9iu0v9IhsOX6yDsgAAAAASUVORK5CYII=",
+    "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
+    "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
+  };
+  // A 128x64 picture drawn here: Effects draws past the panel's screen copy,
+  // so its tile is a wave pattern like its Distortion Waves effect, and a
+  // page with no picture yet shows its name.
+  const drawnPic = (draw) => {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, 128, 64);
+    draw(g);
+    return c.toDataURL();
+  };
+  const pagePics = {};
+  const pagePic = (page) => {
+    if (PAGE_PICS[page]) return PAGE_PICS[page];
+    if (!pagePics[page]) {
+      pagePics[page] = drawnPic((g) => {
+        if (page === "Effects") {
+          for (let y = 0; y < 64; y++) {
+            for (let x = 0; x < 128; x++) {
+              const v = Math.sin(x / 9) + Math.sin(y / 7) + Math.sin((x + y) / 13) + Math.sin(Math.hypot(x - 64, y - 32) / 8);
+              g.fillStyle = `hsl(${Math.round((v + 4) * 45)},100%,50%)`;
+              g.fillRect(x, y, 1, 1);
+            }
+          }
+          return;
+        }
+        g.fillStyle = "#fff";
+        g.font = "12px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(page, 64, 32);
+      });
+    }
+    return pagePics[page];
+  };
   const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
   const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3];
   const wxpLook = lookTiles($("#wxpLookChips"),
@@ -2108,8 +2126,6 @@ const homeColleges = (state) => {
       if (w.read_s === undefined) return w.place + " · reading the forecast";
       return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
     }
-    if (page === "F1" && S.f1) return f1Status(S.f1);
-    if (page === "UFC" && S.ufc) return ufcStatus(S.ufc);
     return "";
   };
   const renderPageSetup = () => {
@@ -2235,20 +2251,14 @@ const homeColleges = (state) => {
       setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  // Follow: on the card, and under Showing while F1 is up.
-  const f1Drivers = [$("#f1Driver"), $("#f1pDriver")];
+  // Follow, on the card.
+  const f1Drivers = [$("#f1Driver")];
   f1Drivers.forEach((s) => { s.onchange = () => setGD({ f1driver: s.value }); });
   const f1Look = $("#f1Look");
   f1Look.onchange = () => setGD({ f1look: f1Look.value });
   // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
   // place of the scenes; firmware from before Look has no f1look.
   const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
-  // Under Showing, the same settings as chips.
-  const f1pScenes = sceneChips($("#f1pSceneChips"),
-    [["track", "Track map"], ["ribbon", "Gap ribbon"], ["battle", "Battle cam"], ["driver", "Your driver"]],
-    f1Picked, (v) => setGD({ f1scenes: v }));
-  const f1pLook = chipRow($("#f1pLookChips"), [[0, "Take turns"], [1, "Big track"], [2, "Timing tower"]],
-    () => S.f1look || 0, (v) => setGD({ f1look: v }));
   // What the page is doing, for the card and the strip under the board.
   const f1Status = (f) => {
     if (!f.on) return "Not reading: F1 isn't on screen";
@@ -2264,23 +2274,18 @@ const homeColleges = (state) => {
   const renderF1 = () => {
     const f = S.f1;
     $("#f1Card").hidden = !f;  // firmware from before the F1 page
-    $("#f1Set").hidden = !f;
     if (!f) return;
     const picked = f1Picked();
     const big = f1Big();
     $("#f1LookRow").hidden = !big;
     $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
     if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
-    $("#f1DriverHint").textContent = $("#f1pDriverHint").textContent = big
+    $("#f1DriverHint").textContent = big
       ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
     document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
     });
-    $("#f1pSceneSub").hidden = $("#f1pSceneChips").hidden = big;
-    $("#f1pLookSub").hidden = $("#f1pLookChips").hidden = !big;
-    f1pScenes();
-    f1pLook();
     // This weekend's drivers, and the one followed even when it isn't listed
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
@@ -2403,16 +2408,14 @@ const homeColleges = (state) => {
       renderFound();
     };
   };
-  const ufcFighters = [ufcFinder($("#ufcMine"), $("#ufcQ"), $("#ufcFound")), ufcFinder($("#ufcpMine"), $("#ufcpQ"), $("#ufcpFound"))];
+  const ufcFighters = [ufcFinder($("#ufcMine"), $("#ufcQ"), $("#ufcFound"))];
   $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
-  const ufcpCards = chipRow($("#ufcpCardChips"), [["main", "Main event"], ["maincard", "Main card"], ["all", "Whole card"], ["off", "Off"]],
-    () => S.ufccards, (v) => setGD({ ufccards: v }));
   const renderUfc = () => {
     // firmware from before the UFC page's settings
-    $("#ufcCard").hidden = $("#ufcSet").hidden = !S.ufccards;
+    $("#ufcCard").hidden = !S.ufccards;
     if (!S.ufccards) return;
     $("#ufcCards").value = S.ufccards;
-    ufcpCards();
+    $("#ufcStatus").textContent = S.ufc ? ufcStatus(S.ufc) : "";
     ufcFighters.forEach((r) => r());
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
@@ -2429,17 +2432,12 @@ const homeColleges = (state) => {
       setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  // Under Showing, the same scenes as chips.
-  const golfpScenes = sceneChips($("#golfpSceneChips"),
-    [["board", "Leaderboard"], ["golfer", "Your golfer"], ["course", "Course map"], ["holecam", "Hole cam"]],
-    golfPicked, (v) => setGD({ golfscenes: v }));
   const renderGolfPage = () => {
     // firmware from before the golf page
-    $("#golfpCard").hidden = $("#golfpSet").hidden = !S.golfscenes;
+    $("#golfpCard").hidden = !S.golfscenes;
     if (!S.golfscenes) return;
     const picked = golfPicked();
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
-    golfpScenes();
   };
   // Favorites: one row per team in priority order. Every change posts the
   // whole list (favs=) so the device always sees one ordered list.
@@ -4039,13 +4037,10 @@ const homeColleges = (state) => {
     // onValue: the effect controls show only while the panel is on its Effects
     // page, whoever put it there (this page, Home Assistant, or the panel
     // taking the screen back), so it follows the entity's value, not the tap.
-    { name: "Select Page", into: "#showCtls", label: "Showing", onValue: (v) => {
+    { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
-      $("#f1Ctls").hidden = v !== "F1";
-      $("#golfpCtls").hidden = v !== "Golf";
-      $("#ufcCtls").hidden = v !== "UFC";
       $("#wxpCtls").hidden = v !== "Weather";
       renderPageSetup();
     } },
@@ -4253,6 +4248,61 @@ const homeColleges = (state) => {
     return { update(ev) { raw = String(ev.value ?? ev.state ?? ""); if (form.hidden) show(); } };
   };
 
+  // Showing as a tile per page, each with a picture of what the panel draws
+  // there (pagePic), in place of a dropdown. The pages come from the
+  // entity's options, so a page newer than this list still gets a tile,
+  // after the others.
+  const PAGE_ORDER = ["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"];
+  const pageTiles = (def, e, host) => {
+    host.appendChild(el("div", "pgsub pghead", def.label));
+    const grid = el("div", "looktiles pagetiles");
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", def.label);
+    host.appendChild(grid);
+    let known = "";  // what the panel last said
+    let shown = "";  // the tile marked, a tap's page until the panel answers
+    let opts = [];
+    const paint = (v) => {
+      shown = v;
+      grid.querySelectorAll(".looktile").forEach((t) => {
+        const on = t.dataset.page === v;
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    const build = (options) => {
+      opts = options.slice();
+      grid.textContent = "";
+      const order = PAGE_ORDER.filter((p) => opts.includes(p)).concat(opts.filter((p) => !PAGE_ORDER.includes(p)));
+      for (const p of order) {
+        const t = el("button", "looktile");
+        t.type = "button";
+        t.dataset.page = p;
+        const img = el("img");
+        img.alt = "";
+        img.src = pagePic(p);
+        img.dataset.pics = img.src;
+        t.append(img, el("span", null, p));
+        // A tap the panel never got goes back to what it last said.
+        t.onclick = async () => {
+          if (p === shown) return;
+          paint(p);
+          if (!(await post(e.id, "set", { option: p })) && shown === p) paint(known);
+        };
+        grid.appendChild(t);
+      }
+      paint(shown);
+    };
+    build(e.option || []);
+    return {
+      update(ev) {
+        if (ev.option && ev.option.join("\n") !== opts.join("\n")) build(ev.option);
+        known = ev.value;
+        paint(known);
+      },
+    };
+  };
+
   const buildControl = (def, e) => {
     const domain = domainOf(e);
     const host = $(def.into);
@@ -4279,6 +4329,7 @@ const homeColleges = (state) => {
       return { update() {} };
     }
     if (domain === "light") return buildLight(def, e, host);
+    if (def.tiles) return pageTiles(def, e, host);
     const row = el("div", def.icon ? "ctl c-" + def.icon : "ctl");
     const label = el("label", null, def.label);
     const id ="ctl-" + def.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");

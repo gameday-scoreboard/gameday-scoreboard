@@ -42,15 +42,18 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 ### ⚠️ Heads up
 
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
+- 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
 - 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 
 ### ✨ New
 
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any page other than the Scoreboard, **Up next** and the **Favorite teams** and **Live games** cards fold into one line with **Back to scores**
+- 🖼️ **Showing** on Home picks the page by picture: a tile for each page with what the panel draws there, in place of the dropdown
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board, the countdown and the tale of the tape fill it too

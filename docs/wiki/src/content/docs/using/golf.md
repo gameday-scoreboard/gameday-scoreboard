@@ -7,7 +7,7 @@ sidebar:
 
 Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top ten, with the golfers you follow pinned onto the board wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
 
-There are two ways to watch: the leaderboard card takes turns between games, and the [Golf page](#the-golf-page) under **Showing** stays on the tournament full time.
+There are two ways to watch: the leaderboard card takes turns between games, and the Scoreboard puts the [Golf page](#the-golf-page) up while a golfer you follow is on the course.
 
 ## Follow a tour
 
@@ -81,11 +81,15 @@ Some things the board shows only as ESPN has them:
 
 ## The Golf page
 
-**Golf** under **Showing** puts the tournament on the panel full time: the leaderboard made big, and the golfer you follow.
+The Golf page puts the tournament on the whole panel: the leaderboard made big, and the golfer you follow.
 
 ### Turning it on
 
-Set **Showing** to **Golf** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores for games.
+Golf is a sport you follow, not a page under **Showing**. [Follow a golfer](#follow-a-golfer), or turn on the **Golf** chip in [Live games](/using/modes/#live-games).
+
+### On the Scoreboard
+
+With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round.
 
 It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
 
@@ -93,7 +97,7 @@ While the page is up, the panel reads the leaderboard as often as it does for th
 
 ### Picking the scenes
 
-The scenes are picked right under **Showing** on the device page's Home tab while Golf is up, and on the **Golf page** card on the Customize tab, which has a switch for each scene:
+The scenes are picked on the **Golf** card on the device page's Teams tab, which has a switch for each scene:
 
 - **Leaderboard**: the top six as golf balls rolling up a fairway to the flag, each a stroke apart, with their places, country flags and scores. When a score changes between two reads, the balls roll to their new places, the golfers who moved light up, and the top line says **BIRDIES!** or **BOGEYS**. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round: **LEADER THRU 14**, the best round today in the top ten, or **7 OF THE TOP 10 UNDER PAR**, one at a time, the next one each time Movers today comes round.
 - **Your golfer**: the first golfer you follow who is on the board, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them, colored by how the hole went: gold for an eagle or a hole in one, red for a birdie, blue for a bogey and purple for a double bogey or worse, with a par left plain. The par comes from ESPN's score against par for each hole, so a round on the second course of a week played on two is colored by that course's pars. Next to the scorecard is the hole they're on and its par, like **ON 10 P4**, in a week played on one course. ESPN leaves out the score against par for four or more over; the panel then takes that hole's par from the rest of the field, and in a week on two courses, where it can't tell which course's par fits, it leaves that round's cells plain.
