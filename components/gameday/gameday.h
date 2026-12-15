@@ -1515,7 +1515,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t rare;  // what rare planes do, a FlRareMode (flights.h): 0, an older blob's spare, On Flights
     uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
     uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
-    uint8_t spare[2];
+    uint8_t no_iss;  // fliss off: 1 leaves the Space Station out (0, on, is what older blobs hold)
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1535,6 +1536,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky sky;
     FlRouteSlot routes[::espn::kFlRouteCache];
     uint8_t route_next{0};
+    // The Space Station (flights_iss.h): the last two good reads, the
+    // newest second, and when it came; the last try, and the wait after a
+    // failure.
+    ::espn::Iss iss[2];
+    uint32_t iss_ms{0}, iss_try_ms{0};
+    uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
+    ::espn::Backoff iss_fail;
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -1573,6 +1581,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   float fl_read_km_() const {
     return this->fl_far_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
   }
+  // Where the Space Station is from home now, moved on from the last read;
+  // up_deg -90 with none fresh, or fliss off.
+  ::espn::IssLook fl_iss_now_(uint32_t now) const;
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
@@ -2281,7 +2292,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t wx_retry_after_ms{0};
     // The Flights page (flights.h): 1 reads the planes near home from the
     // owner's receiver, 2 from adsb.lol, 3 looks the card's plane's route up
-    // on adsbdb, on this task like the weather.
+    // on adsbdb, 4 reads where the Space Station is from wheretheiss.at, on
+    // this task like the weather.
     uint8_t need_fl{0};
     std::string fl_url;
     std::string fl_key;  // the owner's adsb.lol key, "" for none
@@ -2290,6 +2302,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky fl_sky;
     char fl_call[9]{};  // the callsign a route lookup is for
     ::espn::Route fl_route;
+    ::espn::Iss fl_iss;
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none

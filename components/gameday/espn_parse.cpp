@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
 #include "flights.h"
+#include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
@@ -362,6 +363,7 @@ bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radiu
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
 bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }

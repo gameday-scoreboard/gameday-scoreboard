@@ -1,5 +1,8 @@
-// Host tests for the Flights page with no plane within its distance
-// (components/gameday/flights_empty.h). Build with `make` in tests/.
+// Host tests for the Flights page with no plane within its distance, and the
+// Space Station passing over (components/gameday/flights_empty.h,
+// flights_iss.h). The station's angles were worked out apart from the code:
+// home and the station as vectors from the Earth's centre, and the angle of
+// the line between them over home's horizon. Build with `make` in tests/.
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -22,6 +25,249 @@ static std::string slurp(const char *path) {
 
 // Home in Coppell, Texas, as the adsb.lol fixture was read around.
 static const float kLat = 32.96f, kLon = -96.99f;
+
+static Iss station(float lat, float lon, float alt_km) {
+  Iss s;
+  s.lat = lat;
+  s.lon = lon;
+  s.alt_km = alt_km;
+  return s;
+}
+
+static void test_parse() {
+  // wheretheiss.at on 2026-12-14, over Ukraine in sunlight
+  std::string json = slurp("fixtures/flights_iss_daylight.json");
+  Iss s;
+  CHECK(parse_iss(json, s));
+  CHECK_NEAR(s.lat, 51.778387807215, 1e-4);
+  CHECK_NEAR(s.lon, 24.022795125858, 1e-4);
+  CHECK_NEAR(s.alt_km, 419.3758681559, 1e-3);
+  CHECK(s.sunlit);
+  CHECK_NEAR(s.sun_lat, -23.214013967664, 1e-4);
+  CHECK_NEAR(s.sun_lon, 68.396242911089, 1e-4);
+  CHECK(s.at == 1797232857LL);
+
+  // In the Earth's shadow, and the sun's longitude past 180 is west
+  std::string dark = R"({"latitude":-10.5,"longitude":-170.25,"altitude":421.2,"visibility":"eclipsed",)"
+                     R"("solar_lat":-23.2,"solar_lon":238.786,"timestamp":1797236000})";
+  CHECK(parse_iss(dark, s));
+  CHECK(!s.sunlit);
+  CHECK_NEAR(s.sun_lon, 238.786 - 360.0, 1e-3);
+  CHECK_NEAR(s.lon, -170.25, 1e-4);
+
+  // "visible": lit by the sun over a place in darkness (wheretheiss.at's
+  // word for 2026-12-14 7:23 AM Central over Texas)
+  std::string seen = R"({"latitude":30.1,"longitude":-90.2,"altitude":420.5,"visibility":"visible"})";
+  CHECK(parse_iss(seen, s));
+  CHECK(s.sunlit);
+
+  // A missing or impossible position leaves the last one as it was
+  Iss keep = station(1.0f, 2.0f, 400.0f);
+  std::string no_lat = R"({"longitude":24.0,"altitude":419.0,"visibility":"daylight"})";
+  CHECK(!parse_iss(no_lat, keep));
+  std::string low = R"({"latitude":10.0,"longitude":24.0,"altitude":12.0})";
+  CHECK(!parse_iss(low, keep));
+  std::string text = "Too Many Requests";
+  CHECK(!parse_iss(text, keep));
+  std::string cut = R"({"latitude":51.77,"longitu)";
+  CHECK(!parse_iss(cut, keep));
+  std::string empty;
+  CHECK(!parse_iss(empty, keep));
+  CHECK_NEAR(keep.lat, 1.0, 1e-6);
+  CHECK_NEAR(keep.alt_km, 400.0, 1e-6);
+
+  // No visibility or sun at all: a position still, never bright
+  std::string bare = R"({"latitude":33.5,"longitude":-97.5,"altitude":420})";
+  CHECK(parse_iss(bare, s));
+  CHECK(!s.sunlit);
+  CHECK(!std::isfinite(s.sun_lat));
+  IssLook l = iss_look(kLat, kLon, s);
+  CHECK(!l.bright);
+  CHECK_STR(iss_seen_text(l), "In shadow");
+}
+
+static void test_angles() {
+  // Straight overhead
+  IssLook l = iss_look(kLat, kLon, station(kLat, kLon, 420.0f));
+  CHECK_NEAR(l.up_deg, 90.0, 0.05);
+  CHECK_NEAR(l.ground_km, 0.0, 0.01);
+
+  // Over Colorado: 17.54 degrees up at 323.35, northwest
+  l = iss_look(kLat, kLon, station(40.0f, -104.0f, 420.0f));
+  CHECK_NEAR(l.up_deg, 17.54, 0.3);
+  CHECK_NEAR(l.az_deg, 323.35, 0.3);
+  CHECK_STR(compass8(l.az_deg), "NW");
+
+  // Over western Oklahoma: 48.78 degrees up at 327.37
+  l = iss_look(kLat, kLon, station(35.5f, -99.0f, 420.0f));
+  CHECK_NEAR(l.up_deg, 48.78, 0.3);
+  CHECK_NEAR(l.az_deg, 327.37, 0.3);
+  char look[32], up[16];
+  iss_look_text(l, true, look, sizeof(look), up, sizeof(up));
+  CHECK_STR(look, "Look NW, 49\xC2\xB0 up");
+  CHECK_STR(up, "");
+  iss_look_text(l, false, look, sizeof(look), up, sizeof(up));
+  CHECK_STR(look, "Look NW");
+  CHECK_STR(up, "49\xC2\xB0 up");
+
+  // Off Miami: 3.76 degrees up in the southeast, under the 10 the page needs
+  l = iss_look(kLat, kLon, station(25.0f, -80.0f, 420.0f));
+  CHECK_NEAR(l.up_deg, 3.76, 0.3);
+  CHECK_NEAR(l.az_deg, 113.83, 0.3);
+  CHECK(l.up_deg < kIssMinUpDeg);
+
+  // The recorded position, over Ukraine: well under the horizon
+  Iss rec;
+  std::string json = slurp("fixtures/flights_iss_daylight.json");
+  CHECK(parse_iss(json, rec));
+  l = iss_look(kLat, kLon, rec);
+  CHECK_NEAR(l.up_deg, -38.25, 0.3);
+  CHECK_NEAR(l.az_deg, 32.49, 0.3);
+
+  // Elevation by ground distance at 420 km up: 17.59 at 1,000 km, 9.84 at
+  // 1,400 (not yet shown), on the horizon at 2,252
+  CHECK_NEAR(iss_up_deg(1000.0f, 420.0f), 17.59, 0.05);
+  CHECK_NEAR(iss_up_deg(1400.0f, 420.0f), 9.84, 0.05);
+  CHECK(iss_up_deg(1400.0f, 420.0f) < kIssMinUpDeg);
+  CHECK_NEAR(iss_up_deg(2252.4f, 420.0f), 0.0, 0.05);
+  CHECK(iss_up_deg(2500.0f, 420.0f) < 0.0f);
+
+  // No position: unknown, never up
+  l = iss_look(kLat, kLon, Iss{});
+  CHECK(l.up_deg < kIssMinUpDeg);
+  CHECK(!std::isfinite(l.ground_km));
+}
+
+static void test_bright() {
+  // The recorded read: sunlit, and the sun 73.87 degrees under Coppell's
+  // horizon (night there), so bright
+  Iss rec;
+  std::string json = slurp("fixtures/flights_iss_daylight.json");
+  CHECK(parse_iss(json, rec));
+  IssLook l = iss_look(kLat, kLon, rec);
+  CHECK_NEAR(l.sun_deg, -73.87, 0.3);
+  CHECK(l.bright);
+  CHECK_STR(iss_seen_text(l), "Bright");
+
+  // The sun at 23 S, 97 W: 34.04 degrees up at home, a daytime sky
+  Iss s = station(35.5f, -99.0f, 420.0f);
+  s.sunlit = true;
+  s.sun_lat = -23.0f;
+  s.sun_lon = -97.0f;
+  l = iss_look(kLat, kLon, s);
+  CHECK_NEAR(l.sun_deg, 34.04, 0.3);
+  CHECK(!l.bright);
+  CHECK_STR(iss_seen_text(l), "Daytime");
+
+  // The sun at 23 S, 83 E: 80.04 under; the station in the Earth's shadow
+  s.sun_lon = 83.0f;
+  s.sunlit = false;
+  l = iss_look(kLat, kLon, s);
+  CHECK_NEAR(l.sun_deg, -80.04, 0.3);
+  CHECK(!l.bright);
+  CHECK_STR(iss_seen_text(l), "In shadow");
+
+  // Twilight: the sun under the horizon but above -6 is still too light
+  s.sunlit = true;
+  s.sun_lat = kLat - 94.0f;  // 94 degrees of arc south along home's meridian: the sun 4 under
+  s.sun_lon = kLon;
+  l = iss_look(kLat, kLon, s);
+  CHECK_NEAR(l.sun_deg, -4.0, 0.1);
+  CHECK(!l.bright);
+  s.sun_lat = kLat - 97.0f;  // 7 under: dark enough
+  l = iss_look(kLat, kLon, s);
+  CHECK_NEAR(l.sun_deg, -7.0, 0.1);
+  CHECK(l.bright);
+}
+
+static void test_advance_and_gap() {
+  // Two reads 15 s apart, crossing the date line: a degree north and a
+  // degree east each, so 15 s later another
+  Iss a = station(10.0f, 179.5f, 420.0f), b = station(11.0f, -179.5f, 420.0f);
+  a.at = 1000;
+  b.at = 1015;
+  Iss c = iss_advance(a, b, 15.0f);
+  CHECK_NEAR(c.lat, 12.0, 1e-3);
+  CHECK_NEAR(c.lon, -178.5, 1e-3);
+  c = iss_advance(a, b, 0.0f);
+  CHECK_NEAR(c.lon, -179.5, 1e-3);
+  // Too far apart, the same time, or out of order: the newest as it is
+  a.at = 1015 - 151;
+  CHECK_NEAR(iss_advance(a, b, 15.0f).lat, 11.0, 1e-6);
+  a.at = 1015;
+  CHECK_NEAR(iss_advance(a, b, 15.0f).lat, 11.0, 1e-6);
+  a.at = 1020;
+  CHECK_NEAR(iss_advance(a, b, 15.0f).lat, 11.0, 1e-6);
+  // Only one read so far
+  CHECK_NEAR(iss_advance(Iss{}, b, 15.0f).lat, 11.0, 1e-6);
+
+  // Every 15 s within 2,500 km, every 2 minutes farther or unknown
+  IssLook l;
+  l.ground_km = 2400.0f;
+  CHECK(iss_gap_ms(l) == 15000);
+  l.ground_km = 2600.0f;
+  CHECK(iss_gap_ms(l) == 120000);
+  CHECK(iss_gap_ms(IssLook{}) == 120000);
+  // The station can't rise between two far reads: 2 minutes at 7.7 km/s
+  // from 2,500 km is still 1,580 km out, under 10 degrees
+  CHECK(iss_up_deg(kIssNearKm - 7.7f * kIssFarMs / 1000.0f, 420.0f) < kIssMinUpDeg);
+}
+
+// Whether a new read logs a pass, from the two reads as they were read.
+// Due north of home along the meridian, a degree of latitude is 111.19 km:
+// 12.6 degrees is 1,401 km out (9.8 up, under 10) and 9.0 is 1,001 km
+// (17.5 up), the elevations test_angles worked out by hand.
+static void test_pass_change() {
+  Iss low = station(kLat + 12.6f, kLon, 420.0f), high = station(kLat + 9.0f, kLon, 420.0f);
+  low.at = 1000;
+  high.at = 1015;
+  CHECK(iss_look(kLat, kLon, low).up_deg < kIssMinUpDeg);
+  CHECK(iss_look(kLat, kLon, high).up_deg > kIssMinUpDeg);
+  // Rising through 10 degrees between two reads 15 s apart, and setting
+  CHECK(iss_pass_change(kLat, kLon, &low, high) == IssPass::ROSE);
+  CHECK(iss_pass_change(kLat, kLon, &high, low) == IssPass::SET);
+  // Up both times, or under both times: nothing to log
+  Iss higher = station(kLat + 5.0f, kLon, 420.0f);
+  CHECK(iss_pass_change(kLat, kLon, &high, higher) == IssPass::NONE);
+  Iss far = station(kLat + 30.0f, kLon, 420.0f);
+  CHECK(iss_pass_change(kLat, kLon, &far, low) == IssPass::NONE);
+  // The old way moved the last read on to the new one's time first, which
+  // put it where the new read is: the same side of 10 degrees, no line.
+  // From the stored read as it was, the rise shows.
+  const Iss moved = iss_advance(low, high, 0.0f);
+  CHECK(iss_pass_change(kLat, kLon, &moved, high) == IssPass::NONE);
+  // No recent read before it (the first, or Flights back after a while):
+  // counts as under, so a read mid pass logs it rising
+  CHECK(iss_pass_change(kLat, kLon, nullptr, high) == IssPass::ROSE);
+  CHECK(iss_pass_change(kLat, kLon, nullptr, low) == IssPass::NONE);
+  // A read with no position never counts as up
+  CHECK(iss_pass_change(kLat, kLon, &high, Iss{}) == IssPass::SET);
+}
+
+// When the next read is due, in ms from boot.
+static void test_read_due() {
+  // The first read at once
+  CHECK(iss_read_due(5000, 0, 0, 0, 0));
+  // Tried at 1 s while far: not again for 2 minutes
+  CHECK(!iss_read_due(31000, 1000, kIssFarMs, 0, 0));
+  CHECK(iss_read_due(121000, 1000, kIssFarMs, 0, 0));
+  // Near: every 15 s
+  CHECK(!iss_read_due(15999, 1000, kIssNearMs, 0, 0));
+  CHECK(iss_read_due(16000, 1000, kIssNearMs, 0, 0));
+  // Flights back up after 10 minutes on another page, the last read far:
+  // the gap ran on while it was down, so it reads at once
+  CHECK(iss_read_due(1000 + 600000, 1000, kIssFarMs, 0, 0));
+  // Back after 30 s: the far read's 2 minutes still hold, and the station
+  // can't rise in them (test_advance_and_gap)
+  CHECK(!iss_read_due(1000 + 30000, 1000, kIssFarMs, 0, 0));
+  // A failure's wait still runs: failed at 20 s with 30 s to wait
+  CHECK(!iss_read_due(31000, 0, kIssFarMs, 20000, 30000));
+  CHECK(iss_read_due(50000, 0, kIssFarMs, 20000, 30000));
+  // Across millis() wrapping: tried 1 s before the wrap, due 2 minutes on
+  const uint32_t before_wrap = 0xFFFFFFFFu - 999u;
+  CHECK(!iss_read_due(5000, before_wrap, kIssFarMs, 0, 0));
+  CHECK(iss_read_due(before_wrap + kIssFarMs, before_wrap, kIssFarMs, 0, 0));
+}
 
 static void test_far_distance() {
   // 50 mi is 80.47 km; 80 km in metric; the owner's own 50 mi or 80 km
@@ -176,10 +422,49 @@ static void test_clock_page() {
   CHECK(text(f, "Quiet sky") != nullptr);
 }
 
+static void test_iss_page() {
+  IssLook l = iss_look(kLat, kLon, station(35.5f, -99.0f, 420.0f));
+  l.bright = true;
+  F1Frame f = frame(128, 64);
+  fl_iss(f, l, "No planes within 10 mi");
+  const F1Text *t = text(f, "ISS");
+  CHECK(t != nullptr && t->font == F1Font::F16);
+  CHECK(text(f, "overhead") != nullptr);
+  t = text(f, "Space station");
+  CHECK(t != nullptr && t->rgb == kFlGold);
+  t = text(f, "Look NW, 49");
+  CHECK(t != nullptr && t->rgb == kFlCyan);
+  t = text(f, "Bright");
+  CHECK(t != nullptr && t->rgb == kFlWhite);
+  CHECK(text(f, "No planes within 10 mi") != nullptr);
+  // The station: its blue panels either side of the white body
+  CHECK(px(f, 24, 15) == f1_565(kFlWhite));
+  CHECK(px(f, 15, 15) == f1_565(0x2050D0));
+  CHECK(px(f, 33, 15) == f1_565(0x2050D0));
+
+  l.bright = false;
+  l.sun_deg = 20.0f;
+  f = frame(64, 64);
+  fl_iss(f, l, "Quiet sky");
+  CHECK(text(f, "ISS") != nullptr);
+  CHECK(text(f, "Look NW") != nullptr);
+  CHECK(text(f, "49") != nullptr);
+  t = text(f, "Daytime");
+  CHECK(t != nullptr && t->rgb == kFlGrey);
+  CHECK(text(f, "Quiet sky") == nullptr);  // no room on one panel
+}
+
 int main() {
+  test_parse();
+  test_angles();
+  test_bright();
+  test_advance_and_gap();
+  test_pass_change();
+  test_read_due();
   test_far_distance();
   test_choice();
   test_quiet();
   test_clock_page();
+  test_iss_page();
   return done("test_flights_empty");
 }

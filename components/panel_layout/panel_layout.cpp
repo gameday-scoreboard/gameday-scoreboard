@@ -46,10 +46,11 @@ static Hub75PanelLayout zigzag(Hub75PanelLayout serpentine) {
   }
 }
 
-// One row is a plain chain. Two rows take the build's serpentine layout, the
-// bottom row upside down (the short cable), or its zigzag twin, every row the
-// same way up (the long cable back to the start side). The data enters the
-// top row first either way.
+// One row is a plain chain. Two rows take the build's serpentine layout, or
+// its zigzag twin, every row the same way up (the long cable back to the
+// start side). With the default grid_start, TOP_RIGHT_DOWN, the serpentine
+// layout turns the bottom row upside down (the short cable) and the data
+// enters the top row first either way; the other grid_start corners differ.
 static void set_layout(hub75::HUB75Display *display, uint16_t cols, uint16_t rows, Hub75PanelLayout layout) {
   Hub75Config &config = display->*get(ConfigTag());
   config.layout_cols = cols;
@@ -166,12 +167,23 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
   }
   if (cols == this->cols_ && rows == this->rows_)
     return;
+  // Both saves or neither, and no restart without them: a width saved without
+  // its rows boots another shape, or one the list refuses and replaces with the
+  // default size. The device page reads the state back and says the change
+  // didn't save.
+  if (!this->store_(this->pref_, cols)) {
+    ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
+    return;
+  }
+  if (!this->store_(this->rows_pref_, rows)) {
+    if (!this->store_(this->pref_, this->cols_))
+      ESP_LOGW(TAG, "Couldn't put the saved width back to %u: the next restart may come up %ux%u", this->cols_, cols, this->rows_);
+    ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
+    return;
+  }
   ESP_LOGI(TAG, "Panel shape %ux%u -> %ux%u, restarting", this->cols_, this->rows_, cols, rows);
   this->cols_ = cols;
   this->rows_ = rows;
-  this->pref_.save(&this->cols_);
-  this->rows_pref_.save(&this->rows_);
-  global_preferences->sync();
   App.scheduler.set_timeout(this, "reboot", 1000, []() { App.safe_reboot(); });
 }
 
