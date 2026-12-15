@@ -7305,7 +7305,9 @@ bool GamedayComponent::wx_due_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  if (!(this->weather_on() || this->wxp_on_ || this->walk_home_up_()) || !this->wx_place_known_() ||
+  // Flights reads it too while it is up with the weather picked for an empty sky.
+  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
+  if (!(this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) || !this->wx_place_known_() ||
       !this->clock_set_() ||
       this->demo_playing_() ||
       ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
@@ -7913,6 +7915,8 @@ void GamedayComponent::load_fl_() {
     this->fl_.rare = 0;
   if (this->fl_.kind >= ::espn::kFlRareKinds)
     this->fl_.kind = 0;
+  if (this->fl_.empty >= ::espn::kFlEmptyPicks)
+    this->fl_.empty = 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7925,7 +7929,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   if (memcmp(&p, &this->fl_, sizeof(p)) == 0)
     return;
   const bool rx = strcmp(p.rx, this->fl_.rx) != 0, key = strcmp(p.key, this->fl_.key) != 0;
-  const bool rad = p.rad != this->fl_.rad;
+  const bool rad = p.rad != this->fl_.rad || p.empty != this->fl_.empty;
   this->fl_ = p;
   if (rx) {
     // A new receiver gets its own tries, starting now.
@@ -7941,7 +7945,9 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
     ESP_LOGI(TAG, "Flights: adsb.lol key %s", p.key[0] != '\0' ? "set" : "cleared");
   }
   if (rad) {
-    // Read the new distance now; until then the page draws the planes within it.
+    // Read the new distance now; until then the page draws the planes within
+    // it. The next read finds out again whether the sky is empty.
+    this->fl_far_ = false;
     this->fl_rx_ms_ = 0;
     this->fl_lol_ms_ = 0;
   }
@@ -7949,10 +7955,14 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   this->fl_radius_text_(radius, sizeof(radius));
   static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board",
                                                                     "the trip"};
-  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s", radius, kLooks[this->fl_.look],
+  static const char *const kEmpty[::espn::kFlEmptyPicks] = {"looks farther out", "shows the weather",
+                                                            "shows the clock"};
+  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s; an empty sky %s", radius,
+           kLooks[this->fl_.look],
            this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF            ? "off"
            : this->fl_.kind == (uint8_t) ::espn::FlRareKind::MILITARY ? "on Flights, military"
-                                                                        : "on Flights, notable");
+                                                                        : "on Flights, notable",
+           kEmpty[this->fl_.empty]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -8068,7 +8078,7 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
   } else {
     j.fl_lat = this->wx_.lat;
     j.fl_lon = this->wx_.lon;
-    j.fl_radius_km = this->fl_radius_km_();
+    j.fl_radius_km = this->fl_read_km_();
     if (kind == 1) {
       j.fl_url = ::espn::receiver_url(this->fl_.rx);
       this->fl_rx_ms_ = now;
@@ -8195,11 +8205,22 @@ void GamedayComponent::apply_fl_job_() {
   }
   this->fl_err_ = ::espn::FlErr::NONE;
   if (j.fl_lat != this->wx_.lat || j.fl_lon != this->wx_.lon ||
-      j.fl_radius_km != this->fl_radius_km_())
+      j.fl_radius_km != this->fl_read_km_())
     return;  // the town or the distance changed meanwhile; the next read is for the new ones
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
+  this->fl_read_far_km_ = j.fl_radius_km;
+  // Looking farther out: no plane within the distance, so the next reads go
+  // farther until one is within it again.
+  const bool far = ::espn::fl_far_after(this->fl_.empty, sky, this->fl_radius_km_());
+  if (far != this->fl_far_) {
+    // The next read, when it is due, goes to the new distance: a far read
+    // holds the planes within the distance too, so nothing is read twice.
+    this->fl_far_ = far;
+    ESP_LOGI(TAG, far ? "Flights: no planes within the distance, looking farther out"
+                      : "Flights: a plane within the distance again");
+  }
   const int card = ::espn::pick_card(sky, this->fl_card_, (::espn::FlRareMode) this->fl_.rare,
                                      (::espn::FlRareKind) this->fl_.kind);
   if (card >= 0 && strcmp(sky.p[card].hex, this->fl_card_) != 0) {
@@ -8239,29 +8260,77 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   ::espn::Sky sky;
   int card = -1;
   const ::espn::Route *route = nullptr;
-  if (in.home && in.fresh) {
-    const float secs = (float) (now - this->fl_read_ms_) / 1000.0f;
-    const float radius_km = this->fl_radius_km_();
+  const float secs = (float) (now - this->fl_read_ms_) / 1000.0f;
+  auto planes_within = [&](float km) {
     const ::espn::Sky &read = this->fl_data_.sky;
+    sky.n = 0;
     for (uint8_t i = 0; i < read.n; i++) {
       ::espn::Plane p = read.p[i];
       ::espn::plane_advance(p, secs, this->wx_.lat, this->wx_.lon);
-      if (p.dist_km <= radius_km)
+      if (p.dist_km <= km)
         ::espn::detail::sky_insert(sky, p);
     }
+  };
+  auto route_for = [&](int i) {
+    const FlRouteSlot *r = this->fl_route_slot_(sky.p[i].call);
+    return r != nullptr && ::espn::route_fits(r->route, sky.p[i]) ? &r->route : nullptr;
+  };
+  if (in.home && in.fresh) {
+    planes_within(this->fl_radius_km_());
     for (uint8_t i = 0; i < sky.n && this->fl_card_[0] != '\0'; i++)
       if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
         card = i;
     if (card < 0)
       card = ::espn::pick_card(sky, nullptr, (::espn::FlRareMode) this->fl_.rare,
                                (::espn::FlRareKind) this->fl_.kind);
-    if (card >= 0) {
-      const FlRouteSlot *r = this->fl_route_slot_(sky.p[card].call);
-      if (r != nullptr && ::espn::route_fits(r->route, sky.p[card]))
-        route = &r->route;
+    if (card >= 0)
+      route = route_for(card);
+  }
+  // What the planes are doing, for under the clock.
+  char quiet[32] = "";
+  if (in.home && in.fresh)
+    ::espn::fl_planes_line(quiet, sizeof(quiet), sky.n, radius, in.wide);
+  ::espn::fl_compose(in, sky, card, route, v);
+  if (v.screen == ::espn::FlScreen::MESSAGE && in.home && in.fresh && sky.n == 0) {
+    // No plane within the distance: what the owner picked for an empty sky
+    const bool forecast =
+        this->wx_forecast_.valid && this->wx_read_ms_ != 0 && now - this->wx_read_ms_ < ::espn::kWxFreshMs;
+    const ::espn::FlEmpty pick = ::espn::fl_empty_screen(this->fl_.empty, this->fl_far_, forecast, this->clock_set_());
+    if (pick == ::espn::FlEmpty::WEATHER) {
+      v.weather = true;
+      return false;
+    }
+    if (pick == ::espn::FlEmpty::CLOCK) {
+      const ESPTime t = this->time_->now();
+      char date[24];
+      ::espn::fl_date_text(date, sizeof(date), t.day_of_week - 1, t.month, t.day_of_month, f.w >= 128);
+      ::espn::fl_clock(f, t.hour, t.minute, date, quiet);
+      return true;
+    }
+    if (pick == ::espn::FlEmpty::FARTHER) {
+      const float far_km = ::espn::fl_far_km(this->fl_.rad, in.metric);
+      char far[16];
+      snprintf(far, sizeof(far), "%ld %s", lroundf(in.metric ? far_km : far_km / ::espn::kKmPerMi),
+               in.metric ? "km" : "mi");
+      planes_within(far_km);
+      if (sky.n == 0) {
+        char sub[48];
+        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_read_far_km_, far_km);
+        ::espn::fl_message(v, "Quiet sky", sub);
+        return false;
+      }
+      ::espn::FlScene s;
+      s.sky = &sky;
+      s.card = 0;  // the nearest
+      s.route = route_for(0);
+      s.radius_km = far_km;
+      s.radius = far;
+      s.metric = in.metric;
+      s.ms = now - this->fl_on_ms_;
+      ::espn::fl_quiet(f, s, far);
+      return true;
     }
   }
-  ::espn::fl_compose(in, sky, card, route, v);
   if (v.screen == ::espn::FlScreen::MESSAGE || card < 0)
     return false;
   ::espn::FlScene s;
@@ -9433,12 +9502,15 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // adsb.lol's wait after a failure. err: the last read's failure, "none",
   // "net" (no answer), "limit" (adsb.lol's limit) or "http". place: the
   // weather town it centers on, "" for none. radius: the distance as the
-  // page says it.
+  // page says it. far: no plane within it, so the reads look farther out
+  // (flempty 0). flempty: an empty sky's page, 0 looks farther out, 1 the
+  // weather, 2 the clock.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;
   doc["flrare"] = this->fl_.rare;
   doc["flkind"] = this->fl_.kind;
+  doc["flempty"] = this->fl_.empty;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -9455,6 +9527,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     fl["err"] = ::espn::fl_err_word(this->fl_err_);
     fl["place"] = (const char *) this->wx_.place;
     fl["radius"] = (const char *) radius;
+    fl["far"] = this->fl_far_;
   }
   // The F1 page (racing.h): its settings, and f1, what the page is doing.
   // on: it is up on a lit screen, so it reads. gp: the race weekend ESPN
@@ -12891,6 +12964,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_KIND:
         fl.kind = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_EMPTY:
+        fl.empty = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));

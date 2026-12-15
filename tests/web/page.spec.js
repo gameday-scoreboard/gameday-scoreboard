@@ -5253,6 +5253,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(1).click();
   await expectSet(request, { flrare: "0" });
   await expect(page.locator("#flKindChips")).toBeVisible();
+  // When the sky is empty: looking farther out until another is picked
+  const empty = page.locator("#flEmptyChips .chip");
+  await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
+  await expect(page.locator("#flEmptyChips .chip.on")).toHaveText("Look farther out");
+  await empty.nth(2).click();
+  await expectSet(request, { flempty: "2" });
+  await expect.poll(async () => (await deviceState(request)).flempty).toBe(2);
+  await expect(page.locator("#flEmptyChips .chip.on")).toHaveText("Show the clock");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
   // A panel from before rare planes: no rows for them
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
@@ -5267,6 +5275,15 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await pickPage(page, "Flights");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
+});
+
+test("flights page: firmware without the empty sky setting doesn't show it", async ({ page, request }) => {
+  await reset(request, Object.assign({ flempty: null }, flTown));
+  await page.goto("/");
+  await pickPage(page, "Flights");
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
+  await expect(page.locator("#flEmptyChips")).toBeHidden();
+  await expect(page.locator("#flEmptySub")).toBeHidden();
 });
 
 test("flights: Within and Look post, in the weather's units, and the card says where home is", async ({ page, request }) => {
