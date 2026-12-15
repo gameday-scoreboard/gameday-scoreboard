@@ -87,7 +87,10 @@ static std::string upload(MediaStore &s, const std::vector<uint8_t> &d, const ch
   const size_t n = send < d.size() ? send : d.size();
   for (size_t at = 0; at < n; at += piece)
     s.append(d.data() + at, (n - at) < piece ? n - at : piece);
-  return s.commit(name, id);
+  char err[128];
+  const bool kept = s.commit(name, id, err, sizeof(err));
+  CHECK(kept == (err[0] == '\0'));
+  return err;
 }
 
 struct Listed {
@@ -130,6 +133,13 @@ static void test_names() {
   // One that fits stays.
   lib_set_name(it, "Caf\xC3\xA9");
   CHECK(std::strcmp(it.name, "Caf\xC3\xA9") == 0);
+  // Broken UTF-8 goes: a stray continuation byte, a lead byte with no
+  // follower, an overlong form and a byte no UTF-8 uses. The letters around stay.
+  lib_set_name(it, "a\x80" "b\xC3" "c\xC0\xAF" "d\xFF" "e\xE2\x82" "f\xF0\x9F\x8F\x88");
+  CHECK(std::strcmp(it.name, "abcdef\xF0\x9F\x8F\x88") == 0);
+  // A four-byte letter that would be cut goes whole: 28 letters, then one.
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz01\xF0\x9F\x8F\x88");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz01") == 0);
   // Nothing left: a plain name.
   lib_set_name(it, "\"\"");
   CHECK(std::strcmp(it.name, "Picture") == 0);
@@ -265,7 +275,9 @@ static void test_refusals() {
   CHECK(upload(s, wide, "Wide", id) == pic_too_big_text());
 
   // A commit with no upload begun says the file was empty.
-  CHECK(s.commit("Nothing", id) == "That file is empty.");
+  char err[128];
+  CHECK(!s.commit("Nothing", id, err, sizeof(err)));
+  CHECK(std::strcmp(err, "That file is empty.") == 0);
 
   // The library keeps 200 pictures.
   std::vector<uint8_t> still = load("still.gif");
@@ -333,15 +345,85 @@ static void test_rename_delete_restart() {
     again.setup(g_dir.c_str(), free_bytes, png_check);
     CHECK(again.count() == 2);
   }
-  // A damaged index starts an empty list rather than a wrong one.
+  // A damaged index starts an empty list rather than a wrong one, and the
+  // picture files it named go, so the room comes back.
   {
     FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
     fputs("not an index", f);
     fclose(f);
+    CHECK(files_in_dir() == 3);
     MediaStore s;
     CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
     CHECK(s.count() == 0);
+    CHECK(files_in_dir() == 1);
+    CHECK(exists("index.bin"));
   }
+}
+
+static void test_save_fails() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("blue.png");
+  uint32_t ia = 0, ib = 0, ic = 0;
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  upload(s, c, "C", ic);
+  // A folder where the index's temporary file goes makes every save fail.
+  CHECK(mkdir((g_dir + "/index.tmp").c_str(), 0755) == 0);
+  CHECK(!s.rename(ib, "New"));
+  LibItem it;
+  CHECK(s.find(ib, it) && std::strcmp(it.name, "B") == 0);
+  CHECK(!s.remove(ib));
+  CHECK(s.count() == 3);
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 3 && l[1].id == ib);
+  char file[32];
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) ib);
+  CHECK(exists(file));
+  // An upload that can't be listed leaves no file behind.
+  uint32_t id = 0;
+  CHECK(upload(s, a, "D", id) == "The panel couldn't save that picture.");
+  CHECK(id == 0 && s.count() == 3);
+  rmdir((g_dir + "/index.tmp").c_str());
+  // After a restart the list is the one last saved, every file still there.
+  MediaStore again;
+  again.setup(g_dir.c_str(), free_bytes, png_check);
+  l = listed(again);
+  CHECK(l.size() == 3);
+  if (l.size() == 3)
+    CHECK(l[0].id == ia && l[1].id == ib && std::strcmp(l[1].name, "B") == 0 && l[2].id == ic);
+  CHECK(files_in_dir() == 4);  // three pictures and the index
+}
+
+static void test_strays() {
+  // A power cut between a picture's move and the index's save leaves a file
+  // no list names: the next start removes it and keeps the rest.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif");
+  uint32_t ia = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    upload(s, a, "A", ia);
+  }
+  char stray[32];
+  snprintf(stray, sizeof(stray), "%08x.png", (unsigned) (ia + 1));
+  for (const char *name : {(const char *) stray, "notes.txt", "0000001.gif", "0000000g.gif"}) {
+    FILE *f = fopen((g_dir + "/" + name).c_str(), "wb");
+    fputs("left over", f);
+    fclose(f);
+  }
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  CHECK(s.count() == 1);
+  CHECK(!exists(stray));
+  // Files that aren't the store's own picture names stay.
+  CHECK(exists("notes.txt") && exists("0000001.gif") && exists("0000000g.gif"));
+  // The next picture never takes the stray's id.
+  uint32_t id = 0;
+  CHECK(upload(s, a, "B", id) == "");
+  CHECK(id > ia + 1);
 }
 
 static void test_no_storage() {
@@ -353,7 +435,13 @@ static void test_no_storage() {
   uint8_t byte = 0;
   s.append(&byte, 1);
   uint32_t id = 5;
-  CHECK(s.commit("X", id) == "This panel has no room set aside for a picture library.");
+  char err[128];
+  CHECK(!s.commit("X", id, err, sizeof(err)));
+  CHECK(std::strcmp(err, "This panel has no room set aside for a picture library.") == 0);
+  // A short buffer gets a cut text, never more than it holds.
+  char small[8];
+  CHECK(!s.commit("X", id, small, sizeof(small)));
+  CHECK(std::strcmp(small, "This pa") == 0);
   CHECK(id == 0);
   CHECK(!s.remove(1));
   CHECK(!s.rename(1, "Y"));
@@ -378,6 +466,8 @@ int main() {
   test_upload_list_send();
   test_refusals();
   test_rename_delete_restart();
+  test_save_fails();
+  test_strays();
   test_no_storage();
   wipe_dir();
   rmdir(dir);

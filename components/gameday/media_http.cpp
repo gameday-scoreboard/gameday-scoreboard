@@ -140,15 +140,22 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     store->abort();  // a body sent along with them is no upload
   if (request->hasParam("delete")) {
     const std::string list = request->arg("delete");
-    int deleted = 0;
+    int deleted = 0, kept = 0;
     for (const char *p = list.c_str(); *p != '\0';) {
       char *end = nullptr;
       const uint32_t id = (uint32_t) strtoul(p, &end, 10);
       if (end == p)
         break;
+      ::espn::LibItem it;
       if (store->remove(id))
         deleted++;
+      else if (store->find(id, it))
+        kept++;  // on the panel, but the list couldn't be saved
       p = *end == ',' ? end + 1 : end;
+    }
+    if (kept > 0) {
+      request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
+      return;
     }
     char buf[48];
     snprintf(buf, sizeof(buf), "{\"ok\":true,\"deleted\":%d}", deleted);
@@ -157,8 +164,14 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   }
   const std::string name = request->arg("name");
   if (request->hasParam("set")) {
-    if (!store->rename(arg_id(request, "set"), name.c_str())) {
+    const uint32_t id = arg_id(request, "set");
+    ::espn::LibItem it;
+    if (!store->find(id, it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    if (!store->rename(id, name.c_str())) {
+      request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
       return;
     }
     request->send(200, "application/json", "{\"ok\":true}");
@@ -166,12 +179,12 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   }
   // An upload: library_body_ wrote it to a file as it arrived.
   uint32_t id = 0;
-  const std::string error = store->commit(name.c_str(), id);
-  if (!error.empty()) {
-    ESP_LOGW(TAG, "Picture refused: %s", error.c_str());
+  char error[128];
+  if (!store->commit(name.c_str(), id, error, sizeof(error))) {
+    ESP_LOGW(TAG, "Picture refused: %s", error);
     char buf[160];
     // The store's own sentences, none with a quote in it.
-    snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", error.c_str());
+    snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", error);
     request->send(400, "application/json", buf);
     return;
   }
