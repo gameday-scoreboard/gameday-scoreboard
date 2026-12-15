@@ -105,16 +105,25 @@ void GamedayComponent::library_hide_() {
   this->fire_action_("picture");
 }
 
+bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr && this->lib_view_->now_id != 0; }
+
+// Over the Effects page, "show_now" pauses the effect and "show_now_done"
+// starts it again (pages/effects.yaml gd_fx_hold, gd_fx_unhold): the
+// effect draws with LVGL paused, so the picture would play unseen.
 void GamedayComponent::library_now_(uint32_t id) {
   LibView *v = this->lib_view_;
   if (v == nullptr)
     return;
-  if (v->now_id != 0)
-    this->library_now_end_();
-  this->library_hide_();  // one picture is decoded at a time
+  const bool was = v->now_id != 0;
+  if (was)
+    this->library_now_end_(false);  // the next picture follows: the effect stays paused
+  this->library_hide_();            // one picture is decoded at a time
   LibItem it;
-  if (!load(this->media_, this->pictures_, id, it))
+  if (!load(this->media_, this->pictures_, id, it)) {
+    if (was)
+      this->fire_action_("show_now_done");
     return;
+  }
   if (v->top == nullptr) {
     v->top = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(v->top);
@@ -149,9 +158,10 @@ void GamedayComponent::library_now_(uint32_t id) {
   v->now_ms = millis();
   ESP_LOGI(TAG, "Show now: \"%s\" (%u), %ux%u on %dx%d, for %u s", it.name, (unsigned) id, w, h, (int) W, (int) H,
            (unsigned) (this->pictures_.page_ms() / 1000));
+  this->fire_action_("show_now");
 }
 
-void GamedayComponent::library_now_end_() {
+void GamedayComponent::library_now_end_(bool tell) {
   LibView *v = this->lib_view_;
   if (v == nullptr || v->now_id == 0)
     return;
@@ -161,6 +171,8 @@ void GamedayComponent::library_now_end_() {
   this->pictures_.hide();
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
   ESP_LOGI(TAG, "Show now: done");
+  if (tell)
+    this->fire_action_("show_now_done");
 }
 
 void GamedayComponent::library_tick_() {
