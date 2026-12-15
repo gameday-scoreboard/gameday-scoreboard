@@ -307,8 +307,8 @@ build/test_flights_rare: test_flights_rare.cpp flights_scene_fixture.h $(PARSER_
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_rare.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
-# The Flights page with an empty sky (flights_empty.h): the choice, looking
-# farther out, and the drawings at every screen size.
+# The Flights page with an empty sky and the Space Station passing over
+# (flights_empty.h, flights_iss.h): angles worked out apart from the code.
 build/test_flights_empty: test_flights_empty.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_empty.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)

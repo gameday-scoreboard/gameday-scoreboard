@@ -314,6 +314,10 @@ On Android, with **Showing** on the Board set to **Flights**, **When the sky is 
 :::
 
 :::note[Coming in the next app update]
+On iPhone, with **Showing** on the Board set to **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under it, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock** (see [When the sky is empty](/using/flights/#when-the-sky-is-empty)). **Show the Space Station passing over** is a switch (see [The Space Station](/using/flights/#the-space-station)). The line under **Showing** says when the panel is looking farther out, like **No planes within 10 mi, showing the nearest out to 50 mi, from adsb.lol, read 20 s ago**, and starts with how high the Station is while the panel shows it, like **Showing the Space Station, 34° up. 2 planes nearby, from adsb.lol, read 20 s ago**. Each shows once the panel runs firmware with it. The demo panel has both.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware with the F1 page. While it's on **F1**, a line under it says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**, with **F1 settings**. **Customize** has **F1** after **Flights**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. The same status line is at the bottom of the card. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
 :::
 

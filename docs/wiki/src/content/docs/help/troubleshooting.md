@@ -81,7 +81,8 @@ Open the device page, go to the Device tab and open **Panel size**. Tap the size
 | --- | --- |
 | The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
 | A single 64x64 panel | **64x64** |
-| Two 128x64 panels side by side, or one above the other (a 256x64 or 128x128 screen you built) | Not here: **Panel size** has only the one-row sizes. Click **Run setup** under **Setup** on the Device tab, pick **Quick start** or **Make it yours**, and pick **256x64** or **128x128** on its first screen. See [On a 256x64 or 128x128 screen](/using/panel-sizes/#on-a-256x64-or-128x128-screen). |
+| Two 128x64 panels side by side (a 256x64 screen you built) | **256x64** |
+| Two 128x64 panels, one above the other (a 128x128 screen you built) | **128x128** |
 
 The panel restarts with the new layout.
 

@@ -27,7 +27,8 @@ class PanelLayout : public Component {
   uint8_t rows() const { return this->rows_; }
   uint8_t max_cols() const { return this->max_cols_; }
   uint8_t max_rows() const { return this->max_rows_; }
-  // Saves the new shape and reboots a second later so the page can answer.
+  // Saves the new shape and reboots a second later so the page can answer;
+  // a shape that didn't save keeps the old one and doesn't reboot.
   void set_shape(uint8_t cols, uint8_t rows);
   // What a bigger screen shows (panel_shape.h kBigGame, kBigScores). A change
   // is saved and restarts the device, as a new shape does.
@@ -35,7 +36,7 @@ class PanelLayout : public Component {
   bool bigger() const { return panel_shape::bigger(this->cols_, this->rows_); }
   bool big_game() const { return panel_shape::big_game(this->cols_, this->rows_, this->big_); }
   void set_big(uint8_t big);
-  // Two rows wired serpentine: one row hangs upside down, for builds
+  // Two rows wired serpentine: the bottom row hangs upside down, for builds
   // whose short cables can't reach back across. Off, every row is the same way
   // up. A change is saved and restarts a screen that has two rows.
   bool serpentine() const { return this->serpentine_; }

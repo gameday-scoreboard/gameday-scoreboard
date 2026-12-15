@@ -274,8 +274,11 @@ script:
                                  id(tt_news), id(tt_season)})
             lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
+          // A celebration covers the middle too, over the card under it and,
+          // on the square, over the bottom of the big game's logos and its
+          // scores, the same place on every page so no card peeks out.
           lv_obj_set_size(id(tt_splash), W, 64);
-          lv_obj_set_x(id(tt_splash), strip_big ? 64 : 0);
+          lv_obj_set_pos(id(tt_splash), strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_width(id(tt_splash_lbl), W);
           lv_obj_set_width(id(tt_no_game_msg_lbl), W);
           // Centered both ways, so a message that wraps to three lines on a
