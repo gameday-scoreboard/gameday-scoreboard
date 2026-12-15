@@ -190,7 +190,11 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
     std::lock_guard<std::mutex> guard(this->lock_);
     this->save_index_();
   }
-  ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (this->free_() / 1024));
+  size_t room;
+  if (this->free_(room))
+    ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (room / 1024));
+  else
+    ESP_LOGW(TAG, "Media library: %d pictures, free space unread", this->count_);
   return true;
 }
 
@@ -316,7 +320,10 @@ void MediaStore::begin(size_t total) {
   this->up_total_ = total;
   this->up_bytes_ = 0;
   this->up_failed_ = false;
-  if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || !::espn::lib_fits(total, this->free_())) {
+  size_t room = 0;
+  this->up_unread_ = this->ready_ && !this->free_(room);
+  if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || this->up_unread_ ||
+      !::espn::lib_fits(total, room)) {
     this->up_failed_ = true;  // commit() says which
     return;
   }
@@ -371,10 +378,19 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     snprintf(err, n, "That file is too big; a picture can be up to %u KB.", (unsigned) (::espn::kLibMaxBytes / 1024));
     return false;
   }
-  if (this->up_fd_ < 0 && !::espn::lib_fits(total, this->free_())) {
-    this->abort();
-    snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
-    return false;
+  if (this->up_fd_ < 0) {
+    // A free space that didn't read is never taken for a full library.
+    size_t room = 0;
+    if (this->up_unread_ || !this->free_(room)) {
+      this->abort();
+      snprintf(err, n, "%s", "The panel couldn't read its storage area. Try again.");
+      return false;
+    }
+    if (!::espn::lib_fits(total, room)) {
+      this->abort();
+      snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
+      return false;
+    }
   }
   if (this->up_failed_ || this->up_fd_ < 0 || this->up_bytes_ != total) {
     this->abort();

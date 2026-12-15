@@ -12,6 +12,7 @@
 
 #include <esp_littlefs.h>
 #include <esp_partition.h>
+#include <nvs.h>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -29,6 +30,8 @@ static std::atomic<bool> g_present{false};
 // What setup() found, for dump_config (main loop only).
 static const char *g_why_absent = "not set up";
 static bool g_formatted = false;
+// Why it was formatted, for the format warning: blank or never mounted here.
+static const char *g_format_why = "";
 static uint32_t g_mount_ms = 0;
 
 bool present() { return g_present.load(std::memory_order_acquire); }
@@ -73,18 +76,47 @@ size_t total() {
   return space(t, u) ? t : 0;
 }
 
-// True when block 0 or block 1 of the area starts with a LittleFS superblock
-// (storage_path.h). False for a blank area or one holding an old app slot's
-// bytes, and when neither block could be read.
-static bool holds_file_system(const esp_partition_t *part) {
+// Reads the start of blocks 0 and 1 for a superblock's name
+// (storage_path.h read_area). A block whose read fails counts as unknown,
+// never as blank.
+static AreaRead read_start(const esp_partition_t *part) {
   static constexpr size_t BLOCK = 4096;  // LittleFS's block here: one flash sector
-  for (size_t block = 0; block < 2; block++) {
-    unsigned char start[16];
-    if (esp_partition_read(part, block * BLOCK, start, sizeof(start)) == ESP_OK &&
-        has_littlefs_magic(start, sizeof(start)))
-      return true;
-  }
-  return false;
+  unsigned char b0[16], b1[16];
+  const bool ok0 = esp_partition_read(part, 0, b0, sizeof(b0)) == ESP_OK;
+  const bool ok1 = esp_partition_read(part, BLOCK, b1, sizeof(b1)) == ESP_OK;
+  return read_area(ok0 ? b0 : nullptr, ok1 ? b1 : nullptr, sizeof(b0));
+}
+
+// "The area has mounted on this panel": one byte in an NVS namespace of its
+// own, written the first time a mount succeeds. Factory Reset erases all of
+// NVS (panel_layout.cpp factory_reset()), so it is unset again after one.
+// Keep the names: a later build that reads another key would format an
+// area this one filled.
+static const char *const MOUNTED_NAMESPACE = "storage";
+static const char *const MOUNTED_KEY = "mounted";
+
+static MountedBefore load_mounted() {
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(MOUNTED_NAMESPACE, NVS_READONLY, &h);
+  if (err == ESP_ERR_NVS_NOT_FOUND)  // the namespace was never written
+    return MountedBefore::NO;
+  if (err != ESP_OK)
+    return MountedBefore::UNKNOWN;
+  uint8_t value = 0;
+  err = nvs_get_u8(h, MOUNTED_KEY, &value);
+  nvs_close(h);
+  if (err == ESP_ERR_NVS_NOT_FOUND)
+    return MountedBefore::NO;
+  return err == ESP_OK ? MountedBefore::YES : MountedBefore::UNKNOWN;
+}
+
+static bool save_mounted() {
+  nvs_handle_t h;
+  if (nvs_open(MOUNTED_NAMESPACE, NVS_READWRITE, &h) != ESP_OK)
+    return false;
+  const bool ok = nvs_set_u8(h, MOUNTED_KEY, 1) == ESP_OK && nvs_commit(h) == ESP_OK;
+  nvs_close(h);
+  return ok;
 }
 
 static esp_err_t mount(const esp_partition_t *part, bool format) {
@@ -106,37 +138,59 @@ void StorageComponent::setup() {
     ESP_LOGI(TAG, "No storage area in this panel's flash map; features that keep files stay hidden");
     return;
   }
+  const MountedBefore before = load_mounted();
   const uint32_t start = millis();
   esp_err_t err = mount(part, false);
-  if (err == ESP_FAIL && !holds_file_system(part)) {
-    // A blank area (a new unit after the factory flash erased the chip) or
-    // one holding an old app slot's bytes (a panel moved to this map) has no
-    // file system yet. LittleFS's format writes only its first blocks, so
-    // this takes well under a second, not an erase of all 11.5 MiB.
-    g_formatted = true;
-    err = mount(part, true);
-  } else if (err == ESP_FAIL) {
-    // A file system is there but didn't mount: a read error, a damaged
-    // superblock, or one a later build wrote that this one can't read. A
-    // format would lose every file an owner kept, so the area stays absent
-    // until a build or a restart can mount it.
-    g_why_absent = "the storage area holds files this build couldn't mount, so they were left as they are";
-    ESP_LOGE(TAG, "The storage area holds a file system that didn't mount; left as it is, features that keep "
-                  "files stay hidden");
-    return;
+  if (err == ESP_FAIL) {
+    const AreaRead area = read_start(part);
+    if (format_after_failed_mount(area, before)) {
+      // A blank area (a new unit after the factory flash erased the chip,
+      // or one holding an old app slot's bytes on a panel moved to this map)
+      // or one that has never mounted here (a first format cut off by a
+      // power loss, or after a Factory Reset) has nothing to lose.
+      // LittleFS's format writes only its first blocks, so this takes well
+      // under a second, not an erase of all 11.5 MiB.
+      g_formatted = true;
+      g_format_why = area == AreaRead::BLANK ? "it was blank" : "it had never mounted on this panel";
+      err = mount(part, true);
+    } else if (area == AreaRead::UNREADABLE) {
+      // The area's first blocks couldn't be read, so whether it holds files
+      // is unknown. Formatting could erase them; a later restart may read it.
+      g_why_absent = "the storage area couldn't be read, so it was left as it is";
+      ESP_LOGE(TAG, "Couldn't read the storage area; left as it is, features that keep files stay hidden");
+      return;
+    } else {
+      // A file system that has mounted here before (or NVS couldn't say)
+      // didn't mount: a read error, a damaged superblock, or one a later
+      // build wrote that this one can't read. A format would lose every file
+      // an owner kept, so the area stays absent until a build or a restart
+      // can mount it, or a Factory Reset lets the next boot format it.
+      g_why_absent = "the storage area holds files this build couldn't mount, so they were left as they are";
+      ESP_LOGE(TAG, "The storage area holds a file system that didn't mount; left as it is, features that keep "
+                    "files stay hidden (a Factory Reset lets the next start format it)");
+      return;
+    }
   }
   g_mount_ms = millis() - start;
   // A warning, so it stays in the problem report's ring (GET /gameday/report)
   // after the boot lines have scrolled away.
   if (g_formatted && err == ESP_OK)
-    ESP_LOGW(TAG, "The storage area didn't mount, so it was formatted in %" PRIu32 " ms (anything kept there is gone)",
-             g_mount_ms);
+    ESP_LOGW(TAG,
+             "The storage area didn't mount and %s, so it was formatted in %" PRIu32
+             " ms (anything kept there is gone)",
+             g_format_why, g_mount_ms);
   if (err != ESP_OK) {
     g_why_absent = "the storage area couldn't be mounted";
     ESP_LOGE(TAG, "Couldn't mount the storage area %s at 0x%" PRIx32 ": %s", part->label, part->address,
              esp_err_to_name(err));
     return;
   }
+  // Written once per panel (and again after a Factory Reset). A save that
+  // fails is tried again at every boot that mounts; until one lands, a boot
+  // where the area doesn't mount takes it for never mounted and formats it.
+  // A failed NVS write is logged here, so the problem report shows it.
+  if (before != MountedBefore::YES && !save_mounted())
+    ESP_LOGW(TAG, "Couldn't note in NVS that the storage area mounted");
   g_partition = part;
   g_present.store(true, std::memory_order_release);
   g_why_absent = "";
