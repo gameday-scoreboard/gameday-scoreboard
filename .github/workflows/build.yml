@@ -196,6 +196,33 @@ jobs:
             echo "$found" | while read -r f; do echo "::error file=$f::Private notes don't belong in this public repo. Remove the file."; done
             exit 1
           fi
+      # Showing is for screens (the Scoreboard, Clock, Effects, the Smart
+      # board, Flights, Weather). A sport or an event is followed under
+      # Favorites or Live games and drawn by the Scoreboard, so a PR that adds
+      # a Showing option waits for the repo owner's showing-ok label
+      # (scripts/showing_check.py). Labels come from the API, so re-running
+      # this job after adding the label sees it.
+      - name: Showing gets the owner's OK
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          python3 scripts/showing_check.py --selftest
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          if added=$(python3 scripts/showing_check.py FETCH_HEAD); then
+            echo "$added"
+            exit 0
+          fi
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[] | select(.name == "showing-ok") | .name')
+          if [ -n "$ok" ]; then
+            echo "::warning::$added. Taken: the PR has the showing-ok label."
+            exit 0
+          fi
+          echo "::error file=CLAUDE.md::$added. Showing is for screens; a sport or an event goes under Favorites or Live games and the Scoreboard draws it. If this one belongs in Showing, the repo owner adds the showing-ok label and re-runs this job."
+          exit 1
       # On main's own line of commits (its merges), not just reachable from
       # it: every dev and beta commit is an ancestor of main once promoted.
       - name: Release tags are on main
@@ -689,6 +716,7 @@ jobs:
           python3 scripts/newest_release.py --selftest
           bash scripts/add_beta_channel.sh --selftest
           python3 scripts/changelog_check.py --selftest
+          python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest
           python3 scripts/not_tested_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest

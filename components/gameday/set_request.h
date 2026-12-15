@@ -21,6 +21,7 @@
 #include "hook.h"
 #include "leaderboards.h"
 #include "leagues.h"
+#include "live_sports.h"
 #include "message.h"
 #include "night.h"
 #include "../panel_layout/panel_shape.h"
@@ -41,15 +42,15 @@ namespace espn {
 constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
-                                    "favs",   "today",    "live",   "autoupd", "count",   "match",
+                                    "favs",   "today",    "live",   "livesp", "autoupd", "count",   "match",
                                     "beta",   "countdown", "top25", "cdname", "cddate", "gameleaders", "msg",
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
-                                    "after",   "holidayfx", "remote1", "remote2", "remote3", "remote4", "celebrate",
+                                    "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
@@ -540,6 +541,7 @@ enum class SetKind : uint8_t {
   FAVS,      // teams, in priority order
   TODAY,     // on
   LIVE,      // mask, 0 = auto
+  LIVESP,    // mask: F1, Golf and UFC chips in Live games (live_sports.h)
   AUTOUPD,   // on
   COUNT,     // on, baseball
   MATCH,     // on, soccer
@@ -574,6 +576,7 @@ enum class SetKind : uint8_t {
   WAKE_LEAD,    // value, minutes before the start, kWakeLeadMin to kWakeLeadMax
   AFTER,        // value, After the game: an After
   HOLIDAYFX,    // on, Holiday effects inside After the game: Effects (fx_theme.h)
+  TAKEOVER,     // on, Games take over a picked Flights or Weather page (wake.h, take_over_due)
   NEWS,         // on, the news card between games (news.h)
   TOWN,         // text, the weather card's town (weather.h); "" clears it and turns the card off
   WXON,         // on, the weather card between games
@@ -582,8 +585,10 @@ enum class SetKind : uint8_t {
   WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
-  FL_FACE,      // value, the way the owner's window faces: 0 any, 1 to 8 for N to NW (flights.h facing_ok)
+  FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
   FL_LOOK,      // value, the Flights page's look: 0 they take turns, 1 radar, 2 out the window, 3 flight board (flights_looks.h)
+  FL_RARE,      // value, what rare planes do: 0 jump to the card on Flights with a banner, 1 off (flights.h FlRareMode)
+  FL_KIND,      // value, which planes are rare: 0 notable ones and military, 1 military only (flights.h FlRareKind)
   FL_RX,        // text, the owner's own ADS-B receiver (flights.h receiver_url); "" for none
   FL_KEY,       // text, the owner's adsb.lol key; "" for none
   CARDS,        // mask: the between-games cards named, value: those turned on (cards.h); refused: ids left out
@@ -722,6 +727,11 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "live") {
     op.kind = SetKind::LIVE;
     op.mask = live_mask_from_keys(v);
+    return true;
+  }
+  if (k == "livesp") {
+    op.kind = SetKind::LIVESP;
+    op.mask = live_sports_from_keys(v);
     return true;
   }
   if (k == "favs") {
@@ -984,6 +994,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::WAKE);
   if (k == "holidayfx")
     return on(SetKind::HOLIDAYFX);
+  if (k == "takeover")
+    return on(SetKind::TAKEOVER);
   if (k == "town") {
     op.kind = SetKind::TOWN;
     op.text = town_clean(v);
@@ -1028,6 +1040,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "fllook") {
     op.kind = SetKind::FL_LOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlLookPicks;
+  }
+  if (k == "flrare") {
+    op.kind = SetKind::FL_RARE;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRareModes;
+  }
+  if (k == "flkind") {
+    op.kind = SetKind::FL_KIND;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRareKinds;
   }
   if (k == "flrx" || k == "flkey") {
     op.kind = k == "flrx" ? SetKind::FL_RX : SetKind::FL_KEY;

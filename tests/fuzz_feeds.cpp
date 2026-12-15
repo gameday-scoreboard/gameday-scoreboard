@@ -22,6 +22,7 @@
 
 #include "flights.h"
 #include "flights_page.h"
+#include "flights_trip.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
@@ -489,8 +490,9 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
     if (route_ok)
       n += route_fits(route, p);
   }
-  const uint8_t facing = (uint8_t) (knobs % 10);
-  const int first = pick_card(read, nullptr, facing);
+  const FlRareMode mode = (FlRareMode) (knobs % kFlRareModes);
+  const FlRareKind kind = (FlRareKind) (knobs / kFlRareModes % kFlRareKinds);
+  const int first = pick_card(read, nullptr, mode, kind);
   // The page a while after the read: the planes moved on, nearest first,
   // the card kept if it is still there, and the route when it fits.
   for (float secs : {0.0f, 30.0f, 240.0f}) {
@@ -506,7 +508,7 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
       if (strcmp(sky.p[i].hex, read.p[first].hex) == 0)
         card = i;
     if (card < 0)
-      card = pick_card(sky, first >= 0 ? read.p[first].hex : nullptr, facing);
+      card = pick_card(sky, first >= 0 ? read.p[first].hex : nullptr, mode, kind);
     const Route *r = card >= 0 && route_ok && route_fits(route, sky.p[card]) ? &route : nullptr;
     for (int k = 0; k < 8; k++) {
       FlPageIn in;
@@ -519,6 +521,15 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
       FlView v;
       fl_compose(in, sky, card, r, v);
       n += fl_view_sum(v);
+    }
+    // The trip look's words for the plane on its route
+    if (r != nullptr) {
+      const FlTrip t = fl_trip(*r, sky.p[card]);
+      char text[32];
+      for (bool narrow : {false, true}) {
+        n += strlen(fl_phase_text(text, sizeof(text), t, *r, narrow));
+        n += strlen(fl_trip_line(text, sizeof(text), t, *r, narrow));
+      }
     }
   }
   return n;

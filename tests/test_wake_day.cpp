@@ -411,7 +411,82 @@ static void test_facts() {
   CHECK(wake_inputs(n).away);
 }
 
+// Games take over: a picked Flights or Weather page gives way to the owner's
+// game as its time starts and comes back after; a pick made in game time stays.
+static void test_take_over() {
+  uint8_t from = 0, back = 0;
+  bool was = false;
+  TakeInputs t;
+  t.picked = 1;
+  // Between games on a picked Flights page: nothing
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  // The start is near: the Scoreboard, Flights remembered
+  t.game_time = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::TAKE);
+  CHECK(from == 1);
+  t.picked = 0;
+  t.on_board = true;
+  t.still_picked = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  // The final has lingered: Flights back
+  t.game_time = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::GIVE_BACK);
+  CHECK(back == 1 && from == 0);
+  // Weather picked during a game: stays for that game
+  t = TakeInputs{};
+  t.game_time = true;
+  t.on_board = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);  // the game on the Scoreboard
+  t.picked = 2;
+  t.on_board = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  // ...and is taken for the next one
+  t.game_time = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  t.game_time = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::TAKE);
+  CHECK(from == 2);
+  // Somebody picks another page meanwhile: it stays, nothing comes back
+  t.picked = 0;
+  t.on_board = false;
+  t.still_picked = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::DROP);
+  CHECK(from == 0);
+  t.game_time = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  // Somebody picks the Scoreboard itself: Flights no longer picked, stays
+  t.picked = 1;
+  t.game_time = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::TAKE);
+  t.picked = 0;
+  t.on_board = true;
+  t.still_picked = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::DROP);
+  // Off: no takeover, and turning it off mid-game gives the page back
+  from = 0;
+  was = false;
+  t = TakeInputs{};
+  t.on = false;
+  t.picked = 1;
+  t.game_time = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::NONE);
+  from = 0;
+  was = false;
+  t.on = true;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::TAKE);
+  t.picked = 0;
+  t.on_board = true;
+  t.still_picked = true;
+  t.on = false;
+  CHECK(take_over_step(from, was, t, back) == TakeStep::GIVE_BACK);
+  CHECK(back == 1);
+  // Defaults: on
+  CHECK(wake_defaults().notake == 0);
+}
+
 int main() {
+  test_take_over();
   test_facts();
   test_favorites_day();
   test_live_games_night();

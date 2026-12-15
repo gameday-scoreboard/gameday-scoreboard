@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // What a look of the Flights page draws from, and on. A look is one function
-// in its own file (flights_radar.h, flights_sky.h, flights_board.h) that
+// in its own file (flights_radar.h, flights_sky.h, flights_board.h,
+// flights_trip.h) that
 // turns the planes as they are now into a frame: pixels on a canvas and
 // lines of text on labels over it, in the panel's Spleen fonts. The frame is
 // the F1 page's (racing_page.h: F1Frame, f1_px, f1_line, f1_disc, f1_rect,
@@ -19,7 +20,7 @@
 
 namespace espn {
 
-enum class FlLook : uint8_t { RADAR, SKY, BOARD };
+enum class FlLook : uint8_t { RADAR, SKY, BOARD, TRIP };
 
 struct FlScene {
   const Sky *sky{nullptr};      // the planes now, nearest first, all within radius_km; n >= 1
@@ -31,6 +32,7 @@ struct FlScene {
   bool metric{false};
   uint32_t ms{0};  // since the page came up, for what moves (a sweep, a plane crossing)
   int8_t hour{-1};  // the hour where the panel is, 0 to 23; -1 before the clock is set
+  FlRare rare{FlRare::NONE};  // why the card's plane is rare while its banner shows (flights_rare.h), else NONE
 };
 
 constexpr uint32_t kFlWhite = 0xFFFFFF, kFlLight = 0xC0C0C0, kFlGrey = 0x909090, kFlDim = 0x404040,
