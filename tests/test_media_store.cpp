@@ -1,0 +1,386 @@
+// Host tests for the media library's store (components/gameday/media_store.cpp)
+// on a folder of this computer, its names and room rules (media_lib.h), and
+// the upload check with the library's limits (picture.h). Build with `make`
+// in tests/. Frame counts and sizes of the fixtures were read with Pillow.
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "media_lib.h"
+#include "media_store.h"
+#include "picture.h"
+
+using namespace espn;
+using esphome::gameday::MediaStore;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+
+static std::vector<uint8_t> load(const char *name) {
+  std::ifstream f(std::string("fixtures/pictures/") + name, std::ios::binary);
+  std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  if (d.empty())
+    printf("FAIL missing fixture %s\n", name);
+  return d;
+}
+
+// The storage area's free bytes, as the test sets them.
+static size_t g_free = 11776u * 1024u;
+static size_t free_bytes() { return g_free; }
+static int g_png_checks = 0;
+static bool g_png_ok = true;
+static bool png_check(const uint8_t *, size_t, uint32_t, uint32_t) {
+  g_png_checks++;
+  return g_png_ok;
+}
+
+static std::string g_dir;
+
+static void wipe_dir() {
+  DIR *d = opendir(g_dir.c_str());
+  if (d == nullptr)
+    return;
+  while (dirent *e = readdir(d)) {
+    if (e->d_name[0] == '.')
+      continue;
+    unlink((g_dir + "/" + e->d_name).c_str());
+  }
+  closedir(d);
+}
+
+static int files_in_dir() {
+  int n = 0;
+  DIR *d = opendir(g_dir.c_str());
+  while (dirent *e = readdir(d))
+    if (e->d_name[0] != '.')
+      n++;
+  closedir(d);
+  return n;
+}
+
+static bool exists(const std::string &name) {
+  struct stat st;
+  return stat((g_dir + "/" + name).c_str(), &st) == 0;
+}
+
+// An upload in pieces of `piece` bytes, as the web server hands them over.
+static std::string upload(MediaStore &s, const std::vector<uint8_t> &d, const char *name, uint32_t &id,
+                          size_t piece = 1000, size_t send = SIZE_MAX) {
+  s.begin(d.size());
+  const size_t n = send < d.size() ? send : d.size();
+  for (size_t at = 0; at < n; at += piece)
+    s.append(d.data() + at, (n - at) < piece ? n - at : piece);
+  return s.commit(name, id);
+}
+
+struct Listed {
+  std::vector<LibItem> items;
+};
+static void collect(void *ctx, const LibItem &it) { static_cast<Listed *>(ctx)->items.push_back(it); }
+static std::vector<LibItem> listed(const MediaStore &s) {
+  Listed l;
+  s.each(collect, &l);
+  return l.items;
+}
+
+struct Sink {
+  std::vector<uint8_t> got;
+  int calls{0};
+  int stop_after{-1};
+};
+static bool sink(void *ctx, const uint8_t *data, size_t len) {
+  Sink *k = static_cast<Sink *>(ctx);
+  if (k->stop_after >= 0 && k->calls >= k->stop_after)
+    return false;
+  k->calls++;
+  k->got.insert(k->got.end(), data, data + len);
+  return true;
+}
+
+static void test_names() {
+  LibItem it;
+  lib_set_name(it, "Fireworks");
+  CHECK(std::strcmp(it.name, "Fireworks") == 0);
+  // Quotes, backslashes and control characters go; the JSON list never needs escaping.
+  lib_set_name(it, "Go \"team\"\\\n!");
+  CHECK(std::strcmp(it.name, "Go team!") == 0);
+  // Cut to 31 bytes and the terminating zero.
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz0123456789");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz01234") == 0);
+  // A two-byte letter that would be cut in half goes whole: 30 letters, then "é".
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz0123\xC3\xA9");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz0123") == 0);
+  // One that fits stays.
+  lib_set_name(it, "Caf\xC3\xA9");
+  CHECK(std::strcmp(it.name, "Caf\xC3\xA9") == 0);
+  // Nothing left: a plain name.
+  lib_set_name(it, "\"\"");
+  CHECK(std::strcmp(it.name, "Picture") == 0);
+  lib_set_name(it, nullptr);
+  CHECK(std::strcmp(it.name, "Picture") == 0);
+}
+
+static void test_fits() {
+  // A 75 KB GIF takes 19 blocks plus 2: 86,016 bytes, and 64 KB stays free.
+  CHECK(lib_fits(75 * 1024, 86016 + 65536));
+  CHECK(!lib_fits(75 * 1024, 86016 + 65535));
+  CHECK(!lib_fits(1, 0));
+  // The 11.5 MiB area takes a 1 MB file with room to spare.
+  CHECK(lib_fits(kLibMaxBytes, 11776u * 1024u));
+}
+
+static void test_check_limits() {
+  // The picture card keeps its own limits; the library takes a bigger file.
+  std::vector<uint8_t> big(70 * 1024, 0);
+  std::memcpy(big.data(), "GIF89a", 6);
+  CHECK(pic_check(big.data(), big.size()).error == "That file is too big; a picture can be up to 64 KB.");
+  CHECK(pic_check(big.data(), big.size(), kLibMaxBytes, kLibMaxFrames).error == "That GIF file is damaged.");
+  std::vector<uint8_t> huge(kLibMaxBytes + 1, 0);
+  CHECK(pic_check(huge.data(), huge.size(), kLibMaxBytes, kLibMaxFrames).error ==
+        "That file is too big; a picture can be up to 1024 KB.");
+  // box_d2.gif has 4 frames: a limit of 3 refuses it, 4 takes it.
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  CHECK(pic_check(gif.data(), gif.size(), kLibMaxBytes, 4).error.empty());
+  CHECK(pic_check(gif.data(), gif.size(), kLibMaxBytes, 3).error ==
+        "That GIF has too many frames; it can have up to 3.");
+}
+
+static void test_upload_list_send() {
+  wipe_dir();
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+  CHECK(s.ready());
+  CHECK(s.count() == 0);
+  const uint32_t v0 = s.version();
+
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  uint32_t id = 0;
+  CHECK(upload(s, gif, "Fireworks", id, 100) == "");
+  CHECK(id != 0);
+  CHECK(s.count() == 1);
+  CHECK(s.version() != v0);
+  LibItem it;
+  CHECK(s.find(id, it));
+  CHECK(std::strcmp(it.name, "Fireworks") == 0);
+  CHECK(it.kind == (uint8_t) PicKind::GIF);
+  CHECK(it.w == 128 && it.h == 64);
+  CHECK(it.frames == 4);
+  CHECK(it.bytes == gif.size());
+  CHECK(it.rules == LIB_BETWEEN);  // a new picture takes turns between games
+  CHECK(it.keep == 1);
+  CHECK(!exists("upload.tmp"));
+  char want[32];
+  snprintf(want, sizeof(want), "%08x.gif", (unsigned) id);
+  CHECK(exists(want));
+
+  // A PNG is decoded once before it's kept.
+  std::vector<uint8_t> png = load("blue.png");
+  uint32_t pid = 0;
+  g_png_checks = 0;
+  CHECK(upload(s, png, "Blue", pid) == "");
+  CHECK(g_png_checks == 1);
+  CHECK(pid > id);
+  CHECK(s.find(pid, it) && it.kind == (uint8_t) PicKind::PNG && it.w == 64 && it.h == 32);
+
+  // The list in the order added.
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 2);
+  CHECK(l.size() == 2 && l[0].id == id && l[1].id == pid);
+
+  // The file comes back byte for byte, in 4 KB pieces.
+  std::vector<uint8_t> noise = load("noise.gif");
+  uint32_t nid = 0;
+  CHECK(upload(s, noise, "Noise", nid, 4096) == "");
+  Sink k;
+  CHECK(s.send(nid, sink, &k));
+  CHECK(k.got == noise);
+  CHECK(k.calls == (int) ((noise.size() + 4095) / 4096));
+  // A sink that stops ends the send.
+  Sink stop;
+  stop.stop_after = 1;
+  CHECK(!s.send(nid, sink, &stop));
+  CHECK(stop.calls == 1);
+  // No such picture.
+  Sink none;
+  CHECK(!s.send(12345, sink, &none));
+  CHECK(none.calls == 0);
+}
+
+static void test_refusals() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  uint32_t id = 99;
+
+  // Not a picture: refused, and nothing is left behind.
+  std::vector<uint8_t> text(500, 'x');
+  CHECK(upload(s, text, "Notes", id) == "Pictures can be PNG or GIF files.");
+  CHECK(id == 0);
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+
+  // Too big for the library: refused before a byte is written.
+  std::vector<uint8_t> huge(kLibMaxBytes + 1, 0);
+  CHECK(upload(s, huge, "Huge", id) == "That file is too big; a picture can be up to 1024 KB.");
+  CHECK(files_in_dir() == 0);
+
+  // A body that broke off short of its length.
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  CHECK(upload(s, gif, "Cut", id, 100, gif.size() / 2) == "The upload broke off. Try again.");
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+
+  // No room left in the storage area (64 KB stays free for other things).
+  g_free = 64 * 1024;
+  CHECK(upload(s, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
+  CHECK(files_in_dir() == 0);
+  g_free = 11776u * 1024u;
+
+  // A damaged PNG.
+  g_png_ok = false;
+  std::vector<uint8_t> png = load("blue.png");
+  CHECK(upload(s, png, "Broken", id) == "That PNG file is damaged.");
+  g_png_ok = true;
+  CHECK(files_in_dir() == 0);
+
+  // Too wide for the panel.
+  std::vector<uint8_t> wide = load("wide.gif");
+  CHECK(upload(s, wide, "Wide", id) == pic_too_big_text());
+
+  // A commit with no upload begun says the file was empty.
+  CHECK(s.commit("Nothing", id) == "That file is empty.");
+
+  // The library keeps 200 pictures.
+  std::vector<uint8_t> still = load("still.gif");
+  int added = 0;
+  for (int i = 0; i < kLibMax; i++)
+    added += upload(s, still, "Still", id) == "" ? 1 : 0;
+  CHECK(added == kLibMax);
+  CHECK(upload(s, still, "One more", id) == "The library is full: it keeps 200 pictures. Delete one to add another.");
+  CHECK(s.count() == kLibMax);
+  CHECK(files_in_dir() == kLibMax + 1);  // and the index
+}
+
+static void test_rename_delete_restart() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  uint32_t ia = 0, ib = 0, ic = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+    upload(s, c, "C", ic);
+    CHECK(s.rename(ib, "Birthday \"cake\""));
+    CHECK(!s.rename(777, "Nobody"));
+    CHECK(s.remove(ia));
+    CHECK(!s.remove(ia));
+    CHECK(s.count() == 2);
+    char gone[32];
+    snprintf(gone, sizeof(gone), "%08x.gif", (unsigned) ia);
+    CHECK(!exists(gone));
+  }
+  // A restart reads the index back: names, order and what was deleted.
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    std::vector<LibItem> l = listed(s);
+    CHECK(l.size() == 2);
+    if (l.size() == 2) {
+      CHECK(l[0].id == ib && std::strcmp(l[0].name, "Birthday cake") == 0);
+      CHECK(l[1].id == ic && std::strcmp(l[1].name, "C") == 0);
+    }
+    // Ids are never reused: the next is past every one given out.
+    uint32_t id = 0;
+    upload(s, a, "A again", id);
+    CHECK(id > ic);
+  }
+  // A file lost (a power cut between the file and the index) leaves the
+  // list at the next start, and an upload a restart broke off is removed.
+  {
+    char path[64];
+    snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) ib);
+    unlink(path);
+    FILE *f = fopen((g_dir + "/upload.tmp").c_str(), "wb");
+    fputs("half", f);
+    fclose(f);
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 2);
+    LibItem it;
+    CHECK(!s.find(ib, it));
+    CHECK(s.find(ic, it));
+    CHECK(!exists("upload.tmp"));
+    // And that drop was saved.
+    MediaStore again;
+    again.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(again.count() == 2);
+  }
+  // A damaged index starts an empty list rather than a wrong one.
+  {
+    FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
+    fputs("not an index", f);
+    fclose(f);
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 0);
+  }
+}
+
+static void test_no_storage() {
+  // A store that was never set up (a board with no storage area) refuses
+  // everything without touching a file.
+  MediaStore s;
+  CHECK(!s.ready());
+  s.begin(100);
+  uint8_t byte = 0;
+  s.append(&byte, 1);
+  uint32_t id = 5;
+  CHECK(s.commit("X", id) == "This panel has no room set aside for a picture library.");
+  CHECK(id == 0);
+  CHECK(!s.remove(1));
+  CHECK(!s.rename(1, "Y"));
+  Sink k;
+  CHECK(!s.send(1, sink, &k));
+  // A folder name too long for the store is refused.
+  std::string long_dir(40, 'd');
+  CHECK(!s.setup(long_dir.c_str(), free_bytes, png_check));
+}
+
+int main() {
+  char tmpl[] = "/tmp/media_store_XXXXXX";
+  const char *dir = mkdtemp(tmpl);
+  if (dir == nullptr) {
+    printf("FAIL couldn't make a folder\n");
+    return 1;
+  }
+  g_dir = dir;
+  test_names();
+  test_fits();
+  test_check_limits();
+  test_upload_list_send();
+  test_refusals();
+  test_rename_delete_restart();
+  test_no_storage();
+  wipe_dir();
+  rmdir(dir);
+  printf("test_media_store: %d checks, %d failed\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

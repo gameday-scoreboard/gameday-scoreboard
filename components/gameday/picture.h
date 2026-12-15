@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -78,14 +79,18 @@ inline std::string pic_too_big_text() { return "Pictures can be up to 128 by 64 
 // (PictureCard::add() then decodes it once with pngle, which the host
 // tests don't have); a GIF is played through once, every frame decoded, so
 // a broken one never reaches the board.
-inline PicCheck pic_check(const uint8_t *data, size_t size) {
+// The library (media_lib.h) checks with its own limits.
+inline PicCheck pic_check(const uint8_t *data, size_t size, size_t max_bytes = kPicMaxBytes,
+                          uint32_t max_frames = kPicMaxFrames) {
   PicCheck out;
+  char text[80];
   if (size == 0) {
     out.error = "That file is empty.";
     return out;
   }
-  if (size > kPicMaxBytes) {
-    out.error = "That file is too big; a picture can be up to 64 KB.";
+  if (size > max_bytes) {
+    snprintf(text, sizeof(text), "That file is too big; a picture can be up to %u KB.", (unsigned) (max_bytes / 1024));
+    out.error = text;
     return out;
   }
   const PicKind kind = pic_sniff(data, size);
@@ -137,8 +142,9 @@ inline PicCheck pic_check(const uint8_t *data, size_t size) {
       break;
     frames++;
     loop_ms += (uint32_t) ms;
-    if (frames > kPicMaxFrames) {
-      out.error = "That GIF has too many frames; it can have up to 300.";
+    if (frames > max_frames) {
+      snprintf(text, sizeof(text), "That GIF has too many frames; it can have up to %u.", (unsigned) max_frames);
+      out.error = text;
       return out;
     }
   }
