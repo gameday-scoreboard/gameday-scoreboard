@@ -70,6 +70,11 @@ bool decode_png(const uint8_t *data, size_t size, uint16_t *canvas, uint32_t w, 
 
 }  // namespace
 
+bool pic_png_ok(const uint8_t *data, size_t size, uint32_t w, uint32_t h) {
+  ::espn::PsVector<uint16_t> canvas((size_t) w * h);
+  return decode_png(data, size, canvas.data(), w, h);
+}
+
 void PictureCard::setup() {
   nvs_handle_t h;
   if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK)
@@ -145,8 +150,7 @@ std::string PictureCard::add(const uint8_t *data, size_t size, int &slot) {
   if (c.info.kind == (uint8_t) PicKind::PNG) {
     // pic_check() reads only a PNG's header; decode it once, as a GIF is
     // played through, so a damaged one never reaches the board.
-    ::espn::PsVector<uint16_t> canvas((size_t) c.info.w * c.info.h);
-    if (!decode_png(data, size, canvas.data(), c.info.w, c.info.h))
+    if (!pic_png_ok(data, size, c.info.w, c.info.h))
       return "That PNG file is damaged.";
   }
   {

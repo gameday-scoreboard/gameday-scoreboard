@@ -11,6 +11,10 @@
 
 namespace esphome::gameday {
 
+// Decodes a whole PNG of w x h once into a scratch canvas in PSRAM. False
+// for a damaged file or another size. Uploads check with it.
+bool pic_png_ok(const uint8_t *data, size_t size, uint32_t w, uint32_t h);
+
 // The owner's pictures (picture.h): kept in the settings flash (NVS) in a
 // namespace of their own, and the one on the board decoded into an RGB565
 // canvas in PSRAM. Nothing is allocated while no picture is up.
