@@ -102,7 +102,7 @@ A panel that runs warm, or restarted because its power dipped, says so on its bo
 
 ## Ticker speed
 
-**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+**Ticker speed** in the **Ticker** card on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
 
 | Ticker speed | About how many letters a second |
 | --- | --- |

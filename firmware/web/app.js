@@ -128,9 +128,8 @@ const homeColleges = (state) => {
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
-      <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
-      <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
       <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
+      <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -198,7 +197,7 @@ const homeColleges = (state) => {
           <div class="pgsub" id="flEmptySub">When the sky is empty</div>
           <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
           <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
-          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
+          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Display</button>
         </div>
         <div id="wxpCtls" hidden>
           <div id="wxpSet">
@@ -246,6 +245,15 @@ const homeColleges = (state) => {
     <div class="teambar sportsfold" id="sportsFold" hidden>
       <div class="lg" id="sportsFoldText"></div>
       <button class="linkbtn" id="sportsBack">Back to scores</button>
+    </div>
+    <div class="card saycard" id="sayCard" hidden>
+      <h2>Banner</h2>
+      <div class="cbody">
+        <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
+        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+        <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
+        <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
+      </div>
     </div>
     </section>
 
@@ -344,38 +352,30 @@ const homeColleges = (state) => {
     </div>
     </section>
 
-    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
-    <div class="grid">
-      <div class="card">
-        <h2>Screen</h2>
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+      <div class="card libcard">
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
         <div class="cbody">
-          <div id="panelCtls"></div>
-          <div id="nightCtls" hidden>
-            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
-            <div id="nightSet" hidden>
-              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
-              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
-              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
-              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
-            </div>
-          </div>
-          <div id="wakeCtls" hidden>
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
-            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
-              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
-              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
-            </select></div>
-            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
-              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
-            </select></div>
-            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
-          </div>
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
+          <div class="libgrid" id="libGrid"></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <p class="hint" id="libNote" hidden></p>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
         </div>
       </div>
+    </section>
+
+    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
+    <div class="group">
+    <h2 class="grouph">During a game</h2>
+    <div class="grid">
       <div class="card">
         <h2>Ticker</h2>
         <div class="cbody">
           <p class="hint">What scrolls along the bottom of the panel during a game.</p>
+          <div id="panelCtls"></div>
           <div id="tickerCtls">
             <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
             <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
@@ -416,8 +416,13 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Between games</h2>
+    <div class="grid">
       <div class="card" id="cdCard" hidden>
-        <h2>Between games</h2>
+        <h2>Cards</h2>
         <div class="cbody">
           <p class="hint">What shows when no game is on. The cards take turns.</p>
           <div id="cardList"></div>
@@ -450,20 +455,6 @@ const homeColleges = (state) => {
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
           </div>
-        </div>
-      </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-customize" data-tab="customize" role="tabpanel" aria-labelledby="tab-customize" hidden>
-    <div class="grid">
-      <div class="card" id="sayCard" hidden>
-        <h2>Banner</h2>
-        <div class="cbody">
-          <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-          <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
-          <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
-          <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
         </div>
       </div>
       <div class="card" id="msgCard" hidden>
@@ -503,6 +494,22 @@ const homeColleges = (state) => {
           <button class="btn" id="cdClear" hidden>Clear the countdown</button>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group" id="whenGroup" hidden>
+    <h2 class="grouph">What plays when</h2>
+    <div class="grid">
+      <div class="card" id="whenCard">
+        <div class="cbody">
+          <div id="whenList"></div>
+          <p class="hint">Read only. Each picture's turns are set on the Pictures tab.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Pages</h2>
+    <div class="grid">
       <div class="card" id="fxCard" hidden>
         <h2>Effect playlists</h2>
         <div class="cbody">
@@ -535,21 +542,43 @@ const homeColleges = (state) => {
         </div>
       </div>
     </div>
-    </section>
-
-    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
-      <div class="card libcard">
-        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Schedule</h2>
+    <div class="grid">
+      <div class="card" id="nightCtls" hidden>
+        <h2>Night schedule</h2>
         <div class="cbody">
-          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
-          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
-          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
-          <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
-          <p class="hint" id="libNote" hidden></p>
-          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
+            <div id="nightSet" hidden>
+              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
+              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
+              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
+              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
+            </div>
         </div>
       </div>
+      <div class="card" id="wakeCtls" hidden>
+        <h2>Game-day wake</h2>
+        <div class="cbody">
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
+              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
+            </select></div>
+        </div>
+      </div>
+      <div class="card" id="afterCard" hidden>
+        <h2>After the game</h2>
+        <div class="cbody">
+            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
+              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
+            </select></div>
+            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
+        </div>
+      </div>
+    </div>
+    </div>
     </section>
 
     <section class="pane" id="pane-device" data-tab="device" role="tabpanel" aria-labelledby="tab-device" hidden>
@@ -849,12 +878,13 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize, Pictures (only on a panel with a
-  // picture library) and Device. The open one is in the address (#teams),
-  // so a reload stays on it.
+  // Home, Teams, Pictures (only on a panel with a picture library), Display
+  // and Device, the apps' tabs. The open one is in the address (#teams), so a
+  // reload stays on it; an old #customize opens Display, where its cards went.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
   const showPane = (k) => {
+    if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
@@ -1681,8 +1711,8 @@ const homeColleges = (state) => {
   // order the panel shows them), and the rest behind Add a card. A card newer
   // firmware adds shows with no change here. A card with nothing to show yet
   // is greyed with what it needs. The cards you make (the date countdown, the
-  // message card, pictures) are switched on the Customize tab, where they are
-  // made, and only named here.
+  // message card, pictures) are switched on their own cards below the list,
+  // where they are made, and only named here.
   const cardAbout = {
     next: "The next game's board: the teams, the day and the time.",
     clock: "The time in your team's colors, when no game is coming up for weeks. With Next game off, the clock shows instead of the next game.",
@@ -1695,6 +1725,7 @@ const homeColleges = (state) => {
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
+  const OWN_CARD_EL = { custom: "#cdOwnCard", message: "#msgCard", picture: "#picCard" };
   const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news", "golf"]]];
   const CARD_ICONS = {
     next: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -1846,9 +1877,13 @@ const homeColleges = (state) => {
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
       // A picture library has its own tab, with the pictures' switch on it.
-      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "customize";
-      const go = el("button", "linkbtn", "Change them under " + (tab === "pictures" ? "Pictures" : "Customize"));
-      go.onclick = () => { showPane(tab); window.scrollTo(0, 0); };
+      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "display";
+      const go = el("button", "linkbtn", tab === "pictures" ? "Change them under Pictures" : "Change them below");
+      go.onclick = () => {
+        if (tab === "pictures") { showPane(tab); window.scrollTo(0, 0); return; }
+        const first = cards.find((c) => c.on && OWN_CARDS[c.id] && !$(OWN_CARD_EL[c.id]).hidden);
+        if (first) $(OWN_CARD_EL[first.id]).scrollIntoView({ block: "start" });
+      };
       also.appendChild(go);
       host.appendChild(also);
     }
@@ -1866,7 +1901,7 @@ const homeColleges = (state) => {
       if (sel) had.setSelectionRange(sel[0], sel[1]);
     }
   };
-  // The Show between games switch on each Customize card.
+  // The Show between games switch on the cards you make.
   const renderOwnCards = (cards) => {
     for (const row of document.querySelectorAll(".cardsw")) {
       const c = cards.find((x) => x.id === row.dataset.card);
@@ -1994,13 +2029,13 @@ const homeColleges = (state) => {
   };
   $("#flTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
-  $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+  $("#flGo").onclick = () => { showPane("display"); $("#flCard").scrollIntoView({ block: "start" }); };
 
   // ---- Weather and Flights set up under Showing ---------------------------
   // The page picked is set up where it was picked: its town (found by the
   // panel from its internet address, townguess, or asked for here) and its
   // settings as chips that post as they're tapped, the panel redrawing at
-  // once. The same settings stay in their cards under Customize and Display.
+  // once. The same settings stay in their cards under Display.
   // A row of chips for one setting: opts [value, label]; get reads the
   // state's value, post sends a new one.
   const chipRow = (host, opts, get, post) => {
@@ -3692,7 +3727,7 @@ const homeColleges = (state) => {
   const renderWake = () => {
     if (!S) return;
     // Older firmware has no wake.
-    $("#wakeCtls").hidden = S.wake === undefined;
+    $("#wakeCtls").hidden = $("#afterCard").hidden = S.wake === undefined;
     if (S.wake === undefined) return;
     // The lead also ends After the game's clock, and keeps Off from turning
     // the panel off just before the next game, so it shows for those too.
@@ -3765,12 +3800,40 @@ const homeColleges = (state) => {
       : "Added. It's up next between games.");
     picAdded = true;
   };
+  // Display's What plays when, on a panel with a picture library: when the
+  // library's pictures come up, read only. They play in the picture card's
+  // turns between games; each is changed on the Pictures tab.
+  const renderWhen = () => {
+    $("#whenGroup").hidden = !libOn();
+    if (!libOn()) return;
+    const host = $("#whenList");
+    host.textContent = "";
+    const items = L.items || [];
+    const card = (S.cards || []).find((c) => c.id === "picture");
+    const row = el("div", "ctl");
+    const label = el("label", "", items.length ? "Between games" : "No pictures yet");
+    const names = items.map((it) => it.n).join(", ");
+    label.appendChild(el("small", "", !items.length ? "Add them on the Pictures tab."
+      : card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+        : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+          : names));
+    // One picture opens its sheet; several open the tab.
+    const open = el("button", "linkbtn", "Open");
+    open.onclick = () => {
+      if (items.length === 1) return libSheet(items[0].id);
+      showPane("pictures");
+      window.scrollTo(0, 0);
+    };
+    row.append(label, open);
+    host.appendChild(row);
+  };
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
     // A library with pictures takes the card's turns, so the four sit out
     // and their card hides; an empty one leaves them on and in view.
     $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
+    renderWhen();
     $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
@@ -3873,8 +3936,8 @@ const homeColleges = (state) => {
 
   // ---- picture library (GET /gameday/library) ------------------------------------
   // On a panel with a storage area, the owner's own GIFs and pictures live in
-  // a library on a tab of their own, and the Customize tab's four-picture card
-  // goes away. Firmware without the area answers "present": false, or nothing.
+  // a library on a tab of their own, and Display's four-picture card goes
+  // away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
   const libOn = () => !!(L && L.present);

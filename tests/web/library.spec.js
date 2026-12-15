@@ -28,7 +28,7 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
   for (const library of [undefined, { present: false }]) {
     await reset(request, library);
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
@@ -46,7 +46,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#pane-pictures")).toBeVisible();
   // An empty library leaves the four-picture card in view: its pictures
   // still take turns until the library has one.
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeVisible();
   await tab(page, "pictures");
@@ -54,7 +54,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await expect(page.locator("#libSelect")).toBeHidden();
-  // The Customize card's Show between games switch moves here with the pictures.
+  // The four-picture card's Show between games switch moves here with the pictures.
   const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
   await expect(sw).toBeVisible();
   const was = await sw.getAttribute("aria-checked");
@@ -74,7 +74,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#toast")).toHaveText("Added box_d2. Turn on Show between games to give it a turn.");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#picCard")).toBeHidden();
   await tab(page, "pictures");
   const [up] = await libPosts(request);
@@ -207,9 +207,31 @@ test("a delete that stops on a failed save says so and shows what's left", async
 
 test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
   await reset(request);
-  await page.goto("/#customize");
-  await page.locator("#tab-customize").focus();
+  await page.goto("/#teams");
+  await page.locator("#tab-teams").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#tab-device")).toBeFocused();
-  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#tab-display")).toBeFocused();
+  await expect(page.locator("#pane-display")).toBeVisible();
+});
+
+test("the tabs put Pictures before Display, and Display's What plays when lists the library", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/");
+  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Pictures", "Display", "Device"]);
+  await tab(page, "display");
+  const when = page.locator("#whenGroup");
+  await expect(when).toBeVisible();
+  await expect(when.locator(".grouph")).toHaveText("What plays when");
+  await expect(when.locator("#whenList label")).toHaveText(/^Between games\s*Fireworks, Cheers$/);
+  // The pictures' switch is on the Pictures tab; off, the list says so.
+  await when.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await page.locator('#pane-pictures .cardsw[data-card="picture"] .sw').click();
+  await tab(page, "display");
+  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games on the Pictures tab.");
+  // One picture: Open brings up its sheet.
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.reload();
+  await page.locator("#whenList").getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("dialog", { name: "Picture" })).toBeVisible();
 });

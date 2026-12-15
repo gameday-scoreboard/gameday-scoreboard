@@ -268,6 +268,12 @@ button { font: inherit; color: inherit; }
 /* Two flowing columns (not grid rows), so a short card never leaves a hole beside a tall one. */
 .grid { columns: 2; column-gap: 14px; margin-top: 14px; }
 .grid .card { break-inside: avoid; margin-bottom: 22px; }
+/* Display's groups (During a game, Between games...): a heading over its own
+   cards. A group whose cards are all hidden goes with them. */
+.grouph { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 8px 4px 0; }
+.grouph + .grid { margin-top: 8px; }
+.group:not(:has(.card:not([hidden]))) { display: none; }
+.saycard { margin-top: 14px; }
 @media (max-width: 560px) { .grid { columns: 1; } .team img { width: 64px; height: 64px; } .score { font-size: 42px; } .mid { min-width: 120px; } }
 .card > h2 { font-size: 20px; margin: 8px 4px; }
 .cbody { background: var(--panel); border-radius: var(--radius); padding: 4px 16px 10px; }

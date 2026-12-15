@@ -7,11 +7,11 @@ sidebar:
 
 Between games the panel can show your own pictures: a fan photo, a piece of pixel art, your family's name in your team's colors. An animated GIF plays.
 
-On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, on the Customize tab.
+On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, on the Display tab.
 
 ## Add a picture
 
-1. Open the [device page](/using/device-page/) and find **Pictures** on the Customize tab.
+1. Open the [device page](/using/device-page/) and find **Pictures** in **Between games** on the Display tab.
 2. Tap **Add a picture** and pick a file.
 
 The app has it too, on iPhone and Android: **Settings > Customize > Pictures** (on iPhone, **Customize** on the Board gets you there too), then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
@@ -54,7 +54,7 @@ The Android app says so too when a message card holds the board.
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Show between games** at the top of the **Pictures** card on the [device page](/using/device-page/#customize)'s Customize tab.
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of the **Pictures** card on the [device page](/using/device-page/#between-games)'s Display tab.
 
 ## Room on the panel
 
@@ -64,7 +64,7 @@ Because of that, **Factory Reset** deletes the pictures along with the settings.
 
 ## The picture library
 
-A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Customize** and **Device**. Once the library has a picture, the tab takes the place of the Pictures card on the Customize tab.
+A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, the tab takes the place of the Pictures card on the Display tab.
 
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first. The picture takes its file's name.
@@ -80,6 +80,6 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 
 **Show between games** at the top of the Pictures tab turns the library's turns off and on, without deleting anything.
 
-While the library has pictures, any you added to the Customize tab's Pictures card before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
+While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
 
 A [settings backup](/using/backup/) doesn't carry the library's pictures: keep your files.
