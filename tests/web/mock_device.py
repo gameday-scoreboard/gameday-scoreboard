@@ -75,7 +75,11 @@ box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
 "report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
-answers 404. GET /_log lists the /gameday/set, /gameday/action,
+answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
+screen shows and Serpentine: the request is answered and nothing changes;
+"nosave_restart" is the same save failing with the panel restarting anyway
+(4 seconds of no answers, then back as it was).
+GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
@@ -323,11 +327,11 @@ INITIAL = {
     "lbleagues": LB_LEAGUES,
     # The Flights page (flights.h): distance step, facing, receiver, whether
     # an adsb.lol key is set (the key itself is never sent), what an empty
-    # sky shows, and fl, what the page is doing: rebuilt by state_doc() from
-    # these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "flrx": "", "flkey_set": False,
+    # sky shows, whether the Space Station does, and fl, what the page is
+    # doing: rebuilt by state_doc() from these.
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
-           "place": "", "radius": "", "far": False},
+           "place": "", "radius": "", "far": False, "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
@@ -516,6 +520,8 @@ def entity_post(path, q):
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
+# Until when (time.time()) the panel is restarting under fail "nosave_restart".
+DOWN_UNTIL = [0.0]
 LOG = []
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
@@ -1289,6 +1295,15 @@ def apply_set(kv):
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
     for k, v in kv:
+        # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
+        # store_), so the panel keeps what it had and doesn't restart.
+        if "nosave" in FAIL and k in ("panels", "big", "serpentine"):
+            continue
+        # fail "nosave_restart": the save failed and the panel restarts anyway,
+        # 4 seconds of no answers, then back as it was.
+        if "nosave_restart" in FAIL and k in ("panels", "big", "serpentine"):
+            DOWN_UNTIL[0] = time.time() + 4
+            continue
         before = fav_refs()
         if k == "mode":
             # read_mode(): My team's 0 is Favorites.
@@ -1499,6 +1514,8 @@ def apply_set(kv):
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
                 STATE["flempty"] = int(v)
+        elif k == "fliss":
+            STATE["fliss"] = v == "1"
         elif k == "flrx":
             if fl_text_ok(v):
                 STATE["flrx"] = v
@@ -2393,7 +2410,7 @@ class Handler(BaseHTTPRequestHandler):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
             return False
-        if "down" in FAIL or ("events" in FAIL and path == "/events"):
+        if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
             return True
         return False
@@ -2526,6 +2543,7 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            DOWN_UNTIL[0] = 0.0
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
             REPORT.update(body.get("report") or {})

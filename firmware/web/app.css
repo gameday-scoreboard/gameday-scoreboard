@@ -375,6 +375,14 @@ button { font: inherit; color: inherit; }
 .panelpick[aria-checked=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .panelpick[aria-checked=true] svg rect { fill: var(--pick-on); stroke: var(--gold); }
 .panelpick[aria-checked=true] svg line { stroke: var(--gold); }
+/* Big screen shows and Serpentine, under the tiles on a bigger size */
+.bigrow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.card #bigRows + p.hint { margin: 10px 0 0; }
+.bigrow > label { display: block; font-weight: 600; margin-bottom: 8px; }
+.bigrow.ctl > label { margin-bottom: 0; }
+.bigrow.ctl > label small { font-weight: 400; }
+.panelpick.bigpick { padding: 10px 8px; font-size: 13px; font-weight: 600; text-align: center; }
+.panelpick.bigpick[aria-checked=true] { background: var(--pick-on); cursor: default; }
 .wizsizes { margin-top: 12px; }
 .wizsizes + p.hint { margin: 10px 0 0; }
 

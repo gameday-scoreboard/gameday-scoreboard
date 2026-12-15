@@ -197,6 +197,7 @@ const homeColleges = (state) => {
           <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
           <div class="pgsub" id="flEmptySub">When the sky is empty</div>
           <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
+          <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="wxpCtls" hidden>
@@ -664,7 +665,7 @@ const homeColleges = (state) => {
       <details class="card fold" id="matrixCard">
         <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
+          <p class="hint">Only change this if you built your own panel.</p>
           <div class="panels" id="panels">
             <button class="panelpick" data-cols="2">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
@@ -674,8 +675,26 @@ const homeColleges = (state) => {
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
               <span>64x64</span>
             </button>
+            <button class="panelpick" data-cols="4">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
+              <span>256x64</span>
+            </button>
+            <button class="panelpick" data-cols="2x2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="26" y="2" width="44" height="44" rx="3"/><line x1="26" y1="24" x2="70" y2="24"/></svg>
+              <span>128x128</span>
+            </button>
           </div>
-          <p class="hint">Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.</p>
+          <div id="bigRows" hidden>
+            <div class="bigrow" id="bigShowsRow">
+              <label id="bigShowsLabel">Big screen shows</label>
+              <div class="panels" role="radiogroup" aria-labelledby="bigShowsLabel">
+                <button class="panelpick bigpick" role="radio" data-big="game">One big game</button>
+                <button class="panelpick bigpick" role="radio" data-big="scores">Game plus other scores</button>
+              </div>
+            </div>
+            <div class="ctl bigrow" id="serpRow" hidden><label>Serpentine<small>Turn on if one panel is mounted upside down because the HUB75 cable between them is short.</small></label><button class="sw" id="serpSw" role="switch" aria-label="Serpentine"></button></div>
+          </div>
+          <p class="hint" id="panelsHint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -932,7 +951,7 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, fllook: Number, flempty: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
@@ -2225,8 +2244,9 @@ const homeColleges = (state) => {
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       flRareHome(); flKindHome();
-      // Firmware without it leaves it out of its state
+      // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
+      $("#flIssRow").hidden = S.fliss === undefined;
       flEmptyHome();
     }
   };
@@ -4137,30 +4157,86 @@ const homeColleges = (state) => {
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
+  // The tiles' set values ("2", "1", "4", "2x2") and their names.
+  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
+  const BIG_NAMES = { game: "One big game", scores: "Game plus other scores" };
+  // What a restart promised to show, read back from the panel's state:
+  // panels as a tile's value, and the other keys as the state has them.
+  const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
+  const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
+  // A change the panel restarted for, kept over the reload for this tab and 10
+  // minutes: the first state after it says whether the change is there.
+  const WANT_KEY = "restartWant";
+  const keepWant = (want) => {
+    try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
+  };
+  let wantChecked = false;
+  const checkWant = () => {
+    if (wantChecked) return;
+    wantChecked = true;
+    let w = null;
+    try {
+      w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
+      sessionStorage.removeItem(WANT_KEY);
+    } catch (_) {}
+    if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+      toast("The panel restarted without that change. Try again.");
+  };
+  let panelSending = false;  // a Panel size change is on its way to the panel
   const renderPanels = () => {
     if (!S || !S.panels) return;
-    // The buttons are the one-row sizes. A panel set to another shape (more
-    // modules wide, or two rows) shows its size with neither button on, and
-    // either button puts it back in one row.
+    checkWant();
     const rows = S.rows || 1;
-    const cur = rows === 1 ? String(S.panels) : "";
+    const cur = shapeOf(S);
     $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
+    // Big screen shows and Serpentine are for the bigger sizes only, and
+    // Serpentine for two rows only: firmware from before them sends neither.
+    const bigger = rows > 1 || S.panels >= 4;
+    const hasBig = bigger && typeof S.big === "string";
+    const hasSerp = rows > 1 && typeof S.serpentine === "boolean";
+    $("#bigShowsRow").hidden = !hasBig;
+    $("#serpRow").hidden = !hasSerp;
+    $("#bigRows").hidden = !hasBig && !hasSerp;
+    $("#panelsHint").textContent = "Two 64x64 side by side count as 128x64. Changing " + (hasBig || hasSerp ? "any of these" : "it") + " restarts the panel.";
+    const all = () => document.querySelectorAll("#matrixCard .panelpick, #serpSw");
+    const wait = (on) => all().forEach((x) => (x.disabled = on));
+    // Not sending one or waiting on its restart (one that never came
+    // included): every choice is open.
+    if (!panelSending && !restart) wait(false);
+    // One change at a time: each one restarts the panel.
+    const change = async (q, want, as) => {
+      wait(true);
+      panelSending = true;
+      const ok = await setGD(q);
+      panelSending = false;
+      if (!ok) return wait(false);
+      toast(as);
+      waitForReboot("", as + ". This page reconnects when the panel is back.", want);
+      toBoard();
+    };
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
-      b.onclick = async () => {
+      b.onclick = () => {
         if (b.dataset.cols === cur) return;
-        const wait = (on) => document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = on));
-        wait(true);
-        if (!(await setGD({ panels: b.dataset.cols }))) return wait(false);
-        const as = "Restarting as " + (b.dataset.cols === "2" ? "128x64" : "64x64");
-        toast(as);
-        waitForReboot("", as + ". This page reconnects when the panel is back.");
-        toBoard();
+        change({ panels: b.dataset.cols }, { panels: b.dataset.cols }, "Restarting as " + PANEL_NAMES[b.dataset.cols]);
       };
     });
+    document.querySelectorAll("#bigShowsRow .bigpick").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.big === S.big));
+      b.onclick = () => {
+        if (b.dataset.big === S.big) return;
+        change({ big: b.dataset.big }, { big: b.dataset.big }, "Restarting to show " + BIG_NAMES[b.dataset.big]);
+      };
+    });
+    const serp = $("#serpSw");
+    setOn(serp, !!S.serpentine, "aria-checked");
+    serp.onclick = () => {
+      const on = !S.serpentine;
+      change({ serpentine: on ? "1" : "0" }, { serpentine: on }, "Restarting with Serpentine " + (on ? "on" : "off"));
+    };
   };
 
   // ---- settings backup ---------------------------------------------------------
@@ -4224,7 +4300,9 @@ const homeColleges = (state) => {
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and panel size" : "";
+    // Serpentine is how this panel's rows are cabled, so it stays too: named
+    // only on a panel of two rows, the one place the page shows it.
+    const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
@@ -4236,11 +4314,19 @@ const homeColleges = (state) => {
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
+      // A restart is for the panel size, Big screen shows or Serpentine: the
+      // ones the panel took are read back to tell a save that failed.
+      const want = {};
+      const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
+      if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows || 1) > 1 ? doc.panels + "x" + doc.rows : String(doc.panels);
+      if (typeof doc.big === "string" && took("big")) want.big = doc.big;
+      if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
+      const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+      waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
       toBoard();
       return;
     }
@@ -5286,10 +5372,33 @@ const homeColleges = (state) => {
     showPane("board");
     $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const waitForReboot = (fromVersion, line) => {
+  // want: for a settings change, what the panel's state should read once it
+  // took it (landedAs). The panel answers a set before it saves, and a save
+  // that fails skips the restart, so a panel still up 5 seconds on without it
+  // never took it. One that went down is checked again after the reload.
+  const waitForReboot = (fromVersion, line, want) => {
+    // The 5 second read assumes a panel that took the change is down by then:
+    // panel_layout restarts 1 second after the save. A panel still up then,
+    // without the change, never took it.
+    const landed = want && Object.keys(want).length ? landedAs(want) : null;
     const started = Date.now();
     let sawDown = false;
     let sawInstalling = false;
+    let saved = false;  // the change was seen on the panel, so only the restart is left
+    const notSaved = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (!r.ok) return false;
+        saved = landed(await r.json());
+        return !saved;
+      } catch (_) {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
     if (es) { es.close(); es = null; }
     setConn(false);
     showRestart(line);
@@ -5306,12 +5415,24 @@ const homeColleges = (state) => {
           const changed = j.current_version && fromVersion !== "" && j.current_version !== fromVersion;
           const settled = !String(j.state || "").toUpperCase().includes("INSTALLING");
           // Once the device has been seen down, a settled answer means it is back.
-          if (changed || (sawDown && settled)) { location.reload(); return; }
+          if (changed || (sawDown && settled)) {
+            if (landed) keepWant(want);
+            location.reload();
+            return;
+          }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
           // version failed (a download or checksum error): say so now. One
           // that failed before the first look was never seen installing, so
           // 10 seconds with nothing under way counts too.
+          if (landed && !saved && !sawDown && Date.now() - started >= 5000 && (await notSaved())) {
+            clearTimeout(timer);
+            restart = "";
+            renderGone();
+            toast("The panel didn't save that change, so it isn't restarting. Try again.");
+            connect();
+            return;
+          }
           if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
             clearTimeout(timer);
             installing = false;

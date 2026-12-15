@@ -73,7 +73,7 @@ inline SettingType setting_type(const char *k) {
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx", "takeover",
                                       "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
-                                      "serpentine"};
+                                      "serpentine", "fliss"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look"};
@@ -150,7 +150,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "big",      "serpentine"};
