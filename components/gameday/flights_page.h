@@ -89,6 +89,9 @@ struct FlView {
   char row[kFlListRows][24]{};
   char row2[kFlListRows][16]{};
   bool row_emergency[kFlListRows]{};
+  // No plane within the distance and the owner picked the weather for it:
+  // the page draws the Weather page's look in its place (pages/flights.yaml).
+  bool weather{false};
 };
 
 struct FlPageIn {

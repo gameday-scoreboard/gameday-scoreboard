@@ -49,6 +49,7 @@
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_empty.h"
 #include "flights_looks.h"
 #include "flights_page.h"
 #include "racing_page.h"
@@ -1526,7 +1527,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
     uint8_t rare;  // what rare planes do, a FlRareMode (flights.h): 0, an older blob's spare, On Flights
     uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
-    uint8_t spare[3];
+    uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
+    uint8_t spare[2];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1564,6 +1566,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::Backoff fl_fail_;
   char fl_card_[8]{};  // the card's plane, by its address; "" for none
   uint32_t fl_card_ms_{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
+  // Looking farther out (flempty 0): the last read found no plane within
+  // the distance, so the reads go out to fl_far_km until one is. Main loop.
+  bool fl_far_{false};
+  float fl_read_far_km_{0};  // how far out the read in fl_data_.sky went. Main loop.
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};
@@ -1576,6 +1582,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_fl_job_();
   bool fl_metric_() const { return !this->wx_fahrenheit_(); }
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
+  // How far the reads go now: the distance, or farther while the sky is empty.
+  float fl_read_km_() const {
+    return this->fl_far_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+  }
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
