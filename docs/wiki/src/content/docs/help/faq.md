@@ -76,7 +76,7 @@ Your team and settings stay through an update. See [Updates](/using/updates/).
 
 ## How do I return it or make a warranty claim?
 
-You can return it within 30 days of delivery for a full refund, and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a prepaid label, so sending it back costs you nothing. See [Get support](/help/support/#returns-warranty-and-missing-orders).
+You can return it within 30 days of delivery for a refund, and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. For a warranty claim the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
 
 ## How fast does support answer?
 
