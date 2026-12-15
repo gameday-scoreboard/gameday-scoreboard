@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page shows the panel's screen live, a panel finds its own town, your team's game takes over a picked Flights or Weather page, and Golf, UFC and F1 fill a 256x64 or 128x128 screen.
+The device page shows the panel's screen live, a panel finds its own town, your team's game takes over a picked Flights or Weather page, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
 
 ### ⚠️ Heads up
 
@@ -48,6 +48,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### ✨ New
 
+- 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Big screen shows** (**One big game** or **Game plus other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard

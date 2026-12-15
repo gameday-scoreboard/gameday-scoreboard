@@ -3359,7 +3359,7 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "2");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x64");
   await expect(page.locator("#matrixCard .cbody > p.hint").last()).toHaveText(
-    "Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.");
+    "Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
   await page.locator('#panels .panelpick[data-cols="1"]').click();
   await expectSet(request, { panels: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
@@ -3389,59 +3389,155 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
   await expect(page.locator("#gone")).toHaveText(/^Restarting as 64x64/);
 });
 
-// A 128x64 owner sees no 64x64 wording anywhere until the Panel size row is
-// opened, and a panel set to 64x64 gets the hints.
+// A 128x64 owner sees no 64x64, bigger size or Serpentine wording anywhere
+// until the Panel size row is opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);
 const everyTab = ["board", "teams", "display", "customize", "device"];
 
-test("a 128x64 panel shows no 64x64 wording until Panel size is opened", async ({ page, request }) => {
+test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is opened", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   for (const t of everyTab) {
     await tab(page, t);
     await expect(page.locator("#pane-" + t)).toBeVisible();
-    expect(await visibleText(page), "tab " + t).not.toContain("64x64");
+    const text = await visibleText(page);
+    for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Big screen shows"]) expect(text, "tab " + t).not.toContain(w);
   }
   await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
   await expect(page.locator("#matrixSum")).toHaveText("128x64");
   await expect(page.locator(".only64")).toHaveCount(2);
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
 
+  // Opened: four tiles and no new rows.
   await unfold(page, "#matrixCard");
   const body = page.locator("#matrixCard .cbody");
-  await expect(body.locator(".hint").first()).toHaveText("Only change this if you built your own with one 64x64 panel.");
-  await expect(body.locator(".panelpick")).toHaveText(["128x64", "64x64"]);
-  await expect(body.locator(".hint").last()).toHaveText("Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.");
+  await expect(body.locator(".hint").first()).toHaveText("Only change this if you built your own panel.");
+  await expect(body.locator("#panels .panelpick")).toHaveText(["128x64", "64x64", "256x64", "128x128"]);
+  await expect(page.locator("#bigRows")).toBeHidden();
+  await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
 });
 
-// The buttons are the one-row sizes. A panel set by request to two rows of
-// two shows its real size with neither button on, and a button puts it back.
-test("a 128x128 panel shows its size and either button puts it back in one row", async ({ page, request }) => {
+// Two 128x64 panels one above the other. Big screen shows and Serpentine show
+// under the tiles, each change posted on its own and restarting the panel.
+test("a 128x128 panel picks what the big screen shows and Serpentine", async ({ page, request }) => {
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("128x128");
   await unfold(page, "#matrixCard");
-  await expect(page.locator("#panels .panelpick.on")).toHaveCount(0);
+  await expect(page.locator("#panels .panelpick.on")).toHaveText("128x128");
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
-  await page.getByRole("button", { name: "128x64", exact: true }).click();
-  await expectSet(request, { panels: "2" });
-  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+  const shows = page.getByRole("radiogroup", { name: "Big screen shows" });
+  await expect(shows.getByRole("radio")).toHaveText(["One big game", "Game plus other scores"]);
+  await expect(shows.getByRole("radio", { checked: true })).toHaveText("One big game");
+  const serp = page.getByRole("switch", { name: "Serpentine" });
+  await expect(serp).not.toBeChecked();
+  await expect(page.locator("#serpRow small")).toHaveText("Turn on if one panel is mounted upside down because the HUB75 cable between them is short.");
+  await expect(page.locator("#panelsHint")).toHaveText("Two 64x64 side by side count as 128x64. Changing any of these restarts the panel.");
+
+  await shows.getByRole("radio", { name: "Game plus other scores" }).click();
+  await expectSet(request, { big: "scores" });
+  await expect(page.locator("#toast")).toHaveText("Restarting to show Game plus other scores");
+  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game plus other scores/);
+  expect(await sets(request)).toEqual([{ big: "scores" }]);
+
+  await reset(request, { panels: 2, rows: 2 });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await serp.click();
+  await expectSet(request, { serpentine: "1" });
+  await expect(page.locator("#toast")).toHaveText("Restarting with Serpentine on");
+  // Every choice waits for the panel to come back.
+  await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(6);
+  await expect(page.locator("#serpSw")).toBeDisabled();
 });
 
-// Four modules in one row (a DIY build): wider than either button.
-test("a 4x1 panel shows 256x64 with neither button on, and a button puts it back to 128x64", async ({ page, request }) => {
-  await reset(request, { panels: 4, rows: 1 });
+// Two 128x64 panels side by side: one row, so no Serpentine.
+test("a 256x64 panel shows Big screen shows without Serpentine, and a tile changes the size", async ({ page, request }) => {
+  await reset(request, { panels: 4, rows: 1, big: "scores" });
   await page.goto("/");
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("256x64");
   await unfold(page, "#matrixCard");
-  await expect(page.locator("#panels .panelpick")).toHaveText(["128x64", "64x64"]);
-  await expect(page.locator("#panels .panelpick.on")).toHaveCount(0);
-  for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
-  await page.getByRole("button", { name: "128x64", exact: true }).click();
-  await expectSet(request, { panels: "2" });
-  await expect(page.locator("#toast")).toHaveText("Restarting as 128x64");
+  await expect(page.locator("#panels .panelpick.on")).toHaveText("256x64");
+  await expect(page.getByRole("radiogroup", { name: "Big screen shows" }).getByRole("radio", { checked: true }))
+    .toHaveText("Game plus other scores");
+  await expect(page.locator("#serpRow")).toBeHidden();
+  await expect(page.getByText("Serpentine")).toBeHidden();
+  await page.getByRole("button", { name: "128x128", exact: true }).click();
+  await expectSet(request, { panels: "2x2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
+});
+
+// The panel answers a set before it saves, and a layout save that fails
+// skips the restart. The page reads the state back and says so, instead of
+// waiting 5 minutes for a restart that never comes.
+test("a Panel size change the panel didn't save says so and can be made again", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2 }, ["nosave"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await toastLog(page);
+  await page.getByRole("switch", { name: "Serpentine" }).click();
+  await expectSet(request, { serpentine: "1" });
+  const NOT_SAVED = "The panel didn't save that change, so it isn't restarting. Try again.";
+  await expect(page.locator("#toast")).toHaveText(NOT_SAVED, { timeout: 15000 });
+  expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting with Serpentine on", NOT_SAVED]);
+  await expect(page.locator("#gone")).toBeHidden();
+  await tab(page, "device");
+  await expect(page.getByRole("switch", { name: "Serpentine" })).toBeEnabled();
+  await expect(page.getByRole("switch", { name: "Serpentine" })).not.toBeChecked();
+  await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(0);
+});
+
+// A save that failed on a panel that restarts anyway (the restart was already
+// under way): the page reloads, and the first state after it says the change
+// isn't there.
+test("a Panel size change the panel restarted without says so after the reload", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 1 }, ["nosave_restart"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await page.getByRole("button", { name: "128x128", exact: true }).click();
+  await expectSet(request, { panels: "2x2" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
+  await expect(page.locator("#toast")).toHaveText("The panel restarted without that change. Try again.", { timeout: 20000 });
+  await expect(page.locator("#gone")).toBeHidden();
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  // Read once: another reload says nothing.
+  await page.reload();
+  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#toast")).not.toHaveText(/restarted without/);
+});
+
+// A change that did save keeps waiting for the restart: the page reads the
+// state back once, sees the change, and only probes the restart after that.
+// Counted in the order the requests come, not timed.
+test("a Panel size change the panel saved keeps waiting for the restart", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2 });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#matrixCard");
+  await toastLog(page);
+  const order = [];
+  let on = false;
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (on && (path === "/gameday/state" || path === "/update/Firmware")) order.push(path === "/gameday/state" ? "state" : "probe");
+  });
+  on = true;
+  await page.getByRole("radio", { name: "Game plus other scores" }).click();
+  await expectSet(request, { big: "scores" });
+  // From the first probe of the restart on: the read back, then two more
+  // probes after it. (A state read before the first probe is the page's
+  // usual read after a set.)
+  const waiting = () => (order.includes("probe") ? order.slice(order.indexOf("probe")) : []);
+  const probesAfterRead = () => (waiting().includes("state") ? waiting().slice(waiting().indexOf("state") + 1).filter((x) => x === "probe").length : 0);
+  await expect.poll(probesAfterRead, { timeout: 20000 }).toBeGreaterThan(1);
+  expect(waiting().filter((x) => x === "state")).toHaveLength(1);
+  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game plus other scores/);
+  expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting to show Game plus other scores"]);
 });
 
 test("Log detail under Diagnostics shows the panel's log level and posts a new one to Log Level", async ({ page, request }) => {
@@ -4883,6 +4979,48 @@ test("Import of another panel's backup keeps this panel's layout", async ({ page
   const st = await deviceState(request);
   expect(st.panels).toBe(2);
   expect(st.down).toBe(false);
+});
+
+test("Import of this panel's own backup with Serpentine on waits out the restart, and says so when it didn't save", async ({ page, request }) => {
+  const own = { name: "own.json", mimeType: "application/json",
+                buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 2, rows: 2, serpentine: true })) };
+  await reset(request, { panels: 2, rows: 2 }, ["nosave"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await expect(page.locator("#backup")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("#bkFile", own);
+  // Only Serpentine changes, so it isn't the panel size that restarts it.
+  await expect(page.locator("#gone")).toHaveText("Restarting with the restored settings. This page reconnects when the panel is back.");
+  await expect(page.locator("#toast")).toHaveText("The panel didn't save that change, so it isn't restarting. Try again.", { timeout: 15000 });
+  await expect(page.locator("#gone")).toBeHidden();
+  expect((await deviceState(request)).serpentine).toBe(false);
+
+  await reset(request, { panels: 2, rows: 2 });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("#bkFile", own);
+  await expect(page.locator("#gone")).toHaveText("Restarting with the restored settings. This page reconnects when the panel is back.");
+  expect((await deviceState(request)).serpentine).toBe(true);
+});
+
+test("Import of another panel's backup keeps this panel's Serpentine and names it", async ({ page, request }) => {
+  await reset(request, { panels: 2, rows: 2 });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await expect(page.locator("#backup")).toBeVisible();
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await page.setInputFiles("#bkFile", { name: "den.json", mimeType: "application/json",
+                                        buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-aba970", serpentine: true, down: false })) });
+  await expect(page.locator("#bkNote")).toHaveText("Restored. This panel kept its own Serpentine setting.");
+  expect(asked).toBe("Replace this panel's settings with den.json (saved from gameday-aba970)? Wi-Fi networks and the WiZmote pairing stay as they are, and so do this panel's nickname, panel size and Serpentine.");
+  await expect(page.locator("#gone")).toBeHidden();
+  expect((await deviceState(request)).serpentine).toBe(false);
 });
 
 test("the backup section hides on firmware without it", async ({ page, request }) => {
