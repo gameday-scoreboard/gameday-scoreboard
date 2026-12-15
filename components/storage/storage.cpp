@@ -53,21 +53,38 @@ bool folder(const char *feature, char *out, size_t n) {
   return false;
 }
 
-static bool info(size_t &total_bytes, size_t &used_bytes) {
+bool space(size_t &total_bytes, size_t &used_bytes) {
   total_bytes = used_bytes = 0;
   if (!present())
     return false;
-  return esp_littlefs_partition_info(g_partition, &total_bytes, &used_bytes) == ESP_OK;
+  if (esp_littlefs_partition_info(g_partition, &total_bytes, &used_bytes) == ESP_OK)
+    return true;
+  total_bytes = used_bytes = 0;
+  return false;
 }
 
 size_t used() {
   size_t t, u;
-  return info(t, u) ? u : 0;
+  return space(t, u) ? u : 0;
 }
 
 size_t total() {
   size_t t, u;
-  return info(t, u) ? t : 0;
+  return space(t, u) ? t : 0;
+}
+
+// True when block 0 or block 1 of the area starts with a LittleFS superblock
+// (storage_path.h). False for a blank area or one holding an old app slot's
+// bytes, and when neither block could be read.
+static bool holds_file_system(const esp_partition_t *part) {
+  static constexpr size_t BLOCK = 4096;  // LittleFS's block here: one flash sector
+  for (size_t block = 0; block < 2; block++) {
+    unsigned char start[16];
+    if (esp_partition_read(part, block * BLOCK, start, sizeof(start)) == ESP_OK &&
+        has_littlefs_magic(start, sizeof(start)))
+      return true;
+  }
+  return false;
 }
 
 static esp_err_t mount(const esp_partition_t *part, bool format) {
@@ -91,13 +108,22 @@ void StorageComponent::setup() {
   }
   const uint32_t start = millis();
   esp_err_t err = mount(part, false);
-  if (err == ESP_FAIL) {
+  if (err == ESP_FAIL && !holds_file_system(part)) {
     // A blank area (a new unit after the factory flash erased the chip) or
     // one holding an old app slot's bytes (a panel moved to this map) has no
     // file system yet. LittleFS's format writes only its first blocks, so
     // this takes well under a second, not an erase of all 11.5 MiB.
     g_formatted = true;
     err = mount(part, true);
+  } else if (err == ESP_FAIL) {
+    // A file system is there but didn't mount: a read error, a damaged
+    // superblock, or one a later build wrote that this one can't read. A
+    // format would lose every file an owner kept, so the area stays absent
+    // until a build or a restart can mount it.
+    g_why_absent = "the storage area holds files this build couldn't mount, so they were left as they are";
+    ESP_LOGE(TAG, "The storage area holds a file system that didn't mount; left as it is, features that keep "
+                  "files stay hidden");
+    return;
   }
   g_mount_ms = millis() - start;
   // A warning, so it stays in the problem report's ring (GET /gameday/report)
@@ -123,7 +149,11 @@ void StorageComponent::dump_config() {
     return;
   }
   size_t t, u;
-  info(t, u);
+  if (!space(t, u)) {
+    ESP_LOGCONFIG(TAG, "  Area: %s at 0x%" PRIx32 ", mounted at %s; used space couldn't be read",
+                  g_partition->label, g_partition->address, ROOT);
+    return;
+  }
   ESP_LOGCONFIG(TAG,
                 "  Area: %s at 0x%" PRIx32 ", %" PRIu32 " KB\n"
                 "  Mounted at %s in %" PRIu32 " ms%s\n"
