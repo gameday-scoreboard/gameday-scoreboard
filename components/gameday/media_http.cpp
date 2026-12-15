@@ -5,7 +5,7 @@
 // literal pool stays in range.
 //
 //   GET  /gameday/library             {"present":bool,"used","total","max","w","h","frames","items":[...]}
-//   GET  /gameday/library?file=<id>   the file as uploaded
+//   GET  /gameday/library?file=<id>   the file as uploaded; 500 when it couldn't be read
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
 //   POST /gameday/library?set=<id>&name=<n>   renames
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
@@ -41,9 +41,13 @@ static const char *const TAG = "gameday.library";
 
 namespace {
 
-size_t storage_free() {
+bool storage_free(size_t &free) {
   size_t total, used;
-  return storage::space(total, used) && total > used ? total - used : 0;
+  free = 0;
+  if (!storage::space(total, used))
+    return false;
+  free = total > used ? total - used : 0;
+  return true;
 }
 
 // The request's query and one value from it. ESPHome's hasParam() and arg()
@@ -83,8 +87,26 @@ class Query {
   size_t len_{0};
 };
 
+// One picture file going out. The headers go with the first piece, so a
+// file that fails before any byte can still be answered with an error.
+struct FileOut {
+  httpd_req_t *req;
+  uint8_t kind;
+  size_t sent;
+};
+
 bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
-  return httpd_resp_send_chunk(static_cast<httpd_req_t *>(ctx), reinterpret_cast<const char *>(data), len) == ESP_OK;
+  auto *f = static_cast<FileOut *>(ctx);
+  if (f->sent == 0) {
+    httpd_resp_set_type(f->req, ::espn::pic_mime((::espn::PicKind) f->kind));
+    // Ids are never reused while the library lives, and a fresh library
+    // starts from a random one, so a browser may keep a file a day.
+    httpd_resp_set_hdr(f->req, "Cache-Control", "max-age=86400");
+  }
+  if (httpd_resp_send_chunk(f->req, reinterpret_cast<const char *>(data), len) != ESP_OK)
+    return false;
+  f->sent += len;
+  return true;
 }
 
 struct ListOut {
@@ -140,14 +162,18 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;
     }
-    httpd_resp_set_type(req, ::espn::pic_mime((::espn::PicKind) it.kind));
-    // Ids are never reused while the library lives, and a fresh library
-    // starts from a random one, so a browser may keep a file a day.
-    httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
-    if (store->send(it.id, send_chunk, req))
+    FileOut f{req, it.kind, 0};
+    if (store->send(it.id, send_chunk, &f)) {
       httpd_resp_send_chunk(req, nullptr, 0);
-    else
-      ESP_LOGW(TAG, "Picture %u didn't finish sending", (unsigned) it.id);
+    } else if (f.sent == 0) {
+      ESP_LOGW(TAG, "Picture %u couldn't be read", (unsigned) it.id);
+      request->send(500, "application/json", "{\"error\":\"The panel couldn't read that picture.\"}");
+    } else {
+      // Closed without the last chunk, so the browser takes it as a failed
+      // download and doesn't keep half a picture for a day.
+      ESP_LOGW(TAG, "Picture %u stopped after %u bytes", (unsigned) it.id, (unsigned) f.sent);
+      httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
+    }
     return;
   }
   if (request->method() == HTTP_GET) {

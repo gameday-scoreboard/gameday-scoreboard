@@ -1,6 +1,6 @@
 // Shared storage (components/storage): the folder names features may use,
-// the check that keeps a failed mount from formatting an area with files in
-// it, and the Waveshare flash map that holds the area
+// the checks that keep a failed mount from formatting an area with files in
+// it (or one it couldn't read), and the Waveshare flash map that holds the area
 // (firmware/partitions-waveshare.csv).
 //
 // The map's expected offsets are the table read back from a Waveshare panel
@@ -88,6 +88,58 @@ static void magic() {
   check(!has_littlefs_magic(shifted, sizeof(shifted)), "the name at offset 9 doesn't count");
 }
 
+// What a failed mount may do with the area (storage_path.h read_area and
+// format_after_failed_mount). The cases come from the card's two gaps: a
+// read that fails must never count as blank, and an area that holds a
+// superblock's name but has never mounted on this panel (a first format cut
+// off by a power loss) must be formatted, not left absent for good.
+static void format_decision() {
+  unsigned char erased[16], superblock[16], app[16];
+  std::memset(erased, 0xff, sizeof(erased));  // erased flash
+  std::memset(superblock, 0xff, sizeof(superblock));
+  const unsigned char rev_and_tag[8] = {0x03, 0x00, 0x00, 0x00, 0xf0, 0x0f, 0xff, 0xf7};
+  std::memcpy(superblock, rev_and_tag, 8);
+  std::memcpy(superblock + 8, "littlefs", 8);
+  // The start of an ESP32 app image (magic 0xE9) left from an old app slot.
+  const unsigned char app_head[16] = {0xe9, 0x06, 0x02, 0x4f, 0x10, 0x12, 0x38, 0x40,
+                                      0xee, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00};
+  std::memcpy(app, app_head, sizeof(app));
+
+  // Reading the start of the area.
+  check(read_area(erased, erased, 16) == AreaRead::BLANK, "two erased blocks read blank");
+  check(read_area(app, erased, 16) == AreaRead::BLANK, "an old app's bytes read blank");
+  check(read_area(superblock, erased, 16) == AreaRead::FILE_SYSTEM, "a superblock in block 0");
+  check(read_area(erased, superblock, 16) == AreaRead::FILE_SYSTEM, "a superblock in block 1");
+  check(read_area(nullptr, nullptr, 16) == AreaRead::UNREADABLE, "both reads failed: unreadable, not blank");
+  check(read_area(nullptr, erased, 16) == AreaRead::UNREADABLE, "block 0 failed, block 1 blank: unreadable");
+  check(read_area(erased, nullptr, 16) == AreaRead::UNREADABLE, "block 1 failed, block 0 blank: unreadable");
+  check(read_area(nullptr, superblock, 16) == AreaRead::FILE_SYSTEM,
+        "block 0 failed but block 1 holds a superblock: a file system");
+  check(read_area(superblock, nullptr, 16) == AreaRead::FILE_SYSTEM,
+        "block 1 failed but block 0 holds a superblock: a file system");
+  check(read_area(erased, erased, 15) == AreaRead::UNREADABLE, "15 bytes can't show it's blank");
+
+  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN};
+  for (MountedBefore m : all) {
+    const std::string when = m == MountedBefore::NO ? " (never mounted)" : m == MountedBefore::YES ? " (mounted before)"
+                                                                                                    : " (NVS unknown)";
+    // Gap 1: both reads failed, so nothing says the area is blank. Never format.
+    check(!format_after_failed_mount(read_area(nullptr, nullptr, 16), m), "both reads failed formats" + when);
+    check(!format_after_failed_mount(read_area(nullptr, erased, 16), m), "block 0's read failed formats" + when);
+    check(!format_after_failed_mount(read_area(erased, nullptr, 16), m), "block 1's read failed formats" + when);
+    // A blank area always formats: a new unit or a panel moved to this map.
+    check(format_after_failed_mount(read_area(erased, erased, 16), m), "a blank area isn't formatted" + when);
+    check(format_after_failed_mount(read_area(app, erased, 16), m), "an old app slot isn't formatted" + when);
+  }
+  // Gap 2: a superblock's name with no file system behind it.
+  check(format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO),
+        "an area that never mounted here (cut-off first format, or after a Factory Reset) isn't formatted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::YES),
+        "an area that mounted before (owner files may be in it) is formatted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::UNKNOWN),
+        "an area is formatted when NVS couldn't say whether it mounted");
+}
+
 struct Row {
   std::string name, type, subtype;
   unsigned long offset, size;
@@ -170,6 +222,7 @@ int main() {
   names();
   paths();
   magic();
+  format_decision();
   waveshare_map();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

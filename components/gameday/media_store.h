@@ -28,9 +28,10 @@ namespace esphome::gameday {
 // task alone. LittleFS has its own lock for the files.
 class MediaStore {
  public:
-  // Free bytes in the storage area. The firmware passes the storage
-  // component's total minus used; the host tests a number they set.
-  using FreeFn = size_t (*)();
+  // Free bytes in the storage area, or false when they couldn't be read.
+  // The firmware passes the storage component's total minus used; the host
+  // tests a number they set.
+  using FreeFn = bool (*)(size_t &free);
   // Checks that a PNG of w x h decodes (picture_card.cpp); null skips it.
   using PngCheck = bool (*)(const uint8_t *data, size_t size, uint32_t w, uint32_t h);
 
@@ -104,7 +105,10 @@ class MediaStore {
   void remove_strays_();
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
-  size_t free_() const { return this->free_bytes_ != nullptr ? this->free_bytes_() : 0; }
+  bool free_(size_t &free) const {
+    free = 0;
+    return this->free_bytes_ != nullptr && this->free_bytes_(free);
+  }
 
   bool ready_{false};
   char dir_[32]{};
@@ -121,6 +125,7 @@ class MediaStore {
   int up_fd_{-1};
   size_t up_total_{0}, up_bytes_{0};
   bool up_failed_{false};
+  bool up_unread_{false};  // begin() couldn't read the free space
   uint8_t *send_buf_{nullptr};  // 4 KB in PSRAM, made at setup
 };
 
