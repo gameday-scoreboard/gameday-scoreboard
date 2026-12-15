@@ -13,6 +13,10 @@ esp32:
   # IDF's bootloader reads the octal flash type from eFuse, so no flash mode
   # setting is needed here.
   flash_size: 32MB
+  # Two 10 MB app slots and an 11.5 MiB storage area, with nvs where
+  # ESPHome's default 32 MB map has it (the file says why). The path is from
+  # the top-level YAML's folder, firmware/.
+  partitions: partitions-waveshare.csv
   cpu_frequency: 240MHz
   framework:
     type: esp-idf
@@ -22,6 +26,10 @@ esp32:
       enable_idf_experimental_features: true
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: y
+
+# Mounts the map's storage area at /storage for features that keep files
+# (components/storage). On a panel still on the older map it reports no area.
+storage:
 
 psram:
   mode: octal

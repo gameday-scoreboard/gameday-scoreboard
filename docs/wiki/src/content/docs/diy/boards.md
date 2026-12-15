@@ -19,6 +19,20 @@ It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build
 
 The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, a short hold shows a QR code for the device page with the panel's address, and a longer hold resets Wi-Fi or does a factory reset, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
 
+### Flash layout and storage
+
+The Waveshare build splits the 32 MB of flash into two 10 MB firmware slots, one running and one for the next update, and an 11.5 MB storage area that features use to keep files on the board, like your pictures. The layout is in `firmware/partitions-waveshare.csv`:
+
+| Part | Starts at | Size | What it holds |
+| --- | --- | --- | --- |
+| app0, app1 | 0x10000, 0xA10000 | 10 MB each | The firmware, and the update being installed |
+| storage | 0x1410000 | 11.5 MB | Files features keep, in a folder each |
+| nvs | 0x1F90000 | 448 KB | Your settings and Wi-Fi networks |
+
+The layout is written when the board is installed over USB, from the [installer](/diy/install/) or a release's `waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed keeps working as before, without the features that need it. The first start on the new layout prepares the empty storage area, which takes under a second.
+
+Settings sit at the same place in either layout, so a board moved from one to the other by USB without erasing keeps them. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
+
 To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
 
 ### Power the Waveshare board
