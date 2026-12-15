@@ -345,8 +345,9 @@ static void test_rename_delete_restart() {
     again.setup(g_dir.c_str(), free_bytes, png_check);
     CHECK(again.count() == 2);
   }
-  // A damaged index starts an empty list rather than a wrong one, and the
-  // picture files it named go, so the room comes back.
+  // A damaged index starts an empty list rather than a wrong one, and is
+  // kept as index.bad with every picture file, through later restarts and
+  // uploads too.
   {
     FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
     fputs("not an index", f);
@@ -355,9 +356,53 @@ static void test_rename_delete_restart() {
     MediaStore s;
     CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
     CHECK(s.count() == 0);
-    CHECK(files_in_dir() == 1);
-    CHECK(exists("index.bin"));
+    CHECK(exists("index.bad") && !exists("index.bin"));
+    CHECK(files_in_dir() == 3);  // two pictures and index.bad
+    uint32_t id = 0;
+    std::vector<uint8_t> a = load("box_d2.gif");
+    CHECK(upload(s, a, "New", id) == "");
+    CHECK(files_in_dir() == 5);  // and the new picture with its index
   }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 1);
+    CHECK(files_in_dir() == 5);
+  }
+}
+
+static void test_newer_index() {
+  // An index a later release wrote (a newer version) is kept, not read, and
+  // the pictures' files stay for that release.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("blue.png");
+  uint32_t ia = 0, ib = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+  }
+  FILE *f = fopen((g_dir + "/index.bin").c_str(), "r+b");
+  LibIndexHead head{};
+  CHECK(fread(&head, sizeof(head), 1, f) == 1);
+  head.version = kLibIndexVersion + 1;
+  fseek(f, 0, SEEK_SET);
+  fwrite(&head, sizeof(head), 1, f);
+  fclose(f);
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  CHECK(s.count() == 0);
+  char fa[32], fb[32];
+  snprintf(fa, sizeof(fa), "%08x.gif", (unsigned) ia);
+  snprintf(fb, sizeof(fb), "%08x.png", (unsigned) ib);
+  CHECK(exists(fa) && exists(fb) && exists("index.bad"));
+  // index.bad is the later release's file, byte for byte.
+  FILE *g = fopen((g_dir + "/index.bad").c_str(), "rb");
+  LibIndexHead kept{};
+  CHECK(g != nullptr && fread(&kept, sizeof(kept), 1, g) == 1 && kept.version == kLibIndexVersion + 1 && kept.count == 2);
+  if (g)
+    fclose(g);
 }
 
 
@@ -524,6 +569,7 @@ int main() {
   test_play_reads();
   test_save_fails();
   test_strays();
+  test_newer_index();
   test_no_storage();
   wipe_dir();
   rmdir(dir);
