@@ -604,6 +604,7 @@ void GamedayComponent::setup() {
   this->logos_.set_px(this->logo_px());
   this->logos_.setup();
   this->pictures_.setup();
+  this->library_setup_();  // media_http.cpp; nothing on a board without a storage area
   this->pref_ = global_preferences->make_preference<Prefs>(fnv1_hash("gameday_prefs_v1"));
   if (!this->pref_.load(&this->prefs_)) {
     this->prefs_ = Prefs{};
@@ -12103,6 +12104,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     this->handle_picture_(request);
     return;
   }
+  if (url == StringRef("/gameday/library")) {
+    this->handle_library_(request);  // media_http.cpp
+    return;
+  }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {
     this->handle_preview_(request, url == StringRef("/gameday/preview/stop"));
     return;
@@ -13089,6 +13094,10 @@ void GamedayComponent::handleBody(AsyncWebServerRequest *request, uint8_t *data,
                                   size_t total) {
   if (request_path(request) == StringRef("/gameday/preview")) {
     this->preview_in_.add(data, len, index, total);
+    return;
+  }
+  if (request_path(request) == StringRef("/gameday/library")) {
+    this->library_body_(data, len, index, total);  // written to a file as it arrives
     return;
   }
   if (request_path(request) == StringRef("/gameday/picture")) {

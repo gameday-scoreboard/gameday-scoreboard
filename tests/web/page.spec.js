@@ -3401,7 +3401,7 @@ test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is o
     await tab(page, t);
     await expect(page.locator("#pane-" + t)).toBeVisible();
     const text = await visibleText(page);
-    for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Big screen shows"]) expect(text, "tab " + t).not.toContain(w);
+    for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
   }
   await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
   await expect(page.locator("#matrixSum")).toHaveText("128x64");
@@ -3417,9 +3417,9 @@ test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is o
   await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
 });
 
-// Two 128x64 panels one above the other. Big screen shows and Serpentine show
+// Two 128x64 panels one above the other. Layout and Serpentine show
 // under the tiles, each change posted on its own and restarting the panel.
-test("a 128x128 panel picks what the big screen shows and Serpentine", async ({ page, request }) => {
+test("a 128x128 panel picks its Layout and Serpentine", async ({ page, request }) => {
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
@@ -3427,18 +3427,18 @@ test("a 128x128 panel picks what the big screen shows and Serpentine", async ({ 
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x128");
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
-  const shows = page.getByRole("radiogroup", { name: "Big screen shows" });
-  await expect(shows.getByRole("radio")).toHaveText(["One big game", "Game plus other scores"]);
-  await expect(shows.getByRole("radio", { checked: true })).toHaveText("One big game");
+  const shows = page.getByRole("radiogroup", { name: "Layout", exact: true });
+  await expect(shows.getByRole("radio")).toHaveText(["One game, full screen", "Game + other scores"]);
+  await expect(shows.getByRole("radio", { checked: true })).toHaveText("One game, full screen");
   const serp = page.getByRole("switch", { name: "Serpentine" });
   await expect(serp).not.toBeChecked();
   await expect(page.locator("#serpRow small")).toHaveText("Turn on if one panel is mounted upside down because the HUB75 cable between them is short.");
   await expect(page.locator("#panelsHint")).toHaveText("Two 64x64 side by side count as 128x64. Changing any of these restarts the panel.");
 
-  await shows.getByRole("radio", { name: "Game plus other scores" }).click();
+  await shows.getByRole("radio", { name: "Game + other scores" }).click();
   await expectSet(request, { big: "scores" });
-  await expect(page.locator("#toast")).toHaveText("Restarting to show Game plus other scores");
-  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game plus other scores/);
+  await expect(page.locator("#toast")).toHaveText("Restarting to show Game + other scores");
+  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game \+ other scores/);
   expect(await sets(request)).toEqual([{ big: "scores" }]);
 
   await reset(request, { panels: 2, rows: 2 });
@@ -3454,15 +3454,15 @@ test("a 128x128 panel picks what the big screen shows and Serpentine", async ({ 
 });
 
 // Two 128x64 panels side by side: one row, so no Serpentine.
-test("a 256x64 panel shows Big screen shows without Serpentine, and a tile changes the size", async ({ page, request }) => {
+test("a 256x64 panel shows Layout without Serpentine, and a tile changes the size", async ({ page, request }) => {
   await reset(request, { panels: 4, rows: 1, big: "scores" });
   await page.goto("/");
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("256x64");
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("256x64");
-  await expect(page.getByRole("radiogroup", { name: "Big screen shows" }).getByRole("radio", { checked: true }))
-    .toHaveText("Game plus other scores");
+  await expect(page.getByRole("radiogroup", { name: "Layout", exact: true }).getByRole("radio", { checked: true }))
+    .toHaveText("Game + other scores");
   await expect(page.locator("#serpRow")).toBeHidden();
   await expect(page.getByText("Serpentine")).toBeHidden();
   await page.getByRole("button", { name: "128x128", exact: true }).click();
@@ -3527,7 +3527,7 @@ test("a Panel size change the panel saved keeps waiting for the restart", async 
     if (on && (path === "/gameday/state" || path === "/update/Firmware")) order.push(path === "/gameday/state" ? "state" : "probe");
   });
   on = true;
-  await page.getByRole("radio", { name: "Game plus other scores" }).click();
+  await page.getByRole("radio", { name: "Game + other scores" }).click();
   await expectSet(request, { big: "scores" });
   // From the first probe of the restart on: the read back, then two more
   // probes after it. (A state read before the first probe is the page's
@@ -3536,8 +3536,8 @@ test("a Panel size change the panel saved keeps waiting for the restart", async 
   const probesAfterRead = () => (waiting().includes("state") ? waiting().slice(waiting().indexOf("state") + 1).filter((x) => x === "probe").length : 0);
   await expect.poll(probesAfterRead, { timeout: 20000 }).toBeGreaterThan(1);
   expect(waiting().filter((x) => x === "state")).toHaveLength(1);
-  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game plus other scores/);
-  expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting to show Game plus other scores"]);
+  await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game \+ other scores/);
+  expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting to show Game + other scores"]);
 });
 
 test("Log detail under Diagnostics shows the panel's log level and posts a new one to Log Level", async ({ page, request }) => {

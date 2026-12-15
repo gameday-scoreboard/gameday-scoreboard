@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// GET and POST /gameday/library: the media library's list, files, uploads,
+// renames and deletes (media_store.h). In a file of its own so gameday.cpp's
+// literal pool stays in range.
+//
+//   GET  /gameday/library             {"present":bool,"used","total","max","w","h","frames","items":[...]}
+//   GET  /gameday/library?file=<id>   the file as uploaded
+//   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
+//   POST /gameday/library?set=<id>&name=<n>   renames
+//   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
+//                                             {"error","deleted","kept"} when a save failed
+//
+// An upload's body must not be form-typed (ESPHome's web server answers a
+// form body over 1 KB with 400 before any handler); the device page sends
+// the file's own type.
+#include "esphome/core/defines.h"  // USE_STORAGE, from the storage component
+#include "gameday.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+
+#include <esp_http_server.h>
+
+#include "esphome/core/log.h"
+
+#ifdef USE_STORAGE
+#include "esphome/components/storage/storage.h"
+#include "esphome/components/web_server_idf/utils.h"  // url_decode, query_has_key
+#endif
+
+namespace esphome::gameday {
+
+static const char *const TAG = "gameday.library";
+
+#ifdef USE_STORAGE
+
+namespace {
+
+size_t storage_free() {
+  size_t total, used;
+  return storage::space(total, used) && total > used ? total - used : 0;
+}
+
+// The request's query and one value from it. ESPHome's hasParam() and arg()
+// copy each value they find into a new std::string (hasParam keeps it in a
+// new AsyncWebParameter too), so this handler reads the query itself. The
+// web server's task has 4.5 KB of stack, too little for two 512-byte
+// buffers, so they are taken from PSRAM once at setup; the server runs one
+// handler at a time, so one pair serves every request.
+struct QueryScratch {
+  char query[512];  // the server refuses an address past 512 characters
+  char value[512];
+};
+QueryScratch *g_scratch = nullptr;
+
+class Query {
+ public:
+  explicit Query(httpd_req_t *req) {
+    if (g_scratch != nullptr && httpd_req_get_url_query_str(req, g_scratch->query, sizeof(g_scratch->query)) == ESP_OK)
+      this->len_ = strlen(g_scratch->query);
+  }
+  bool has(const char *key) const {
+    return this->len_ > 0 && web_server_idf::query_has_key(g_scratch->query, this->len_, key);
+  }
+  // The key's value, decoded, or "" when it isn't there. It lives in the one
+  // value buffer, so the next get() replaces it.
+  const char *get(const char *key) const {
+    if (this->len_ == 0)
+      return "";
+    if (httpd_query_key_value(g_scratch->query, key, g_scratch->value, sizeof(g_scratch->value)) != ESP_OK)
+      g_scratch->value[0] = '\0';
+    web_server_idf::url_decode(g_scratch->value);
+    return g_scratch->value;
+  }
+  uint32_t id(const char *key) const { return (uint32_t) strtoul(this->get(key), nullptr, 10); }
+
+ private:
+  size_t len_{0};
+};
+
+bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
+  return httpd_resp_send_chunk(static_cast<httpd_req_t *>(ctx), reinterpret_cast<const char *>(data), len) == ESP_OK;
+}
+
+struct ListOut {
+  ::espn::PsString *out;
+  bool first;
+};
+
+void list_item(void *ctx, const ::espn::LibItem &it) {
+  auto *l = static_cast<ListOut *>(ctx);
+  char buf[160];
+  // Names never hold a quote, a backslash or a control character
+  // (lib_set_name), so they go out as they are.
+  snprintf(buf, sizeof(buf), "%s{\"id\":%u,\"n\":\"%s\",\"k\":\"%s\",\"w\":%u,\"h\":%u,\"f\":%u,\"b\":%u,\"ms\":%u}",
+           l->first ? "" : ",", (unsigned) it.id, it.name, ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w,
+           it.h, it.frames, (unsigned) it.bytes, (unsigned) it.loop_ms);
+  *l->out += buf;
+  l->first = false;
+}
+
+}  // namespace
+
+void GamedayComponent::library_setup_() {
+  char dir[32];
+  if (!storage::present() || !storage::folder("media", dir, sizeof(dir)))
+    return;
+  g_scratch = static_cast<QueryScratch *>(::espn::psram_alloc(sizeof(QueryScratch)));
+  // Lives as long as the firmware; in PSRAM, so the component's own size
+  // in internal RAM grows by one pointer.
+  void *mem = ::espn::psram_alloc(sizeof(MediaStore));
+  this->media_ = new (mem) MediaStore();
+  if (!this->media_->setup(dir, storage_free, pic_png_ok))
+    ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
+}
+
+void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
+  if (this->media_ == nullptr)
+    return;
+  if (index == 0)
+    this->media_->begin(total);
+  this->media_->append(data, len);
+}
+
+void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
+  MediaStore *store = this->media_ != nullptr && this->media_->ready() ? this->media_ : nullptr;
+  httpd_req_t *req = *request;
+  const Query query(req);
+  if (request->method() == HTTP_GET && query.has("file")) {
+    ::espn::LibItem it;
+    if (store == nullptr || !store->find(query.id("file"), it)) {
+      request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    httpd_resp_set_type(req, ::espn::pic_mime((::espn::PicKind) it.kind));
+    // Ids are never reused while the library lives, and a fresh library
+    // starts from a random one, so a browser may keep a file a day.
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
+    if (store->send(it.id, send_chunk, req))
+      httpd_resp_send_chunk(req, nullptr, 0);
+    else
+      ESP_LOGW(TAG, "Picture %u didn't finish sending", (unsigned) it.id);
+    return;
+  }
+  if (request->method() == HTTP_GET) {
+    // Built in PSRAM: up to 200 items of about 110 bytes.
+    ::espn::PsString out;
+    const int count = store != nullptr ? store->count() : 0;
+    out.reserve(160 + (size_t) count * 120);
+    size_t total = 0, used = 0;
+    if (store == nullptr || !storage::space(total, used))
+      total = used = 0;
+    char head[160];
+    snprintf(head, sizeof(head),
+             "{\"present\":%s,\"used\":%u,\"total\":%u,\"max\":%u,\"w\":%d,\"h\":%d,\"frames\":%u,\"items\":[",
+             store != nullptr ? "true" : "false", (unsigned) used, (unsigned) total, (unsigned) ::espn::kLibMaxBytes, ::espn::kPicMaxW,
+             ::espn::kPicMaxH, (unsigned) ::espn::kLibMaxFrames);
+    out += head;
+    if (store != nullptr) {
+      ListOut l{&out, true};
+      store->each(list_item, &l);
+    }
+    out += "]}";
+    request->send(request->beginResponse(200, "application/json", reinterpret_cast<const uint8_t *>(out.data()),
+                                          out.size()));
+    return;
+  }
+  if (request->method() != HTTP_POST) {
+    request->send(400, "application/json", "{\"error\":\"GET or POST\"}");
+    return;
+  }
+  if (store == nullptr) {
+    request->send(404, "application/json", "{\"error\":\"This panel has no room set aside for a picture library.\"}");
+    return;
+  }
+  if (query.has("delete") || query.has("set"))
+    store->abort();  // a body sent along with them is no upload
+  if (query.has("delete")) {
+    // In groups, one save of the list each, so a delete of the whole
+    // library holds the main loop's reads up for ten saves, not 200.
+    int deleted = 0, kept = 0;
+    uint32_t batch[::espn::kLibRemoveBatch];
+    const char *p = query.get("delete");
+    for (bool more = true; more;) {
+      int n = 0;
+      while (n < ::espn::kLibRemoveBatch) {
+        char *end = nullptr;
+        const uint32_t id = (uint32_t) strtoul(p, &end, 10);
+        if (end == p) {
+          more = false;
+          break;
+        }
+        batch[n++] = id;
+        p = *end == ',' ? end + 1 : end;
+      }
+      if (n == 0)
+        break;
+      bool saved = true;
+      const int went = store->remove_many(batch, n, &saved);
+      deleted += went;
+      if (!saved) {
+        ::espn::LibItem it;
+        for (int i = 0; i < n; i++)
+          if (store->find(batch[i], it))
+            kept++;  // on the panel, but the list couldn't be saved
+      }
+    }
+    char buf[160];
+    if (kept > 0) {
+      // Some may have gone before the save failed: the count says how many,
+      // and the page reloads the list either way.
+      snprintf(buf, sizeof(buf),
+               "{\"error\":\"The panel couldn't save its list of pictures. Try again.\",\"deleted\":%d,\"kept\":%d}",
+               deleted, kept);
+      request->send(500, "application/json", buf);
+      return;
+    }
+    snprintf(buf, sizeof(buf), "{\"ok\":true,\"deleted\":%d}", deleted);
+    request->send(200, "application/json", buf);
+    return;
+  }
+  if (query.has("set")) {
+    const uint32_t id = query.id("set");
+    ::espn::LibItem it;
+    if (!store->find(id, it)) {
+      request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    if (!store->rename(id, query.get("name"))) {
+      request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
+      return;
+    }
+    request->send(200, "application/json", "{\"ok\":true}");
+    return;
+  }
+  // An upload: library_body_ wrote it to a file as it arrived.
+  uint32_t id = 0;
+  char error[128];
+  if (!store->commit(query.get("name"), id, error, sizeof(error))) {
+    ESP_LOGW(TAG, "Picture refused: %s", error);
+    char buf[160];
+    // The store's own sentences, none with a quote in it.
+    snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", error);
+    request->send(400, "application/json", buf);
+    return;
+  }
+  char buf[48];
+  snprintf(buf, sizeof(buf), "{\"ok\":true,\"id\":%u}", (unsigned) id);
+  request->send(200, "application/json", buf);
+}
+
+#else  // no storage area in this build (MoonHub75)
+
+void GamedayComponent::library_setup_() {}
+void GamedayComponent::library_body_(const uint8_t *, size_t, size_t, size_t) {}
+
+void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
+  // Only the bare list answers here; any query (?file=) is a picture this
+  // panel can't have.
+  if (request->method() == HTTP_GET && httpd_req_get_url_query_len(*request) == 0) {
+    request->send(200, "application/json", "{\"present\":false,\"items\":[]}");
+    return;
+  }
+  request->send(404, "application/json", "{\"error\":\"This panel has no room set aside for a picture library.\"}");
+}
+
+#endif
+
+}  // namespace esphome::gameday

@@ -670,10 +670,10 @@ const homeColleges = (state) => {
           </div>
           <div id="bigRows" hidden>
             <div class="bigrow" id="bigShowsRow">
-              <label id="bigShowsLabel">Big screen shows</label>
+              <label id="bigShowsLabel">Layout</label>
               <div class="panels" role="radiogroup" aria-labelledby="bigShowsLabel">
-                <button class="panelpick bigpick" role="radio" data-big="game">One big game</button>
-                <button class="panelpick bigpick" role="radio" data-big="scores">Game plus other scores</button>
+                <button class="panelpick bigpick" role="radio" data-big="game">One game, full screen</button>
+                <button class="panelpick bigpick" role="radio" data-big="scores">Game + other scores</button>
               </div>
             </div>
             <div class="ctl bigrow" id="serpRow" hidden><label>Serpentine<small>Turn on if one panel is mounted upside down because the HUB75 cable between them is short.</small></label><button class="sw" id="serpSw" role="switch" aria-label="Serpentine"></button></div>
@@ -3945,7 +3945,7 @@ const homeColleges = (state) => {
   // Picking a layout restarts the device; the page waits it out.
   // The tiles' set values ("2", "1", "4", "2x2") and their names.
   const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
-  const BIG_NAMES = { game: "One big game", scores: "Game plus other scores" };
+  const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
   // What a restart promised to show, read back from the panel's state:
   // panels as a tile's value, and the other keys as the state has them.
   const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
@@ -3978,7 +3978,7 @@ const homeColleges = (state) => {
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
-    // Big screen shows and Serpentine are for the bigger sizes only, and
+    // Layout and Serpentine are for the bigger sizes only, and
     // Serpentine for two rows only: firmware from before them sends neither.
     const bigger = rows > 1 || S.panels >= 4;
     const hasBig = bigger && typeof S.big === "string";
@@ -4104,7 +4104,7 @@ const homeColleges = (state) => {
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      // A restart is for the panel size, Big screen shows or Serpentine: the
+      // A restart is for the panel size, Layout or Serpentine: the
       // ones the panel took are read back to tell a save that failed.
       const want = {};
       const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));

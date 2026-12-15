@@ -23,6 +23,7 @@
 #include "logo_cache.h"
 #include "score_strip.h"
 #include "picture_card.h"
+#include "media_store.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/component.h"
@@ -1187,6 +1188,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void picture_show_(int slot);
   void handle_picture_(AsyncWebServerRequest *request);
   PsString picture_body_;  // an upload's body, gathered by handleBody
+  // The media library (media_lib.h, media_store.h, media_http.cpp): the
+  // owner's pictures in the storage area's media folder, on a board whose
+  // flash map has one. Made in PSRAM at setup when the area is there, else
+  // null; it has its own lock.
+#ifdef USE_STORAGE
+  MediaStore *media_{nullptr};
+#endif
+  void library_setup_();
+  void handle_library_(AsyncWebServerRequest *request);
+  void library_body_(const uint8_t *data, size_t len, size_t index, size_t total);
   // The preview mode (preview.h, POST /gameday/preview). handleBody fills
   // preview_in_ on the web server task; handleRequest checks it and hands it
   // over in preview_next_ under preview_mutex_; the main loop takes it into
