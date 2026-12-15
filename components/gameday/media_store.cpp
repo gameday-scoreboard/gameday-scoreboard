@@ -1,0 +1,485 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+#include "media_store.h"
+
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#ifdef ESP_PLATFORM
+#include <esp_heap_caps.h>
+#include <esp_random.h>
+#else
+#include <random>
+#endif
+
+#include "esphome/core/log.h"
+#include "picture.h"
+
+namespace esphome::gameday {
+
+static const char *const TAG = "gameday.media";
+static const size_t SEND_CHUNK = 4096;
+
+using ::espn::kLibMax;
+using ::espn::LibItem;
+
+namespace {
+
+bool write_all(int fd, const void *data, size_t len) {
+  const uint8_t *p = static_cast<const uint8_t *>(data);
+  while (len > 0) {
+    const ssize_t n = ::write(fd, p, len);
+    if (n <= 0)
+      return false;
+    p += n;
+    len -= (size_t) n;
+  }
+  return true;
+}
+
+bool read_all(int fd, void *data, size_t len) {
+  uint8_t *p = static_cast<uint8_t *>(data);
+  while (len > 0) {
+    const ssize_t n = ::read(fd, p, len);
+    if (n <= 0)
+      return false;
+    p += n;
+    len -= (size_t) n;
+  }
+  return true;
+}
+
+// A block of up to 1 MB for checking an upload. PSRAM can be too broken up
+// for one that size, and psram_alloc would abort: here the upload is
+// refused instead.
+uint8_t *big_alloc(size_t size) {
+#ifdef ESP_PLATFORM
+  return static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM));
+#else
+  return static_cast<uint8_t *>(malloc(size));
+#endif
+}
+
+uint32_t random_start() {
+#ifdef ESP_PLATFORM
+  return esp_random();
+#else
+  return std::random_device{}();
+#endif
+}
+
+// A picture file's id from its name (8 hex digits, a dot, gif or png), else 0.
+uint32_t file_id(const char *name) {
+  if (std::strlen(name) != 12 || (std::strcmp(name + 8, ".gif") != 0 && std::strcmp(name + 8, ".png") != 0))
+    return 0;
+  uint32_t id = 0;
+  for (int i = 0; i < 8; i++) {
+    const char c = name[i];
+    const int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+    if (v < 0)
+      return 0;
+    id = id << 4 | (uint32_t) v;
+  }
+  return id;
+}
+
+}  // namespace
+
+void MediaStore::path_(uint32_t id, uint8_t kind, char *out, size_t n) const {
+  snprintf(out, n, "%s/%08x.%s", this->dir_, (unsigned) id, ::espn::pic_kind_name((::espn::PicKind) kind));
+}
+
+MediaStore::~MediaStore() {
+  this->abort();
+  ::espn::psram_free(this->items_);
+  ::espn::psram_free(this->send_buf_);
+}
+
+bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
+  if (this->ready_ || dir == nullptr || std::strlen(dir) >= sizeof(this->dir_))
+    return false;
+  std::strcpy(this->dir_, dir);
+  this->free_bytes_ = free_bytes;
+  this->png_ok_ = png_ok;
+  // The list lives in PSRAM: 200 items of 60 bytes.
+  this->items_ = static_cast<LibItem *>(::espn::psram_alloc(sizeof(LibItem) * kLibMax));
+  for (int i = 0; i < kLibMax; i++)
+    new (&this->items_[i]) LibItem();
+  this->send_buf_ = static_cast<uint8_t *>(::espn::psram_alloc(SEND_CHUNK));
+  char path[64];
+  snprintf(path, sizeof(path), "%s/upload.tmp", this->dir_);
+  ::unlink(path);  // an upload a restart broke off
+  snprintf(path, sizeof(path), "%s/index.tmp", this->dir_);
+  ::unlink(path);
+  // A fresh library numbers its pictures from a random start, so a browser
+  // that cached a file of an earlier library (before a reflash) never gets
+  // it for a new picture.
+  this->next_id_ = (random_start() & 0x00FFFFFF) | 1;
+  snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
+  // The list is known when the index read cleanly, or when there is none
+  // (a new library). Otherwise the picture files are kept: an index this
+  // build can't read (a read error, or one a later release wrote) is set
+  // aside as index.bad, and the files stay for a build that can.
+  bool known = false;
+  const int fd = ::open(path, O_RDONLY);
+  if (fd >= 0) {
+    ::espn::LibIndexHead head{};
+    if (read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
+        head.version == ::espn::kLibIndexVersion && head.count <= kLibMax &&
+        read_all(fd, this->items_, sizeof(LibItem) * head.count)) {
+      this->count_ = head.count;
+      this->next_id_ = head.next_id == 0 ? 1 : head.next_id;
+      known = true;
+    }
+    ::close(fd);
+  } else {
+    known = errno == ENOENT;
+  }
+  if (!known) {
+    char bad[64];
+    snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
+    ESP_LOGW(TAG, "The library's index didn't read (errno %d); kept as index.bad, starting an empty list", errno);
+    ::rename(path, bad);
+  }
+  // A picture whose file is gone or cut short leaves the list.
+  int kept = 0;
+  for (int i = 0; i < this->count_; i++) {
+    LibItem &it = this->items_[i];
+    it.name[sizeof(it.name) - 1] = '\0';
+    this->path_(it.id, it.kind, path, sizeof(path));
+    struct stat st;
+    if (it.id != 0 && ::stat(path, &st) == 0 && (size_t) st.st_size == it.bytes)
+      this->items_[kept++] = it;
+    else
+      ESP_LOGW(TAG, "Picture %u has no file: dropped from the list", (unsigned) it.id);
+    if (it.id >= this->next_id_)
+      this->next_id_ = it.id + 1;
+  }
+  const bool dropped = kept != this->count_;
+  this->count_ = kept;
+  this->ready_ = true;
+  // Files no list names go only while no unread index is kept: with one,
+  // they may be the pictures it lists.
+  struct stat bad_st;
+  char bad_path[64];
+  snprintf(bad_path, sizeof(bad_path), "%s/index.bad", this->dir_);
+  if (known && ::stat(bad_path, &bad_st) != 0)
+    this->remove_strays_();
+  if (dropped) {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    this->save_index_();
+  }
+  ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (this->free_() / 1024));
+  return true;
+}
+
+bool MediaStore::id_taken_(uint32_t id) const {
+  char path[64];
+  struct stat st;
+  for (uint8_t kind : {(uint8_t) ::espn::PicKind::GIF, (uint8_t) ::espn::PicKind::PNG}) {
+    this->path_(id, kind, path, sizeof(path));
+    if (::stat(path, &st) == 0)
+      return true;
+  }
+  return false;
+}
+
+// A picture file no list names (an index that didn't read, or a power cut
+// between a file's move and the index's save) only takes room the owner
+// can't free from the page, so it goes.
+void MediaStore::remove_strays_() {
+  DIR *d = ::opendir(this->dir_);
+  if (d == nullptr)
+    return;
+  char path[64];
+  int gone = 0;
+  for (struct dirent *e = ::readdir(d); e != nullptr; e = ::readdir(d)) {
+    const uint32_t id = file_id(e->d_name);
+    if (id == 0)
+      continue;
+    bool listed = false;
+    for (int i = 0; i < this->count_ && !listed; i++) {
+      char name[16];
+      snprintf(name, sizeof(name), "%08x.%s", (unsigned) this->items_[i].id,
+               ::espn::pic_kind_name((::espn::PicKind) this->items_[i].kind));
+      listed = std::strcmp(name, e->d_name) == 0;
+    }
+    if (listed)
+      continue;
+    snprintf(path, sizeof(path), "%s/%.12s", this->dir_, e->d_name);
+    if (::unlink(path) == 0)
+      gone++;
+    if (id >= this->next_id_)
+      this->next_id_ = id + 1;
+  }
+  ::closedir(d);
+  if (gone > 0)
+    ESP_LOGW(TAG, "Removed %d picture files no list named", gone);
+}
+
+bool MediaStore::save_index_() {
+  char tmp[64], path[64];
+  snprintf(tmp, sizeof(tmp), "%s/index.tmp", this->dir_);
+  snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
+  this->version_++;  // the list in RAM changed whether or not the file did
+  const int fd = ::open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (fd < 0) {
+    ESP_LOGW(TAG, "Saving the library's index failed to start (errno %d)", errno);
+    return false;
+  }
+  ::espn::LibIndexHead head{::espn::kLibIndexMagic, ::espn::kLibIndexVersion, (uint16_t) this->count_,
+                            this->next_id_, 0};
+  const bool ok = write_all(fd, &head, sizeof(head)) && write_all(fd, this->items_, sizeof(LibItem) * this->count_);
+  // LittleFS writes the file's last block at close, so a close that fails
+  // means the file is short.
+  const bool closed = ::close(fd) == 0;
+  // LittleFS renames atomically: a power cut leaves the old index or the new.
+  if (!ok || !closed || ::rename(tmp, path) != 0) {
+    ESP_LOGW(TAG, "Saving the library's index failed (errno %d)", errno);
+    ::unlink(tmp);
+    return false;
+  }
+  return true;
+}
+
+int MediaStore::count() const {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  return this->count_;
+}
+
+uint32_t MediaStore::version() const {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  return this->version_;
+}
+
+void MediaStore::each(void (*f)(void *ctx, const LibItem &it), void *ctx) const {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  for (int i = 0; i < this->count_; i++)
+    f(ctx, this->items_[i]);
+}
+
+bool MediaStore::find(uint32_t id, LibItem &out) const {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  for (int i = 0; i < this->count_; i++)
+    if (this->items_[i].id == id) {
+      out = this->items_[i];
+      return true;
+    }
+  return false;
+}
+
+void MediaStore::begin(size_t total) {
+  this->abort();
+  this->up_total_ = total;
+  this->up_bytes_ = 0;
+  this->up_failed_ = false;
+  if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || !::espn::lib_fits(total, this->free_())) {
+    this->up_failed_ = true;  // commit() says which
+    return;
+  }
+  char path[64];
+  snprintf(path, sizeof(path), "%s/upload.tmp", this->dir_);
+  this->up_fd_ = ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (this->up_fd_ < 0) {
+    ESP_LOGW(TAG, "Couldn't start an upload (errno %d)", errno);
+    this->up_failed_ = true;
+  }
+}
+
+void MediaStore::append(const uint8_t *data, size_t len) {
+  if (this->up_failed_ || this->up_fd_ < 0)
+    return;
+  if (this->up_bytes_ + len > this->up_total_ || !write_all(this->up_fd_, data, len)) {
+    ESP_LOGW(TAG, "Upload write failed at %u bytes (errno %d)", (unsigned) this->up_bytes_, errno);
+    this->up_failed_ = true;
+    return;
+  }
+  this->up_bytes_ += len;
+}
+
+void MediaStore::abort() {
+  if (this->up_fd_ >= 0) {
+    ::close(this->up_fd_);
+    this->up_fd_ = -1;
+  }
+  if (this->ready_) {
+    char path[64];
+    snprintf(path, sizeof(path), "%s/upload.tmp", this->dir_);
+    ::unlink(path);
+  }
+}
+
+bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
+  id = 0;
+  err[0] = '\0';
+  if (!this->ready_) {
+    snprintf(err, n, "%s", "This panel has no room set aside for a picture library.");
+    return false;
+  }
+  const size_t total = this->up_total_;
+  this->up_total_ = 0;  // one commit per begin
+  if (total == 0) {
+    this->abort();
+    snprintf(err, n, "%s", "That file is empty.");
+    return false;
+  }
+  if (total > ::espn::kLibMaxBytes) {
+    this->abort();
+    snprintf(err, n, "That file is too big; a picture can be up to %u KB.", (unsigned) (::espn::kLibMaxBytes / 1024));
+    return false;
+  }
+  if (this->up_fd_ < 0 && !::espn::lib_fits(total, this->free_())) {
+    this->abort();
+    snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
+    return false;
+  }
+  if (this->up_failed_ || this->up_fd_ < 0 || this->up_bytes_ != total) {
+    this->abort();
+    snprintf(err, n, "%s", "The upload broke off. Try again.");
+    return false;
+  }
+  ::close(this->up_fd_);
+  this->up_fd_ = -1;
+  if (this->count() >= kLibMax) {
+    this->abort();
+    snprintf(err, n, "The library is full: it keeps %d pictures. Delete one to add another.", kLibMax);
+    return false;
+  }
+  // Checked whole, in PSRAM: a GIF is played through once, a PNG decoded once.
+  char up[64];
+  snprintf(up, sizeof(up), "%s/upload.tmp", this->dir_);
+  uint8_t *file = big_alloc(total);
+  if (file == nullptr) {
+    this->abort();
+    snprintf(err, n, "%s", "The panel is short of memory right now. Try again in a minute.");
+    return false;
+  }
+  const int fd = ::open(up, O_RDONLY);
+  const bool got = fd >= 0 && read_all(fd, file, total);
+  if (fd >= 0)
+    ::close(fd);
+  ::espn::PicCheck c;
+  if (!got)
+    snprintf(err, n, "%s", "The panel couldn't read back that file.");
+  else
+    c = ::espn::pic_check(file, total, ::espn::kLibMaxBytes, ::espn::kLibMaxFrames);
+  if (!c.error.empty())
+    snprintf(err, n, "%s", c.error.c_str());
+  else if (got && c.info.kind == (uint8_t) ::espn::PicKind::PNG && this->png_ok_ != nullptr &&
+           !this->png_ok_(file, total, c.info.w, c.info.h))
+    snprintf(err, n, "%s", "That PNG file is damaged.");
+  free(file);
+  if (err[0] != '\0') {
+    this->abort();
+    return false;
+  }
+  LibItem it;
+  ::espn::lib_set_name(it, name);
+  it.kind = c.info.kind;
+  it.w = c.info.w;
+  it.h = c.info.h;
+  it.frames = c.info.frames;
+  it.bytes = c.info.bytes;
+  it.loop_ms = c.info.loop_ms;
+  std::lock_guard<std::mutex> guard(this->lock_);
+  // An id whose file is still there (kept from an index that didn't read)
+  // is skipped, so no upload ever replaces an owner's file.
+  char path[64];
+  do {
+    it.id = this->next_id_++;
+    if (this->next_id_ == 0)
+      this->next_id_ = 1;
+  } while (this->id_taken_(it.id));
+  this->path_(it.id, it.kind, path, sizeof(path));
+  if (::rename(up, path) != 0) {
+    ESP_LOGW(TAG, "Couldn't move the upload to %s (errno %d)", path, errno);
+    ::unlink(up);
+    snprintf(err, n, "%s", "The panel couldn't save that picture.");
+    return false;
+  }
+  this->items_[this->count_++] = it;
+  if (!this->save_index_()) {
+    this->count_--;
+    ::unlink(path);
+    snprintf(err, n, "%s", "The panel couldn't save that picture.");
+    return false;
+  }
+  id = it.id;
+  ESP_LOGI(TAG, "Picture %u saved: %s %ux%u, %u frames, %u bytes, \"%s\"", (unsigned) it.id,
+           ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w, it.h, it.frames, (unsigned) it.bytes, it.name);
+  return true;
+}
+
+bool MediaStore::rename(uint32_t id, const char *name) {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  for (int i = 0; i < this->count_; i++) {
+    if (this->items_[i].id != id)
+      continue;
+    char old[sizeof(this->items_[i].name)];
+    std::memcpy(old, this->items_[i].name, sizeof(old));
+    ::espn::lib_set_name(this->items_[i], name);
+    if (this->save_index_())
+      return true;
+    std::memcpy(this->items_[i].name, old, sizeof(old));  // the name the saved list still has
+    return false;
+  }
+  return false;
+}
+
+bool MediaStore::remove(uint32_t id) {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  for (int i = 0; i < this->count_; i++) {
+    if (this->items_[i].id != id)
+      continue;
+    char path[64];
+    this->path_(id, this->items_[i].kind, path, sizeof(path));
+    const LibItem gone = this->items_[i];
+    for (int k = i; k + 1 < this->count_; k++)
+      this->items_[k] = this->items_[k + 1];
+    this->count_--;
+    // The list first, then the file: a power cut between leaves a file no
+    // list names, which the next start removes. A list that didn't save
+    // keeps the picture, here and after a restart.
+    if (!this->save_index_()) {
+      for (int k = this->count_; k > i; k--)
+        this->items_[k] = this->items_[k - 1];
+      this->items_[i] = gone;
+      this->count_++;
+      return false;
+    }
+    if (::unlink(path) != 0)
+      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) id, path, errno);
+    ESP_LOGI(TAG, "Picture %u deleted", (unsigned) id);
+    return true;
+  }
+  return false;
+}
+
+bool MediaStore::send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx) {
+  LibItem it;
+  if (!this->ready_ || !this->find(id, it))
+    return false;
+  char path[64];
+  this->path_(id, it.kind, path, sizeof(path));
+  const int fd = ::open(path, O_RDONLY);
+  if (fd < 0)
+    return false;
+  size_t left = it.bytes;
+  bool ok = true;
+  while (ok && left > 0) {
+    const size_t len = left < SEND_CHUNK ? left : SEND_CHUNK;
+    ok = read_all(fd, this->send_buf_, len) && sink(ctx, this->send_buf_, len);
+    left -= ok ? len : 0;
+  }
+  ::close(fd);
+  return ok;
+}
+
+}  // namespace esphome::gameday
