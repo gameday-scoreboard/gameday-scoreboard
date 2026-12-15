@@ -152,6 +152,21 @@ static void test_live_chips() {
   CHECK(f1_on_for(weekend(F1Kind::RACE, F1State::IN, kNow - 60), kNow, true));
 }
 
+// Chips or picks, by the mode the owner picked (sport_by_chips's cases)
+static void test_by_chips() {
+  // Live games: the chips
+  CHECK(sport_by_chips(true, false, false));
+  // Favorite teams with a team: the picks
+  CHECK(!sport_by_chips(false, false, false));
+  // Favorite teams with no team runs as Live games, but the picks count:
+  // a fighter or driver followed alone still comes up
+  CHECK(!sport_by_chips(true, true, false));
+  // A sport playlist playing runs as Live games and goes by the chips,
+  // with or without a team picked
+  CHECK(sport_by_chips(true, false, true));
+  CHECK(sport_by_chips(true, true, true));
+}
+
 static void test_want() {
   CHECK(sport_want(SportUp::NONE, false, false, false) == SportUp::NONE);
   CHECK(sport_want(SportUp::NONE, true, false, false) == SportUp::F1);
@@ -250,6 +265,7 @@ int main() {
   test_golf();
   test_ufc();
   test_live_chips();
+  test_by_chips();
   test_want();
   test_step();
   printf("%d checks, %d failed\n", checks, failures);

@@ -29,7 +29,7 @@ The Waveshare build splits the 32 MB of flash into two 10 MB firmware slots, one
 | storage | 0x1410000 | 11.5 MB | Files features keep, in a folder each |
 | nvs | 0x1F90000 | 448 KB | Your settings and Wi-Fi networks |
 
-The layout is written when the board is installed over USB, from the [installer](/diy/install/) or a release's `waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed keeps working as before, without the features that need it. The first start on the new layout prepares the empty storage area, which takes under a second.
+The layout is written when the board is installed over USB, from the [installer](/diy/install/) or a release's `waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed keeps working as before, without the features that need it. The first start on the new layout prepares the empty storage area, which takes under a second. If the board ever finds files there that it can't read, it leaves them as they are and the features that need the storage area stay hidden; **Report a problem** on the device page's Device tab shows it in the log it sends (see [Get help](/help/support/)).
 
 Settings sit at the same place in either layout, so a board moved from one to the other by USB without erasing keeps them. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
 

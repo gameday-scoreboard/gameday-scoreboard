@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
-// The path of a feature's folder in the storage area (storage.h). Plain C++
+// The path of a feature's folder in the storage area (storage.h), and the
+// check that decides whether a failed mount may format the area. Plain C++
 // with no ESPHome or ESP-IDF headers, so the host tests build it
 // (tests/test_storage.cpp).
 
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 
 namespace esphome::storage {
 
@@ -46,6 +48,15 @@ inline bool folder_path(const char *root, const char *feature, char *out, size_t
     return false;
   }
   return true;
+}
+
+// True when a LittleFS superblock's name is at the start of this block:
+// "littlefs" at offset 8, after a 4-byte revision count and a 4-byte tag.
+// LittleFS's SPEC.md fixes it there ("the magic string "littlefs" will always
+// reside at offset=8 in a valid littlefs superblock"), in block 0 or block 1
+// of the area. start holds the block's first n bytes.
+inline bool has_littlefs_magic(const unsigned char *start, size_t n) {
+  return start != nullptr && n >= 16 && std::memcmp(start + 8, "littlefs", 8) == 0;
 }
 
 }  // namespace esphome::storage

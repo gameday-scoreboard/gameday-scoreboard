@@ -1,5 +1,6 @@
 // Shared storage (components/storage): the folder names features may use,
-// and the Waveshare flash map that holds the area
+// the check that keeps a failed mount from formatting an area with files in
+// it, and the Waveshare flash map that holds the area
 // (firmware/partitions-waveshare.csv).
 //
 // The map's expected offsets are the table read back from a Waveshare panel
@@ -60,6 +61,31 @@ static void paths() {
   char longest[sizeof("/storage/") + kMaxFeatureName];
   check(folder_path("/storage", "abcdefghijklmnopqrstuvwx", longest, sizeof(longest)),
         "the longest name fits /storage/ plus kMaxFeatureName plus the terminator");
+}
+
+// LittleFS's SPEC.md: a superblock block starts with a 32-bit revision
+// count, then the name tag, then the 8 bytes "littlefs", always at offset 8.
+static void magic() {
+  unsigned char block[32];
+  std::memset(block, 0xff, sizeof(block));  // erased flash
+  check(!has_littlefs_magic(block, sizeof(block)), "an erased block is blank");
+  const unsigned char rev_and_tag[8] = {0x03, 0x00, 0x00, 0x00, 0xf0, 0x0f, 0xff, 0xf7};
+  std::memcpy(block, rev_and_tag, 8);
+  std::memcpy(block + 8, "littlefs", 8);
+  check(has_littlefs_magic(block, sizeof(block)), "a superblock is a file system");
+  check(has_littlefs_magic(block, 16), "16 bytes are enough to tell");
+  check(!has_littlefs_magic(block, 15), "15 bytes aren't");
+  check(!has_littlefs_magic(nullptr, 16), "no bytes");
+  block[15] = 'X';
+  check(!has_littlefs_magic(block, sizeof(block)), "\"littlefX\" isn't the name");
+  // The name anywhere but offset 8 (an old app's bytes that happen to hold it).
+  unsigned char shifted[32];
+  std::memset(shifted, 0, sizeof(shifted));
+  std::memcpy(shifted + 4, "littlefs", 8);
+  check(!has_littlefs_magic(shifted, sizeof(shifted)), "the name at offset 4 doesn't count");
+  std::memset(shifted, 0, sizeof(shifted));
+  std::memcpy(shifted + 9, "littlefs", 8);
+  check(!has_littlefs_magic(shifted, sizeof(shifted)), "the name at offset 9 doesn't count");
 }
 
 struct Row {
@@ -143,6 +169,7 @@ static void waveshare_map() {
 int main() {
   names();
   paths();
+  magic();
   waveshare_map();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

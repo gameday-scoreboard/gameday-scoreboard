@@ -41,7 +41,7 @@ If the two halves of the board show up in the wrong order, swap the two panels.
 
 ## Change the layout
 
-Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, or **64x64** for a single 64x64 panel. The panel saves the choice and restarts with the new layout. Nothing needs reflashing. **Panel size** has only those two one-row sizes: on a 256x64 or 128x128 screen, change the size with **Run setup** instead (see [On a 256x64 or 128x128 screen](/using/panel-sizes/#on-a-256x64-or-128x128-screen)).
+Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, **64x64**, **256x64** or **128x128**. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
 
 Factory Reset returns the layout to the build's default and setup asks the size again. The MoonHub75 build starts as one 64x64 panel, the Waveshare build as 128x64. A board installed with the installer's old 128x64 choice runs the MoonHub75 build after its first update, so after a factory reset it starts at 64x64 until you pick again.
 
@@ -49,8 +49,10 @@ Factory Reset returns the layout to the build's default and setup asks the size 
 
 The firmware drives up to four 64x64 modules as one screen. A 128x64 panel is two of them, so two 128x64 panels, or four 64x64 panels, make either bigger screen. Every panel is on the one chain from the board, like two 64x64 panels above.
 
-- **256x64**: all the panels side by side in one row. Run a ribbon cable from each panel's output to the next panel's input. If parts of the picture show up in the wrong order, swap those panels.
-- **128x128**: two rows, one above the other. The board feeds the top row; a ribbon cable runs from the top row's last output to the bottom row's first input. Hang every panel the same way up, with a cable between the rows long enough for that.
+The panel the board is mounted on gets the data first, and it is never upside down.
+
+- **256x64**: all the panels side by side in one row, the one with the board on the left as you face the screen. Run a ribbon cable from each panel's output to the next panel's input. If parts of the picture show up in the wrong order, swap those panels.
+- **128x128**: two rows, one above the other, the board on the top row. A ribbon cable runs from the top row's last output to the bottom row's first input. Hang every panel the same way up, with a cable between the rows long enough for that. If the cable is too short and you mount the bottom row upside down instead, turn on **Serpentine** under **Panel size** on the device page, and the bottom row's picture turns over to match.
 
 Power the bigger screens from a supply rated for all their panels together (see [Power](#power)).
 

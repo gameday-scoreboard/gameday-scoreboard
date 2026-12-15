@@ -14,7 +14,7 @@
 // build time and present() at run time, and hides itself when either says no.
 //
 // These declarations need no ESPHome header. Every function is safe from any
-// task once the component's setup() has run (setup priority BUS, before the
+// task once the component's setup() has run (setup priority just after BUS, before the
 // other components): setup() writes the area's state once, before it sets
 // the flag present() reads, and LittleFS locks its own files.
 
@@ -35,8 +35,13 @@ const char *root();
 // absent, the name is bad, out is too small or the folder couldn't be made.
 bool folder(const char *feature, char *out, size_t n);
 
-// Bytes in use and the area's size, as LittleFS counts them (whole 4 KB
-// blocks). Both are 0 when the area is absent.
+// The area's size and the bytes in use, as LittleFS counts them (whole 4 KB
+// blocks). False, with both 0, when the area is absent or LittleFS couldn't
+// read them: a caller working out free space checks this, so a read that
+// failed isn't taken for a full area.
+bool space(size_t &total, size_t &used);
+
+// The same figures alone, 0 when space() would say false. For display only.
 size_t used();
 size_t total();
 
