@@ -226,7 +226,6 @@
   "flrare": 0,
   "flkind": 0,
   "flempty": 0,
-  "fliss": true,
   "flrx": "",
   "flkey_set": false,
   "f1scenes": "track,ribbon,battle,driver",
@@ -277,8 +276,7 @@
     "err": "none",
     "place": "Coppell, Texas",
     "radius": "10 mi",
-    "far": false,
-    "iss_up": -38
+    "far": false
   },
   "kick": {
     "src": "open-meteo",

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// What the Flights page draws with no plane within the owner's distance,
-// and while the Space Station passes over: the radar looking farther out,
-// the clock, and the station (the weather is the Weather page's own
-// drawing, pages/flights.yaml). Each fills a frame as the looks do.
+// What the Flights page draws with no plane within the owner's distance:
+// the radar looking farther out and the clock (the weather is the Weather
+// page's own drawing, pages/flights.yaml). Each fills a frame as the looks do.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
-#include "flights_iss.h"
 #include "flights_radar.h"
 
 // Built for size, as flights.h is.
@@ -150,58 +148,6 @@ inline void fl_clock(F1Frame &f, int hour, int minute, const char *date, const c
   const F1Font df = small ? F1Font::F8 : F1Font::F12;
   f1_text(f, f.w / 2, y0 + f1_cell_h(tf) + 4, date, kFlLight, df, F1Align::CENTER);
   f1_text(f, f.w / 2, f.h - 9, quiet, kFlGrey, F1Font::F8, F1Align::CENTER);
-}
-
-// ---- The Space Station -----------------------------------------------------
-
-// The station from below: its body at x, y, the solar panels either side,
-// `half` pixels across each.
-inline void fl_iss_mark(F1Frame &f, int x, int y, int half) {
-  constexpr uint32_t kPanel = 0x2050D0;
-  f1_rect(f, x - 2 - half, y - half / 2, x - 3, y + half / 2, kPanel);
-  f1_rect(f, x + 3, y - half / 2, x + 2 + half, y + half / 2, kPanel);
-  f1_rect(f, x - 2, y, x + 2, y, kFlLight);
-  f1_rect(f, x - 1, y - 1, x + 1, y + 1, kFlWhite);
-}
-
-// A few fixed stars, and the station's trail behind it to the lower left.
-inline void fl_iss_sky(F1Frame &f, int x, int y, int w, int h) {
-  static const uint8_t kStars[][2] = {{6, 10}, {40, 6}, {44, 46}, {12, 50}, {30, 40}, {3, 30}};
-  for (const auto &st : kStars)
-    if (st[0] < w && st[1] < h)
-      f1_px(f, st[0], st[1], kFlGrey);
-  for (int i = 4; i < 26; i += 2)
-    f1_px(f, x - 2 - i, y + 4 + i * 2 / 3, f1_dim(kFlLight, (uint32_t) (230 - i * 8)));
-}
-
-// "ISS overhead", "Space station", where to look and whether it is bright,
-// with the planes line (quiet: "No planes within 10 mi", "3 planes within
-// 10 mi") along the bottom on two panels.
-inline void fl_iss(F1Frame &f, const IssLook &l, const char *quiet) {
-  fl_frame_clear(f);
-  char look[32], up[16];
-  const bool small = f.w < 128;
-  iss_look_text(l, !small, look, sizeof(look), up, sizeof(up));
-  const char *seen = iss_seen_text(l);
-  const uint32_t seen_rgb = l.bright ? kFlWhite : kFlGrey;
-  if (small) {
-    fl_iss_mark(f, 48, 7, 6);
-    f1_text(f, 1, 0, "ISS", kFlWhite, F1Font::F16);
-    f1_text(f, 1, 17, "overhead", kFlLight);
-    f1_text(f, 1, 28, look, kFlCyan);
-    f1_text(f, 1, 37, up, kFlCyan);
-    f1_text(f, 1, 49, seen, seen_rgb);
-    return;
-  }
-  fl_iss_sky(f, 24, 15, 50, 47);
-  fl_iss_mark(f, 24, 15, 7);
-  f1_text(f, 52, 0, "ISS", kFlWhite, F1Font::F16);
-  f1_text(f, 80, 5, "overhead", kFlLight);
-  f1_text(f, 52, 18, "Space station", kFlGold);
-  f1_text(f, 52, 28, look, kFlCyan);
-  f1_text(f, 52, 38, seen, seen_rgb);
-  f1_rect(f, 0, 48, f.w - 1, 48, kFlDim);
-  f1_text(f, 1, 52, quiet, kFlGrey);
 }
 
 }  // namespace espn

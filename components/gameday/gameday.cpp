@@ -3106,9 +3106,6 @@ void GamedayComponent::loop() {
         } else if (this->job_.need_fl == 3) {
           this->fl_route_fail_ms_ = this->gave_up_ms_;
           this->fl_route_backoff_ms_ = this->fl_route_fail_.fail(false, 0, random_uint32());
-        } else if (this->job_.need_fl == 4) {
-          this->fl_data_.iss_fail_ms = this->gave_up_ms_;
-          this->fl_data_.iss_backoff_ms = this->fl_data_.iss_fail.fail(false, 0, random_uint32());
         }
         if (this->job_.need_f1 != 0) {
           F1Data::Fail &f = this->job_.need_f1 == 1 ? this->f1_data_.week_fail : this->f1_data_.fail;
@@ -7910,7 +7907,6 @@ void GamedayComponent::load_fl_() {
     this->fl_.kind = 0;
   if (this->fl_.empty >= ::espn::kFlEmptyPicks)
     this->fl_.empty = 0;
-  this->fl_.no_iss = this->fl_.no_iss != 0;
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -7951,12 +7947,12 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
                                                                     "the trip"};
   static const char *const kEmpty[::espn::kFlEmptyPicks] = {"looks farther out", "shows the weather",
                                                             "shows the clock"};
-  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s; an empty sky %s; the Space Station %s", radius,
+  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s; an empty sky %s", radius,
            kLooks[this->fl_.look],
            this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF            ? "off"
            : this->fl_.kind == (uint8_t) ::espn::FlRareKind::MILITARY ? "on Flights, military"
                                                                         : "on Flights, notable",
-           kEmpty[this->fl_.empty], this->fl_.no_iss ? "off" : "on");
+           kEmpty[this->fl_.empty]);
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -8042,14 +8038,6 @@ uint8_t GamedayComponent::fl_due_() {
     if (!waiting && (this->fl_lol_ms_ == 0 || now - this->fl_lol_ms_ >= gap))
       return 2;
   }
-  if (this->fl_.no_iss == 0) {
-    const FlData &d = this->fl_data_;
-    const bool waiting = d.iss_fail_ms != 0 && now - d.iss_fail_ms < d.iss_backoff_ms;
-    const uint32_t gap =
-        d.iss_ms == 0 ? 0 : ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, d.iss[1]));
-    if (!waiting && (d.iss_try_ms == 0 || now - d.iss_try_ms >= gap))
-      return 4;
-  }
   if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= ::espn::kFlStaleMs)
     return 0;
   const int card = this->fl_card_index_();
@@ -8077,9 +8065,6 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
       memcpy(j.fl_call, this->fl_data_.sky.p[card].call, sizeof(j.fl_call));
     j.fl_url = ::espn::route_url(j.fl_call);
     this->fl_route_ms_ = now;
-  } else if (kind == 4) {
-    j.fl_url = ::espn::kIssUrl;
-    this->fl_data_.iss_try_ms = now;
   } else {
     j.fl_lat = this->wx_.lat;
     j.fl_lon = this->wx_.lon;
@@ -8099,8 +8084,8 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
 // Worker task.
 void GamedayComponent::run_fl_job_() {
   Job &j = this->job_;
-  static const char *const kWhat[] = {"", "the receiver", "adsb.lol", "adsbdb", "wheretheiss.at"};
-  const char *what = kWhat[j.need_fl < 5 ? j.need_fl : 0];
+  static const char *const kWhat[] = {"", "the receiver", "adsb.lol", "adsbdb"};
+  const char *what = kWhat[j.need_fl < 4 ? j.need_fl : 0];
   if (j.fl_url.empty())
     return;
   std::vector<http_request::Header> headers = {{"User-Agent", FL_USER_AGENT}, {"Accept", "application/json"}};
@@ -8134,9 +8119,8 @@ void GamedayComponent::run_fl_job_() {
     size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
     ContainerReader &r;
   } source(reader);
-  const bool ok = j.need_fl == 3   ? ::espn::parse_route_from(source, j.fl_route)
-                  : j.need_fl == 4 ? ::espn::parse_iss_from(source, j.fl_iss)
-                                   : ::espn::parse_sky_from(source, j.fl_lat, j.fl_lon, j.fl_radius_km, j.fl_sky);
+  const bool ok = j.need_fl == 3 ? ::espn::parse_route_from(source, j.fl_route)
+                                 : ::espn::parse_sky_from(source, j.fl_lat, j.fl_lon, j.fl_radius_km, j.fl_sky);
   container->end();
   if (!ok) {
     ESP_LOGW(TAG, "Flights: %s's answer didn't parse after %u bytes", what, (unsigned) reader.total());
@@ -8174,28 +8158,6 @@ void GamedayComponent::apply_fl_job_() {
       ESP_LOGI(TAG, "Flights: %s is listed %s to %s", j.fl_call, j.fl_route.from, j.fl_route.to);
     else
       ESP_LOGI(TAG, "Flights: adsbdb has no route for %s", j.fl_call);
-    return;
-  }
-  if (j.need_fl == 4) {
-    FlData &d = this->fl_data_;
-    if (!j.fl_ok) {
-      d.iss_fail_ms = now;
-      d.iss_backoff_ms = d.iss_fail.fail(::espn::is_throttle_status(j.fl_status), j.fl_wait_ms, random_uint32());
-      ESP_LOGW(TAG, "Flights: the Space Station's position failed, next in %us", (unsigned) (d.iss_backoff_ms / 1000));
-      return;
-    }
-    d.iss_fail_ms = 0;
-    d.iss_fail.clear();
-    const bool was_up = this->fl_iss_now_(now).up_deg > ::espn::kIssMinUpDeg;
-    d.iss[0] = d.iss[1];
-    d.iss[1] = j.fl_iss;
-    d.iss_ms = now;
-    const ::espn::IssLook l = this->fl_iss_now_(now);
-    ESP_LOGD(TAG, "Flights: the Space Station is %.0f km away, %.0f deg up", l.ground_km, l.up_deg);
-    if ((l.up_deg > ::espn::kIssMinUpDeg) != was_up)
-      ESP_LOGI(TAG, was_up ? "Flights: the Space Station has passed" : "Flights: the Space Station is passing over, %s",
-               ::espn::iss_seen_text(l));
-    this->rebuild_state_(&this->last_fields_);
     return;
   }
   const bool rx = j.need_fl == 1;
@@ -8267,14 +8229,6 @@ void GamedayComponent::apply_fl_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-::espn::IssLook GamedayComponent::fl_iss_now_(uint32_t now) const {
-  const FlData &d = this->fl_data_;
-  if (this->fl_.no_iss != 0 || d.iss_ms == 0 || now - d.iss_ms >= ::espn::kIssStaleMs || !this->wx_place_known_())
-    return {};
-  const ::espn::Iss s = ::espn::iss_advance(d.iss[0], d.iss[1], (float) (now - d.iss_ms) / 1000.0f);
-  return ::espn::iss_look(this->wx_.lat, this->wx_.lon, s);
-}
-
 bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const {
   const uint32_t now = millis();
   ::espn::FlPageIn in;
@@ -8322,17 +8276,10 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     if (card >= 0)
       route = route_for(card);
   }
-  // What the planes are doing, for under the Space Station and the clock.
+  // What the planes are doing, for under the clock.
   char quiet[32] = "";
   if (in.home && in.fresh)
     ::espn::fl_planes_line(quiet, sizeof(quiet), sky.n, radius, in.wide);
-  // The Space Station over the horizon takes the page while it passes.
-  const ::espn::IssLook iss = this->fl_iss_now_(now);
-  if (iss.up_deg > ::espn::kIssMinUpDeg) {
-    v = ::espn::FlView{};
-    ::espn::fl_iss(f, iss, quiet);
-    return true;
-  }
   ::espn::fl_compose(in, sky, card, route, v);
   if (v.screen == ::espn::FlScreen::MESSAGE && in.home && in.fresh && sky.n == 0) {
     // No plane within the distance: what the owner picked for an empty sky
@@ -9546,17 +9493,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // "net" (no answer), "limit" (adsb.lol's limit) or "http". place: the
   // weather town it centers on, "" for none. radius: the distance as the
   // page says it. far: no plane within it, so the reads look farther out
-  // (flempty 0). iss_up: the Space Station's elevation from home in whole
-  // degrees, -90 with no fresh position or fliss off; the page shows it
-  // over 10. flempty: an empty sky's page, 0 looks farther out, 1 the
-  // weather, 2 the clock. fliss: whether the Space Station shows.
+  // (flempty 0). flempty: an empty sky's page, 0 looks farther out, 1 the
+  // weather, 2 the clock.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;
   doc["flrare"] = this->fl_.rare;
   doc["flkind"] = this->fl_.kind;
   doc["flempty"] = this->fl_.empty;
-  doc["fliss"] = this->fl_.no_iss == 0;
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
@@ -9574,8 +9518,6 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     fl["place"] = (const char *) this->wx_.place;
     fl["radius"] = (const char *) radius;
     fl["far"] = this->fl_far_;
-    const ::espn::IssLook iss = this->fl_iss_now_(millis());
-    fl["iss_up"] = (int) lroundf(iss.up_deg);
   }
   // The F1 page (racing.h): its settings, and f1, what the page is doing.
   // on: it is up on a lit screen, so it reads. gp: the race weekend ESPN
@@ -13002,9 +12944,6 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_EMPTY:
         fl.empty = (uint8_t) op.value;
-        break;
-      case ::espn::SetKind::FL_ISS:
-        fl.no_iss = op.on ? 0 : 1;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));
