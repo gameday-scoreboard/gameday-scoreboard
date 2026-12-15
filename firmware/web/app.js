@@ -194,6 +194,8 @@ const homeColleges = (state) => {
           <div class="pgsub" id="flKindSub">Which planes</div>
           <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
           <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
+          <div class="pgsub" id="flEmptySub">When the sky is empty</div>
+          <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
           <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
         </div>
         <div id="wxpCtls" hidden>
@@ -910,7 +912,7 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, fllook: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flempty: Number, flrx: String,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
@@ -2077,6 +2079,8 @@ const homeColleges = (state) => {
   const flLookHome = lookTiles($("#flLookChips"),
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
+    () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
   const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
@@ -2199,6 +2203,9 @@ const homeColleges = (state) => {
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       flRareHome(); flKindHome();
+      // Firmware without it leaves it out of its state
+      $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
+      flEmptyHome();
     }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
