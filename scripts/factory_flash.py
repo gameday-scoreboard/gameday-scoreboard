@@ -25,7 +25,8 @@ Run it with the ESPHome venv's python, which has esptool and pyserial:
 
 --release downloads the factory image from the GitHub release once and keeps
 it in factory/firmware/. The version and pinout are read from the image
-itself, and an image built for another pinout is refused. --dry-run prints
+itself, and an image built for another pinout is refused, as is a Waveshare
+image built before the storage area (--old-map flashes one anyway). --dry-run prints
 the esptool commands with a made-up MAC instead of talking to a board.
 
 Leave out --port for a batch. Each controller has its own USB serial number,
@@ -158,6 +159,19 @@ def nvs_offset(data):
         if ptype == 0x01 and subtype == 0x02:
             return offset
     return None
+
+
+def has_storage(data):
+    """True when the image's partition table has a LittleFS data partition (subtype 0x83), the
+    storage area of the Waveshare map (firmware/partitions-waveshare.csv)."""
+    for pos in range(0x8000, 0x8000 + 0xC00, 32):
+        entry = data[pos:pos + 32]
+        if entry[:2] != b"\xaa\x50":
+            break
+        ptype, subtype = struct.unpack_from("<BB", entry, 2)
+        if ptype == 0x01 and subtype == 0x83:
+            return True
+    return False
 
 
 def nvs_entry(ns_index, key, value):
@@ -491,6 +505,12 @@ def selftest():
                          label, 0)
     assert nvs_offset(bytes(table)) == 0xF90000
     assert nvs_offset(bytes(good)) is None
+    # The storage area: a littlefs data row after the others, as in firmware/partitions-waveshare.csv.
+    assert not has_storage(bytes(table))
+    struct.pack_into("<2sBBII16sI", table, 0x8000 + 32 * len(rows), b"\xaa\x50", 0x01, 0x83, 0x1410000,
+                     0xB80000, b"storage", 0)
+    assert has_storage(bytes(table))
+    assert not has_storage(bytes(good))
 
     # Byte for byte what ESP-IDF's nvs_partition_gen (v0.3.0, NVS v2) writes for
     # gameday/qc_pending = u8 1, checked when this was written.
@@ -615,6 +635,8 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("factory"), help="log, labels and downloads (default: factory/)")
     ap.add_argument("--count", type=int, default=0, help="stop after this many units (default: until you quit)")
     ap.add_argument("--no-erase", action="store_true", help="skip the full erase (keeps old settings)")
+    ap.add_argument("--old-map", action="store_true",
+                    help="flash a Waveshare image built before the storage area (refused without this)")
     ap.add_argument("--boot-check", type=int, default=20, metavar="SECONDS",
                     help="watch the boot log this long for the firmware version, 0 to skip")
     ap.add_argument("--qc-wait", type=int, default=120, metavar="SECONDS",
@@ -659,6 +681,11 @@ def main():
         nvs_at = nvs_offset(data)
         if nvs_at is None:
             print(f"{image}: no NVS partition in its partition table", file=sys.stderr)
+            return 1
+        # A unit flashed over USB keeps this table for good: updates over Wi-Fi write only the app.
+        if args.variant == "waveshare" and not has_storage(data) and not args.old_map:
+            print(f"{image}: built before the Waveshare storage area, so this unit would ship without it. "
+                  "Use a newer release, or pass --old-map to flash it anyway.", file=sys.stderr)
             return 1
         image_sha = hashlib.sha256(data).hexdigest()
         print(f"Image {image} ({len(data)} bytes, {built_for or 'unknown pinout'} "
