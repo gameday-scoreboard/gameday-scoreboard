@@ -12999,6 +12999,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_KIND:
         fl.kind = (uint8_t) op.value;
+        break;
       case ::espn::SetKind::FL_EMPTY:
         fl.empty = (uint8_t) op.value;
         break;
