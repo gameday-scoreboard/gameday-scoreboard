@@ -44,9 +44,11 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await page.goto("/#pictures");
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(page.locator("#pane-pictures")).toBeVisible();
+  // An empty library leaves the four-picture card in view: its pictures
+  // still take turns until the library has one.
   await tab(page, "customize");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#picCard")).toBeHidden();
+  await expect(page.locator("#picCard")).toBeVisible();
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
@@ -58,6 +60,9 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   const was = await sw.getAttribute("aria-checked");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", was === "true" ? "false" : "true");
+  // Off, an added picture gets no turn, and the note says how to give it one.
+  if (was === "false") await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", "false");
 
   // A 128 by 64 GIF goes as it is, named after its file.
   const gif = pic("box_d2.gif");
@@ -66,6 +71,12 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libEmpty")).toBeHidden();
   await expect(page.locator(".libtile .libname")).toHaveText("box_d2");
   await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, 4 frames");
+  await expect(page.locator("#toast")).toHaveText("Added box_d2. Turn on Show between games to give it a turn.");
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", "true");
+  await tab(page, "customize");
+  await expect(page.locator("#picCard")).toBeHidden();
+  await tab(page, "pictures");
   const [up] = await libPosts(request);
   expect(up).toMatchObject({ q: { name: "box_d2" }, type: "image/gif", bytes: gif.buffer.length });
   expect((await libDoc(request)).items[0]).toMatchObject({ n: "box_d2", k: "gif", w: 128, h: 64, f: 4, b: gif.buffer.length });
@@ -157,6 +168,25 @@ test("Select picks several and deletes them in one request", async ({ page, requ
   expect(dels.map((p) => p.q.delete)).toEqual(["100,102"]);
   await expect(page.locator(".libtile .libname")).toHaveText("Two");
   await expect(page.locator("#libSelBar")).toBeHidden();
+});
+
+test("a delete that stops on a failed save says so and shows what's left", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (3)");
+  // The panel deleted One, then couldn't save its list: Three is still there.
+  await page.route("**/gameday/library?delete=*", async (route) => {
+    await request.post("/gameday/library?delete=100");
+    await route.fulfill({ status: 500, json: { error: "The panel couldn't save its list of pictures. Try again.", deleted: 1, kept: 1 } });
+  });
+  await page.locator("#libSelect").click();
+  await page.getByRole("checkbox", { name: /One/ }).click();
+  await page.getByRole("checkbox", { name: /Three/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect(page.locator("#toast")).toHaveText("The panel couldn't save its list of pictures. Try again.");
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  await expect(page.locator(".libtile .libname")).toHaveText(["Two", "Three"]);
 });
 
 test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {

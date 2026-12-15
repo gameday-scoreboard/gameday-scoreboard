@@ -3746,7 +3746,9 @@ const homeColleges = (state) => {
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
-    $("#picCard").hidden = S.pics === undefined || libOn();
+    // A library with pictures takes the card's turns, so the four sit out
+    // and their card hides; an empty one leaves them on and in view.
+    $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
     $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
@@ -3938,10 +3940,12 @@ const homeColleges = (state) => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
     const j = await libPost("delete=" + ids.join(","));
+    libPick = null;
+    // Some may have gone before a failed save: the list comes back from the
+    // panel either way.
+    libLoad();
     if (j.error) { toast(j.error); return; }
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
-    libPick = null;
-    libLoad();
   };
   // A sheet over the page; Escape, the backdrop or close() takes it down.
   const libLayer = (label, html) => {
@@ -4017,7 +4021,12 @@ const homeColleges = (state) => {
     const j = await libPost(qs({ name }), body);
     if (j.error) { libNote("Not added: " + j.error); return; }
     libNote("");
-    toast("Added " + name + ". It takes turns between games.");
+    const card = (S.cards || []).find((c) => c.id === "picture");
+    toast(msgHolds()
+      ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
+      : card && !card.on
+        ? "Added " + name + ". Turn on Show between games to give it a turn."
+        : "Added " + name + ". It takes turns between games.");
     libLoad();
   };
   libLoad(2);
