@@ -134,6 +134,7 @@ static void keep_tests() {
   check(keep(2, "wifi"), "wifi warning kept");
   check(keep(1, "esp32.crash"), "crash handler kept");
   check(keep(1, "http_request.ota"), "update install errors kept");
+  check(keep(2, "storage"), "storage area warnings kept (a format at boot)");
   check(!keep(3, "gameday"), "info left out");
   check(!keep(4, "gameday"), "debug left out");
   check(!keep(0, "gameday"), "level 0 left out");
