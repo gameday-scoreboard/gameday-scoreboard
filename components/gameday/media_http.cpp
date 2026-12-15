@@ -146,18 +146,34 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     store->abort();  // a body sent along with them is no upload
   if (request->hasParam("delete")) {
     const std::string list = request->arg("delete");
+    // In groups, one save of the list each, so a delete of the whole
+    // library holds the main loop's reads up for ten saves, not 200.
     int deleted = 0, kept = 0;
-    for (const char *p = list.c_str(); *p != '\0';) {
-      char *end = nullptr;
-      const uint32_t id = (uint32_t) strtoul(p, &end, 10);
-      if (end == p)
+    uint32_t batch[::espn::kLibRemoveBatch];
+    const char *p = list.c_str();
+    for (bool more = true; more;) {
+      int n = 0;
+      while (n < ::espn::kLibRemoveBatch) {
+        char *end = nullptr;
+        const uint32_t id = (uint32_t) strtoul(p, &end, 10);
+        if (end == p) {
+          more = false;
+          break;
+        }
+        batch[n++] = id;
+        p = *end == ',' ? end + 1 : end;
+      }
+      if (n == 0)
         break;
-      ::espn::LibItem it;
-      if (store->remove(id))
-        deleted++;
-      else if (store->find(id, it))
-        kept++;  // on the panel, but the list couldn't be saved
-      p = *end == ',' ? end + 1 : end;
+      bool saved = true;
+      const int went = store->remove_many(batch, n, &saved);
+      deleted += went;
+      if (!saved) {
+        ::espn::LibItem it;
+        for (int i = 0; i < n; i++)
+          if (store->find(batch[i], it))
+            kept++;  // on the panel, but the list couldn't be saved
+      }
     }
     char buf[160];
     if (kept > 0) {

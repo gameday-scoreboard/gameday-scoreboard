@@ -13,6 +13,7 @@
 namespace espn {
 
 constexpr int kLibMax = 200;                  // pictures kept, at most
+constexpr int kLibRemoveBatch = 20;           // pictures one save of the list deletes
 constexpr size_t kLibMaxBytes = 1024 * 1024;  // one file
 constexpr uint32_t kLibMaxFrames = 1500;      // one GIF
 constexpr int kLibNameLen = 32;               // with its terminating zero
