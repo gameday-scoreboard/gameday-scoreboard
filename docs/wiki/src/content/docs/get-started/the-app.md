@@ -276,7 +276,7 @@ On Android, **After the game** also has **Show flights** and **Show the weather*
 On iPhone and Android, **Customize** has **Pictures** after the message card, like the device page: the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
-On Android, **Customize** has a **Flights** card after **Date countdown**, like the device page's: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the card shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line shows under it, with **Flights settings under Customize**. The card shows once the panel runs firmware with the Flights page.
+On Android, **Customize** has a **Flights** card after **Date countdown**, like the device page's: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the card shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line shows under it, with **Flights settings under Customize**. The card shows once the panel runs firmware with the Flights page.
 :::
 
 :::note[Coming in the next app update]
@@ -298,11 +298,15 @@ On Android, **Teams** has a **UFC** card after **Golf**, like the device page's,
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
 
 :::note[Coming in the next app update]
-On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
+On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
 On iPhone, once the panel runs firmware with rare planes, **Flights** on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
+:::
+
+:::note[Coming in the next app update]
+On Android, once the panel runs firmware with rare planes, the **Flights** card on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. See [Flights](/using/flights/). The demo panel has both.
 :::
 
 :::note[Coming in the next app update]
