@@ -18,6 +18,23 @@ The Game Day app is the companion app for your panel, for iPhone and Android. It
 
 Both apps have three tabs: **Board**, **Teams** and **Settings**. They show the panel you picked last. The iPhone app runs on iPad too, with the same tabs.
 
+:::note[Coming in the next app update]
+On Android, the tabs become **Home**, **Teams**, **Display** and **Device**:
+
+- **Home** is the Board under a new name. It adds **Message**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds.
+- **Display** holds how the panel looks, in four groups: **During a game** (Ticker, Live pictures, Team records, Celebrations), **Between games** (Cards, Message card, Pictures, Your own countdown, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Game-day wake, After the game). Each row shows its setting and opens a short page. A card's page starts with **Show between games**, which puts that card in the panel's turns between games. What was under Customize is here now.
+- **Device** holds the panel itself: **Name**, **Home** (your town and timezone), **Updates**, **Wi-Fi networks**, **Remote**, **Smart home events**, **Back up or copy settings** and **Run setup again**, then **Panel size**, **Panel health**, **Restart and reset**, **Show how to connect at start** and **FCC information**.
+- The app's own settings (your panels, the app icon, team logos, help and **Connection check**) are under **App**, the button at the top of **Home**.
+- **Teams** has one **Two favorites at once**, under **When favorites play**.
+
+Where this page and others say, for Android:
+
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games).
+- **Settings > Device**: open the **Device** tab. Diagnostics is **Panel health**, and **Setup**'s rows are under **Home** (the timezone), **Updates** and **Run setup again**.
+- **Walk through the settings again**: **Device > Run setup again**.
+- **Settings > App icon**, **Settings > Help** or **Settings > Panels**: tap **App** at the top of **Home**.
+:::
+
 A few things are on iPhone only for now: the night schedule, and the **Pick the best game** and **Favorites take over** switches. They're marked below. On Android, use the [device page](/using/device-page/) for them.
 
 :::note[Coming in the next app update]
