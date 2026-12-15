@@ -239,7 +239,7 @@ Your own words, pictures and dates on the panel.
 - **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/).
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
-- **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window** or **Flight board**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
+- **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 
 The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
 

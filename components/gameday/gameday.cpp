@@ -7937,7 +7937,8 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
-  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board"};
+  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board",
+                                                                    "the trip"};
   ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s", radius, kLooks[this->fl_.look],
            this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF            ? "off"
            : this->fl_.kind == (uint8_t) ::espn::FlRareKind::MILITARY ? "on Flights, military"
@@ -8271,7 +8272,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_card_) == 0 &&
       now - start < ::espn::kFlRareBannerMs)
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
-  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms), f, s);
+  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
   return true;
 }
 

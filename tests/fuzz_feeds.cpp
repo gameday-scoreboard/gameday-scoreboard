@@ -22,6 +22,7 @@
 
 #include "flights.h"
 #include "flights_page.h"
+#include "flights_trip.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
@@ -520,6 +521,15 @@ size_t fl_run(const Sky &read, bool sky_ok, const Route &route, bool route_ok, f
       FlView v;
       fl_compose(in, sky, card, r, v);
       n += fl_view_sum(v);
+    }
+    // The trip look's words for the plane on its route
+    if (r != nullptr) {
+      const FlTrip t = fl_trip(*r, sky.p[card]);
+      char text[32];
+      for (bool narrow : {false, true}) {
+        n += strlen(fl_phase_text(text, sizeof(text), t, *r, narrow));
+        n += strlen(fl_trip_line(text, sizeof(text), t, *r, narrow));
+      }
     }
   }
   return n;
