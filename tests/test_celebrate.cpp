@@ -431,10 +431,18 @@ static void test_square_words() {
   CHECK_EQ(l.place.font, 16);
   CHECK_EQ(l.words, std::string("INTERCEPTION!"));
   CHECK_EQ(l.place.y, 56);
-  // An accented letter counts once: JOSÉ ALDO is 9 letters, one line.
+  // An accented letter counts once (JOSÉ ALDO is 9 letters, one line), and
+  // 12x24 doesn't carry it, so the words take 8x16.
   l = celeb_label(CelebKind::FLASH, "JOS\xC3\x89 ALDO", "", 128, 128);
   CHECK_EQ(l.words, std::string("JOS\xC3\x89 ALDO"));
-  CHECK_EQ(l.place.font, 24);
+  CHECK_EQ(l.place.font, 16);
+  // ESPN's abbreviations with marks in them stay in 12x24.
+  CHECK_EQ(celeb_label(CelebKind::WIN, "TA&M WINS!", "", 128, 128).place.font, 24);
+  CHECK_EQ(celeb_label(CelebKind::WIN, "M-OH WINS!", "", 128, 128).place.font, 24);
+  // A lower case letter in either part takes 8x16 for both.
+  l = celeb_label(CelebKind::WIN, "KC WINS!", "24-17 ot", 128, 128);
+  CHECK_EQ(l.place.font, 16);
+  CHECK_EQ(l.words, std::string("KC WINS!\n24-17 ot"));
   // The ball's flight: the home run's words over it, the three's under it.
   CHECK_EQ(celeb_label(CelebKind::HOME_RUN, "HOME RUN!", "", 128, 128).place.y, 16);
   CHECK_EQ(celeb_label(CelebKind::THREE, "THREE!", "", 128, 128).place.y, 90);
@@ -665,6 +673,18 @@ static std::string slurp(const char *path) {
   std::stringstream ss;
   ss << f.rdbuf();
   return ss.str();
+}
+
+// spleen_24 in gameday-common.yaml carries exactly the glyphs celeb_label
+// counts on: one missing there would draw nothing for that letter.
+static void test_big_glyphs_match_font() {
+  const std::string yaml = slurp("../firmware/gameday-common.yaml");
+  const size_t at = yaml.find("id: spleen_24");
+  CHECK(at != std::string::npos);
+  const size_t g = yaml.find("glyphs: \"", at);
+  CHECK(g != std::string::npos);
+  const size_t from = g + 9, to = yaml.find('"', from);
+  CHECK_EQ(yaml.substr(from, to - from), std::string(espn::detail::kCelebBigGlyphs));
 }
 
 // Recorded play-by-play from three NBA games (11/7), replayed the way the
@@ -1047,6 +1067,7 @@ int main() {
   test_art();
   test_text_place();
   test_square_words();
+  test_big_glyphs_match_font();
   test_frame();
   test_particles();
   test_square_shows();

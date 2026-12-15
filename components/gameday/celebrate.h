@@ -6,6 +6,7 @@
 // celeb_<sport>.h, the animations celebrate_fx.h.
 #pragma once
 #include <algorithm>
+#include <cstring>
 #include <cstdint>
 #include <string>
 
@@ -437,12 +438,25 @@ inline int celeb_break(const std::string &s, int per, std::string &out) {
   }
   return lines;
 }
+
+// The glyphs spleen_24 carries (gameday-common.yaml lists the same ones):
+// upper case, digits and the marks in a celebration's words and score, as
+// ESPN abbreviations ("TA&M", "M-OH") and the fixed words use them. Text
+// with any other letter takes 8x16, which has every panel glyph.
+inline constexpr const char *kCelebBigGlyphs = " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+inline bool celeb_big_glyphs(const std::string &s) {
+  for (char c : s)
+    if (c == '\0' || !std::strchr(kCelebBigGlyphs, c))
+      return false;
+  return true;
+}
 }  // namespace detail
 
 // The label's words and where they go. On a tall screen the words and the
 // second part are broken into lines here, in Spleen 12x24 when every word
 // fits the width and 8x16 when one doesn't ("INTERCEPTION!" is 13 letters,
-// and 12x24 fits 10 across 128); elsewhere the label wraps them itself.
+// and 12x24 fits 10 across 128) or has a letter 12x24 doesn't carry;
+// elsewhere the label wraps them itself.
 struct CelebLabel {
   std::string words;  // "\n" between lines
   CelebTextPlace place;
@@ -455,7 +469,8 @@ inline CelebLabel celeb_label(CelebKind kind, const std::string &text, const std
     return l;
   }
   const int longest = std::max(detail::celeb_longest_word(text), detail::celeb_longest_word(line2));
-  const int font = longest * 12 <= w ? 24 : 16;
+  const bool big = longest * 12 <= w && detail::celeb_big_glyphs(text) && detail::celeb_big_glyphs(line2);
+  const int font = big ? 24 : 16;
   const int per = w / (font / 2);  // Spleen is half as wide as it is tall
   const int lines = detail::celeb_break(text, per, l.words);
   int lines2 = 0;
