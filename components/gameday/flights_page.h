@@ -89,10 +89,14 @@ struct FlView {
   char row[kFlListRows][24]{};
   char row2[kFlListRows][16]{};
   bool row_emergency[kFlListRows]{};
+  // No plane within the distance and the owner picked the weather for it:
+  // the page draws the Weather page's look in its place (pages/flights.yaml).
+  bool weather{false};
 };
 
 struct FlPageIn {
   bool home{false};   // the weather town is found
+  const char *addr{nullptr};  // the device page's address, for the ask with no town (wx_town_ask)
   bool fresh{false};  // the last good read is recent enough to draw
   FlErr err{FlErr::NONE};
   uint32_t wait_s{0};      // left on adsb.lol's wait after a refusal
@@ -139,7 +143,9 @@ inline void fl_message(FlView &v, const char *title, const char *sub) {
 inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route *route, FlView &v) {
   v = FlView{};
   if (!in.home) {
-    fl_message(v, "Flights", "Set your town on the device page");
+    char ask[sizeof(v.sub)];
+    wx_town_ask(ask, sizeof(ask), in.addr);
+    fl_message(v, "Flights", ask);
     return;
   }
   if (in.err == FlErr::LIMIT && in.wait_s > 0) {

@@ -513,6 +513,15 @@ static void test_rain_and_live() {
   CHECK_STR(v.title, "Weather");
   CHECK_STR(v.sub, "Set your town on the device page");
   CHECK_STR(v.line, "");
+  // With the device page's address: where to go, by name
+  m.addr = "gameday-74de74.local";
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  // One too long for the line says the old words
+  m.addr = "a-very-long-panel-name-indeed.local";
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Set your town on the device page");
+  m.addr = nullptr;
   m.town = true;
   m.not_found = true;
   wx_page_compose(m, s, v);

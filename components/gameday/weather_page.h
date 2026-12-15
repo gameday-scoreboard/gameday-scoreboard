@@ -117,6 +117,7 @@ struct WxPageView {
 
 struct WxPageIn {
   bool town{false};       // a town is set
+  const char *addr{nullptr};  // the device page's address ("gameday-74de74.local"), for the ask with no town
   bool not_found{false};  // the lookup answered and knows no such place
   bool fresh{false};      // a forecast read within kWxFreshMs
   bool failing{false};    // the last read or lookup failed
@@ -510,7 +511,9 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
       v.line_rgb = kWxRgbLive;
     }
   };
-  const char *msg = !in.town                   ? "Set your town on the device page"
+  char ask[sizeof(v.sub)];
+  wx_town_ask(ask, sizeof(ask), in.addr);
+  const char *msg = !in.town                   ? ask
                     : in.not_found             ? "Town not found"
                     : !in.fresh || !f.valid    ? (in.failing ? "Can't reach the weather" : "Getting the forecast")
                                                : nullptr;
