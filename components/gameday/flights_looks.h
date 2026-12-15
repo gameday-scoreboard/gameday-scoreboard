@@ -7,6 +7,7 @@
 #include "flights_radar.h"
 #include "flights_rare.h"
 #include "flights_sky.h"
+#include "flights_trip.h"
 
 namespace espn {
 
@@ -15,11 +16,12 @@ namespace espn {
 constexpr uint32_t kFlLookTurnMs = 24000;
 
 // The look for now: the owner's pick (kFlLookPicks, flights.h), or the one
-// whose turn it is. ms is since the page came up, as FlScene's is.
-inline FlLook fl_look_now(uint8_t pick, uint32_t ms) {
+// whose turn it is. ms is since the page came up, as FlScene's is. The trip
+// takes a turn only when the plane's route is known.
+inline FlLook fl_look_now(uint8_t pick, uint32_t ms, bool route) {
   if (pick >= 1 && pick < kFlLookPicks)
     return (FlLook) (pick - 1);
-  return (FlLook) ((ms / kFlLookTurnMs) % 3);
+  return (FlLook) ((ms / kFlLookTurnMs) % (route ? 4 : 3));
 }
 
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
@@ -38,6 +40,13 @@ inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
       break;
     case FlLook::BOARD:
       fl_board(f, s);
+      break;
+    case FlLook::TRIP:
+      // A plane whose route isn't known gets the board's card
+      if (s.route != nullptr)
+        fl_trip_look(f, s);
+      else
+        fl_board(f, s);
       break;
   }
 }

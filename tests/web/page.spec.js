@@ -5219,9 +5219,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
   const looks = page.locator("#flLookChips .looktile");
-  await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "Take turns"]);
+  await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "The trip", "Take turns"]);
   await looks.nth(2).click();
   await expectSet(request, { fllook: "3" });
+  await looks.nth(3).click();
+  await expectSet(request, { fllook: "4" });
+  await expect(page.locator("#flLookChips .looktile.on")).toHaveText("The trip");
+  // Take turns shows all four pictures in turn
+  await expect(looks.nth(4).locator("img")).toHaveAttribute("data-pics", /^(\S+ ){3}\S+$/);
   const within = page.locator("#flRadChips .chip");
   await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
@@ -5281,7 +5286,7 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await expect(card.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
   const look = card.getByRole("combobox", { name: /^Look/ });
   await expect(look).toHaveValue("0");
-  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board"]);
+  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board", "The trip"]);
   await look.selectOption({ label: "Flight board" });
   await expectSet(request, { fllook: "3" });
   await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);

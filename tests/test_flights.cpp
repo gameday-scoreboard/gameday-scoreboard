@@ -734,23 +734,33 @@ static void test_page() {
 // The owner's pick is the look; with none picked each look has 24 s in turn,
 // the radar first.
 static void test_look_pick() {
-  for (uint32_t ms : {0u, 23999u, 24000u, 100000u}) {
-    CHECK(fl_look_now(1, ms) == FlLook::RADAR);
-    CHECK(fl_look_now(2, ms) == FlLook::SKY);
-    CHECK(fl_look_now(3, ms) == FlLook::BOARD);
-  }
-  CHECK(fl_look_now(0, 0) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 23999) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 24000) == FlLook::SKY);
-  CHECK(fl_look_now(0, 47999) == FlLook::SKY);
-  CHECK(fl_look_now(0, 48000) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 71999) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 72000) == FlLook::RADAR);
-  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0
-  CHECK(fl_look_now(0, 4294967295u) == FlLook::RADAR);
+  for (uint32_t ms : {0u, 23999u, 24000u, 100000u})
+    for (bool route : {false, true}) {
+      CHECK(fl_look_now(1, ms, route) == FlLook::RADAR);
+      CHECK(fl_look_now(2, ms, route) == FlLook::SKY);
+      CHECK(fl_look_now(3, ms, route) == FlLook::BOARD);
+      // Picked, the trip stays up with or without a route (the board's card stands in)
+      CHECK(fl_look_now(4, ms, route) == FlLook::TRIP);
+    }
+  // Taking turns without a route: three looks, 24 s each
+  CHECK(fl_look_now(0, 0, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 23999, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 24000, false) == FlLook::SKY);
+  CHECK(fl_look_now(0, 47999, false) == FlLook::SKY);
+  CHECK(fl_look_now(0, 48000, false) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 71999, false) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 72000, false) == FlLook::RADAR);
+  // With the route known the trip is the fourth turn
+  CHECK(fl_look_now(0, 48000, true) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 72000, true) == FlLook::TRIP);
+  CHECK(fl_look_now(0, 95999, true) == FlLook::TRIP);
+  CHECK(fl_look_now(0, 96000, true) == FlLook::RADAR);
+  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0, % 4 = 0
+  CHECK(fl_look_now(0, 4294967295u, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 4294967295u, true) == FlLook::RADAR);
   // A pick this firmware doesn't know takes turns
-  CHECK(fl_look_now(4, 24000) == FlLook::SKY);
-  CHECK(fl_look_now(255, 0) == FlLook::RADAR);
+  CHECK(fl_look_now(5, 24000, false) == FlLook::SKY);
+  CHECK(fl_look_now(255, 0, true) == FlLook::RADAR);
 }
 
 int main() {
