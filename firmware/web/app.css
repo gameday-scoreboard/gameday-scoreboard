@@ -185,7 +185,10 @@ button { font: inherit; color: inherit; }
 .looktile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; cursor: pointer; color: var(--muted); font-size: 12px; text-align: center; position: relative; }
 .looktile img { display: block; width: 100%; aspect-ratio: 2 / 1; image-rendering: pixelated; border-radius: 5px; background: #000; margin-bottom: 5px; }
 .looktile.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
-.looktile.on::after { content: "✓"; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; }
+.looktile.on::after { content: "✓" / ""; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; }
+.pghead { margin-top: 10px; }
+.pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
+@media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
