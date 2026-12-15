@@ -44,6 +44,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
+  GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
+                         "frames", "items"}; ?file=<id> is one file as uploaded.
+                         404 (firmware without it) unless the reset body has "library"
+  POST /gameday/library  a PNG or GIF body with name= adds one; delete=<id>[,<id>...],
+                         set=<id> with name=, or play=<id> (Show now, kept in "showing"
+                         for the tests); 400 with "error" when refused (media_store.cpp)
 
 /?demo loads bundle-demo.js instead, the demo build's page, and
 GET/POST /gameday/demo answer as demo.cpp does.
@@ -62,7 +68,10 @@ none; /_reset clears it). POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
-does, the switch first. "report" in the reset body replaces top-level keys of
+does, the switch first. "library" in the reset body is the picture library:
+{"present": false} for a board without the storage area, or {"present": true,
+"items": [...], "total": <bytes>, "frames": <most frames>} (items' files are tests/fixtures/pictures
+box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
 "report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
@@ -555,6 +564,106 @@ def add_picture(raw):
     STATE["pics"].sort(key=lambda p: p["s"])
     STATE["picroom"] = 0 if len(PIC_FILES) == 4 else PIC_MAX
     return 200, {"ok": True, "slot": slot}
+
+
+# The picture library (/gameday/library): None is firmware without it (404).
+LIB = {"doc": None, "files": {}, "next": 100}
+LIB_MAX = 1024 * 1024
+PICS = REPO / "tests" / "fixtures" / "pictures"
+
+
+def lib_reset(conf):
+    LIB["files"] = {}
+    LIB["next"] = 100
+    if conf is None:
+        LIB["doc"] = None
+        return
+    doc = {"present": bool(conf.get("present")), "used": 0, "total": conf.get("total", 12058624) if conf.get("present") else 0,
+           "max": LIB_MAX, "w": 128, "h": 64, "frames": conf.get("frames", 1500), "items": []}
+    LIB["showing"] = 0
+    for it in conf.get("items", []) if doc["present"] else []:
+        item = {"id": LIB["next"], "n": "Picture", "k": "gif", "w": 128, "h": 64, "f": 4, "b": 0, "ms": 400}
+        item.update(it)
+        raw = (PICS / ("box_d2.gif" if item["k"] == "gif" else "blue.png")).read_bytes()
+        item["b"] = len(raw)
+        LIB["files"][item["id"]] = raw
+        LIB["next"] = max(LIB["next"], item["id"]) + 1
+        doc["items"].append(item)
+    LIB["doc"] = doc
+    lib_used()
+
+
+def lib_used():
+    LIB["doc"]["used"] = sum(len(v) for v in LIB["files"].values())
+
+
+def lib_rules(item, q):
+    """A name the request carries, checked as the panel would (lib_set_name cuts it to 31 bytes)."""
+    if "name" in q:
+        name = q["name"].replace('"', "").replace("\\", "").strip()
+        item["n"] = name.encode()[:31].decode("utf-8", "ignore") or "Picture"
+    return ""
+
+
+def lib_add(raw, q):
+    doc = LIB["doc"]
+    if not raw:
+        return 400, {"error": "That file is empty."}
+    if len(raw) > LIB_MAX:
+        return 400, {"error": "That file is too big; a picture can be up to 1024 KB."}
+    if raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR":
+        kind, w, h, frames, ms = "png", int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big"), 1, 0
+    elif raw[:6] in (b"GIF87a", b"GIF89a"):
+        kind, w, h = "gif", int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+        delays = [raw[i + 4] | raw[i + 5] << 8 for i in range(len(raw) - 6) if raw[i:i + 3] == b"\x21\xf9\x04"]
+        frames = max(1, len(delays))
+        ms = sum(100 if d <= 1 else d * 10 for d in delays) if frames > 1 else 0
+    else:
+        return 400, {"error": "Pictures can be PNG or GIF files."}
+    if w > doc["w"] or h > doc["h"]:
+        return 400, {"error": "Pictures can be up to 128 by 64 pixels."}
+    if doc["used"] + len(raw) > doc["total"]:
+        return 400, {"error": "The library has no room for that file. Delete a picture or two first."}
+    item = {"id": LIB["next"], "n": "Picture", "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "ms": ms}
+    why = lib_rules(item, q)
+    if why:
+        return 400, {"error": why}
+    LIB["next"] += 1
+    LIB["files"][item["id"]] = raw
+    doc["items"].append(item)
+    lib_used()
+    return 200, {"ok": True, "id": item["id"]}
+
+
+def lib_post(raw, q):
+    doc = LIB["doc"]
+    if not doc["present"]:
+        return 404, {"error": "This panel has no room set aside for a picture library."}
+    if "delete" in q:
+        ids = {atoi(x) for x in q["delete"].split(",")}
+        before = len(doc["items"])
+        doc["items"] = [it for it in doc["items"] if it["id"] not in ids]
+        for i in ids:
+            LIB["files"].pop(i, None)
+        if LIB["showing"] in ids:
+            LIB["showing"] = 0
+        lib_used()
+        return 200, {"ok": True, "deleted": before - len(doc["items"])}
+    for verb in ("set", "play"):
+        if verb in q:
+            item = next((it for it in doc["items"] if it["id"] == atoi(q[verb])), None)
+            if item is None:
+                return 404, {"error": "no picture there"}
+            if verb == "play":
+                LIB["showing"] = item["id"]
+                return 200, {"ok": True}
+            trial = dict(item)
+            why = lib_rules(trial, {k: v for k, v in q.items() if k != "set"})
+            if why:
+                return 400, {"error": why}
+            item.update(trial)
+            return 200, {"ok": True}
+    return lib_add(raw, q)
 
 
 # The adsb.lol key the page set: kept here, never in the state (set_key_secret).
@@ -2170,6 +2279,22 @@ def selftest():
         e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
     PUSHED.clear()
     print(f"entity URLs: {bad} failures in all")
+    # The picture library: add, rename (a long name cut to 31 bytes, quotes dropped), delete two at once.
+    lib_reset({"present": True, "items": [{"n": "Old"}]})
+    gif = (PICS / "box_d2.gif").read_bytes()
+    code, j = lib_post(gif, {"name": "Fireworks"})
+    item = LIB["doc"]["items"][-1]
+    ok = (code == 200 and item["id"] == j["id"] and item["k"] == "gif" and item["f"] == 4 and item["n"] == "Fireworks"
+          and lib_post(b"", {"set": str(j["id"]), "name": 'Go "team"'})[0] == 200 and item["n"] == "Go team"
+          and lib_post(b"", {"set": str(j["id"]), "name": "x" * 40})[0] == 200 and item["n"] == "x" * 31
+          and lib_post(b"", {"play": "999"})[0] == 404
+          and LIB["doc"]["used"] == 2 * len(gif)
+          and lib_post(b"", {"delete": "100," + str(j["id"])}) == (200, {"ok": True, "deleted": 2})
+          and LIB["doc"]["items"] == [] and LIB["doc"]["used"] == 0)
+    lib_reset(None)
+    if not ok:
+        bad += 1
+        print("FAIL the picture library mock")
     return bad == 0
 
 
@@ -2330,6 +2455,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if u.path == "/gameday/library" and LIB["doc"] is not None:
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            if "file" in q:
+                fid = atoi(q["file"])
+                if fid not in LIB["files"]:
+                    return self._json(404, {"error": "no picture there"})
+                kind = next(it["k"] for it in LIB["doc"]["items"] if it["id"] == fid)
+                return self._send(200, "image/" + kind, LIB["files"][fid])
+            return self._json(200, LIB["doc"])
         if u.path == "/gameday/report":
             if "report" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -2393,6 +2527,7 @@ class Handler(BaseHTTPRequestHandler):
             REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
+            lib_reset(body.get("library"))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
@@ -2489,6 +2624,12 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["picroom"] = PIC_MAX
                 return self._json(200, {"ok": True})
             return self._json(*add_picture(raw))
+        if u.path == "/gameday/library" and LIB["doc"] is not None:
+            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(n)
+            q = {k: v[0] for k, v in pairs.items()}
+            LOG.append({"path": u.path, "q": q, "bytes": n, "type": self.headers.get("Content-Type", "")})
+            return self._json(*lib_post(raw, q))
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)

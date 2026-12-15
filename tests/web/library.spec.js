@@ -1,0 +1,163 @@
+// The Pictures tab: the picture library (GET/POST /gameday/library) against
+// mock_device.py.
+const fs = require("fs");
+const path = require("path");
+const base = require("@playwright/test");
+const { expect } = base;
+
+// Off-device requests answer 404 here, and an uncaught page error fails the test.
+const test = base.test.extend({
+  page: async ({ page, baseURL }, use) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
+    await use(page);
+    expect(errors, "uncaught errors on the page").toEqual([]);
+  },
+});
+
+const PICS = path.join(__dirname, "../fixtures/pictures");
+const pic = (name, mimeType = "image/gif") => ({ name, mimeType, buffer: fs.readFileSync(path.join(PICS, name)) });
+const reset = (request, library, state) => request.post("/_reset", { data: library === undefined ? { state } : { state, library } });
+const libDoc = async (request) => (await request.get("/gameday/library")).json();
+const libPosts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library");
+const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+
+test("firmware without a library keeps the four-picture card and no Pictures tab", async ({ page, request }) => {
+  for (const library of [undefined, { present: false }]) {
+    await reset(request, library);
+    await page.goto("/");
+    await tab(page, "customize");
+    await expect(page.locator("#picCard")).toBeVisible();
+    await expect(page.locator("#tab-pictures")).toBeHidden();
+    await expect(page.locator("#pane-pictures")).toBeHidden();
+  }
+  // An address that asks for the tab lands on Home.
+  await page.goto("about:blank");
+  await page.goto("/#pictures");
+  await expect(page.locator("#pane-board")).toBeVisible();
+});
+
+test("an empty library: the tab, the space line, the first GIF and a still picture", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await expect(page.locator("#tab-pictures")).toBeVisible();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await tab(page, "customize");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  await expect(page.locator("#picCard")).toBeHidden();
+  await tab(page, "pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
+  await expect(page.locator("#libEmpty")).toBeVisible();
+  await expect(page.locator("#libSelect")).toBeHidden();
+
+  // A 128 by 64 GIF goes as it is, named after its file.
+  const gif = pic("box_d2.gif");
+  await page.setInputFiles("#libFile", gif);
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator("#libEmpty")).toBeHidden();
+  await expect(page.locator(".libtile .libname")).toHaveText("box_d2");
+  await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, 4 frames");
+  const [up] = await libPosts(request);
+  expect(up).toMatchObject({ q: { name: "box_d2" }, type: "image/gif", bytes: gif.buffer.length });
+  expect((await libDoc(request)).items[0]).toMatchObject({ n: "box_d2", k: "gif", w: 128, h: 64, f: 4, b: gif.buffer.length });
+  await expect(page.locator(".libtile img")).toHaveJSProperty("naturalWidth", 128);
+  // The tiles take the panel's shape: 2 panels across, 1 row.
+  expect(await page.locator(".libimg").first().evaluate((e) => e.getBoundingClientRect().width / e.getBoundingClientRect().height)).toBeCloseTo(2, 1);
+
+  // A still that doesn't fit is drawn into the panel's size and sent as a PNG.
+  await page.setInputFiles("#libFile", pic("tall.png", "image/png"));
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  const item = (await libDoc(request)).items[1];
+  expect(item).toMatchObject({ n: "tall", k: "png", f: 1 });
+  expect(item.w <= 128 && item.h === 64).toBe(true);
+  expect((await libPosts(request))[1].type).toBe("image/png");
+});
+
+test("files the panel can't take say why and send nothing", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await page.setInputFiles("#libFile", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await expect(page.locator("#libNote")).toHaveText("That file isn't a picture the browser can open.");
+  // A GIF wider than the panel: 256 by 64 in its header.
+  const wide = Buffer.from(fs.readFileSync(path.join(PICS, "box_d2.gif")));
+  wide.writeUInt16LE(256, 6);
+  await page.setInputFiles("#libFile", { name: "wide.gif", mimeType: "image/gif", buffer: wide });
+  await expect(page.locator("#libNote")).toHaveText("That GIF is 256 by 64 pixels. A GIF can be up to 128 by 64; resize it first.");
+  expect(await libPosts(request)).toHaveLength(0);
+
+  // The panel's own refusal comes through as it said it.
+  await reset(request, { present: true, total: 100 });
+  await page.goto("/#pictures");
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect(page.locator("#libNote")).toHaveText("Not added: The library has no room for that file. Delete a picture or two first.");
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+});
+
+test("a picture's sheet renames it, shows it now and deletes it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await expect(sheet.locator("[data-n]")).toHaveValue("Fireworks");
+
+  await sheet.locator("[data-n]").fill('Big "win"');
+  await sheet.locator("[data-n]").press("Enter");
+  // The panel drops the quotes, and the sheet shows the name it kept.
+  await expect(sheet.locator("[data-n]")).toHaveValue("Big win");
+  expect((await libDoc(request)).items[0].n).toBe("Big win");
+  await expect(page.locator(".libtile .libname").first()).toHaveText("Big win");
+
+  await sheet.getByRole("button", { name: "Show now" }).click();
+  await expect(page.locator("#toast")).toHaveText("Showing on the panel");
+  expect((await libPosts(request)).filter((p) => p.q.play).map((p) => p.q.play)).toEqual(["100"]);
+
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(sheet).toBeHidden();
+  expect(asked).toBe("Delete Big win from the panel?");
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator(".libtile .libname")).toHaveText("Cheers");
+
+  // Escape closes the sheet with nothing sent.
+  const before = (await libPosts(request)).length;
+  await page.locator(".libtile").click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(before);
+});
+
+test("Select picks several and deletes them in one request", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three", k: "png" }] });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (3)");
+  await page.locator("#libSelect").click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 0");
+  await expect(page.locator("#libDel")).toBeDisabled();
+  await page.getByRole("checkbox", { name: /One/ }).click();
+  await page.getByRole("checkbox", { name: /Three/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Three/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#libDel")).toHaveText("Delete 2");
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await page.locator("#libDel").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  expect(asked).toBe("Delete 2 pictures from the panel?");
+  const dels = (await libPosts(request)).filter((p) => p.q.delete);
+  expect(dels.map((p) => p.q.delete)).toEqual(["100,102"]);
+  await expect(page.locator(".libtile .libname")).toHaveText("Two");
+  await expect(page.locator("#libSelBar")).toBeHidden();
+});
+
+test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/#customize");
+  await page.locator("#tab-customize").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#tab-device")).toBeFocused();
+  await expect(page.locator("#pane-device")).toBeVisible();
+});
