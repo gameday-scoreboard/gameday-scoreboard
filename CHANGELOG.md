@@ -65,6 +65,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### 🐛 Fixes
 
+- 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration plays in the middle, over the card between games, where it played in the top half and the card's bottom rows showed under the confetti
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**

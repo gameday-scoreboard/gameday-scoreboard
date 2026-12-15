@@ -67,7 +67,7 @@ After that, the Device tab shows **Panel size** as one row with the size the pan
 
 On 256x64 or 128x128, **Panel size** also has **Big screen shows**, **One big game** or **Game plus other scores** (see [above](#bigger-screen-256x64-and-128x128)). On 128x128 it has **Serpentine** too, off at first: turn it on if one panel is mounted upside down because the HUB75 cable between them is short, and the bottom panel's picture turns over to match. See [Panels](/diy/panels/#bigger-screens-256x64-and-128x128). Each of these restarts the panel, as a new size does.
 
-If the panel couldn't save a change, the page says so, whether the panel restarted or not, and you can make the change again.
+If the panel couldn't save a change, the page says so, whether the panel restarted or not, and you can make the change again. A size change that didn't save doesn't show up later either: the panel keeps the size it had through every restart and power cut.
 
 On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
