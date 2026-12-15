@@ -53,7 +53,7 @@ These use the whole screen:
 These keep the 128x64 picture:
 
 - **The cards that take turns between games**, like the countdown to your next game, your [message card](/using/messages/#a-message-card), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen.
-- **Celebrations**, like a touchdown or the panel's own **GAME DAY!**: in the middle of a 256x64 screen and the top half of a 128x128 one.
+- **Celebrations**, like a touchdown or the panel's own **GAME DAY!**: in the middle of the screen, over the card or the game under them. On 128x128 the top of the logos and the bottom of the board show above and below a celebration during a game.
 
 ## Changing the panel size
 
