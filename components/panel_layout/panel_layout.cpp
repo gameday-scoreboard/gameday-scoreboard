@@ -6,6 +6,8 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
+#include <cstring>
+
 #include <nvs.h>
 #include <nvs_flash.h>
 
@@ -108,36 +110,54 @@ static bool save_built(uint8_t value) {
   return ok;
 }
 
-bool PanelLayout::store_(ESPPreferenceObject &pref, uint8_t value) {
+template<typename T> bool PanelLayout::store_(ESPPreferenceObject &pref, const T &value) {
   if (pref.save(&value) && global_preferences->sync())
     return true;
   // sync() reports a failure when any pending save fails, often another
   // setting's from the same request, and drops them all either way (ESPHome
   // 2026.11.2 esp32/preferences.cpp clears s_pending_save after its loop), so
   // a load now reads what flash holds.
-  uint8_t stored = value ^ 1;
-  return pref.load(&stored) && stored == value;
+  T stored = value;
+  reinterpret_cast<uint8_t *>(&stored)[0] ^= 1;
+  return pref.load(&stored) && memcmp(&stored, &value, sizeof(T)) == 0;
+}
+
+bool PanelLayout::save_shape_(uint8_t cols, uint8_t rows) {
+  const bool saved = panel_shape::save_shape(
+      cols, rows, this->keys_,
+      [this](const panel_shape::SavedShape &record) { return this->store_(this->shape_pref_, record); },
+      [this](bool rows_key, uint8_t value) { return this->store_(rows_key ? this->rows_pref_ : this->pref_, value); });
+  if (saved && (this->keys_.cols != cols || this->keys_.rows != rows))
+    ESP_LOGW(TAG, "Saved panel shape %ux%u, but an older release would start at %ux%u", cols, rows, this->keys_.cols,
+             this->keys_.rows);
+  return saved;
 }
 
 void PanelLayout::setup() {
+  this->shape_pref_ = global_preferences->make_preference<panel_shape::SavedShape>(fnv1_hash("panel_layout_shape_v2"));
   this->pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_cols_v1"));
   this->rows_pref_ = global_preferences->make_preference<uint8_t>(fnv1_hash("panel_layout_rows_v1"));
+  panel_shape::SavedShape record{};
+  const bool had_record = this->shape_pref_.load(&record);
   uint8_t cols = 0, rows = 1;
-  const bool had_cols = this->pref_.load(&cols);
+  if (!this->pref_.load(&cols))
+    cols = 0;
   if (!this->rows_pref_.load(&rows))
     rows = 1;  // saved before there were rows
+  this->keys_ = panel_shape::Shape{cols, rows};
+  const panel_shape::Saved saved = panel_shape::saved_shape(had_record, record, this->keys_);
+  if (had_record && (saved.shape.cols != record.cols || saved.shape.rows != record.rows))
+    ESP_LOGI(TAG, "Panel shape %ux%u was saved by an older release, using it", saved.shape.cols, saved.shape.rows);
   this->built_byte_present_ = load_built(&this->built_byte_);
   const panel_shape::BootShape boot =
-      panel_shape::boot_shape(had_cols, panel_shape::Shape{cols, rows}, this->built_byte_present_, this->built_byte_,
+      panel_shape::boot_shape(saved.has, saved.shape, this->built_byte_present_, this->built_byte_,
                               this->default_cols_, this->max_cols_, this->max_rows_);
   if (boot.save_shape) {
     // A fresh install or a Factory Reset: start in the built-as shape, or
     // the build's default on a panel built at home. Saved, so an update to a
     // build with another default can't change it.
     ESP_LOGI(TAG, "No saved panel shape, starting as %ux%u", boot.shape.cols, boot.shape.rows);
-    this->pref_.save(&boot.shape.cols);
-    this->rows_pref_.save(&boot.shape.rows);
-    global_preferences->sync();
+    this->save_shape_(boot.shape.cols, boot.shape.rows);
   }
   cols = boot.shape.cols;
   rows = boot.shape.rows;
@@ -167,17 +187,11 @@ void PanelLayout::set_shape(uint8_t cols, uint8_t rows) {
   }
   if (cols == this->cols_ && rows == this->rows_)
     return;
-  // Both saves or neither, and no restart without them: a width saved without
-  // its rows boots another shape, or one the list refuses and replaces with the
-  // default size. The device page reads the state back and says the change
-  // didn't save.
-  if (!this->store_(this->pref_, cols)) {
-    ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
-    return;
-  }
-  if (!this->store_(this->rows_pref_, rows)) {
-    if (!this->store_(this->pref_, this->cols_))
-      ESP_LOGW(TAG, "Couldn't put the saved width back to %u: the next restart may come up %ux%u", this->cols_, cols, this->rows_);
+  // One write holds the whole shape, so a change that didn't save leaves the
+  // old one in flash and a later restart comes back at it. No restart now
+  // either: the device page reads the state back and says the change didn't
+  // save.
+  if (!this->save_shape_(cols, rows)) {
     ESP_LOGW(TAG, "Couldn't save panel shape %ux%u, keeping %ux%u", cols, rows, this->cols_, this->rows_);
     return;
   }

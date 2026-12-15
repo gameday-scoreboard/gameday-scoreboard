@@ -37,6 +37,69 @@ inline bool shape_ok(int cols, int rows, int max_cols, int max_rows) {
 inline uint8_t shape_byte(int cols, int rows) { return (uint8_t) (((cols & 0x0F) << 4) | (rows & 0x0F)); }
 inline Shape shape_of_byte(uint8_t b) { return Shape{(uint8_t) (b >> 4), (uint8_t) (b & 0x0F)}; }
 
+// The Panel size setting as saved: one record with the whole shape, so a
+// change is saved in one write or not at all. Releases before it keep the
+// width and the rows under two keys of their own; those are still written,
+// after the record and width first, so a panel taken back to such a release
+// starts at the same size. The record also holds what those two keys held
+// just before it was written, which tells a copy that stopped partway apart
+// from a change made later on an older release (saved_shape below).
+struct SavedShape {
+  uint8_t cols;
+  uint8_t rows;
+  uint8_t old_cols;  // the width key just before this save, 0 when it had none
+  uint8_t old_rows;  // the rows key just before this save, 1 when it had none
+};
+static_assert(sizeof(SavedShape) == 4,
+              "SavedShape is saved: a new size needs a new preference key or a migration, not a new number");
+
+struct Saved {
+  bool has;     // flash holds a shape
+  Shape shape;  // that shape, when has
+};
+
+// The shape the setting holds, from the record and the two older keys (keys:
+// the width, 0 when there is no width key, and the rows, 1 when there is no
+// rows key):
+//  - no record (saved by a release without it): the older keys, if there is
+//    a width;
+//  - the older keys hold the record's shape, what they held before it was
+//    written, or its width with their old rows (the copy stopped after the
+//    width), or no width at all: the record;
+//  - anything else was saved by an older release after the record (a panel
+//    taken back to one and resized there): the older keys. A resize there to
+//    exactly one of the shapes above can't be told from a copy that stopped
+//    partway, and the record wins.
+inline Saved saved_shape(bool has_record, SavedShape record, Shape keys) {
+  if (!has_record)
+    return Saved{keys.cols != 0, keys};
+  const Shape shape{record.cols, record.rows};
+  const bool left_over = keys.cols == 0 || (keys.cols == record.cols && keys.rows == record.rows) ||
+                         (keys.cols == record.old_cols && keys.rows == record.old_rows) ||
+                         (keys.cols == record.cols && keys.rows == record.old_rows);
+  return Saved{true, left_over ? shape : keys};
+}
+
+// Saves a shape: the record, then the older keys, width first, as
+// saved_shape() expects. keys is what the older keys hold and follows each
+// write that worked. write_record(const SavedShape &) and
+// write_key(bool rows_key, uint8_t value) return true when flash holds the
+// value afterwards. True when the record holds the shape: the setting is
+// saved, even if the older keys aren't.
+template<typename WriteRecord, typename WriteKey>
+inline bool save_shape(uint8_t cols, uint8_t rows, Shape &keys, WriteRecord write_record, WriteKey write_key) {
+  if (!write_record(SavedShape{cols, rows, keys.cols, keys.rows}))
+    return false;
+  // A width that didn't save leaves the rows alone: rows written without
+  // their width would read as a change from an older release.
+  if (write_key(false, cols)) {
+    keys.cols = cols;
+    if (write_key(true, rows))
+      keys.rows = rows;
+  }
+  return true;
+}
+
 // What a panel starts in, worked out at boot from what flash holds:
 //  - its saved shape (the Panel size setting), when it has one this build
 //    drives, so an update never changes the picture;
