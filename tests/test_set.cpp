@@ -108,6 +108,7 @@ struct Settings {
   uint16_t solo{0};
   RemoteTarget remote[4];  // the WizMote's buttons (Prefs11)
   uint16_t live_mask{0};
+  uint8_t live_sports{0};
   std::string msg, msgurl, nick, hook;
   std::string town;
   bool wxon{false};
@@ -250,6 +251,8 @@ void load(Settings &s, JsonObjectConst o) {
       list += std::string(l.as<const char *>()) + ",";
     s.live_mask = o["live_auto"].as<bool>() ? 0 : live_mask_from_keys(list);
   }
+  if (o["livesp"].is<const char *>())
+    s.live_sports = live_sports_from_keys(o["livesp"].as<const char *>());
   auto num = [&](const char *k, int &v) {
     if (o[k].is<int>())
       v = o[k].as<int>();
@@ -448,6 +451,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
     case SetKind::LIVE: s.live_mask = op.mask; break;
+    case SetKind::LIVESP: s.live_sports = (uint8_t) op.mask; break;
     case SetKind::FAVS: {
       for (int i = 0; i < kFavMax; i++)
         s.favs[i] = i < (int) op.teams.size() ? op.teams[i] : TeamRef{};
@@ -795,6 +799,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   for (League l : no_team ? no_team_leagues() : live_leagues(s.live_mask, fav_leagues))
     live.add(league_key(l));
   doc["live_auto"] = s.live_mask == 0;
+  char sp[16];
+  live_sports_keys(s.live_sports, sp);
+  doc["livesp"] = sp;
   doc["tz"] = s.tz;
   doc["tz_auto"] = s.tz_auto;
   doc["down"] = s.down;

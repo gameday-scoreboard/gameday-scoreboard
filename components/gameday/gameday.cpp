@@ -732,6 +732,7 @@ void GamedayComponent::setup() {
   this->load_f1_();
   this->load_golf_page_();
   this->load_ufc_();
+  this->load_sport_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -3014,6 +3015,7 @@ void GamedayComponent::loop() {
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
+  this->sport_tick_();
   this->f1_tick_();
   this->golf_page_tick_();
   this->ufc_tick_();
@@ -3230,9 +3232,10 @@ void GamedayComponent::loop() {
       return;
     }
   }
-  // The F1 page's reads, the same way: only while it is up on a lit screen.
-  // It is only ever a page somebody picked, so no game reads wait on it.
-  if (this->f1_data_.on && network::is_connected() &&
+  // The F1 page's reads, the same way: while it is up on a lit screen, and
+  // with a driver followed, the weekend alone with the page down, so the
+  // Scoreboard knows when a session is on (sport_turn.h).
+  if ((this->f1_data_.on || this->f1_watch_()) && network::is_connected() &&
       (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const uint8_t f1 = this->f1_due_();
@@ -3241,8 +3244,9 @@ void GamedayComponent::loop() {
       return;
     }
   }
-  // The UFC page's reads, the same way.
-  if (this->ufc_.on && network::is_connected() &&
+  // The UFC page's reads, the same way, and with a fighter followed the
+  // card with the page down, so the Scoreboard knows when their bout is on.
+  if ((this->ufc_.on || this->ufc_watch_()) && network::is_connected() &&
       (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->ufc_due_()) {
     this->start_ufc_job_();
@@ -8328,14 +8332,9 @@ void GamedayComponent::f1_tick_() {
   if (now - this->f1_data_.tick_ms < 250)
     return;
   this->f1_data_.tick_ms = now;
-  bool on = false;
-  const FxState *f = this->fx_state_;
-  if (f != nullptr && f->page != nullptr) {
-    auto at = f->page->active_index();
-    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
-    on = page != nullptr && strcmp(page, "F1") == 0;
-  }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  // Up only when the Scoreboard puts it up (sport_up.cpp): Showing has no
+  // page of its own for it.
+  const bool on = this->sport_up_(::espn::SportUp::F1) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on != this->f1_data_.on) {
     this->f1_data_.on = on;
     if (on) {
@@ -8383,8 +8382,8 @@ uint8_t GamedayComponent::f1_due_() {
   const F1Data &d = this->f1_data_;
   if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= ::espn::f1_weekend_every(d.week, tnow)))
     return 1;
-  if (d.fail.waiting(now))
-    return 0;
+  if (d.fail.waiting(now) || !d.on)
+    return 0;  // rounds only for the page up
   const int s = ::espn::f1_active(d.week, tnow);
   if (s < 0)
     return 0;
@@ -9196,6 +9195,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   int live_only = this->held_league_();
   doc["live_only"] = live_only >= 0 ? ::espn::league_key((League) live_only) : "";
   doc["live_auto"] = this->prefs7_.live_mask == 0;
+  char live_sports[16];
+  ::espn::live_sports_keys(this->live_sports(), live_sports);
+  doc["livesp"] = live_sports;
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
@@ -10928,8 +10930,11 @@ void GamedayComponent::golf_tick_() {
   if (now - this->golf_tick_ms_ < 250)
     return;
   this->golf_tick_ms_ = now;
-  // The golf page up reads its tours whatever the card does.
-  const uint8_t page_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
+  // The golf page up reads its tours whatever the card does, and the tours
+  // of the golfers followed are read so the Scoreboard knows when one is on
+  // the course (sport_turn.h).
+  const uint8_t up_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
+  const uint8_t page_slots = up_slots | (this->sport_board_() ? this->golf_watch_slots_() : 0);
   const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
   uint8_t slots = card_slots | page_slots;
   if (slots == 0) {
@@ -10945,7 +10950,7 @@ void GamedayComponent::golf_tick_() {
   GolfCard &c = this->golf_card_();
   // The card: between games only, as the Top 25 card, and not over it or
   // the other between-games cards. The page needs a clock for its reads.
-  const bool between = page_slots == 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
+  const bool between = up_slots == 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
                        !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
                        !this->top25_shown_;
   if (!between)
@@ -12593,6 +12598,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::LIVE:
         this->set_live_mask_(op.mask);
+        break;
+      case ::espn::SetKind::LIVESP:
+        this->set_live_sports((uint8_t) op.mask);
         break;
       case ::espn::SetKind::FAVS: {
         for (const auto &bad : op.refused)
