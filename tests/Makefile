@@ -15,7 +15,11 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_sport_turn build/test_panel_shape build/test_storage
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_sport_turn build/test_panel_shape
+# The media library's store (media_store.cpp).
+TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
+# Shared storage (components/storage) and the Waveshare flash map.
+TEST_PROGRAMS += build/test_storage
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -30,6 +34,8 @@ all: $(TEST_PROGRAMS)
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
 	./build/test_picture
+	./build/test_media_store
+	./build/test_media_store_asan
 	./build/test_celebrate
 	./build/test_celeb_football
 	./build/test_celeb_hockey
@@ -385,6 +391,17 @@ build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp 
 build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@
+
+# The media library's store (media_store.cpp) on a folder of this computer,
+# its names and room rules (media_lib.h), with the logo cache's stand-in log.
+MEDIA_STORE_DEPS = test_media_store.cpp ../components/gameday/media_store.cpp $(wildcard ../components/gameday/*.h logo_stubs/esphome/core/log.h)
+build/test_media_store: $(MEDIA_STORE_DEPS)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ilogo_stubs test_media_store.cpp ../components/gameday/media_store.cpp -o $@ $(LDFLAGS)
+
+build/test_media_store_asan: $(MEDIA_STORE_DEPS)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_media_store.cpp ../components/gameday/media_store.cpp -o $@
 
 # The picture card's GIF player and upload checks, against fixtures/pictures/.
 build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
