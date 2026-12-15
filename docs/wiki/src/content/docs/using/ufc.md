@@ -5,17 +5,21 @@ sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. It's a page under **Showing**, after Golf. It needs no account. It shows each card's main event until you [pick more](#what-you-follow).
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. The Scoreboard puts it up for you while a fighter you follow is on. It needs no account. It shows each card's main event until you [pick more](#what-you-follow).
 
 ## Turning it on
 
-Set **Showing** to **UFC** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page. While it's up the panel stops reading scores.
+UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on the **UFC** chip in [Live games](/using/modes/#live-games).
 
-Under **Showing**, a status line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
+### On the Scoreboard
+
+With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round.
+
+A status line at the bottom of the **UFC** card says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
 ## What you follow
 
-The **UFC** card on the device page's Customize tab has two settings. **UFC settings under Customize**, under **Showing**, opens it.
+Two settings sit on the **UFC** card on the device page's Teams tab.
 
 **Fight cards** is how much of every card you see:
 
@@ -75,11 +79,13 @@ Between bouts, the Up next screen fills the screen the same way: the faces of th
 
 The flags board fills the screen too: a taller row for each fighter, with the bar in their corner's color, a bigger flag, the name in bigger letters and the record under it. On the square the round, its dots, the clock in numbers twice the size, the place on the card and the weight class are under the two rows. On the strip they are to the right of the rows.
 
-The messages (**Loading the fight card** and the others) sit in the middle of the screen. The countdown, the tale of the tape, the knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
+Before the card, the countdown and the tale of the tape show the fighters' faces too. On the square the countdown has the event at the top, the faces with **VS** between them and the names under them, then the weight class, the part of the card and when it starts, and the time to go in numbers twice the size. The tale of the tape on the square puts the names, records, heights, reaches and ages under the faces. On the strip both go between the faces at its two ends.
+
+The messages (**Loading the fight card** and the others) sit in the middle of the screen. The knockdown flash and the result splash draw their 128x64 picture in the top left corner of the screen.
 
 ### When there's no picture of a fighter
 
-The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
+The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. On a 256x64 or 128x128 screen the flags also take the faces' place on Up next, the countdown and the tale of the tape. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
 
 When a bout first comes up, the faces can take a few seconds to appear.
 
@@ -127,7 +133,7 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - Sometimes ESPN keeps saying the last round is over after the next one starts, while that round's clock runs. The panel goes by the clock: once it sees the round number go up, or the clock run down between two reads, it shows the round live, like **R2** and **1:47**. If the panel comes on in the middle of a round like that, it shows **END R2** until ESPN's clock moves, which can take up to about 40 seconds.
-- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. The first time posted can be off until ESPN corrects it.
+- After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. After a KO or a submission, ESPN first posts the time left on the round clock and puts in the official time 2 to 4 minutes later, along with how it happened (**Punch**, **Rear Naked Choke**). So for those minutes the board shows **KO R1** with no time, and the splash shows the round alone, then the official time, like **0:58**, once ESPN has it.
 - ESPN doesn't say which fighter was knocked down, or who went for the submission, so the board doesn't either.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
 #include "flights.h"
+#include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
@@ -355,12 +356,14 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
 }
 
 bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
+bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
 bool parse_forecast_from(WxSource &input, WxForecast &out) { return parse_forecast(input, out); }
 bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
 bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
 bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }

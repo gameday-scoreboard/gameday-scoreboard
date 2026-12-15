@@ -98,7 +98,7 @@ When the panel has something to tell you, or you ask it for the screen, it switc
 - **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).
 - The heat or power mark in the corner: **Running warm** or **Power dipped**.
 - A **banner** you send from the device page, the app or Home Assistant. It shows over the board, not over the effect.
-- Holding the button on the controller for the panel's address, and **Show on panel** under **FCC information**.
+- Holding the button on top of the scoreboard for the panel's address, and **Show on panel** under **FCC information**.
 - A firmware install, so the panel sits on the board, not a pattern, until it restarts. Effects you picked comes back after that restart.
 - The night schedule's screen-off, and turning **Panel on** off. Picking Effects while the panel is dim or dark for the night turns night mode off for the rest of the night, the same as **Panel on** or a team pick.
 
