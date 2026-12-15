@@ -16,7 +16,7 @@ sidebar:
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes** and **Which planes**. The **Flights** card on the Customize tab keeps **Look** and **Within**, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes** and **When the sky is empty**. The **Flights** card on the Customize tab keeps **Look** and **Within**, plus your own ADS-B receiver.
 
 The **Flights** card on the device page's Customize tab has these settings:
 
@@ -68,10 +68,22 @@ The two settings sit under **Showing** on Home with Flights up:
 
 A rare plane on the ground doesn't count: it has to be up there to look at.
 
+## When the sky is empty
+
+When no plane is within your **Within** distance, **When the sky is empty** under **Showing** on Home picks what the panel shows until one is:
+
+- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known (a single panel says **Quiet** and the distance under the radar, with the plane's callsign and distance). A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
+- **Show the weather**: the [Weather](/using/weather/) page's look for your town, until a plane comes within your distance.
+- **Show the clock**: the time, the date, and **No planes within 10 mi** under them (**Quiet sky** on a single panel).
+
+## Messages
+
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within a minute, looks out to 50 miles.
+- **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
 
@@ -92,4 +104,4 @@ A route is looked up once for the plane the page is about and kept for 3 hours.
 
 ## Your location
 
-Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance. A route lookup sends only the plane's callsign. Your receiver is read on your own network, so nothing about it leaves your home.
+Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. Your receiver is read on your own network, so nothing about it leaves your home.
