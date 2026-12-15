@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// The media library: the owner's own GIFs and pictures, kept as files in
+// the "media" folder of the shared storage area on boards whose flash map
+// has one (components/storage). Pure, with no ESPHome includes, so the host
+// tests run it; media_store.h keeps the files.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace espn {
+
+constexpr int kLibMax = 200;                  // pictures kept, at most
+constexpr size_t kLibMaxBytes = 1024 * 1024;  // one file
+constexpr uint32_t kLibMaxFrames = 1500;      // one GIF
+constexpr int kLibNameLen = 32;               // with its terminating zero
+// Left free in the storage area, so LittleFS always has blocks to move
+// files around in (it writes a changed block somewhere new first), and the
+// other features that keep files there have room to write.
+constexpr size_t kLibReserve = 64 * 1024;
+
+// When a picture plays. More than one may be on. A new picture takes turns
+// between games.
+enum LibRule : uint8_t {
+  LIB_BETWEEN = 1,  // takes turns between games, as the picture card does
+  LIB_WIN = 2,      // after the owner's team wins
+  LIB_MORNING = 4,  // takes turns on the morning of a day one of the teams plays
+  LIB_TIME = 8,     // at a time of day (tod), once a day
+  LIB_DATE = 16,    // takes turns, first, all day on a date (month, day)
+  LIB_PIN = 32,     // stays up between games, as the idle screen
+};
+
+// One picture in the library, as kept in its index file (media_store.cpp).
+struct LibItem {
+  uint32_t id{0};  // never 0, never reused while the library lives
+  uint8_t kind{0};  // PicKind
+  uint8_t rules{LIB_BETWEEN};
+  uint8_t keep{1};   // kept through a factory reset
+  uint8_t month{0};  // LIB_DATE: 1 to 12
+  uint8_t day{0};    // LIB_DATE: 1 to 31
+  uint8_t spare{0};
+  uint16_t tod{0};  // LIB_TIME: minute of the day, 0 to 1439
+  uint16_t w{0}, h{0};
+  uint16_t frames{0};
+  uint16_t spare2{0};
+  uint32_t bytes{0};
+  uint32_t loop_ms{0};  // one pass of a GIF, 0 for a still picture
+  char name[kLibNameLen]{};
+};
+static_assert(sizeof(LibItem) == 60, "LibItem is saved in the index file: a new size needs a new index version");
+
+// The index file's header: magic, version, count, the next id.
+constexpr uint32_t kLibIndexMagic = 0x4C424447;  // "GDBL"
+constexpr uint16_t kLibIndexVersion = 1;
+struct LibIndexHead {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t count;
+  uint32_t next_id;
+  uint32_t spare;
+};
+static_assert(sizeof(LibIndexHead) == 16, "the index file's header is saved: a new size needs a new index version");
+
+// A name as the owner gave it, cut to fit, with control characters, quotes
+// and backslashes dropped (the list goes out as JSON with no escaping, and
+// the page shows it as text).
+inline void lib_set_name(LibItem &it, const char *name) {
+  size_t o = 0;
+  for (size_t i = 0; name != nullptr && name[i] != '\0' && o + 1 < (size_t) kLibNameLen; i++) {
+    const unsigned char c = (unsigned char) name[i];
+    if (c < 0x20 || c == '"' || c == '\\' || c == 0x7F)
+      continue;
+    it.name[o++] = (char) c;
+  }
+  // A cut in the middle of a letter (UTF-8) drops that letter's bytes.
+  size_t start = o;
+  while (start > 0 && ((unsigned char) it.name[start - 1] & 0xC0) == 0x80)
+    start--;
+  if (start > 0 && (unsigned char) it.name[start - 1] >= 0xC0) {
+    const unsigned char lead = (unsigned char) it.name[start - 1];
+    const size_t want = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+    if (o - (start - 1) < want)
+      o = start - 1;
+  }
+  it.name[o] = '\0';
+  if (o == 0)
+    std::strcpy(it.name, "Picture");
+}
+
+// Room for a file of `bytes` given what the storage area has free.
+inline bool lib_fits(size_t bytes, size_t free_bytes) {
+  // LittleFS keeps a file in whole 4 KB blocks, plus its metadata pair.
+  const size_t need = ((bytes + 4095) / 4096 + 2) * 4096;
+  return free_bytes >= need && free_bytes - need >= kLibReserve;
+}
+
+}  // namespace espn

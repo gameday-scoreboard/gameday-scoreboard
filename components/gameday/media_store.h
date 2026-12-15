@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <mutex>
+#include <string>
+
+#include "media_lib.h"
+#include "psram.h"
+
+namespace esphome::gameday {
+
+// The media library's files (media_lib.h): one file per picture and an
+// index of what each is, in a folder of the storage area
+// (components/storage, /storage/media). A build or a flash map with no
+// storage area never calls setup(), and the store stays empty.
+//
+// Only plain file calls (open, write, rename, unlink, stat), so the host
+// tests run it on a folder of the computer's (tests/test_media_store.cpp).
+//
+// Shared data: the index (items_, count_, next_id_, version_) is written by
+// the web server task (uploads, renames, deletes) and read by the main loop
+// and the web server task, under lock_. The upload's file (up_fd_,
+// up_bytes_, up_total_, up_failed_) and send_buf_ belong to the web server
+// task alone. LittleFS has its own lock for the files.
+class MediaStore {
+ public:
+  // Free bytes in the storage area. The firmware passes the storage
+  // component's total minus used; the host tests a number they set.
+  using FreeFn = size_t (*)();
+  // Checks that a PNG of w x h decodes (picture_card.cpp); null skips it.
+  using PngCheck = bool (*)(const uint8_t *data, size_t size, uint32_t w, uint32_t h);
+
+  MediaStore() = default;
+  MediaStore(const MediaStore &) = delete;
+  MediaStore &operator=(const MediaStore &) = delete;
+  // The panel's store lives as long as the firmware; the host tests make several.
+  ~MediaStore();
+
+  // Main loop, once: dir is the library's folder, which exists. Reads the
+  // index, drops a picture whose file is gone and removes an upload a
+  // restart broke off.
+  bool setup(const char *dir, FreeFn free_bytes, PngCheck png_ok);
+  bool ready() const { return this->ready_; }
+
+  // Any task.
+  int count() const;
+  bool find(uint32_t id, ::espn::LibItem &out) const;
+  // Calls f(ctx, item) for each picture in order, under the lock: f must
+  // not call back into the store.
+  void each(void (*f)(void *ctx, const ::espn::LibItem &it), void *ctx) const;
+  // Changes with every change to the list, so a reader copies it only then.
+  uint32_t version() const;
+
+  // Web server task: an upload, in pieces as they arrive. begin() takes the
+  // body's length; append() writes each piece straight to a file, so no
+  // buffer the size of the file is ever held in internal RAM; commit()
+  // checks the file and adds it under the name given, returning "" when
+  // kept, else what to tell the owner.
+  void begin(size_t total);
+  void append(const uint8_t *data, size_t len);
+  std::string commit(const char *name, uint32_t &id);
+  void abort();
+
+  bool rename(uint32_t id, const char *name);
+  bool remove(uint32_t id);
+  // Sends id's file in pieces of up to 4 KB to sink, which returns false to
+  // stop. False when there is no such picture, it couldn't be read, or the
+  // sink stopped.
+  bool send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx);
+
+ protected:
+  bool save_index_();  // under lock_
+  void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
+  size_t free_() const { return this->free_bytes_ != nullptr ? this->free_bytes_() : 0; }
+
+  bool ready_{false};
+  char dir_[32]{};
+  FreeFn free_bytes_{nullptr};
+  PngCheck png_ok_{nullptr};
+
+  mutable std::mutex lock_;
+  ::espn::LibItem *items_{nullptr};  // kLibMax of them, in PSRAM
+  int count_{0};
+  uint32_t next_id_{1};
+  uint32_t version_{1};
+
+  int up_fd_{-1};
+  size_t up_total_{0}, up_bytes_{0};
+  bool up_failed_{false};
+  uint8_t *send_buf_{nullptr};  // 4 KB in PSRAM, made at setup
+};
+
+}  // namespace esphome::gameday
