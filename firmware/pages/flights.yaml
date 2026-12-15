@@ -88,6 +88,9 @@ script:
           // never shows Flights pays nothing.
           struct Keep {
             ::espn::F1Frame frame;
+            // The weather in place of an empty sky (flempty 1)
+            ::espn::WxPageView wx;
+            ::espn::WxsTexts wx_texts;
             lv_obj_t *canvas;
             Was was[::espn::kF1Texts];
             lv_obj_t *label[::espn::kF1Texts];
@@ -121,9 +124,51 @@ script:
           }
           ::espn::F1Frame &f = keep->frame;
           ::espn::FlView v;
-          const bool up = id(gameday_ctl).flights_draw(v, f);
-          if (!up)
-            f.nt = 0;
+          bool up = id(gameday_ctl).flights_draw(v, f);
+          bool wx = false;
+          if (v.weather) {
+            // No plane within the distance and the weather picked for it:
+            // the Weather page's look and texts, drawn into this canvas as
+            // pages/weather.yaml draws them; its message if it has no sky.
+            ::espn::WxPageView &wv = keep->wx;
+            id(gameday_ctl).weather_view(wv, (int) W, (int) H);
+            wx = wv.screen == ::espn::WxPageScreen::SKY;
+            if (wx) {
+              ::espn::WxsTexts &tx = keep->wx_texts;
+              ::espn::wx_page_draw(f, wv, millis(), tx);
+              const lv_font_t *wf[5] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                        id(spleen_16)->get_lv_font(), id(spleen_24)->get_lv_font(),
+                                        id(spleen_32)->get_lv_font()};
+              lv_layer_t layer;
+              lv_canvas_init_layer(keep->canvas, &layer);
+              for (uint8_t i = 0; i < tx.n; i++) {
+                const ::espn::WxsText &t = tx.t[i];
+                lv_draw_label_dsc_t d;
+                lv_draw_label_dsc_init(&d);
+                d.font = wf[(uint8_t) t.font % 5];
+                d.text = t.s;
+                d.flag = LV_TEXT_FLAG_EXPAND;
+                const int32_t tw = ::espn::wxs_text_w(t.s, t.font), th = ::espn::wxs_cell_h(t.font);
+                if (t.outlined) {
+                  d.color = lv_color_hex(t.edge);
+                  for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                      if (dx == 0 && dy == 0)
+                        continue;
+                      lv_area_t a = {t.x + dx, t.y + dy, t.x + dx + tw, t.y + dy + th - 1};
+                      lv_draw_label(&layer, &d, &a);
+                    }
+                }
+                d.color = lv_color_hex(t.rgb);
+                lv_area_t a = {t.x, t.y, t.x + tw, t.y + th - 1};
+                lv_draw_label(&layer, &d, &a);
+              }
+              lv_canvas_finish_layer(keep->canvas, &layer);
+            }
+          }
+          if (!up || wx)
+            f.nt = 0;  // the weather's texts are in the canvas
+          up = up || wx;
           if (up != keep->up) {
             keep->up = up;
             lv_obj_set_hidden(keep->canvas, !up);

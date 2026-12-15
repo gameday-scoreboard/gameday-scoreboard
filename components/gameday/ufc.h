@@ -101,10 +101,12 @@ inline void ufc_face_url(char *out, size_t n, uint32_t athlete, int face) {
 
 // A country's flag in a 14x14 picture: solid in 12 columns from the third,
 // with a half-transparent edge on the left. "" for no country.
-inline void ufc_flag_url(char *out, size_t n, const char *country) {
+// The flag at `side` pixels a side: 14 on one or two panels, 28 on a bigger screen
+inline void ufc_flag_url(char *out, size_t n, const char *country, int side = 14) {
   out[0] = '\0';
   if (country[0] != '\0')
-    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=14&h=14", country);
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=%d&h=%d", country, side,
+             side);
 }
 
 // ---- What a card is --------------------------------------------------------

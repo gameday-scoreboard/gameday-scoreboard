@@ -46,6 +46,14 @@ Sibling repo: the iOS companion app at ~/development/gameday-scoreboard-ios (git
   the repo owner's `esphome-beta-ok` label on the promotion PR (then re-run
   the job). Diagram in CONTRIBUTING.md.
 - Product is not part of Apollo Automation. Brand is "Game Day Scoreboard".
+- Showing (the page select, "Select Page" in Home Assistant) is for screens:
+  Scoreboard, Clock, Effects, Smart board, Flights, Weather. A sport or an
+  event (a league, a race, a tournament, a fight card) is followed under
+  Favorites or Live games and drawn by the Scoreboard; it never gets a
+  Showing option of its own. The repo owner's call, 2026-12-14, after F1,
+  Golf, UFC and Score ticker each went in as pages. Branch rules' "Showing
+  gets the owner's OK" step fails a PR into `dev` that adds a Showing option
+  until the repo owner adds the `showing-ok` label.
 - Decisions not to reopen without the repo owner: OTA with no password, `api:` with
   no key, the device web page open ("panel trusts the home network"). Do not
   raise LAN hardening again. Prioritize customer-visible failures.

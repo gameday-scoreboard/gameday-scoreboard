@@ -63,7 +63,7 @@ These show while setup is open on the device page or in the app, once the panel 
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ These show on the board or in the ticker.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
+| **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the top button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
 | **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. It shows for at most the first 30 seconds after the panel joins Wi-Fi. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
 | **No internet** | The panel joined Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered. | Check that other devices on the network can get online. See [Troubleshooting](/help/troubleshooting/#the-panel-says-no-internet). |
 | **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
@@ -101,9 +101,9 @@ A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **
 
 **Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
 
-## On the Golf, F1, UFC, Score ticker, Weather and Flights pages
+## On the Golf, F1, UFC, Weather and Flights pages
 
-These show in place of the page, under its name, like **GOLF**, **UFC**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The Score ticker's have no name over them. The panel keeps trying on its own.
+These show in place of the page, under its name, like **GOLF**, **UFC**, **Weather** or **Flights**. On the F1 page the name is **F1**, or the session that's on, like **RACE**. The panel keeps trying on its own.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -121,27 +121,26 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No fight card listed right now** | ESPN lists no UFC card. | Nothing. |
 | **The bouts aren't listed yet** | ESPN has the next card but no bouts on it. | Nothing. They show once ESPN has them. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
-| **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card under Customize. |
-| **Loading scores** | The Score ticker page is reading the day's games for the first time. | Wait. See [Score ticker](/using/score-ticker/#when-theres-nothing-to-show). |
-| **No games today** | None of the leagues the Score ticker page shows has a game today. | Nothing, or add leagues. See [Which games](/using/score-ticker/#which-games). |
-| **No scores right now, trying again**, with no **GOLF** over it | The Score ticker page can't read the day's games. | Check the internet connection. The scores come back once a read works. |
-| **Set your town on the device page** | The Weather or Flights page has no town to work from. Flights uses the town you set for Weather. | Set your town under **Weather** on the device page's Display tab. See [Set your town](/using/weather/#set-your-town). |
+| **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card on the Teams tab. |
+| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
 | **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
 | **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
-| **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. |
+| **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
+| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |
+| **Quiet sky**, **No planes within 50 mi** | Looking farther out found no plane within 50 miles either. | Nothing. |
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
 | **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
 
 ## When you hold the button
 
-The button on the controller shows the panel's address and resets it. See [Buttons and resets](/using/buttons-and-resets/).
+The top button shows the panel's address and resets it. See [Buttons and resets](/using/buttons-and-resets/).
 
 | The panel says | What it means |
 | --- | --- |
-| A QR code with **Scan to open settings or type the address**, then the address and the IP address | You held the button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
-| **In a browser, open** the address **or** the IP address (just the address and the IP address on a 64x64 panel) | You held the button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
+| A QR code with **Scan to open settings or type the address**, then the address and the IP address | You held the top button for about 1.5 seconds. It shows for 20 seconds. The QR code opens the panel's device page. On the 128x64 panel the QR code stays on the left while the words and then the address show beside it. On a 64x64 panel the words, the QR code and the address take turns. |
+| **In a browser, open** the address **or** the IP address (just the address and the IP address on a 64x64 panel) | You held the top button on a Wi-Fi that wants a sign-in, where a phone often can't reach the panel. It shows for 20 seconds, with no QR code. |
 
 Nothing resets until you let go, and the screen says what letting go will do.
 
@@ -165,7 +164,7 @@ More in [Troubleshooting](/help/troubleshooting/#the-panel-shows-a-thermometer-o
 
 ## Red, green, blue and white screens
 
-If the whole panel lights red, green, blue and white in turn, then a white line runs down it and a screen of details ends with **Press button**, the panel is running its factory check. Press the button on the controller once. The panel says **Button OK** and goes back to normal.
+If the whole panel lights red, green, blue and white in turn, then a white line runs down it and a screen of details ends with **Press button**, the panel is running its factory check. Press the top button once. The panel says **Button OK** and goes back to normal.
 
 ## During an update
 

@@ -22,7 +22,7 @@ Your browser saves a small file named after the panel and the day, like `gameday
 
 The page says **Restored** when the panel has the settings. A file from another panel works the same way; the page tells you which panel it came from before you say yes.
 
-If the backup has a different panel size (one 64x64 panel against a 128x64 one), the panel restarts with the new size and the page reconnects when it's back.
+If the backup has a different panel size (one 64x64 panel against a 128x64 one, or a 256x64 screen against a 128x128 one), the panel restarts with the new size and the page reconnects when it's back.
 
 A backup from another panel leaves this panel's nickname and panel size as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings both back, and a different size still restarts it.
 
@@ -39,9 +39,9 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
-- Game-day wake, its **Turns on** time, **After the game** and **Holiday effects**
+- Game-day wake, its **Turns on** time, **After the game**, **Holiday effects** and **Games take over**
 - The message card's text, list address and timing
-- **Panel size**, **Brightness** and **Ticker speed**
+- **Panel size**, **Brightness** and **Ticker speed**. The size includes the rows, so a 128x128 screen comes back as two rows. On a [bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128) the file also keeps the Scoreboard's bigger-screen layout and how the two rows are cabled; another panel's backup leaves the cabling as it is, like the size.
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
 
 The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). A backup saved during a playlist's **Plays on** hours has what you picked yourself, not the playlist the hours put on. Restored while a playlist's **Plays on** hours are on, the panel plays that playlist again, as a new panel would, and goes back to what you picked when the hours end. See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town, switch, **Degrees**, **Bottom line** and **Weather look**, the tours you picked on the [Golf leaderboard](/using/golf/) card, **Fight cards** and the **Fighters** you follow on the [UFC](/using/ufc/) page, and every switch in the **Between games** list. Golfers you follow come back by name. The [F1](/using/f1/) card's scenes, **Moments** and driver, the [Golf page](/using/golf/#the-golf-page) card's scenes and **Moments**, the [Flights](/using/flights/) card's settings except your adsb.lol key, and the [Game events](/using/game-events/) heads-up and webhook address are in it too. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.

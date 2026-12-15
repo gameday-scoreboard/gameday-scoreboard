@@ -21,23 +21,18 @@
 
 namespace espn {
 
-// Games the ticker shows across its leagues, best first (strip_before): a
-// college Saturday has sixty, and at three a pass the last of 24 comes round
-// in eight passes.
+// Games kept for each league, and shown across the ones on the ticker, best
+// first (strip_before): a college Saturday has sixty, and at three a pass the
+// last of 24 comes round in eight passes.
 constexpr size_t kStripMax = 24;
-// Games kept for each league, in PSRAM: every one of the day for the Score
-// ticker page. ESPN listed 169 on men's college basketball's opening day in
-// 2025.
-constexpr size_t kStripDay = 200;
 // Games one pass of the ticker carries after the board's own line.
 constexpr size_t kStripPerPass = 3;
 // At most this many leagues are read: the board's, then the favorites'.
 constexpr size_t kStripLeagues = 4;
 // Leagues whose last day read is kept, on the ticker or not: Live games moves
 // the board from league to league, and the one it left is back within a few
-// switches, still inside its two minutes. Room for every league: the Score
-// ticker page (score_ticker.h) shows all the ones the owner follows.
-constexpr size_t kStripKept = 16;
+// switches, still inside its two minutes.
+constexpr size_t kStripKept = 8;
 // A league's day is read again after this long while one of its games is
 // live or about to start, else after kStripIdleMs; a failed read after
 // kStripRetryMs.
@@ -153,12 +148,12 @@ inline bool strip_before(const StripGame &a, const StripGame &b) {
 // RAM, up to the size of the list.
 inline void strip_sort(StripList &v) { std::sort(v.begin(), v.end(), strip_before); }
 
-// One league's day joins the list: its best kStripDay games. `day` is left
+// One league's day joins the list: its best kStripMax games. `day` is left
 // sorted and cut.
 inline void strip_add_day(StripList &v, StripList &day) {
   strip_sort(day);
-  if (day.size() > kStripDay)
-    day.resize(kStripDay);
+  if (day.size() > kStripMax)
+    day.resize(kStripMax);
   v.insert(v.end(), day.begin(), day.end());
   strip_sort(v);
 }
@@ -370,16 +365,6 @@ inline int strip_due(const StripReads &reads, const uint8_t *lg, size_t n, const
       return lg[i];
   }
   return -1;
-}
-
-// Somebody asked for fresh scores: every one of the `n` leagues read before is
-// due now, as after a failed read's wait. read_ms stays, so the Score ticker
-// page keeps its cards up while the reads run.
-inline void strip_refresh(StripReads &reads, const uint8_t *lg, size_t n, uint32_t now) {
-  const uint32_t due = now - kStripRetryMs;
-  for (auto &r : reads)
-    if (strip_listed(lg, n, r.league) && (r.read_ms != 0 || r.fail_ms != 0))
-      r.fail_ms = due == 0 ? UINT32_MAX : due;
 }
 
 // Where `league`'s read is noted: its own entry, else a free one, else that

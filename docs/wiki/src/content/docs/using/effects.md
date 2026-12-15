@@ -98,7 +98,7 @@ When the panel has something to tell you, or you ask it for the screen, it switc
 - **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).
 - The heat or power mark in the corner: **Running warm** or **Power dipped**.
 - A **banner** you send from the device page, the app or Home Assistant. It shows over the board, not over the effect.
-- Holding the button on the controller for the panel's address, and **Show on panel** under **FCC information**.
+- Holding the button on top of the scoreboard for the panel's address, and **Show on panel** under **FCC information**.
 - A firmware install, so the panel sits on the board, not a pattern, until it restarts. Effects you picked comes back after that restart.
 - The night schedule's screen-off, and turning **Panel on** off. Picking Effects while the panel is dim or dark for the night turns night mode off for the rest of the night, the same as **Panel on** or a team pick.
 
@@ -108,7 +108,7 @@ Effects you picked comes back after a restart or a power cut, with its playlist 
 
 ## The effects
 
-The 52 patterns in the list. Some, like **Scrolling Text** (it says GAME DAY) and **Halloween Eyes**, suit a particular night; most look best with a palette that fits the room.
+The 52 patterns in the list. Some, like **Scrolling Text** (it says GAME DAY) and **Halloween Eyes**, suit a particular night; most look best with a palette that fits the room (see [The palettes](#the-palettes)).
 
 - Black Hole
 - Blobs
@@ -166,3 +166,9 @@ The 52 patterns in the list. Some, like **Scrolling Text** (it says GAME DAY) an
 The patterns that react to sound are left out.
 
 Most patterns run at the panel's full frame rate, about 43 frames a second, on a 64x64 panel. The busiest ones, **Distortion Waves**, **Soap**, **Plasma Ball** and **Tartan**, run slower, and on a 128x64 display more of them do. A slower pattern just moves more slowly, which suits some rooms.
+
+## The palettes
+
+The 72 palettes in the **Palette** list, in its order. **Default** is the palette each effect was designed with. **\* Random Cycle** moves through random colors, and the four after it use your team's colors (see [Your team's colors](#your-teams-colors)).
+
+**Default**, **\* Random Cycle**, **\* Color 1**, **\* Colors 1&2**, **\* Color Gradient**, **\* Colors Only**, Party, Cloud, Lava, Ocean, Forest, Rainbow, Rainbow Bands, Sunset, Rivendell, Breeze, Red & Blue, Yellowout, Analogous, Splash, Pastel, Sunset 2, Beach, Vintage, Departure, Landscape, Beech, Sherbet, Hult, Hult 64, Drywet, Jul, Grintage, Rewhi, Tertiary, Fire, Icefire, Cyane, Light Pink, Autumn, Magenta, Magred, Yelmag, Yelblu, Orange & Teal, Tiamat, April Night, Orangery, C9, Sakura, Aurora, Atlantica, C9 2, C9 New, Temperature, Aurora 2, Retro Clown, Candy, Toxy Reaf, Fairy Reaf, Semi Blue, Pink Candy, Red Reaf, Aqua Flash, Yelblu Hot, Lite Light, Red Flash, Blink Red, Red Shift, Red Tide, Candy2, Traffic Light.

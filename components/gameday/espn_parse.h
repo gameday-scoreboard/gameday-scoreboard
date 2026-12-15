@@ -609,6 +609,11 @@ const char *state_name(GameState s);
 // lags those fields by a poll or two, so it is only used for the states that
 // have no clock (Halftime, End of 3rd, Delayed).
 std::string clock_text(const GameSnapshot &s);
+// ESPN's shortDetail as the clock row shows it: " - " made a space ("4:12 3rd"),
+// and the end of an overtime in the board's own period names, "End 2OT" for
+// "End of 2nd OT" or "End of 2OT". The row holds 10 characters between the
+// records on a wide board and 12 on a single panel; "End of 2nd OT" is 13.
+std::string clock_detail(const std::string &short_detail);
 
 // The team endpoint does not say which league answered, so a freshly parsed
 // Schedule carries league 0 (NFL). Favorites and the live modes choose the

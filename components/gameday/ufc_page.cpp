@@ -91,14 +91,9 @@ void GamedayComponent::ufc_tick_() {
   if (now - d.tick_ms < 250)
     return;
   d.tick_ms = now;
-  bool on = false;
-  const FxState *f = this->fx_state_;
-  if (f != nullptr && f->page != nullptr) {
-    auto at = f->page->active_index();
-    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
-    on = page != nullptr && strcmp(page, "UFC") == 0;
-  }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  // Up only when the Scoreboard puts it up (sport_up.cpp): Showing has no
+  // page of its own for it.
+  const bool on = this->sport_up_(::espn::SportUp::UFC) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == d.on)
     return;
   d.on = on;
@@ -334,11 +329,11 @@ void GamedayComponent::ufc_frame_() {
 }
 
 // The bout's pictures from the logo cache at the size the board draws them
-// (`face` pixels a side), asked for the first time it is drawn. Faces
-// unless ESPN has no picture of one of them, then both flags.
+// (`face` pixels a side, the flags `flag`), asked for the first time it is
+// drawn. Faces unless ESPN has no picture of one of them, then both flags.
 // The cache asks again for a failed one, so a face missed over a bad
 // connection comes up later.
-void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, int face, ::espn::UfcPageIn &in) {
+void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in) {
   const ::espn::UfcFighter *corner[2] = {&b.red, &b.blue};
   char url[2][128];
   int none = -1;  // a corner with no face
@@ -351,7 +346,7 @@ void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, int face, ::espn:
   in.faces = none < 0;
   if (!in.faces)
     for (int i = 0; i < 2; i++) {
-      ::espn::ufc_flag_url(url[i], sizeof(url[i]), corner[i]->country);
+      ::espn::ufc_flag_url(url[i], sizeof(url[i]), corner[i]->country, flag);
       this->ufc_picture_(url[i], in.pic[i]);
     }
   UfcData &d = this->ufc_;
@@ -415,10 +410,14 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
       wk.red = &d.tape[0];
       wk.blue = &d.tape[1];
     }
-    ::espn::UfcCanvas part = ::espn::ufc_fills(c) ? ::espn::ufc_card_part(c) : c;
-    ::espn::ufc_week_draw(part, wk);
-    if (::espn::ufc_fills(c))
-      ::espn::ufc_card_rest(c);
+    if (::espn::ufc_fills(c)) {
+      // The faces (or flags) at the bout board's size
+      ::espn::UfcPageIn pics;
+      this->ufc_pictures_(b, ::espn::ufc_face_side(c), 28, pics);
+      wk.pic[0] = pics.pic[0], wk.pic[1] = pics.pic[1];
+      wk.faces = pics.faces;
+    }
+    ::espn::ufc_week_draw(c, wk);
     return;
   }
   in.card = &d.card;
@@ -443,9 +442,7 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     ::espn::ufc_when_text(when, sizeof(when), b.start, tnow);
     in.when = when;
   }
-  // Up next draws the two panel picture there too, with its 28 pixel faces
-  const bool part_faces = fills && ::espn::ufc_between(d.card, b);
-  this->ufc_pictures_(b, part_faces ? ::espn::ufc_face_side(part) : ::espn::ufc_face_side(c), in);
+  this->ufc_pictures_(b, ::espn::ufc_face_side(c), fills ? 28 : 14, in);
   if (::espn::ufc_moment_draw(part, b, d.moment, in.clock_s, millis())) {
     if (fills)
       ::espn::ufc_card_rest(c);

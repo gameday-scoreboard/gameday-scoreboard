@@ -31,7 +31,7 @@ The panel checks every file before it keeps it, and says what's wrong with one i
 | Two panels side by side | 128 by 64 pixels |
 | A 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128)) |
 
-A picture smaller than the screen is shown in the middle, on black. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
+A picture smaller than the screen is shown in the middle, on black, and the rest of the screen stays black while it's up, so none of the scoreboard shows around it. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
 
 ## When it shows
 
@@ -42,8 +42,10 @@ The picture card works like the [message card](/using/messages/#a-message-card):
 - It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**.
 - It takes turns with the message card, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message card on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**.
 
+The iPhone app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
+
 :::note[Coming in the next app update]
-When a message card on **Whenever no game is on** holds the board, a picture you add gets no turn, and the app says so, on iPhone and Android: "Added, but the message card holds the board between games, so the picture won't come up." To give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**. The note changes back to "It's up next" once you do.
+The Android app says so too when a message card holds the board.
 :::
 
 ## Delete a picture

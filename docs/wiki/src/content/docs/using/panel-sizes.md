@@ -45,10 +45,10 @@ These use the whole screen:
 
 - **Scoreboard**: what **Big screen shows** under **Panel size** picks. **One big game**, the first choice, draws one game across the whole screen, with the logos at 64 pixels: on 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. **Game plus other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. The ticker runs along the bottom.
 - **Clock**: on 128x128, the day, the time in big digits with a small AM or PM, and the date under it. On 256x64, the time in digits as tall as the screen, with AM or PM, the day and the date in a column to its right.
-- **Flights**: every look, Radar, Out the window and Flight board, is drawn for the whole screen.
+- **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
 - **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
-- **Weather**, **Golf**, **F1**, **UFC** and the **Score ticker** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen), [UFC](/using/ufc/#on-a-256x64-or-128x128-screen) and [Score ticker](/using/score-ticker/).
+- **Weather**, **Golf**, **F1** and **UFC** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [UFC](/using/ufc/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:
 

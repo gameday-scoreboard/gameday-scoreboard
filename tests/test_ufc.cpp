@@ -86,6 +86,15 @@ static UfcCard card(const char *name) {
   return c;
 }
 
+static UfcResult result(const char *name, uint32_t bout) {
+  std::string doc = slurp((std::string("fixtures/ufc/status_") + name + ".json").c_str());
+  UfcResult r;
+  StrSource src(doc);
+  CHECK(parse_ufc_result_from(src, bout, r));
+  CHECK_EQ(r.bout, bout);
+  return r;
+}
+
 static UfcFollow follow(UfcCards cards, const char *fighters = "") {
   UfcFollow f{};
   f.cards = (uint8_t) cards;
@@ -827,9 +836,12 @@ static void test_frames() {
   in.info = nullptr;
   in.clock_s = ufc_clock_left(c.bout[12], 1000, 50000);
   CHECK_EQ((int) in.clock_s, 228);
+  const UfcResult co_ko = result("ko", c.bout[12].id);  // "Punches", R4 3:48
+  in.result = &co_ko;
   Frame fw(128, 64), fn(64, 64);
   draw_both("final", in, fw, fn);
-  ufc_big_text(big, sizeof(big), c.bout[12], 0);
+  in.result = nullptr;
+  ufc_big_text(big, sizeof(big), c.bout[12], 0, &co_ko);
   CHECK_STR(big, "3:48");
   CHECK(fw.count(kUfcRed, 0, 0, 63, 8) > 20);  // MACHADO GARRY won, in red
   CHECK_EQ(fw.count(kUfcBlue, 64, 0, 127, 8), 0);
@@ -895,9 +907,9 @@ static void test_frames() {
   CHECK_STR(st, "UP NEXT");
   // A final with no finish time: nothing where the clock goes
   UfcCard p = card("card_prefight.json");
-  ufc_big_text(big, sizeof(big), p.bout[0], 0);
+  ufc_big_text(big, sizeof(big), p.bout[0], 0, nullptr);
   CHECK_STR(big, "");
-  ufc_big_text(big, sizeof(big), w.bout[1], 0);
+  ufc_big_text(big, sizeof(big), w.bout[1], 0, nullptr);
   CHECK_STR(big, "VS");
 
   // No bouts: the message
@@ -1051,11 +1063,59 @@ static void test_when() {
   CHECK_STR(t, "");
 }
 
-static void draw_week(const char *name, const UfcWeekIn &in, Frame &wide, Frame &narrow) {
+// A picture as the logo cache holds one: RGB565 low byte first, then alpha.
+// Clear until pixels are set.
+struct Pic {
+  int w, h;
+  std::vector<uint8_t> data;
+  Pic(int w, int h) : w(w), h(h), data((size_t) w * h * 3, 0) {}
+  void set(int x, int y, uint32_t rgb, uint8_t alpha) {
+    const size_t i = (size_t) y * w + x;
+    const uint16_t v = Frame::c565(rgb);
+    data[i * 2] = (uint8_t) (v & 0xFF);
+    data[i * 2 + 1] = (uint8_t) (v >> 8);
+    data[(size_t) w * h * 2 + i] = alpha;
+  }
+  void fill(uint32_t rgb) {
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+        set(x, y, rgb, 255);
+  }
+  UfcPic pic() const { return UfcPic{data.data(), w, h}; }
+};
+
+// The square and the strip of a week frame
+struct BigWeek {
+  Frame square{128, 128}, strip{256, 64};
+};
+
+// A week frame at all four shapes. The square and the strip get solid faces
+// at the bout board's sizes, and each is whole in its spot: the square's in
+// its top corners (under the event on the countdown), the strip's at its ends.
+static void draw_week(const char *name, const UfcWeekIn &in, Frame &wide, Frame &narrow, BigWeek *big = nullptr) {
   ufc_week_draw(wide.c, in);
   ufc_week_draw(narrow.c, in);
   wide.save((std::string(name) + "-128").c_str());
   narrow.save((std::string(name) + "-64").c_str());
+  const uint32_t kA = 0x00FF00, kB = 0xFF00FF;
+  Pic q0(87, 63), q1(87, 63), s0(102, 74), s1(102, 74);
+  q0.fill(kA), q1.fill(kB), s0.fill(kA), s1.fill(kB);
+  BigWeek own;
+  BigWeek &b = big != nullptr ? *big : own;
+  UfcWeekIn w = in;
+  w.pic[0] = q0.pic(), w.pic[1] = q1.pic();
+  ufc_week_draw(b.square.c, w);
+  b.square.save((std::string(name) + "-square").c_str());
+  w.pic[0] = s0.pic(), w.pic[1] = s1.pic();
+  ufc_week_draw(b.strip.c, w);
+  b.strip.save((std::string(name) + "-strip").c_str());
+  const int top = ufc_tape_turn(in) ? 0 : 17;
+  CHECK_EQ(b.square.count(kA), 48 * 48);
+  CHECK_EQ(b.square.count(kA, 0, top, 47, top + 47), 48 * 48);
+  CHECK_EQ(b.square.count(kB, 80, top, 127, top + 47), 48 * 48);
+  CHECK_EQ(b.strip.count(kA), 56 * 56);
+  CHECK_EQ(b.strip.count(kA, 0, 0, 55, 55), 56 * 56);
+  CHECK_EQ(b.strip.count(kB, 200, 0, 255, 55), 56 * 56);
 }
 
 static void test_week_frames() {
@@ -1080,7 +1140,8 @@ static void test_week_frames() {
   in.now = kMain335 - 3 * 86400 - 3 * 3600;
   CHECK(!ufc_tape_turn(in));
   Frame ww(128, 64), wn(64, 64);
-  draw_week("week-3-days", in, ww, wn);
+  BigWeek wb;
+  draw_week("week-3-days", in, ww, wn, &wb);
   in.now += 10;
   CHECK(!ufc_tape_turn(in));
   CHECK(ww.count(kUfcGold, 36, 0, 92, 15) > 60);  // UFC 335
@@ -1090,6 +1151,22 @@ static void test_week_frames() {
   CHECK(wn.count(kUfcRed, 0, 12, 63, 19) > 40);
   CHECK(wn.count(kUfcBlue, 0, 20, 63, 27) > 30);
   CHECK(wn.count(kUfcWhite, 0, 48, 63, 63) > 60);
+  // The square: UFC 335 over the faces, the names under them, 3 DAYS in the
+  // doubled letters at the bottom, across most of the width
+  CHECK(wb.square.count(kUfcGold, 36, 0, 92, 15) > 60);
+  CHECK(wb.square.count(kUfcRed, 0, 66, 63, 77) > 30);
+  CHECK(wb.square.count(kUfcBlue, 64, 66, 127, 77) > 20);
+  CHECK(wb.square.count(kUfcGrey, 48, 36, 79, 47) > 10);  // VS between the faces
+  CHECK(wb.square.count(kUfcWhite, 0, 96, 127, 127) > 300);
+  // 6 letters 16 wide, centred: x 16 to 111
+  CHECK(wb.square.lit(16, 96, 23, 127) > 0);
+  CHECK(wb.square.lit(104, 96, 111, 127) > 0);
+  CHECK_EQ(wb.square.lit(0, 96, 15, 127) + wb.square.lit(112, 96, 127, 127), 0);
+  // The strip: the two panel countdown between the faces, centred on the strip
+  CHECK(wb.strip.count(kUfcGold, 100, 0, 156, 15) > 60);
+  CHECK(wb.strip.count(kUfcRed, 56, 16, 127, 27) > 40);
+  CHECK(wb.strip.count(kUfcBlue, 128, 16, 199, 27) > 30);
+  CHECK(wb.strip.count(kUfcWhite, 56, 48, 199, 63) > 60);
 
   // Fight day: the countdown and the tape, ten seconds each
   in.now = kMain335 - 5 * 3600;  // an even ten seconds
@@ -1099,7 +1176,20 @@ static void test_week_frames() {
   in.now += 10;
   CHECK(ufc_tape_turn(in));
   Frame tw(128, 64), tn(64, 64);
-  draw_week("tape", in, tw, tn);
+  BigWeek tb;
+  draw_week("tape", in, tw, tn, &tb);
+  // The square's tape under the faces, the strip's between them: a value at
+  // each side of every row
+  for (int y : {69, 82, 95, 108}) {
+    CHECK(tb.square.count(kUfcWhite, 0, y, 45, y + 11) > 10);
+    CHECK(tb.square.count(kUfcWhite, 82, y, 127, y + 11) > 10);
+  }
+  CHECK(tb.square.count(kUfcRed, 0, 57, 63, 64) > 20);  // the names over the rows
+  CHECK(tb.square.count(kUfcBlue, 64, 57, 127, 64) > 20);
+  for (int y : {13, 26, 39, 52}) {
+    CHECK(tb.strip.count(kUfcWhite, 56, y, 101, y + 11) > 10);
+    CHECK(tb.strip.count(kUfcWhite, 154, y, 199, y + 11) > 10);
+  }
   CHECK(tw.px != dw.px);
   for (int y : {13, 26, 39, 52}) {  // a value at each side of every row
     CHECK(tw.count(kUfcWhite, 0, y, 45, y + 11) > 10);
@@ -1163,20 +1253,16 @@ static void test_week_frames() {
       draw_week("fit", in, w, n);
       CHECK_EQ(w.lit(0, 16, 0, 63) + w.lit(127, 16, 127, 63), 0);
       CHECK_EQ(n.lit(0, 28, 0, 47) + n.lit(63, 28, 63, 47), 0);
+      // No face drawn over (draw_week) and, on the square, the names and
+      // lines under the faces inside the screen's outer columns
+      BigWeek fb;
+      draw_week("fit", in, w, n, &fb);
+      CHECK_EQ(fb.square.lit(0, 66, 0, 95) + fb.square.lit(127, 66, 127, 95), 0);
     }
   }
 }
 
 // ---- Results and their splash ----------------------------------------------
-
-static UfcResult result(const char *name, uint32_t bout) {
-  std::string doc = slurp((std::string("fixtures/ufc/status_") + name + ".json").c_str());
-  UfcResult r;
-  StrSource src(doc);
-  CHECK(parse_ufc_result_from(src, bout, r));
-  CHECK_EQ(r.bout, bout);
-  return r;
-}
 
 static void test_results() {
   // ESPN's status documents, one of each way a bout ended
@@ -1304,6 +1390,112 @@ static void test_results() {
   CHECK_STR(rec, "10-0");
   ufc_record_won(rec, sizeof(rec), "");
   CHECK_STR(rec, "");
+}
+
+// UFC 335's main event (Oliveira vs Lopes, 401913649) as ESPN sent it. At
+// FINAL (04:55:05 UTC) the scoreboard's clock was 4:04, the clock left when
+// the bout stopped, and the core status had "KO/TKO" with no description.
+// At 04:58:25 both had the official R1 0:58, the status with "Punch".
+static void test_finish_time() {
+  UfcCard left = card("card_335_main_final_left.json"), official = card("card_335_main_final_official.json");
+  const int i = ufc_find(left, 401913649);
+  CHECK(i >= 0);
+  CHECK_EQ(ufc_find(official, 401913649), i);
+  const UfcBout &a = left.bout[i], &b = official.bout[i];
+  CHECK(a.state == UfcState::FINAL);
+  CHECK(b.state == UfcState::FINAL);
+  CHECK_EQ((int) a.round, 1);
+  CHECK_EQ((int) a.clock_s, 244);  // 4:04
+  CHECK_EQ((int) b.clock_s, 58);   // 0:58
+  const UfcResult early = result("335_ko_early", a.id), ko = result("335_ko", a.id);
+  CHECK(early.method == UfcMethod::KO);
+  CHECK_STR(early.how, "");
+  CHECK(ko.method == UfcMethod::KO);
+  CHECK_STR(ko.how, "PUNCH");
+
+  // No time while the result has no description, or isn't read, or is
+  // another bout's; the official time once it has one
+  char big[12], st[24];
+  CHECK(!ufc_finish_time_in(a, &early));
+  ufc_big_text(big, sizeof(big), a, 0, &early);
+  CHECK_STR(big, "");
+  ufc_big_text(big, sizeof(big), a, 0, nullptr);
+  CHECK_STR(big, "");
+  UfcResult other = ko;
+  other.bout = a.id + 1;
+  ufc_big_text(big, sizeof(big), b, 0, &other);
+  CHECK_STR(big, "");
+  ufc_big_text(big, sizeof(big), b, 0, &ko);
+  CHECK_STR(big, "0:58");
+  ufc_state_text(st, sizeof(st), a, left, nullptr, &early);
+  CHECK_STR(st, "KO R1");  // the line over it says how all along
+
+  // Every look: nothing on the panel reads 4:04 before the description. The
+  // frame with the early result matches the one with no clock at all.
+  UfcPageIn in;
+  in.bout = i;
+  for (bool faces : {true, false})
+    for (int w : {64, 128}) {
+      in.faces = faces;
+      in.card = &left;
+      in.result = &early;
+      Frame wait(w, 64), blank(w, 64), done(w, 64);
+      ufc_draw(wait.c, in);
+      UfcCard none = left;
+      none.bout[i].clock_s = 0;  // ESPN's "-"
+      in.card = &none;
+      ufc_draw(blank.c, in);
+      CHECK(wait.px == blank.px);
+      in.card = &official;
+      in.result = &ko;
+      ufc_draw(done.c, in);
+      CHECK(done.px != blank.px);
+      if (faces && w == 128) {
+        wait.save("final-335-wait-128");
+        done.save("final-335-official-128");
+      }
+    }
+
+  // The splash, which comes as soon as the KO is read: the round, no time
+  UfcSplash s;
+  s.bout = a.id;
+  ufc_splash_cards(s, a, 0);
+  Frame sw(128, 64), sb(128, 64), so(128, 64);
+  CHECK(ufc_splash_draw(sw.c, a, early, s, 2000));
+  UfcBout zero = a;
+  zero.clock_s = 0;
+  CHECK(ufc_splash_draw(sb.c, zero, early, s, 2000));
+  CHECK(sw.px == sb.px);
+  CHECK(ufc_splash_draw(so.c, b, ko, s, 2000));
+  CHECK(so.px != sb.px);
+
+  // A decision's 5:00, a no contest's, a could-not-continue's and a DQ's
+  // time show at once: ESPN gives them no description, and on 12/12 the
+  // time was already the official one (bout 7's no contest R2 1:28, bout
+  // 10's could not continue R2 2:20)
+  UfcBout t = b;
+  t.clock_s = 300;
+  UfcResult dec;
+  dec.bout = t.id;
+  dec.method = UfcMethod::UNANIMOUS;
+  CHECK(ufc_finish_time_in(t, &dec));
+  t.clock_s = 0;
+  CHECK(!ufc_finish_time_in(t, &dec));  // "-" still
+  t.clock_s = 140;
+  const UfcResult cnc = result("cnc", t.id);
+  CHECK(cnc.method == UfcMethod::OTHER);
+  CHECK_STR(cnc.how, "");
+  CHECK(ufc_finish_time_in(t, &cnc));
+  const UfcResult nc = result("no_contest", t.id), dq = result("dq", t.id), sub = result("sub", t.id);
+  CHECK(ufc_finish_time_in(t, &nc));
+  CHECK(ufc_finish_time_in(t, &dq));
+  CHECK(ufc_finish_time_in(t, &sub));  // "Triangle Choke"
+  UfcResult sub_early = sub;
+  sub_early.how[0] = '\0';
+  CHECK(!ufc_finish_time_in(t, &sub_early));
+  // Only a final bout has a finish time
+  t.state = UfcState::END;
+  CHECK(!ufc_finish_time_in(t, &dec));
 }
 
 // The co-main of 12/5 as ESPN sent it: Submission first, KO/TKO four minutes on
@@ -1717,27 +1909,6 @@ static void test_moments() {
 
 // ---- Pictures ---------------------------------------------------------------
 
-// A picture as the logo cache holds one: RGB565 low byte first, then alpha.
-// Clear until pixels are set.
-struct Pic {
-  int w, h;
-  std::vector<uint8_t> data;
-  Pic(int w, int h) : w(w), h(h), data((size_t) w * h * 3, 0) {}
-  void set(int x, int y, uint32_t rgb, uint8_t alpha) {
-    const size_t i = (size_t) y * w + x;
-    const uint16_t v = Frame::c565(rgb);
-    data[i * 2] = (uint8_t) (v & 0xFF);
-    data[i * 2 + 1] = (uint8_t) (v >> 8);
-    data[(size_t) w * h * 2 + i] = alpha;
-  }
-  void fill(uint32_t rgb) {
-    for (int y = 0; y < h; y++)
-      for (int x = 0; x < w; x++)
-        set(x, y, rgb, 255);
-  }
-  UfcPic pic() const { return UfcPic{data.data(), w, h}; }
-};
-
 static void test_pictures() {
   // Where they come from: the links opened by hand on 12/8/2026
   char url[128];
@@ -1754,6 +1925,8 @@ static void test_pictures() {
   CHECK_STR(url, "");
   ufc_flag_url(url, sizeof(url), "ngr");
   CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=14&h=14");
+  ufc_flag_url(url, sizeof(url), "ngr", 28);  // a bigger screen's flag
+  CHECK_STR(url, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/ngr.png&w=28&h=28");
   ufc_flag_url(url, sizeof(url), "");
   CHECK_STR(url, "");
 
@@ -1842,22 +2015,30 @@ static void test_pictures() {
     CHECK_EQ(narrow.count(kB, 42, top, 63, top + 21), 22 * 22);
 
     // The square's 48 pixel faces in its top corners and the strip's 56 at
-    // its ends, each whole. Up next draws the two panel board in the top
-    // left, with its 28 pixel faces.
+    // its ends, each whole. Up next has them too, the square's under its UP
+    // NEXT line.
     Pic q0(87, 63), q1(87, 63), s0(102, 74), s1(102, 74);
     q0.fill(kA), q1.fill(kB), s0.fill(kA), s1.fill(kB);
     Frame square(128, 128), strip(256, 64);
-    in.pic[0] = next ? w0.pic() : q0.pic(), in.pic[1] = next ? w1.pic() : q1.pic();
+    in.pic[0] = q0.pic(), in.pic[1] = q1.pic();
     ufc_draw(square.c, in);
     square.save((name + "-faces-square").c_str());
-    in.pic[0] = next ? w0.pic() : s0.pic(), in.pic[1] = next ? w1.pic() : s1.pic();
+    in.pic[0] = s0.pic(), in.pic[1] = s1.pic();
     ufc_draw(strip.c, in);
     strip.save((name + "-faces-strip").c_str());
     if (next) {
-      CHECK_EQ(square.count(kA, 1, 9, 28, 36), 28 * 28);
-      CHECK_EQ(square.lit(0, 64, 127, 127), 0);
-      CHECK_EQ(strip.count(kB, 99, 9, 126, 36), 28 * 28);
-      CHECK_EQ(strip.lit(128, 0, 255, 63), 0);
+      CHECK_EQ(square.count(kA), 48 * 48);
+      CHECK_EQ(square.count(kA, 0, 10, 47, 57), 48 * 48);
+      CHECK_EQ(square.count(kB, 80, 10, 127, 57), 48 * 48);
+      CHECK(square.count(kUfcGold, 0, 0, 127, 7) > 30);  // UP NEXT
+      CHECK(square.count(kUfcRed, 0, 58, 63, 73) > 20);           // the names under the faces
+      CHECK(square.count(kUfcBlue, 64, 58, 127, 73) > 20);
+      CHECK(square.lit(0, 86, 127, 127) > 80);  // the bout count, LAST and the weight class
+      CHECK_EQ(strip.count(kA), 56 * 56);
+      CHECK_EQ(strip.count(kA, 0, 0, 55, 55), 56 * 56);
+      CHECK_EQ(strip.count(kB, 200, 0, 255, 55), 56 * 56);
+      CHECK(strip.count(kUfcRed, 56, 10, 199, 21) > 20);  // the names between the faces
+      CHECK(strip.count(kUfcBlue, 56, 32, 199, 43) > 20);
     } else {
       CHECK_EQ(square.count(kA), 48 * 48);
       CHECK_EQ(square.count(kA, 0, 0, 47, 47), 48 * 48);
@@ -1879,8 +2060,51 @@ static void test_pictures() {
     in.pic[0] = in.pic[1] = flag.pic();
     Frame rw(128, 64), rn(64, 64);
     draw_both((name + "-rows").c_str(), in, rw, rn);
+    // On the square and the strip: ESPN's 28x28 flag, solid in columns 4 to
+    // 27 of rows 8 to 23, pale in the first four
+    Pic flag28(28, 28);
+    for (int y = 8; y < 24; y++)
+      for (int x = 0; x < 28; x++)
+        flag28.set(x, y, x < 4 ? kOut : kA, x < 4 ? 133 : 255);
+    in.pic[0] = in.pic[1] = flag28.pic();
+    Frame rq(128, 128), rs(256, 64);
+    ufc_draw(rq.c, in);
+    rq.save((name + "-rows-square").c_str());
+    ufc_draw(rs.c, in);
+    rs.save((name + "-rows-strip").c_str());
+    for (Frame *r : {&rq, &rs}) {
+      CHECK_EQ(r->count(kA), 2 * 24 * 16);
+      CHECK_EQ(r->count(kOut), 0);
+      if (next) {
+        // Up next: each flag in the middle of a face's spot, 48 on the
+        // square under UP NEXT (from 10, 20) and 56 on the strip (from 14, 14)
+        const bool sq = r->h == 128;
+        const int x = sq ? 10 : 14, y = sq ? 20 : 14, right = sq ? 80 + 10 : 200 + 14;
+        CHECK_EQ(r->count(kA, x + 4, y + 8, x + 27, y + 23), 24 * 16);
+        CHECK_EQ(r->count(kA, right + 4, y + 8, right + 27, y + 23), 24 * 16);
+        CHECK(r->count(kUfcRed) > 20);
+        CHECK(r->count(kUfcBlue) > 20);
+        continue;
+      }
+      // The rows: the flag from x 3, the rows at y 0 and 29, 28 tall
+      CHECK_EQ(r->count(kA, 7, 8, 30, 23), 24 * 16);
+      CHECK_EQ(r->count(kA, 7, 37, 30, 52), 24 * 16);
+      CHECK_EQ(r->count(kUfcRed, 0, 0, 2, 27), 3 * 28);  // the corner bars
+      CHECK_EQ(r->count(kUfcBlue, 0, 29, 2, 56), 3 * 28);
+      CHECK(r->lit(33, 1, 143 < r->w ? 143 : r->w - 1, 16) > 30);  // the names in the 8x16 letters
+      CHECK(r->lit(33, 30, 143 < r->w ? 143 : r->w - 1, 45) > 20);
+      CHECK(r->lit(33, 19, 80, 26) > 10);  // the records
+    }
+    if (!next) {
+      // The square's state, clock, place and weight under the rows, the
+      // strip's right of them
+      CHECK(rq.lit(0, 58, 127, 127) > 150);
+      CHECK_EQ(rq.lit(33, 0, 127, 0), 0);
+      CHECK(rs.lit(146, 0, 255, 63) > 150);
+      CHECK_EQ(rs.lit(0, 58, 145, 63), 0);  // nothing under the strip's rows
+    }
     if (next) {
-      // Up next has no flags: the names and records stand alone
+      // Up next has no flags at 128x64 and 64x64: the names and records stand alone
       CHECK_EQ(rw.count(kA) + rn.count(kA), 0);
       CHECK(rn.count(kUfcSoft, 32, 19, 63, 35) > 20);
       continue;
@@ -2332,6 +2556,7 @@ int main(int argc, char **argv) {
   test_when();
   test_week_frames();
   test_results();
+  test_finish_time();
   test_splash_due();
   test_splash_frames();
   test_moments();

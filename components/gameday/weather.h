@@ -52,6 +52,7 @@ struct WxPlace {
   std::string name;   // "Coppell, Texas"
   float lat{0}, lon{0};
   std::string country;  // "US", the two letters (the auto unit)
+  std::string town;     // where_url's answer only: the town as the panel keeps it, "Coppell"
 };
 
 enum class WxIcon : uint8_t { CLOUD = 0, SUN, MOON, PART, FOG, RAIN, SNOW, STORM };
@@ -153,6 +154,19 @@ inline std::string geocode_url(const std::string &town) {
   return url;
 }
 
+// Where the panel is, guessed from its internet address, for a panel nobody
+// has given a town yet (freeipapi.com: free, also for products, no key).
+inline const char *where_url() { return "https://free.freeipapi.com/api/v1/json"; }
+
+// Whether the panel guesses its town at boot. town_by is who set the town: 0 not known, 1 the guess, 2 the owner.
+// A saved weather blob with no town and town_by 0 comes from a firmware that kept no source.
+// Its empty town counts as the owner's, because that owner may have cleared it on purpose.
+inline bool town_guess_at_boot(bool blob_saved, bool has_town, uint8_t town_by) {
+  if (has_town || town_by == 2)
+    return false;
+  return !(blob_saved && town_by == 0);
+}
+
 // tz_iana is the panel's timezone (timezones.h), so "today" is the panel's day.
 inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
   char buf[64];
@@ -175,6 +189,15 @@ inline void fill_geocode_filter(JsonDocument &f) {
   r["country_code"] = true;
   r["latitude"] = true;
   r["longitude"] = true;
+}
+
+inline void fill_where_filter(JsonDocument &f) {
+  f["cityName"] = true;
+  f["regionName"] = true;
+  f["countryName"] = true;
+  f["countryCode"] = true;
+  f["latitude"] = true;
+  f["longitude"] = true;
 }
 
 inline void fill_forecast_filter(JsonDocument &f) {
@@ -316,6 +339,35 @@ template<typename TInput> bool parse_geocode(TInput &input, WxPlace &out) {
   return true;
 }
 
+// Parses where_url's answer into the place the geocoder would have found
+// for that town, with town set. False when the document isn't one; true with
+// an empty name when it has no town (an address it can't place, 0,0).
+template<typename TInput> bool parse_where(TInput &input, WxPlace &out) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_where_filter(filter);
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(10));
+  if (err || !doc.is<JsonObjectConst>() || !doc["latitude"].is<float>() || !doc["longitude"].is<float>())
+    return false;
+  WxPlace p;
+  p.valid = true;
+  std::string city = detail::str_or_empty(doc["cityName"]);
+  std::string cc = detail::str_or_empty(doc["countryCode"]);
+  float la = doc["latitude"].as<float>(), lo = doc["longitude"].as<float>();
+  const bool nowhere = la == 0.0f && lo == 0.0f;
+  if (!city.empty() && !nowhere && la >= -90.0f && la <= 90.0f && lo >= -180.0f && lo <= 180.0f) {
+    p.town = town_clean(city);
+    p.name = place_text(city, detail::str_or_empty(doc["regionName"]), detail::str_or_empty(doc["countryName"]), cc);
+    p.lat = la;
+    p.lon = lo;
+    if (cc.size() == 2)
+      p.country = cc;
+  }
+  out = p;
+  return true;
+}
+
 // Parses the forecast. False when it lacks the reading now or three days.
 template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   JsonDocument filter(detail::json_allocator());
@@ -440,6 +492,7 @@ class WxSource {
   ~WxSource() = default;
 };
 bool parse_geocode_from(WxSource &input, WxPlace &out);
+bool parse_where_from(WxSource &input, WxPlace &out);
 bool parse_forecast_from(WxSource &input, WxForecast &out);
 
 // ---- The kickoff forecast ------------------------------------------------------
@@ -693,6 +746,14 @@ inline std::string wx_temp_text(int t) { return std::to_string(t) + "\xC2\xB0"; 
 
 // "80/66" for a day's high and low
 inline std::string wx_hilo_text(int hi, int lo) { return std::to_string(hi) + "/" + std::to_string(lo); }
+
+// What a page with no town says: where to set one, by the device page's
+// address when it fits, so nobody has to know what "the device page" is.
+inline void wx_town_ask(char *out, size_t n, const char *addr) {
+  if (addr != nullptr && addr[0] != '\0' && (size_t) snprintf(out, n, "Pick your town at %s", addr) < n)
+    return;
+  snprintf(out, n, "Set your town on the device page");
+}
 
 // What the card says when it has no forecast to draw: with no town set, or a
 // town the geocoder didn't know. "" when it has a forecast, or nothing to say.
