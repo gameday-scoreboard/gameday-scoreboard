@@ -2216,7 +2216,7 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await page.goto("/");
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
-  const own = (id) => page.locator(`.cardsw[data-card="${id}"]`);
+  const own = (id) => page.locator(`#pane-customize .cardsw[data-card="${id}"]`);
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
