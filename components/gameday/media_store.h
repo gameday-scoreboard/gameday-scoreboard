@@ -41,7 +41,8 @@ class MediaStore {
 
   // Main loop, once: dir is the library's folder, which exists. Reads the
   // index, drops a picture whose file is gone, and removes an upload a
-  // restart broke off and any picture file the list doesn't name.
+  // restart broke off and, when the index read, any picture file it doesn't
+  // name. An index that didn't read is kept as index.bad with every file.
   bool setup(const char *dir, FreeFn free_bytes, PngCheck png_ok);
   bool ready() const { return this->ready_; }
 
@@ -76,6 +77,7 @@ class MediaStore {
  protected:
   bool save_index_();  // under lock_
   void remove_strays_();
+  bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
   size_t free_() const { return this->free_bytes_ != nullptr ? this->free_bytes_() : 0; }
 

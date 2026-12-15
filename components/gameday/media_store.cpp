@@ -123,6 +123,11 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   // it for a new picture.
   this->next_id_ = (random_start() & 0x00FFFFFF) | 1;
   snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
+  // The list is known when the index read cleanly, or when there is none
+  // (a new library). Otherwise the picture files are kept: an index this
+  // build can't read (a read error, or one a later release wrote) is set
+  // aside as index.bad, and the files stay for a build that can.
+  bool known = false;
   const int fd = ::open(path, O_RDONLY);
   if (fd >= 0) {
     ::espn::LibIndexHead head{};
@@ -131,10 +136,17 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
         read_all(fd, this->items_, sizeof(LibItem) * head.count)) {
       this->count_ = head.count;
       this->next_id_ = head.next_id == 0 ? 1 : head.next_id;
-    } else {
-      ESP_LOGW(TAG, "The library's index didn't read; starting an empty list");
+      known = true;
     }
     ::close(fd);
+  } else {
+    known = errno == ENOENT;
+  }
+  if (!known) {
+    char bad[64];
+    snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
+    ESP_LOGW(TAG, "The library's index didn't read (errno %d); kept as index.bad, starting an empty list", errno);
+    ::rename(path, bad);
   }
   // A picture whose file is gone or cut short leaves the list.
   int kept = 0;
@@ -153,13 +165,30 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   const bool dropped = kept != this->count_;
   this->count_ = kept;
   this->ready_ = true;
-  this->remove_strays_();
+  // Files no list names go only while no unread index is kept: with one,
+  // they may be the pictures it lists.
+  struct stat bad_st;
+  char bad_path[64];
+  snprintf(bad_path, sizeof(bad_path), "%s/index.bad", this->dir_);
+  if (known && ::stat(bad_path, &bad_st) != 0)
+    this->remove_strays_();
   if (dropped) {
     std::lock_guard<std::mutex> guard(this->lock_);
     this->save_index_();
   }
   ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (this->free_() / 1024));
   return true;
+}
+
+bool MediaStore::id_taken_(uint32_t id) const {
+  char path[64];
+  struct stat st;
+  for (uint8_t kind : {(uint8_t) ::espn::PicKind::GIF, (uint8_t) ::espn::PicKind::PNG}) {
+    this->path_(id, kind, path, sizeof(path));
+    if (::stat(path, &st) == 0)
+      return true;
+  }
+  return false;
 }
 
 // A picture file no list names (an index that didn't read, or a power cut
@@ -338,16 +367,17 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     ::close(fd);
   ::espn::PicCheck c;
   if (!got)
-    c.error = "The panel couldn't read back that file.";
+    snprintf(err, n, "%s", "The panel couldn't read back that file.");
   else
     c = ::espn::pic_check(file, total, ::espn::kLibMaxBytes, ::espn::kLibMaxFrames);
-  if (c.error.empty() && c.info.kind == (uint8_t) ::espn::PicKind::PNG && this->png_ok_ != nullptr &&
-      !this->png_ok_(file, total, c.info.w, c.info.h))
-    c.error = "That PNG file is damaged.";
-  free(file);
-  if (!c.error.empty()) {
-    this->abort();
+  if (!c.error.empty())
     snprintf(err, n, "%s", c.error.c_str());
+  else if (got && c.info.kind == (uint8_t) ::espn::PicKind::PNG && this->png_ok_ != nullptr &&
+           !this->png_ok_(file, total, c.info.w, c.info.h))
+    snprintf(err, n, "%s", "That PNG file is damaged.");
+  free(file);
+  if (err[0] != '\0') {
+    this->abort();
     return false;
   }
   LibItem it;
@@ -359,10 +389,14 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
   it.bytes = c.info.bytes;
   it.loop_ms = c.info.loop_ms;
   std::lock_guard<std::mutex> guard(this->lock_);
-  it.id = this->next_id_++;
-  if (this->next_id_ == 0)
-    this->next_id_ = 1;
+  // An id whose file is still there (kept from an index that didn't read)
+  // is skipped, so no upload ever replaces an owner's file.
   char path[64];
+  do {
+    it.id = this->next_id_++;
+    if (this->next_id_ == 0)
+      this->next_id_ = 1;
+  } while (this->id_taken_(it.id));
   this->path_(it.id, it.kind, path, sizeof(path));
   if (::rename(up, path) != 0) {
     ESP_LOGW(TAG, "Couldn't move the upload to %s (errno %d)", path, errno);

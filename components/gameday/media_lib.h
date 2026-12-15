@@ -53,6 +53,9 @@ static_assert(sizeof(LibItem) == 60, "LibItem is saved in the index file: a new 
 
 // The index file's header: magic, version, count, the next id.
 constexpr uint32_t kLibIndexMagic = 0x4C424447;  // "GDBL"
+// A new version needs a migration in MediaStore::setup, not only a new
+// number: a build that can't read the index starts an empty list, and an
+// owner's pictures then wait in the folder, unlisted, as index.bad says.
 constexpr uint16_t kLibIndexVersion = 1;
 struct LibIndexHead {
   uint32_t magic;
