@@ -70,13 +70,18 @@ class PanelLayout : public Component {
   uint8_t built_byte_{0};
   Hub75PanelLayout grid_start_{Hub75PanelLayout::TOP_RIGHT_DOWN};  // two rows, serpentine: the bottom row turned over
   Hub75PanelLayout layout_{Hub75PanelLayout::HORIZONTAL};          // what setup() gave the driver
-  ESPPreferenceObject pref_;       // modules wide
-  ESPPreferenceObject rows_pref_;  // rows, under its own key: panels from before rows have none and read as 1
+  ESPPreferenceObject shape_pref_;  // the whole shape in one record (panel_shape.h SavedShape), read first
+  ESPPreferenceObject pref_;        // modules wide, for releases before the record
+  ESPPreferenceObject rows_pref_;   // rows, under its own key: panels from before rows have none and read as 1
+  panel_shape::Shape keys_{0, 1};   // what pref_ and rows_pref_ hold in flash (0 wide: no width key)
   ESPPreferenceObject big_pref_;   // the bigger screen's choice, under its own key for the same reason
   ESPPreferenceObject serpentine_pref_;  // 1 for serpentine, under its own key too
 
-  // Saves one byte and syncs; true when flash holds it afterwards.
-  bool store_(ESPPreferenceObject &pref, uint8_t value);
+  // Saves one value and syncs; true when flash holds it afterwards.
+  template<typename T> bool store_(ESPPreferenceObject &pref, const T &value);
+  // Saves the shape: the record, then the older keys. True when the record
+  // holds it, whatever the older keys did.
+  bool save_shape_(uint8_t cols, uint8_t rows);
 };
 
 }  // namespace panel_layout

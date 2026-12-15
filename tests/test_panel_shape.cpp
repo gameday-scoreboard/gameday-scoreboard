@@ -261,6 +261,220 @@ static void test_three_wide() {
   CHECK(bb.has_built);
 }
 
+// ---- The saved setting: one record plus the two older keys ----------------
+// What flash holds for the setting under its three keys. A key that was never
+// written is missing.
+struct Nvs {
+  bool has_record{false};
+  panel_shape::SavedShape record{0, 0, 0, 0};
+  bool has_cols{false};
+  uint8_t cols{0};
+  bool has_rows{false};
+  uint8_t rows{0};
+};
+
+// The older keys as setup() reads them: no width is 0, no rows is 1.
+static Shape keys_of(const Nvs &n) { return Shape{(uint8_t) (n.has_cols ? n.cols : 0), (uint8_t) (n.has_rows ? n.rows : 1)}; }
+
+// Writes 0 (the record), 1 (the width key) and 2 (the rows key) fail when
+// their bit is set in fail; a failed write leaves flash as it was.
+static bool save(Nvs &n, int cols, int rows, unsigned fail) {
+  Shape keys = keys_of(n);
+  return panel_shape::save_shape(
+      (uint8_t) cols, (uint8_t) rows, keys,
+      [&](const panel_shape::SavedShape &r) {
+        if (fail & 1)
+          return false;
+        n.has_record = true;
+        n.record = r;
+        return true;
+      },
+      [&](bool rows_key, uint8_t v) {
+        if (fail & (rows_key ? 4 : 2))
+          return false;
+        (rows_key ? n.has_rows : n.has_cols) = true;
+        (rows_key ? n.rows : n.cols) = v;
+        return true;
+      });
+}
+
+// One boot of this firmware: the shape it starts in, saving the default on a
+// fresh install, or copying the record to older keys that lag it, as setup()
+// does. Key writes fail as in save() (2 the width, 4 the rows).
+static Shape start(Nvs &n, int default_cols, unsigned fail = 0) {
+  Shape keys = keys_of(n);
+  const panel_shape::Saved s = panel_shape::saved_shape(n.has_record, n.record, keys);
+  const BootShape b = boot_shape(s.has, s.shape, false, 0, default_cols, kMaxCols, kMaxRows);
+  if (b.save_shape) {
+    save(n, b.shape.cols, b.shape.rows, 0);
+  } else if (panel_shape::keys_lag(n.has_record, n.record, s, keys)) {
+    panel_shape::copy_to_keys(s.shape, keys, [&](bool rows_key, uint8_t v) {
+      if (fail & (rows_key ? 4 : 2))
+        return false;
+      (rows_key ? n.has_rows : n.has_cols) = true;
+      (rows_key ? n.rows : n.cols) = v;
+      return true;
+    });
+  }
+  return b.shape;
+}
+
+// A release from before the record: reads the older keys, and a Panel size
+// change there writes both.
+static void older_release_pick(Nvs &n, int cols, int rows) {
+  n.has_cols = n.has_rows = true;
+  n.cols = (uint8_t) cols;
+  n.rows = (uint8_t) rows;
+}
+
+static bool same(Shape a, Shape b) { return a.cols == b.cols && a.rows == b.rows; }
+
+// Every pair of shapes and every way the three writes can fail: the panel
+// starts at the new shape when the record saved, at the old one when it
+// didn't, whatever the older keys did. Panels that saved their shape on this
+// firmware and panels updated from a release with only the older keys alike.
+static void test_failed_writes() {
+  int runs = 0;
+  for (const Shape &from : panel_shape::kShapes) {
+    for (const Shape &to : panel_shape::kShapes) {
+      if (same(from, to))
+        continue;
+      for (int updated = 0; updated < 2; updated++) {
+        for (unsigned fail = 0; fail < 8; fail++) {
+          Nvs n;
+          if (updated)
+            older_release_pick(n, from.cols, from.rows);
+          else
+            save(n, from.cols, from.rows, 0);
+          const bool saved = save(n, to.cols, to.rows, fail);
+          CHECK(saved == !(fail & 1));
+          const Shape want = (fail & 1) ? from : to;
+          const Shape got = start(n, 2);
+          CHECK_SHAPE(got, want.cols, want.rows);
+          // After that boot a release without the record starts there too.
+          CHECK_SHAPE(keys_of(n), want.cols, want.rows);
+          // And again at the restart after that.
+          CHECK_SHAPE(start(n, 2), want.cols, want.rows);
+          runs++;
+        }
+      }
+    }
+  }
+  CHECK(runs == 5 * 4 * 2 * 8);
+}
+
+// Two changes in a row, each with any writes failing: the panel starts at the
+// last shape whose record saved. The older keys can lag two changes behind.
+static void test_two_changes() {
+  for (const Shape &a : panel_shape::kShapes) {
+    for (const Shape &b : panel_shape::kShapes) {
+      for (const Shape &c : panel_shape::kShapes) {
+        if (same(a, b) || same(b, c))
+          continue;
+        for (unsigned f1 = 0; f1 < 8; f1++) {
+          for (unsigned f2 = 0; f2 < 8; f2++) {
+            Nvs n;
+            save(n, a.cols, a.rows, 0);
+            save(n, b.cols, b.rows, f1);
+            // A failed change keeps the panel at a, so the second change is
+            // from whatever it started at.
+            const Shape mid = start(n, 2);
+            if (same(mid, c))
+              continue;
+            save(n, c.cols, c.rows, f2);
+            const Shape want = (f2 & 1) ? mid : c;
+            CHECK_SHAPE(start(n, 2), want.cols, want.rows);
+          }
+        }
+      }
+    }
+  }
+}
+
+// The card's case: 256x64 to 128x128 where only the width saves. The record
+// says 128x128, the older keys 128x64.
+static void test_width_only() {
+  Nvs n;
+  save(n, 4, 1, 0);
+  CHECK(save(n, 2, 2, 4));  // the rows key fails
+  CHECK(n.cols == 2 && n.rows == 1);
+  CHECK_SHAPE(start(n, 2), 2, 2);
+
+  // The next boot copies 128x128 to the older keys, so a release without the
+  // record starts there too.
+  CHECK(n.cols == 2 && n.rows == 2);
+
+  // A copy at boot that fails leaves the keys as they were and the shape
+  // alone, and the boot after that tries again.
+  Nvs k;
+  save(k, 4, 1, 0);
+  save(k, 2, 2, 2 | 4);  // neither older key saves
+  CHECK(k.cols == 4 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2, 2), 2, 2);
+  CHECK(k.cols == 4 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2, 4), 2, 2);  // the width saves, the rows don't
+  CHECK(k.cols == 2 && k.rows == 1);
+  CHECK_SHAPE(start(k, 2), 2, 2);
+  CHECK(k.cols == 2 && k.rows == 2);
+  // Keys that agree with the record aren't written again.
+  CHECK_SHAPE(start(k, 2, 2 | 4), 2, 2);
+  CHECK(k.cols == 2 && k.rows == 2);
+
+  // The record fails: nothing changes, and the older keys aren't touched.
+  Nvs m;
+  save(m, 4, 1, 0);
+  CHECK(!save(m, 2, 2, 1));
+  CHECK(m.cols == 4 && m.rows == 1);
+  CHECK(m.record.cols == 4 && m.record.rows == 1);
+  CHECK_SHAPE(start(m, 2), 4, 1);
+}
+
+// A panel taken back to a release without the record and resized there: the
+// next update keeps that size. A resize there to the shape before the last
+// change, or to that change's width with the old rows, reads as a copy that
+// stopped partway, and the record's shape comes back.
+static void test_older_release() {
+  Nvs n;
+  save(n, 4, 1, 0);
+  save(n, 2, 2, 0);  // the record says 2x2, was 4x1
+  older_release_pick(n, 3, 1);
+  CHECK_SHAPE(start(n, 2), 3, 1);
+  // A change on this firmware that doesn't save keeps 3x1.
+  CHECK(!save(n, 1, 1, 1));
+  CHECK_SHAPE(start(n, 2), 3, 1);
+  // One that does saves 1x1, and the older keys follow.
+  CHECK(save(n, 1, 1, 0));
+  CHECK_SHAPE(start(n, 2), 1, 1);
+  CHECK(n.cols == 1 && n.rows == 1);
+
+  Nvs back;
+  save(back, 4, 1, 0);
+  save(back, 2, 2, 0);
+  older_release_pick(back, 4, 1);
+  CHECK_SHAPE(start(back, 2), 2, 2);
+  older_release_pick(back, 2, 1);
+  CHECK_SHAPE(start(back, 2), 2, 2);
+  older_release_pick(back, 1, 1);
+  CHECK_SHAPE(start(back, 2), 1, 1);
+}
+
+// No record and no width key: no saved shape, the default, saved as a record
+// whose older keys were empty.
+static void test_fresh_record() {
+  Nvs n;
+  CHECK(!panel_shape::saved_shape(false, n.record, keys_of(n)).has);
+  CHECK_SHAPE(start(n, 1), 1, 1);
+  CHECK(n.has_record && n.record.cols == 1 && n.record.rows == 1);
+  CHECK(n.record.old_cols == 0 && n.record.old_rows == 1);
+  CHECK(n.has_cols && n.cols == 1 && n.has_rows && n.rows == 1);
+  // A record with no width key beside it (its copy failed at the first
+  // write): the record.
+  Nvs r;
+  save(r, 2, 2, 2 | 4);
+  CHECK(!r.has_cols);
+  CHECK_SHAPE(start(r, 1), 2, 2);
+}
+
 int main() {
   test_byte();
   test_ready_made();
@@ -269,6 +483,11 @@ int main() {
   test_reset_lost_byte();
   test_bad_values();
   test_three_wide();
+  test_failed_writes();
+  test_two_changes();
+  test_width_only();
+  test_older_release();
+  test_fresh_record();
   printf("panel shape: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
