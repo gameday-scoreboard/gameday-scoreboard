@@ -3,7 +3,7 @@
 #pragma once
 
 // The path of a feature's folder in the storage area (storage.h), and the
-// check that decides whether a failed mount may format the area. Plain C++
+// checks that decide whether a failed mount may format the area. Plain C++
 // with no ESPHome or ESP-IDF headers, so the host tests build it
 // (tests/test_storage.cpp).
 
@@ -57,6 +57,50 @@ inline bool folder_path(const char *root, const char *feature, char *out, size_t
 // of the area. start holds the block's first n bytes.
 inline bool has_littlefs_magic(const unsigned char *start, size_t n) {
   return start != nullptr && n >= 16 && std::memcmp(start + 8, "littlefs", 8) == 0;
+}
+
+// What the start of the area holds, read after a mount failed.
+enum class AreaRead : unsigned char {
+  BLANK,        // both blocks read, and neither holds a superblock's name
+  FILE_SYSTEM,  // block 0 or block 1 holds one
+  UNREADABLE,   // no name seen, and a block couldn't be read: it may be there
+};
+
+// block0 and block1 hold the first n bytes of blocks 0 and 1, or are nullptr
+// when that block's read failed. A failed read is never taken for blank:
+// the superblock could be in the block that wasn't read.
+inline AreaRead read_area(const unsigned char *block0, const unsigned char *block1, size_t n) {
+  if (has_littlefs_magic(block0, n) || has_littlefs_magic(block1, n))
+    return AreaRead::FILE_SYSTEM;
+  if (block0 == nullptr || block1 == nullptr || n < 16)
+    return AreaRead::UNREADABLE;
+  return AreaRead::BLANK;
+}
+
+// Whether the area has mounted on this panel since its settings were last
+// erased (a flag in NVS, storage.cpp). UNKNOWN when NVS couldn't say.
+enum class MountedBefore : unsigned char { NO, YES, UNKNOWN };
+
+// Whether a mount that just failed may format the area.
+// - BLANK: yes. A new unit, a panel moved to this map, or an area whose
+//   superblocks were erased has nothing a format could lose.
+// - FILE_SYSTEM: only when it has never mounted here. A first boot's format
+//   cut off by a power loss leaves a superblock's name with no file system
+//   behind it, and nothing was ever kept there. Once it has mounted, owner
+//   files may be in it (or a later build wrote it), so it is left as it is.
+//   Factory Reset erases the flag, so it is the way back for an area that
+//   still won't mount.
+// - UNREADABLE: never. A format after a failed read could erase files.
+inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
+  switch (area) {
+    case AreaRead::BLANK:
+      return true;
+    case AreaRead::FILE_SYSTEM:
+      return mounted == MountedBefore::NO;
+    case AreaRead::UNREADABLE:
+      return false;
+  }
+  return false;
 }
 
 }  // namespace esphome::storage
