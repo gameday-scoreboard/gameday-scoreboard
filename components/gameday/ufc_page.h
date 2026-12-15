@@ -322,10 +322,11 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard 
 }
 
 // The big line: the round clock (`clock_s`, counted down since the read),
-// where the round stopped, when the bout ended, or VS before it
-inline void ufc_big_text(char *out, size_t n, const UfcBout &b, uint16_t clock_s) {
-  if (b.state == UfcState::FINAL && b.clock_s == 0)
-    out[0] = '\0';  // ESPN hasn't put the finish time in yet ("-")
+// where the round stopped, when the bout ended (once ufc_finish_time_in says
+// ESPN has put it in, by the result read `r`), or VS before it
+inline void ufc_big_text(char *out, size_t n, const UfcBout &b, uint16_t clock_s, const UfcResult *r) {
+  if (b.state == UfcState::FINAL && !ufc_finish_time_in(b, r))
+    out[0] = '\0';
   else if (ufc_on(b.state) || b.state == UfcState::FINAL)
     ufc_clock_text(out, n, b.state == UfcState::LIVE ? clock_s : b.clock_s);
   else if (b.state == UfcState::CANCELED)
@@ -439,8 +440,8 @@ inline void ufc_weight_line(UfcCanvas &c, int cx, const UfcPageIn &in, const Ufc
 }
 
 // The big line is a time (ufc_big_text), not VS or nothing
-inline bool ufc_has_clock(const UfcBout &b) {
-  return ufc_on(b.state) || (b.state == UfcState::FINAL && b.clock_s != 0);
+inline bool ufc_has_clock(const UfcBout &b, const UfcResult *r) {
+  return ufc_on(b.state) || ufc_finish_time_in(b, r);
 }
 
 inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
@@ -460,7 +461,7 @@ inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
   }
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
   ufc_state_c(c, 64, 10, text, 126 - 2 * kFace);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   ufc_text_c(c, 64, 22, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey, UfcFont::F16);
   ufc_pips(c, 64, 40, b);
   ufc_text_c(c, 64, 47, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
@@ -479,11 +480,11 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   // Between the faces: the round on, or VS before the bout, over the pips. A
   // longer state (FINAL R4, a start time) goes under the names.
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   if (b.state == UfcState::LIVE) {
     ufc_text_c(c, 32, 2, text, kUfcWhite, UfcFont::F8);
     ufc_text_c(c, 32, 39, big, kUfcWhite, UfcFont::F16);
-  } else if (ufc_has_clock(b)) {
+  } else if (ufc_has_clock(b, in.result)) {
     ufc_text_c(c, 32, 39, text, kUfcWhite, UfcFont::F8);
     ufc_text_c(c, 32, 47, big, kUfcGrey, UfcFont::F8);
   } else {
@@ -528,7 +529,7 @@ inline void ufc_faces_square(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   else if (between)
     ufc_text_c(c, 64, 8, text, kUfcWhite, UfcFont::F8);
   ufc_pips(c, 64, 24, b, 4, 2);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   ufc_text_big(c, 64, 74, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey);
   if (between)
     ufc_text_c(c, 64, 109, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
@@ -557,7 +558,7 @@ inline void ufc_faces_strip(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b)
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
   ufc_text_c(c, 128, 13, text, kUfcWhite, UfcFont::F8);
   ufc_pips(c, 128, 22, b);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   ufc_text_big(c, 128, 25, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey);
   if (in.cue != nullptr) {
     ufc_text_c(c, 128, 56, in.cue, kUfcWhite, UfcFont::F8);
@@ -599,9 +600,9 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   }
   ufc_fill(c, 0, 31, c.w - 1, 31, kUfcOff);
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   const uint32_t rgb = b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey;
-  if (!ufc_has_clock(b)) {
+  if (!ufc_has_clock(b, in.result)) {
     // A start time, CANCELED: no round or clock to put beside it
     ufc_state_c(c, c.w / 2, 38, text, c.w);
     ufc_weight_line(c, c.w / 2, in, b, wide ? 25 : 12);
@@ -647,11 +648,11 @@ inline void ufc_rows_big(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   if (square)
     ufc_fill(c, 0, 57, c.w - 1, 57, kUfcOff);
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
-  if (!ufc_has_clock(b)) {
+  if (!ufc_has_clock(b, in.result)) {
     // A start time, CANCELED: no round or clock to put beside it
     ufc_state_c(c, cx, square ? 76 : 20, text, room);
   } else {
-    ufc_big_text(big, sizeof(big), b, in.clock_s);
+    ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
     ufc_state_c(c, cx, square ? 59 : 0, text, room);
     if (square)
       ufc_pips(c, cx, 72, b, 4, 2);

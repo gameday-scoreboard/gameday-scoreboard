@@ -67,6 +67,29 @@ inline const char *ufc_method_word(UfcMethod m) {
 
 inline bool ufc_no_winner(UfcMethod m) { return m == UfcMethod::DRAW || m == UfcMethod::NO_CONTEST; }
 
+// Whether a final bout's clock is the time it ended, by the result read when
+// it is this bout's (`r`, null for none). At a KO or a submission ESPN first
+// leaves the round clock left when the bout stopped, then 2 to 4 minutes
+// later puts in the official time, in the same read that gives the result its
+// description: UFC 335's main event read "4:04" with "KO/TKO", then "0:58"
+// with "Punch" (12/12). So a finish, or a result not read yet, has no time
+// until `how` is in. A decision's 5:00, a no contest's and a could-not-continue's
+// time were right at once (UFC 335 bouts 7 and 10), and a DQ never gets a
+// description (a 2024 bout, tests/fixtures/ufc/status_dq.json). 0 is ESPN's "-": no time.
+inline bool ufc_finish_time_in(const UfcBout &b, const UfcResult *r) {
+  if (b.state != UfcState::FINAL || b.clock_s == 0 || r == nullptr || r->bout != b.id)
+    return false;
+  switch (r->method) {
+    case UfcMethod::NONE:
+      return false;
+    case UfcMethod::KO:
+    case UfcMethod::SUB:
+      return r->how[0] != '\0';
+    default:
+      return true;
+  }
+}
+
 // One bout's status document. The bout comes from the caller: the document
 // names it only in its own address. True for a status document, with method
 // NONE while ESPN hasn't put the result in.

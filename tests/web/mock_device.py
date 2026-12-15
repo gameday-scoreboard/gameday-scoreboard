@@ -56,7 +56,9 @@ gone does: "events" for the event stream (an open one ends within half a
 second), "down" for every route but the test hooks. "wifi" replaces the saved
 network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
-the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
+the panel starts paired. POST /_sportup?s=f1|golf|ufc has the Scoreboard put
+that sport's page up, as a followed driver, golfer or fighter would (s= for
+none; /_reset clears it). POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
@@ -289,7 +291,7 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
-    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
+    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
     "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
@@ -314,7 +316,7 @@ INITIAL = {
     # an adsb.lol key is set (the key itself is never sent), what an empty
     # sky shows, whether the Space Station does, and fl, what the page is
     # doing: rebuilt by state_doc() from these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
            "place": "", "radius": "", "far": False, "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
@@ -374,7 +376,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
      "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -754,20 +756,20 @@ def state_doc():
         # (tests/fixtures/f1): lap 34, the track map on screen. A test that
         # sets gp, read_s or fails keeps its own.
         light = next(e for e in ENTITIES if e["domain"] == "light")
-        f1["on"] = entity("Select Page")["value"] == "F1" and light["state"] == "ON"
+        f1["on"] = board_has("f1", light)
         if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
             f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
                       scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
     gp = STATE.get("golfpage")
     if gp is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
-        gp["on"] = entity("Select Page")["value"] == "Golf" and light["state"] == "ON"
+        gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
         was = ufc["on"]
-        ufc["on"] = entity("Select Page")["value"] == "UFC" and light["state"] == "ON"
+        ufc["on"] = board_has("ufc", light)
         # Coming up on a lit screen it reads the 12/5/2026 card from the
         # recording (tests/fixtures/ufc/card_main_r3.json): the main event in
         # round 3 with 2:17 left. A test that sets ufc with on keeps its own.
@@ -775,6 +777,16 @@ def state_doc():
             ufc.update(card="UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts=14, red="ADESANYA", blue="KOPYLOV",
                        state="live", round=3, clock=137, read_s=6)
     return STATE
+
+
+# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
+# board itself: the firmware works it out from what's on; here a test sets it
+# with POST /_sportup?s=f1|golf|ufc (s= for none).
+SPORT_UP = [""]
+
+
+def board_has(sport, light):
+    return SPORT_UP[0] == sport and entity("Select Page")["value"] == "Scoreboard" and light["state"] == "ON"
 
 
 # The golf tours in kLeagues order: PGA, LPGA, DP World Tour.
@@ -1307,6 +1319,10 @@ def apply_set(kv):
             keys = [lg for lg in GAME_LEAGUES if lg in v.split(",")]
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
+        elif k == "livesp":
+            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            words = [w.strip() for w in v.split(",")]
+            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
         elif k == "tz":
             i = timezone_index(v)
             if i >= 0:
@@ -1366,8 +1382,11 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 8:
                 STATE["flface"] = int(v)
         elif k == "fllook":
-            if whole_int(v) and 0 <= int(v) <= 3:
+            if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
+        elif k in ("flrare", "flkind"):
+            if whole_int(v) and 0 <= int(v) <= 1:
+                STATE[k] = int(v)
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
                 STATE["flempty"] = int(v)
@@ -1823,7 +1842,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3), "flempty": (0, 2), "f1look": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -2391,7 +2410,12 @@ class Handler(BaseHTTPRequestHandler):
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
             PUSHED.clear()
+            SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
+        if u.path == "/_sportup":
+            s = pairs.get("s", [""])[0]
+            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}")
