@@ -92,7 +92,7 @@ inline void ufc_splash_how(UfcCanvas &c, const UfcBout &b, const UfcResult &r, c
   const int cx = c.w / 2;
   if (b.round > 0) {
     const int k = snprintf(when, sizeof(when), "R%u", (unsigned) b.round);
-    if (b.clock_s > 0)  // 0 until ESPN puts the time in
+    if (ufc_finish_time_in(b, &r))
       snprintf(when + k, sizeof(when) - k, " %u:%02u", (unsigned) (b.clock_s / 60), (unsigned) (b.clock_s % 60));
   }
   if (c.w >= 128) {

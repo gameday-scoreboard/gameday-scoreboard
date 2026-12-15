@@ -5,13 +5,14 @@ sidebar:
   order: 1
 ---
 
-You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live copy of the board and the firmware updates; open it in any browser on your Wi-Fi. The **button on the controller** turns the panel on and off, shows its address and resets it, and a **WiZmote remote** handles power, brightness and your first four favorite teams from across the room.
+You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live copy of the board and the firmware updates; open it in any browser on your Wi-Fi. The **button on top of the scoreboard** turns the panel on and off, shows its address and resets it, and a **WiZmote remote** handles power, brightness and your first four favorite teams from across the room.
 
 ## In this section
 
 - [The device page](/using/device-page/): the live board, the team chooser and every setting.
 - [Show: Favorite teams, Live games](/using/modes/): what the panel follows and what it shows when nothing is on.
 - [Favorite teams](/using/favorites/): up to 16 teams in priority order.
+- [Between games](/using/between-games/): the planes overhead, the weather, effects, a clock, pictures and messages when your teams aren't playing.
 - [Countdowns](/using/countdowns/): to the next game, and to a day you pick.
 - [College Top 25](/using/top-25/): the AP poll between games, while you follow a college team.
 - [News headlines](/using/news/): ESPN headlines for your teams between games.
@@ -20,7 +21,6 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [F1](/using/f1/): a Formula 1 weekend live, with a track map, the gaps, the closest battle and your driver.
 - [Golf](/using/golf/): PGA Tour, LPGA and DP World Tour leaderboards between games, and a Golf page with the race to the flag and your golfer.
 - [UFC](/using/ufc/): fight night live, with the bout on, both fighters' faces, the round and the clock.
-- [Score ticker](/using/score-ticker/): every game of the day scrolling across the whole panel, your favorites first.
 - [Pictures](/using/pictures/): your own picture or animated GIF between games.
 - [Game Day card](/using/gameday-card/): a QR code for gameday-scoreboard.com between games, for a panel other people see.
 - [Football: NFL and college](/using/football/)

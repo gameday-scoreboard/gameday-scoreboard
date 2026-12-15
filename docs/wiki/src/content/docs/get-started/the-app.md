@@ -50,20 +50,31 @@ In both apps the Board follows the device page's Home tab:
 - **Panel on**, **Brightness** and **Showing** sit together, with **Refresh scores**. When **Showing** is on **Effects**, the effect, palette, speed and intensity show under it.
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
-:::note[Coming in the next app update]
-When **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Customize** tab.
-:::
+On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Customize** tab.
 
 :::note[Coming in the next app update]
-On iPhone and Android, when **Showing** is on **Weather**, the line under it says the page stays up until you pick another one and names the place its forecast is for. With no town set, it asks you to set your town first, in **Display > Weather**. On iPhone, **Set your town** (or **Change your town**, once one is set) under **Showing** opens it. It shows once the panel runs firmware with the Weather page.
+The Android app gets **Effect playlist** under the effect controls on the Board too.
 :::
 
+On iPhone, when **Showing** is on **Weather**, the line under it says the page stays up until you pick another one and names the place its forecast is for. With no town set, it asks you to set your town first, in **Display > Weather**. **Set your town** (or **Change your town**, once one is set) under **Showing** opens it. It shows once the panel runs firmware with the Weather page.
+
 :::note[Coming in the next app update]
+On Android, when **Showing** is on **Weather**, the line under it says the page stays up until you pick another one and names the place its forecast is for, or asks you to set your town first, in **Display > Weather**.
+:::
+
 On iPhone, when **Showing** is on anything but **Scoreboard**, the top of the Board says what the panel is showing in place of the game, like "Showing the clock", "Showing effects", "Showing flights" or "Showing the weather". On **Smart board** it draws your [Smart board](/using/smart-board/) rows in their colors, or says "Send rows from Home Assistant" while every row is empty. The rows are read only here: change them from Home Assistant or the device page. Pick **Scoreboard** and the game is back.
-:::
 
 :::note[Coming in the next app update]
 On Android, when **Showing** is on another page than **Scoreboard**, the top of the Board says what the panel is showing instead of the game, like **Showing the clock** or **Showing the weather**. On the **Smart board** it shows the board's rows in their colors, as the panel draws them, or **Send rows from Home Assistant** while every row is empty. The app shows the rows but doesn't change them; send them from Home Assistant or the device page. See [Smart board](/using/smart-board/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with them:
+
+- On any page but **Scoreboard** and **Effects**, the top of the Board shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
+- On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
+- On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within** and **Your window faces** for Flights. A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
+- **Games take over** is there too. On, one of your games takes the panel near its start and the page comes back after the final. While a game has it, the Board says **Your game has the panel**, with **Back to Weather now** (or Flights).
 :::
 
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of the Board until it's back. If the panel doesn't answer at all, the Board says **Can't reach** and the panel's name, with what to check.
@@ -72,13 +83,13 @@ When the panel shows its thermometer or plug in the corner, the Board shows the 
 
 On iPhone, while the night schedule has the panel dimmed or dark, the Board says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
-:::note[Coming in the next app update]
 Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. The Board then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours there's no button, since the game already has the panel lit. The next night the schedule runs as usual.
-:::
 
 ### Teams
 
 - **Favorites**, in priority order. **Add a favorite** opens the team chooser. Each team can move up or down or come out of the list. See [Favorite teams](/using/favorites/).
+
+On iPhone, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team in each, once the panel runs firmware with them. Both leagues are in **Live games**, a playlist's **Sports** and the remote buttons' lists too. During a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1.
 
 :::note[Coming in the next app update]
 On Android, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team. Both leagues are also among the **Live games** leagues, a playlist's **Sports** and the **Remote buttons** pickers. They show once the panel runs firmware with them.
@@ -86,10 +97,10 @@ On Android, the chooser has an **NCAAW** tab for women's college basketball and 
 On Android, during a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like **Set 3 1-1**. The final shows the sets, like 3-1.
 :::
 
-:::note[Coming in the next app update]
-On iPhone and Android, the chooser has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Hockey** group after the NHL.
+On iPhone, the chooser has an **NCAAH** tab for men's college hockey, with every Division I team, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the **Remote buttons** pickers list it in the **Hockey** group after the NHL. A college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
 
-On iPhone and Android, a college hockey game that ends tied after overtime shows **Final, tie** on the Board, and a college team's record reads wins, losses and ties, like 7-4-2.
+:::note[Coming in the next app update]
+The Android app gets the **NCAAH** tab too, with college hockey in the same lists, **Final, tie** on the Board and records with ties.
 :::
 
 :::note[Coming in the next app update]
@@ -98,26 +109,26 @@ On iPhone and Android, the chooser has an **NWSL** tab with the league's 16 club
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
-:::note[Coming in the next app update]
-Each league tab in the chooser starts with that league's games today, under the same headings as **On now**, with all of the league's teams after them under a **Teams** heading. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count, like **Final (3)**; tap the heading to open one. A league with no games today shows just its teams. A search still lists teams from every league, with no games.
-:::
+On iPhone, each league tab in the chooser starts with that league's games today, under the same headings as **On now**, with all of the league's teams after them under a **Teams** heading. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count, like **Final (3)**; tap the heading to open one. A league with no games today shows just its teams. A search still lists teams from every league, with no games.
 
 :::note[Coming in the next app update]
-On iPhone, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team in each, once the panel runs firmware with them. Both leagues are in **Live games**, a playlist's **Sports** and the remote buttons' lists too. During a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1.
+The Android app's league tabs start with the league's games today too.
 :::
 
 - **Playing** and **Playlists**, for groups of your favorites. See [Playlists](/using/favorites/#playlists).
 
+On iPhone, each playlist has **Options** under its teams, with the device page's playlist options: **Plays on** (tap the days, then set **From** and **To**), **Only this list's games**, and **Only today's games** (**Same as Favorites**, **On** or **Off**). The playlist's row shows its schedule, like "Weekends 8:00 PM to 2:00 AM". **Options** shows once the panel runs firmware with playlist options. See [Playlists](/using/favorites/#playlists).
+
+On iPhone, **Sports** under a playlist's teams has a button for each league, as on the device page: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, the Board says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
+
+On iPhone, while a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and the Board says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
+
 :::note[Coming in the next app update]
-On iPhone and Android, each playlist has **Options** under its teams, with the device page's playlist options: **Plays on** (tap the days, then set **From** and **To**), **Only this list's games**, and **Only today's games** (**Same as Favorites**, **On** or **Off**). The playlist's row shows its schedule, like "Weekends 8:00 PM to 2:00 AM". **Options** shows once the panel runs firmware with playlist options. See [Playlists](/using/favorites/#playlists).
+On Android, each playlist gets **Options** and **Sports** under its teams, and **Playing** gets the **Tournaments** group, all as above.
 
 On Android, when your favorites cover more than one sport, **Playing** also lists **All football**, **All basketball** and the rest, one for each sport, between **All favorites** and your playlists. **Playlists** no longer has **One per sport**. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
 On Android, **Color** and **Icon** at the bottom of **Options** give the playlist its look, as on the device page: tap one, or **None**. The playlist's row shows its icon in its color (white with no color), or a dot of the color, before its name. So does **Playing**, beside the playing playlist's name and on each playlist in its picker.
-
-On iPhone and Android, **Sports** under a playlist's teams has a button for each league, as on the device page: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, the Board says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
-
-On iPhone and Android, while a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and the Board says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
 :::
 
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
@@ -136,8 +147,10 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 - **Panels**: every panel saved in the app, and new ones nearby.
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
+On iPhone, **Settings > App icon**, under **Team logos**, changes the Game Day icon on your home screen. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch, and a message says the icon changed.
+
 :::note[Coming in the next app update]
-In both apps, **Settings > App icon**, under **Team logos**, changes the Game Day icon on your home screen. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone, a message says the icon changed. On Android, changing it can close the app; open it again from the new icon.
+The Android app gets **Settings > App icon** too, with the same eight icons. On Android, changing it can close the app; open it again from the new icon.
 :::
 
 :::note[Coming in the next app update]
@@ -152,13 +165,11 @@ On iPhone, once the panel runs firmware with setup on its device page, **Walk th
 On iPhone and Android, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
 :::
 
-:::note[Coming in the next app update]
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
-:::
 
 In both apps, Settings has three pages for the panel, like the device page's tabs:
 
-- **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. On Android, the **Celebrations** card also has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
+- **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. **Celebrations** has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is, above **Opponent scores too** (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.
 - **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel size) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
@@ -186,18 +197,16 @@ On Android, **Forget** on the network the panel is on says what happens before y
 On Android, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on, marks the ones it already knows **Saved** and an open one **Open**. Tap one to fill in its name, then enter the password, or leave it blank for an open one. Type the name of a hidden network instead. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 :::
 
-:::note[Coming in the next app update]
-The iPhone app gets the **Celebrations** choice too, so it's in both apps: **Full**, **Subtle** or **Off**, above **Opponent scores too** in **Celebrations** under **Display**, as on Android. It shows once the panel runs firmware with that setting.
-:::
-
 Each setting has one short line saying what it does. The longer rules are on these pages.
 
 :::note[Coming in the next app update]
 On iPhone, **Ticker** under **Display** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 :::
 
+On iPhone, **Celebrations** under **Display** has a **Big plays** switch under **Opponent scores too**. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off, and the switch shows once the panel runs firmware with it.
+
 :::note[Coming in the next app update]
-On iPhone and Android, **Celebrations** under **Display** has a **Big plays** switch under **Opponent scores too**. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off, and the switch shows once the panel runs firmware with it.
+The Android app gets the **Big plays** switch under **Celebrations** too.
 :::
 
 :::note[Coming in the next app update]
@@ -210,10 +219,10 @@ On Android, the **Ticker** card under **Display** has an **Other games' scores**
 
 On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). Its **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
 
+On iPhone, **Display** has a **Live pictures** section after the ticker, with the **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has no section (see [Live pictures](/using/device-page/#live-pictures)). The section shows once the panel runs firmware with them.
+
 :::note[Coming in the next app update]
 On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**.
-
-On iPhone, **Display** gets a **Live pictures** section after the ticker too, with the same **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has no section (see [Live pictures](/using/device-page/#live-pictures)). The section shows once the panel runs firmware with them.
 :::
 
 :::note[Coming in the next app update]
@@ -238,11 +247,7 @@ On Android, the **Golf leaderboard** card in the **Between games** list under **
 
 On iPhone and Android, **Display** has a **Weather** section after **Between games**, like the device page's: type your town or a US ZIP code in **Town or ZIP code** and tap **Look up**. The line under the box says what the panel found, like **Found: Coppell, Texas**, and the last line says when the forecast was last read (see [Set your town](/using/weather/#set-your-town)). The section has its own **Weather card** switch until the panel runs firmware with the list of cards; then the switch is the list's **Weather** row. To forget the town, clear the box and tap **Look up**. The section shows once the panel runs firmware with the weather card.
 
-On Android, the **Weather** section also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on the Board also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
-
-:::note[Coming in the next app update]
-The iPhone app gets **Degrees** in its **Weather** section and the kickoff forecast on the Board too, so both are in both apps.
-:::
+In both apps, the **Weather** section also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on the Board also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
 On iPhone and Android, the **Weather** section also has the device page's **Bottom line**, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). It shows once the panel runs firmware with the setting.
@@ -252,20 +257,16 @@ On iPhone and Android, the **Weather** section also has the device page's **Bott
 
 On iPhone and Android, **Display** has the device page's **Game-day wake** and **After the game**, under the night schedule in **Screen** on iPhone and under ticker speed in the **Screen** card on Android: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on **Turn off** or **Show the clock**, and the line under **After the game** says what the panel will do. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). They show once the panel runs firmware with them.
 
-:::note[Coming in the next app update]
-On iPhone and Android, **After the game** also has **Show the Smart board**: your [Smart board](/using/smart-board/) rows between games, until the **Turns on** time before your next game, then the scoreboard. **Turns on** shows with it too. It shows once the panel runs firmware with the Smart board.
-:::
+On iPhone, **After the game** also has:
+
+- **Show the Smart board**: your [Smart board](/using/smart-board/) rows between games, until the **Turns on** time before your next game, then the scoreboard. It shows once the panel runs firmware with the Smart board.
+- **Show the weather**: the [Weather](/using/weather/) page between games, until the **Turns on** time before your next game. It shows once the panel runs firmware with the Weather page.
+- **Show effects**: the effect the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game. See [Between games](/using/effects/#between-games).
+
+**Turns on** shows with each of them too. With **After the game** on **Show effects**, a **Holiday effects** switch shows under it, as on the device page. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day. It's on until you turn it off, and the switch shows once the panel runs firmware with holiday effects. See [Holiday effects](/using/effects/#holiday-effects).
 
 :::note[Coming in the next app update]
-On iPhone, **After the game** also has **Show the weather**: the [Weather](/using/weather/) page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. It shows once the panel runs firmware with the Weather page.
-:::
-
-:::note[Coming in the next app update]
-On iPhone and Android, **After the game** also has **Show effects**: the effect the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game. See [Between games](/using/effects/#between-games).
-:::
-
-:::note[Coming in the next app update]
-On iPhone and Android, with **After the game** on **Show effects**, a **Holiday effects** switch shows under it, as on the device page. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day. It's on until you turn it off, and the switch shows once the panel runs firmware with holiday effects. See [Holiday effects](/using/effects/#holiday-effects).
+On Android, **After the game** gets **Show the Smart board** and **Show effects** too, each with **Turns on**, and **Holiday effects** under **Show effects**.
 :::
 
 :::note[Coming in the next app update]
@@ -279,29 +280,33 @@ On Android, **Customize** has a **Flights** card after **Date countdown**, like 
 :::
 
 :::note[Coming in the next app update]
-On Android, **Customize** has an **F1** card after **Flights**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. With **Showing** on the Board set to **F1**, the top of the Board says **Showing F1**, and the same status line shows under **Showing**, with **F1 settings under Customize**. The card shows once the panel runs firmware with the F1 page. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
+On Android, **Live games** has **F1**, **Golf** and **UFC** chips after the leagues, on the Board and on **Teams**, like the device page's. With one on, the Scoreboard puts that sport's page up while a race, a round or a bout is on, and **Showing** stays on **Scoreboard** (see [Choosing the leagues](/using/modes/#choosing-the-leagues)). On the Board, a chip moves the panel to **Live games** as a league chip does; on **Teams**, a panel in **Favorite teams** stays there and keeps the chips for **Live games**. The chips show once the panel runs firmware with them. **Showing** no longer offers **F1**, **Golf** or **UFC**.
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and under **Showing** a line says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings under Customize**. **Customize** has a **Golf page** card after **F1**, like the device page's: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam** (PGA Tour only), where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
+On Android, **Teams** has an **F1** card after **Live games**, like the device page's: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver** (at least one stays on), **Moments**, **Follow** (**Nobody**, or one of this weekend's drivers by their three-letter code, like **NOR**), and the status line, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. The card shows once the panel runs firmware with the F1 page. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and under **Showing** a line says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. **UFC settings under Customize** opens the settings. The demo panel has a fight card to try.
-
-**Customize** has a **UFC** card after **Golf page**, like the device page's. **Fight cards** is how much of every card shows: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on in **Settings**; tap a fighter to follow them, and tap again to stop. The card and the link show once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow).
+On Android, **Teams** has a **Golf** card after **F1**, like the device page's, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page): a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam** (PGA Tour only), where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 :::note[Coming in the next app update]
-On Android, **Showing** on the Board offers **Score ticker**, after **UFC**, once the panel runs firmware with the [Score ticker](/using/score-ticker/). While it's on **Score ticker**, the top of the Board says **Showing the score ticker**, and a line under **Showing** says which games it runs and that **Ticker speed** in **Settings > Display** sets its pace. The app doesn't list the games. The demo panel shows three made-up ones, as the panel draws them: one on now, one final and one later today.
+On Android, **Teams** has a **UFC** card after **Golf**, like the device page's, once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow). **Fight cards** is how much of every card shows: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on in **Settings**; tap a fighter to follow them, and tap again to stop. At the bottom a line says what the [UFC page](/using/ufc/) is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. The demo panel has a fight card to try.
 :::
 
-:::note[Coming in the next app update]
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
-:::
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**, under **Facing**: **Take turns**, **Radar**, **Out the window** or **Flight board** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with rare planes, **Flights** on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
+:::
+
+:::note[Coming in the next app update]
+On Android, with **Showing** on the Board set to **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under it, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [Flights](/using/flights/).
 :::
 
 :::note[Coming in the next app update]
@@ -318,30 +323,26 @@ On iPhone, **Showing** on the Board offers **UFC**, after **Golf**, once the pan
 **UFC settings** under **Showing** opens **UFC** on **Customize**, like the device page's UFC card (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. With **Fight cards** off, the line under **Showing** says when no fighter you follow is on the card. The settings show once the panel runs firmware with them, and the demo panel's fighter search finds the two fighters in its main event.
 :::
 
-:::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **Score ticker**, after **UFC**, once the panel runs firmware with the [Score ticker](/using/score-ticker/). While it's on **Score ticker**, the top of the Board says **Showing the score ticker**, and the line under **Showing** says it stays up until you pick another page, which games it runs, and that **Ticker speed** under **Settings > Display** sets its pace. The demo panel draws three of its games the way the panel does: one on now with its clock in gold, one final in gray with the loser's score dimmed, and one later today with its start time in blue.
-:::
-
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
+
+On iPhone, the pickers group their choices by sport, as on the device page: your playlists first, then under each sport **All NFL live games** for each league, **My football teams**, your favorites in that sport, and **Another NFL team...**, which opens every team in that league. A team that isn't one of your favorites goes on the button only: **Favorites** marks it **Button only**, and tapping it in **Add a favorite** makes it a full favorite. With 16 favorites already, the app says your favorites are full and leaves the button as it was. See [One league's live games](/using/remote/#one-leagues-live-games) and [A team on a button only](/using/remote/#a-team-on-a-button-only). They show once the panel runs firmware with those choices.
 
 :::note[Coming in the next app update]
 On Android, once the panel runs firmware with them, the pickers group their choices by sport, as on the device page: your playlists first, then under each sport **All NFL live games** for each league, **My football teams**, your favorites in that sport, and **Another NFL team...**, which opens the team chooser on that league. A team that isn't one of your favorites goes on the button only: **Favorites** on **Teams** marks it **Button only**, and tapping it in **Add a favorite** makes it a full favorite. With 16 favorites already, the app says your favorites are full and leaves the button as it was. While a league button is in use, the Board says so under **Live games**. See [One league's live games](/using/remote/#one-leagues-live-games) and [A team on a button only](/using/remote/#a-team-on-a-button-only).
 :::
 
-:::note[Coming in the next app update]
-On iPhone and Android, the pickers also offer **Live games**, after **All favorites**: a press switches the panel to Live games with the leagues it already has (see [The numbered buttons](/using/remote/#the-numbered-buttons)). It shows once the panel runs firmware with that choice.
-:::
+On iPhone, the pickers also offer **Live games**, after **All favorites**: a press switches the panel to Live games with the leagues it already has (see [The numbered buttons](/using/remote/#the-numbered-buttons)). It shows once the panel runs firmware with that choice.
+
+On iPhone, the pickers also offer the pages under **Showing**, after **Nothing**: **Scoreboard**, **Clock**, **Smart board** and **Effects**. A press puts the panel on that page. Picking **Effects** saves the effect the panel is set to right then, and the picker shows it with its palette, like **Effects: Rain, Ocean**. Tap **Change** under that button to open its own **Effect**, **Palette**, **Speed** and **Intensity**. Changing them changes only the button, not what the panel is playing now. Tap **Done** to close them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with those choices.
 
 :::note[Coming in the next app update]
-On iPhone and Android, the pickers also offer the pages under **Showing**, after **Nothing**: **Scoreboard**, **Clock**, **Smart board** and **Effects**. A press puts the panel on that page. Picking **Effects** saves the effect the panel is set to right then, and the picker shows it with its palette, like **Effects: Rain, Ocean**. Tap **Change** under that button to open its own **Effect**, **Palette**, **Speed** and **Intensity**. Changing them changes only the button, not what the panel is playing now. Tap **Done** to close them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with those choices.
+On Android, the pickers get **Live games** and the pages under **Showing** too, with an Effects button's own effect.
 :::
+
+On iPhone, the pickers also offer your [effect playlists](/using/effects/#effect-playlists) under **Showing**, after **Effects**, each by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](/using/remote/#a-button-that-plays-an-effect-playlist).
 
 :::note[Coming in the next app update]
 On Android, the pickers also offer your [effect playlists](/using/effects/#effect-playlists) under **Showing**, after **Effects**, each by name, like **Effect playlist: Party**. A press puts the panel on Effects and plays that playlist from its first effect. Only effect playlists with effects in them are listed. A button on one you delete or take every effect out of says so and plays its own favorite for now, and the picker shows it as **Effect playlist: Party (gone)**. See [A button that plays an effect playlist](/using/remote/#a-button-that-plays-an-effect-playlist). They show once the panel runs firmware with effect playlists.
-:::
-
-:::note[Coming in the next app update]
-On iPhone, the pickers group their choices by sport, as on the device page: your playlists first, then under each sport **All NFL live games** for each league, **My football teams**, your favorites in that sport, and **Another NFL team...**, which opens every team in that league. A team that isn't one of your favorites goes on the button only: **Favorites** marks it **Button only**, and tapping it in **Add a favorite** makes it a full favorite. With 16 favorites already, the app says your favorites are full and leaves the button as it was. See [One league's live games](/using/remote/#one-leagues-live-games) and [A team on a button only](/using/remote/#a-team-on-a-button-only). They show once the panel runs firmware with those choices.
 :::
 
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
@@ -370,12 +371,14 @@ Under that, **Try it on my panel** lists what's on the Beta Lab's shelves in you
 
 The panel list is **Settings > Panels**, and it's what the Board shows until you have a panel. It shows each panel's nickname, with a dot for online and **Offline** next to a panel the app can't reach.
 
-:::note[Coming in the next app update]
-On iPhone and Android:
+On iPhone:
 
-- When the app can't reach any of your panels at once, the rows say **Reconnecting** and the app tries again every few seconds. A phone that was asleep can take a moment to find your panels on the network, even though they're fine. If none answers for three minutes, the rows say **Offline** and the list suggests turning Wi-Fi off and on (in Control Center on iPhone, in Quick Settings on Android).
+- When the app can't reach any of your panels at once, the rows say **Reconnecting** and the app tries again every few seconds. A phone that was asleep can take a moment to find your panels on the network, even though they're fine. If none answers for three minutes, the rows say **Offline** and the list suggests turning Wi-Fi off and on in Control Center.
 - The dots start fresh each time you open the app, so you never see one left over from earlier.
 - A panel you give a new name in its own config stays in your list under the new name, with its nickname.
+
+:::note[Coming in the next app update]
+The Android app's panel list does the same, and suggests turning Wi-Fi off and on in Quick Settings.
 :::
 
 :::note[Coming in the next app update]
@@ -414,7 +417,7 @@ With no panel saved yet, the panel list has **Try a demo panel**. It opens a dem
 
 ## If the app doesn't list your panel
 
-Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. To see both, hold the button on the controller for about 1.5 seconds.
+Add it by address. On the panel list, tap **+** and enter the panel's name, like `gameday-2f6a70.local`, or its IP address, like `192.168.1.50`. To see both, hold the button on top of the scoreboard for about 1.5 seconds.
 
 :::note[Coming in the next app update]
 In the Android and iPhone apps, **Add** checks that a Game Day panel answers at the address before it saves it. The button reads **Checking...** while it does, for up to about 10 seconds. A panel that answers is added. If none does, nothing is saved, what you typed stays in the box, and the app says why.
@@ -430,11 +433,11 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 
 The QR code the panel shows during setup, when it has lost Wi-Fi, and on a Wi-Fi that wants a sign-in, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
 
-Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the button on the controller for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
+Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the top button for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 
 ## Without the app
 
 You don't need the app to use the panel.
 
 - **To put it on Wi-Fi**, join the panel's own hotspot from any phone or laptop. It's named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`, and a setup page opens when you join it. See [Set up your panel](/get-started/setup/#without-the-app-use-the-panels-hotspot).
-- **To pick your team and change settings**, open the panel's device page: hold the button on the controller for about 1.5 seconds and scan the QR code, or type the `gameday-xxxxxx.local` name or IP address shown under it in any browser on the same Wi-Fi. Everything the app sets is there. See [The device page](/using/device-page/).
+- **To pick your team and change settings**, open the panel's device page: hold the top button for about 1.5 seconds and scan the QR code, or type the `gameday-xxxxxx.local` name or IP address shown under it in any browser on the same Wi-Fi. Everything the app sets is there. See [The device page](/using/device-page/).

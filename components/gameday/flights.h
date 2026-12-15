@@ -45,12 +45,9 @@ constexpr float kRouteFitSlackKm = 150.0f;
 // "Overhead in 40 s": the plane passes within 2 km in the next 3 minutes.
 constexpr float kOverheadKm = 2.0f;
 constexpr float kOverheadS = 180.0f;
-// The owner's window takes in 60 degrees either side of where it faces.
-constexpr float kFacingHalfDeg = 60.0f;
-// The card keeps its plane until another is nearer by more than 25% of its
-// distance, and by at least 1 km.
-constexpr float kKeepRatio = 0.25f;
-constexpr float kKeepKm = 1.0f;
+// The card keeps its plane until another is higher in the sky by more than
+// this many degrees.
+constexpr float kKeepDeg = 5.0f;
 // Climbing or descending at this rate or more gets an arrow.
 constexpr int16_t kVrateLevelFpm = 250;
 // The geometry is all single precision: the ESP32-S3 does float in hardware,
@@ -60,8 +57,8 @@ constexpr float kKmPerNm = 1.852f;
 constexpr float kKmPerMi = 1.609344f;
 
 // Look on the device page's Flights card: 0 the looks take turns, 1 the
-// radar, 2 out the window, 3 the flight board (flights_looks.h).
-constexpr uint8_t kFlLookPicks = 4;
+// radar, 2 out the window, 3 the flight board, 4 the trip (flights_looks.h).
+constexpr uint8_t kFlLookPicks = 5;
 // The flrad setting's steps, the default second.
 constexpr uint8_t kFlRadiusSteps = 5;
 constexpr uint8_t kFlRadiusDefault = 1;
@@ -77,6 +74,7 @@ struct Plane {
   bool ground{false};
   bool emergency{false};
   uint8_t military{0};
+  uint8_t interesting{0};  // adsb.lol's "interesting" flag: government, NASA, a famous plane
   int16_t vrate_fpm{0};
   float gs_kt{NAN};
   float track{NAN};  // degrees true
@@ -151,15 +149,6 @@ inline const char *compass8(float deg) {
   return std::isfinite(d) ? kDirs[(int) ((d + 22.5f) / 45.0f) % 8] : "";
 }
 
-// Whether a bearing is in view of a window facing `facing`: 0 any way, 1 to 8
-// for N, NE, E, SE, S, SW, W, NW.
-inline bool facing_ok(float brg_deg, uint8_t facing) {
-  if (facing == 0 || facing > 8)
-    return true;
-  float diff = fabsf(fl_wrap360(brg_deg - (facing - 1) * 45.0f + 180.0f) - 180.0f);
-  return diff <= kFacingHalfDeg;
-}
-
 inline void plane_locate(Plane &p, float home_lat, float home_lon) {
   p.dist_km = haversine_km(home_lat, home_lon, p.lat, p.lon);
   p.brg_deg = bearing_deg(home_lat, home_lon, p.lat, p.lon);
@@ -210,33 +199,125 @@ inline Cpa plane_cpa(const Plane &p) {
 
 inline bool cpa_overhead(const Cpa &c) { return c.km < kOverheadKm && c.secs > 0 && c.secs < kOverheadS; }
 
+// How high the plane is in the owner's sky, in degrees over the horizon; -90
+// on the ground or with no altitude. Flat earth: at the page's 80 km at most,
+// the curve takes a fraction of a degree.
+inline float plane_elev_deg(const Plane &p) {
+  if (p.ground || p.alt_ft == kAltUnknown)
+    return -90.0f;
+  return atan2f((float) p.alt_ft * 0.0003048f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
+}
+
+// ---- Rare planes -------------------------------------------------------------
+
+// Which planes count as rare (the flkind setting): military ones only, or
+// those and the notable ones too (adsb.lol's interesting flag and the types
+// in kRareTypes). Stored so that 0, an old blob's spare byte, is Notable.
+enum class FlRareKind : uint8_t { NOTABLE = 0, MILITARY = 1 };
+constexpr uint8_t kFlRareKinds = 2;
+// What the rare planes do (the flrare setting): jump to the card on Flights
+// with a banner, or nothing. Stored so that 0, an old blob's spare byte, is
+// On Flights.
+enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1 };
+constexpr uint8_t kFlRareModes = 2;
+
+// Why a plane is rare, for its banner.
+enum class FlRare : uint8_t { NONE, MILITARY, NOTABLE, TYPE };
+
+// Standout types by ICAO type code, each the code and a line about it with a
+// NUL after each, laid out as kAirlines is. At most 20 characters a line.
+constexpr char kRareTypes[] =
+    "A388\0" "Biggest airliner\0"
+    "B748\0" "Jumbo jet\0"
+    "B744\0" "Jumbo jet\0"
+    "B742\0" "Jumbo jet\0"
+    "A3ST\0" "Airbus Beluga\0"
+    "A337\0" "Airbus BelugaXL\0"
+    "BLCF\0" "747 Dreamlifter\0"
+    "A124\0" "Antonov An-124\0"
+    "A225\0" "Antonov An-225\0"
+    "C5M\0" "C-5 Galaxy\0"
+    "B52\0" "B-52 bomber\0"
+    "B1\0" "B-1 bomber\0"
+    "B2\0" "B-2 stealth bomber\0"
+    "U2\0" "U-2 spy plane\0"
+    "E3TF\0" "AWACS radar plane\0"
+    "E3CF\0" "AWACS radar plane\0"
+    "E6\0" "E-6 Mercury\0"
+    "V22\0" "V-22 Osprey\0"
+    "H47\0" "Chinook\0"
+    "H60\0" "Black Hawk\0"
+    "CONC\0" "Concorde\0"
+    "DC3\0" "Douglas DC-3\0"
+    "B17\0" "B-17 bomber\0"
+    "B29\0" "B-29 bomber\0"
+    "P51\0" "P-51 Mustang\0"
+    "SPIT\0" "Spitfire\0"
+    "MD11\0" "MD-11\0"
+    "DC10\0" "DC-10\0";
+
+// The line about a standout type; nullptr for any other.
+inline const char *rare_type_line(const char *type) {
+  if (type == nullptr || type[0] == '\0')
+    return nullptr;
+  for (const char *e = kRareTypes; *e;) {
+    const char *line = e + strlen(e) + 1;
+    if (strcmp(e, type) == 0)
+      return line;
+    e = line + strlen(line) + 1;
+  }
+  return nullptr;
+}
+
+// Why the plane is rare for the owner's kind, NONE when it isn't. On the
+// ground it isn't: it has to be up there to look at.
+inline FlRare plane_rare(const Plane &p, FlRareKind kind) {
+  if (p.ground)
+    return FlRare::NONE;
+  if (p.military)
+    return FlRare::MILITARY;
+  if (kind == FlRareKind::MILITARY)
+    return FlRare::NONE;
+  if (rare_type_line(p.type) != nullptr)
+    return FlRare::TYPE;
+  return p.interesting ? FlRare::NOTABLE : FlRare::NONE;
+}
+
 // ---- Which plane gets the card -----------------------------------------------
 
-// The index of the plane for the card, -1 for none. With a facing set, only
-// planes in view of the window count, unless none is. The current plane
-// (current_hex, "" or nullptr for none) stays while it is in the read and in
-// view, until another is nearer by the keep margin.
-inline int pick_card(const Sky &sky, const char *current_hex, uint8_t facing) {
-  bool any_in_view = false;
-  for (uint8_t i = 0; i < sky.n && !any_in_view; i++)
-    any_in_view = facing_ok(sky.p[i].brg_deg, facing);
-  auto eligible = [&](uint8_t i) { return !any_in_view || facing_ok(sky.p[i].brg_deg, facing); };
-  int best = -1;
-  for (uint8_t i = 0; i < sky.n; i++)
-    if (eligible(i) && (best < 0 || sky.p[i].dist_km < sky.p[best].dist_km))
-      best = i;
-  if (best < 0 || current_hex == nullptr || current_hex[0] == '\0')
-    return best;
+// How much the card wants the plane: a rare one first (when rare planes are
+// on), then one about to pass overhead, then the highest in the sky.
+inline float card_score(const Plane &p, FlRareMode mode, FlRareKind kind) {
+  float score = plane_elev_deg(p);
+  if (cpa_overhead(plane_cpa(p)))
+    score += 180.0f;
+  if (mode != FlRareMode::OFF && plane_rare(p, kind) != FlRare::NONE)
+    score += 360.0f;
+  return score;
+}
+
+// The index of the plane for the card, -1 for none. The current plane
+// (current_hex, "" or nullptr for none) stays while it is in the read, until
+// another scores higher by kKeepDeg; one about to pass overhead or a rare one
+// always takes the card from one that isn't.
+inline int pick_card(const Sky &sky, const char *current_hex, FlRareMode mode = FlRareMode::OFF,
+                     FlRareKind kind = FlRareKind::NOTABLE) {
+  int best = -1, cur = -1;
+  float best_score = 0, cur_score = 0;
   for (uint8_t i = 0; i < sky.n; i++) {
-    if (strcmp(sky.p[i].hex, current_hex) != 0)
-      continue;
-    if (!eligible(i))
-      return best;
-    float cur = sky.p[i].dist_km;
-    float margin = fmaxf(cur * kKeepRatio, kKeepKm);
-    return sky.p[best].dist_km < cur - margin ? best : i;
+    const float sc = card_score(sky.p[i], mode, kind);
+    if (best < 0 || sc > best_score) {
+      best = i;
+      best_score = sc;
+    }
+    if (current_hex != nullptr && current_hex[0] != '\0' && strcmp(sky.p[i].hex, current_hex) == 0) {
+      cur = i;
+      cur_score = sc;
+    }
   }
-  return best;
+  if (cur < 0)
+    return best;
+  return best_score > cur_score + kKeepDeg ? best : cur;
 }
 
 // ---- Names -------------------------------------------------------------------
@@ -595,6 +676,18 @@ inline const char *where_text(char *out, size_t n, const Plane &p, bool metric) 
   return out;
 }
 
+// Where to look for the plane: "Look up 52° NE", or "52° NE" short; "Low in
+// the NE" ("Low NE") under 5 degrees.
+inline const char *look_text(char *out, size_t n, const Plane &p, bool words) {
+  const float e = plane_elev_deg(p);
+  const char *dir = compass8(p.brg_deg);
+  if (e < 5.0f)
+    snprintf(out, n, words ? "Low in the %s" : "Low %s", dir);
+  else
+    snprintf(out, n, words ? "Look up %d\u00B0 %s" : "%d\u00B0 %s", (int) lroundf(e), dir);
+  return out;
+}
+
 // 1 climbing, -1 descending, 0 level.
 inline int vrate_dir(int16_t fpm) { return fpm >= kVrateLevelFpm ? 1 : fpm <= -kVrateLevelFpm ? -1 : 0; }
 
@@ -761,6 +854,7 @@ inline bool read_plane(JsonObjectConst a, Plane &p, float &seen_s) {
   p.emergency = plane_emergency(fl_text(a, "squawk"), fl_text(a, "emergency"));
   float flags = fl_num(a, "dbFlags", 0, 65535);
   p.military = (uint8_t) (std::isfinite(flags) ? (int) flags & 1 : 0);
+  p.interesting = (uint8_t) (std::isfinite(flags) ? ((int) flags >> 1) & 1 : 0);
   seen_s = std::isfinite(seen) ? seen : 0.0f;
   return true;
 }

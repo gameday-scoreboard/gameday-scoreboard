@@ -9,7 +9,7 @@ Find what you're seeing, then try the fix. Each entry ends with why it happens, 
 
 ## The app can't find my panel
 
-Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (on iPhone, **Settings > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on the controller for about 1.5 seconds and the panel shows both for 20 seconds.
+Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (on iPhone, **Settings > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
 
 :::note[Coming in the next app update]
 In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
@@ -103,9 +103,9 @@ Look at **Signal** under **Diagnostics** on the device page's Device tab. It's i
 
 ## I need to reset Wi-Fi
 
-Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the button on the controller if you can't reach the page:
+Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the top button if you can't reach the page:
 
-1. Hold the button. At about 1.5 seconds the panel shows its address.
+1. Hold the top button. At about 1.5 seconds the panel shows its address.
 2. At 5 seconds it says **Keep holding to reset Wi-Fi** and counts down.
 3. At 10 seconds it says **Let go to reset Wi-Fi**. Let go now, before 20 seconds, and it says **Wi-Fi reset, Restarting**.
 
@@ -113,7 +113,7 @@ Keep holding past 20 seconds and letting go does a factory reset instead, so let
 
 **Why:** a Wi-Fi reset restarts the panel into setup for 15 minutes, keeping its saved networks, so you can put it on a new network from the Game Day app or its hotspot. Your team, favorites and other settings stay as they were. See [Buttons and resets](/using/buttons-and-resets/).
 
-Nothing resets while you hold the button. Letting go does what the screen says:
+Nothing resets while you hold the top button. Letting go does what the screen says:
 
 | Hold for | The panel says | Let go and |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ Nothing resets while you hold the button. Letting go does what the screen says:
 | 20 seconds | **Let go to erase all** | Factory reset |
 | 30 seconds | **Let go to cancel** | Nothing resets |
 
-After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15 minutes. Unplug it and plug it back in, or wait out the 15 minutes, and it rejoins the Wi-Fi it already knows. Holding the button on a panel that's switched off turns it on, so you can see the countdown.
+After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15 minutes. Unplug it and plug it back in, or wait out the 15 minutes, and it rejoins the Wi-Fi it already knows. Holding the top button on a panel that's switched off turns it on, so you can see the countdown.
 
 ## Start over from scratch
 
@@ -133,11 +133,11 @@ After a reset from the device page, leave the page open. Once the app puts the p
 
 A [USB install](/get-started/install-firmware/) erases everything too.
 
-No app and no device page? Hold the button on the controller. At 20 seconds the panel says **Let go to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Let go to cancel**, and let go.
+No app and no device page? Hold the top button. At 20 seconds the panel says **Let go to erase all**. Let go then for a factory reset. Changed your mind? Keep holding to 30 seconds, until it says **Let go to cancel**, and let go.
 
 ## The screen is dark
 
-Press the button on the panel once. A quick press turns the screen on and off, so a dark panel may only be turned off.
+Press the top button once. A quick press turns the screen on and off, so a dark panel may only be turned off.
 
 Still dark? Check it's on the power supply that came with it, not a phone charger or a USB port. Dark only at night? That's the night schedule: see [The panel goes dark or dim at night](#the-panel-goes-dark-or-dim-at-night). If none of that helps, see the next section.
 

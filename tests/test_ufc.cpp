@@ -86,6 +86,15 @@ static UfcCard card(const char *name) {
   return c;
 }
 
+static UfcResult result(const char *name, uint32_t bout) {
+  std::string doc = slurp((std::string("fixtures/ufc/status_") + name + ".json").c_str());
+  UfcResult r;
+  StrSource src(doc);
+  CHECK(parse_ufc_result_from(src, bout, r));
+  CHECK_EQ(r.bout, bout);
+  return r;
+}
+
 static UfcFollow follow(UfcCards cards, const char *fighters = "") {
   UfcFollow f{};
   f.cards = (uint8_t) cards;
@@ -827,9 +836,12 @@ static void test_frames() {
   in.info = nullptr;
   in.clock_s = ufc_clock_left(c.bout[12], 1000, 50000);
   CHECK_EQ((int) in.clock_s, 228);
+  const UfcResult co_ko = result("ko", c.bout[12].id);  // "Punches", R4 3:48
+  in.result = &co_ko;
   Frame fw(128, 64), fn(64, 64);
   draw_both("final", in, fw, fn);
-  ufc_big_text(big, sizeof(big), c.bout[12], 0);
+  in.result = nullptr;
+  ufc_big_text(big, sizeof(big), c.bout[12], 0, &co_ko);
   CHECK_STR(big, "3:48");
   CHECK(fw.count(kUfcRed, 0, 0, 63, 8) > 20);  // MACHADO GARRY won, in red
   CHECK_EQ(fw.count(kUfcBlue, 64, 0, 127, 8), 0);
@@ -895,9 +907,9 @@ static void test_frames() {
   CHECK_STR(st, "UP NEXT");
   // A final with no finish time: nothing where the clock goes
   UfcCard p = card("card_prefight.json");
-  ufc_big_text(big, sizeof(big), p.bout[0], 0);
+  ufc_big_text(big, sizeof(big), p.bout[0], 0, nullptr);
   CHECK_STR(big, "");
-  ufc_big_text(big, sizeof(big), w.bout[1], 0);
+  ufc_big_text(big, sizeof(big), w.bout[1], 0, nullptr);
   CHECK_STR(big, "VS");
 
   // No bouts: the message
@@ -1264,15 +1276,6 @@ static void test_week_frames() {
 
 // ---- Results and their splash ----------------------------------------------
 
-static UfcResult result(const char *name, uint32_t bout) {
-  std::string doc = slurp((std::string("fixtures/ufc/status_") + name + ".json").c_str());
-  UfcResult r;
-  StrSource src(doc);
-  CHECK(parse_ufc_result_from(src, bout, r));
-  CHECK_EQ(r.bout, bout);
-  return r;
-}
-
 static void test_results() {
   // ESPN's status documents, one of each way a bout ended
   struct Want {
@@ -1399,6 +1402,112 @@ static void test_results() {
   CHECK_STR(rec, "10-0");
   ufc_record_won(rec, sizeof(rec), "");
   CHECK_STR(rec, "");
+}
+
+// UFC 335's main event (Oliveira vs Lopes, 401913649) as ESPN sent it. At
+// FINAL (04:55:05 UTC) the scoreboard's clock was 4:04, the clock left when
+// the bout stopped, and the core status had "KO/TKO" with no description.
+// At 04:58:25 both had the official R1 0:58, the status with "Punch".
+static void test_finish_time() {
+  UfcCard left = card("card_335_main_final_left.json"), official = card("card_335_main_final_official.json");
+  const int i = ufc_find(left, 401913649);
+  CHECK(i >= 0);
+  CHECK_EQ(ufc_find(official, 401913649), i);
+  const UfcBout &a = left.bout[i], &b = official.bout[i];
+  CHECK(a.state == UfcState::FINAL);
+  CHECK(b.state == UfcState::FINAL);
+  CHECK_EQ((int) a.round, 1);
+  CHECK_EQ((int) a.clock_s, 244);  // 4:04
+  CHECK_EQ((int) b.clock_s, 58);   // 0:58
+  const UfcResult early = result("335_ko_early", a.id), ko = result("335_ko", a.id);
+  CHECK(early.method == UfcMethod::KO);
+  CHECK_STR(early.how, "");
+  CHECK(ko.method == UfcMethod::KO);
+  CHECK_STR(ko.how, "PUNCH");
+
+  // No time while the result has no description, or isn't read, or is
+  // another bout's; the official time once it has one
+  char big[12], st[24];
+  CHECK(!ufc_finish_time_in(a, &early));
+  ufc_big_text(big, sizeof(big), a, 0, &early);
+  CHECK_STR(big, "");
+  ufc_big_text(big, sizeof(big), a, 0, nullptr);
+  CHECK_STR(big, "");
+  UfcResult other = ko;
+  other.bout = a.id + 1;
+  ufc_big_text(big, sizeof(big), b, 0, &other);
+  CHECK_STR(big, "");
+  ufc_big_text(big, sizeof(big), b, 0, &ko);
+  CHECK_STR(big, "0:58");
+  ufc_state_text(st, sizeof(st), a, left, nullptr, &early);
+  CHECK_STR(st, "KO R1");  // the line over it says how all along
+
+  // Every look: nothing on the panel reads 4:04 before the description. The
+  // frame with the early result matches the one with no clock at all.
+  UfcPageIn in;
+  in.bout = i;
+  for (bool faces : {true, false})
+    for (int w : {64, 128}) {
+      in.faces = faces;
+      in.card = &left;
+      in.result = &early;
+      Frame wait(w, 64), blank(w, 64), done(w, 64);
+      ufc_draw(wait.c, in);
+      UfcCard none = left;
+      none.bout[i].clock_s = 0;  // ESPN's "-"
+      in.card = &none;
+      ufc_draw(blank.c, in);
+      CHECK(wait.px == blank.px);
+      in.card = &official;
+      in.result = &ko;
+      ufc_draw(done.c, in);
+      CHECK(done.px != blank.px);
+      if (faces && w == 128) {
+        wait.save("final-335-wait-128");
+        done.save("final-335-official-128");
+      }
+    }
+
+  // The splash, which comes as soon as the KO is read: the round, no time
+  UfcSplash s;
+  s.bout = a.id;
+  ufc_splash_cards(s, a, 0);
+  Frame sw(128, 64), sb(128, 64), so(128, 64);
+  CHECK(ufc_splash_draw(sw.c, a, early, s, 2000));
+  UfcBout zero = a;
+  zero.clock_s = 0;
+  CHECK(ufc_splash_draw(sb.c, zero, early, s, 2000));
+  CHECK(sw.px == sb.px);
+  CHECK(ufc_splash_draw(so.c, b, ko, s, 2000));
+  CHECK(so.px != sb.px);
+
+  // A decision's 5:00, a no contest's, a could-not-continue's and a DQ's
+  // time show at once: ESPN gives them no description, and on 12/12 the
+  // time was already the official one (bout 7's no contest R2 1:28, bout
+  // 10's could not continue R2 2:20)
+  UfcBout t = b;
+  t.clock_s = 300;
+  UfcResult dec;
+  dec.bout = t.id;
+  dec.method = UfcMethod::UNANIMOUS;
+  CHECK(ufc_finish_time_in(t, &dec));
+  t.clock_s = 0;
+  CHECK(!ufc_finish_time_in(t, &dec));  // "-" still
+  t.clock_s = 140;
+  const UfcResult cnc = result("cnc", t.id);
+  CHECK(cnc.method == UfcMethod::OTHER);
+  CHECK_STR(cnc.how, "");
+  CHECK(ufc_finish_time_in(t, &cnc));
+  const UfcResult nc = result("no_contest", t.id), dq = result("dq", t.id), sub = result("sub", t.id);
+  CHECK(ufc_finish_time_in(t, &nc));
+  CHECK(ufc_finish_time_in(t, &dq));
+  CHECK(ufc_finish_time_in(t, &sub));  // "Triangle Choke"
+  UfcResult sub_early = sub;
+  sub_early.how[0] = '\0';
+  CHECK(!ufc_finish_time_in(t, &sub_early));
+  // Only a final bout has a finish time
+  t.state = UfcState::END;
+  CHECK(!ufc_finish_time_in(t, &dec));
 }
 
 // The co-main of 12/5 as ESPN sent it: Submission first, KO/TKO four minutes on
@@ -2558,6 +2667,7 @@ int main(int argc, char **argv) {
   test_when();
   test_week_frames();
   test_results();
+  test_finish_time();
   test_splash_due();
   test_splash_frames();
   test_moments();
