@@ -371,6 +371,71 @@ static void test_rename_delete_restart() {
   }
 }
 
+static void test_index_not_set_aside() {
+  // An unread index that can't be set aside keeps the library off for that
+  // start, so no save replaces it and no later start takes its pictures for
+  // strays.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif");
+  uint32_t ia = 0, ib = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+  }
+  FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
+  fputs("not an index", f);
+  fclose(f);
+  // A folder that isn't empty where index.bad goes makes the rename fail.
+  CHECK(mkdir((g_dir + "/index.bad").c_str(), 0755) == 0);
+  FILE *g = fopen((g_dir + "/index.bad/x").c_str(), "wb");
+  fclose(g);
+  {
+    MediaStore s;
+    CHECK(!s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(!s.ready());
+    uint32_t id = 0;
+    CHECK(upload(s, a, "C", id) == "This panel has no room set aside for a picture library.");
+  }
+  unlink((g_dir + "/index.bad/x").c_str());
+  rmdir((g_dir + "/index.bad").c_str());
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+  }
+  char fa[32], fb[32];
+  snprintf(fa, sizeof(fa), "%08x.gif", (unsigned) ia);
+  snprintf(fb, sizeof(fb), "%08x.gif", (unsigned) ib);
+  CHECK(exists(fa) && exists(fb));
+}
+
+static void test_many_strays() {
+  // Every stray goes, however many: each pass removes one after the folder
+  // is closed.
+  wipe_dir();
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    uint32_t id = 0;
+    std::vector<uint8_t> a = load("box_d2.gif");
+    upload(s, a, "A", id);
+  }
+  for (int i = 0; i < 30; i++) {
+    char name[32];
+    snprintf(name, sizeof(name), "/%08x.png", 0x100 + i);
+    FILE *f = fopen((g_dir + name).c_str(), "wb");
+    fputs("x", f);
+    fclose(f);
+  }
+  CHECK(files_in_dir() == 32);
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  CHECK(s.count() == 1);
+  CHECK(files_in_dir() == 2);
+}
+
 static void test_newer_index() {
   // An index a later release wrote (a newer version) is kept, not read, and
   // the pictures' files stay for that release.
@@ -570,6 +635,8 @@ int main() {
   test_save_fails();
   test_strays();
   test_newer_index();
+  test_index_not_set_aside();
+  test_many_strays();
   test_no_storage();
   wipe_dir();
   rmdir(dir);

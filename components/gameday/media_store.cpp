@@ -58,7 +58,9 @@ bool read_all(int fd, void *data, size_t len) {
 
 // A block of up to 1 MB for checking an upload. PSRAM can be too broken up
 // for one that size, and psram_alloc would abort: here the upload is
-// refused instead.
+// refused instead. It is made per upload and freed at once, not kept: a
+// 1 MB block held for months would take PSRAM the ESPN reads and logos use
+// for an upload that comes a few times a year.
 uint8_t *big_alloc(size_t size) {
 #ifdef ESP_PLATFORM
   return static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM));
@@ -128,6 +130,7 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   // build can't read (a read error, or one a later release wrote) is set
   // aside as index.bad, and the files stay for a build that can.
   bool known = false;
+  int why = 0;  // errno when the index didn't open; 0 when it opened but didn't read
   const int fd = ::open(path, O_RDONLY);
   if (fd >= 0) {
     ::espn::LibIndexHead head{};
@@ -140,13 +143,24 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
     }
     ::close(fd);
   } else {
-    known = errno == ENOENT;
+    why = errno;
+    known = why == ENOENT;
   }
   if (!known) {
     char bad[64];
     snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
-    ESP_LOGW(TAG, "The library's index didn't read (errno %d); kept as index.bad, starting an empty list", errno);
-    ::rename(path, bad);
+    if (why != 0)
+      ESP_LOGW(TAG, "The library's index didn't open (errno %d)", why);
+    else
+      ESP_LOGW(TAG, "The library's index didn't read: a damaged file, or one a later release wrote");
+    // With the index not set aside, the first save would replace it and a
+    // later start would take its pictures for strays, so the library stays
+    // off until a start that can set it aside.
+    if (::rename(path, bad) != 0) {
+      ESP_LOGW(TAG, "Couldn't keep the index as index.bad (errno %d); the library is off until the next start", errno);
+      return false;
+    }
+    ESP_LOGW(TAG, "Kept it as index.bad with every picture file; starting an empty list");
   }
   // A picture whose file is gone or cut short leaves the list.
   int kept = 0;
@@ -195,31 +209,37 @@ bool MediaStore::id_taken_(uint32_t id) const {
 // between a file's move and the index's save) only takes room the owner
 // can't free from the page, so it goes.
 void MediaStore::remove_strays_() {
-  DIR *d = ::opendir(this->dir_);
-  if (d == nullptr)
-    return;
+  // One file a pass, each removed after the folder is closed: LittleFS can
+  // skip an entry when a file goes while the folder is being read.
   char path[64];
   int gone = 0;
-  for (struct dirent *e = ::readdir(d); e != nullptr; e = ::readdir(d)) {
-    const uint32_t id = file_id(e->d_name);
-    if (id == 0)
-      continue;
-    bool listed = false;
-    for (int i = 0; i < this->count_ && !listed; i++) {
-      char name[16];
-      snprintf(name, sizeof(name), "%08x.%s", (unsigned) this->items_[i].id,
-               ::espn::pic_kind_name((::espn::PicKind) this->items_[i].kind));
-      listed = std::strcmp(name, e->d_name) == 0;
+  for (int pass = 0; pass <= kLibMax; pass++) {
+    DIR *d = ::opendir(this->dir_);
+    if (d == nullptr)
+      break;
+    path[0] = '\0';
+    for (struct dirent *e = ::readdir(d); e != nullptr && path[0] == '\0'; e = ::readdir(d)) {
+      const uint32_t id = file_id(e->d_name);
+      if (id == 0)
+        continue;
+      bool listed = false;
+      for (int i = 0; i < this->count_ && !listed; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "%08x.%s", (unsigned) this->items_[i].id,
+                 ::espn::pic_kind_name((::espn::PicKind) this->items_[i].kind));
+        listed = std::strcmp(name, e->d_name) == 0;
+      }
+      if (listed)
+        continue;
+      snprintf(path, sizeof(path), "%s/%.12s", this->dir_, e->d_name);
+      if (id >= this->next_id_)
+        this->next_id_ = id + 1;
     }
-    if (listed)
-      continue;
-    snprintf(path, sizeof(path), "%s/%.12s", this->dir_, e->d_name);
-    if (::unlink(path) == 0)
-      gone++;
-    if (id >= this->next_id_)
-      this->next_id_ = id + 1;
+    ::closedir(d);
+    if (path[0] == '\0' || ::unlink(path) != 0)
+      break;
+    gone++;
   }
-  ::closedir(d);
   if (gone > 0)
     ESP_LOGW(TAG, "Removed %d picture files no list named", gone);
 }
