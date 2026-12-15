@@ -7,6 +7,8 @@ sidebar:
 
 Between games the panel can show your own pictures: a fan photo, a piece of pixel art, your family's name in your team's colors. An animated GIF plays.
 
+On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, on the Customize tab.
+
 ## Add a picture
 
 1. Open the [device page](/using/device-page/) and find **Pictures** on the Customize tab.
@@ -59,3 +61,25 @@ To stop the pictures for a while without deleting them, turn off **Show between 
 Pictures live in the same memory as the panel's settings. The panel always keeps room for its settings, so on a panel with a lot saved it may take fewer or smaller pictures; the device page says so when one doesn't fit.
 
 Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel.
+
+## The picture library
+
+A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Customize** and **Device**. Once the library has a picture, the tab takes the place of the Pictures card on the Customize tab.
+
+- **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels with up to 1,500 frames, so a long animation fits.
+- **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first. The picture takes its file's name.
+- **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**.
+- **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing.
+- **Select** picks several pictures at once, and **Delete** removes them together.
+
+The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones.
+
+### When the library's pictures show
+
+Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round. Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.
+
+**Show between games** at the top of the Pictures tab turns the library's turns off and on, without deleting anything.
+
+While the library has pictures, any you added to the Customize tab's Pictures card before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
+
+A [settings backup](/using/backup/) doesn't carry the library's pictures: keep your files.

@@ -130,6 +130,7 @@ const homeColleges = (state) => {
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
       <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
       <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
+      <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -536,6 +537,21 @@ const homeColleges = (state) => {
     </div>
     </section>
 
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+      <div class="card libcard">
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
+        <div class="cbody">
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
+          <div class="libgrid" id="libGrid"></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <p class="hint" id="libNote" hidden></p>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+        </div>
+      </div>
+    </section>
+
     <section class="pane" id="pane-device" data-tab="device" role="tabpanel" aria-labelledby="tab-device" hidden>
     <div class="grid">
       <div class="card">
@@ -833,12 +849,13 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize and Device. The open one is
-  // in the address (#teams), so a reload stays on it.
+  // Home, Teams, Display, Customize, Pictures (only on a panel with a
+  // picture library) and Device. The open one is in the address (#teams),
+  // so a reload stays on it.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
   const showPane = (k) => {
-    if (!paneTabs.some((b) => b.dataset.tab === k)) k = "board";
+    if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
     for (const b of paneTabs) {
@@ -849,7 +866,7 @@ const homeColleges = (state) => {
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
   };
-  paneTabs.forEach((b, i) => {
+  paneTabs.forEach((b) => {
     b.onclick = () => {
       showPane(b.dataset.tab);
       window.scrollTo(0, 0);
@@ -857,12 +874,15 @@ const homeColleges = (state) => {
     b.onkeydown = (ev) => {
       const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
       if (!step) return;
-      const next = paneTabs[(i + step + paneTabs.length) % paneTabs.length];
+      let next = b;
+      do next = paneTabs[(paneTabs.indexOf(next) + step + paneTabs.length) % paneTabs.length]; while (next.hidden);
       next.focus();
       next.click();
     };
   });
-  showPane(location.hash.slice(1));
+  // The Pictures tab shows once the library answers, so the address keeps the ask.
+  let askedPane = location.hash.slice(1);
+  showPane(askedPane);
 
   // ---- helpers ---------------------------------------------------------
   let toastTimer;
@@ -1825,8 +1845,10 @@ const homeColleges = (state) => {
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      const go = el("button", "linkbtn", "Change them under Customize");
-      go.onclick = () => { showPane("customize"); window.scrollTo(0, 0); };
+      // A picture library has its own tab, with the pictures' switch on it.
+      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "customize";
+      const go = el("button", "linkbtn", "Change them under " + (tab === "pictures" ? "Pictures" : "Customize"));
+      go.onclick = () => { showPane(tab); window.scrollTo(0, 0); };
       also.appendChild(go);
       host.appendChild(also);
     }
@@ -3746,7 +3768,10 @@ const homeColleges = (state) => {
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
-    $("#picCard").hidden = S.pics === undefined;
+    // A library with pictures takes the card's turns, so the four sit out
+    // and their card hides; an empty one leaves them on and in view.
+    $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
+    $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
     const pics = S.pics || [];
@@ -3845,6 +3870,195 @@ const homeColleges = (state) => {
     picAddedNote();
     scheduleState(APPLY_MS + 100);
   };
+
+  // ---- picture library (GET /gameday/library) ------------------------------------
+  // On a panel with a storage area, the owner's own GIFs and pictures live in
+  // a library on a tab of their own, and the Customize tab's four-picture card
+  // goes away. Firmware without the area answers "present": false, or nothing.
+  let L = null;          // the library as the panel last answered, null when it has none
+  let libPick = null;    // Select mode: the ids picked, null outside it
+  const libOn = () => !!(L && L.present);
+  const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
+  const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+  const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
+  // A POST to the library: the panel's answer, or {error} for the owner.
+  const libPost = async (query, body) => {
+    try {
+      const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+    } catch (_) {
+      return { error: "Device did not respond. Try again." };
+    }
+  };
+  // tries: how many more times to ask when the panel doesn't answer.
+  const libLoad = async (tries = 0) => {
+    try {
+      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
+      // Firmware older than the library has no such route.
+      const j = r.ok ? await r.json() : null;
+      L = j && j.present ? j : null;
+    } catch (_) {
+      if (tries > 0) setTimeout(() => libLoad(tries - 1), 5000);
+      return;
+    }
+    $("#tab-pictures").hidden = !L;
+    if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
+    askedPane = "";
+    if (!L && curPane === "pictures") showPane("board");
+    if (S) renderPics();
+    libRender();
+  };
+  const libRender = () => {
+    if (!L) return;
+    const items = L.items || [];
+    $("#libCount").textContent = "Yours (" + items.length + ")";
+    $("#libSpace").textContent = libMB(L.used) + " of " + libMB(L.total) + " used";
+    $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
+    $("#libEmpty").hidden = items.length > 0;
+    $("#libSelect").hidden = !items.length;
+    if (libPick) libPick = new Set([...libPick].filter((id) => items.some((it) => it.id === id)));
+    $("#libSelect").textContent = libPick ? "Cancel" : "Select";
+    $("#libSelBar").hidden = !libPick;
+    $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
+    $("#libDel").disabled = !libPick || !libPick.size;
+    const grid = $("#libGrid");
+    grid.textContent = "";
+    grid.classList.toggle("picking", !!libPick);
+    for (const it of items) {
+      const tile = el("button", "libtile");
+      const pic = el("span", "libimg");
+      const img = el("img");
+      img.src = "/gameday/library?file=" + it.id;
+      img.alt = "";
+      pic.appendChild(img);
+      const what = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
+      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", what));
+      if (libPick) {
+        const on = libPick.has(it.id);
+        tile.setAttribute("role", "checkbox");
+        tile.setAttribute("aria-checked", String(on));
+        tile.classList.toggle("on", on);
+        tile.onclick = () => { on ? libPick.delete(it.id) : libPick.add(it.id); libRender(); };
+      } else {
+        tile.onclick = () => libSheet(it.id);
+      }
+      grid.appendChild(tile);
+    }
+  };
+  const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
+  $("#libAdd").onclick = libFilePick;
+  $("#libEmpty").onclick = libFilePick;
+  $("#libFile").onchange = () => { const f = $("#libFile").files[0]; if (f) libAdd(f); };
+  $("#pane-pictures").ondragover = (ev) => ev.preventDefault();
+  $("#pane-pictures").ondrop = (ev) => {
+    ev.preventDefault();
+    const f = ev.dataTransfer.files[0];
+    if (f && L) libAdd(f);
+  };
+  $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
+  $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  $("#libDel").onclick = async () => {
+    const ids = [...libPick];
+    if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
+    // 25 ids a request: the panel's web server refuses an address over
+    // 512 characters, and an id runs to 8 digits.
+    let j = { deleted: 0 };
+    for (let i = 0; i < ids.length; i += 25) {
+      const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
+      j = { ...r, deleted: j.deleted + (r.deleted || 0) };
+      if (r.error) break;
+    }
+    libPick = null;
+    // Some may have gone before a failed save: the list comes back from the
+    // panel either way.
+    libLoad();
+    if (j.error) { toast(j.error); return; }
+    toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
+  };
+  // A sheet over the page; Escape, the backdrop or close() takes it down.
+  const libLayer = (label, html) => {
+    const sh = el("div", "lsheet");
+    sh.innerHTML = `<div class="lpanel libpanel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
+    const close = () => sh.remove();
+    sh.onclick = (ev) => { if (ev.target === sh) close(); };
+    sh.onkeydown = (ev) => { if (ev.key === "Escape") close(); };
+    document.body.appendChild(sh);
+    return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
+  };
+  // One picture: its name, Show now and Delete.
+  const libSheet = (id) => {
+    let it = L.items.find((x) => x.id === id);
+    const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><button class="btn" data-x>Done</button></div>
+      <div class="libimg big" style="--ar:${$("#libGrid").style.getPropertyValue("--ar") || "2/1"}"><img alt="" src="/gameday/library?file=${id}"></div>
+      <label class="fl">Name<input class="field" maxlength="31" data-n></label>
+      <div class="actions"><button class="btn primary" data-play>Show now</button><button class="btn danger" data-del>Delete</button></div>`);
+    q("x").onclick = close;
+    q("n").value = it.n;
+    q("n").onchange = async () => {
+      const n = q("n").value.trim();
+      if (!n || n === it.n) { q("n").value = it.n; return; }
+      const j = await libPost(qs({ set: id, name: n }));
+      toast(j.error || "Saved");
+      await libLoad();
+      it = (L && L.items.find((x) => x.id === id)) || it;
+      q("n").value = it.n;
+    };
+    q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
+    q("play").onclick = async () => {
+      const j = await libPost("play=" + id);
+      toast(j.error || "Showing on the panel");
+    };
+    q("del").onclick = async () => {
+      if (!confirm("Delete " + it.n + " from the panel?")) return;
+      const j = await libPost("delete=" + id);
+      if (j.error) { toast(j.error); return; }
+      toast("Deleted");
+      close();
+      libLoad();
+    };
+    q("x").focus();
+  };
+  // A file into the library. A GIF that fits the panel goes as it is; a
+  // still picture is fitted to the panel here and sent as a PNG.
+  const libAdd = async (f) => {
+    const maxW = Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), maxH = Math.min(L.h || 64, 64 * ((S && S.rows) || 1));
+    const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+    let body = f;
+    if (f.type === "image/gif") {
+      const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
+      const w = head[6] | (head[7] << 8), h = head[8] | (head[9] << 8);
+      if (w > maxW || h > maxH) { libNote("That GIF is " + w + " by " + h + " pixels. A GIF can be up to " + maxW + " by " + maxH + "; resize it first."); return; }
+    } else {
+      try {
+        // A PNG that already fits goes as it is, so pixel art stays exact.
+        const fits = f.type === "image/png" && await new Promise((ok) => {
+          const u = URL.createObjectURL(f);
+          const i = new Image();
+          i.onload = () => { URL.revokeObjectURL(u); ok(i.naturalWidth <= maxW && i.naturalHeight <= maxH); };
+          i.onerror = () => { URL.revokeObjectURL(u); ok(false); };
+          i.src = u;
+        });
+        if (!fits) body = await fitPicture(f, maxW, maxH);
+      } catch (_) {
+        libNote("That file isn't a picture the browser can open.");
+        return;
+      }
+    }
+    if (body.size > L.max) { libNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to " + Math.round(L.max / 1048576) + " MB."); return; }
+    libNote("Sending...");
+    const j = await libPost(qs({ name }), body);
+    if (j.error) { libNote("Not added: " + j.error); return; }
+    libNote("");
+    const card = (S.cards || []).find((c) => c.id === "picture");
+    toast(msgHolds()
+      ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
+      : card && !card.on
+        ? "Added " + name + ". Turn on Show between games to give it a turn."
+        : "Added " + name + ". It takes turns between games.");
+    libLoad();
+  };
+  libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
