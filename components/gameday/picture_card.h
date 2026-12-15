@@ -42,6 +42,11 @@ class PictureCard {
   // Main loop: the picture on the board.
   // Loads a slot and draws its first frame. False when it can't.
   bool show(int slot);
+  // Shows a file from the media library (media_store.h), which hands it
+  // over (it is swapped out of file). The card then counts it as slot
+  // kPicSlots, with the library item's id as its upload id, up for the
+  // library's page time (lib_page_ms).
+  bool show_file(const ::espn::PicInfo &info, ::espn::PsVector<uint8_t> &file);
   // Frees the file and the canvas.
   void hide();
   // Draws a GIF's next frame when it is due. True when one was drawn.
@@ -58,6 +63,7 @@ class PictureCard {
 
  protected:
   size_t flash_free_() const;
+  bool show_loaded_(int slot, const ::espn::PicInfo &info);  // file_ holds the file
 
   mutable std::mutex lock_;
   ::espn::PicInfo slots_[::espn::kPicSlots];

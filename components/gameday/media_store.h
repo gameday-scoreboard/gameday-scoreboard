@@ -54,6 +54,14 @@ class MediaStore {
   // Changes with every change to the list, so a reader copies it only then.
   uint32_t version() const;
 
+  // Main loop: the next picture to take its turn between games after the
+  // one whose id is `after` (lib_next_turn); false when none takes turns.
+  bool next_turn(uint32_t after, ::espn::LibItem &out) const;
+  // Main loop: id's file as uploaded, into out in PSRAM. False when there
+  // is no such picture, PSRAM has no block that big free, or it couldn't
+  // be read.
+  bool read(uint32_t id, ::espn::PsVector<uint8_t> &out) const;
+
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no
   // buffer the size of the file is ever held in internal RAM; commit()

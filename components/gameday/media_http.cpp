@@ -9,6 +9,7 @@
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
 //   POST /gameday/library?set=<id>&name=<n>   renames
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}
+//   POST /gameday/library?play=<id>           Show now: over any page, for the picture's time
 //
 // An upload's body must not be form-typed (ESPHome's web server answers a
 // form body over 1 KB with 400 before any handler); the device page sends
@@ -76,8 +77,11 @@ void GamedayComponent::library_setup_() {
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
   this->media_ = new (mem) MediaStore();
-  if (!this->media_->setup(dir, storage_free, pic_png_ok))
+  if (!this->media_->setup(dir, storage_free, pic_png_ok)) {
     ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
+    return;
+  }
+  this->library_start_();  // media_card.cpp
 }
 
 void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
@@ -153,6 +157,19 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     char buf[48];
     snprintf(buf, sizeof(buf), "{\"ok\":true,\"deleted\":%d}", deleted);
     request->send(200, "application/json", buf);
+    return;
+  }
+  if (request->hasParam("play")) {
+    // Show now: over whatever page is up, for the picture's time (media_card.cpp).
+    store->abort();
+    ::espn::LibItem it;
+    const uint32_t id = arg_id(request, "play");
+    if (!store->find(id, it)) {
+      request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    this->defer([this, id]() { this->library_now_(id); });
+    request->send(200, "application/json", "{\"ok\":true}");
     return;
   }
   const std::string name = request->arg("name");

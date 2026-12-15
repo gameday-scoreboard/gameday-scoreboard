@@ -344,6 +344,59 @@ static void test_rename_delete_restart() {
   }
 }
 
+
+static LibItem item(uint32_t id, uint8_t rules) {
+  LibItem it;
+  it.id = id;
+  it.rules = rules;
+  return it;
+}
+
+static void test_turns() {
+  // 10 and 13 take turns between games; 11 and 12 don't (rules for later).
+  LibItem items[4] = {item(10, LIB_BETWEEN), item(11, LIB_WIN), item(12, LIB_PIN), item(13, LIB_BETWEEN)};
+  CHECK(lib_next_turn(items, 4, 0) == 0);    // from the top
+  CHECK(lib_next_turn(items, 4, 10) == 3);   // skips the two that don't take turns
+  CHECK(lib_next_turn(items, 4, 13) == 0);   // round the end
+  CHECK(lib_next_turn(items, 4, 11) == 3);   // after one that doesn't take turns
+  CHECK(lib_next_turn(items, 4, 999) == 0);  // a picture since deleted: from the top
+  CHECK(lib_next_turn(items, 1, 10) == 0);   // one alone comes round again
+  CHECK(lib_next_turn(items + 1, 2, 0) == -1);  // none takes turns
+  CHECK(lib_next_turn(items, 0, 0) == -1);
+}
+
+static void test_page_time() {
+  CHECK(lib_page_ms(0) == 10000);       // a still picture: 10 s
+  CHECK(lib_page_ms(3000) == 12000);    // four passes of a 3 s loop reach 10 s
+  CHECK(lib_page_ms(10000) == 10000);
+  CHECK(lib_page_ms(45000) == 45000);   // one pass of a long GIF
+  CHECK(lib_page_ms(150000) == 60000);  // a minute at most
+}
+
+static void test_play_reads() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
+  uint32_t ia = 0, ib = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  LibItem next;
+  CHECK(s.next_turn(0, next) && next.id == ia);
+  CHECK(s.next_turn(ia, next) && next.id == ib);
+  CHECK(s.next_turn(ib, next) && next.id == ia);
+  // The file comes back whole for the picture card.
+  PsVector<uint8_t> file;
+  CHECK(s.read(ib, file));
+  CHECK(std::vector<uint8_t>(file.begin(), file.end()) == b);
+  PsVector<uint8_t> none;
+  CHECK(!s.read(4242, none));
+  CHECK(none.empty());
+  s.remove(ia);
+  s.remove(ib);
+  CHECK(!s.next_turn(0, next));
+}
+
 static void test_no_storage() {
   // A store that was never set up (a board with no storage area) refuses
   // everything without touching a file.
@@ -378,6 +431,9 @@ int main() {
   test_upload_list_send();
   test_refusals();
   test_rename_delete_restart();
+  test_turns();
+  test_page_time();
+  test_play_reads();
   test_no_storage();
   wipe_dir();
   rmdir(dir);
