@@ -315,6 +315,14 @@ font:
     glyphs: *panel_glyphs
   - id: !extend spleen_16
     glyphs: *panel_glyphs
+  # The temperature on a 64x64 panel's sky (the Weather page, and the
+  # weather the Flights page shows), and a celebration's words on a 128x128
+  # screen (celebrate.h celeb_label), which can hold a team or a player's
+  # name, so every panel glyph.
+  - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
+    id: spleen_24
+    size: 24
+    glyphs: *panel_glyphs
   # The countdown card's big digits on a wide board (gameday-live.yaml), the
   # weather card's temperature ("71°", "-4°", weather.h), and a Smart board
   # with one or two rows (pages/smart_board.yaml), so every panel glyph.

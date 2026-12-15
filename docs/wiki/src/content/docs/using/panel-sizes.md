@@ -48,12 +48,13 @@ These use the whole screen:
 - **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
 - **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
+- **Celebrations** on 128x128, like a touchdown or the panel's own **GAME DAY!**: the show fills the whole screen, over the game or the card under it, with the words in bigger letters, on two lines when they don't fit one. The big plays, like a dunk or a pick six, draw their 64x64 pictures at twice the size.
 - **Weather**, **Golf**, **F1** and **UFC** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [UFC](/using/ufc/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:
 
 - **The cards that take turns between games**, like the countdown to your next game, your [message card](/using/messages/#a-message-card), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen.
-- **Celebrations**, like a touchdown or the panel's own **GAME DAY!**: in the middle of the screen, over the card or the game under them. On 128x128 the top of the logos and the bottom of the board show above and below a celebration during a game.
+- **Celebrations** on 256x64: in the middle of the screen, over the card or the game under them.
 
 ## Changing the panel size
 

@@ -196,13 +196,6 @@ interval:
           if (!cur.empty() && strcmp(cur.c_str(), "Weather") == 0)
             id(gd_wxp_draw).execute();
 
-font:
-  # The temperature on a 64x64 panel's sky. Digits and the minus only.
-  - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
-    id: spleen_24
-    size: 24
-    glyphs: "0123456789-"
-
 lvgl:
   pages:
     - id: gd_wxp_page
