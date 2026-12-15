@@ -56,10 +56,6 @@ Under it, **Showing** picks the page the panel shows, by picture: a tile for eac
 
 **F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
 
-- **F1**: **Scenes** (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**; tap one to turn it on or off, and one always stays on), or **Look** in their place on a 256x64 or 128x128 screen, then **Follow** and **Moments**. The status line under the board says what the page is reading, like **F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago**. See [F1](/using/f1/).
-- **Golf**: **Scenes** (**Leaderboard**, **Your golfer**, **Course map**, **Hole cam**) and **Moments**. See [Golf](/using/golf/#the-golf-page).
-- **UFC**: **Fight cards** and **Fighters**, with a search box to follow a fighter by name. The status line under the board says which bout is on. See [UFC](/using/ufc/#what-you-follow).
-
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
@@ -115,6 +111,14 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | **Switch every** | Moves to another game in progress after this long: 5, 10, 15, 30 or 45 seconds, or 1 to 30 minutes. A new panel starts at 1 minute. |
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
+
+### F1, Golf and UFC
+
+After **Live games**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
+
+- **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
+- **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
+- **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name, with a line saying what the page is doing. See [UFC](/using/ufc/#what-you-follow).
 
 ### Choosing teams
 
@@ -236,9 +240,6 @@ Your own words, pictures and dates on the panel.
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
-- **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
-- **Golf page**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
-- **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name. See [UFC](/using/ufc/#what-you-follow).
 
 The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
 
