@@ -73,7 +73,7 @@ On iPhone and Android, once the panel runs firmware with them:
 
 - On any page but **Scoreboard** and **Effects**, the top of the Board shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
 - On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
-- On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within** and **Your window faces** for Flights. A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
+- On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within**, **Rare planes** and **Which planes** for Flights (**Your window faces** in their place on firmware from before rare planes). A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
 - **Games take over** is there too. On, one of your games takes the panel near its start and the page comes back after the final. While a game has it, the Board says **Your game has the panel**, with **Back to Weather now** (or Flights).
 :::
 
