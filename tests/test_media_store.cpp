@@ -43,7 +43,11 @@ static std::vector<uint8_t> load(const char *name) {
 
 // The storage area's free bytes, as the test sets them.
 static size_t g_free = 11776u * 1024u;
-static size_t free_bytes() { return g_free; }
+static bool g_free_reads = true;
+static bool free_bytes(size_t &free) {
+  free = g_free_reads ? g_free : 0;
+  return g_free_reads;
+}
 static int g_png_checks = 0;
 static bool g_png_ok = true;
 static bool png_check(const uint8_t *, size_t, uint32_t, uint32_t) {
@@ -262,6 +266,14 @@ static void test_refusals() {
   CHECK(upload(s, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
   CHECK(files_in_dir() == 0);
   g_free = 11776u * 1024u;
+
+  // The free space couldn't be read: never taken for a full library.
+  g_free_reads = false;
+  CHECK(upload(s, gif, "Unread", id) == "The panel couldn't read its storage area. Try again.");
+  CHECK(id == 0);
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+  g_free_reads = true;
 
   // A damaged PNG.
   g_png_ok = false;
