@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <new>
 
+#include <esp_heap_caps.h>
 #include <esp_http_server.h>
 
 #include "esphome/core/log.h"
@@ -179,6 +180,14 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     const uint32_t id = arg_id(request, "play");
     if (!store->find(id, it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    // The same room MediaStore::read asks for, checked before the page is
+    // told the picture is on its way; a load that fails after this is
+    // logged as "didn't load".
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
+      request->send(500, "application/json",
+                    "{\"error\":\"The panel is short of memory right now. Try again in a minute.\"}");
       return;
     }
     this->defer([this, id]() { this->library_now_(id); });
