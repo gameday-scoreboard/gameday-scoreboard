@@ -3881,6 +3881,7 @@ const homeColleges = (state) => {
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
+  const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
     try {
@@ -3899,9 +3900,12 @@ const homeColleges = (state) => {
       const j = r.ok ? await r.json() : null;
       L = j && j.present ? j : null;
     } catch (_) {
-      if (tries > 0) setTimeout(() => libLoad(tries - 1), 5000);
+      if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
+      // The tiles on the page may be ones just deleted: say so.
+      if (L) { libNote(LIB_STALE); libRender(); }
       return;
     }
+    if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
@@ -3913,7 +3917,9 @@ const homeColleges = (state) => {
     if (!L) return;
     const items = L.items || [];
     $("#libCount").textContent = "Yours (" + items.length + ")";
-    $("#libSpace").textContent = libMB(L.used) + " of " + libMB(L.total) + " used";
+    // The panel sends a total of 0 when it couldn't read its storage area's size.
+    $("#libSpace").textContent = L.total ? libMB(L.used) + " of " + libMB(L.total) + " used" : "The panel couldn't read how much room is left.";
+    $("#libMeter").parentElement.hidden = !L.total;
     $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
     $("#libEmpty").hidden = items.length > 0;
     $("#libSelect").hidden = !items.length;
@@ -3970,6 +3976,7 @@ const homeColleges = (state) => {
       if (r.error) break;
     }
     libPick = null;
+    libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
     libLoad();
@@ -4050,8 +4057,9 @@ const homeColleges = (state) => {
     const j = await libPost(qs({ name }), body);
     if (j.error) { libNote("Not added: " + j.error); return; }
     libNote("");
-    const card = (S.cards || []).find((c) => c.id === "picture");
-    toast(msgHolds()
+    // S is null until the panel's state first reads.
+    const card = ((S && S.cards) || []).find((c) => c.id === "picture");
+    toast(S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
