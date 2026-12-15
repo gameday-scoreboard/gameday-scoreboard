@@ -14,7 +14,7 @@
 // build time and present() at run time, and hides itself when either says no.
 //
 // These declarations need no ESPHome header. Every function is safe from any
-// task once the component's setup() has run (setup priority BUS, before the
+// task once the component's setup() has run (setup priority just after BUS, before the
 // other components): setup() writes the area's state once, before it sets
 // the flag present() reads, and LittleFS locks its own files.
 
