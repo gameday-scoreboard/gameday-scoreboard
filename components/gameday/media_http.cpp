@@ -8,7 +8,8 @@
 //   GET  /gameday/library?file=<id>   the file as uploaded
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
 //   POST /gameday/library?set=<id>&name=<n>   renames
-//   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}
+//   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
+//                                             {"error","deleted","kept"} when a save failed
 //   POST /gameday/library?play=<id>           Show now: over any page, for the picture's time
 //
 // An upload's body must not be form-typed (ESPHome's web server answers a
@@ -157,11 +158,16 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
         kept++;  // on the panel, but the list couldn't be saved
       p = *end == ',' ? end + 1 : end;
     }
+    char buf[160];
     if (kept > 0) {
-      request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
+      // Some may have gone before the save failed: the count says how many,
+      // and the page reloads the list either way.
+      snprintf(buf, sizeof(buf),
+               "{\"error\":\"The panel couldn't save its list of pictures. Try again.\",\"deleted\":%d,\"kept\":%d}",
+               deleted, kept);
+      request->send(500, "application/json", buf);
       return;
     }
-    char buf[48];
     snprintf(buf, sizeof(buf), "{\"ok\":true,\"deleted\":%d}", deleted);
     request->send(200, "application/json", buf);
     return;
