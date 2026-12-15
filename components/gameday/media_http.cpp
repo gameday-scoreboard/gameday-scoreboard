@@ -10,6 +10,7 @@
 //   POST /gameday/library?set=<id>&name=<n>   renames
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
 //                                             {"error","deleted","kept"} when a save failed
+//   POST /gameday/library?play=<id>           Show now: over any page, for the picture's time
 //
 // An upload's body must not be form-typed (ESPHome's web server answers a
 // form body over 1 KB with 400 before any handler); the device page sends
@@ -22,6 +23,7 @@
 #include <cstring>
 #include <new>
 
+#include <esp_heap_caps.h>
 #include <esp_http_server.h>
 
 #include "esphome/core/log.h"
@@ -135,8 +137,11 @@ void GamedayComponent::library_setup_() {
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
   this->media_ = new (mem) MediaStore();
-  if (!this->media_->setup(dir, storage_free, pic_png_ok))
+  if (!this->media_->setup(dir, storage_free, pic_png_ok)) {
     ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
+    return;
+  }
+  this->library_start_();  // media_card.cpp
 }
 
 void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
@@ -246,6 +251,35 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     }
     snprintf(buf, sizeof(buf), "{\"ok\":true,\"deleted\":%d}", deleted);
     request->send(200, "application/json", buf);
+    return;
+  }
+  if (query.has("play")) {
+    // Show now: over whatever page is up, for the picture's time (media_card.cpp).
+    store->abort();
+    ::espn::LibItem it;
+    const uint32_t id = query.id("play");
+    if (!store->find(id, it)) {
+      request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    // As the preview does: a picture played on a dark screen would end
+    // before anyone saw it. 400, since the server sends a code it has no
+    // name for as 500.
+    if (this->preview_dark_.load()) {
+      request->send(400, "application/json",
+                    "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\"}");
+      return;
+    }
+    // The same room MediaStore::read asks for, checked before the page is
+    // told the picture is on its way; a load that fails after this is
+    // logged as "didn't load".
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
+      request->send(500, "application/json",
+                    "{\"error\":\"The panel is short of memory right now. Try again in a minute.\"}");
+      return;
+    }
+    this->defer([this, id]() { this->library_now_(id); });
+    request->send(200, "application/json", "{\"ok\":true}");
     return;
   }
   if (query.has("set")) {

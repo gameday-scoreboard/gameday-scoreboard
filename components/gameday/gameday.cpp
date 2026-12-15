@@ -3012,7 +3012,12 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
-  this->picture_tick_();
+#ifdef USE_STORAGE
+  if (this->library_playing_())
+    this->library_tick_();  // media_card.cpp
+  else
+#endif
+    this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
@@ -3605,6 +3610,10 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
+#ifdef USE_STORAGE
+      if (this->library_playing_())
+        return true;
+#endif
       return ::espn::pic_next_slot(slots, -1) >= 0;
     }
     case ::espn::Card::WEATHER:
@@ -11766,6 +11775,17 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   PsString body;
   body.swap(this->picture_body_);
   const size_t length = request->contentLength();
+#ifdef USE_STORAGE
+  // While the library has pictures the four slots sit out, so a fifth
+  // would never come up (a phone app still sends here). Answered before
+  // the error string below, so this refusal takes no heap.
+  if (this->media_ != nullptr && this->media_->ready() && this->media_->count() > 0) {
+    ESP_LOGW(TAG, "Picture refused: the library has the pictures");
+    request->send(400, "application/json",
+                  "{\"error\":\"This panel keeps your pictures on the device page's Pictures tab.\"}");
+    return;
+  }
+#endif
   std::string error;
   int slot = -1;
   if (length > ::espn::kPicMaxBytes) {

@@ -784,7 +784,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The picture card (picture.h): gd_picture_card draws the picture up now
   // (RGB565, picture_width() x picture_height()) or hides the card when none
   // is; "picture_frame" says a GIF's next frame is on the canvas.
-  bool picture_shown() const { return this->pictures_.shown(); }
+  // The picture card is up (not Show now, which has its own box on LVGL's top layer).
+  bool picture_shown() const { return this->pic_shown_; }
   uint16_t picture_width() const { return this->pictures_.width(); }
   uint16_t picture_height() const { return this->pictures_.height(); }
   const uint8_t *picture_pixels() const { return this->pictures_.pixels(); }
@@ -1190,6 +1191,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // null; it has its own lock.
 #ifdef USE_STORAGE
   MediaStore *media_{nullptr};
+  // The library on the board (media_card.cpp): the picture card's turns
+  // between games, and Show now on LVGL's top layer over any page. Made in
+  // PSRAM with media_; main loop only.
+  struct LibView;
+  LibView *lib_view_{nullptr};
+  void library_start_();          // makes lib_view_, once the store is ready
+  bool library_playing_() const;  // the library, not the four slots, has the picture card
+  void library_tick_();
+  bool library_show_(uint32_t id);  // the picture card
+  void library_hide_();
+  void library_now_(uint32_t id);   // Show now
+  void library_now_end_();
 #endif
   void library_setup_();
   void handle_library_(AsyncWebServerRequest *request);

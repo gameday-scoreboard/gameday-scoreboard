@@ -104,4 +104,37 @@ inline bool lib_fits(size_t bytes, size_t free_bytes) {
   return free_bytes >= need && free_bytes - need >= kLibReserve;
 }
 
+// How long a library picture stays up: a still picture 10 s, a GIF whole
+// passes until 10 s are up, and a long GIF one pass, up to a minute (the
+// picture card's own cap is 30 s; the library takes longer GIFs).
+constexpr uint32_t kLibPageMs = 10 * 1000;
+constexpr uint32_t kLibMaxPageMs = 60 * 1000;
+inline uint32_t lib_page_ms(uint32_t loop_ms) {
+  if (loop_ms == 0)
+    return kLibPageMs;
+  uint32_t ms = loop_ms;
+  while (ms < kLibPageMs)
+    ms += loop_ms;
+  return ms > kLibMaxPageMs ? kLibMaxPageMs : ms;
+}
+
+// The index of the next picture to take its turn between games after the
+// one whose id is `after`, going round the end, or -1 when none takes
+// turns. An `after` the list doesn't hold (0, or a picture since deleted)
+// starts from the top.
+inline int lib_next_turn(const LibItem *items, int n, uint32_t after) {
+  int start = -1;
+  for (int i = 0; i < n && after != 0; i++)
+    if (items[i].id == after) {
+      start = i;
+      break;
+    }
+  for (int k = 1; k <= n; k++) {
+    const int j = (start + k) % n;
+    if (items[j].rules & LIB_BETWEEN)
+      return j;
+  }
+  return -1;
+}
+
 }  // namespace espn
