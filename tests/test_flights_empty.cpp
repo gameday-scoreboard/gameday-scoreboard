@@ -213,6 +213,62 @@ static void test_advance_and_gap() {
   CHECK(iss_up_deg(kIssNearKm - 7.7f * kIssFarMs / 1000.0f, 420.0f) < kIssMinUpDeg);
 }
 
+// Whether a new read logs a pass, from the two reads as they were read.
+// Due north of home along the meridian, a degree of latitude is 111.19 km:
+// 12.6 degrees is 1,401 km out (9.8 up, under 10) and 9.0 is 1,001 km
+// (17.5 up), the elevations test_angles worked out by hand.
+static void test_pass_change() {
+  Iss low = station(kLat + 12.6f, kLon, 420.0f), high = station(kLat + 9.0f, kLon, 420.0f);
+  low.at = 1000;
+  high.at = 1015;
+  CHECK(iss_look(kLat, kLon, low).up_deg < kIssMinUpDeg);
+  CHECK(iss_look(kLat, kLon, high).up_deg > kIssMinUpDeg);
+  // Rising through 10 degrees between two reads 15 s apart, and setting
+  CHECK(iss_pass_change(kLat, kLon, &low, high) == IssPass::ROSE);
+  CHECK(iss_pass_change(kLat, kLon, &high, low) == IssPass::SET);
+  // Up both times, or under both times: nothing to log
+  Iss higher = station(kLat + 5.0f, kLon, 420.0f);
+  CHECK(iss_pass_change(kLat, kLon, &high, higher) == IssPass::NONE);
+  Iss far = station(kLat + 30.0f, kLon, 420.0f);
+  CHECK(iss_pass_change(kLat, kLon, &far, low) == IssPass::NONE);
+  // The old way moved the last read on to the new one's time first, which
+  // put it where the new read is: the same side of 10 degrees, no line.
+  // From the stored read as it was, the rise shows.
+  const Iss moved = iss_advance(low, high, 0.0f);
+  CHECK(iss_pass_change(kLat, kLon, &moved, high) == IssPass::NONE);
+  // No recent read before it (the first, or Flights back after a while):
+  // counts as under, so a read mid pass logs it rising
+  CHECK(iss_pass_change(kLat, kLon, nullptr, high) == IssPass::ROSE);
+  CHECK(iss_pass_change(kLat, kLon, nullptr, low) == IssPass::NONE);
+  // A read with no position never counts as up
+  CHECK(iss_pass_change(kLat, kLon, &high, Iss{}) == IssPass::SET);
+}
+
+// When the next read is due, in ms from boot.
+static void test_read_due() {
+  // The first read at once
+  CHECK(iss_read_due(5000, 0, 0, 0, 0));
+  // Tried at 1 s while far: not again for 2 minutes
+  CHECK(!iss_read_due(31000, 1000, kIssFarMs, 0, 0));
+  CHECK(iss_read_due(121000, 1000, kIssFarMs, 0, 0));
+  // Near: every 15 s
+  CHECK(!iss_read_due(15999, 1000, kIssNearMs, 0, 0));
+  CHECK(iss_read_due(16000, 1000, kIssNearMs, 0, 0));
+  // Flights back up after 10 minutes on another page, the last read far:
+  // the gap ran on while it was down, so it reads at once
+  CHECK(iss_read_due(1000 + 600000, 1000, kIssFarMs, 0, 0));
+  // Back after 30 s: the far read's 2 minutes still hold, and the station
+  // can't rise in them (test_advance_and_gap)
+  CHECK(!iss_read_due(1000 + 30000, 1000, kIssFarMs, 0, 0));
+  // A failure's wait still runs: failed at 20 s with 30 s to wait
+  CHECK(!iss_read_due(31000, 0, kIssFarMs, 20000, 30000));
+  CHECK(iss_read_due(50000, 0, kIssFarMs, 20000, 30000));
+  // Across millis() wrapping: tried 1 s before the wrap, due 2 minutes on
+  const uint32_t before_wrap = 0xFFFFFFFFu - 999u;
+  CHECK(!iss_read_due(5000, before_wrap, kIssFarMs, 0, 0));
+  CHECK(iss_read_due(before_wrap + kIssFarMs, before_wrap, kIssFarMs, 0, 0));
+}
+
 static void test_far_distance() {
   // 50 mi is 80.47 km; 80 km in metric; the owner's own 50 mi or 80 km
   // step is as far already
@@ -403,6 +459,8 @@ int main() {
   test_angles();
   test_bright();
   test_advance_and_gap();
+  test_pass_change();
+  test_read_due();
   test_far_distance();
   test_choice();
   test_quiet();

@@ -107,6 +107,26 @@ inline uint32_t iss_gap_ms(const IssLook &l) {
   return std::isfinite(l.ground_km) && l.ground_km < kIssNearKm ? kIssNearMs : kIssFarMs;
 }
 
+// Whether a read is due at now: the first at once (tried_ms 0), then gap_ms
+// after the last try, and none while a failure's wait runs. The gap counts
+// on while the page is down, so Flights back after 2 minutes or more reads
+// at once, and sooner than that it can't have risen since the last read.
+inline bool iss_read_due(uint32_t now, uint32_t tried_ms, uint32_t gap_ms, uint32_t fail_ms, uint32_t backoff_ms) {
+  if (fail_ms != 0 && now - fail_ms < backoff_ms)
+    return false;
+  return tried_ms == 0 || now - tried_ms >= gap_ms;
+}
+
+// A new read against the one before it, each where it was when read: it
+// rose over kIssMinUpDeg, set under it, or neither. before is nullptr when
+// there is none recent enough to count, which counts as under.
+enum class IssPass : uint8_t { NONE, ROSE, SET };
+inline IssPass iss_pass_change(float home_lat, float home_lon, const Iss *before, const Iss &after) {
+  const bool was_up = before != nullptr && iss_look(home_lat, home_lon, *before).up_deg > kIssMinUpDeg;
+  const bool up = iss_look(home_lat, home_lon, after).up_deg > kIssMinUpDeg;
+  return up == was_up ? IssPass::NONE : up ? IssPass::ROSE : IssPass::SET;
+}
+
 // "Look NW, 62° up" on two panels; "Look NW" and "62° up" on one.
 inline void iss_look_text(const IssLook &l, bool wide, char *look, size_t nl, char *up, size_t nu) {
   const long deg = lroundf(l.up_deg);

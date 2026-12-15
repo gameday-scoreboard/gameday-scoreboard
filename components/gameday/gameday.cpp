@@ -8044,10 +8044,9 @@ uint8_t GamedayComponent::fl_due_() {
   }
   if (this->fl_.no_iss == 0) {
     const FlData &d = this->fl_data_;
-    const bool waiting = d.iss_fail_ms != 0 && now - d.iss_fail_ms < d.iss_backoff_ms;
     const uint32_t gap =
         d.iss_ms == 0 ? 0 : ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, d.iss[1]));
-    if (!waiting && (d.iss_try_ms == 0 || now - d.iss_try_ms >= gap))
+    if (::espn::iss_read_due(now, d.iss_try_ms, gap, d.iss_fail_ms, d.iss_backoff_ms))
       return 4;
   }
   if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= ::espn::kFlStaleMs)
@@ -8186,15 +8185,20 @@ void GamedayComponent::apply_fl_job_() {
     }
     d.iss_fail_ms = 0;
     d.iss_fail.clear();
-    const bool was_up = this->fl_iss_now_(now).up_deg > ::espn::kIssMinUpDeg;
+    // Against the last read as it was then: moved on to now, it is nearly
+    // always on the same side of kIssMinUpDeg as this read.
+    const bool recent = d.iss_ms != 0 && now - d.iss_ms <= (uint32_t) ::espn::kIssStepMaxS * 1000;
+    const ::espn::IssPass pass =
+        ::espn::iss_pass_change(this->wx_.lat, this->wx_.lon, recent ? &d.iss[1] : nullptr, j.fl_iss);
     d.iss[0] = d.iss[1];
     d.iss[1] = j.fl_iss;
     d.iss_ms = now;
     const ::espn::IssLook l = this->fl_iss_now_(now);
     ESP_LOGD(TAG, "Flights: the Space Station is %.0f km away, %.0f deg up", l.ground_km, l.up_deg);
-    if ((l.up_deg > ::espn::kIssMinUpDeg) != was_up)
-      ESP_LOGI(TAG, was_up ? "Flights: the Space Station has passed" : "Flights: the Space Station is passing over, %s",
-               ::espn::iss_seen_text(l));
+    if (pass == ::espn::IssPass::ROSE)
+      ESP_LOGI(TAG, "Flights: the Space Station is passing over, %s", ::espn::iss_seen_text(l));
+    else if (pass == ::espn::IssPass::SET)
+      ESP_LOGI(TAG, "Flights: the Space Station has passed");
     this->rebuild_state_(&this->last_fields_);
     return;
   }
