@@ -236,6 +236,14 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;
     }
+    // As the preview does: a picture played on a dark screen would end
+    // before anyone saw it. 400, since the server sends a code it has no
+    // name for as 500.
+    if (this->preview_dark_.load()) {
+      request->send(400, "application/json",
+                    "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\"}");
+      return;
+    }
     // The same room MediaStore::read asks for, checked before the page is
     // told the picture is on its way; a load that fails after this is
     // logged as "didn't load".

@@ -176,17 +176,25 @@ void GamedayComponent::library_tick_() {
   if (now - this->pic_tick_ms_ < 250)
     return;
   this->pic_tick_ms_ = now;
+  // The try_ lookups skip this tick while the web server task saves the
+  // list, rather than wait on it (media_store.h).
   LibItem it;
   if (v->now_id != 0) {
     // Show now stays for its time, unless its picture was deleted.
-    if (!this->media_->find(v->now_id, it) || now - v->now_ms >= this->pictures_.page_ms())
+    const int found = this->media_->try_find(v->now_id, it);
+    if (found == 0 || now - v->now_ms >= this->pictures_.page_ms())
       this->library_now_end_();
     return;
   }
   // Deleted while it was up.
-  if (this->pic_shown_ && !this->media_->find(this->pictures_.shown_id(), it)) {
-    this->library_hide_();
-    return;
+  if (this->pic_shown_) {
+    const int found = this->media_->try_find(this->pictures_.shown_id(), it);
+    if (found < 0)
+      return;
+    if (found == 0) {
+      this->library_hide_();
+      return;
+    }
   }
   // Nor over the message or news card (or 10 s after either), the Top 25
   // card or the season card, as with the four pictures (picture_tick_).
@@ -195,8 +203,10 @@ void GamedayComponent::library_tick_() {
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
   LibItem next;
-  const bool any = this->media_->next_turn(v->last_id, next);
-  const bool on = any && this->card_on(::espn::Card::PICTURE);
+  const int any = this->media_->try_next_turn(v->last_id, next);
+  if (any < 0)
+    return;
+  const bool on = any > 0 && this->card_on(::espn::Card::PICTURE);
   ::espn::MsgTurn turn = ::espn::msg_turn(on, between, this->pic_shown_, now - this->pic_since_ms_,
                                           ::espn::kPicEveryMin, this->pictures_.page_ms());
   if (turn == ::espn::MsgTurn::NONE)

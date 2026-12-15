@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -46,8 +47,9 @@ class MediaStore {
   bool setup(const char *dir, FreeFn free_bytes, PngCheck png_ok);
   bool ready() const { return this->ready_; }
 
-  // Any task.
-  int count() const;
+  // Any task. count() takes no lock: it is the number of pictures as of
+  // the last change that settled (a save that failed leaves it as it was).
+  int count() const { return this->listed_.load(std::memory_order_relaxed); }
   bool find(uint32_t id, ::espn::LibItem &out) const;
   // Calls f(ctx, item) for each picture in order, under the lock: f must
   // not call back into the store.
@@ -58,6 +60,13 @@ class MediaStore {
   // Main loop: the next picture to take its turn between games after the
   // one whose id is `after` (lib_next_turn); false when none takes turns.
   bool next_turn(uint32_t after, ::espn::LibItem &out) const;
+  // Main loop, every few hundred ms: find() and next_turn() that never
+  // wait. The web server task holds the lock through each save of the list
+  // to flash, which held the main loop up to a second during uploads on a
+  // Waveshare panel. 1 found, 0 not, -1 busy (the list is being changed:
+  // ask again next time).
+  int try_find(uint32_t id, ::espn::LibItem &out) const;
+  int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: id's file as uploaded, into out in PSRAM. False when there
   // is no such picture, PSRAM has no block that big free, or it couldn't
   // be read.
@@ -105,6 +114,7 @@ class MediaStore {
   mutable std::mutex lock_;
   ::espn::LibItem *items_{nullptr};  // kLibMax of them, in PSRAM
   int count_{0};
+  std::atomic<int> listed_{0};  // count_ once settled; written under lock_, read by any task without it
   uint32_t next_id_{1};
   uint32_t version_{1};
 
