@@ -5187,7 +5187,7 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
     return route.fulfill({ status: 500, body: '{"error":"busy"}' });
   });
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await pickPage(page, "Weather");
   // Yes the panel never got: the question stays
   const guess = page.locator("#ptGuess");
   await guess.getByRole("button", { name: "Yes" }).click();
@@ -5204,7 +5204,7 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
   // No town yet: the ZIP code typed stays in the box
   await reset(request);
   await page.reload();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await pickPage(page, "Weather");
   await page.locator("#ptTown").fill("75019");
   await page.getByRole("button", { name: "Show weather" }).click();
   await expect.poll(() => refused).toBe(6);
