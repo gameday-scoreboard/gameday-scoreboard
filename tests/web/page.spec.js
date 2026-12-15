@@ -5254,7 +5254,6 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(1).click();
   await expectSet(request, { flrare: "0" });
   await expect(page.locator("#flKindChips")).toBeVisible();
-  await face.selectOption({ label: "Southwest" });
   // When the sky is empty: looking farther out until another is picked
   const empty = page.locator("#flEmptyChips .chip");
   await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
