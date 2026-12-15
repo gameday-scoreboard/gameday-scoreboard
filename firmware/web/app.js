@@ -545,7 +545,7 @@ const homeColleges = (state) => {
           <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
           <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
           <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
           <p class="hint" id="libNote" hidden></p>
           <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
         </div>
@@ -601,7 +601,7 @@ const homeColleges = (state) => {
           </div>
           <div id="backup" hidden>
             <div class="sub">Backup</div>
-            <p class="hint">Save settings to a file, or copy them to another panel.</p>
+            <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
             <input type="file" id="bkFile" accept=".json,application/json" hidden>
             <p class="hint" id="bkNote" role="status" hidden></p>
@@ -732,7 +732,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It keeps the pictures on the Pictures tab; to clear those too, delete them there first.</span></p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -3903,6 +3903,7 @@ const homeColleges = (state) => {
       return;
     }
     $("#tab-pictures").hidden = !L;
+    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
@@ -3922,6 +3923,8 @@ const homeColleges = (state) => {
     $("#libSelBar").hidden = !libPick;
     $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
     $("#libDel").disabled = !libPick || !libPick.size;
+    const all = !!libPick && items.length > 0 && libPick.size === items.length;
+    $("#libAll").textContent = all ? "Select none" : "Select all";
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3958,6 +3961,13 @@ const homeColleges = (state) => {
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  // The whole library at once, to clear it before the panel goes to someone
+  // else: Factory Reset keeps the pictures.
+  $("#libAll").onclick = () => {
+    const items = (L && L.items) || [];
+    libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
+    libRender();
+  };
   $("#libDel").onclick = async () => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;

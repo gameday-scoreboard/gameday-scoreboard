@@ -88,8 +88,10 @@ enum class MountedBefore : unsigned char { NO, YES, UNKNOWN };
 //   cut off by a power loss leaves a superblock's name with no file system
 //   behind it, and nothing was ever kept there. Once it has mounted, owner
 //   files may be in it (or a later build wrote it), so it is left as it is.
-//   Factory Reset erases the flag, so it is the way back for an area that
-//   still won't mount.
+//   A Factory Reset while the area isn't mounted erases the flag, so it is
+//   the way back for an area that still won't mount; a reset while it is
+//   mounted keeps the flag, and the owner's files with it
+//   (storage.cpp note_mounted_after_reset).
 // - UNREADABLE: never. A format after a failed read could erase files.
 inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
   switch (area) {

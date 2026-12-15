@@ -46,6 +46,8 @@ If the network name or password you type in the app is wrong, the panel stays in
 
 Factory reset erases everything: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WiZmote and the panel size. The panel restarts into setup the way it came out of the box. A Game Day Scoreboard comes back at the size it was made as, 128x64. A panel you built comes back at the size its firmware starts on, and setup asks its size again (see [Pick the panel size](/get-started/setup/#pick-the-panel-size)). Do this before you sell or give the panel away.
 
+A panel with the [picture library](/using/pictures/#the-picture-library) keeps its pictures through a factory reset. Before the panel goes to someone else, delete them on the Pictures tab first: **Select**, **Select all**, **Delete**.
+
 Before a factory reset you mean to set up again from, save a backup: **Export settings** on the device page, then **Import settings** once the panel is back on Wi-Fi. See [Back up and restore settings](/using/backup/).
 
 Start it from **Factory reset** at the bottom of the device page's Device tab. The page asks you to confirm first.
@@ -61,6 +63,8 @@ With no app and no device page, hold the boot button until the screen says **Let
 | Settings (ticker, brightness, timezone and the rest) | Kept | Cleared |
 | WiZmote pairing | Kept | Cleared |
 | Panel size | Kept | 128x64 on a Game Day Scoreboard; on a panel you built, the firmware's starting size, and setup asks again |
+| Pictures in the [picture library](/using/pictures/#the-picture-library) | Kept | Kept |
+| Pictures on the Customize tab | Kept | Cleared |
 | Firmware version | Kept | Kept |
 
 If the panel won't start at all, a reset can't help. See [Troubleshooting](/help/troubleshooting/).

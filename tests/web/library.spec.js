@@ -32,6 +32,10 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
+    // Factory reset erases the four-picture card's pictures with the settings.
+    await tab(page, "device");
+    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting");
+    await expect(page.locator("#resetLib")).toBeHidden();
   }
   // An address that asks for the tab lands on Home.
   await page.goto("about:blank");
@@ -182,6 +186,41 @@ test("a delete of many goes 25 to a request, so the address stays short", async 
   await page.locator("#libDel").click();
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
   await expect(page.locator("#toast")).toHaveText("Deleted 30 pictures");
+  const dels = (await libPosts(request)).filter((p) => p.q.delete).map((p) => p.q.delete.split(",").length);
+  expect(dels).toEqual([25, 5]);
+});
+
+test("Select all clears the whole library, and the Device tab says Factory reset keeps it", async ({ page, request }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
+  await reset(request, { present: true, items });
+  await page.goto("/#device");
+  await expect(page.locator("#resetLib")).toBeVisible();
+  await expect(page.locator("#resetLib")).toHaveText(" It keeps the pictures on the Pictures tab; to clear those too, delete them there first.");
+  await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
+  await tab(page, "pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (30)");
+  await page.locator("#libSelect").click();
+  const all = page.locator("#libAll");
+  await expect(all).toHaveText("Select all");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 30");
+  await expect(all).toHaveText("Select none");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 0");
+  await expect(page.locator("#libDel")).toBeDisabled();
+  // One left out: the button offers all again.
+  await all.click();
+  await page.getByRole("checkbox", { name: /P7/ }).click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 29");
+  await expect(all).toHaveText("Select all");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 30");
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await page.locator("#libDel").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  expect(asked).toBe("Delete 30 pictures from the panel?");
+  expect(await libDoc(request)).toMatchObject({ present: true, items: [] });
   const dels = (await libPosts(request)).filter((p) => p.q.delete).map((p) => p.q.delete.split(",").length);
   expect(dels).toEqual([25, 5]);
 });
