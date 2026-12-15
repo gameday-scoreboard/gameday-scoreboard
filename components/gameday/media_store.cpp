@@ -244,7 +244,14 @@ void MediaStore::remove_strays_() {
     ESP_LOGW(TAG, "Removed %d picture files no list named", gone);
 }
 
-bool MediaStore::save_index_() {
+static bool skipped(const uint32_t *skip, int nskip, uint32_t id) {
+  for (int k = 0; k < nskip; k++)
+    if (skip[k] == id)
+      return true;
+  return false;
+}
+
+bool MediaStore::save_index_(const uint32_t *skip, int nskip) {
   char tmp[64], path[64];
   snprintf(tmp, sizeof(tmp), "%s/index.tmp", this->dir_);
   snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
@@ -254,9 +261,18 @@ bool MediaStore::save_index_() {
     ESP_LOGW(TAG, "Saving the library's index failed to start (errno %d)", errno);
     return false;
   }
-  ::espn::LibIndexHead head{::espn::kLibIndexMagic, ::espn::kLibIndexVersion, (uint16_t) this->count_,
+  ::espn::LibIndexHead head{::espn::kLibIndexMagic, ::espn::kLibIndexVersion, (uint16_t) (this->count_ - nskip),
                             this->next_id_, 0};
-  const bool ok = write_all(fd, &head, sizeof(head)) && write_all(fd, this->items_, sizeof(LibItem) * this->count_);
+  bool ok = write_all(fd, &head, sizeof(head));
+  // The kept items in runs between the skipped ones, one write a run.
+  int run = 0;
+  for (int i = 0; ok && i <= this->count_; i++) {
+    if (i < this->count_ && !skipped(skip, nskip, this->items_[i].id))
+      continue;
+    if (i > run)
+      ok = write_all(fd, this->items_ + run, sizeof(LibItem) * (i - run));
+    run = i + 1;
+  }
   // LittleFS writes the file's last block at close, so a close that fails
   // means the file is short.
   const bool closed = ::close(fd) == 0;
@@ -453,33 +469,54 @@ bool MediaStore::rename(uint32_t id, const char *name) {
   return false;
 }
 
-bool MediaStore::remove(uint32_t id) {
-  std::lock_guard<std::mutex> guard(this->lock_);
-  for (int i = 0; i < this->count_; i++) {
-    if (this->items_[i].id != id)
-      continue;
-    char path[64];
-    this->path_(id, this->items_[i].kind, path, sizeof(path));
-    const LibItem gone = this->items_[i];
-    for (int k = i; k + 1 < this->count_; k++)
-      this->items_[k] = this->items_[k + 1];
-    this->count_--;
-    // The list first, then the file: a power cut between leaves a file no
-    // list names, which the next start removes. A list that didn't save
-    // keeps the picture, here and after a restart.
-    if (!this->save_index_()) {
-      for (int k = this->count_; k > i; k--)
-        this->items_[k] = this->items_[k - 1];
-      this->items_[i] = gone;
-      this->count_++;
-      return false;
+bool MediaStore::remove(uint32_t id) { return this->remove_many(&id, 1) == 1; }
+
+int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
+  if (saved != nullptr)
+    *saved = true;
+  if (n > ::espn::kLibRemoveBatch)
+    n = ::espn::kLibRemoveBatch;
+  // The listed ones among ids, with their kinds for the file names.
+  uint32_t gone[::espn::kLibRemoveBatch];
+  uint8_t kind[::espn::kLibRemoveBatch];
+  int found = 0;
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    for (int j = 0; j < n; j++) {
+      if (skipped(gone, found, ids[j]))
+        continue;  // named twice
+      for (int i = 0; i < this->count_; i++)
+        if (this->items_[i].id == ids[j]) {
+          gone[found] = ids[j];
+          kind[found++] = this->items_[i].kind;
+          break;
+        }
     }
-    if (::unlink(path) != 0)
-      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) id, path, errno);
-    ESP_LOGI(TAG, "Picture %u deleted", (unsigned) id);
-    return true;
+    if (found == 0)
+      return 0;
+    // The list first, then the files: a power cut between leaves files no
+    // list names, which the next start removes. A list that didn't save
+    // keeps every picture, here and after a restart.
+    if (!this->save_index_(gone, found)) {
+      if (saved != nullptr)
+        *saved = false;
+      return 0;
+    }
+    int k = 0;
+    for (int i = 0; i < this->count_; i++)
+      if (!skipped(gone, found, this->items_[i].id))
+        this->items_[k++] = this->items_[i];
+    this->count_ = k;
   }
-  return false;
+  // Out of the lock: ids are never reused, so nothing else touches these.
+  for (int j = 0; j < found; j++) {
+    char path[64];
+    this->path_(gone[j], kind[j], path, sizeof(path));
+    if (::unlink(path) != 0)
+      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
+    ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
+  }
+  return found;
 }
 
 bool MediaStore::send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx) {

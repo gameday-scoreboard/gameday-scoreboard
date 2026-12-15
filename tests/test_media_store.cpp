@@ -470,6 +470,70 @@ static void test_newer_index() {
     fclose(g);
 }
 
+// A delete of several: one save of the list, the files gone after it, and
+// none gone when the save fails.
+static void test_remove_many() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  uint32_t id[5] = {};
+  const std::vector<uint8_t> *files[5] = {&a, &b, &c, &a, &b};
+  const char *names[5] = {"A", "B", "C", "D", "E"};
+  for (int i = 0; i < 5; i++)
+    upload(s, *files[i], names[i], id[i]);
+  CHECK(s.count() == 5);
+  // B and D, D named twice, and an id the library never had.
+  const uint32_t del[4] = {id[1], id[3], id[3], 4242};
+  const uint32_t v = s.version();
+  bool saved = false;
+  CHECK(s.remove_many(del, 4, &saved) == 2);
+  CHECK(saved);
+  CHECK(s.version() == v + 1);  // one save of the list
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 3);
+  if (l.size() == 3)
+    CHECK(l[0].id == id[0] && l[1].id == id[2] && l[2].id == id[4]);
+  char file[32];
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[1]);
+  CHECK(!exists(file));
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[0]);
+  CHECK(exists(file));
+  CHECK(files_in_dir() == 4);  // three pictures and the index
+  // The saved list matches: a restart lists the same three in order.
+  {
+    MediaStore again;
+    CHECK(again.setup(g_dir.c_str(), free_bytes, png_check));
+    std::vector<LibItem> r = listed(again);
+    CHECK(r.size() == 3);
+    if (r.size() == 3)
+      CHECK(r[0].id == id[0] && std::strcmp(r[0].name, "A") == 0 && r[1].id == id[2] && r[2].id == id[4] &&
+            std::strcmp(r[2].name, "E") == 0);
+  }
+  // Nothing listed among the ids: nothing saved, nothing gone.
+  const uint32_t none[2] = {id[1], 4242};
+  CHECK(s.remove_many(none, 2, &saved) == 0 && saved && s.count() == 3);
+  // A save that fails takes none of them.
+  CHECK(mkdir((g_dir + "/index.tmp").c_str(), 0755) == 0);
+  const uint32_t two[2] = {id[0], id[4]};
+  CHECK(s.remove_many(two, 2, &saved) == 0);
+  CHECK(!saved && s.count() == 3);
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[4]);
+  CHECK(exists(file));
+  rmdir((g_dir + "/index.tmp").c_str());
+  // With the save working again, both go.
+  CHECK(s.remove_many(two, 2, &saved) == 2 && saved && s.count() == 1);
+  // More ids than a batch: the first kLibRemoveBatch go, the rest stay.
+  std::vector<uint32_t> many(::espn::kLibRemoveBatch + 2);
+  for (uint32_t &i : many)
+    upload(s, c, "Many", i);
+  CHECK(s.count() == 1 + (int) many.size());
+  CHECK(s.remove_many(many.data(), (int) many.size(), &saved) == ::espn::kLibRemoveBatch && saved);
+  CHECK(s.count() == 3);
+  LibItem it;
+  CHECK(s.find(many.back(), it) && !s.find(many.front(), it));
+}
+
 static void test_save_fails() {
   wipe_dir();
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("blue.png");
@@ -576,6 +640,7 @@ int main() {
   test_upload_list_send();
   test_refusals();
   test_rename_delete_restart();
+  test_remove_many();
   test_save_fails();
   test_strays();
   test_newer_index();
