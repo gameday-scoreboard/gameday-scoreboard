@@ -44,8 +44,9 @@ void GamedayComponent::set_live_sports(uint8_t mask) {
 // In Favorite teams it follows the owner's driver, golfers and fighters; in
 // Live games the F1, Golf and UFC chips (live_sports.h), whoever is on.
 // Favorite teams with no team picked runs as Live games (no_team_default),
-// but the driver and fighters aren't teams, so an owner who follows only
-// them still gets their session and bout: there it stays on the picks.
+// but the driver, golfers and fighters aren't teams, so an owner who
+// follows only them still gets their session, round and bout: there it
+// stays on the picks.
 bool GamedayComponent::sport_live_() const { return this->live_mode_() && !this->no_team_default(); }
 
 // The Scoreboard is on a lit screen in Favorite teams or Live games, with the
