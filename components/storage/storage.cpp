@@ -96,11 +96,15 @@ void StorageComponent::setup() {
     // one holding an old app slot's bytes (a panel moved to this map) has no
     // file system yet. LittleFS's format writes only its first blocks, so
     // this takes well under a second, not an erase of all 11.5 MiB.
-    ESP_LOGW(TAG, "The storage area didn't mount; formatting it (anything kept there is lost)");
     g_formatted = true;
     err = mount(part, true);
   }
   g_mount_ms = millis() - start;
+  // A warning, so it stays in the problem report's ring (GET /gameday/report)
+  // after the boot lines have scrolled away.
+  if (g_formatted && err == ESP_OK)
+    ESP_LOGW(TAG, "The storage area didn't mount, so it was formatted in %" PRIu32 " ms (anything kept there is gone)",
+             g_mount_ms);
   if (err != ESP_OK) {
     g_why_absent = "the storage area couldn't be mounted";
     ESP_LOGE(TAG, "Couldn't mount the storage area %s at 0x%" PRIx32 ": %s", part->label, part->address,
