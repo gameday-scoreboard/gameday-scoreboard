@@ -299,7 +299,7 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await page.goto("/");
   // Entity controls still come from the event stream.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(9);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
   await expect(page.locator("#panelCtls .ctl")).toHaveCount(1);
   await expect(page.locator("#gstate")).toHaveText("WAITING");
   await expect(page.locator("#board")).toHaveClass(/empty/);
@@ -684,11 +684,11 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   await expectPage(page, "Scoreboard");
-  await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board", "F1", "Golf", "UFC"]);
+  await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(9);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 
   // Picking the Effects page: the mock applies it and pushes the new value on
   // the event stream, which is what reveals the controls.
@@ -722,18 +722,18 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Back to the scoreboard hides them again.
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#fxCtls")).toBeHidden();
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(9);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 });
 
 test("Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   const tiles = pageTiles(page).getByRole("button");
-  await expect(tiles).toHaveCount(9);
+  await expect(tiles).toHaveCount(6);
   await expectPage(page, "Scoreboard");
   // Each tile carries a 128x64 picture of its page, the panel's own size.
   const pics = pageTiles(page).locator("img");
-  await expect(pics).toHaveCount(9);
+  await expect(pics).toHaveCount(6);
   for (const img of await pics.all()) {
     await expect(img).toHaveAttribute("src", /^data:image\/png;base64,/);
     await expect.poll(() => img.evaluate((i) => i.naturalWidth + "x" + i.naturalHeight)).toBe("128x64");
@@ -745,18 +745,18 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
 
   // A page picked somewhere else (Home Assistant, the app) moves the mark,
   // and that page's own settings open under the tiles.
-  await request.post("/select/Select%20Page/set?option=Golf");
-  await expectPage(page, "Golf");
-  await expect(page.locator("#golfpCtls")).toBeVisible();
+  await request.post("/select/Select%20Page/set?option=Effects");
+  await expectPage(page, "Effects");
+  await expect(page.locator("#fxCtls")).toBeVisible();
 
   // A tap on the page already showing sends nothing: only the Clock tap after
   // it reaches the panel.
   const pagePosts = async (option) => (await entityPosts(request))
     .filter((p) => p.path === "/select/Select%20Page/set" && p.q.option === option).length;
-  await pickPage(page, "Golf");
+  await pickPage(page, "Effects");
   await pickPage(page, "Clock");
   await expect.poll(() => pagePosts("Clock")).toBe(2);
-  expect(await pagePosts("Golf")).toBe(1);
+  expect(await pagePosts("Effects")).toBe(1);
   await expectPage(page, "Clock");
 
   // On a phone the tiles sit three to a row, inside the page's width.
@@ -1884,7 +1884,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "F1", "Golf", "UFC"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
   await expectSet(request, { live: "mlb,nhl,nba" });
@@ -1906,6 +1906,23 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["NCAAF"]);
   await page.locator("#liveChips .chip", { hasText: /^NFL$/ }).click();
   await expectSet(request, { live: "ncaa,nfl", mode: "5" });
+});
+
+test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues", async ({ page, request }) => {
+  await reset(request, { mode: 5, live: ["mlb"], live_auto: false, livesp: "" });
+  await page.goto("/");
+  const f1 = page.locator("#liveChips .chip", { hasText: /^F1$/ });
+  const ufc = page.locator("#liveChips .chip", { hasText: /^UFC$/ });
+  await expect(f1).not.toHaveClass(/\bon\b/);
+  await f1.click();
+  await expectSet(request, { livesp: "f1" });
+  await expect(f1).toHaveClass(/\bon\b/);
+  // The leagues are left as they are
+  await expect(chipsOn(page)).toHaveText(["MLB", "F1"]);
+  await ufc.click();
+  await expectSet(request, { livesp: "f1,ufc" });
+  await f1.click();
+  await expectSet(request, { livesp: "ufc" });
 });
 
 const chip = (page, tab) => page.locator("#liveChips .chip", { hasText: new RegExp("^" + tab + "$") });
@@ -2070,7 +2087,7 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
   // No favorites and no leagues picked: every league, as a new panel reads.
   await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
-  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip").count());
+  await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip[data-lg]").count());
   // The first tap there picks that one league, not the other eleven.
   await chip(page, "NBA").click();
   await expectSet(request, { live: "nba" });
@@ -4286,7 +4303,7 @@ test("on firmware without the live screen the board names the page the panel sho
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(view).toBeHidden();
   const pages = [["Clock", "Showing the clock"], ["Effects", "Playing the Matrix effect"],
-    ["Flights", "Showing flights"], ["Weather", "Showing the weather"], ["F1", "Showing F1"], ["Golf", "Showing golf"], ["UFC", "Showing UFC"]];
+    ["Flights", "Showing flights"], ["Weather", "Showing the weather"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(view).toHaveText(words);
@@ -4314,7 +4331,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
   await expect(page.locator("#modes")).toBeVisible();
   await expect(page.locator("#favbar")).toBeVisible();
   await expect(fold).toBeHidden();
-  const pages = [["Weather", "Weather"], ["Flights", "Flights"], ["F1", "F1"], ["Golf", "Golf"], ["UFC", "UFC"],
+  const pages = [["Weather", "Weather"], ["Flights", "Flights"],
     ["Clock", "the clock"], ["Effects", "an effect"], ["Smart board", "the Smart board"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
@@ -4326,7 +4343,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
     await expect(page.getByText("None of your teams are playing")).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
-  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#f1Ctls", "#golfpCtls", "#ufcCtls", "#wxpCtls"])
+  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#wxpCtls"])
     await expect(page.locator(id)).not.toContainText("until you pick another page");
   // Back to scores puts the Scoreboard up, and the sports parts come back
   await page.getByRole("button", { name: "Back to scores" }).click();
@@ -5008,8 +5025,8 @@ const SWITCHES = {
   top25: { tab: "display", state: OLD_CARDS },
   news: { tab: "display", state: OLD_CARDS },
   wxon: { tab: "display", state: OLD_CARDS },
-  f1moments: { tab: "customize" },
-  golfmoments: { tab: "customize" },
+  f1moments: { tab: "teams" },
+  golfmoments: { tab: "teams" },
   autoupd: { tab: "device" },
   beta: { tab: "device" },
   bootaddr: { tab: "device", unfold: "#setupCard" },
@@ -5415,7 +5432,7 @@ test("flights: the credit line and its links are always on the card", async ({ p
 test("golf page: no card on firmware without the golf page", async ({ page, request }) => {
   await reset(request, { golfscenes: null, golfpage: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#golfpCard")).toBeHidden();
 });
@@ -5423,7 +5440,7 @@ test("golf page: no card on firmware without the golf page", async ({ page, requ
 test("golf page: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
   await reset(request, { golfscenes: "golfer" });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   const card = page.locator("#golfpCard");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
@@ -5454,55 +5471,13 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
 });
 
-test("golf page: picked under Showing, its scenes and Moments are right there", async ({ page, request }) => {
-  await reset(request, { golfscenes: "board,course" });
-  await page.goto("/");
-  await pickPage(page, "Golf");
-  const ctls = page.locator("#golfpCtls");
-  await expect(ctls).toBeVisible();
-  await expect(ctls).not.toContainText("under Customize");
-  expect((await deviceState(request)).golfpage.on).toBe(true);
-  const chip = (name) => page.locator("#golfpSceneChips .chip", { hasText: name });
-  await expect(chip("Leaderboard")).toHaveAttribute("aria-pressed", "true");
-  await expect(chip("Your golfer")).toHaveAttribute("aria-pressed", "false");
-  await expect(chip("Course map")).toHaveAttribute("aria-pressed", "true");
-  // Posted in the panel's order, and the Customize card follows
-  await chip("Hole cam").click();
-  await expectSet(request, { golfscenes: "board,course,holecam" });
-  await expect(chip("Hole cam")).toHaveAttribute("aria-pressed", "true");
-  await chip("Leaderboard").click();
-  await expectSet(request, { golfscenes: "course,holecam" });
-  await chip("Course map").click();
-  await expectSet(request, { golfscenes: "holecam" });
-  await chip("Hole cam").click();
-  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
-  expect((await deviceState(request)).golfscenes).toBe("holecam");
-  const moments = ctls.getByRole("switch", { name: "Moments" });
-  await expect(moments).toHaveAttribute("aria-checked", "true");
-  await moments.click();
-  await expectSet(request, { golfmoments: "0" });
-  await tab(page, "customize");
-  const card = page.locator("#golfpCard");
-  await expect(card.getByRole("switch", { name: "Hole cam" })).toHaveAttribute("aria-checked", "true");
-  await expect(card.getByRole("switch", { name: "Leaderboard" })).toHaveAttribute("aria-checked", "false");
-  await expect(card.getByRole("switch", { name: "Moments" })).toHaveAttribute("aria-checked", "false");
-});
-
-test("golf page: no settings under Showing on firmware without the golf page", async ({ page, request }) => {
-  await reset(request, { golfscenes: null });
-  await page.goto("/");
-  await pickPage(page, "Golf");
-  await expect(page.locator("#golfpCtls")).toBeVisible();
-  await expect(page.locator("#golfpSet")).toBeHidden();
-});
-
 // f1 as the firmware sends it, with what a test changes.
 const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, over: false, fails: 0, scene: "", drivers: [] }, o);
 
 test("f1: no card on firmware without the F1 page", async ({ page, request }) => {
   await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#f1Card")).toBeHidden();
 });
@@ -5510,7 +5485,7 @@ test("f1: no card on firmware without the F1 page", async ({ page, request }) =>
 test("f1: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
   await reset(request, { f1scenes: "track,driver" });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   const card = page.locator("#f1Card");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
@@ -5541,7 +5516,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 128x64: the scenes, no Look
   await reset(request, { panels: 2, rows: 1, f1look: 0 });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   const card = page.locator("#f1Card");
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Track map")).toBeVisible();
@@ -5549,7 +5524,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 128x128: Look, which posts its number, and Moments stays
   await reset(request, { panels: 2, rows: 2, f1look: 0 });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "teams");
   const look = page.locator("#f1Look");
   await expect(look).toBeVisible();
   await expect(look).toHaveValue("0");
@@ -5563,7 +5538,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   // 256x64 as well
   await reset(request, { panels: 4, rows: 1, f1look: 1 });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(look).toHaveValue("1");
   await expect(sw("Gap ribbon")).toBeHidden();
 });
@@ -5571,7 +5546,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
 test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {
   await reset(request, { f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   const follow = page.locator("#f1Driver");
   await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
   await expect(follow).toHaveValue("BOT");
@@ -5585,74 +5560,14 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await reset(request);
   await page.goto("/");
   const status = page.locator("#f1Status");
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(status).toHaveText("Not reading: F1 isn't on screen");
-  // Up under Showing: the mock's recorded race, said under Showing too
-  await tab(page, "board");
-  await pickPage(page, "F1");
-  await expect(page.locator("#f1Ctls")).toBeVisible();
-  await expect(page.locator("#pageStatus")).toHaveText("F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago");
-  await tab(page, "customize");
+  // Up on the Scoreboard, as for a driver followed: the mock's recorded race
+  await request.post("/_sportup?s=f1");
+  await page.reload();
+  await tab(page, "teams");
   await expect(page.locator("#f1Card")).toBeVisible();
   await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
-});
-
-test("f1: picked under Showing, its scenes, Follow and Moments are right there", async ({ page, request }) => {
-  await reset(request, { f1scenes: "track,driver", f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
-  await page.goto("/");
-  await pickPage(page, "F1");
-  const ctls = page.locator("#f1Ctls");
-  await expect(ctls).toBeVisible();
-  await expect(ctls).not.toContainText("under Customize");
-  const chip = (name) => page.locator("#f1pSceneChips .chip", { hasText: name });
-  await expect(chip("Track map")).toHaveAttribute("aria-pressed", "true");
-  await expect(chip("Gap ribbon")).toHaveAttribute("aria-pressed", "false");
-  await expect(chip("Your driver")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#f1pLookChips")).toBeHidden();
-  // Posted in the panel's order, and one is kept on
-  await chip("Battle cam").click();
-  await expectSet(request, { f1scenes: "track,battle,driver" });
-  await expect(chip("Battle cam")).toHaveAttribute("aria-pressed", "true");
-  await chip("Track map").click();
-  await expectSet(request, { f1scenes: "battle,driver" });
-  await chip("Your driver").click();
-  await expectSet(request, { f1scenes: "battle" });
-  await chip("Battle cam").click();
-  await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
-  expect((await deviceState(request)).f1scenes).toBe("battle");
-  // Follow lists the weekend's drivers and keeps the one followed
-  const follow = page.locator("#f1pDriver");
-  await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
-  await expect(follow).toHaveValue("BOT");
-  await follow.selectOption("NOR");
-  await expectSet(request, { f1driver: "NOR" });
-  const moments = ctls.getByRole("switch", { name: "Moments" });
-  await moments.click();
-  await expectSet(request, { f1moments: "0" });
-  // The Customize card shows the same settings
-  await tab(page, "customize");
-  const card = page.locator("#f1Card");
-  await expect(card.getByRole("switch", { name: "Battle cam", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(card.getByRole("switch", { name: "Track map", exact: true })).toHaveAttribute("aria-checked", "false");
-  await expect(page.locator("#f1Driver")).toHaveValue("NOR");
-  await expect(card.getByRole("switch", { name: "Moments" })).toHaveAttribute("aria-checked", "false");
-});
-
-test("f1: on a bigger screen Look takes the scenes' place under Showing", async ({ page, request }) => {
-  await reset(request, { panels: 2, rows: 2, f1look: 0 });
-  await page.goto("/");
-  await pickPage(page, "F1");
-  const looks = page.locator("#f1pLookChips");
-  await expect(looks).toBeVisible();
-  await expect(page.locator("#f1pSceneChips")).toBeHidden();
-  await expect(page.locator("#f1Ctls")).toContainText("During races and sprints");
-  const chip = (name) => looks.locator(".chip", { hasText: name });
-  await expect(chip("Take turns")).toHaveAttribute("aria-pressed", "true");
-  await chip("Timing tower").click();
-  await expectSet(request, { f1look: "2" });
-  await expect.poll(async () => (await deviceState(request)).f1look).toBe(2);
-  await expect(chip("Timing tower")).toHaveAttribute("aria-pressed", "true");
-  await expect(chip("Take turns")).toHaveAttribute("aria-pressed", "false");
 });
 
 // One page load per case, as with the flights status line above.
@@ -5668,9 +5583,9 @@ for (const [f1, words] of [
 ]) {
   test(`f1: the status line says "${words}"`, async ({ page, request }) => {
     await reset(request, { f1 });
-    await request.post("/select/Select%20Page/set?option=F1");
+    await request.post("/_sportup?s=f1");
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "teams");
     await expect(page.locator("#f1Status")).toHaveText(words);
   });
 }
@@ -5679,14 +5594,14 @@ for (const [f1, words] of [
 const ufcDoc = (o) => Object.assign({ on: false, card: "", bouts: 0, red: "", blue: "", state: "", round: 0, clock: 0, title: false, ahead: 0, read_s: -1, fails: 0 }, o);
 const KOPYLOV = { card: "UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts: 14, red: "ADESANYA", blue: "KOPYLOV" };
 
-test("ufc page: picked under Showing, it says what it is doing", async ({ page, request }) => {
+test("ufc page: up on the Scoreboard, the UFC card says what it is doing", async ({ page, request }) => {
   await reset(request);
+  await request.post("/_sportup?s=ufc");
   await page.goto("/");
-  await pickPage(page, "UFC");
-  await expect(page.locator("#ufcCtls")).toBeVisible();
+  await tab(page, "teams");
   expect((await deviceState(request)).ufc.on).toBe(true);
   // The mock's recorded main event, round 3 with 2:17 left
-  await expect(page.locator("#pageStatus")).toHaveText("UFC · UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
+  await expect(page.locator("#ufcStatus")).toHaveText("UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
   const cases = [
     [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
     // Reads failing after one worked: said, with the last good read's age
@@ -5707,14 +5622,14 @@ test("ufc page: picked under Showing, it says what it is doing", async ({ page, 
     // and the mock then puts its recorded card in.
     await page.goto("about:blank");
     await reset(request, { ufc, ...follow });
-    await request.post("/select/Select%20Page/set?option=UFC");
+    await request.post("/_sportup?s=ufc");
     await page.goto("/");
-    await expect(page.locator("#pageStatus")).toHaveText("UFC · " + words);
+    await tab(page, "teams");
+    await expect(page.locator("#ufcStatus")).toHaveText(words);
   }
-  // Off the page it doesn't read
+  // Off the Scoreboard's turn it doesn't read
   await reset(request);
   await page.reload();
-  await pickPage(page, "Golf");
   expect((await deviceState(request)).ufc.on).toBe(false);
 });
 
@@ -5730,9 +5645,10 @@ for (const [ufc, ufcRead, want] of [
 ]) {
   test(`ufc page: the live age wins, "${want}"`, async ({ page, request }) => {
     await reset(request, { ufc, ages: { ...NO_AGES, ufc_read_s: ufcRead } });
-    await request.post("/select/Select%20Page/set?option=UFC");
+    await request.post("/_sportup?s=ufc");
     await page.goto("/");
-    await expect(page.locator("#pageStatus")).toHaveText("UFC · " + want);
+    await tab(page, "teams");
+    await expect(page.locator("#ufcStatus")).toHaveText(want);
   });
 }
 
@@ -5756,8 +5672,7 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
     ] } });
   });
   await page.goto("/");
-  await pickPage(page, "UFC");
-  await tab(page, "customize");
+  await tab(page, "teams");
   const cards = page.getByRole("combobox", { name: "Fight cards" });
   await expect(cards).toHaveValue("main");
   await cards.selectOption("Off");
@@ -5792,7 +5707,7 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
 
   // Still followed after a reload, from the panel; the row's button stops it.
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(cards).toHaveValue("off");
   await expect(page.locator("#ufcMine .ctl")).toHaveText(/Bruno Silva/);
   await page.getByRole("button", { name: "Stop following Bruno Silva" }).click();
@@ -5806,7 +5721,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
   await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) =>
     route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(page.locator("#ufcMine .ctl")).toHaveCount(8);
   await page.locator("#ufcQ").fill("adesanya");
   await page.locator("#ufcFound .tile").click();
@@ -5815,48 +5730,9 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
 
   await reset(request, { ufccards: null });
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "teams");
   await expect(page.locator("#golfpCard")).toBeVisible();
   await expect(page.locator("#ufcCard")).toBeHidden();
-});
-
-test("ufc page: picked under Showing, Fight cards and Fighters are right there", async ({ page, request }) => {
-  await reset(request);
-  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) =>
-    route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
-  await page.goto("/");
-  await pickPage(page, "UFC");
-  const ctls = page.locator("#ufcCtls");
-  await expect(ctls).toBeVisible();
-  await expect(ctls).not.toContainText("under Customize");
-  const chip = (name) => page.locator("#ufcpCardChips .chip", { hasText: name });
-  await expect(chip("Main event")).toHaveAttribute("aria-pressed", "true");
-  await chip("Whole card").click();
-  await expectSet(request, { ufccards: "all" });
-  await expect(chip("Whole card")).toHaveAttribute("aria-pressed", "true");
-  await expect(chip("Main event")).toHaveAttribute("aria-pressed", "false");
-  // Follow a fighter from here; the row's button stops it
-  await page.locator("#ufcpQ").fill("adesanya");
-  const tile = page.locator("#ufcpFound .tile");
-  await tile.click();
-  await expectSet(request, { ufcfighters: "4285679:Israel Adesanya" });
-  await expect(tile).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#ufcpMine .ctl")).toHaveText(/Israel Adesanya/);
-  // The Customize card shows the same, with its own search left empty
-  await tab(page, "customize");
-  await expect(page.getByRole("combobox", { name: "Fight cards" })).toHaveValue("all");
-  await expect(page.locator("#ufcMine .ctl")).toHaveText(/Israel Adesanya/);
-  await expect(page.locator("#ufcFound .tile")).toHaveCount(0);
-  await tab(page, "board");
-  await ctls.getByRole("button", { name: "Stop following Israel Adesanya" }).click();
-  await expectSet(request, { ufcfighters: "" });
-  await expect(page.locator("#ufcpMine .ctl")).toHaveCount(0);
-  // Firmware from before the page's settings: no settings under Showing
-  await reset(request, { ufccards: null });
-  await page.reload();
-  await pickPage(page, "UFC");
-  await expect(ctls).not.toHaveAttribute("hidden");
-  await expect(page.locator("#ufcSet")).toBeHidden();
 });
 
 // ---- Help shape Game Day: the box for ideas, sent to the Ideas hub --------

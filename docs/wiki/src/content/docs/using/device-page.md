@@ -54,7 +54,7 @@ Under it, **Showing** picks the page the panel shows, by picture: a tile for eac
 - **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within**, **Rare planes** and **Which planes**, sit under it. Each change shows on the panel as you tap it, and the same settings, other than **Rare planes** and **Which planes**, stay on the Weather and Flights cards.
 - **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
-**F1**, **Golf** and **UFC** are set up right under **Showing** too, with the same settings as their cards on the Customize tab. A tap changes the panel at once, and the card shows the change.
+**F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
 
 - **F1**: **Scenes** (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**; tap one to turn it on or off, and one always stays on), or **Look** in their place on a 256x64 or 128x128 screen, then **Follow** and **Moments**. The status line under the board says what the page is reading, like **F1 · QATAR GRAND PRIX, race, lap 34, read 4 s ago**. See [F1](/using/f1/).
 - **Golf**: **Scenes** (**Leaderboard**, **Your golfer**, **Course map**, **Hole cam**) and **Moments**. See [Golf](/using/golf/#the-golf-page).
