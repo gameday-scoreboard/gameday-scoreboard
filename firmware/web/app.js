@@ -2088,7 +2088,11 @@ const homeColleges = (state) => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
     townEdit = false;
-    await setGD({ town: v });
+    // A town the panel never got opens the box again with what was typed.
+    if (!(await setGD({ town: v }))) {
+      townEdit = true;
+      ptTown.value = v;
+    }
     renderPageSetup();
   };
   $("#ptGo").onclick = postPageTown;
@@ -2102,9 +2106,10 @@ const homeColleges = (state) => {
   };
   $("#ptChange").onclick = openTownBox;
   $("#ptNo").onclick = openTownBox;
-  $("#ptYes").onclick = () => {
-    townSaidYes = S.town;
-    setGD({ town: S.town });  // the same town again: the owner's from now on
+  $("#ptYes").onclick = async () => {
+    // The same town again: the owner's from now on. Asked again if the panel never got it.
+    const town = S.town;
+    if (await setGD({ town })) townSaidYes = town;
     renderPageSetup();
   };
   // The page's town line and the strip under the board, in words.
