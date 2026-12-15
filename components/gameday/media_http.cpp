@@ -5,7 +5,7 @@
 // literal pool stays in range.
 //
 //   GET  /gameday/library             {"present":bool,"used","total","max","w","h","frames","items":[...]}
-//   GET  /gameday/library?file=<id>   the file as uploaded
+//   GET  /gameday/library?file=<id>   the file as uploaded; 500 when it couldn't be read
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
 //   POST /gameday/library?set=<id>&name=<n>   renames
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
@@ -20,6 +20,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <new>
 
 #include <esp_heap_caps.h>
@@ -29,6 +30,7 @@
 
 #ifdef USE_STORAGE
 #include "esphome/components/storage/storage.h"
+#include "esphome/components/web_server_idf/utils.h"  // url_decode, query_has_key
 #endif
 
 namespace esphome::gameday {
@@ -39,13 +41,72 @@ static const char *const TAG = "gameday.library";
 
 namespace {
 
-size_t storage_free() {
-  const size_t total = storage::total(), used = storage::used();
-  return total > used ? total - used : 0;
+bool storage_free(size_t &free) {
+  size_t total, used;
+  free = 0;
+  if (!storage::space(total, used))
+    return false;
+  free = total > used ? total - used : 0;
+  return true;
 }
 
+// The request's query and one value from it. ESPHome's hasParam() and arg()
+// copy each value they find into a new std::string (hasParam keeps it in a
+// new AsyncWebParameter too), so this handler reads the query itself. The
+// web server's task has 4.5 KB of stack, too little for two 512-byte
+// buffers, so they are taken from PSRAM once at setup; the server runs one
+// handler at a time, so one pair serves every request.
+struct QueryScratch {
+  char query[512];  // the server refuses an address past 512 characters
+  char value[512];
+};
+QueryScratch *g_scratch = nullptr;
+
+class Query {
+ public:
+  explicit Query(httpd_req_t *req) {
+    if (g_scratch != nullptr && httpd_req_get_url_query_str(req, g_scratch->query, sizeof(g_scratch->query)) == ESP_OK)
+      this->len_ = strlen(g_scratch->query);
+  }
+  bool has(const char *key) const {
+    return this->len_ > 0 && web_server_idf::query_has_key(g_scratch->query, this->len_, key);
+  }
+  // The key's value, decoded, or "" when it isn't there. It lives in the one
+  // value buffer, so the next get() replaces it.
+  const char *get(const char *key) const {
+    if (this->len_ == 0)
+      return "";
+    if (httpd_query_key_value(g_scratch->query, key, g_scratch->value, sizeof(g_scratch->value)) != ESP_OK)
+      g_scratch->value[0] = '\0';
+    web_server_idf::url_decode(g_scratch->value);
+    return g_scratch->value;
+  }
+  uint32_t id(const char *key) const { return (uint32_t) strtoul(this->get(key), nullptr, 10); }
+
+ private:
+  size_t len_{0};
+};
+
+// One picture file going out. The headers go with the first piece, so a
+// file that fails before any byte can still be answered with an error.
+struct FileOut {
+  httpd_req_t *req;
+  uint8_t kind;
+  size_t sent;
+};
+
 bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
-  return httpd_resp_send_chunk(static_cast<httpd_req_t *>(ctx), reinterpret_cast<const char *>(data), len) == ESP_OK;
+  auto *f = static_cast<FileOut *>(ctx);
+  if (f->sent == 0) {
+    httpd_resp_set_type(f->req, ::espn::pic_mime((::espn::PicKind) f->kind));
+    // Ids are never reused while the library lives, and a fresh library
+    // starts from a random one, so a browser may keep a file a day.
+    httpd_resp_set_hdr(f->req, "Cache-Control", "max-age=86400");
+  }
+  if (httpd_resp_send_chunk(f->req, reinterpret_cast<const char *>(data), len) != ESP_OK)
+    return false;
+  f->sent += len;
+  return true;
 }
 
 struct ListOut {
@@ -65,16 +126,13 @@ void list_item(void *ctx, const ::espn::LibItem &it) {
   l->first = false;
 }
 
-uint32_t arg_id(AsyncWebServerRequest *request, const char *name) {
-  return (uint32_t) strtoul(request->arg(name).c_str(), nullptr, 10);
-}
-
 }  // namespace
 
 void GamedayComponent::library_setup_() {
   char dir[32];
   if (!storage::present() || !storage::folder("media", dir, sizeof(dir)))
     return;
+  g_scratch = static_cast<QueryScratch *>(::espn::psram_alloc(sizeof(QueryScratch)));
   // Lives as long as the firmware; in PSRAM, so the component's own size
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
@@ -96,21 +154,26 @@ void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t ind
 
 void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   MediaStore *store = this->media_ != nullptr && this->media_->ready() ? this->media_ : nullptr;
-  if (request->method() == HTTP_GET && request->hasParam("file")) {
+  httpd_req_t *req = *request;
+  const Query query(req);
+  if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
-    if (store == nullptr || !store->find(arg_id(request, "file"), it)) {
+    if (store == nullptr || !store->find(query.id("file"), it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;
     }
-    httpd_req_t *req = *request;
-    httpd_resp_set_type(req, ::espn::pic_mime((::espn::PicKind) it.kind));
-    // Ids are never reused while the library lives, and a fresh library
-    // starts from a random one, so a browser may keep a file a day.
-    httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
-    if (store->send(it.id, send_chunk, req))
+    FileOut f{req, it.kind, 0};
+    if (store->send(it.id, send_chunk, &f)) {
       httpd_resp_send_chunk(req, nullptr, 0);
-    else
-      ESP_LOGW(TAG, "Picture %u didn't finish sending", (unsigned) it.id);
+    } else if (f.sent == 0) {
+      ESP_LOGW(TAG, "Picture %u couldn't be read", (unsigned) it.id);
+      request->send(500, "application/json", "{\"error\":\"The panel couldn't read that picture.\"}");
+    } else {
+      // Closed without the last chunk, so the browser takes it as a failed
+      // download and doesn't keep half a picture for a day.
+      ESP_LOGW(TAG, "Picture %u stopped after %u bytes", (unsigned) it.id, (unsigned) f.sent);
+      httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
+    }
     return;
   }
   if (request->method() == HTTP_GET) {
@@ -118,11 +181,13 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     ::espn::PsString out;
     const int count = store != nullptr ? store->count() : 0;
     out.reserve(160 + (size_t) count * 120);
+    size_t total = 0, used = 0;
+    if (store == nullptr || !storage::space(total, used))
+      total = used = 0;
     char head[160];
     snprintf(head, sizeof(head),
              "{\"present\":%s,\"used\":%u,\"total\":%u,\"max\":%u,\"w\":%d,\"h\":%d,\"frames\":%u,\"items\":[",
-             store != nullptr ? "true" : "false", (unsigned) (store != nullptr ? storage::used() : 0),
-             (unsigned) (store != nullptr ? storage::total() : 0), (unsigned) ::espn::kLibMaxBytes, ::espn::kPicMaxW,
+             store != nullptr ? "true" : "false", (unsigned) used, (unsigned) total, (unsigned) ::espn::kLibMaxBytes, ::espn::kPicMaxW,
              ::espn::kPicMaxH, (unsigned) ::espn::kLibMaxFrames);
     out += head;
     if (store != nullptr) {
@@ -142,15 +207,14 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     request->send(404, "application/json", "{\"error\":\"This panel has no room set aside for a picture library.\"}");
     return;
   }
-  if (request->hasParam("delete") || request->hasParam("set"))
+  if (query.has("delete") || query.has("set"))
     store->abort();  // a body sent along with them is no upload
-  if (request->hasParam("delete")) {
-    const std::string list = request->arg("delete");
+  if (query.has("delete")) {
     // In groups, one save of the list each, so a delete of the whole
     // library holds the main loop's reads up for ten saves, not 200.
     int deleted = 0, kept = 0;
     uint32_t batch[::espn::kLibRemoveBatch];
-    const char *p = list.c_str();
+    const char *p = query.get("delete");
     for (bool more = true; more;) {
       int n = 0;
       while (n < ::espn::kLibRemoveBatch) {
@@ -189,13 +253,21 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     request->send(200, "application/json", buf);
     return;
   }
-  if (request->hasParam("play")) {
+  if (query.has("play")) {
     // Show now: over whatever page is up, for the picture's time (media_card.cpp).
     store->abort();
     ::espn::LibItem it;
-    const uint32_t id = arg_id(request, "play");
+    const uint32_t id = query.id("play");
     if (!store->find(id, it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    // As the preview does: a picture played on a dark screen would end
+    // before anyone saw it. 400, since the server sends a code it has no
+    // name for as 500.
+    if (this->preview_dark_.load()) {
+      request->send(400, "application/json",
+                    "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\"}");
       return;
     }
     // The same room MediaStore::read asks for, checked before the page is
@@ -210,15 +282,14 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     request->send(200, "application/json", "{\"ok\":true}");
     return;
   }
-  const std::string name = request->arg("name");
-  if (request->hasParam("set")) {
-    const uint32_t id = arg_id(request, "set");
+  if (query.has("set")) {
+    const uint32_t id = query.id("set");
     ::espn::LibItem it;
     if (!store->find(id, it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;
     }
-    if (!store->rename(id, name.c_str())) {
+    if (!store->rename(id, query.get("name"))) {
       request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
       return;
     }
@@ -228,7 +299,7 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   // An upload: library_body_ wrote it to a file as it arrived.
   uint32_t id = 0;
   char error[128];
-  if (!store->commit(name.c_str(), id, error, sizeof(error))) {
+  if (!store->commit(query.get("name"), id, error, sizeof(error))) {
     ESP_LOGW(TAG, "Picture refused: %s", error);
     char buf[160];
     // The store's own sentences, none with a quote in it.
@@ -247,7 +318,9 @@ void GamedayComponent::library_setup_() {}
 void GamedayComponent::library_body_(const uint8_t *, size_t, size_t, size_t) {}
 
 void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
-  if (request->method() == HTTP_GET && !request->hasParam("file")) {
+  // Only the bare list answers here; any query (?file=) is a picture this
+  // panel can't have.
+  if (request->method() == HTTP_GET && httpd_req_get_url_query_len(*request) == 0) {
     request->send(200, "application/json", "{\"present\":false,\"items\":[]}");
     return;
   }

@@ -178,6 +178,7 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   }
   const bool dropped = kept != this->count_;
   this->count_ = kept;
+  this->listed_.store(kept, std::memory_order_relaxed);
   this->ready_ = true;
   // Files no list names go only while no unread index is kept: with one,
   // they may be the pictures it lists.
@@ -190,7 +191,11 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
     std::lock_guard<std::mutex> guard(this->lock_);
     this->save_index_();
   }
-  ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (this->free_() / 1024));
+  size_t room;
+  if (this->free_(room))
+    ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (room / 1024));
+  else
+    ESP_LOGW(TAG, "Media library: %d pictures, free space unread", this->count_);
   return true;
 }
 
@@ -285,11 +290,6 @@ bool MediaStore::save_index_(const uint32_t *skip, int nskip) {
   return true;
 }
 
-int MediaStore::count() const {
-  std::lock_guard<std::mutex> guard(this->lock_);
-  return this->count_;
-}
-
 uint32_t MediaStore::version() const {
   std::lock_guard<std::mutex> guard(this->lock_);
   return this->version_;
@@ -308,6 +308,17 @@ bool MediaStore::next_turn(uint32_t after, LibItem &out) const {
     return false;
   out = this->items_[k];
   return true;
+}
+
+int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
+  std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
+  if (!guard.owns_lock())
+    return -1;
+  const int k = ::espn::lib_next_turn(this->items_, this->count_, after);
+  if (k < 0)
+    return 0;
+  out = this->items_[k];
+  return 1;
 }
 
 bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) const {
@@ -345,12 +356,27 @@ bool MediaStore::find(uint32_t id, LibItem &out) const {
   return false;
 }
 
+int MediaStore::try_find(uint32_t id, LibItem &out) const {
+  std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
+  if (!guard.owns_lock())
+    return -1;
+  for (int i = 0; i < this->count_; i++)
+    if (this->items_[i].id == id) {
+      out = this->items_[i];
+      return 1;
+    }
+  return 0;
+}
+
 void MediaStore::begin(size_t total) {
   this->abort();
   this->up_total_ = total;
   this->up_bytes_ = 0;
   this->up_failed_ = false;
-  if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || !::espn::lib_fits(total, this->free_())) {
+  size_t room = 0;
+  this->up_unread_ = this->ready_ && !this->free_(room);
+  if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || this->up_unread_ ||
+      !::espn::lib_fits(total, room)) {
     this->up_failed_ = true;  // commit() says which
     return;
   }
@@ -405,10 +431,19 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     snprintf(err, n, "That file is too big; a picture can be up to %u KB.", (unsigned) (::espn::kLibMaxBytes / 1024));
     return false;
   }
-  if (this->up_fd_ < 0 && !::espn::lib_fits(total, this->free_())) {
-    this->abort();
-    snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
-    return false;
+  if (this->up_fd_ < 0) {
+    // A free space that didn't read is never taken for a full library.
+    size_t room = 0;
+    if (this->up_unread_ || !this->free_(room)) {
+      this->abort();
+      snprintf(err, n, "%s", "The panel couldn't read its storage area. Try again.");
+      return false;
+    }
+    if (!::espn::lib_fits(total, room)) {
+      this->abort();
+      snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
+      return false;
+    }
   }
   if (this->up_failed_ || this->up_fd_ < 0 || this->up_bytes_ != total) {
     this->abort();
@@ -481,6 +516,7 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     snprintf(err, n, "%s", "The panel couldn't save that picture.");
     return false;
   }
+  this->listed_.store(this->count_, std::memory_order_relaxed);
   id = it.id;
   ESP_LOGI(TAG, "Picture %u saved: %s %ux%u, %u frames, %u bytes, \"%s\"", (unsigned) it.id,
            ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w, it.h, it.frames, (unsigned) it.bytes, it.name);
@@ -541,6 +577,7 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       if (!skipped(gone, found, this->items_[i].id))
         this->items_[k++] = this->items_[i];
     this->count_ = k;
+    this->listed_.store(k, std::memory_order_relaxed);
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
   for (int j = 0; j < found; j++) {

@@ -8,6 +8,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <dirent.h>
@@ -43,7 +44,11 @@ static std::vector<uint8_t> load(const char *name) {
 
 // The storage area's free bytes, as the test sets them.
 static size_t g_free = 11776u * 1024u;
-static size_t free_bytes() { return g_free; }
+static bool g_free_reads = true;
+static bool free_bytes(size_t &free) {
+  free = g_free_reads ? g_free : 0;
+  return g_free_reads;
+}
 static int g_png_checks = 0;
 static bool g_png_ok = true;
 static bool png_check(const uint8_t *, size_t, uint32_t, uint32_t) {
@@ -262,6 +267,14 @@ static void test_refusals() {
   CHECK(upload(s, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
   CHECK(files_in_dir() == 0);
   g_free = 11776u * 1024u;
+
+  // The free space couldn't be read: never taken for a full library.
+  g_free_reads = false;
+  CHECK(upload(s, gif, "Unread", id) == "The panel couldn't read its storage area. Try again.");
+  CHECK(id == 0);
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+  g_free_reads = true;
 
   // A damaged PNG.
   g_png_ok = false;
@@ -587,6 +600,38 @@ static void test_remove_many() {
   CHECK(s.find(many.back(), it) && !s.find(many.front(), it));
 }
 
+// The main loop's lookups never wait: while another task holds the store's
+// lock (a save of the list), they answer -1 and the caller asks again later.
+struct HeldStore : MediaStore {
+  std::mutex &lock() { return this->lock_; }
+};
+
+static void test_try_lookups() {
+  wipe_dir();
+  HeldStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
+  uint32_t ia = 0, ib = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  LibItem it;
+  CHECK(s.try_find(ib, it) == 1 && it.id == ib && std::strcmp(it.name, "B") == 0);
+  CHECK(s.try_find(4242, it) == 0);
+  CHECK(s.try_next_turn(ia, it) == 1 && it.id == ib);
+  {
+    std::lock_guard<std::mutex> held(s.lock());
+    LibItem untouched;
+    untouched.id = 7;
+    CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_next_turn(0, untouched) == -1 && untouched.id == 7);
+    CHECK(s.count() == 2);  // count() takes no lock
+  }
+  s.remove(ia);
+  s.remove(ib);
+  CHECK(s.try_next_turn(0, it) == 0);
+  CHECK(s.count() == 0);
+}
+
 static void test_save_fails() {
   wipe_dir();
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("blue.png");
@@ -697,6 +742,7 @@ int main() {
   test_page_time();
   test_play_reads();
   test_remove_many();
+  test_try_lookups();
   test_save_fails();
   test_strays();
   test_newer_index();

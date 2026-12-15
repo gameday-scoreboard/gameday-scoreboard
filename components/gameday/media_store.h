@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -27,9 +28,10 @@ namespace esphome::gameday {
 // task alone. LittleFS has its own lock for the files.
 class MediaStore {
  public:
-  // Free bytes in the storage area. The firmware passes the storage
-  // component's total minus used; the host tests a number they set.
-  using FreeFn = size_t (*)();
+  // Free bytes in the storage area, or false when they couldn't be read.
+  // The firmware passes the storage component's total minus used; the host
+  // tests a number they set.
+  using FreeFn = bool (*)(size_t &free);
   // Checks that a PNG of w x h decodes (picture_card.cpp); null skips it.
   using PngCheck = bool (*)(const uint8_t *data, size_t size, uint32_t w, uint32_t h);
 
@@ -46,8 +48,9 @@ class MediaStore {
   bool setup(const char *dir, FreeFn free_bytes, PngCheck png_ok);
   bool ready() const { return this->ready_; }
 
-  // Any task.
-  int count() const;
+  // Any task. count() takes no lock: it is the number of pictures as of
+  // the last change that settled (a save that failed leaves it as it was).
+  int count() const { return this->listed_.load(std::memory_order_relaxed); }
   bool find(uint32_t id, ::espn::LibItem &out) const;
   // Calls f(ctx, item) for each picture in order, under the lock: f must
   // not call back into the store.
@@ -58,6 +61,13 @@ class MediaStore {
   // Main loop: the next picture to take its turn between games after the
   // one whose id is `after` (lib_next_turn); false when none takes turns.
   bool next_turn(uint32_t after, ::espn::LibItem &out) const;
+  // Main loop, every few hundred ms: find() and next_turn() that never
+  // wait. The web server task holds the lock through each save of the list
+  // to flash, which held the main loop up to a second during uploads on a
+  // Waveshare panel. 1 found, 0 not, -1 busy (the list is being changed:
+  // ask again next time).
+  int try_find(uint32_t id, ::espn::LibItem &out) const;
+  int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: id's file as uploaded, into out in PSRAM. False when there
   // is no such picture, PSRAM has no block that big free, or it couldn't
   // be read.
@@ -95,7 +105,10 @@ class MediaStore {
   void remove_strays_();
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
-  size_t free_() const { return this->free_bytes_ != nullptr ? this->free_bytes_() : 0; }
+  bool free_(size_t &free) const {
+    free = 0;
+    return this->free_bytes_ != nullptr && this->free_bytes_(free);
+  }
 
   bool ready_{false};
   char dir_[32]{};
@@ -105,12 +118,14 @@ class MediaStore {
   mutable std::mutex lock_;
   ::espn::LibItem *items_{nullptr};  // kLibMax of them, in PSRAM
   int count_{0};
+  std::atomic<int> listed_{0};  // count_ once settled; written under lock_, read by any task without it
   uint32_t next_id_{1};
   uint32_t version_{1};
 
   int up_fd_{-1};
   size_t up_total_{0}, up_bytes_{0};
   bool up_failed_{false};
+  bool up_unread_{false};  // begin() couldn't read the free space
   uint8_t *send_buf_{nullptr};  // 4 KB in PSRAM, made at setup
 };
 

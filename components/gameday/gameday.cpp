@@ -11775,18 +11775,20 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   PsString body;
   body.swap(this->picture_body_);
   const size_t length = request->contentLength();
-  std::string error;
-  int slot = -1;
 #ifdef USE_STORAGE
   // While the library has pictures the four slots sit out, so a fifth
-  // would never come up (a phone app still sends here).
-  const bool library = this->media_ != nullptr && this->media_->ready() && this->media_->count() > 0;
-#else
-  const bool library = false;
+  // would never come up (a phone app still sends here). Answered before
+  // the error string below, so this refusal takes no heap.
+  if (this->media_ != nullptr && this->media_->ready() && this->media_->count() > 0) {
+    ESP_LOGW(TAG, "Picture refused: the library has the pictures");
+    request->send(400, "application/json",
+                  "{\"error\":\"This panel keeps your pictures on the device page's Pictures tab.\"}");
+    return;
+  }
 #endif
-  if (library) {
-    error = "This panel keeps your pictures on the device page's Pictures tab.";
-  } else if (length > ::espn::kPicMaxBytes) {
+  std::string error;
+  int slot = -1;
+  if (length > ::espn::kPicMaxBytes) {
     error = "That file is too big; a picture can be up to 64 KB.";
   } else if (body.empty() || body.size() != length) {
     // Nothing came, or what came is left from an upload that broke off.

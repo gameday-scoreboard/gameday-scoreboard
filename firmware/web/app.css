@@ -375,7 +375,7 @@ button { font: inherit; color: inherit; }
 .panelpick[aria-checked=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .panelpick[aria-checked=true] svg rect { fill: var(--pick-on); stroke: var(--gold); }
 .panelpick[aria-checked=true] svg line { stroke: var(--gold); }
-/* Big screen shows and Serpentine, under the tiles on a bigger size */
+/* Layout and Serpentine, under the tiles on a bigger size */
 .bigrow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .card #bigRows + p.hint { margin: 10px 0 0; }
 .bigrow > label { display: block; font-weight: 600; margin-bottom: 8px; }
