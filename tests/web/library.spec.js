@@ -52,6 +52,12 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await expect(page.locator("#libSelect")).toBeHidden();
+  // The Customize card's Show between games switch moves here with the pictures.
+  const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
+  await expect(sw).toBeVisible();
+  const was = await sw.getAttribute("aria-checked");
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", was === "true" ? "false" : "true");
 
   // A 128 by 64 GIF goes as it is, named after its file.
   const gif = pic("box_d2.gif");

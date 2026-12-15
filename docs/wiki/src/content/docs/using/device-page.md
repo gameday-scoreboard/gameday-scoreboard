@@ -13,7 +13,7 @@ A change is saved on the panel the moment you make it, from the page, the app, H
 
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number or slider goes back to what the panel has. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
-The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
+The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. A Waveshare board with a storage area has a sixth, **Pictures**, between **Customize** and **Device**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
@@ -216,7 +216,7 @@ The cards, in the order they take turns:
 | **Countdown to the next game** | The countdown to your next game. |
 | Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Customize tab. |
 | Message card | The [message card](/using/messages/)'s turns. Set and switched on the Customize tab. |
-| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab; they stay saved while it's off. |
+| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab, or on the Pictures tab of a panel with a picture library; they stay saved while it's off. |
 | **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. In [Live games](/using/modes/#live-games) with **Switch every** at 15 seconds or less, the card doesn't show while another game is on: there's no time for the read and its turn before the panel moves to it. |
 | **College Top 25** | The AP poll between games while you follow a college football or men's college basketball team. See [College Top 25](/using/top-25/). |
 | **Schedule** | A favorite's next three games, for teams in every league but MLB. See [Schedule and season recap](/using/schedule/). |
@@ -236,7 +236,7 @@ Your own words, pictures and dates on the panel.
 
 - **Banner**: your words over whatever the panel shows, for **Seconds on screen**. **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/).
 - **Message card**: your own text, or a list from a web address, that takes turns with the scoreboard between games, with **Show it** for how often. See [Your own messages](/using/messages/).
-- **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/).
+- **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/). A panel with a picture library has its own **Pictures** tab in place of this card.
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).

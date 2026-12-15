@@ -543,6 +543,7 @@ const homeColleges = (state) => {
       <div class="card libcard">
         <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
         <div class="cbody">
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
           <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
           <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
           <div class="libgrid" id="libGrid"></div>
@@ -1828,8 +1829,10 @@ const homeColleges = (state) => {
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      const go = el("button", "linkbtn", "Change them under Customize");
-      go.onclick = () => { showPane("customize"); window.scrollTo(0, 0); };
+      // A picture library has its own tab, with the pictures' switch on it.
+      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "customize";
+      const go = el("button", "linkbtn", "Change them under " + (tab === "pictures" ? "Pictures" : "Customize"));
+      go.onclick = () => { showPane(tab); window.scrollTo(0, 0); };
       also.appendChild(go);
       host.appendChild(also);
     }
