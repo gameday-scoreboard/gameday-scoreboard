@@ -383,7 +383,6 @@ build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@
 
-# The picture card's GIF player and upload checks, against fixtures/pictures/.
 # The media library's store (media_store.cpp) on a folder of this computer,
 # its names and room rules (media_lib.h), with the logo cache's stand-in log.
 MEDIA_STORE_DEPS = test_media_store.cpp ../components/gameday/media_store.cpp $(wildcard ../components/gameday/*.h logo_stubs/esphome/core/log.h)
@@ -395,6 +394,7 @@ build/test_media_store_asan: $(MEDIA_STORE_DEPS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_media_store.cpp ../components/gameday/media_store.cpp -o $@
 
+# The picture card's GIF player and upload checks, against fixtures/pictures/.
 build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_picture.cpp -o $@ $(LDFLAGS)

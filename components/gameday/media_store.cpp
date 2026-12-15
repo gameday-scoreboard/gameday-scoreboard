@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -74,7 +75,20 @@ uint32_t random_start() {
 #endif
 }
 
-void set_text(std::string &out, const char *text) { out = text; }
+// A picture file's id from its name (8 hex digits, a dot, gif or png), else 0.
+uint32_t file_id(const char *name) {
+  if (std::strlen(name) != 12 || (std::strcmp(name + 8, ".gif") != 0 && std::strcmp(name + 8, ".png") != 0))
+    return 0;
+  uint32_t id = 0;
+  for (int i = 0; i < 8; i++) {
+    const char c = name[i];
+    const int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+    if (v < 0)
+      return 0;
+    id = id << 4 | (uint32_t) v;
+  }
+  return id;
+}
 
 }  // namespace
 
@@ -139,12 +153,46 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   const bool dropped = kept != this->count_;
   this->count_ = kept;
   this->ready_ = true;
+  this->remove_strays_();
   if (dropped) {
     std::lock_guard<std::mutex> guard(this->lock_);
     this->save_index_();
   }
   ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (this->free_() / 1024));
   return true;
+}
+
+// A picture file no list names (an index that didn't read, or a power cut
+// between a file's move and the index's save) only takes room the owner
+// can't free from the page, so it goes.
+void MediaStore::remove_strays_() {
+  DIR *d = ::opendir(this->dir_);
+  if (d == nullptr)
+    return;
+  char path[64];
+  int gone = 0;
+  for (struct dirent *e = ::readdir(d); e != nullptr; e = ::readdir(d)) {
+    const uint32_t id = file_id(e->d_name);
+    if (id == 0)
+      continue;
+    bool listed = false;
+    for (int i = 0; i < this->count_ && !listed; i++) {
+      char name[16];
+      snprintf(name, sizeof(name), "%08x.%s", (unsigned) this->items_[i].id,
+               ::espn::pic_kind_name((::espn::PicKind) this->items_[i].kind));
+      listed = std::strcmp(name, e->d_name) == 0;
+    }
+    if (listed)
+      continue;
+    snprintf(path, sizeof(path), "%s/%.12s", this->dir_, e->d_name);
+    if (::unlink(path) == 0)
+      gone++;
+    if (id >= this->next_id_)
+      this->next_id_ = id + 1;
+  }
+  ::closedir(d);
+  if (gone > 0)
+    ESP_LOGW(TAG, "Removed %d picture files no list named", gone);
 }
 
 bool MediaStore::save_index_() {
@@ -160,9 +208,11 @@ bool MediaStore::save_index_() {
   ::espn::LibIndexHead head{::espn::kLibIndexMagic, ::espn::kLibIndexVersion, (uint16_t) this->count_,
                             this->next_id_, 0};
   const bool ok = write_all(fd, &head, sizeof(head)) && write_all(fd, this->items_, sizeof(LibItem) * this->count_);
-  ::close(fd);
+  // LittleFS writes the file's last block at close, so a close that fails
+  // means the file is short.
+  const bool closed = ::close(fd) == 0;
   // LittleFS renames atomically: a power cut leaves the old index or the new.
-  if (!ok || ::rename(tmp, path) != 0) {
+  if (!ok || !closed || ::rename(tmp, path) != 0) {
     ESP_LOGW(TAG, "Saving the library's index failed (errno %d)", errno);
     ::unlink(tmp);
     return false;
@@ -237,45 +287,41 @@ void MediaStore::abort() {
   }
 }
 
-std::string MediaStore::commit(const char *name, uint32_t &id) {
+bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
   id = 0;
-  std::string error;
-  char text[96];
+  err[0] = '\0';
   if (!this->ready_) {
-    set_text(error, "This panel has no room set aside for a picture library.");
-    return error;
+    snprintf(err, n, "%s", "This panel has no room set aside for a picture library.");
+    return false;
   }
   const size_t total = this->up_total_;
   this->up_total_ = 0;  // one commit per begin
   if (total == 0) {
     this->abort();
-    set_text(error, "That file is empty.");
-    return error;
+    snprintf(err, n, "%s", "That file is empty.");
+    return false;
   }
   if (total > ::espn::kLibMaxBytes) {
     this->abort();
-    snprintf(text, sizeof(text), "That file is too big; a picture can be up to %u KB.",
-             (unsigned) (::espn::kLibMaxBytes / 1024));
-    set_text(error, text);
-    return error;
+    snprintf(err, n, "That file is too big; a picture can be up to %u KB.", (unsigned) (::espn::kLibMaxBytes / 1024));
+    return false;
   }
   if (this->up_fd_ < 0 && !::espn::lib_fits(total, this->free_())) {
     this->abort();
-    set_text(error, "The library has no room for that file. Delete a picture or two first.");
-    return error;
+    snprintf(err, n, "%s", "The library has no room for that file. Delete a picture or two first.");
+    return false;
   }
   if (this->up_failed_ || this->up_fd_ < 0 || this->up_bytes_ != total) {
     this->abort();
-    set_text(error, "The upload broke off. Try again.");
-    return error;
+    snprintf(err, n, "%s", "The upload broke off. Try again.");
+    return false;
   }
   ::close(this->up_fd_);
   this->up_fd_ = -1;
   if (this->count() >= kLibMax) {
     this->abort();
-    snprintf(text, sizeof(text), "The library is full: it keeps %d pictures. Delete one to add another.", kLibMax);
-    set_text(error, text);
-    return error;
+    snprintf(err, n, "The library is full: it keeps %d pictures. Delete one to add another.", kLibMax);
+    return false;
   }
   // Checked whole, in PSRAM: a GIF is played through once, a PNG decoded once.
   char up[64];
@@ -283,8 +329,8 @@ std::string MediaStore::commit(const char *name, uint32_t &id) {
   uint8_t *file = big_alloc(total);
   if (file == nullptr) {
     this->abort();
-    set_text(error, "The panel is short of memory right now. Try again in a minute.");
-    return error;
+    snprintf(err, n, "%s", "The panel is short of memory right now. Try again in a minute.");
+    return false;
   }
   const int fd = ::open(up, O_RDONLY);
   const bool got = fd >= 0 && read_all(fd, file, total);
@@ -301,7 +347,8 @@ std::string MediaStore::commit(const char *name, uint32_t &id) {
   free(file);
   if (!c.error.empty()) {
     this->abort();
-    return c.error;
+    snprintf(err, n, "%s", c.error.c_str());
+    return false;
   }
   LibItem it;
   ::espn::lib_set_name(it, name);
@@ -320,20 +367,20 @@ std::string MediaStore::commit(const char *name, uint32_t &id) {
   if (::rename(up, path) != 0) {
     ESP_LOGW(TAG, "Couldn't move the upload to %s (errno %d)", path, errno);
     ::unlink(up);
-    set_text(error, "The panel couldn't save that picture.");
-    return error;
+    snprintf(err, n, "%s", "The panel couldn't save that picture.");
+    return false;
   }
   this->items_[this->count_++] = it;
   if (!this->save_index_()) {
     this->count_--;
     ::unlink(path);
-    set_text(error, "The panel couldn't save that picture.");
-    return error;
+    snprintf(err, n, "%s", "The panel couldn't save that picture.");
+    return false;
   }
   id = it.id;
   ESP_LOGI(TAG, "Picture %u saved: %s %ux%u, %u frames, %u bytes, \"%s\"", (unsigned) it.id,
            ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w, it.h, it.frames, (unsigned) it.bytes, it.name);
-  return error;
+  return true;
 }
 
 bool MediaStore::rename(uint32_t id, const char *name) {
@@ -341,8 +388,13 @@ bool MediaStore::rename(uint32_t id, const char *name) {
   for (int i = 0; i < this->count_; i++) {
     if (this->items_[i].id != id)
       continue;
+    char old[sizeof(this->items_[i].name)];
+    std::memcpy(old, this->items_[i].name, sizeof(old));
     ::espn::lib_set_name(this->items_[i], name);
-    return this->save_index_();
+    if (this->save_index_())
+      return true;
+    std::memcpy(this->items_[i].name, old, sizeof(old));  // the name the saved list still has
+    return false;
   }
   return false;
 }
@@ -354,12 +406,20 @@ bool MediaStore::remove(uint32_t id) {
       continue;
     char path[64];
     this->path_(id, this->items_[i].kind, path, sizeof(path));
+    const LibItem gone = this->items_[i];
     for (int k = i; k + 1 < this->count_; k++)
       this->items_[k] = this->items_[k + 1];
     this->count_--;
     // The list first, then the file: a power cut between leaves a file no
-    // list names, which costs room but never shows a missing picture.
-    this->save_index_();
+    // list names, which the next start removes. A list that didn't save
+    // keeps the picture, here and after a restart.
+    if (!this->save_index_()) {
+      for (int k = this->count_; k > i; k--)
+        this->items_[k] = this->items_[k - 1];
+      this->items_[i] = gone;
+      this->count_++;
+      return false;
+    }
     if (::unlink(path) != 0)
       ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) id, path, errno);
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) id);
