@@ -5009,6 +5009,7 @@ const SWITCHES = {
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
+  fliss: { tab: "board", page: "Flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
   match: { tab: "display", state: ALL_SPORTS },
@@ -5261,6 +5262,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expectSet(request, { flempty: "2" });
   await expect.poll(async () => (await deviceState(request)).flempty).toBe(2);
   await expect(page.locator("#flEmptyChips .chip.on")).toHaveText("Show the clock");
+  await expect(page.getByRole("switch", { name: "Show the Space Station passing over" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeHidden();
   // A panel from before rare planes: no rows for them
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
@@ -5277,13 +5279,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
-test("flights page: firmware without the empty sky setting doesn't show it", async ({ page, request }) => {
-  await reset(request, Object.assign({ flempty: null }, flTown));
+test("flights page: firmware without the empty sky and Space Station settings shows neither", async ({ page, request }) => {
+  await reset(request, Object.assign({ flempty: null, fliss: null }, flTown));
   await page.goto("/");
   await pickPage(page, "Flights");
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
   await expect(page.locator("#flEmptyChips")).toBeHidden();
   await expect(page.locator("#flEmptySub")).toBeHidden();
+  await expect(page.locator("#flIssRow")).toBeHidden();
 });
 
 test("flights: Within and Look post, in the weather's units, and the card says where home is", async ({ page, request }) => {

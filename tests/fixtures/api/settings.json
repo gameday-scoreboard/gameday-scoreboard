@@ -81,6 +81,7 @@
   "flrare": 0,
   "flkind": 0,
   "flempty": 0,
+  "fliss": true,
   "flrx": "",
   "f1scenes": "track,ribbon,battle,driver",
   "f1moments": true,
