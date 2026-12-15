@@ -77,13 +77,21 @@ class MediaStore {
   // picture is then as it was.
   bool rename(uint32_t id, const char *name);
   bool remove(uint32_t id);
+  // Deletes up to kLibRemoveBatch pictures with one save of the list, and
+  // removes their files after letting go of the lock, so a delete of many
+  // holds up the main loop's reads for one save, not one per picture.
+  // Returns how many went; ids not in the list are skipped. *saved (when
+  // given) is false when the list couldn't be saved: then none went.
+  int remove_many(const uint32_t *ids, int n, bool *saved = nullptr);
   // Sends id's file in pieces of up to 4 KB to sink, which returns false to
   // stop. False when there is no such picture, it couldn't be read, or the
   // sink stopped.
   bool send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx);
 
  protected:
-  bool save_index_();  // under lock_
+  // Under lock_. The items whose ids are in skip (nskip of them, each
+  // listed) are left out of the file; the list in RAM is not changed.
+  bool save_index_(const uint32_t *skip = nullptr, int nskip = 0);
   void remove_strays_();
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
