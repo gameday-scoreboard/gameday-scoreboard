@@ -140,6 +140,15 @@ void StorageComponent::setup() {
   g_partition = part;
   g_present.store(true, std::memory_order_release);
   g_why_absent = "";
+  // At INFO, so a boot log read over USB shows the area on a release build:
+  // the logger starts at INFO there, which hides dump_config's CONFIG lines.
+  size_t t, u;
+  if (space(t, u))
+    ESP_LOGI(TAG, "Area %s at 0x%" PRIx32 ", %" PRIu32 " KB, mounted at %s in %" PRIu32 " ms, %u KB used", part->label,
+             part->address, part->size / 1024, ROOT, g_mount_ms, (unsigned) (u / 1024));
+  else
+    ESP_LOGI(TAG, "Area %s at 0x%" PRIx32 ", %" PRIu32 " KB, mounted at %s in %" PRIu32 " ms; used space couldn't be read",
+             part->label, part->address, part->size / 1024, ROOT, g_mount_ms);
 }
 
 void StorageComponent::dump_config() {
