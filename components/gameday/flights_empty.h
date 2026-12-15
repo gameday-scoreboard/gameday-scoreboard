@@ -82,7 +82,7 @@ inline void fl_quiet(F1Frame &f, const FlScene &s, const char *far) {
   const uint32_t gold = p.emergency ? kFlRed : kFlGold;
   if (small) {
     f1_rect(f, 0, 46, 63, 46, kFlDim);
-    f1_text(f, 1, 47, "Quiet sky", kFlGrey);
+    f1_text(f, 1, 47, "Quiet", kFlGrey);  // "Quiet sky" runs into the distance on 64 px
     snprintf(t, sizeof(t), "%s", far);
     flr_tight(t);
     f1_text(f, 63, 47, t, kFlGrey, F1Font::F8, F1Align::RIGHT);

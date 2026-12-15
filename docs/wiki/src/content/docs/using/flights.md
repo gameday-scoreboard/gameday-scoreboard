@@ -72,7 +72,7 @@ A rare plane on the ground doesn't count: it has to be up there to look at.
 
 When no plane is within your **Within** distance, **When the sky is empty** under **Showing** on Home picks what the panel shows until one is:
 
-- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known. A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
+- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known (a single panel says **Quiet** and the distance under the radar, with the plane's callsign and distance). A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
 - **Show the weather**: the [Weather](/using/weather/) page's look for your town, until a plane comes within your distance.
 - **Show the clock**: the time, the date, and **No planes within 10 mi** under them.
 

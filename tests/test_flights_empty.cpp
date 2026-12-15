@@ -302,9 +302,20 @@ static void test_quiet() {
 
   f = frame(64, 64);
   fl_quiet(f, sc.s, "50 mi");
-  CHECK(text(f, "Quiet sky") != nullptr);
+  const F1Text *quiet = text(f, "Quiet");
+  CHECK(quiet != nullptr);
   t = text(f, "50mi");
   CHECK(t != nullptr && t->x + 20 == 63);
+  // The two share a line: they mustn't run into each other (a panel showed
+  // "Quiet sk50mi" with "Quiet sky" there)
+  CHECK(quiet != nullptr && t != nullptr && quiet->x + f1_text_w(quiet->s, quiet->font) < t->x);
+  f = frame(64, 64);
+  fl_quiet(f, sc.s, "80 km");
+  quiet = text(f, "Quiet");
+  t = text(f, "80km");
+  CHECK(quiet != nullptr && t != nullptr && quiet->x + f1_text_w(quiet->s, quiet->font) < t->x);
+  f = frame(64, 64);
+  fl_quiet(f, sc.s, "50 mi");
   CHECK(text(f, "SWA1555") != nullptr);
   CHECK(text(f, "4.3mi") != nullptr);
 
