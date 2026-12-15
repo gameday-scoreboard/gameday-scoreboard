@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page shows the panel's screen live, a Waveshare board keeps a library of your GIFs, a panel finds its own town, your team's game takes over a picked Flights or Weather page, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
+The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
 
 ### ⚠️ Heads up
 
