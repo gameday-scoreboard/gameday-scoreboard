@@ -100,6 +100,14 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
   return false;
 }
 
+// Whether F1, Golf and UFC go by the Live games chips (live_sports.h) or by
+// the driver, golfers and fighters the owner follows. live: the panel runs
+// Live games. Favorite teams runs as Live games in two cases: with no team
+// picked (no_team), where the picks still count, since the driver, golfers
+// and fighters aren't teams; and while a sport playlist plays (sport_list),
+// which goes by the chips as Live games does.
+inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
+
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
 // one never keeps a short one off the board.

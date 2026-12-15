@@ -43,7 +43,11 @@ void GamedayComponent::set_live_sports(uint8_t mask) {
 
 // In Favorite teams it follows the owner's driver, golfers and fighters; in
 // Live games the F1, Golf and UFC chips (live_sports.h), whoever is on.
-bool GamedayComponent::sport_live_() const { return this->live_mode_(); }
+// Favorite teams with no team picked (no_team_default) stays on the picks
+// (sport_by_chips).
+bool GamedayComponent::sport_live_() const {
+  return ::espn::sport_by_chips(this->live_mode_(), this->no_team_default(), this->sport_list_() != 0);
+}
 
 // The Scoreboard is on a lit screen in Favorite teams or Live games, with the
 // clock set and no demo playing: the only time it puts a sport up, or reads
@@ -117,7 +121,11 @@ void GamedayComponent::sport_tick_() {
     want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
   }
   const ::espn::SportUp was = p.turn.up;
-  if (!::espn::sport_step(p.turn, want, this->board_live_(), now, ::espn::sport_turn_ms(this->rotate_s())))
+  // Turns are with a live game of the owner's teams or sport playlist. With
+  // no team picked and no playlist the board follows anyone's game, so the
+  // followed driver, golfer or fighter keeps the screen.
+  const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
+  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s())))
     return;
   ESP_LOGI(TAG, "Scoreboard: %s up, in place of %s", ::espn::sport_up_word(p.turn.up), ::espn::sport_up_word(was));
   if (p.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
