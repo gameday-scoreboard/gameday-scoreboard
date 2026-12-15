@@ -49,7 +49,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### ✨ New
 
-- 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Big screen shows** (**One big game** or **Game plus other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
+- 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
@@ -66,6 +66,7 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 
 ### 🐛 Fixes
 
+- 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration plays in the middle, over the card between games, where it played in the top half and the card's bottom rows showed under the confetti
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
