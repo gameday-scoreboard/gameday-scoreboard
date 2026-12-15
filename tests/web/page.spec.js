@@ -67,6 +67,10 @@ const choose = async (sel, option) => {
   await sel.focus();
   await sel.selectOption(option);
 };
+// Showing's page tiles: the group, a tap on one, and the one marked.
+const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
+const pickPage = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
+const expectPage = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
 // The playlists as the last post left them.
 const expectLists = (request, lists) =>
   expect.poll(async () => (await sets(request)).filter((q) => q.lists !== undefined).pop()).toMatchObject({ lists });
@@ -295,7 +299,7 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await page.goto("/");
   // Entity controls still come from the event stream.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .ctl")).toHaveCount(1);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
   await expect(page.locator("#panelCtls .ctl")).toHaveCount(1);
   await expect(page.locator("#gstate")).toHaveText("WAITING");
   await expect(page.locator("#board")).toHaveClass(/empty/);
@@ -679,17 +683,16 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await reset(request);
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
-  const showing = page.getByRole("combobox", { name: "Showing" });
-  await expect(showing).toHaveValue("Scoreboard");
-  await expect(showing.locator("option")).toHaveText(["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]);
+  await expectPage(page, "Scoreboard");
+  await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .ctl")).toHaveCount(1);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 
   // Picking the Effects page: the mock applies it and pushes the new value on
   // the event stream, which is what reveals the controls.
-  await showing.selectOption("Effects");
+  await pickPage(page, "Effects");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Effects" } });
   await expect(page.locator("#fxCtls")).toBeVisible();
   await expect(page.locator("#fxCtls p.hint")).toHaveCount(0);
@@ -717,9 +720,51 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/number/Effect%20Intensity/set", q: { value: "40" } });
 
   // Back to the scoreboard hides them again.
-  await showing.selectOption("Scoreboard");
+  await pickPage(page, "Scoreboard");
   await expect(page.locator("#fxCtls")).toBeHidden();
-  await expect(page.locator("#showCtls .ctl")).toHaveCount(1);
+  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
+});
+
+test("Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const tiles = pageTiles(page).getByRole("button");
+  await expect(tiles).toHaveCount(6);
+  await expectPage(page, "Scoreboard");
+  // Each tile carries a 128x64 picture of its page, the panel's own size.
+  const pics = pageTiles(page).locator("img");
+  await expect(pics).toHaveCount(6);
+  for (const img of await pics.all()) {
+    await expect(img).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await expect.poll(() => img.evaluate((i) => i.naturalWidth + "x" + i.naturalHeight)).toBe("128x64");
+  }
+
+  await pickPage(page, "Clock");
+  await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Clock" } });
+  await expectPage(page, "Clock");
+
+  // A page picked somewhere else (Home Assistant, the app) moves the mark,
+  // and that page's own settings open under the tiles.
+  await request.post("/select/Select%20Page/set?option=Effects");
+  await expectPage(page, "Effects");
+  await expect(page.locator("#fxCtls")).toBeVisible();
+
+  // A tap on the page already showing sends nothing: only the Clock tap after
+  // it reaches the panel.
+  const pagePosts = async (option) => (await entityPosts(request))
+    .filter((p) => p.path === "/select/Select%20Page/set" && p.q.option === option).length;
+  await pickPage(page, "Effects");
+  await pickPage(page, "Clock");
+  await expect.poll(() => pagePosts("Clock")).toBe(2);
+  expect(await pagePosts("Effects")).toBe(1);
+  await expectPage(page, "Clock");
+
+  // On a phone the tiles sit three to a row, inside the page's width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const lefts = new Set();
+  for (const t of await tiles.all()) lefts.add(Math.round((await t.boundingBox()).x));
+  expect(lefts.size).toBe(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 // Effect playlists post to the settings import as {"schema": 1, "fxlists": [...]}.
@@ -791,7 +836,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect(card.getByRole("button", { name: "Stop Party" })).toBeVisible();
   await expect(card).toContainText("Playing now");
   await tab(page, "board");
-  await expect(page.getByRole("combobox", { name: "Showing" })).toHaveValue("Effects");
+  await expectPage(page, "Effects");
   const pick = page.getByRole("combobox", { name: "Effect playlist" });
   await expect(pick).toHaveValue("1");
   await expect(pick.locator("option")).toHaveText(["None", "Party"]);
@@ -900,7 +945,7 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   // The entity controls built from the event stream
   await expect(page.getByRole("slider", { name: "Ticker speed" })).toHaveValue("10");
   await tab(page, "board");
-  await expect(page.getByRole("combobox", { name: "Showing" })).toHaveValue("Scoreboard");
+  await expectPage(page, "Scoreboard");
   await expect(page.getByRole("switch", { name: "Panel on" })).toBeChecked();
   await expect(page.getByRole("slider", { name: "Brightness" })).toHaveValue("128");
 
@@ -4303,7 +4348,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
   // Back to scores puts the Scoreboard up, and the sports parts come back
   await page.getByRole("button", { name: "Back to scores" }).click();
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Scoreboard" } });
-  await expect(page.getByRole("combobox", { name: "Showing" })).toHaveValue("Scoreboard");
+  await expectPage(page, "Scoreboard");
   await expect(fold).toBeHidden();
   await expect(page.locator("#modes")).toBeVisible();
   await expect(page.locator("#favbar")).toBeVisible();
@@ -4936,15 +4981,14 @@ for (const { id, on, card, state, was, pick, sent } of [
 test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  const showing = page.getByRole("combobox", { name: "Showing" });
   const bright = page.getByRole("slider", { name: "Brightness" });
-  await expect(showing).toHaveValue("Scoreboard");
+  await expectPage(page, "Scoreboard");
   await expect(bright).not.toHaveValue("100");
   const was = await bright.inputValue();
   await page.route(/[/](select|light|number)[/]/, (r) => r.fulfill({ status: 500 }));
-  await choose(showing, "Clock");
+  await pickPage(page, "Clock");
   await expect(page.locator("#toast")).toHaveText(FAILED);
-  await expect(showing).toHaveValue("Scoreboard");
+  await expectPage(page, "Scoreboard");
   await bright.fill("100");
   await expect(bright).toHaveValue(was);
 });
@@ -5054,9 +5098,8 @@ test("weather page: no After the game choice on firmware without it", async ({ p
 test("weather page: picked with no town, Home asks for one right there", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  const showing = page.getByRole("combobox", { name: "Showing" });
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
-  await showing.selectOption("Weather");
+  await pickPage(page, "Weather");
   await expect(page.locator("#wxpCtls")).toBeVisible();
   await expect(page.locator("#flCtls")).toBeHidden();
   const ask = page.locator("#ptAsk");
@@ -5095,7 +5138,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await page.locator("#ptChange").click();
   await expect(ask).toBeVisible();
   await expect(page.locator("#ptTown")).toHaveValue("75019");
-  await showing.selectOption("Scoreboard");
+  await pickPage(page, "Scoreboard");
   await expect(page.locator("#wxpCtls")).toBeHidden();
   await expect(page.locator("#pageTown")).toBeHidden();
   await expect(page.locator("#pageStatus")).toBeHidden();
@@ -5104,7 +5147,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
 test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {
   await reset(request, { town: "nowhere", wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await pickPage(page, "Weather");
   await expect(page.locator("#ptAsk small")).toHaveText('No place found for "nowhere". Try the town and state, or a ZIP code.');
   await expect(page.locator("#ptTown")).toHaveValue("nowhere");
 });
@@ -5112,7 +5155,7 @@ test("weather page: a town Open-Meteo doesn't know is asked for again", async ({
 test("weather page: the town the panel guessed asks whether it's right", async ({ page, request }) => {
   await reset(request, Object.assign({ townguess: 1 }, flTown));
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await pickPage(page, "Weather");
   const guess = page.locator("#ptGuess");
   await expect(guess.locator("b")).toHaveText("Is this your town? Coppell, Texas");
   await expect(page.locator("#ptPlace")).toBeHidden();
@@ -5126,7 +5169,7 @@ test("weather page: the town the panel guessed asks whether it's right", async (
   // Change, on a guess, opens the box instead
   await reset(request, Object.assign({ townguess: 1 }, flTown));
   await page.reload();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Weather");
+  await pickPage(page, "Weather");
   await guess.getByRole("button", { name: "Change" }).click();
   await expect(page.locator("#ptAsk")).toBeVisible();
   await page.locator("#ptTown").fill("Lewisville");
@@ -5138,7 +5181,7 @@ test("weather page: the town the panel guessed asks whether it's right", async (
 test("flights page: its look, distance and rare planes are set up under Showing", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await pickPage(page, "Flights");
   await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
   const looks = page.locator("#flLookChips .looktile");
@@ -5180,14 +5223,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // A panel from before rare planes: no rows for them
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
   await page.reload();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await pickPage(page, "Flights");
   await expect(page.locator("#flRadChips")).toBeVisible();
   await expect(page.locator("#flRareChips")).toBeHidden();
   await expect(page.locator("#flKindChips")).toBeHidden();
   // With no town, the box asks, and its button says what it's for
   await reset(request);
   await page.reload();
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await pickPage(page, "Flights");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
@@ -5344,7 +5387,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await expect(status).toHaveText("Not reading: Flights isn't on screen");
   // Up under Showing: the mock's first read, said under Showing too.
   await tab(page, "board");
-  await page.getByRole("combobox", { name: "Showing" }).selectOption("Flights");
+  await pickPage(page, "Flights");
   await expect(page.locator("#flCtls")).toBeVisible();
   await expect(page.locator("#pageStatus")).toHaveText("Flights · 8 planes nearby, from adsb.lol, read 20 s ago · near Coppell, Texas");
   await page.locator("#flGo").click();
