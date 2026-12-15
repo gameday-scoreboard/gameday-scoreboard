@@ -7,19 +7,19 @@
   },
   "json_ceiling": 65536,
   "release": {
-    "tag": "v2026.11.7",
+    "tag": "v2026.12.1",
     "flash": {
-      "moonhub75": 3194096,
-      "waveshare": 3219136
+      "moonhub75": 3645248,
+      "waveshare": 3670368
     },
     "allowance_flash": 524288
   },
   "firmware": {
     "moonhub75": {
-      "static_ram": 144461
+      "static_ram": 143949
     },
     "waveshare": {
-      "static_ram": 150512
+      "static_ram": 150192
     }
   },
   "host": {
