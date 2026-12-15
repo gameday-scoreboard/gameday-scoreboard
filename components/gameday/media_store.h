@@ -40,8 +40,8 @@ class MediaStore {
   ~MediaStore();
 
   // Main loop, once: dir is the library's folder, which exists. Reads the
-  // index, drops a picture whose file is gone and removes an upload a
-  // restart broke off.
+  // index, drops a picture whose file is gone, and removes an upload a
+  // restart broke off and any picture file the list doesn't name.
   bool setup(const char *dir, FreeFn free_bytes, PngCheck png_ok);
   bool ready() const { return this->ready_; }
 
@@ -65,13 +65,15 @@ class MediaStore {
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no
   // buffer the size of the file is ever held in internal RAM; commit()
-  // checks the file and adds it under the name given, returning "" when
-  // kept, else what to tell the owner.
+  // checks the file and adds it under the name given: true when kept, else
+  // false with what to tell the owner in err (n bytes; 128 holds any).
   void begin(size_t total);
   void append(const uint8_t *data, size_t len);
-  std::string commit(const char *name, uint32_t &id);
+  bool commit(const char *name, uint32_t &id, char *err, size_t n);
   void abort();
 
+  // False when there is no such picture or the list couldn't be saved; the
+  // picture is then as it was.
   bool rename(uint32_t id, const char *name);
   bool remove(uint32_t id);
   // Sends id's file in pieces of up to 4 KB to sink, which returns false to
@@ -81,6 +83,7 @@ class MediaStore {
 
  protected:
   bool save_index_();  // under lock_
+  void remove_strays_();
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
   size_t free_() const { return this->free_bytes_ != nullptr ? this->free_bytes_() : 0; }
 

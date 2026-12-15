@@ -63,26 +63,30 @@ struct LibIndexHead {
 };
 static_assert(sizeof(LibIndexHead) == 16, "the index file's header is saved: a new size needs a new index version");
 
-// A name as the owner gave it, cut to fit, with control characters, quotes
-// and backslashes dropped (the list goes out as JSON with no escaping, and
-// the page shows it as text).
+// A name as the owner gave it, cut to fit, with control characters, quotes,
+// backslashes and broken UTF-8 dropped (the list goes out as JSON with no
+// escaping, and the page shows it as text). A letter of several bytes goes
+// in whole or not at all.
 inline void lib_set_name(LibItem &it, const char *name) {
   size_t o = 0;
-  for (size_t i = 0; name != nullptr && name[i] != '\0' && o + 1 < (size_t) kLibNameLen; i++) {
+  for (size_t i = 0; name != nullptr && name[i] != '\0';) {
     const unsigned char c = (unsigned char) name[i];
-    if (c < 0x20 || c == '"' || c == '\\' || c == 0x7F)
+    const size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 && c >= 0xC2 ? 2 : (c & 0xF0) == 0xE0 ? 3
+                                  : (c & 0xF8) == 0xF0 && c <= 0xF4  ? 4
+                                                                      : 0;
+    size_t k = 1;
+    while (k < len && ((unsigned char) name[i + k] & 0xC0) == 0x80)
+      k++;
+    if (len == 0 || k < len) {  // a stray or cut-short byte sequence
+      i += k;
       continue;
-    it.name[o++] = (char) c;
-  }
-  // A cut in the middle of a letter (UTF-8) drops that letter's bytes.
-  size_t start = o;
-  while (start > 0 && ((unsigned char) it.name[start - 1] & 0xC0) == 0x80)
-    start--;
-  if (start > 0 && (unsigned char) it.name[start - 1] >= 0xC0) {
-    const unsigned char lead = (unsigned char) it.name[start - 1];
-    const size_t want = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
-    if (o - (start - 1) < want)
-      o = start - 1;
+    }
+    if (o + len >= (size_t) kLibNameLen)
+      break;
+    if (len > 1 || (c >= 0x20 && c != '"' && c != '\\' && c != 0x7F))
+      for (k = 0; k < len; k++)
+        it.name[o++] = name[i + k];
+    i += len;
   }
   it.name[o] = '\0';
   if (o == 0)
