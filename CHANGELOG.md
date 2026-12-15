@@ -44,11 +44,12 @@ The device page shows the panel's screen live, a panel finds its own town, your 
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
 - 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
 - 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
+- 💾 A Waveshare board installed over USB gets a new flash layout with an 11.5 MB storage area for pictures and other files. A board that updates over Wi-Fi keeps its layout and works as before
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 
 ### ✨ New
 
-- 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Big screen shows** (**One big game** or **Game plus other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
+- 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard

@@ -43,7 +43,7 @@ A 256x64 or 128x128 screen is two 128x64 panels' worth. Some pages are laid out 
 
 These use the whole screen:
 
-- **Scoreboard**: what **Big screen shows** under **Panel size** picks. **One big game**, the first choice, draws one game across the whole screen, with the logos at 64 pixels: on 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. **Game plus other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. The ticker runs along the bottom.
+- **Scoreboard**: what **Layout** under **Panel size** picks. **One game, full screen**, the first choice, draws one game across the whole screen, with the logos at 64 pixels: on 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. **Game + other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. The ticker runs along the bottom.
 - **Clock**: on 128x128, the day, the time in big digits with a small AM or PM, and the date under it. On 256x64, the time in digits as tall as the screen, with AM or PM, the day and the date in a column to its right.
 - **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
@@ -66,7 +66,7 @@ After that, the Device tab shows **Panel size** as one row with the size the pan
 2. Open **Panel size** and click the picture that matches your panel: **128x64**, **64x64**, **256x64** or **128x128**. Go by the total size: two 64x64 panels side by side count as 128x64.
 3. The page says **Restarting as** and the size. The panel restarts with the new layout a second later, and the page reconnects when it's back.
 
-On 256x64 or 128x128, **Panel size** also has **Big screen shows**, **One big game** or **Game plus other scores** (see [above](#bigger-screen-256x64-and-128x128)). On 128x128 it has **Serpentine** too, off at first: turn it on if one panel is mounted upside down because the HUB75 cable between them is short, and the bottom panel's picture turns over to match. See [Panels](/diy/panels/#bigger-screens-256x64-and-128x128). Each of these restarts the panel, as a new size does.
+On 256x64 or 128x128, **Panel size** also has **Layout**, **One game, full screen** or **Game + other scores** (see [above](#bigger-screen-256x64-and-128x128)). On 128x128 it has **Serpentine** too, off at first: turn it on if one panel is mounted upside down because the HUB75 cable between them is short, and the bottom panel's picture turns over to match. See [Panels](/diy/panels/#bigger-screens-256x64-and-128x128). Each of these restarts the panel, as a new size does.
 
 If the panel couldn't save a change, the page says so, whether the panel restarted or not, and you can make the change again. A size change that didn't save doesn't show up later either: the panel keeps the size it had through every restart and power cut.
 

@@ -243,8 +243,9 @@ external_components:
     # Wi-Fi networks can you see" request and going back to the saved network
     # when a handover fails (components/improv_ble). saved_networks keeps up
     # to five Wi-Fi networks where ESPHome keeps one. crash_report keeps the
-    # last crash's backtrace in flash.
-    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report]
+    # last crash's backtrace in flash. storage mounts the Waveshare map's
+    # storage area (controllers/waveshare.yaml).
+    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, storage]
   - source: github://pavlov-net/lvgl-page-manager@v0.3.0
     components: [lvgl_page_manager]
 
