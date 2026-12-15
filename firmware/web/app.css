@@ -667,7 +667,7 @@ button { font: inherit; color: inherit; }
 .livebar .name { white-space: normal; }
 .linkbtn { background: none; border: 0; padding: 0; margin-top: 8px; color: var(--accent); font-size: 12px; cursor: pointer; }
 
-/* Tabs: Board, Teams, Display, Customize, Pictures (with a picture library), Device. A bar along the bottom on a phone. */
+/* Tabs: Home, Teams, Pictures (with a picture library), Display, Device. A bar along the bottom on a phone. */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
