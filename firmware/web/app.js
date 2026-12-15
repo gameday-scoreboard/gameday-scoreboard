@@ -3941,7 +3941,14 @@ const homeColleges = (state) => {
   $("#libDel").onclick = async () => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
-    const j = await libPost("delete=" + ids.join(","));
+    // 25 ids a request: the panel's web server refuses an address over
+    // 512 characters, and an id runs to 8 digits.
+    let j = { deleted: 0 };
+    for (let i = 0; i < ids.length; i += 25) {
+      const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
+      j = { ...r, deleted: j.deleted + (r.deleted || 0) };
+      if (r.error) break;
+    }
     libPick = null;
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.

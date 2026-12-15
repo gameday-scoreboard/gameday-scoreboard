@@ -170,6 +170,22 @@ test("Select picks several and deletes them in one request", async ({ page, requ
   await expect(page.locator("#libSelBar")).toBeHidden();
 });
 
+test("a delete of many goes 25 to a request, so the address stays short", async ({ page, request }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
+  await reset(request, { present: true, items });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (30)");
+  await page.locator("#libSelect").click();
+  for (const box of await page.getByRole("checkbox").all()) await box.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 30");
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  await expect(page.locator("#toast")).toHaveText("Deleted 30 pictures");
+  const dels = (await libPosts(request)).filter((p) => p.q.delete).map((p) => p.q.delete.split(",").length);
+  expect(dels).toEqual([25, 5]);
+});
+
 test("a delete that stops on a failed save says so and shows what's left", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
   await page.goto("/#pictures");
