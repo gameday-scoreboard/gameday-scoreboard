@@ -6142,6 +6142,37 @@ test("a setup the panel never got goes again with Next", async ({ page, request 
   expect((await deviceState(request)).wake).toBe(true);
 });
 
+test("a setup that fails after a quick Next goes again", async ({ page, request }) => {
+  const teams = { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT };
+  await reset(request, teams);
+  // The pick's post and the page's own second try fail, both only after
+  // Next is tapped; every other post reaches the mock.
+  let tapped;
+  const nextTapped = new Promise((res) => (tapped = res));
+  let failed = 0;
+  await page.route("**/gameday/set?*", async (route) => {
+    if (failed < 2 && new URL(route.request().url()).searchParams.get("wake") === "1") {
+      failed++;
+      await nextTapped;
+      return route.fulfill({ status: 500, body: "" });
+    }
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  await page.getByRole("radio", { name: /^Game days only/ }).click();
+  await expect.poll(() => failed).toBe(1);
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  tapped();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(failed).toBe(2);
+  await expectSet(request, { mode: "4", wake: "1", after: "off" });
+  expect((await deviceState(request)).wake).toBe(true);
+});
+
 test("setup's leagues and night times the panel never got go back to the panel's", async ({ page, request }) => {
   const night = { night: true, nightstart: "23:00", nightend: "07:00" };
   await reset(request, night);
