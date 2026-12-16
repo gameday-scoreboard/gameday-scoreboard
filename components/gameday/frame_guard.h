@@ -4,7 +4,7 @@
 // writer would wait on: the writer counts each change twice, once before and
 // once after, and a copy taken while the count was odd, or that saw it move,
 // is thrown away (a sequence lock). The live screen (screen_mirror.h) uses it
-// so a copy can't hold half of one flush and half of the next.
+// so a copy can't hold half of one redraw and half of the next.
 // Host-tested in tests/test_frame_guard.cpp; no ESPHome or LVGL here.
 #pragma once
 

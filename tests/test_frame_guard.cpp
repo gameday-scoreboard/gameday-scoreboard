@@ -1,7 +1,8 @@
 // Host tests for frame_guard.h, the sequence lock the live screen
-// (screen_mirror.h) copies its picture under. A writer task fills whole
-// pictures of one value that alternates, the way a flush rewrites the
-// screen, and every copy the guard calls whole must hold one value only.
+// (screen_mirror.h) copies its picture under. A writer task redraws the
+// whole picture in one value that alternates, in two areas one after the
+// other the way LVGL flushes a redraw's areas, under one write, and every
+// copy the guard calls whole must hold one value only.
 // Without the guard, most copies in the same loop come out mixed. The
 // expected answers come from the pictures: a whole one is all 0 or all
 // 0xFFFF, so a copy holding both is torn.
@@ -76,7 +77,7 @@ static void test_in_order() {
   CHECK(g.read([] {}));
 }
 
-// Two tasks, the way the loop's flush and the web server's copy run. Counts
+// Two tasks, the way the loop's redraw and the web server's copy run. Counts
 // copies, not time, so a busy machine gives fewer kept copies, never a
 // wrong one.
 static void test_two_tasks() {
@@ -91,10 +92,14 @@ static void test_two_tasks() {
   std::atomic<long> flushes{0};
   std::thread writer([&] {
     for (long i = 0; !stop.load(std::memory_order_relaxed); i++) {
+      // One redraw: the top half's area, then the bottom half's, each row by
+      // row as flush_ copies an area, between render_start_ and render_ready_.
       g.begin_write();
-      // Row by row, as flush_ copies an area.
       const uint16_t *src = i & 1 ? b : a;
-      for (int y = 0; y < kH; y++)
+      for (int y = 0; y < kH / 2; y++)
+        memcpy(&live[y * kW], src + y * kW, kW * sizeof(uint16_t));
+      std::this_thread::yield();  // the second area is drawn before it is flushed
+      for (int y = kH / 2; y < kH; y++)
         memcpy(&live[y * kW], src + y * kW, kW * sizeof(uint16_t));
       g.end_write();
       flushes.fetch_add(1, std::memory_order_relaxed);
