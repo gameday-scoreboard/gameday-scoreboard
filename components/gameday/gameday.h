@@ -1203,7 +1203,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void library_hide_();
   void library_now_(uint32_t id);   // Show now
   void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms);
-  bool library_reload_(int slot, uint32_t id);  // a picture Show now took down
+  bool library_reload_(int slot, const ::espn::LibItem &it);  // a picture Show now took down
   void library_now_end_();
 #endif
   void library_setup_();
