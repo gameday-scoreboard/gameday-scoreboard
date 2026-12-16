@@ -5145,6 +5145,7 @@ void GamedayComponent::run_probe_() {
   ESP_LOGI(TAG, "Wi-Fi check: %s (HTTP %d%s%s)", ::espn::probe_name(r), status, redirect ? ", to " : "",
            redirect ? ::espn::detail::url_host(h.location).c_str() : "");
   this->probe_result_ = (uint8_t) r;
+  this->probe_heard_ = status > 0;
   this->probe_done_ = true;
 }
 
@@ -5183,6 +5184,28 @@ void GamedayComponent::set_captive_(bool on) {
 // fail (captive.h, probe_due). Any ESPN answer over HTTPS ends the state, so
 // a network that only looks like a portal to the probe never covers a board
 // that is working.
+// A sign-in network usually blocks the time server too, and with no clock
+// nothing is read from ESPN, so a clock still unset 30 s after joining counts
+// as reads failing.
+bool GamedayComponent::reads_failing_(uint32_t now) const {
+  return this->fail_run_.streak > 0 ||
+         (!this->clock_set_() && this->probe_join_ms_ != 0 && now - this->probe_join_ms_ >= 30000);
+}
+
+// Leaving the network would break what is under way: a switch the owner
+// asked for comes back by itself if it fails, a setup is choosing the
+// network, and an install is downloading.
+bool GamedayComponent::dead_link_blocked_() const {
+  if (this->update_installing_ || this->walk_open())
+    return true;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  auto *nets = saved_networks::global_saved_networks;
+  if (nets != nullptr && (nets->switching() || nets->in_setup()))
+    return true;
+#endif
+  return false;
+}
+
 void GamedayComponent::captive_tick_() {
   const uint32_t now = millis();
   if (this->probe_running_) {
@@ -5190,6 +5213,19 @@ void GamedayComponent::captive_tick_() {
       return;
     this->probe_running_ = false;
     const auto r = (::espn::Probe) this->probe_result_.load();
+    // ESPN refusing (throttled) is an answer too: the link carries traffic.
+    const bool failing = this->reads_failing_(now) && !this->fail_run_.throttled;
+    const uint64_t now64 = (uint64_t) (esp_timer_get_time() / 1000);
+    if (network::is_connected() && !this->demo_playing_() &&
+        this->dead_link_.probe(now64, this->probe_heard_.load(), failing, this->espn_ok_reads_.load(),
+                               this->dead_link_blocked_())) {
+      ESP_LOGW(TAG, "Wi-Fi is joined but nothing has answered for %u min: leaving it to join again",
+               (unsigned) (::espn::kDeadLinkMs / 60000));
+#ifdef USE_WIFI
+      esp_wifi_disconnect();  // ESPHome's reconnect joins again, as SavedNetworks::leave_() relies on
+#endif
+      return;
+    }
     if (r == ::espn::Probe::OPEN || this->espn_ok_reads_.load() != this->probe_ok_mark_) {
       this->captive_suspect_ = false;
       this->set_captive_(false);
@@ -5213,6 +5249,7 @@ void GamedayComponent::captive_tick_() {
     this->probe_join_ms_ = 0;
     this->probe_join_done_ = false;
     this->captive_suspect_ = false;
+    this->dead_link_.link_down();
     this->set_captive_(false);
     return;
   }
@@ -5229,11 +5266,7 @@ void GamedayComponent::captive_tick_() {
   // Nothing is due inside the shortest recheck wait.
   if (this->probe_join_done_ && now - this->probe_ms_ < ::espn::kProbeCaptiveRecheckMs)
     return;
-  // A sign-in network usually blocks the time server too, and with no clock
-  // nothing is read from ESPN, so a clock still unset 30 s after joining
-  // counts as reads failing.
-  const bool failing =
-      this->fail_run_.streak > 0 || (!this->clock_set_() && now - this->probe_join_ms_ >= 30000);
+  const bool failing = this->reads_failing_(now);
   if (::espn::probe_due(this->probe_join_done_, this->captive_, failing, now - this->probe_ms_))
     this->start_probe_();
 }

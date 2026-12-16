@@ -106,6 +106,8 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 
 When the network comes back, the panel rejoins and the board comes back by itself.
 
+Sometimes the panel stays joined to the Wi-Fi but nothing gets through, as when a mesh point loses its link to the router. When nothing has answered for half an hour, the panel leaves the network and joins it again, which usually clears it. It does this at most once every 4 hours, and never while it's switching networks, in setup or installing an update.
+
 When the panel starts up and can't find its Wi-Fi, as after a power cut while the router is still starting, it says **Waiting for** the network and **Power cut? Routers take a few minutes to start** for its first 3 minutes, then **Lost Wi-Fi**. Bluetooth and the hotspot come on at the usual times meanwhile.
 
 On a bar, hotel or dorm Wi-Fi that lets the panel join but then wants you to sign in on a web page, the panel says **Wi-Fi needs sign-in, use home or a hotspot**, with the QR code for the app. The panel can't sign in to those pages, so set it up on a home network or a phone hotspot. The message goes away by itself once scores come through.

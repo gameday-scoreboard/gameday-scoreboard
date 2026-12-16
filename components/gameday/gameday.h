@@ -3203,6 +3203,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the probe task, read by the main loop once probe_done_ is set.
   std::atomic<bool> probe_done_{false};
   std::atomic<uint8_t> probe_result_{0};
+  std::atomic<bool> probe_heard_{false};  // anything answered the probe, even an error page
+  // Joined Wi-Fi that carries nothing: leave it once (captive.h, DeadLink).
+  // Main loop only.
+  ::espn::DeadLink dead_link_;
+  bool dead_link_blocked_() const;
+  bool reads_failing_(uint32_t now) const;
   // ESPN answered 200 over HTTPS (open_), from any task: the network is open,
   // whatever the probe said.
   std::atomic<uint32_t> espn_ok_reads_{0};

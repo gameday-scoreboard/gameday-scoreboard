@@ -126,4 +126,64 @@ inline bool probe_due(bool probed_this_join, bool captive, bool reads_failing, u
   return reads_failing && since_ms >= kProbeFailingRecheckMs;
 }
 
+// Wi-Fi that stays joined but carries nothing: a mesh point that lost its
+// backhaul, a wedged driver, a router whose state for this one client went
+// bad. ESPHome reconnects only on a lost association or address, and the
+// offline restart runs only on a disconnect, so the panel leaves the network
+// itself once, and ESPHome's reconnect joins it again. Silence must hold for
+// kDeadLinkMs: every probe in that time unanswered (the recheck above runs
+// every 2 minutes while reads fail) and no ESPN read answered.
+static const uint32_t kDeadLinkMs = 30 * 60 * 1000;
+// At most this often: a network that is down past the router (the internet
+// itself, not the link) gets nothing from a rejoin, so it isn't redone each
+// half hour.
+static const uint32_t kDeadLinkHoldOffMs = 4 * 60 * 60 * 1000;
+// Probes further apart than this aren't one run of silence: reads stopped
+// failing in between, or Wi-Fi went down and the probes stopped.
+static const uint32_t kDeadLinkGapMs = kProbeFailingRecheckMs + 3 * 60 * 1000;
+
+// Main loop only. Times are 64-bit milliseconds since boot, so nothing
+// wraps.
+class DeadLink {
+ public:
+  // A probe finished. heard: anything answered it at all, even an error
+  // page. failing: ESPN reads fail (or nothing can be read with no clock).
+  // ok_reads: ESPN's count of answered reads, so one in between breaks the
+  // run. blocked: a network switch, a setup or an install is under way.
+  // True means leave the network now.
+  bool probe(uint64_t now, bool heard, bool failing, uint32_t ok_reads, bool blocked) {
+    const bool kept = this->silent_ && !heard && failing && ok_reads == this->ok_mark_ &&
+                      now - this->last_ms_ <= kDeadLinkGapMs;
+    this->ok_mark_ = ok_reads;
+    this->last_ms_ = now;
+    if (heard || !failing) {
+      this->silent_ = false;
+      return false;
+    }
+    if (!kept) {
+      this->silent_ = true;
+      this->since_ms_ = now;
+      return false;
+    }
+    if (now - this->since_ms_ < kDeadLinkMs || blocked)
+      return false;
+    if (this->dropped_ && now - this->dropped_ms_ < kDeadLinkHoldOffMs)
+      return false;
+    this->dropped_ = true;
+    this->dropped_ms_ = now;
+    this->silent_ = false;  // the rejoin starts a new run
+    return true;
+  }
+  // Wi-Fi went down: the next silent probe starts a new run.
+  void link_down() { this->silent_ = false; }
+
+ private:
+  bool silent_{false};
+  bool dropped_{false};
+  uint32_t ok_mark_{0};
+  uint64_t since_ms_{0};    // the first silent probe of the run
+  uint64_t last_ms_{0};     // the last probe
+  uint64_t dropped_ms_{0};  // the last time the panel left
+};
+
 }  // namespace espn
