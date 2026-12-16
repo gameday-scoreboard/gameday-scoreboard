@@ -111,12 +111,14 @@ bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
   return true;
 }
 
-// The library's own work (an upload's writes and check, a delete, a
-// rename) runs below the main loop. The web server's task sits above it
-// (priority 5 to the loop's 1) and may run on the loop's core, so a GIF
-// check there held the screen for its whole length, up to a second. At
-// the idle priority it takes only the time the main loop and the network
-// leave; the server's next request waits for it either way.
+// The library's work (an upload's writes and check, sending a file, a
+// delete, a rename) runs below the main loop. The web server's task sits
+// above it (priority 5 to the loop's 1) and lands on the loop's core, so
+// an upload's flash writes, the free-space read and the list's save held
+// the screen for as long as they took, up to a second on a fuller library.
+// The flash code waits on the chip in the calling task, so at the idle
+// priority the main loop takes the core back whenever it has work, and
+// the library gets the time the loop and the network leave.
 class BelowMainLoop {
  public:
   BelowMainLoop() : was_(uxTaskPriorityGet(nullptr)) { vTaskPrioritySet(nullptr, tskIDLE_PRIORITY); }
@@ -176,6 +178,7 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   MediaStore *store = this->media_ != nullptr && this->media_->ready() ? this->media_ : nullptr;
   httpd_req_t *req = *request;
   const Query query(req);
+  const BelowMainLoop below;
   if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
     if (store == nullptr || !store->find(query.id("file"), it)) {
@@ -227,7 +230,6 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     request->send(404, "application/json", "{\"error\":\"This panel has no room set aside for a picture library.\"}");
     return;
   }
-  const BelowMainLoop below;
   if (query.has("delete") || query.has("set"))
     store->abort();  // a body sent along with them is no upload
   if (query.has("delete")) {
