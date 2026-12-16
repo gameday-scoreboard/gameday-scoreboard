@@ -636,10 +636,17 @@ struct HeldStore : MediaStore {
 // POSIX removes it. These paths answer EBUSY, as files the main loop is
 // reading would.
 static std::vector<std::string> g_busy;
+static int g_fail_errno = EBUSY;  // what a path in g_busy answers
+// Called once, inside the next refused unlink, then cleared.
+static void (*g_on_refuse)() = nullptr;
 static int busy_unlink(const char *path) {
   for (const std::string &b : g_busy)
     if (b == path) {
-      errno = EBUSY;
+      if (void (*f)() = g_on_refuse) {
+        g_on_refuse = nullptr;
+        f();
+      }
+      errno = g_fail_errno;
       return -1;
     }
   return unlink(path);
@@ -733,6 +740,59 @@ static void test_delete_while_read() {
     CHECK(again.count() == 1 && !on_disk(pic_path(ids[4])) && on_disk(pic_path(ids[5])));
   }
   esphome::gameday::media_unlink_hook = nullptr;
+}
+
+// The main loop's read closes, and its retry runs, after a delete's unlink
+// was refused but before the store kept the file: the delete's own retry
+// removes it, with no other request or read after it.
+static HeldStore *g_racing = nullptr;
+static void read_ends_now() {
+  g_busy.clear();
+  g_racing->retry_removes(false);  // finds nothing kept yet
+}
+
+static void test_delete_race_and_other_errors() {
+  wipe_dir();
+  esphome::gameday::media_unlink_hook = busy_unlink;
+  std::vector<uint8_t> a = load("box_d2.gif");
+  HeldStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  uint32_t ia = 0, ib = 0, ic = 0;
+  upload(s, a, "A", ia);
+  upload(s, a, "B", ib);
+  upload(s, a, "C", ic);
+
+  g_racing = &s;
+  g_busy = {pic_path(ia)};
+  g_on_refuse = read_ends_now;
+  CHECK(s.remove(ia));
+  CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+  CHECK(g_on_refuse == nullptr);
+
+  // A failure that isn't a read in the way (EIO) isn't kept: the file
+  // waits for the next start, as before.
+  g_busy = {pic_path(ib)};
+  g_fail_errno = EIO;
+  CHECK(s.remove(ib));
+  CHECK(on_disk(pic_path(ib)) && s.removes_left() == 0 && s.count() == 1);
+
+  // A kept file whose retry fails with another error leaves the list of
+  // kept files, so it never holds a slot until the next start.
+  g_busy = {pic_path(ic)};
+  g_fail_errno = EBUSY;
+  CHECK(s.remove(ic));
+  CHECK(s.removes_left() == 1);
+  g_fail_errno = EIO;
+  s.retry_removes();
+  CHECK(s.removes_left() == 0 && on_disk(pic_path(ic)));
+  g_busy.clear();
+  g_fail_errno = EBUSY;
+  esphome::gameday::media_unlink_hook = nullptr;
+  {
+    MediaStore again;
+    again.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(again.count() == 0 && !on_disk(pic_path(ib)) && !on_disk(pic_path(ic)));
+  }
 }
 
 // An upload whose body broke off never reaches commit(): its file stays
@@ -1232,6 +1292,7 @@ int main() {
   test_remove_many();
   test_try_lookups();
   test_delete_while_read();
+  test_delete_race_and_other_errors();
   test_broken_upload();
   test_save_fails();
   test_strays();

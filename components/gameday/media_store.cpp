@@ -685,6 +685,7 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       this->drop_unread_index_();
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
+  bool kept = false;
   for (int j = 0; j < found; j++) {
     char path[64];
     this->path_(gone[j], kind[j], path, sizeof(path));
@@ -695,17 +696,21 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
       continue;
     }
-    // The main loop is reading it (a turn or Show now): it goes when the
-    // read ends, or at the next library request.
-    if (!this->keep_stuck_(gone[j], kind[j]))
+    // EBUSY: the main loop is reading it (a turn or Show now), and it goes
+    // when the read ends. Any other failure, or no slot left, waits for the
+    // next start, which removes files no list names.
+    if (why == EBUSY && this->keep_stuck_(gone[j], kind[j])) {
+      kept = true;
+      ESP_LOGI(TAG, "Picture %u deleted; its file is being read and goes when the read ends", (unsigned) gone[j]);
+    } else {
       ESP_LOGW(TAG, "Picture %u left its file %s behind until the next start (errno %d)", (unsigned) gone[j], path,
                why);
-    else if (why == EBUSY)
-      ESP_LOGI(TAG, "Picture %u deleted; its file is being read and goes when the read ends", (unsigned) gone[j]);
-    else
-      ESP_LOGW(TAG, "Picture %u deleted; its file %s didn't go (errno %d), trying again later", (unsigned) gone[j],
-               path, why);
+    }
   }
+  // A read that closed between the failed unlink and keep_stuck_() tried
+  // before the file was kept, so this one finishes it.
+  if (kept)
+    this->retry_removes();
   return found;
 }
 
@@ -733,12 +738,18 @@ void MediaStore::retry_removes(bool wait) {
   for (int i = 0; i < n; i++) {
     char path[64];
     this->path_(this->stuck_id_[i], this->stuck_kind_[i], path, sizeof(path));
-    if (unlink_file(path) == 0 || errno == ENOENT) {
+    const int why = unlink_file(path) == 0 ? 0 : errno;
+    if (why == 0 || why == ENOENT) {
       ESP_LOGI(TAG, "Picture %u's file is gone now", (unsigned) this->stuck_id_[i]);
       continue;
     }
-    // Still open, or still failing: kept for the next try, without a log
-    // line each time.
+    if (why != EBUSY) {
+      // Not a read in the way: the next start removes it.
+      ESP_LOGW(TAG, "Picture %u left its file %s behind until the next start (errno %d)",
+               (unsigned) this->stuck_id_[i], path, why);
+      continue;
+    }
+    // Still open: kept for the next try, without a log line each time.
     this->stuck_id_[k] = this->stuck_id_[i];
     this->stuck_kind_[k++] = this->stuck_kind_[i];
   }

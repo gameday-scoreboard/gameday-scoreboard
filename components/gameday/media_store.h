@@ -101,7 +101,8 @@ class MediaStore {
   // given) is false when the list couldn't be saved: then none went.
   // A file being read can't be removed on the panel (LittleFS answers
   // EBUSY while it is open), so that one is kept and removed by
-  // retry_removes().
+  // retry_removes(); a file that fails for any other reason waits for the
+  // next start (remove_strays_).
   int remove_many(const uint32_t *ids, int n, bool *saved = nullptr);
   // Web server task, at each library request, and the main loop after a
   // read: removes the files of deleted pictures that were open when they
@@ -148,7 +149,7 @@ class MediaStore {
   bool up_failed_{false};
   bool up_unread_{false};  // begin() couldn't read the free space
 
-  // Deleted pictures whose files didn't go (open for a read), under lock_.
+  // Deleted pictures whose files were open for a read, under lock_.
   // One file is read at a time, so a few slots hold any real case; past
   // them a file waits for the next start (remove_strays_).
   static const int kStuckMax = 4;
