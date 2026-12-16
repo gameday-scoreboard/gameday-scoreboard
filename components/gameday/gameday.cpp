@@ -4445,8 +4445,9 @@ void GamedayComponent::settle_update_mark_() {
   const std::string running = ESPHOME_PROJECT_VERSION;
   // A power cut, brownout or glitch in the new firmware's first minute rolls
   // it back too, but says nothing against the release (rollback_counts).
-  const bool rolled_back =
-      esp_ota_get_last_invalid_partition() != nullptr && ::espn::rollback_counts(esp_reset_reason());
+  const bool invalid = esp_ota_get_last_invalid_partition() != nullptr;
+  const esp_reset_reason_t reason = esp_reset_reason();
+  const bool rolled_back = invalid && ::espn::rollback_counts(reason);
   switch (::espn::update_mark_boot(this->update_mark_, running, rolled_back)) {
     case ::espn::UpdateOutcome::NONE:
       break;
@@ -4466,7 +4467,15 @@ void GamedayComponent::settle_update_mark_() {
                running.c_str());
       break;
     case ::espn::UpdateOutcome::NOT_INSTALLED:
-      ESP_LOGI(TAG, "Update to %s didn't finish; still on %s", before.installing, running.c_str());
+      if (invalid && before.written != 0) {
+        // Written and booted, then the supply dipped in its first minute.
+        ESP_LOGW(TAG,
+                 "Update to %s rolled back to %s after a power cut, brownout or glitch (reset reason %d); "
+                 "automatic installs try it again",
+                 before.installing, running.c_str(), (int) reason);
+      } else {
+        ESP_LOGI(TAG, "Update to %s didn't finish; still on %s", before.installing, running.c_str());
+      }
       break;
   }
   if (memcmp(&before, &this->update_mark_, sizeof(before)) != 0)
