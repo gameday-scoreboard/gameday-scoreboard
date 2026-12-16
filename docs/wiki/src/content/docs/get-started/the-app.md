@@ -199,6 +199,17 @@ In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or *
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Device** comes in groups. Each row shows its setting, like the firmware version or the Wi-Fi network, and opens a short page:
+
+- **This panel**: **Name**, with **Rename**, then **Home** (your town and time zone) and **Updates**.
+- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Smart home events** (what was **Game events**).
+- **Keep it safe**: **Back up or copy settings**, and **Run setup again**, which is what **Walk through the settings again** was.
+- Then **Panel size**, **Panel health** (what was **Diagnostics**, now with **Log detail**), **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
+
+**Teams > When favorites play** has the one **Two favorites at once**, with **Alternate every** under it while it alternates. **Teams > Live games** says where to find it.
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, **Panel size** offers four sizes: **128x64**, **64x64**, **256x64** and **128x128**. Tap the row to see them, and change it only if you built your own panel. On **256x64** or **128x128**, **Layout** picks **One game, full screen** or **Game + other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** On a 128x64 or 64x64 panel, nothing new shows until you open the row. The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
