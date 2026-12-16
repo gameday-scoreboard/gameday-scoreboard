@@ -17,6 +17,8 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        # TEST ONLY: Docker Hub unreachable, to show the mirror carries the build.
+        printf '0.0.0.0 %s\n' registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com | sudo tee -a /etc/hosts
         f=/etc/docker/daemon.json
         cur=$(sudo cat "$f" 2>/dev/null || true)
         [ -n "$cur" ] || cur='{}'
