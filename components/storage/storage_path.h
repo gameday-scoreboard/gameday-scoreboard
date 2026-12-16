@@ -136,4 +136,11 @@ inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
   return false;
 }
 
+// Whether a mount that just succeeded writes the note of 1: when the note
+// doesn't already say so, and after a format, which wrote 0 first even over
+// a note of 1 (a blank area on a panel where it had mounted before).
+inline bool note_after_mount(MountedBefore before, bool formatted) {
+  return formatted || before != MountedBefore::YES;
+}
+
 }  // namespace esphome::storage

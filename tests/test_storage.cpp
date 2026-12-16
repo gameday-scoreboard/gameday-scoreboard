@@ -163,6 +163,17 @@ static void format_decision() {
   // An area that mounted, after a Factory Reset that kept its note of 1.
   check(!format_after_failed_mount(read_area(erased, superblock, 16), mounted_from_note(NoteRead::FOUND, 1)),
         "an area that has mounted is formatted");
+
+  // After a mount, the note says 1 again (note_after_mount). A format writes
+  // 0 first, so a blank area formatted on a panel whose note was 1 must
+  // write 1 again, or a failed mount at the next start would format the
+  // files kept since (seen on a panel: the note stayed 0 until a restart).
+  check(note_after_mount(MountedBefore::YES, true), "a format over a note of 1 should write 1 again");
+  check(!note_after_mount(MountedBefore::YES, false), "a plain mount with a note of 1 writes again");
+  check(note_after_mount(MountedBefore::NO, true), "a format over a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO, false), "a mount with a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO_NOTE, false), "a mount with no note should write 1");
+  check(note_after_mount(MountedBefore::UNKNOWN, false), "a mount when NVS couldn't say should write 1");
 }
 
 struct Row {

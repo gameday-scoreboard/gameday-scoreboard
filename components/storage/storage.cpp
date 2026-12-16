@@ -230,12 +230,13 @@ void StorageComponent::setup() {
              esp_err_to_name(err));
     return;
   }
-  // Written once per panel, and again after NVS was erased or a Factory
-  // Reset while the area wasn't mounted (a reset of a mounted area keeps
-  // it). A save that fails is tried again at every boot that mounts; until
-  // one lands, a note of 0 lets a boot where the area doesn't mount format
-  // it. A failed NVS write is logged here, so the problem report shows it.
-  if (before != MountedBefore::YES && !save_mounted(1))
+  // Written once per panel, and again after NVS was erased, a Factory Reset
+  // while the area wasn't mounted (a reset of a mounted area keeps it), or
+  // a format, which wrote 0 first even over a note of 1. A save that fails
+  // is tried again at every boot that mounts; until one lands, a note of 0
+  // lets a boot where the area doesn't mount format it. A failed NVS write
+  // is logged here, so the problem report shows it.
+  if (note_after_mount(before, g_formatted) && !save_mounted(1))
     ESP_LOGW(TAG, "Couldn't note in NVS that the storage area mounted");
   g_partition = part;
   g_present.store(true, std::memory_order_release);
