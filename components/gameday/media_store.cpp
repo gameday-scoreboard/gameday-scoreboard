@@ -483,7 +483,23 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
 
 bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) {
   out.reset();
-  if (!this->ready_ || it.id == 0)
+  Load load;
+  if (!this->load_start(it, load) || this->load_piece(load, it.bytes) != 1)
+    return false;
+  out.swap(load.file);
+  return true;
+}
+
+void MediaStore::Load::clear() {
+  this->it = LibItem{};
+  this->held.store(0, std::memory_order_relaxed);
+  this->file.reset();
+  this->done = 0;
+}
+
+bool MediaStore::load_start(const LibItem &it, Load &load) const {
+  load.clear();
+  if (!this->ready_ || it.id == 0 || it.bytes == 0)
     return false;
 #ifdef ESP_PLATFORM
   // A picture that can't load waits for a turn when there is room, and
@@ -495,22 +511,41 @@ bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) {
 #endif
   // Another task can take the room after that check, so the block is
   // asked for in a way that can fail.
-  if (!out.alloc(it.bytes)) {
+  if (!load.file.alloc(it.bytes)) {
     ESP_LOGW(TAG, "Picture %u: its %u-byte block went before it was taken", (unsigned) it.id, (unsigned) it.bytes);
     return false;
   }
+  load.it = it;
+  load.held.store(it.bytes, std::memory_order_relaxed);
+  return true;
+}
+
+int MediaStore::load_piece(Load &load, size_t most) {
+  if (!load.active())
+    return -1;
+  const size_t left = load.file.size() - load.done;
+  if (left == 0)
+    return 1;
+  const size_t n = left < most ? left : most;
   char path[64];
-  this->path_(it.id, it.kind, path, sizeof(path));
+  this->path_(load.it.id, load.it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
-  const bool ok = fd >= 0 && read_all(fd, out.data(), out.size());
+  bool ok = fd >= 0;
+  if (ok && load.done > 0)
+    ok = ::lseek(fd, (off_t) load.done, SEEK_SET) == (off_t) load.done;
+  if (ok)
+    ok = read_all(fd, load.file.data() + load.done, n);
   if (fd >= 0) {
     ::close(fd);
-    // A delete that came during the read couldn't remove this file.
+    // A delete that came during the piece couldn't remove this file.
     this->retry_removes(false);
   }
-  if (!ok)
-    out.reset();
-  return ok;
+  if (!ok) {
+    load.clear();
+    return -1;
+  }
+  load.done += n;
+  return load.done == load.file.size() ? 1 : 0;
 }
 
 bool MediaStore::find(uint32_t id, LibItem &out) const {

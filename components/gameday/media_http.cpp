@@ -310,15 +310,20 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
                     "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\"}");
       return;
     }
-    // The same room MediaStore::read asks for, checked before the page is
-    // told the picture is on its way; a load that fails after this is
-    // logged as "didn't load".
-    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
+    // The same room MediaStore::load_start asks for, checked before the page
+    // is told the picture is on its way; a load that fails after this is
+    // logged as "didn't load". A load going (an earlier tap's, or a turn's)
+    // frees its block before this one is taken, so that block counts too:
+    // a rough figure, since the two may not sit side by side.
+    const size_t free_block = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    if (free_block + this->library_load_held_() < (size_t) it.bytes + 1024) {
       request->send(500, "application/json",
                     "{\"error\":\"The panel is short of memory right now. Try again in a minute.\"}");
       return;
     }
-    this->defer([this, id]() { this->library_now_(id); });
+    // The main loop takes it on its next pass (library_tick_). Taps before
+    // then, or while its file is read, make one load: the last one wins.
+    this->now_want_.store(id);
     request->send(200, "application/json", "{\"ok\":true}");
     return;
   }

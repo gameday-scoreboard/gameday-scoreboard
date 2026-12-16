@@ -15,6 +15,10 @@ namespace espn {
 constexpr int kLibMax = 200;                  // pictures kept, at most
 constexpr int kLibRemoveBatch = 20;           // pictures one save of the list deletes
 constexpr size_t kLibMaxBytes = 1024 * 1024;  // one file
+// Read from the storage area in one main loop pass while a picture loads
+// (MediaStore::load_piece), so no pass holds LittleFS's lock for a whole
+// file of up to kLibMaxBytes.
+constexpr size_t kLibLoadPiece = 32 * 1024;
 constexpr uint32_t kLibMaxFrames = 1500;      // one GIF
 constexpr int kLibNameLen = 32;               // with its terminating zero
 // Left free in the storage area, so LittleFS always has blocks to move

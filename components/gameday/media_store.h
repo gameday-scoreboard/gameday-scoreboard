@@ -87,11 +87,35 @@ class MediaStore {
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
-  // as uploaded, into out in PSRAM. Takes no lock. False, with out empty,
-  // when PSRAM has no block that big free or it couldn't be read (deleted
-  // since, say). Once the file is closed, a delete that hit it is finished
-  // (retry_removes).
+  // as uploaded, into out in PSRAM, all at once. Takes no lock. False,
+  // with out empty, when PSRAM has no block that big free or it couldn't
+  // be read (deleted since, say). Once the file is closed, a delete that
+  // hit it is finished (retry_removes).
   bool read(const ::espn::LibItem &it, ::espn::PsBytes &out);
+
+  // Main loop: the same file read in pieces, one a loop pass, so no pass
+  // holds LittleFS's lock (and the web server task's upload or delete
+  // waiting on it) for a whole file. load_start() takes the item and its
+  // block in PSRAM: false when PSRAM has no block that big free. Each
+  // load_piece() opens the file, reads up to `most` bytes where the last
+  // piece ended and closes it again, so a delete never finds it open
+  // between pieces; a delete that came during a piece is finished once it
+  // is closed (retry_removes). 1 when the file is in, 0 when more is to
+  // come, -1 when it couldn't be read (deleted since, say): then load is
+  // emptied.
+  struct Load {
+    ::espn::LibItem it{};  // it.id is 0 when no load is going
+    ::espn::PsBytes file;
+    size_t done{0};
+    // file's size while the load holds its block, else 0. Written by the
+    // task that runs the load (the main loop), read by the web server task
+    // to count that block as free for a Show now that will replace it.
+    std::atomic<size_t> held{0};
+    bool active() const { return this->it.id != 0; }
+    void clear();
+  };
+  bool load_start(const ::espn::LibItem &it, Load &load) const;
+  int load_piece(Load &load, size_t most);
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no
