@@ -1057,6 +1057,7 @@ const homeColleges = (state) => {
         const ages = D.ages;
         if (ages) {
           if (D.wx && D.wx.read_s !== undefined && ages.wx_read_s !== undefined) D.wx.read_s = ages.wx_read_s;
+          if (D.wx && ages.wx_wait_s !== undefined) D.wx.wait_s = ages.wx_wait_s;
           if (D.fl && ages.fl_read_s !== undefined) {
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;

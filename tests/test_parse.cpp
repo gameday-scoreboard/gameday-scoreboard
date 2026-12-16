@@ -7356,6 +7356,41 @@ static void test_read_age() {
   CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
 }
 
+// The weather's "tries again in" countdown. The cached state document is
+// built once, with a failure 60 s old and a 600 s wait; the ages object is
+// built fresh for each answer, so 300 s later with no rebuild its wait has
+// dropped by those 300 s.
+static void test_backoff_wait() {
+  CHECK_EQ(backoff_wait_s(0, 600000, 70000), 0u);  // no failure
+  CHECK_EQ(backoff_wait_s(10000, 600000, 70000), 540u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 370000), 240u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 609999), 0u);  // under a second left
+  CHECK_EQ(backoff_wait_s(10000, 600000, 610000), 0u);  // the wait is over
+  CHECK_EQ(backoff_wait_s(10000, 600000, 4000000), 0u);
+  // millis() starts over at 4,294,967,296: a failure 296 ms before it, 9,704 ms after
+  CHECK_EQ(backoff_wait_s(4294967000u, 600000, 9704), 590u);
+
+  char at_build[152], later[152];
+  ages_json(at_build, sizeof(at_build), -1, backoff_wait_s(10000, 600000, 70000), -1, 0);
+  ages_json(later, sizeof(later), -1, backoff_wait_s(10000, 600000, 370000), -1, 0);
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, at_build));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 540);
+  doc.clear();
+  CHECK(!deserializeJson(doc, later));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 240);
+  CHECK_EQ(doc["fl_wait_s"].as<int>(), 0);
+
+  // Every number at its widest fits the firmware's 152-byte buffer.
+  char wide[152];
+  const int n = ages_json(wide, sizeof(wide), INT32_MIN, UINT32_MAX, INT32_MIN, UINT32_MAX, INT32_MIN, INT32_MIN);
+  CHECK_EQ(n, 144);
+  doc.clear();
+  CHECK(!deserializeJson(doc, wide));
+  CHECK_EQ(doc["wx_wait_s"].as<uint32_t>(), UINT32_MAX);
+  CHECK_EQ(doc["ufc_read_s"].as<int32_t>(), INT32_MIN);
+}
+
 static void test_heat_guard() {
   HeatGuard g;
   CHECK(!g.feed(NAN));
@@ -13310,6 +13345,7 @@ int main() {
   test_boot_log();
   test_health_json();
   test_read_age();
+  test_backoff_wait();
   test_heat_guard();
   test_power_log();
   test_power_dip();
