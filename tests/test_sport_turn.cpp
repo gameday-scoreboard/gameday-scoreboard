@@ -251,6 +251,55 @@ static void test_step() {
   }
 }
 
+static void test_reshow() {
+  // Scoreboard picked again while F1 is up: the board's page is on the
+  // screen, so F1's page goes back up
+  CHECK(sport_reshow(SportUp::F1, true, true));
+  CHECK(sport_reshow(SportUp::GOLF, true, true));
+  CHECK(sport_reshow(SportUp::UFC, true, true));
+  // F1's own page still up: nothing to do
+  CHECK(!sport_reshow(SportUp::F1, true, false));
+  // The game's turn: the board's page is meant to be up
+  CHECK(!sport_reshow(SportUp::NONE, true, true));
+  // Showing on another page (Clock, Effects, a page After the game put
+  // up): it keeps the screen
+  CHECK(!sport_reshow(SportUp::F1, false, true));
+  CHECK(!sport_reshow(SportUp::F1, false, false));
+  // Driven through a turn: F1 up, then the select puts the board's page
+  // back with nothing about the turn changed (sport_step says no change)
+  SportTurn t;
+  CHECK(sport_step(t, SportUp::F1, false, 1000, 300000));
+  CHECK(!sport_step(t, SportUp::F1, false, 1500, 300000));
+  CHECK(sport_reshow(t.up, true, true));
+}
+
+static void test_golf_gate() {
+  // A followed golfer's tour during a team's live game, the Golf page down:
+  // only with the ticker's gap (6 s) to go before the board's next read
+  CHECK(!golf_read_may_start(false, false, false, 0));
+  CHECK(!golf_read_may_start(false, false, false, 5999));
+  CHECK(golf_read_may_start(false, false, false, 6000));
+  CHECK(golf_read_may_start(false, false, false, 60000));
+  // The board's own read goes first (side_wait), or a picked page or a
+  // dark screen: no read off the board's gap
+  CHECK(!golf_read_may_start(false, false, true, 60000));
+  CHECK(!golf_read_may_start(false, true, false, 60000));
+  // The Golf page's own rule lets it read
+  CHECK(golf_read_may_start(true, false, false, 0));
+  CHECK(golf_read_may_start(true, true, false, 0));
+  // Stopped once the board's read is due, not before
+  CHECK(golf_read_stop(0));
+  CHECK(!golf_read_stop(1));
+  CHECK(!golf_read_stop(10000));
+  // A live game on a 10 s poll: the read may start from 10 s to 6 s before
+  // the next poll, so it has at least 6 s before it is stopped
+  uint32_t open_ms = 0;
+  for (uint32_t ms = 0; ms < 10000; ms += 100)
+    if (golf_read_may_start(false, false, false, 10000 - ms))
+      open_ms += 100;
+  CHECK(open_ms == 4100);
+}
+
 static void test_turn_length() {
   // Switch every from 5 seconds up: a turn is never under 30 seconds
   CHECK(sport_turn_ms(5) == 30000);
@@ -268,6 +317,8 @@ int main() {
   test_by_chips();
   test_want();
   test_step();
+  test_reshow();
+  test_golf_gate();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -704,8 +704,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ufc_draw(::espn::UfcCanvas &c);
   // F1, Golf and UFC on the Scoreboard (sport_turn.h): gameday-common.yaml
   // hands over how to put a sport's page up, or the board's page back
-  // (SportUp::NONE). Captureless, so a plain pointer: no std::function here.
-  void set_sport_show(void (*show)(uint8_t sport)) { this->sport_.show = show; }
+  // (SportUp::NONE), and whether the board's page is the one on the screen.
+  // Captureless, so plain pointers: no std::function here.
+  void set_sport_show(void (*show)(uint8_t sport), bool (*board_shown)()) {
+    this->sport_.show = show;
+    this->sport_.board_shown = board_shown;
+  }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
   bool f1_up() const { return this->f1_data_.on; }
@@ -1771,6 +1775,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::SportTurn turn;
     uint32_t tick_ms{0};
     void (*show)(uint8_t sport){nullptr};
+    bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
   };
@@ -2276,6 +2281,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
+    uint32_t golf_ms{0};  // how long the read took
     // The kept board's course and cut (GolfBoard::course_event and on), so
     // the event's leaderboard is read only when the event is new or the cut
     // is due (golf_cut_read_due).

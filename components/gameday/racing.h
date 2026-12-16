@@ -1083,6 +1083,43 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
   return kF1WeekendMs;
 }
 
+// With the page down, the Scoreboard reads the weekend only to see a
+// session start (sport_turn.h). With none within kF1WatchDayS it waits until
+// a day before the next one it knows of, or until kF1WatchNextGpS before the
+// next Grand Prix's race on the calendar: ESPN's scoreboard moves to that
+// weekend late on the Tuesday before. Never longer than kF1WatchMaxMs, so a
+// moved session or a new season's calendar is seen the same day.
+constexpr int64_t kF1WatchDayS = 24 * 3600;
+constexpr int64_t kF1WatchNextGpS = 4 * 24 * 3600;
+constexpr uint32_t kF1WatchMaxMs = 6u * 3600u * 1000u;
+
+// How long until the weekend read is due again with the page down.
+inline uint32_t f1_watch_every(const F1Weekend &w, int64_t now) {
+  const uint32_t every = f1_weekend_every(w, now);
+  if (!w.valid || every != kF1WeekendMs)
+    return every;
+  int64_t wake = INT64_MAX;  // when to read again
+  for (uint8_t i = 0; i < w.ns; i++) {
+    const F1Session &x = w.s[i];
+    if (x.state == F1State::IN)
+      return every;
+    if (x.state != F1State::PRE || x.start == 0 || now - x.start >= 4 * 3600)
+      continue;  // over, no time, or one ESPN never moved past "pre"
+    if (x.start - now < kF1WatchDayS)
+      return every;
+    wake = std::min(wake, x.start - kF1WatchDayS);
+  }
+  if (w.next_race > now)
+    wake = std::min(wake, w.next_race - kF1WatchNextGpS);
+  if (wake == INT64_MAX)
+    return kF1WatchMaxMs;
+  if (wake - now <= (int64_t) (kF1WeekendMs / 1000))
+    return every;
+  if (wake - now >= (int64_t) (kF1WatchMaxMs / 1000))
+    return kF1WatchMaxMs;
+  return (uint32_t) (wake - now) * 1000u;
+}
+
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it.

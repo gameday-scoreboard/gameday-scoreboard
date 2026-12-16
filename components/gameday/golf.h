@@ -20,6 +20,7 @@
 #include "golf_scores.h"
 #include "leagues.h"
 #include "psram.h"
+#include "score_strip.h"
 
 namespace espn {
 
@@ -235,6 +236,18 @@ inline void golf_course_read_done(GolfBoard &b, uint32_t course_id, uint8_t cour
 inline bool golf_cut_gave_up(const GolfBoard &b) {
   return b.cut.round == kGolfCutRound && !b.cut.made && b.cut.tries >= kGolfCutTries;
 }
+
+// Whether a tour's read may start now, off the Golf page's own gap rule
+// (page_reads: the page up, between ESPN's reads). Otherwise it waits for a
+// gap before the board's next read (board_in_ms, strip_quiet_ms_) as the
+// ticker's day read does, so it doesn't push a live poll back. paused: a
+// picked page or a dark screen; side_wait: the board's own read goes first.
+inline bool golf_read_may_start(bool page_reads, bool paused, bool side_wait, uint32_t board_in_ms) {
+  return page_reads || (!paused && !side_wait && board_in_ms >= kStripGapMs);
+}
+// Whether the main loop stops a tour's read in flight: the board's own read
+// is due. The tour is read again at the next gap, not counted as failed.
+inline bool golf_read_stop(uint32_t board_in_ms) { return board_in_ms == 0; }
 
 // When a tour's board is read again, from its last read.
 inline uint32_t golf_read_ms(const GolfBoard &b) {

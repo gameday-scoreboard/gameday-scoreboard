@@ -1562,6 +1562,90 @@ static void test_schedule() {
   CHECK_STR(f1_session_word(w.s[2]), "RACE");
 }
 
+// The weekend read with the page down (f1_watch_every): the Scoreboard
+// only watches for a session, so with none within a day it waits for the
+// next one it knows of. Times worked out by hand from the constants.
+static void test_watch() {
+  const int64_t t0 = 1800000000;
+  F1Weekend w;
+  w.valid = true;
+  w.ns = 3;
+  w.s[0] = {1, t0, F1Kind::PRACTICE, F1State::POST, "FP3"};
+  w.s[1] = {2, t0 + 3600 * 4, F1Kind::QUALI, F1State::PRE, "Qual"};
+  w.s[2] = {3, t0 + 86400, F1Kind::RACE, F1State::PRE, "Race"};
+  // Quali within a day: as with the page up
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 3 + 60), kF1WeekendMs);
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4 - 600), kF1WeekendNearMs);
+  // A session running: every minute
+  w.s[1].state = F1State::IN;
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4 + 60), kF1WeekendNearMs);
+  w.s[1].state = F1State::POST;
+  // Quali over, the race 20 h off: within a day, every 10 minutes
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4), kF1WeekendMs);
+  // The race 30 h off: it waits until a day before it, 6 h
+  w.s[2].start = t0 + 3600 * 30;
+  CHECK_EQ(f1_watch_every(w, t0), 6u * 3600u * 1000u);
+  // 26 h off: 2 h
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4), 2u * 3600u * 1000u);
+  // A Tuesday night: FP1 60 h off, the longest wait
+  F1Weekend tue;
+  tue.valid = true;
+  tue.ns = 1;
+  tue.s[0] = {1, t0 + 3600 * 60, F1Kind::PRACTICE, F1State::PRE, "FP1"};
+  CHECK_EQ(f1_watch_every(tue, t0), kF1WatchMaxMs);
+  // 24 h 1 min off: the usual 10 minutes, not one minute
+  CHECK_EQ(f1_watch_every(tue, t0 + 3600 * 36 - 60), kF1WeekendMs);
+  // Within the day: every 10 minutes
+  CHECK_EQ(f1_watch_every(tue, t0 + 3600 * 36 + 60), kF1WeekendMs);
+  // From Tuesday night to a day before FP1: 6 waits of 6 h, then 10 minutes
+  int reads = 0;
+  for (int64_t t = t0; t < t0 + 3600 * 36; t += f1_watch_every(tue, t) / 1000)
+    reads++;
+  CHECK_EQ(reads, 6);
+  // Between Grand Prix: this weekend over, the next race 13 days off on the
+  // calendar. Wake 4 days before its race, 9 days off: the longest wait
+  F1Weekend gap;
+  gap.valid = true;
+  gap.ns = 1;
+  gap.s[0] = {1, t0 - 86400, F1Kind::RACE, F1State::POST, "Race"};
+  gap.next_race = t0 + 13 * 86400;
+  CHECK_EQ(f1_watch_every(gap, t0), kF1WatchMaxMs);
+  // Four days and 2 h before the next race: 2 h to wait
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS - 7200), 7200u * 1000u);
+  // Inside four days of it, with this weekend still listed: every 10 minutes
+  // until the scoreboard moves to the new weekend
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS + 60), kF1WeekendMs);
+  // A wake 5 minutes off waits the usual 10, not less
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS - 300), kF1WeekendMs);
+  // Off-season: a scoreboard with no event and nothing on the calendar
+  F1Weekend off;
+  off.valid = true;
+  CHECK_EQ(f1_watch_every(off, t0), kF1WatchMaxMs);
+  // A session ESPN never moved past "pre", hours ago: not waited on
+  F1Weekend stuck;
+  stuck.valid = true;
+  stuck.ns = 1;
+  stuck.s[0] = {1, t0 - 3600 * 5, F1Kind::RACE, F1State::PRE, "Race"};
+  CHECK_EQ(f1_watch_every(stuck, t0), kF1WatchMaxMs);
+  // No weekend read yet: every minute, as with the page up
+  F1Weekend none;
+  CHECK_EQ(f1_watch_every(none, t0), kF1WeekendNearMs);
+  // Reads in an off-season day, page down: 4 where it was 144
+  reads = 0;
+  for (int64_t t = t0; t < t0 + 86400; t += f1_watch_every(off, t) / 1000)
+    reads++;
+  CHECK_EQ(reads, 4);
+  // Reads in the 13 days between two Grand Prix, page down, until the
+  // calendar's wake 4 days before the next race: 9 days at 6 h is 36
+  reads = 0;
+  int64_t t = t0;
+  while (t < gap.next_race - kF1WatchNextGpS) {
+    reads++;
+    t += f1_watch_every(gap, t) / 1000;
+  }
+  CHECK_EQ(reads, 36);
+}
+
 static void test_settings() {
   CHECK_EQ((int) f1_scenes_from("track"), 1);
   CHECK_EQ((int) f1_scenes_from("driver,track"), 9);
@@ -1657,6 +1741,7 @@ int main() {
   test_director();
   test_overtake_rules();
   test_schedule();
+  test_watch();
   test_after_flag();
   test_podium_at_flag();
   test_settings();
