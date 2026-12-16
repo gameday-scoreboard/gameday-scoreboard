@@ -20,6 +20,9 @@ TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks b
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Shared storage (components/storage) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
+# saved_networks.cpp against ESPHome 2026.12's station list, sized as
+# components/saved_networks/__init__.py asks.
+TEST_PROGRAMS += build/test_saved_networks_slots
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -27,6 +30,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_parse
 	./build/test_networks
 	./build/test_saved_networks
+	./build/test_saved_networks_slots
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -386,6 +390,15 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+
+# The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
+# STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
+# with no networks in the YAML.
+STATION_SLOTS := $(shell sed -n 's/^STATION_SLOTS = \([0-9][0-9]*\)$$/\1/p' ../components/saved_networks/__init__.py)
+build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@test -n "$(STATION_SLOTS)" || { echo "no STATION_SLOTS = <number> line in components/saved_networks/__init__.py"; exit 1; }
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it
