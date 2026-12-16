@@ -233,6 +233,74 @@ static void test_hotspot_typo_in_an_outage() {
   CHECK(p.wifi.radio.get_password().str() == "pw-home");
 }
 
+// Five networks saved, each from a setup that joined after a restart. The
+// router is down and the owner types the network's name wrong on the
+// hotspot page, then the panel restarts before it joins anything (unplugged,
+// or the setup window after Reset Wi-Fi). The typo is tried first for a
+// minute that boot and never saved: the device page never lists it, the
+// bottom network stays, and later boots leave it out.
+static void five_saved(Panel &p) {
+  for (const char *n : {"Cabin", "Friend", "Library", "iPhone", "Home"}) {
+    p.wifi.save_wifi_sta(n, (std::string("pw-") + n).c_str());
+    p.boot();
+    p.join();
+  }
+}
+
+static void test_hotspot_typo_then_restart() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  p.boot();  // the router is down: nothing joins
+  p.hotspot_save("Hoem", "pw-Home");
+  CHECK(p.live() == "Hoem");
+  p.boot();
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // Tried first, with all five behind it.
+  CHECK(p.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // The next restart has nothing new to try.
+  p.boot();
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.live_pw().find("Cabin:pw-Cabin") != std::string::npos);
+  p.join();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+
+  // In setup after Reset Wi-Fi: the typo is the only one tried while in
+  // setup, and the restart the setup window makes gives it one minute.
+  Panel q;
+  five_saved(q);
+  q.nets->start_setup();
+  q.boot();
+  CHECK(q.nets->in_setup());
+  q.hotspot_save("Hoem", "pw-Home");
+  q.boot();
+  CHECK(!q.nets->in_setup());
+  CHECK(q.saved() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(q.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
+  q.run(SavedNetworks::PENDING_MS);
+  CHECK(q.live() == "Home,iPhone,Library,Friend,Cabin");
+
+  // A right name that joins after the restart is saved at the front, and
+  // the bottom one drops, as for any network that worked.
+  Panel r;
+  five_saved(r);
+  r.boot();
+  r.hotspot_save("Hotel", "pw-hotel");
+  r.boot();
+  CHECK(r.saved() == "Home,iPhone,Library,Friend,Cabin");
+  r.join();
+  CHECK(r.wifi.on_air == "Hotel");
+  CHECK(r.saved() == "Hotel,Home,iPhone,Library,Friend");
+  r.run(SavedNetworks::PENDING_MS);
+  CHECK(r.saved() == "Hotel,Home,iPhone,Library,Friend");
+  r.boot();
+  CHECK(r.live() == "Hotel,Home,iPhone,Library,Friend");
+}
+
 // A network saved on the hotspot page that joins stays joined, and one
 // saved in setup after "Reset Wi-Fi" stays the only one tried: the setup
 // window, not this minute, decides when the panel gives up on it.
@@ -291,6 +359,7 @@ int main() {
   test_join_after_app_gave_up();
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
+  test_hotspot_typo_then_restart();
   test_hotspot_save_that_joins();
   test_hotspot_save_needs_a_network();
   printf("%d checks, %d failures\n", checks, failures);
