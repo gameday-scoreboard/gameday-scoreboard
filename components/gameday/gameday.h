@@ -779,7 +779,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its header, "" while the card is down, and its rows. wide says the
   // display has room for today's score and thru.
   const char *golf_head() const { return this->golf_ != nullptr ? this->golf_->head : ""; }
-  const char *golf_text() const { return this->golf_ != nullptr ? this->golf_->text : ""; }
+  // The card's columns (golf.h golf_card_col): 0 places, 1 names, 2 totals,
+  // and where the names start.
+  const char *golf_col(int col) const { return this->golf_ != nullptr ? this->golf_->col[col % 3] : ""; }
+  int golf_name_x() const { return this->golf_ != nullptr ? this->golf_->name_x : 11; }
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -1110,12 +1113,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t fail_ms[::espn::kGolfSlots]{};    // millis() of the last failed read, 0 = none since
     uint8_t read_slot{0};
     int slot{-1};  // the tour up now, or the last one shown
-    uint32_t page{0};
-    uint32_t pages{0};
+    uint32_t step{0};  // golf.h golf_card_steps: the third row's turns
+    uint32_t steps{0};
     bool shown{false};
-    uint32_t since_ms{0};  // when the page went up, or the card last came down
-    char head[::espn::kGolfHead]{};  // "" while the card is down
-    char text[::espn::kGolfText]{};
+    uint32_t since_ms{0};  // when the step went up, or the card last came down
+    char head[::espn::kGolfHead]{};  // "PGA R2" for the log; "" while the card is down
+    char col[3][::espn::kGolfCardCol]{};
+    uint8_t name_x{11};
   };
   GolfCard *golf_{nullptr};
   GolfCard &golf_card_();
@@ -1480,9 +1484,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // the main loop; the web server task reads it for the ages (ages_json_).
   uint32_t wx_read_ms_{0};
   bool wx_reread_{false};     // read the forecast again now: a new day, or a new time zone
+  // Written by the main loop; the web server task reads both for the ages
+  // (ages_json_, wx_wait_s_).
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_due_() const;      // a lookup or a forecast read is due now
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.

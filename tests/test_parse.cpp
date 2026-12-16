@@ -7356,6 +7356,41 @@ static void test_read_age() {
   CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
 }
 
+// The weather's "tries again in" countdown. The cached state document is
+// built once, with a failure 60 s old and a 600 s wait; the ages object is
+// built fresh for each answer, so 300 s later with no rebuild its wait has
+// dropped by those 300 s.
+static void test_backoff_wait() {
+  CHECK_EQ(backoff_wait_s(0, 600000, 70000), 0u);  // no failure
+  CHECK_EQ(backoff_wait_s(10000, 600000, 70000), 540u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 370000), 240u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 609999), 0u);  // under a second left
+  CHECK_EQ(backoff_wait_s(10000, 600000, 610000), 0u);  // the wait is over
+  CHECK_EQ(backoff_wait_s(10000, 600000, 4000000), 0u);
+  // millis() starts over at 4,294,967,296: a failure 296 ms before it, 9,704 ms after
+  CHECK_EQ(backoff_wait_s(4294967000u, 600000, 9704), 590u);
+
+  char at_build[152], later[152];
+  ages_json(at_build, sizeof(at_build), -1, backoff_wait_s(10000, 600000, 70000), -1, 0);
+  ages_json(later, sizeof(later), -1, backoff_wait_s(10000, 600000, 370000), -1, 0);
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, at_build));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 540);
+  doc.clear();
+  CHECK(!deserializeJson(doc, later));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 240);
+  CHECK_EQ(doc["fl_wait_s"].as<int>(), 0);
+
+  // Every number at its widest fits the firmware's 152-byte buffer.
+  char wide[152];
+  const int n = ages_json(wide, sizeof(wide), INT32_MIN, UINT32_MAX, INT32_MIN, UINT32_MAX, INT32_MIN, INT32_MIN);
+  CHECK_EQ(n, 144);
+  doc.clear();
+  CHECK(!deserializeJson(doc, wide));
+  CHECK_EQ(doc["wx_wait_s"].as<uint32_t>(), UINT32_MAX);
+  CHECK_EQ(doc["ufc_read_s"].as<int32_t>(), INT32_MIN);
+}
+
 static void test_heat_guard() {
   HeatGuard g;
   CHECK(!g.feed(NAN));
@@ -7460,9 +7495,54 @@ static std::string golf_head(const GolfBoard &b) {
   golf_header(b, out);
   return out;
 }
+// A parsed row as one line of text, in fixed columns, for checking what the
+// read found: the place ("T10", "CUT"), the name, the total, and while a
+// round is played today's score and the hole the golfer is through. 13
+// columns for a single panel, " 1 Greyse -16", 25 for a wide one,
+// " T1 M. Penge   -16  -5  F". The panel showed rows this way until the
+// card became the top three (golf_card); the tests keep it as the read's
+// summary.
+constexpr int kGolfNarrow = 13;
+constexpr int kGolfWide = 25;
 static std::string golf_line(const GolfBoard &b, const GolfRow &r, bool wide) {
-  char out[kGolfWide + 1];
-  golf_row(b, r, wide, out);
+  char out[kGolfWide + 1], place[8], thru[4] = "", tail[9] = "";
+  if (r.gone != GolfGone::NO)
+    snprintf(place, sizeof(place), "%s", r.gone == GolfGone::CUT ? "CUT" : "OUT");
+  else if (r.place == 0)
+    snprintf(place, sizeof(place), "-");
+  else
+    snprintf(place, sizeof(place), "%s%u", wide && r.tied ? "T" : "", (unsigned) r.place);
+  bool today = false, holes = false;
+  if (wide && b.state == GolfState::IN && !b.playoff) {
+    for (const GolfRow &g : b.rows) {
+      today = today || g.today[0] != '\0';
+      holes = holes || g.thru != 0;
+    }
+  }
+  if (r.thru == 18)
+    snprintf(thru, sizeof(thru), "F");
+  else if (r.thru != 0)
+    snprintf(thru, sizeof(thru), "%u", (unsigned) r.thru);
+  if (holes)
+    snprintf(tail, sizeof(tail), " %3.3s %2s", r.today, thru);
+  else if (today)
+    snprintf(tail, sizeof(tail), " %3.3s", r.today);
+  const int pw = wide ? 3 : 2;
+  const int len = (int) strlen(place);
+  const int nw = (wide ? kGolfWide : kGolfNarrow) - (len > pw ? len : pw) - 5 - (int) strlen(tail);
+  const char *name = r.name[0] != '\0' && (r.last[0] == '\0' || (wide && (int) strlen(r.name) <= nw)) ? r.name : r.last;
+  snprintf(out, sizeof(out), "%*s %-*.*s %3.3s%s", pw, place, nw, nw, name, r.score[0] != '\0' ? r.score : "-", tail);
+  return out;
+}
+// The card between games at one step: each line's place, name and total,
+// "|" between the lines, and each line's colours where the check asks.
+static std::string golf_card_line(const GolfBoard &b, uint32_t step, bool wide, const uint32_t *follow = nullptr,
+                                  size_t nfollow = 0) {
+  GolfCardText t;
+  golf_card(b, step, wide, follow, nfollow, t);
+  std::string out;
+  for (uint8_t i = 0; i < t.n; i++)
+    out += std::string(i ? "|" : "") + t.line[i].place + " " + t.line[i].name + " " + t.line[i].score;
   return out;
 }
 
@@ -7508,15 +7588,29 @@ static void test_golf() {
   CHECK_EQ(golf_head(b), std::string("PGA R2"));
   CHECK_EQ(golf_line(b, b.rows[0], false), std::string(" 1 James  -11"));
   CHECK_EQ(golf_line(b, b.rows[0], true), std::string("  1 B. James   -11  -4  9"));
-  CHECK_EQ(golf_pages(b), 2u);
-  char page[kGolfText];
-  golf_page(b, 1, true, page);
-  CHECK_EQ(std::string(page).substr(0, 25), golf_line(b, b.rows[5], true));
-  // Every row fits its display: 13 columns of the 5x8 font on a single
-  // panel, 25 on a wide one.
-  for (bool wide : {false, true})
-    for (const GolfRow &r : b.rows)
-      CHECK_EQ(golf_line(b, r, wide).size(), (size_t) (wide ? kGolfWide : kGolfNarrow));
+  // The card between games: the top three, James alone at -11 and
+  // Yellamaraju and Eckroat tied at -9 (the document's order 1 to 3). With
+  // nobody followed it is one step of six seconds.
+  CHECK_EQ(golf_card_line(b, 0, true), std::string("1 JAMES -11|T2 YELLAMA -9|T2 ECKROAT -9"));
+  CHECK_EQ(golf_card_line(b, 0, false), std::string("1 JAMES -11|2 YELLA -9|2 ECKRO -9"));
+  CHECK_EQ(golf_card_steps(b), 1u);
+  CHECK_EQ(golf_card_step_ms(b), 6000u);
+  CHECK_EQ(golf_card_line(b, 3, true), golf_card_line(b, 0, true));
+  {
+    GolfCardText t;
+    golf_card(b, 0, true, nullptr, 0, t);
+    CHECK_EQ((int) t.n, 3);
+    CHECK_EQ((int) t.name_x, 28);
+    CHECK_EQ(t.line[0].place_rgb, kGolfGold);  // the leader's place
+    CHECK_EQ(t.line[1].place_rgb, kGolfDim);
+    CHECK_EQ(t.line[0].score_rgb, kGolfRed);  // under par
+    CHECK_EQ(t.line[0].name_rgb, kGolfWhite);
+    char col[kGolfCardCol];
+    golf_card_col(t, 0, col);
+    CHECK_EQ(std::string(col), std::string("#FFB000 1#\n#5A5A5A T2#\n#5A5A5A T2#"));
+    golf_card_col(t, 2, col);
+    CHECK_EQ(std::string(col), std::string("#FF2828 -11#\n#FF2828 -9#\n#FF2828 -9#"));
+  }
 
   // A followed golfer past the top is pinned in, in position order, and
   // one inside the top is only marked.
@@ -7531,6 +7625,25 @@ static void test_golf() {
   CHECK(fisk.favorite);
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
+  // On the card Fisk, 97th on E with two others (96 golfers under par in
+  // the document), takes the third row on every other step of 1.5 s, four
+  // steps a turn; James, followed too, is in the top three in his colour.
+  CHECK_EQ(golf_card_extras(fb), 1u);
+  CHECK_EQ(golf_card_steps(fb), 4u);
+  CHECK_EQ(golf_card_step_ms(fb), 1500u);
+  CHECK_EQ(golf_card_line(fb, 0, true, favs, 2), std::string("1 JAMES -11|T2 YELLAMA -9|T2 ECKROAT -9"));
+  CHECK_EQ(golf_card_line(fb, 1, true, favs, 2), std::string("1 JAMES -11|T2 YELLAMA -9|T97 FISK E"));
+  CHECK_EQ(golf_card_line(fb, 1, false, favs, 2), std::string("1 JAMES -11|2 YELLA -9|97 FISK E"));
+  CHECK_EQ(golf_card_line(fb, 2, true, favs, 2), golf_card_line(fb, 0, true, favs, 2));
+  CHECK_EQ(golf_card_line(fb, 3, true, favs, 2), golf_card_line(fb, 1, true, favs, 2));
+  {
+    GolfCardText t;
+    golf_card(fb, 1, true, favs, 2, t);
+    CHECK_EQ(t.line[0].name_rgb, kGolferColours[1]);  // James, the second followed
+    CHECK_EQ(t.line[2].name_rgb, kGolferColours[0]);  // Fisk, the first
+    CHECK_EQ(t.line[2].score_rgb, kGolfWhite);        // level par
+    CHECK_EQ(t.line[2].place_rgb, kGolfDim);
+  }
 
   // The firmware's path, a stream through espn_parse.cpp, reads the same,
   // and with the field kept for the moments it holds every golfer.
@@ -13310,6 +13423,7 @@ int main() {
   test_boot_log();
   test_health_json();
   test_read_age();
+  test_backoff_wait();
   test_heat_guard();
   test_power_log();
   test_power_dip();

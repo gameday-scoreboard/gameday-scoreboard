@@ -18,7 +18,7 @@ The **Firmware** line under it says what it found:
 | **You're up to date** and the version | The panel runs the newest release. |
 | **Update available** and the version | A newer release is out. The box lists what's in it, with a **Release notes** link, and shows an **Install** button. |
 | **You're ahead of the latest release** | The panel runs something newer than the published release, like a test build. Nothing to install. |
-| **Not checked yet** | The panel hasn't heard from the update server since it started. Tap **Check for updates**. |
+| **Not checked yet** | The panel hasn't heard from the update server since it started. The line shows the version the panel runs. Tap **Check for updates**. |
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
