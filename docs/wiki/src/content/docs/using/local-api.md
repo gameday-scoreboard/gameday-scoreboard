@@ -43,11 +43,11 @@ fetch("/gameday/action?do=refresh", {method: "POST"}).then(r => r.text()).then(c
 
 The console runs on the device page, so the address needs only the part from `/gameday`.
 
-Each one answers `{"ok":true}`. Put the whole address in quotes, as above: without them, the `&` between two settings ends the command in most shells.
+Each one answers `{"ok":true}`. PowerShell prints the whole response, with the panel's answer on the `Content` line. Put the whole address in quotes, as above: without them, the `&` between two settings ends the command in most shells.
 
 ## Example: switch to 128x128
 
-The device page's **Panel size** offers 128x128 for a build of four 64x64 panels in two rows. To set it from a computer, on a panel that's already set up:
+A build of four 64x64 panels in two rows runs at 128x128. If **Panel size** on the device page doesn't offer it, set it from a computer, on a panel that's already set up:
 
 ```sh
 curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
@@ -63,7 +63,7 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
-| `Could not resolve host` or `No such host is known` | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
+| `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
 | The command waits, then times out | The panel isn't on, isn't on your network, or the IP address changed. | Open the device page in a browser at the same address. If that fails too, see [Wi-Fi](/using/wifi/). |
 
 ## Reading the panel
@@ -98,7 +98,7 @@ How it reads a request:
 
 - The panel answers `{"ok":true}` as soon as it has the request, then applies it. A setting is saved the moment it changes.
 - Switches are on for `1` and off for anything else, usually `0`.
-- A key it can't read is skipped, the rest still apply, and the answer is still `{"ok":true}`. Read `/gameday/state` after a change you need to be sure of.
+- A key or value it can't read is skipped, the rest still apply, and the answer is still `{"ok":true}`. Read `/gameday/state` after a change you need to be sure of.
 - A number past a setting's range is held to the nearest end, like `lockon=500` to 120.
 - Keys apply in the panel's own order, whatever order the address has them in.
 - Spaces and other special characters in a value go URL-encoded: `%20` for a space, `%26` for `&`, `%27` for `'`.
@@ -301,7 +301,7 @@ A Waveshare panel installed over USB with a storage area keeps a [picture librar
 curl -X POST -H "Content-Type: image/png" --data-binary @logo.png "http://PANEL-IP/gameday/library?name=Logo"
 ```
 
-Send a picture with its own type, `image/png` or `image/gif`, as above. Without `-H`, curl sends it as a form, which the panel refuses for anything over 1 KB.
+Send a picture with its own type, `image/png` or `image/gif`, as above. Without `-H`, curl sends it as a form, and the panel answers `400` with `Bad request syntax` for anything over 1 KB.
 
 The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `POST` with a PNG or GIF of up to 64 KB as the body adds one in the first free slot, and `POST ?delete=1` to `4` deletes one. On a panel whose library has pictures, the slots refuse new ones.
 
