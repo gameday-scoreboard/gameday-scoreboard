@@ -5011,7 +5011,9 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
                                    : this->http_->get(url, headers, collect);
-  this->espn_conns_ += conn != nullptr ? conn->connects() - had : 1;
+  // A read through http_request opens its own connection, when it gets an
+  // answer; a kept one counts each connect it made (EspnConn::event_).
+  this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
   this->espn_status_ = container == nullptr ? 0 : container->status_code;
   this->espn_answer_ms_ = millis() == 0 ? 1 : millis();
   if (container == nullptr) {
