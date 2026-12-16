@@ -92,7 +92,19 @@ uint32_t file_id(const char *name) {
   return id;
 }
 
+#ifdef ESP_PLATFORM
+int unlink_file(const char *path) { return ::unlink(path); }
+#else
+int unlink_file(const char *path) {
+  return esphome::gameday::media_unlink_hook != nullptr ? esphome::gameday::media_unlink_hook(path) : ::unlink(path);
+}
+#endif
+
 }  // namespace
+
+#ifndef ESP_PLATFORM
+int (*media_unlink_hook)(const char *path) = nullptr;
+#endif
 
 void MediaStore::path_(uint32_t id, uint8_t kind, char *out, size_t n) const {
   snprintf(out, n, "%s/%08x.%s", this->dir_, (unsigned) id, ::espn::pic_kind_name((::espn::PicKind) kind));
@@ -321,7 +333,7 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   return 1;
 }
 
-bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) const {
+bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) {
   LibItem it;
   if (!this->ready_ || !this->find(id, it))
     return false;
@@ -341,6 +353,8 @@ bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) const {
   out.resize(it.bytes);
   const bool ok = read_all(fd, out.data(), out.size());
   ::close(fd);
+  // A delete that came during the read couldn't remove this file.
+  this->retry_removes(false);
   if (!ok)
     ::espn::PsVector<uint8_t>().swap(out);
   return ok;
@@ -583,11 +597,61 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
   for (int j = 0; j < found; j++) {
     char path[64];
     this->path_(gone[j], kind[j], path, sizeof(path));
-    if (::unlink(path) != 0)
-      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
-    ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
+    const int why = unlink_file(path) == 0 ? 0 : errno;
+    if (why == 0 || why == ENOENT) {
+      if (why == ENOENT)
+        ESP_LOGW(TAG, "Picture %u had no file %s", (unsigned) gone[j], path);
+      ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
+      continue;
+    }
+    // The main loop is reading it (a turn or Show now): it goes when the
+    // read ends, or at the next library request.
+    if (!this->keep_stuck_(gone[j], kind[j]))
+      ESP_LOGW(TAG, "Picture %u left its file %s behind until the next start (errno %d)", (unsigned) gone[j], path,
+               why);
+    else if (why == EBUSY)
+      ESP_LOGI(TAG, "Picture %u deleted; its file is being read and goes when the read ends", (unsigned) gone[j]);
+    else
+      ESP_LOGW(TAG, "Picture %u deleted; its file %s didn't go (errno %d), trying again later", (unsigned) gone[j],
+               path, why);
   }
   return found;
+}
+
+bool MediaStore::keep_stuck_(uint32_t id, uint8_t kind) {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  const int n = this->stuck_n_.load(std::memory_order_relaxed);
+  if (n >= kStuckMax)
+    return false;
+  this->stuck_id_[n] = id;
+  this->stuck_kind_[n] = kind;
+  this->stuck_n_.store(n + 1, std::memory_order_relaxed);
+  return true;
+}
+
+void MediaStore::retry_removes(bool wait) {
+  if (this->stuck_n_.load(std::memory_order_relaxed) == 0)
+    return;
+  std::unique_lock<std::mutex> guard(this->lock_, std::defer_lock);
+  if (wait)
+    guard.lock();
+  else if (!guard.try_lock())
+    return;
+  const int n = this->stuck_n_.load(std::memory_order_relaxed);
+  int k = 0;
+  for (int i = 0; i < n; i++) {
+    char path[64];
+    this->path_(this->stuck_id_[i], this->stuck_kind_[i], path, sizeof(path));
+    if (unlink_file(path) == 0 || errno == ENOENT) {
+      ESP_LOGI(TAG, "Picture %u's file is gone now", (unsigned) this->stuck_id_[i]);
+      continue;
+    }
+    // Still open, or still failing: kept for the next try, without a log
+    // line each time.
+    this->stuck_id_[k] = this->stuck_id_[i];
+    this->stuck_kind_[k++] = this->stuck_kind_[i];
+  }
+  this->stuck_n_.store(k, std::memory_order_relaxed);
 }
 
 bool MediaStore::send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx) {

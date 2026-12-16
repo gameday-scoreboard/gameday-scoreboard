@@ -182,6 +182,15 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   httpd_req_t *req = *request;
   const Query query(req);
   const BelowMainLoop below;
+  if (store != nullptr) {
+    // Files a delete couldn't remove while the main loop read them go
+    // now, before the list's free space is read.
+    store->retry_removes();
+    // An upload's body and its POST run in one handler call, so an upload
+    // still open at a GET is one that broke off: its file goes.
+    if (request->method() == HTTP_GET)
+      store->drop_broken_upload();
+  }
   if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
     if (store == nullptr || !store->find(query.id("file"), it)) {
