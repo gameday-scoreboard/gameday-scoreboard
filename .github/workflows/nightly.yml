@@ -32,6 +32,8 @@ jobs:
           # Run by hand on a branch, it builds that branch, to test a fix for
           # the next ESPHome before it reaches dev.
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'dev' }}
+      - name: Docker Hub through a mirror
+        uses: ./.github/actions/docker-hub-mirror
       - uses: esphome/build-action@v7
         with:
           yaml-file: ${{ matrix.yaml }}

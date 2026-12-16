@@ -1,0 +1,32 @@
+name: Docker Hub through Google's mirror
+description: >
+  Points the runner's Docker daemon at mirror.gcr.io, Google's pull-through
+  cache of Docker Hub, before esphome/build-action runs.
+# Why: esphome/build-action@v7 runs docker/setup-buildx-action, whose
+# docker-container driver pulls moby/buildkit:buildx-stable-1 from Docker Hub
+# on every build (buildx pulls even when the image is already there). On
+# 2026-12-16 Docker Hub turned GitHub's runners away for over half an hour
+# ("authentication required - incorrect username or password", and once
+# "429 Too Many Requests" from auth.docker.io): Build runs 49898384758 (five
+# attempts), 49902537650 and 49906068417 failed there before compiling. The
+# daemon asks the mirror first and Docker Hub only when the mirror fails.
+runs:
+  using: composite
+  steps:
+    - name: Docker Hub through mirror.gcr.io
+      shell: bash
+      run: |
+        set -euo pipefail
+        f=/etc/docker/daemon.json
+        cur=$(sudo cat "$f" 2>/dev/null || true)
+        [ -n "$cur" ] || cur='{}'
+        jq '.["registry-mirrors"] = ["https://mirror.gcr.io"]' <<< "$cur" | sudo tee "$f" > /dev/null
+        sudo systemctl restart docker
+        echo "Registry mirrors: $(docker info --format '{{.RegistryConfig.Mirrors}}')"
+        # The image buildx boots its builder from. buildx pulls it again
+        # itself; this only shows in the log whether the mirror answers.
+        for i in 1 2 3; do
+          docker pull -q moby/buildkit:buildx-stable-1 && exit 0
+          sleep $((i * 10))
+        done
+        echo "::warning::Couldn't pull moby/buildkit through the mirror or Docker Hub; the build may fail setting up buildx."
