@@ -221,8 +221,10 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 
 When the panel loses its Wi-Fi for more than about 10 seconds, it covers the score and says **Lost Wi-Fi**, your network's name and **Trying again / Scan to fix** next to the QR code for the app. A shorter drop, like a mesh system moving the panel to another access point, never covers the score.
 
-1. Open the Game Day app. About 30 seconds into the outage the panel turns Bluetooth back on, so the app can find it.
-2. Give it the new network or password, the same way as the first time.
+1. About 30 seconds into the outage the panel turns Bluetooth back on and says **Press the top button**. Press it once. The screen switches to **Scan to fix**.
+2. Within 3 minutes, open the Game Day app and give the panel the new network or password, the same way as the first time.
+
+The press keeps anyone nearby from moving your panel onto their own network while your Wi-Fi is down. A new panel, or one after Reset Wi-Fi, needs no press. On a DIY panel, press the board's **BOOT** button.
 
 Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 

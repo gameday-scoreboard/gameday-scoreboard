@@ -108,6 +108,11 @@ void ImprovBLEComponent::setup() {
   if (this->authorizer_ != nullptr) {
     this->authorizer_->add_on_state_callback([this](bool state) {
       if (state) {
+        // GAMEDAY: a press that opens setup is for setup, not the display.
+        if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button()) {
+          this->authorizing_press_ = true;
+          ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
+        }
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
       }
@@ -258,7 +263,7 @@ void ImprovBLEComponent::loop() {
       break;
     case improv::STATE_AWAITING_AUTHORIZATION: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ == nullptr ||
+      if (!this->needs_button() ||  // GAMEDAY: was this->authorizer_ == nullptr
           (this->authorized_start_ != 0 && ((now - this->authorized_start_) < this->authorized_duration_))) {
         this->set_state_(improv::STATE_AUTHORIZED);
       } else {
@@ -273,7 +278,11 @@ void ImprovBLEComponent::loop() {
     }
     case improv::STATE_AUTHORIZED: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ != nullptr && now - this->authorized_start_ > this->authorized_duration_) {
+      // GAMEDAY: only a panel that asks for the button times out, and never
+      // while a phone is connected, so an owner typing a password isn't cut
+      // off (upstream: this->authorizer_ != nullptr).
+      if (this->needs_button() && open_links() == 0 &&
+          (this->authorized_start_ == 0 || now - this->authorized_start_ > this->authorized_duration_)) {
         ESP_LOGD(TAG, "Authorization timeout");
         this->set_state_(improv::STATE_AWAITING_AUTHORIZATION);
         return;
@@ -699,6 +708,14 @@ void ImprovBLEComponent::hang_up() {
     esp_ble_gatts_close(server->get_gatts_if(), ids[i]);
 }
 
+bool ImprovBLEComponent::needs_button() const {
+#ifdef USE_BINARY_SENSOR
+  return this->authorizer_ != nullptr && this->has_saved_network_ && !this->setup_mode_;
+#else
+  return false;
+#endif
+}
+
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
   if (this->has_saved_network_ == saved)
     return;
@@ -753,7 +770,8 @@ void ImprovBLEComponent::release_advertising_() {
 improv::State ImprovBLEComponent::get_initial_state_() const {
 #ifdef USE_BINARY_SENSOR
   // If we have an authorizer, start in awaiting authorization state
-  return this->authorizer_ == nullptr ? improv::STATE_AUTHORIZED : improv::STATE_AWAITING_AUTHORIZATION;
+  // GAMEDAY: only when the panel asks for the button (needs_button()).
+  return this->needs_button() ? improv::STATE_AWAITING_AUTHORIZATION : improv::STATE_AUTHORIZED;
 #else
   // No binary_sensor support = no authorizer possible, start as authorized
   return improv::STATE_AUTHORIZED;

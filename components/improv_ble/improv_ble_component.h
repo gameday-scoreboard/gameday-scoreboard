@@ -108,6 +108,21 @@ class ImprovBLEComponent final : public Component,
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
   void set_restore_networks(std::function<void()> &&restore) { this->restore_networks_ = std::move(restore); }
+  // Whether setup over Bluetooth waits for a press of the authorizer (the
+  // button on top of the panel). Only a panel that has a saved network and is
+  // not in setup after "Reset Wi-Fi" asks: a new panel and one being set up
+  // again from its own button take the app at once, so the first setup and
+  // the printed setup sheet need no press. Without this, anyone in Bluetooth
+  // range could move a set-up panel onto their own network while its Wi-Fi
+  // was down (for the 30 s it takes Bluetooth to come on).
+  bool needs_button() const;
+  // True once after a press of the authorizer that opened setup, so the
+  // button's own click (the display toggle) can skip that press.
+  bool take_authorizing_press() {
+    const bool took = this->authorizing_press_;
+    this->authorizing_press_ = false;
+    return took;
+  }
   // GAMEDAY: end
   void set_wifi_timeout(uint32_t wifi_timeout) { this->wifi_timeout_ = wifi_timeout; }
   uint32_t get_wifi_timeout() const { return this->wifi_timeout_; }
@@ -140,6 +155,7 @@ class ImprovBLEComponent final : public Component,
   wifi::WiFiAP last_connected_sta_;  // see remember_sta()
   bool has_saved_network_{false};    // see set_has_saved_network()
   bool setup_mode_{false};           // see set_setup_mode()
+  bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
