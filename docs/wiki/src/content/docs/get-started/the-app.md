@@ -41,13 +41,14 @@ Where this page and others say, for Android:
 On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
 
 - **Home** is the Board under a new name.
-- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now. **Customize** is at the bottom of **Display**, and so is the row named by the panel, on a panel that has its own extra controls.
+- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now.
+- **Display** is in the same four groups as on Android: **During a game** (Ticker, with its speed, Live pictures, Team records, Celebrations), **Between games** (Cards, Message card, Pictures, Your own countdown, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Game-day wake, After the game, which holds **Holiday effects**). Each row shows its setting and opens a short page, and a card's page starts with **Show between games**. What was under Customize is here now. The row named by the panel, on a panel that has its own extra controls, is last.
 - The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
 
 Where this page and others say, for iPhone:
 
-- **Settings > Display** or **Settings > Device**: open that tab.
-- **Settings > Customize**: open the **Display** tab and tap **Customize** at the bottom.
+- **Settings > Device**: open the **Device** tab.
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games).
 - **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
 :::
 
