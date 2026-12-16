@@ -996,10 +996,20 @@ const homeColleges = (state) => {
     cards: (a, b) => (a || []).map((c) => c.id + ":" + c.on).join() === (b || []).map((c) => c.id + ":" + c.on).join(),
   };
   const same = (k, a, b) => (sameForm[k] ? sameForm[k](a, b) : a === b);
+  // A playlist's teams are places in one list of favorites: the panel's
+  // (D.favs) for its playlists, the page's at the tap for held ones. While
+  // a moved or removed favorite is held, those places name other teams in
+  // S.favs, so each team is found again by key there.
+  const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
+    f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
+  }));
   const overlay = () => {
     if (!D) return;
     S = Object.assign({}, D);
     for (const k of Object.keys(held)) S[k] = held[k].v;
+    const from = held.lists ? held.lists.slots : (D.favs || []).map(refKey);
+    const to = (S.favs || []).map(refKey);
+    if (S.lists && from.join() !== to.join()) S.lists = replaceLists(S.lists, from, to);
     game = S.game || null;
   };
 
@@ -1146,6 +1156,8 @@ const homeColleges = (state) => {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
+    // The favorites its places count in (overlay).
+    if (mine.lists) mine.lists.slots = favSlots.slice();
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
     if (mine.live) {
