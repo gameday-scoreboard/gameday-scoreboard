@@ -88,7 +88,7 @@ In both apps the Board follows the device page's Home tab:
 On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The banner with your own seconds, the message card, your pictures, the countdown and Flights are in **Customize**, at the bottom of the **Display** tab.
 :::
 
-On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Customize** tab.
+On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.
 
 :::note[Coming in the next app update]
 The Android app gets **Effect playlist** under the effect controls on the Board too.
@@ -205,7 +205,7 @@ On iPhone and Android, setup uses the panel as its second screen: each choice sh
 
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 
-In both apps, Settings has three pages for the panel, like the device page's tabs:
+In both apps, Settings has three pages for the panel. The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library; its **Display** holds the apps' **Customize** cards, and its banner is on **Home**.
 
 - **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. **Celebrations** has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is, above **Opponent scores too** (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.

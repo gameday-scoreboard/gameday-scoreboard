@@ -35,8 +35,18 @@ async def to_code(config):
     # calls time() without including time.h, which ESP-IDF 6.1.1 (ESPHome
     # 2026.12.0b4) refuses to build (esp_littlefs.c:2403).
     add_idf_component(name="joltwallet/littlefs", ref="1.20.3")
-    # Its caches and file handles in PSRAM, not internal RAM.
-    add_idf_sdkconfig_option("CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM", True)
+    # Its caches and file handles in internal RAM: about 1.2 KB while the area
+    # is mounted and 512 B more for each open file. The flash driver can't
+    # read into PSRAM or write from it, so with them in PSRAM every flash read
+    # took and freed a bounce buffer in internal RAM, and writes went 32 bytes
+    # at a time. On a Waveshare panel with a near-full area (ESP-IDF 5.5.6,
+    # littlefs 1.20.3, 12/16), setup with 190 pictures took 2.7 s that way
+    # and 1.3 s this way, and a 480 KB upload 11 to 24 s against 7 to 8 s.
+    add_idf_sdkconfig_option("CONFIG_LITTLEFS_MALLOC_STRATEGY_INTERNAL", True)
+    # No modified time on files: nothing here reads it, and keeping it made
+    # every stat look the file up twice. Same bench: setup with 190 pictures
+    # took 1.8 s without it on its own, and 0.8 s with the line above.
+    add_idf_sdkconfig_option("CONFIG_LITTLEFS_USE_MTIME", False)
     # ESPHome 2026.11.3 turns CONFIG_VFS_SUPPORT_DIR off unless a component
     # asks for it, and in ESP-IDF 5.5 that option carries stat, unlink, rename
     # and mkdir as well as opendir. Without it every rename of an upload

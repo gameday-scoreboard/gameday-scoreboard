@@ -232,12 +232,16 @@ esphome:
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             // F1, Golf and UFC on the Scoreboard (components/gameday/
             // sport_turn.h): how the component puts a sport's page up while
-            // Showing stays on Scoreboard, and the board's page back (0).
-            id(gameday_ctl).set_sport_show([](uint8_t sport) {
-              lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-              lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
-              p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
-            });
+            // Showing stays on Scoreboard, and the board's page back (0);
+            // and whether the board's page is on the screen, so a sport's
+            // page comes back after Scoreboard is picked again.
+            id(gameday_ctl).set_sport_show(
+                [](uint8_t sport) {
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
+                },
+                []() { return lv_screen_active() == id(gameday_live)->obj; });
             // Showing has no Golf or UFC any more: a pick saved by firmware
             // that had them is let go, so the panel starts on the Scoreboard.
             id(gameday_ctl).set_golf_pinned(false);
@@ -324,6 +328,15 @@ font:
     glyphs: *panel_glyphs
   - id: !extend spleen_16
     glyphs: *panel_glyphs
+  # The temperature on a 64x64 panel's sky (the Weather page, and the
+  # weather the Flights page shows), and a celebration's words on a 128x128
+  # screen (celebrate.h celeb_label). Only what those use, the same list as
+  # kCelebBigGlyphs: celeb_label takes spleen_16 for words with any other
+  # letter. Every panel glyph here would be about 6 KB more flash.
+  - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
+    id: spleen_24
+    size: 24
+    glyphs: " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
   # The countdown card's big digits on a wide board (gameday-live.yaml), the
   # weather card's temperature ("71°", "-4°", weather.h), and a Smart board
   # with one or two rows (pages/smart_board.yaml), so every panel glyph.
