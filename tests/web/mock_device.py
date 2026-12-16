@@ -89,9 +89,10 @@ GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
-/_push?name=<entity> sends that entity's state on every open stream; with no
-name it is Game Status, which the panel sends on every board update and the
-page takes as its cue to re-read the state.
+/_push?name=<entity> sends that entity's state on every open stream (with
+&state=<state>, that state instead); with no name it is Game Status, which the
+panel sends on every board update and the page takes as its cue to re-read
+the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
 and open http://127.0.0.1:8765/.
@@ -461,6 +462,15 @@ def entity_post_ok(path):
 # stream sends the ones it hasn't yet, as the panel pushes a change to every
 # listener.
 PUSHED = []
+
+# ESPHome lists an entity whole (detail=all) only in a stream's first events;
+# a change after that leaves out its domain and name, and an update entity's
+# version and notes. The device page tells the two apart by the name.
+DETAIL_ALL_ONLY = ("domain", "name", "current_version", "title", "summary", "release_url")
+
+
+def state_event(e):
+    return {k: v for k, v in e.items() if k not in DETAIL_ALL_ONLY}
 
 
 def entity_post(path, q):
@@ -2564,7 +2574,7 @@ class Handler(BaseHTTPRequestHandler):
                 # A reset empties the list under an open stream
                 sent = min(sent, len(PUSHED))
                 for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(e) + "\n\n").encode())
+                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
                 sent = len(PUSHED)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
@@ -2626,6 +2636,9 @@ class Handler(BaseHTTPRequestHandler):
             e = copy.deepcopy(entity(pairs.get("name", ["Game Status"])[0]))
             if e["name"] == "Game Status":
                 e["state"] = e["value"] = STATE.get("status", e["value"])
+            # state= sends it with another state, as an update's install does.
+            if "state" in pairs:
+                e["state"] = pairs["state"][0]
             PUSHED.append(e)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/wifi":
