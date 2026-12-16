@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// How long a fetch task's reads may run, so the main loop never writes off
+// a task that is still reading (ContainerReader and run_job_ in
+// gameday.cpp). Pure, with no ESPHome includes, so the host tests compile
+// it directly (tests/test_read_pace.cpp).
+#pragma once
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace espn {
+
+// The loop writes a job's task off at the job's deadline (WORKER_DEADLINE,
+// more for a job of many requests). The job's reads stop this long before
+// it, so the read that ends last and the parse after it are done first.
+// One read off the socket can still run past the stop: up to the HTTP
+// timeout (20 s with nothing new), or on TLS one record at the link's pace.
+static const uint32_t kReadStopMarginMs = 30 * 1000;
+
+// How long after the job starts its reads stop, for a deadline of
+// `deadline_ms`.
+inline uint32_t read_limit_ms(uint32_t deadline_ms) {
+  return deadline_ms > 2 * kReadStopMarginMs ? deadline_ms - kReadStopMarginMs : deadline_ms / 2;
+}
+
+// After the loop writes a task off, it starts no job while that task is
+// still running, for up to this long. The task stops at its next read (its
+// fetch slot's abort), but until it ends it may still write into the job
+// the next start would rebuild under it. Past this the task is taken as
+// stuck for good and the next job runs on another fetch task.
+static const uint32_t kWrittenOffWaitMs = 5 * 60 * 1000;
+
+// True while the loop must wait: a written-off task is running and the
+// last write-off, at `gave_up_ms` (0: never), is under kWrittenOffWaitMs
+// old.
+inline bool hold_for_written_off(bool running, uint32_t now, uint32_t gave_up_ms) {
+  return running && gave_up_ms != 0 && now - gave_up_ms < kWrittenOffWaitMs;
+}
+
+// The stops one body read takes, checked before each read off the socket:
+// the job's time limit and up to two abort flags.
+class ReadPace {
+ public:
+  explicit ReadPace(uint32_t now) : start_ms_(now) {}
+
+  // Stop once `ms` have passed since `since`; 0 means no limit.
+  void set_limit(uint32_t since, uint32_t ms) {
+    this->since_ms_ = since;
+    this->limit_ms_ = ms;
+  }
+  // Stop once `flag` is set. Two at most; a third is ignored.
+  void add_abort(const std::atomic<bool> *flag) {
+    if (this->abort_[0] == nullptr)
+      this->abort_[0] = flag;
+    else if (this->abort_[1] == nullptr)
+      this->abort_[1] = flag;
+  }
+
+  // Before a read off the socket at `now`: how many bytes to ask for, at
+  // most `max`. 0 means stop, as at the end of the body.
+  //
+  // ESP-IDF's esp_http_client_read (5.5.6) returns only with the whole
+  // amount asked for, or after a 20 s gap with nothing new, so on a link
+  // that trickles, one 1 KB read can run for minutes past the limit. With a
+  // limit set, ask for no more than the body's pace so far brings in the
+  // time left: one byte first, while the pace isn't known yet.
+  size_t ask(uint32_t now, size_t max) {
+    if (this->limit_ms_ != 0 && now - this->since_ms_ >= this->limit_ms_) {
+      this->timed_out_ = true;
+      return 0;
+    }
+    for (const std::atomic<bool> *flag : this->abort_) {
+      if (flag != nullptr && flag->load()) {
+        this->aborted_ = true;
+        return 0;
+      }
+    }
+    if (this->limit_ms_ == 0 || max == 0)
+      return max;
+    if (this->got_ == 0)
+      return 1;
+    const uint32_t spent = now - this->start_ms_;
+    if (spent == 0)
+      return max;
+    const uint32_t left = this->limit_ms_ - (now - this->since_ms_);
+    const uint64_t want = (uint64_t) this->got_ * left / spent;
+    if (want < 1)
+      return 1;
+    return want < max ? (size_t) want : max;
+  }
+  // After a read off the socket: `n` bytes came.
+  void got(int n) {
+    if (n > 0)
+      this->got_ += (size_t) n;
+  }
+
+  bool timed_out() const { return this->timed_out_; }
+  bool aborted() const { return this->aborted_; }
+
+ private:
+  uint32_t start_ms_;
+  uint32_t since_ms_{0};
+  uint32_t limit_ms_{0};  // 0: no limit
+  const std::atomic<bool> *abort_[2]{nullptr, nullptr};
+  size_t got_{0};
+  bool timed_out_{false};
+  bool aborted_{false};
+};
+
+}  // namespace espn
