@@ -1301,8 +1301,11 @@ const homeColleges = (state) => {
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
     if (!buf) return;
+    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
+    // to whatever fits, so the whole screen shows.
     const room = Math.max(160, $("#board").clientWidth - 36);
-    const p = Math.max(2, Math.min(Math.floor(room / w), Math.floor(384 / h), 8));
+    const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
+    const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
     const dpr = window.devicePixelRatio || 1;
     const cw = w * p, ch = h * p;
     if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
@@ -2167,15 +2170,24 @@ const homeColleges = (state) => {
   };
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  // A town with no place yet, in the town box's own tests: -1 is a lookup
+  // on its way, 200 an answer that found no such place, anything else no answer.
+  const townLookText = () => {
+    if (!S.town) return "waiting for your town";
+    const look = (S.wx || {}).lookup;
+    if (look === -1) return "looking up " + S.town;
+    if (look === 200) return "no place found for " + S.town;
+    return "couldn't reach Open-Meteo";
+  };
   const pageStatusText = (page) => {
     if (page === "Flights" && S.fl) {
       const f = S.fl;
-      if (!f.place) return "waiting for your town";
+      if (!f.place) return townLookText();
       return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
     }
     if (page === "Weather") {
       const w = S.wx;
-      if (!S.town || !w || !w.place) return S.town ? "looking up " + S.town : "waiting for your town";
+      if (!S.town || !w || !w.place) return townLookText();
       if (w.read_s === undefined) return w.place + " · reading the forecast";
       return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
     }
@@ -7170,7 +7182,8 @@ const homeColleges = (state) => {
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
+    // Effect too: the board names the effect playing, and a playlist moves it on.
+    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {

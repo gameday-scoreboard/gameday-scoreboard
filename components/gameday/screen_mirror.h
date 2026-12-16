@@ -8,6 +8,7 @@
 #pragma once
 
 #include "esphome/core/defines.h"
+#include "esphome/core/hal.h"
 
 #ifdef USE_LVGL
 #include <atomic>
@@ -16,6 +17,7 @@
 
 #include <lvgl.h>
 
+#include "frame_guard.h"
 #include "psram.h"
 
 namespace esphome::gameday {
@@ -24,6 +26,11 @@ class ScreenMirror {
  public:
   // The copying stops this long after the last request.
   static constexpr uint32_t kIdleMs = 30 * 1000;
+  // A copy a flush cut into is taken again, this many times in all, 1 ms
+  // apart. A flush's copy takes well under that, so the second try nearly
+  // always gets a whole picture; after the last, the request gets 409 and
+  // the page asks again in 300 ms.
+  static constexpr int kCopyTries = 4;
 
   // Web server task: a request came in. True when there is a picture to send.
   bool asked(uint32_t now) {
@@ -63,13 +70,19 @@ class ScreenMirror {
     lv_obj_invalidate(lv_layer_top());
     this->on_.store(true);
   }
-  // Web server task: the latest picture, copied out so a flush can't tear it
-  // while it is sent. nullptr when the copying is off.
+  // Web server task: the latest picture, copied out so a flush can't change
+  // it while it is sent, and copied again when a flush landed during the copy
+  // (guard_). nullptr when the copying is off, or no copy came out whole.
   const uint8_t *snapshot() {
     if (!this->on_.load() || this->out_ == nullptr)
       return nullptr;
-    memcpy(this->out_, this->live_, this->bytes());
-    return reinterpret_cast<const uint8_t *>(this->out_);
+    for (int i = 0; i < kCopyTries; i++) {
+      if (i > 0)
+        delay(1);
+      if (this->guard_.read([this] { memcpy(this->out_, this->live_, this->bytes()); }))
+        return reinterpret_cast<const uint8_t *>(this->out_);
+    }
+    return nullptr;
   }
   // Counts the flushes, so a request can ask whether anything changed.
   uint32_t seq() const { return this->seq_.load(); }
@@ -89,13 +102,23 @@ class ScreenMirror {
     if (a->x1 < 0 || a->y1 < 0 || a->x1 + w > self->w_ || a->y1 + h > self->h_)
       return;
     const uint32_t stride = buf->header.stride != 0 ? buf->header.stride : (uint32_t) w * 2;
+    self->guard_.begin_write();
     for (int y = 0; y < h; y++)
       memcpy(&self->live_[(a->y1 + y) * self->w_ + a->x1], buf->data + y * stride, (size_t) w * 2);
+    self->guard_.end_write();
     self->seq_.fetch_add(1);
   }
 
-  uint16_t *live_{nullptr};  // what the flushes write, in PSRAM
-  uint16_t *out_{nullptr};   // the copy a request sends, in PSRAM
+  // What the flushes write, in PSRAM. Written by the loop (LVGL's flush,
+  // flush_), read by the web server task (snapshot), guarded by guard_: the
+  // flush brackets its rows with it and the copy is kept only when no flush
+  // overlapped it. The pointer itself is set once by the loop (tick) before
+  // on_ goes true, and the web server reads it only while on_ is true.
+  uint16_t *live_{nullptr};
+  // The copy a request sends, in PSRAM. Web server task only (one request
+  // at a time), allocated by the loop (tick) before on_ goes true.
+  uint16_t *out_{nullptr};
+  ::espn::FrameGuard guard_;
   int w_{0}, h_{0};
   std::atomic<uint32_t> asked_ms_{0};
   std::atomic<uint32_t> seq_{0};

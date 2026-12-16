@@ -4381,6 +4381,40 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const screen of ["256x64", "128x128", "128x64"]) {
+    await request.post("/_reset", { data: { screen } });
+    await page.goto("/");
+    await request.post("/select/Select%20Page/set?option=Weather");
+    const mirror = page.locator("#mirror");
+    await expect(mirror).toBeVisible();
+    // Drawn at the panel's own shape, inside the board's padding
+    const [w, h] = screen.split("x").map(Number);
+    await expect.poll(() => mirror.evaluate((c) => c.getBoundingClientRect().width / c.getBoundingClientRect().height)).toBeCloseTo(w / h, 2);
+    const box = await mirror.boundingBox();
+    const board = await page.locator("#board").boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(board.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width);
+    // and as big as the board allows: two CSS pixels an LED for the 128 wide ones
+    if (w === 128) expect(box.width).toBe(256);
+    else expect(box.width).toBeGreaterThan(board.width - 40);
+  }
+});
+
+test("the board follows an effect playlist as it moves on", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await request.post("/select/Select%20Page/set?option=Effects");
+  await expect(page.locator("#pageView")).toHaveText("Playing the Matrix effect");
+  // The panel's playlist picks the next one: only the Effect entity's event comes,
+  // and the board names it before the next state read, 15 s away
+  await request.post("/select/Effect/set?option=Fireworks");
+  await expect(page.locator("#pageView")).toHaveText("Playing the Fireworks effect");
+  await request.post("/select/Effect/set?option=Snow%20Fall");
+  await expect(page.locator("#pageView")).toHaveText("Playing the Snow Fall effect");
+});
+
 test("the board names the page while the panel starts sending its screen", async ({ page, request }) => {
   await reset(request, {}, ["screen_starting"]);
   await page.goto("/");
@@ -5367,6 +5401,29 @@ test("weather page: a town Open-Meteo doesn't know is asked for again", async ({
   await pickPage(page, "Weather");
   await expect(page.locator("#ptAsk small")).toHaveText('No place found for "nowhere". Try the town and state, or a ZIP code.');
   await expect(page.locator("#ptTown")).toHaveValue("nowhere");
+  // The strip under the board says the same, not that it is still looking
+  await expect(page.locator("#pageStatus")).toHaveText("Weather · no place found for nowhere");
+  await pickPage(page, "Flights");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · no place found for nowhere");
+});
+
+test("weather and flights: the strip under the board says where the town's lookup is", async ({ page, request }) => {
+  // Open-Meteo didn't answer: the town box and the strip both say so
+  await reset(request, { town: "Dallas", wx: { place: "", lat: 0, lon: 0, lookup: 0, read: -1 } });
+  await page.goto("/");
+  await pickPage(page, "Weather");
+  await expect(page.locator("#ptPlace b")).toHaveText("Couldn't reach Open-Meteo");
+  await expect(page.locator("#pageStatus")).toHaveText("Weather · couldn't reach Open-Meteo");
+  await pickPage(page, "Flights");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · couldn't reach Open-Meteo");
+  // A lookup on its way is the one time it says looking up
+  await reset(request, { town: "Dallas", wx: { place: "", lat: 0, lon: 0, lookup: -1, read: -1 } });
+  await page.reload();
+  await pickPage(page, "Weather");
+  await expect(page.locator("#ptPlace b")).toHaveText("Looking up Dallas...");
+  await expect(page.locator("#pageStatus")).toHaveText("Weather · looking up Dallas");
+  await pickPage(page, "Flights");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · looking up Dallas");
 });
 
 test("weather page: the town the panel guessed asks whether it's right", async ({ page, request }) => {

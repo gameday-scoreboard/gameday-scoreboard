@@ -12031,8 +12031,9 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // The screen as drawn: RGB565, little-endian, row by row. X-Frame-Size is
   // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
-  // while the copying starts, which takes one loop (the web server sends only
-  // a few codes, and anything else as 500). Effects draws straight into the
+  // while the copying starts, which takes one loop, or when every try at a
+  // copy had a flush land in it (the web server sends only a few codes, and
+  // anything else as 500). Effects draws straight into the
   // HUB75 display with LVGL paused, so while it is up there is no picture
   // here, and the answer says so as JSON in place of a stale one.
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
