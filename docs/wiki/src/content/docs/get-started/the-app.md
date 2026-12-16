@@ -84,6 +84,10 @@ In both apps the Board follows the device page's Home tab:
 - **Panel on**, **Brightness** and **Showing** sit together, with **Refresh scores**. When **Showing** is on **Effects**, the effect, palette, speed and intensity show under it.
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
+:::note[Coming in the next app update]
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The banner with your own seconds, the message card, your pictures, the countdown and Flights are in **Customize**, at the bottom of the **Display** tab.
+:::
+
 On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.
 
 :::note[Coming in the next app update]
