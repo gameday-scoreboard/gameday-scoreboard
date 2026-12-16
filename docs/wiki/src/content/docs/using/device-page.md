@@ -31,7 +31,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. The dots shrink to fit, so a 256x64 screen shows whole on a phone. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -76,7 +76,7 @@ In Favorite teams, the **Up next** list has one row per favorite: the live score
 
 Two cards pick what the panel follows, each with one line on what it does: **Favorite teams** (only the teams you pick) and **Live games** (games on right now, in the leagues you pick). See [Show: Favorite teams, Live games](/using/modes/).
 
-The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays.
+The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays. With a playlist that holds [sports](/using/favorites/#sports-in-a-playlist) playing, the line names it and its sports, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
 In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
 

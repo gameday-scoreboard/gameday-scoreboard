@@ -8,6 +8,7 @@
 #pragma once
 
 #include "esphome/core/defines.h"
+#include "esphome/core/hal.h"
 
 #ifdef USE_LVGL
 #include <atomic>
@@ -16,6 +17,7 @@
 
 #include <lvgl.h>
 
+#include "frame_guard.h"
 #include "psram.h"
 
 namespace esphome::gameday {
@@ -24,6 +26,10 @@ class ScreenMirror {
  public:
   // The copying stops this long after the last request.
   static constexpr uint32_t kIdleMs = 30 * 1000;
+  // A copy a redraw cut into is taken again, this many times in all, 2 ms
+  // apart, so a request waits at most about 20 ms for a redraw to finish;
+  // after the last, it gets 409 and the page asks again in 300 ms.
+  static constexpr int kCopyTries = 10;
 
   // Web server task: a request came in. True when there is a picture to send.
   bool asked(uint32_t now) {
@@ -41,7 +47,9 @@ class ScreenMirror {
       return;
     if (!want) {
       this->on_.store(false);
+      lv_display_remove_event_cb_with_user_data(disp, render_start_, this);
       lv_display_remove_event_cb_with_user_data(disp, flush_, this);
+      lv_display_remove_event_cb_with_user_data(disp, render_ready_, this);
       return;
     }
     if (this->live_ == nullptr) {
@@ -57,27 +65,55 @@ class ScreenMirror {
       this->out_ = static_cast<uint16_t *>(::espn::psram_alloc(this->bytes()));
     if (this->out_ == nullptr)
       return;
+    // One redraw is a guarded write from its first area to its last: LVGL
+    // draws and flushes the areas one after another between these two events
+    // (refr_invalid_areas in lv_refr.c, LVGL 9.6), so a copy taken between
+    // two areas would hold half the old screen and half the new.
+    lv_display_add_event_cb(disp, render_start_, LV_EVENT_RENDER_START, this);
     lv_display_add_event_cb(disp, flush_, LV_EVENT_FLUSH_START, this);
+    lv_display_add_event_cb(disp, render_ready_, LV_EVENT_RENDER_READY, this);
     // Everything drawn again, so the picture starts whole.
     lv_obj_invalidate(lv_screen_active());
     lv_obj_invalidate(lv_layer_top());
     this->on_.store(true);
   }
-  // Web server task: the latest picture, copied out so a flush can't tear it
-  // while it is sent. nullptr when the copying is off.
+  // Web server task: the latest picture, copied out so a redraw can't change
+  // it while it is sent, and copied again when a redraw was under way during
+  // the copy (guard_). nullptr when the copying is off, or no copy came out
+  // whole.
   const uint8_t *snapshot() {
     if (!this->on_.load() || this->out_ == nullptr)
       return nullptr;
-    memcpy(this->out_, this->live_, this->bytes());
-    return reinterpret_cast<const uint8_t *>(this->out_);
+    for (int i = 0; i < kCopyTries; i++) {
+      if (i > 0)
+        delay(2);
+      if (this->guard_.read([this] { memcpy(this->out_, this->live_, this->bytes()); }))
+        return reinterpret_cast<const uint8_t *>(this->out_);
+    }
+    return nullptr;
   }
-  // Counts the flushes, so a request can ask whether anything changed.
+  // Counts the redraws, so a request can ask whether anything changed.
   uint32_t seq() const { return this->seq_.load(); }
   int width() const { return this->w_; }
   int height() const { return this->h_; }
   size_t bytes() const { return (size_t) this->w_ * this->h_ * 2; }
 
  protected:
+  static void render_start_(lv_event_t *e) {
+    auto *self = static_cast<ScreenMirror *>(lv_event_get_user_data(e));
+    if (self == nullptr || self->drawing_)
+      return;
+    self->drawing_ = true;
+    self->guard_.begin_write();
+  }
+  static void render_ready_(lv_event_t *e) {
+    auto *self = static_cast<ScreenMirror *>(lv_event_get_user_data(e));
+    if (self == nullptr || !self->drawing_)
+      return;
+    self->drawing_ = false;
+    self->guard_.end_write();
+    self->seq_.fetch_add(1);
+  }
   static void flush_(lv_event_t *e) {
     auto *self = static_cast<ScreenMirror *>(lv_event_get_user_data(e));
     lv_display_t *disp = static_cast<lv_display_t *>(lv_event_get_target(e));
@@ -91,11 +127,19 @@ class ScreenMirror {
     const uint32_t stride = buf->header.stride != 0 ? buf->header.stride : (uint32_t) w * 2;
     for (int y = 0; y < h; y++)
       memcpy(&self->live_[(a->y1 + y) * self->w_ + a->x1], buf->data + y * stride, (size_t) w * 2);
-    self->seq_.fetch_add(1);
   }
 
-  uint16_t *live_{nullptr};  // what the flushes write, in PSRAM
-  uint16_t *out_{nullptr};   // the copy a request sends, in PSRAM
+  // What the flushes write, in PSRAM. Written by the loop (LVGL's flush,
+  // flush_), read by the web server task (snapshot), guarded by guard_: each
+  // redraw is one write, from render_start_ to render_ready_, and a copy is
+  // kept only when no redraw overlapped it. The pointer itself is set once by the loop (tick) before
+  // on_ goes true, and the web server reads it only while on_ is true.
+  uint16_t *live_{nullptr};
+  // The copy a request sends, in PSRAM. Web server task only (one request
+  // at a time), allocated by the loop (tick) before on_ goes true.
+  uint16_t *out_{nullptr};
+  ::espn::FrameGuard guard_;
+  bool drawing_{false};  // the loop only: between render_start_ and render_ready_
   int w_{0}, h_{0};
   std::atomic<uint32_t> asked_ms_{0};
   std::atomic<uint32_t> seq_{0};

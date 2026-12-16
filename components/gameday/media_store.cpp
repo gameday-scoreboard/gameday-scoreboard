@@ -301,15 +301,6 @@ void MediaStore::each(void (*f)(void *ctx, const LibItem &it), void *ctx) const 
     f(ctx, this->items_[i]);
 }
 
-bool MediaStore::next_turn(uint32_t after, LibItem &out) const {
-  std::lock_guard<std::mutex> guard(this->lock_);
-  const int k = ::espn::lib_next_turn(this->items_, this->count_, after);
-  if (k < 0)
-    return false;
-  out = this->items_[k];
-  return true;
-}
-
 int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
   if (!guard.owns_lock())
@@ -321,27 +312,26 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   return 1;
 }
 
-bool MediaStore::read(uint32_t id, ::espn::PsBytes &out) const {
+bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) const {
   out.reset();
-  LibItem it;
-  if (!this->ready_ || !this->find(id, it))
+  if (!this->ready_ || it.id == 0)
     return false;
 #ifdef ESP_PLATFORM
   // A picture that can't load waits for a turn when there is room, and
   // leaves PSRAM a little for the reads and logos.
   if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
-    ESP_LOGW(TAG, "Picture %u: no %u-byte block free in PSRAM", (unsigned) id, (unsigned) it.bytes);
+    ESP_LOGW(TAG, "Picture %u: no %u-byte block free in PSRAM", (unsigned) it.id, (unsigned) it.bytes);
     return false;
   }
 #endif
   // Another task can take the room after that check, so the block is
   // asked for in a way that can fail.
   if (!out.alloc(it.bytes)) {
-    ESP_LOGW(TAG, "Picture %u: its %u-byte block went before it was taken", (unsigned) id, (unsigned) it.bytes);
+    ESP_LOGW(TAG, "Picture %u: its %u-byte block went before it was taken", (unsigned) it.id, (unsigned) it.bytes);
     return false;
   }
   char path[64];
-  this->path_(id, it.kind, path, sizeof(path));
+  this->path_(it.id, it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
   const bool ok = fd >= 0 && read_all(fd, out.data(), out.size());
   if (fd >= 0)

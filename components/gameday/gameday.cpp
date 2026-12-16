@@ -209,6 +209,11 @@ static const uint32_t FAV_TICK = 1000;  // playlist / lock decisions re-run this
 // A live favorite that is not on the board is polled this often, for Jump to
 // the action and the score banner. One game's read is 8 to 20 KB.
 static const uint32_t FAV_SIDE_INTERVAL = 30 * 1000;
+// A fetch task's kept ESPN connection (kept_conn_()) closes after this long
+// without a read: past a live game's 10 s poll and a 5 s Switch every, under
+// the 30 s ESPN keeps an idle connection, and it gives the 5 to 12 KB of
+// internal heap back soon after the game ends.
+static const uint32_t KEPT_CONN_IDLE_MS = 15 * 1000;
 
 // One ESPN read's gzip state, made before the request goes out. It takes the
 // inflater's 44 KB (gz::Work: a 32 KB window, the decompressor, 1 KB of
@@ -235,21 +240,20 @@ class EspnFetch {
   uint32_t start_ms_;
 };
 
-// One connection kept open across several reads of one host: an F1 round
-// reads its order, its status and up to 22 drivers' statistics on it (a new
-// TLS handshake costs about 0.7 s, a read on an open connection about 50 ms).
-// open_() sends a read over it when given one, so its status, a refusal and
-// its Retry-After are handled exactly as for every other ESPN read. Worker
-// task only. Closed when it goes out of scope at the end of the round: ESPN
-// drops an idle connection within 30 s anyway, and an open one holds 5 to
-// 12 KB of internal heap.
+// One connection kept open across several reads of one host (a new TLS
+// handshake costs about 0.7 s, a read on an open connection about 50 ms).
+// An F1 round reads its order, its status and up to 22 drivers' statistics
+// on one, closed at the end of the round. Each fetch task keeps another for
+// the scoreboard, schedule, game and score strip reads (kept_conn_()),
+// closed after KEPT_CONN_IDLE_MS without a read. open_() sends a read over
+// it when given one, so its status, a refusal and its Retry-After are
+// handled exactly as for every other ESPN read. Fetch task only. ESPN drops
+// an idle connection within 30 s anyway, and an open one holds 5 to 12 KB
+// of internal heap.
 class EspnConn {
  public:
   EspnConn() = default;
-  ~EspnConn() {
-    if (this->client_ != nullptr)
-      esp_http_client_cleanup(this->client_);
-  }
+  ~EspnConn() { this->close(); }
   EspnConn(const EspnConn &) = delete;
   EspnConn &operator=(const EspnConn &) = delete;
 
@@ -260,7 +264,16 @@ class EspnConn {
                                                    const std::vector<http_request::Header> &headers,
                                                    const std::vector<std::string> &collect, uint32_t timeout_ms);
   // Connections opened so far.
-  uint8_t connects() const { return this->connects_; }
+  uint32_t connects() const { return this->connects_; }
+  // A client is set up, open or not: its buffers are held.
+  bool is_open() const { return this->client_ != nullptr; }
+  // Frees the client, its buffers and its socket. The next get() opens anew.
+  void close() {
+    if (this->client_ != nullptr)
+      esp_http_client_cleanup(this->client_);
+    this->client_ = nullptr;
+    this->live_ = false;
+  }
 
  private:
   class Reply;
@@ -271,7 +284,8 @@ class EspnConn {
   Reply *reply_{nullptr};
   const std::vector<std::string> *collect_{nullptr};
   bool live_{false};  // a connection is open from an earlier read
-  uint8_t connects_{0};
+  bool https_{false};  // the client was set up for https (its certificates)
+  uint32_t connects_{0};
 };
 
 // A reply on an EspnConn. end() reads what's left of a short body so the
@@ -331,7 +345,7 @@ esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
   auto *self = static_cast<EspnConn *>(evt->user_data);
   if (self == nullptr)
     return ESP_OK;
-  if (evt->event_id == HTTP_EVENT_ON_CONNECTED && self->connects_ < 255)
+  if (evt->event_id == HTTP_EVENT_ON_CONNECTED)
     self->connects_++;
   else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && self->collect_ != nullptr &&
            evt->header_key != nullptr && evt->header_value != nullptr) {
@@ -351,6 +365,12 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
                                                            uint32_t timeout_ms) {
   if (!network::is_connected())
     return nullptr;
+  // The client changes host by itself (esp_http_client_set_url closes the
+  // old connection), but its certificates were set up for the first URL's
+  // scheme: a bench's http root, then ESPN's https one, needs a new client.
+  const bool https = strncasecmp(url.c_str(), "https:", 6) == 0;
+  if (this->client_ != nullptr && https != this->https_)
+    this->close();
   for (int attempt = 0; attempt < 2; attempt++) {
     if (this->client_ == nullptr) {
       esp_http_client_config_t cfg = {};
@@ -359,7 +379,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       cfg.timeout_ms = (int) timeout_ms;
       cfg.disable_auto_redirect = true;
 #if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
-      if (strncasecmp(url.c_str(), "https:", 6) == 0)
+      if (https)
         cfg.crt_bundle_attach = esp_crt_bundle_attach;
 #endif
       cfg.buffer_size = 2048;  // http_request's buffer_size_rx (gameday-common.yaml)
@@ -369,6 +389,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       this->client_ = esp_http_client_init(&cfg);
       if (this->client_ == nullptr)
         return nullptr;
+      this->https_ = https;
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
@@ -4303,6 +4324,7 @@ void GamedayComponent::check_for_update() {
   this->beta_update_->status_clear_error();  // set again if this check fails
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
+  this->drop_kept_conns_();
   this->beta_update_->update();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
@@ -4352,6 +4374,7 @@ void GamedayComponent::update_schedule_tick_() {
   }
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
+  this->drop_kept_conns_();
   this->beta_update_->update();
 }
 
@@ -4546,6 +4569,7 @@ void GamedayComponent::auto_update_tick_() {
       this->prefs6_.tried_day = in.today;
       this->pref6_.save(&this->prefs6_);
       global_preferences->sync();
+      this->drop_kept_conns_();
       u->perform();
       break;
   }
@@ -4988,9 +5012,18 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   if (fetch != nullptr && fetch->work() != nullptr)
     headers.push_back({"Accept-Encoding", "gzip"});
   this->espn_requests_++;
+  // A read on another connection closes this task's kept one first, so two
+  // are never open at once.
+  EspnConn *kept = this->kept_conn_();
+  if (kept != nullptr && kept != conn)
+    kept->close();
   const std::vector<std::string> collect = {"retry-after", "content-encoding"};
+  const uint32_t had = conn != nullptr ? conn->connects() : 0;
   auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
                                    : this->http_->get(url, headers, collect);
+  // A read through http_request opens its own connection, when it gets an
+  // answer; a kept one counts each connect it made (EspnConn::event_).
+  this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
   this->espn_status_ = container == nullptr ? 0 : container->status_code;
   this->espn_answer_ms_ = millis() == 0 ? 1 : millis();
   if (container == nullptr) {
@@ -5182,7 +5215,7 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
                                          : ::espn::team_url(team->league, team->espn_id);
   ESP_LOGD(TAG, "Fetching schedule: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5209,7 +5242,7 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
   std::string url = ::espn::team_day_url(team->league, group, day_epoch, comp_slug);
   ESP_LOGD(TAG, "Looking ahead: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return -1;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5257,7 +5290,7 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   std::string url = ::espn::schedule_url(team->league, team->espn_id);
   ESP_LOGD(TAG, "Fetching upcoming games: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5281,7 +5314,7 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
       ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5326,7 +5359,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   std::string url = ::espn::event_url(league, schedule.event_id, schedule.comp_slug);
   ESP_LOGD(TAG, "Fetching game: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr) {
     // Worker task: the job is this task's until it reports done.
     this->job_.game_gone = ::espn::poll_says_gone(false, this->espn_status_, false);
@@ -5727,6 +5760,11 @@ void GamedayComponent::start_job_() {
 void GamedayComponent::start_worker_() {
   this->job_moot_ = false;
   this->job_.take_asks = this->take_asks_;
+  // Only a live game is read again within KEPT_CONN_IDLE_MS (IN_INTERVAL,
+  // and Switch every under it). A connection kept after any other job sat
+  // beside the boot's logo and firmware reads for nothing: least free
+  // internal heap since boot 128.0 to 123.5 KiB on 500ebc (memory_ab, 12/16).
+  this->job_.keep_conn = this->game_.state == GameState::IN;
   this->job_done_ = false;
   this->busy_ = true;
   this->busy_since_ms_ = millis() == 0 ? 1 : millis();
@@ -5758,12 +5796,27 @@ void GamedayComponent::start_worker_() {
   this->schedule_next_(RETRY_INTERVAL);
 }
 
+EspnConn *GamedayComponent::kept_conn_() {
+  TaskHandle_t me = xTaskGetCurrentTaskHandle();
+  for (auto &s : this->fetch_slots_)
+    if (s.task.is_created() && s.task.get_handle() == me)
+      return s.conn;
+  return nullptr;
+}
+
 void GamedayComponent::worker_(void *arg) {
   auto *slot = static_cast<FetchSlot *>(arg);
   GamedayComponent *self = slot->owner;
+  // This task's kept connection: on its stack (PSRAM), for as long as the
+  // task runs, which is for good.
+  EspnConn conn;
+  slot->conn = &conn;
   while (true) {
     uint32_t mine = self->worker_seq_;
+    const bool keep = self->job_.keep_conn;
     self->run_job_();
+    if (!keep)
+      conn.close();
     // The least stack a fetch task has left untouched, for /gameday/heap.
     uint32_t left = uxTaskGetStackHighWaterMark(nullptr);
     uint32_t low = self->fetch_stack_low_.load();
@@ -5778,8 +5831,29 @@ void GamedayComponent::worker_(void *arg) {
     // was writing into belongs to a later cycle by now.
     if (self->worker_seq_ == mine)
       self->job_done_ = true;
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    // The next job within KEPT_CONN_IDLE_MS reads on a connection kept for
+    // a live game. A wait that ends with none, or a wake while still idle (a poke from
+    // drop_kept_conns_: start_worker_ clears idle before it wakes the task
+    // for a job), closes it, and the task waits on.
+    while (true) {
+      uint32_t woke = ulTaskNotifyTake(pdTRUE, conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS) : portMAX_DELAY);
+      if (woke != 0 && !slot->idle.load())
+        break;
+      conn.close();
+    }
   }
+}
+
+// Main loop: each idle fetch task closes its kept connection now, not at
+// KEPT_CONN_IDLE_MS, before a firmware check or install opens a connection
+// of its own. The boot's first check is timed for after the boot's reads
+// (update_check_due), and an ESPN connection held open beside it took the
+// least free internal heap since boot 4 to 12 KiB lower on a Waveshare
+// panel (61d448, 12/15). A task in the middle of a job keeps its connection.
+void GamedayComponent::drop_kept_conns_() {
+  for (auto &s : this->fetch_slots_)
+    if (s.task.is_created() && s.idle.load())
+      xTaskNotifyGive(s.task.get_handle());
 }
 
 // A scan that stopped at its first game (live_scan.h) left the leagues it
@@ -8643,7 +8717,7 @@ void GamedayComponent::run_f1_job_() {
       ::espn::f1_stat_mark(j.f1_stat_ok, i);
   }
   j.f1_ms = millis() - start;
-  j.f1_conns = conn.connects();
+  j.f1_conns = (uint8_t) std::min<uint32_t>(conn.connects(), 255);
 }
 
 // Worker task. The UFC page's read: the card, then how the bout on the board
@@ -10794,13 +10868,16 @@ void GamedayComponent::start_strip_job_(uint8_t league) {
 
 // Worker task. A league's whole day: 227 KB for an NFL Sunday, about 750 KB
 // for a college football Saturday, streamed through the parse's filter. The
-// main loop stops it if the board's own read comes due first.
+// main loop stops it if the board's own read comes due first. It reads on
+// the task's kept connection, the one the board's game reads use: a read
+// beside it would close it (open_), and the next game read would connect
+// again. A read stopped partway closes it anyway (EspnConn::Reply::end).
 void GamedayComponent::run_strip_job_() {
   Job &j = this->job_;
   const uint32_t t0 = millis();
   EspnFetch fetch;
-  auto container =
-      this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()), &fetch);
+  auto container = this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()),
+                               &fetch, this->kept_conn_());
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -12038,8 +12115,9 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // The screen as drawn: RGB565, little-endian, row by row. X-Frame-Size is
   // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
-  // while the copying starts, which takes one loop (the web server sends only
-  // a few codes, and anything else as 500). Effects draws straight into the
+  // while the copying starts, which takes one loop, or when every try at a
+  // copy met a redraw under way (the web server sends only a few codes, and
+  // anything else as 500). Effects draws straight into the
   // HUB75 display with LVGL paused, so while it is up there is no picture
   // here, and the answer says so as JSON in place of a stale one.
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
@@ -12080,20 +12158,23 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     // this web server task (5,632 B, web_stack.h) and the fetch tasks (16 KB); -1
     // before there is a reading. "min" is the least free internal heap since
     // boot (KiB), for the nightly watch: a reading every few minutes misses
-    // the short dip each ESPN read makes. This handler runs on the web server
-    // task, whose stack is the tightest, so the buffer stays at 128 (the
-    // longest reply is 115 bytes).
-    char body[128];
+    // the short dip each ESPN read makes. "reads" and "conns" are the ESPN
+    // reads since boot and the connections they opened: a read on a kept
+    // connection opens none. This handler runs on the web server task, whose
+    // stack is the tightest, so the buffer stays at 160 (the longest reply is
+    // 153 bytes).
+    char body[160];
     const uint32_t fetch = this->fetch_stack_low_.load();
     snprintf(body, sizeof(body),
              "{\"internal\":%.1f,\"min\":%.1f,\"block\":%.1f,\"psram\":%.1f,\"loop_stack\":%d,"
-             "\"web_stack\":%u,\"fetch_stack\":%d}",
+             "\"web_stack\":%u,\"fetch_stack\":%d,\"reads\":%u,\"conns\":%u}",
              heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f,
              this->loop_task_ == nullptr ? -1 : (int) uxTaskGetStackHighWaterMark(this->loop_task_),
-             (unsigned) uxTaskGetStackHighWaterMark(nullptr), fetch == UINT32_MAX ? -1 : (int) fetch);
+             (unsigned) uxTaskGetStackHighWaterMark(nullptr), fetch == UINT32_MAX ? -1 : (int) fetch,
+             (unsigned) this->espn_requests_.load(), (unsigned) this->espn_conns_.load());
     request->send(200, "application/json", body);
     return;
   }

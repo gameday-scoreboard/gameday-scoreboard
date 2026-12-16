@@ -541,27 +541,24 @@ static void test_play_reads() {
   upload(s, a, "A", ia);
   upload(s, b, "B", ib);
   LibItem next;
-  CHECK(s.next_turn(0, next) && next.id == ia);
-  CHECK(s.next_turn(ia, next) && next.id == ib);
-  CHECK(s.next_turn(ib, next) && next.id == ia);
+  CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
+  CHECK(s.try_next_turn(ia, next) == 1 && next.id == ib);
+  CHECK(s.try_next_turn(ib, next) == 1 && next.id == ia);
   // The file comes back whole for the picture card.
   PsBytes file;
-  CHECK(s.read(ib, file));
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file));
   CHECK(std::vector<uint8_t>(file.data(), file.data() + file.size()) == b);
-  // A picture that isn't listed, or whose file is gone, leaves out empty,
+  // Deleted after the lookup gave it: no file, and out is left empty,
   // whatever it held before.
-  CHECK(!s.read(4242, file));
-  CHECK(file.empty() && file.data() == nullptr);
-  CHECK(s.read(ia, file) && file.size() == a.size());
-  char path[64];
-  snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) ia);
-  CHECK(rename(path, (g_dir + "/moved").c_str()) == 0);
-  CHECK(!s.read(ia, file));
-  CHECK(file.empty());
-  CHECK(rename((g_dir + "/moved").c_str(), path) == 0);
+  CHECK(s.try_find(ia, next) == 1);
   s.remove(ia);
+  CHECK(!s.read(next, file));
+  CHECK(file.empty() && file.data() == nullptr);
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file) && file.size() == b.size());
+  CHECK(!s.read(LibItem{}, file));  // no picture at all
+  CHECK(file.empty());
   s.remove(ib);
-  CHECK(!s.next_turn(0, next));
+  CHECK(s.try_next_turn(0, next) == 0);
 }
 
 // A delete of several: one save of the list, the files gone after it, and
