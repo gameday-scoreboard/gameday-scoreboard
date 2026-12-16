@@ -80,6 +80,13 @@ struct Backoff {
   }
 };
 
+// The ms left of a wait of wait_ms that started at since_ms (millis(), so
+// safe across its wrap): 0 when none is running or it is over.
+inline uint32_t backoff_left_ms(uint32_t since_ms, uint32_t wait_ms, uint32_t now) {
+  const uint32_t age = now - since_ms;
+  return age >= wait_ms ? 0 : wait_ms - age;
+}
+
 // The count of failed reads in a row after one more. It stops at 255 instead
 // of wrapping to 0, which would read as "ESPN answered" after about 42 hours
 // of outage.
