@@ -7,7 +7,7 @@
 // is up at a time and each draws every pixel of every frame before it is
 // shown, so they share the one picture, each on a canvas of its own.
 // A frame goes to the screen through screen_picture_send, which marks only
-// the rows that changed (picture_rows.h). Anything else that makes LVGL draw
+// the rows that changed (frame_rows.h). Anything else that makes LVGL draw
 // the canvas (a page opening, the canvas shown, the screen lit) draws it from
 // this same picture, so a row left unmarked is never shown wrong.
 #pragma once
@@ -20,7 +20,7 @@
 
 #include <lvgl.h>
 
-#include "picture_rows.h"
+#include "frame_rows.h"
 #include "psram.h"
 
 namespace esphome::gameday {
@@ -38,25 +38,22 @@ inline lv_draw_buf_t *screen_picture() {
   return buf;
 }
 
-// Each row's checksum from the last frame sent, kept with the picture.
-inline uint64_t *screen_picture_sums() {
-  static uint64_t *sums = nullptr;
-  if (sums == nullptr) {
-    const uint32_t h = screen_picture()->header.h;
-    sums = static_cast<uint64_t *>(::espn::psram_alloc(h * sizeof(uint64_t)));
-    for (uint32_t y = 0; y < h; y++)
-      sums[y] = 0;
-  }
-  return sums;
+// Each row's hash from the last frame sent, kept with the picture.
+inline ::espn::FrameRows &screen_picture_rows() {
+  static ::espn::FrameRows *rows = nullptr;
+  if (rows == nullptr)
+    rows = new (::espn::psram_alloc(sizeof(::espn::FrameRows))) ::espn::FrameRows();
+  return *rows;
 }
 
 // Marks on the canvas showing the picture only the rows that changed since
 // the last frame sent; a frame the same as the one before sends nothing.
 inline void screen_picture_send(lv_obj_t *canvas) {
   lv_draw_buf_t *buf = screen_picture();
-  ::espn::RowBand band[::espn::kRowBands];
-  const int n = ::espn::changed_rows(reinterpret_cast<const uint16_t *>(buf->data), (int) (buf->header.stride / 2),
-                                     (int) buf->header.w, (int) buf->header.h, screen_picture_sums(), band);
+  ::espn::FrameBand band[::espn::kFrameBands];
+  const int n = ::espn::frame_rows_bands(screen_picture_rows(), reinterpret_cast<const uint16_t *>(buf->data),
+                                         (int) (buf->header.stride / 2), (int) buf->header.w, (int) buf->header.h,
+                                         band);
   lv_area_t c;
   lv_obj_get_coords(canvas, &c);
   for (int i = 0; i < n; i++) {

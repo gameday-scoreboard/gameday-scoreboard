@@ -369,7 +369,10 @@ inline void fl_sky_text_square(F1Frame &f, const FlSkyWords &w, const FlScene &s
 inline void fl_sky_text_strip(F1Frame &f, const FlSkyWords &w, const FlScene &s) {
   const int x1 = f.w - 2;
   const int x = fl_sky_left(f, 2, x1, 1, w.label, w.label_rgb, F1Font::F16, 5);
-  fl_sky_left(f, x, x1, 6, w.airline, kFlLight, F1Font::F8, 0);
+  // The airline only where it ends before the route: at 192 wide a long one
+  // would run into it
+  const int line_w = f1_text_w(w.line, F1Font::F16);
+  fl_sky_left(f, x, line_w > 0 ? x1 - line_w - 5 : x1, 6, w.airline, kFlLight, F1Font::F8, 0);
   f1_text(f, x1, 1, w.line, w.line_rgb, F1Font::F16, F1Align::RIGHT);
   char t[24];
   if (w.over)

@@ -119,10 +119,12 @@ static void format_decision() {
         "block 1 failed but block 0 holds a superblock: a file system");
   check(read_area(erased, erased, 15) == AreaRead::UNREADABLE, "15 bytes can't show it's blank");
 
-  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN};
+  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN, MountedBefore::NO_NOTE};
   for (MountedBefore m : all) {
-    const std::string when = m == MountedBefore::NO ? " (never mounted)" : m == MountedBefore::YES ? " (mounted before)"
-                                                                                                    : " (NVS unknown)";
+    const std::string when = m == MountedBefore::NO        ? " (note: not mounted since)"
+                             : m == MountedBefore::YES     ? " (note: mounted before)"
+                             : m == MountedBefore::NO_NOTE ? " (no note)"
+                                                           : " (NVS unknown)";
     // Gap 1: both reads failed, so nothing says the area is blank. Never format.
     check(!format_after_failed_mount(read_area(nullptr, nullptr, 16), m), "both reads failed formats" + when);
     check(!format_after_failed_mount(read_area(nullptr, erased, 16), m), "block 0's read failed formats" + when);
@@ -138,6 +140,40 @@ static void format_decision() {
         "an area that mounted before (owner files may be in it) is formatted");
   check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::UNKNOWN),
         "an area is formatted when NVS couldn't say whether it mounted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO_NOTE),
+        "an area with no note (NVS erased) is formatted");
+
+  // Reading the note (mounted_from_note). The byte's meaning is fixed by
+  // storage.cpp: 0 is written before a format starts, 1 after a mount.
+  check(mounted_from_note(NoteRead::FOUND, 0) == MountedBefore::NO, "a note of 0 should say not mounted since");
+  check(mounted_from_note(NoteRead::FOUND, 1) == MountedBefore::YES, "a note of 1 should say mounted before");
+  check(mounted_from_note(NoteRead::MISSING, 0) == MountedBefore::NO_NOTE, "a missing note should say no note");
+  check(mounted_from_note(NoteRead::FAILED, 0) == MountedBefore::UNKNOWN, "a failed NVS read should say unknown");
+
+  // ESPHome erases all of NVS at a boot that finds it damaged, before any
+  // setup() runs. If the area also fails to mount on that start, its files
+  // must stay: the missing note isn't proof it never held any.
+  check(!format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::MISSING, 0)),
+        "a file system is formatted after NVS was erased");
+  // The ways back still work: a first format cut off by a power loss (the
+  // note of 0 went down before it), and a Factory Reset while the area
+  // wouldn't mount (it writes 0).
+  check(format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::FOUND, 0)),
+        "a cut-off first format, or a reset while unmounted, should format again");
+  // An area that mounted, after a Factory Reset that kept its note of 1.
+  check(!format_after_failed_mount(read_area(erased, superblock, 16), mounted_from_note(NoteRead::FOUND, 1)),
+        "an area that has mounted is formatted");
+
+  // After a mount, the note says 1 again (note_after_mount). A format writes
+  // 0 first, so a blank area formatted on a panel whose note was 1 must
+  // write 1 again, or a failed mount at the next start would format the
+  // files kept since (seen on a panel: the note stayed 0 until a restart).
+  check(note_after_mount(MountedBefore::YES, true), "a format over a note of 1 should write 1 again");
+  check(!note_after_mount(MountedBefore::YES, false), "a plain mount with a note of 1 writes again");
+  check(note_after_mount(MountedBefore::NO, true), "a format over a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO, false), "a mount with a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO_NOTE, false), "a mount with no note should write 1");
+  check(note_after_mount(MountedBefore::UNKNOWN, false), "a mount when NVS couldn't say should write 1");
 }
 
 struct Row {

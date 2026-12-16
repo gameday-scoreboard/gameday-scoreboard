@@ -1,5 +1,5 @@
-// Host tests for the rows a frame sends (components/gameday/picture_rows.h):
-// what changed since the frame before, joined into bands, and what the
+// Host tests for the bands of rows a frame sends (frame_rows_bands in
+// components/gameday/frame_rows.h): what changed since the frame before, and what the
 // Flights board and sky looks send from one frame to the next, 200 ms apart
 // as the page draws them. Build with `make` in tests/.
 #include <cstdlib>
@@ -7,14 +7,20 @@
 #include "flights_scene_fixture.h"
 #include "flights_board.h"
 #include "flights_sky.h"
-#include "picture_rows.h"
+#include "frame_rows.h"
 
 using namespace fltest;
 
-static uint64_t g_sums[128];
-static RowBand g_band[kRowBands];
+using espn::FrameBand;
+using espn::FrameRows;
+using espn::frame_rows_bands;
+using espn::kFrameBands;
 
-static int send(const F1Frame &f) { return changed_rows(f.px, f.stride, f.w, f.h, g_sums, g_band); }
+static FrameRows g_rows;
+static FrameBand g_band[kFrameBands];
+
+static int bands(const uint16_t *px, int stride, int w, int h) { return frame_rows_bands(g_rows, px, stride, w, h, g_band); }
+static int send(const F1Frame &f) { return bands(f.px, f.stride, f.w, f.h); }
 
 // A frame of pixels that differ from row to row and pixel to pixel.
 static void noise(uint16_t *px, int n, unsigned seed) {
@@ -26,36 +32,36 @@ static void noise(uint16_t *px, int n, unsigned seed) {
 static void test_bands() {
   static uint16_t px[256 * 64];
   noise(px, 256 * 64, 1);
-  memset(g_sums, 0, sizeof(g_sums));
+  g_rows = FrameRows();
 
   // The first frame: every row is new, one band over the whole picture
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 1);
+  CHECK(bands(px, 256, 256, 64) == 1);
   CHECK(g_band[0].y0 == 0 && g_band[0].y1 == 63);
   // The same frame again sends nothing
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 0);
+  CHECK(bands(px, 256, 256, 64) == 0);
 
   // One pixel: its row alone
   px[10 * 256 + 200] ^= 1;
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 1);
+  CHECK(bands(px, 256, 256, 64) == 1);
   CHECK(g_band[0].y0 == 10 && g_band[0].y1 == 10);
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 0);
+  CHECK(bands(px, 256, 256, 64) == 0);
 
   // Rows 3 and 6, two unchanged rows between: one band. Rows 3 and 8, four
   // between: two.
   px[3 * 256] ^= 1;
   px[6 * 256] ^= 1;
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 1);
+  CHECK(bands(px, 256, 256, 64) == 1);
   CHECK(g_band[0].y0 == 3 && g_band[0].y1 == 6);
   px[3 * 256] ^= 1;
   px[8 * 256] ^= 1;
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 2);
+  CHECK(bands(px, 256, 256, 64) == 2);
   CHECK(g_band[0].y0 == 3 && g_band[0].y1 == 3);
   CHECK(g_band[1].y0 == 8 && g_band[1].y1 == 8);
 
   // Six rows far apart: four bands, the last reaching the last row
   for (int y : {0, 10, 20, 30, 40, 63})
     px[y * 256 + 5] ^= 0x8000;
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == kRowBands);
+  CHECK(bands(px, 256, 256, 64) == kFrameBands);
   CHECK(g_band[0].y0 == 0 && g_band[0].y1 == 0);
   CHECK(g_band[2].y0 == 20 && g_band[2].y1 == 20);
   CHECK(g_band[3].y0 == 30 && g_band[3].y1 == 63);
@@ -66,12 +72,12 @@ static void test_bands() {
     for (int x = 0; x < 256; x++) {
       const uint16_t bit = (uint16_t) (1u << ((x + y) % 16));
       px[y * 256 + x] ^= bit;
-      if (changed_rows(px, 256, 256, 64, g_sums, g_band) != 1)
+      if (bands(px, 256, 256, 64) != 1)
         missed++;
       else if (g_band[0].y0 != y || g_band[0].y1 != y)
         wrong++;
       px[y * 256 + x] ^= bit;
-      changed_rows(px, 256, 256, 64, g_sums, g_band);
+      bands(px, 256, 256, 64);
     }
   CHECK(missed == 0);
   CHECK(wrong == 0);
@@ -82,14 +88,14 @@ static void test_stride_and_odd_width() {
   // not the picture's and don't count
   static uint16_t px[70 * 8];
   noise(px, 70 * 8, 2);
-  memset(g_sums, 0, sizeof(g_sums));
-  CHECK(changed_rows(px, 70, 63, 8, g_sums, g_band) == 1);
+  g_rows = FrameRows();
+  CHECK(bands(px, 70, 63, 8) == 1);
   px[2 * 70 + 63] ^= 1;
   px[5 * 70 + 69] ^= 1;
-  CHECK(changed_rows(px, 70, 63, 8, g_sums, g_band) == 0);
+  CHECK(bands(px, 70, 63, 8) == 0);
   // An odd width's last pixel counts
   px[4 * 70 + 62] ^= 1;
-  CHECK(changed_rows(px, 70, 63, 8, g_sums, g_band) == 1);
+  CHECK(bands(px, 70, 63, 8) == 1);
   CHECK(g_band[0].y0 == 4 && g_band[0].y1 == 4);
 }
 
@@ -102,7 +108,7 @@ static void test_board_sends_nothing() {
   for (const Size &z : kSizes) {
     Scene sc;
     scene(sc);
-    memset(g_sums, 0, sizeof(g_sums));
+    g_rows = FrameRows();
     F1Frame f = frame(z.w, z.h);
     sc.s.ms = 0;
     fl_board(f, sc.s);
@@ -126,7 +132,7 @@ static void test_sky_sends_flying_rows() {
     const FlSkyRows &r = *rows[i];
     Scene sc;
     scene(sc);
-    memset(g_sums, 0, sizeof(g_sums));
+    g_rows = FrameRows();
     F1Frame f = frame(z.w, z.h);
     sc.s.ms = 0;
     fl_sky(f, sc.s);
@@ -159,6 +165,6 @@ int main() {
   test_stride_and_odd_width();
   test_board_sends_nothing();
   test_sky_sends_flying_rows();
-  printf("test_picture_rows: %d checks, %d failed\n", checks, failures);
+  printf("test_frame_bands: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

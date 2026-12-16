@@ -831,3 +831,4 @@ body.wizopen { overflow: hidden; }
 .libpanel .fl { display: block; font-size: 14px; margin: 10px 0 6px; }
 .libpanel .field { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 15px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
 .libpanel .actions { margin: 10px 0; }
+.libpanel .cliprange { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent); }

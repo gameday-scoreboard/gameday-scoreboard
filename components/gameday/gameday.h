@@ -52,6 +52,7 @@
 #include "flights_empty.h"
 #include "flights_looks.h"
 #include "flights_page.h"
+#include "frame_rows.h"
 #include "racing_page.h"
 #include "golf_page.h"
 #include "ufc_moment.h"
@@ -1640,6 +1641,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsF1 prefs{};
     bool on{false};          // the F1 page is up on a lit screen
     bool big{false};         // that screen is a bigger one (f1_big), known from its first frame
+    bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
     uint32_t week_ok_ms{0};  // and of the last that worked
@@ -1692,6 +1694,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
     bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
     // The course map's painted holes, the screen's size in RGB565 (16 KB of
     // PSRAM at 128x64, 32 KB on a 256x64 or 128x128 screen), made the first
     // time the map shows and kept. Only the main loop's page drawing

@@ -265,13 +265,14 @@ void PanelLayout::factory_reset() {
   // write loses it: the unit then starts in the build's default, as every
   // reset did before, and setup treats it as built at home.
   // The storage area's files (the picture library) aren't in NVS, so the
-  // erase leaves them; its note that the area has mounted here goes back
-  // too, so a start where the area doesn't mount can't take it for new and
-  // format it (components/storage). A power cut before this write leaves
-  // the note out: the files stay unless that next mount fails.
+  // erase leaves them; its note goes back too (components/storage): "has
+  // mounted" for a mounted area, so a start where it doesn't mount can't
+  // format it, and "may format" for one that isn't, so the next start
+  // formats it if it still won't mount. A power cut before this write leaves
+  // no note: the area is then left as it is if the next mount fails.
   bool keep = this->built_byte_present_;
 #ifdef USE_STORAGE
-  keep = keep || storage::present();
+  keep = true;
 #endif
   if (keep) {
     const esp_err_t err = nvs_flash_init();
@@ -281,7 +282,7 @@ void PanelLayout::factory_reset() {
       if (this->built_byte_present_ && !save_built(this->built_byte_))
         ESP_LOGW(TAG, "Couldn't keep the built-as byte");
 #ifdef USE_STORAGE
-      storage::note_mounted_after_reset();
+      storage::note_after_reset();
 #endif
       nvs_flash_deinit();
     }
