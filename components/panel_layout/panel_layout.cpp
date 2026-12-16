@@ -3,8 +3,12 @@
 #include "panel_layout.h"
 
 #include "esphome/core/application.h"
+#include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#ifdef USE_STORAGE
+#include "esphome/components/storage/storage.h"
+#endif
 
 #include <cstring>
 #include <type_traits>
@@ -260,10 +264,27 @@ void PanelLayout::factory_reset() {
   // built at home has none to keep. A power cut between the erase and this
   // write loses it: the unit then starts in the build's default, as every
   // reset did before, and setup treats it as built at home.
-  if (this->built_byte_present_ && nvs_flash_init() == ESP_OK) {
-    if (!save_built(this->built_byte_))
-      ESP_LOGW(TAG, "Couldn't keep the built-as byte");
-    nvs_flash_deinit();
+  // The storage area's files (the picture library) aren't in NVS, so the
+  // erase leaves them; its note that the area has mounted here goes back
+  // too, so a start where the area doesn't mount can't take it for new and
+  // format it (components/storage). A power cut before this write leaves
+  // the note out: the files stay unless that next mount fails.
+  bool keep = this->built_byte_present_;
+#ifdef USE_STORAGE
+  keep = keep || storage::present();
+#endif
+  if (keep) {
+    const esp_err_t err = nvs_flash_init();
+    if (err != ESP_OK) {
+      ESP_LOGW(TAG, "Factory reset: couldn't open the settings again (%s), so nothing more is kept", esp_err_to_name(err));
+    } else {
+      if (this->built_byte_present_ && !save_built(this->built_byte_))
+        ESP_LOGW(TAG, "Couldn't keep the built-as byte");
+#ifdef USE_STORAGE
+      storage::note_mounted_after_reset();
+#endif
+      nvs_flash_deinit();
+    }
   }
   App.safe_reboot();
 }

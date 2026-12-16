@@ -1249,11 +1249,12 @@ button:
       - delay: 500ms
       - lambda: |-
           App.safe_reboot();
-  # ESPHome's factory_reset button, plus the one thing it keeps: the size a
+  # ESPHome's factory_reset button, plus what it keeps: the size a
   # ready-made unit was built as at the bench, so it comes back laid out for
-  # its panels (components/panel_layout). Same name, icon and class as
-  # ESPHome's, so Home Assistant, the apps and the device page see the same
-  # button.
+  # its panels, and the storage area's files, the picture library, which
+  # aren't in NVS (components/panel_layout, components/storage). Same name,
+  # icon and class as ESPHome's, so Home Assistant, the apps and the device
+  # page see the same button.
   - platform: template
     name: "Factory Reset"
     id: factory_reset_btn

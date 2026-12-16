@@ -89,8 +89,10 @@ static AreaRead read_start(const esp_partition_t *part) {
 
 // "The area has mounted on this panel": one byte in an NVS namespace of its
 // own, written the first time a mount succeeds. Factory Reset erases all of
-// NVS (panel_layout.cpp factory_reset()), so it is unset again after one.
-// Keep the names: a later build that reads another key would format an
+// NVS (panel_layout.cpp factory_reset()) and writes it back only when the
+// area is mounted at the time (note_mounted_after_reset()), so the owner's
+// pictures stay through a reset and an area that won't mount can still be
+// formatted after one. Keep the names: a later build that reads another key would format an
 // area this one filled.
 static const char *const MOUNTED_NAMESPACE = "storage";
 static const char *const MOUNTED_KEY = "mounted";
@@ -117,6 +119,19 @@ static bool save_mounted() {
   const bool ok = nvs_set_u8(h, MOUNTED_KEY, 1) == ESP_OK && nvs_commit(h) == ESP_OK;
   nvs_close(h);
   return ok;
+}
+
+bool note_mounted_after_reset() {
+  if (!present()) {
+    ESP_LOGI(TAG, "Factory reset: the storage area isn't mounted, so the next start may format it if it still won't");
+    return false;
+  }
+  if (!save_mounted()) {
+    ESP_LOGW(TAG, "Factory reset: couldn't keep the note that the storage area mounted");
+    return false;
+  }
+  ESP_LOGI(TAG, "Factory reset: the storage area and its files stay");
+  return true;
 }
 
 static esp_err_t mount(const esp_partition_t *part, bool format) {
@@ -147,7 +162,8 @@ void StorageComponent::setup() {
       // A blank area (a new unit after the factory flash erased the chip,
       // or one holding an old app slot's bytes on a panel moved to this map)
       // or one that has never mounted here (a first format cut off by a
-      // power loss, or after a Factory Reset) has nothing to lose.
+      // power loss, or a Factory Reset while it wouldn't mount) has nothing
+      // to lose.
       // LittleFS's format writes only its first blocks, so this takes well
       // under a second, not an erase of all 11.5 MiB.
       g_formatted = true;
@@ -185,7 +201,8 @@ void StorageComponent::setup() {
              esp_err_to_name(err));
     return;
   }
-  // Written once per panel (and again after a Factory Reset). A save that
+  // Written once per panel (and again after a Factory Reset while the area
+  // wasn't mounted; a reset of a mounted area keeps it). A save that
   // fails is tried again at every boot that mounts; until one lands, a boot
   // where the area doesn't mount takes it for never mounted and formats it.
   // A failed NVS write is logged here, so the problem report shows it.
