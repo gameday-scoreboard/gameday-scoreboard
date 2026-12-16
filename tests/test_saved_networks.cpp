@@ -483,6 +483,44 @@ static void test_failed_switch_unknown_home() {
   CHECK(p.nets->switch_failed() == "Library");
 }
 
+// A new panel's hotspot is open for the first setup. The first join gives it
+// a password that the hotspot uses from then on, through restarts, and the
+// next join keeps it. Factory Reset, which erases the preferences, makes it
+// open again.
+static void test_hotspot_password() {
+  Panel p;
+  p.boot();
+  CHECK(std::string(p.nets->hotspot_password()).empty());
+  CHECK(p.wifi.ap.get_password().str().empty());
+
+  // Set up on the hotspot or from the app: the first join.
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.join();
+  const std::string key = p.nets->hotspot_password();
+  CHECK(key.size() == 8);
+  CHECK(p.wifi.ap.get_password().str() == key);
+
+  // A restart: the same password, on the hotspot before it comes up.
+  p.boot();
+  CHECK(std::string(p.nets->hotspot_password()) == key);
+  CHECK(p.wifi.ap.get_password().str() == key);
+  p.join();
+  CHECK(std::string(p.nets->hotspot_password()) == key);
+
+  // Factory Reset: no settings left, the hotspot open for a new owner.
+  fake_flash::blobs.clear();
+  p.wifi.slot = wifi::WiFiAP{};
+  p.boot();
+  CHECK(std::string(p.nets->hotspot_password()).empty());
+  CHECK(p.wifi.ap.get_password().str().empty());
+
+  // A new owner's first join makes a new password, not the old one.
+  p.wifi.save_wifi_sta("Cabin", "pw-cabin");
+  p.join();
+  CHECK(std::string(p.nets->hotspot_password()).size() == 8);
+  CHECK(std::string(p.nets->hotspot_password()) != key);
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -502,6 +540,7 @@ int main() {
   test_failed_switch_drops_a_link();
   test_forget_during_fallback();
   test_failed_switch_unknown_home();
+  test_hotspot_password();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

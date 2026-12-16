@@ -1,11 +1,13 @@
 // Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h)
-// and the setup window after "Reset Wi-Fi" (setup_window.h).
+// the setup window after "Reset Wi-Fi" (setup_window.h) and the setup
+// hotspot's password (hotspot_key.h).
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
+#include "hotspot_key.h"
 #include "network_list.h"
 #include "setup_window.h"
 
@@ -592,6 +594,53 @@ static void test_add_second() {
   CHECK(names(l) == "Home,Cabin");
 }
 
+// The hotspot's password: eight characters, five bits each from the random
+// source, a value past the 31-letter alphabet dropped. Expected keys worked
+// out by hand from the alphabet ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+static void test_hotspot_key() {
+  HotspotKey k{};
+  CHECK(!hotspot_key_valid(k));  // flash never written: no key, an open hotspot
+
+  // 1, 2, 3, 4, 5, 6 in the six 5-bit groups, then 7 and 8: B C D E F G H J
+  // (the alphabet skips I).
+  const uint32_t first[] = {1u | 2u << 5 | 3u << 10 | 4u << 15 | 5u << 20 | 6u << 25, 7u | 8u << 5};
+  size_t at = 0;
+  hotspot_key_make(k, [&]() { return first[at++]; });
+  CHECK(strcmp(k.key, "BCDEFGHJ") == 0);
+  CHECK(at == 2);
+  CHECK(hotspot_key_valid(k));
+
+  // All ones: every group is 31, past the alphabet, so the whole number is
+  // dropped. Then zeros: A for each group, six from one number, two from the
+  // next.
+  const uint32_t second[] = {0xFFFFFFFFu, 0u, 0u};
+  at = 0;
+  hotspot_key_make(k, [&]() { return second[at++]; });
+  CHECK(strcmp(k.key, "AAAAAAAA") == 0);
+  CHECK(at == 3);
+
+  // 30, the last letter, is kept: 9.
+  const uint32_t third[] = {30u | 30u << 5 | 30u << 10 | 30u << 15 | 30u << 20 | 30u << 25,
+                            30u | 30u << 5};
+  at = 0;
+  hotspot_key_make(k, [&]() { return third[at++]; });
+  CHECK(strcmp(k.key, "99999999") == 0);
+
+  // What a later format or a bad write would leave: not a key.
+  HotspotKey bad{};
+  memcpy(bad.key, "ABCDEFG", 7);  // seven characters
+  CHECK(!hotspot_key_valid(bad));
+  memcpy(bad.key, "ABCDEFGI", 8);  // I is not in the alphabet
+  CHECK(!hotspot_key_valid(bad));
+  memcpy(bad.key, "ABCDEFGH", 8);
+  bad.key[10] = 'X';  // something after the terminator
+  CHECK(!hotspot_key_valid(bad));
+  bad.key[10] = '\0';
+  CHECK(hotspot_key_valid(bad));
+  memcpy(bad.key, "abcdefgh", 8);  // lower case is not what the panel makes
+  CHECK(!hotspot_key_valid(bad));
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -610,6 +659,7 @@ int main() {
   test_forget_the_last_then_add();
   test_forget_leaves_now();
   test_setup_window();
+  test_hotspot_key();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

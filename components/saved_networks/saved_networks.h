@@ -71,6 +71,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/preferences.h"
 
+#include "hotspot_key.h"
 #include "network_list.h"
 #include "setup_network.h"
 #include "setup_window.h"
@@ -192,6 +193,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // blank name or a name or password too long to keep. Safe from the HTTP
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
+  // The setup hotspot's password (hotspot_key.h), blank on a panel that has
+  // never joined a network, whose hotspot stays open for the first setup.
+  // The setup screen shows it (pages/boot.yaml). Main loop only.
+  const char *hotspot_password() const {
+    return wifi_list::hotspot_key_valid(this->hotspot_key_) ? this->hotspot_key_.key : "";
+  }
 
   // How long a network or password from the slot that has not connected
   // gets before the panel goes back to the saved networks.
@@ -237,6 +244,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::mutex mutex_;
   ESPPreferenceObject pref_;
   ESPPreferenceObject setup_pref_;
+  ESPPreferenceObject hotspot_pref_;
+  wifi_list::HotspotKey hotspot_key_{};
+  void hotspot_key_apply_();  // the key, or none, into the Wi-Fi component's hotspot
   // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
   std::atomic<bool> in_setup_{false};
   // What the last scan found, one entry per name, strongest first, under

@@ -760,9 +760,14 @@ script:
             } else if (frame == 3) {
               id(boot_set_lines).execute("Unplug it to", "use saved", "Wi-Fi again", "", true);
             } else if (frame == 2) {
-              // The hotspot is "Game Day <suffix>", named in on_boot.
+              // The hotspot is "Game Day <suffix>", named in on_boot. A panel
+              // that has been on Wi-Fi gave it a password (hotspot_key.h in
+              // components/saved_networks), shown here in place of "to set up":
+              // only someone at the panel can read it.
               const std::string &name = App.get_name();
-              id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), "to set up", true);
+              const char *key = id(gd_networks).hotspot_password();
+              const std::string last = key[0] != '\0' ? std::string("pw ") + key : std::string("to set up");
+              id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), last, true);
             } else
               id(boot_set_lines).execute("Scan to", "set up", "or open the", "Game Day app", true);
           } else {

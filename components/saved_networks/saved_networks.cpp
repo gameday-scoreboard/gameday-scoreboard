@@ -11,6 +11,7 @@
 #include "esphome/components/improv_ble/improv_ble_component.h"
 #endif
 #ifdef USE_ESP32
+#include <esp_random.h>
 #include <esp_wifi.h>
 #endif
 
@@ -59,6 +60,16 @@ void SavedNetworks::setup() {
     this->setup_pref_.save(&setup);
     global_preferences->sync();
   }
+
+  // The hotspot's password, made the first time the panel joined a network
+  // (note_connected()). The hotspot starts later than this, at the earliest
+  // a second into the loop, so it comes up with it. Before this the panel's
+  // hotspot was open to anyone in range whenever its Wi-Fi was down, and the
+  // device page and firmware installs are open on it.
+  this->hotspot_pref_ = global_preferences->make_preference<wifi_list::HotspotKey>(fnv1_hash("gameday_ap_key_v1"), true);
+  if (!this->hotspot_pref_.load(&this->hotspot_key_) || !wifi_list::hotspot_key_valid(this->hotspot_key_))
+    this->hotspot_key_ = {};
+  this->hotspot_key_apply_();
 
   auto *w = wifi::global_wifi_component;
   if (w == nullptr)
@@ -298,6 +309,17 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid && password == this->pending_.password) {
     this->pending_ = {};
     this->cancel_timeout("pending");
+  }
+  // On a network for the first time: the hotspot gets its password from now
+  // on. The hotspot is off once the panel is on Wi-Fi, so nobody on it is cut
+  // off.
+  if (!wifi_list::hotspot_key_valid(this->hotspot_key_)) {
+    wifi_list::hotspot_key_make(this->hotspot_key_, []() { return (uint32_t) esp_random(); });
+    this->hotspot_pref_.save(&this->hotspot_key_);
+    global_preferences->sync();
+    this->hotspot_key_apply_();
+    // Never the key itself: the device page streams the log to the network.
+    ESP_LOGI(TAG, "The setup hotspot has a password now; the panel's screen shows it");
   }
   bool changed;
   {
@@ -793,11 +815,21 @@ void SavedNetworks::save_() {
   global_preferences->sync();
 }
 
+void SavedNetworks::hotspot_key_apply_() {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr)
+    return;
+  wifi::WiFiAP ap = w->get_ap();
+  ap.set_password(this->hotspot_password());
+  w->set_ap(ap);
+}
+
 void SavedNetworks::dump_config() {
   std::lock_guard<std::mutex> lock(this->mutex_);
   char names[NAMES_SIZE];
   names_to(this->list_, names, sizeof(names));
   ESP_LOGCONFIG(TAG, "Saved networks: %u of %u: %s", this->list_.count, (unsigned) MAX_NETWORKS, names);
+  ESP_LOGCONFIG(TAG, "Setup hotspot: %s", this->hotspot_password()[0] != '\0' ? "password" : "open");
 }
 
 }  // namespace saved_networks
