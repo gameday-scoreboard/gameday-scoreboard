@@ -1840,7 +1840,23 @@ void GamedayComponent::fx_show_() {
   });
 }
 
+void GamedayComponent::set_fx_held(bool on) {
+  if (on == this->fx_held_)
+    return;
+  this->fx_held_ = on;
+  const uint32_t now = millis();
+  if (on) {
+    this->fx_held_ms_ = now;
+    return;
+  }
+  // The effect up when Show now came keeps the rest of its time.
+  if (this->fx_player_.list != 0)
+    this->fx_player_.next_ms += now - this->fx_held_ms_;
+}
+
 void GamedayComponent::fx_tick_() {
+  if (this->fx_held_)
+    return;  // paused under Show now (set_fx_held)
   if (!::espn::fx_due(this->fx_player_, millis()))
     return;
   ::espn::fx_advance(this->fx_().store, this->fx_player_, random_uint32());
