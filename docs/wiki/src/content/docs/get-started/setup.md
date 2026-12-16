@@ -228,6 +228,10 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
+:::note[Coming in the next app update]
+When the panel goes back to the network it had, the app says so, on iPhone and Android: **The panel couldn't join** and the network you typed, then which network it went back to and that it shows scores there. To move it, check the name and password, then add the network under **Device > Wi-Fi networks**. **Open the panel** opens it on the network it's on, and **Done** closes setup. While the app checks which network that is, iPhone says **The panel is back on Wi-Fi**. If your phone can't reach the panel, the app says it can't tell which network the panel is on.
+:::
+
 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
 
 ## The panel remembers up to five networks
