@@ -3332,6 +3332,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
+  // The clock checked against ESPN's Date header while no time server has
+  // answered this boot, the same way, whatever page is up: the clock is on
+  // every one, and the board's next read can be hours off.
+  if (!side_wait && network::is_connected() && this->clock_reread_due_() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->clock_reread_ms_ = ::espn::ms_stamp(millis());
+    this->start_clock_job_();
+    this->clock_check_ = true;
+    return;
+  }
   if ((int32_t) (millis() - this->next_fetch_ms_) < 0)
     return;
   if (!network::is_connected() || !this->clock_set_()) {
@@ -3352,12 +3362,6 @@ void GamedayComponent::loop() {
              (unsigned) (this->wifi_up_ms_ != 0 ? now - this->wifi_up_ms_ : 0),
              this->clock_approx_ ? " (from ESPN)" : "");
     this->publish_selects_();
-  }
-  if (this->clock_reread_due_()) {
-    // Whatever page is up: the clock is on every one.
-    this->clock_reread_ms_ = ::espn::ms_stamp(millis());
-    this->start_clock_job_();
-    return;
   }
   // A picked Weather page reads the owner's games for its bottom row, as
   // seldom as a dark screen does (standby_read_due_()).
@@ -3443,10 +3447,12 @@ void GamedayComponent::start_clock_job_() {
 // has answered this boot (clock_reread_due_).
 void GamedayComponent::apply_clock_job_() {
   const Job &j = this->job_;
-  this->schedule_next_(0);
+  const bool again = this->clock_check_;  // a check of a set clock, not the boot's read
+  this->clock_check_ = false;
+  if (!again)
+    this->schedule_next_(0);  // the board's first read, now there is a clock; a check leaves its time be
   if (this->time_server_answered_)
     return;  // a time server answered meanwhile
-  const bool again = this->clock_set_();
   if (j.clock_epoch == 0) {
     if (again)
       ESP_LOGW(TAG, "No date from ESPN to check the clock against; trying again in %u min",

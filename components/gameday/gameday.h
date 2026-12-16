@@ -2886,6 +2886,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t clock_read_ms_{0};   // millis() when the Date header last set the clock, 0 = not this boot
   uint32_t clock_reread_ms_{0};  // millis() of the last read of it once the clock was set, 0 = none
   bool clock_reread_due_() const;
+  bool clock_check_{false};     // the clock job running is clock_reread_due_()'s, not the boot's
   bool clock_wait_shown_{false};
   bool clock_late_shown_{false};  // the board has said "No internet" since Wi-Fi came up
   // millis() since the loop saw Wi-Fi come up with no clock, 0 off Wi-Fi.
