@@ -2153,9 +2153,12 @@ const homeColleges = (state) => {
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
-  let townEdit = false;      // Change was tapped: the box is open
+  let townEdit = false;      // Change was tapped or a town typed: the box is open
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
+  // A phone's keyboard closing takes the focus away before Show weather is
+  // tapped; what was typed stays through the state reads until then.
+  ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
