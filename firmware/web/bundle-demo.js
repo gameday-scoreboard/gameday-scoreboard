@@ -3340,8 +3340,10 @@ const homeColleges = (state) => {
       if (document.activeElement) document.activeElement.blur();
       return renderRemote();
     }
-    setGD({ ["remote" + (b + 1)]: "team:" + key });
-    toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    // Said once the panel has it; a failed post has its own toast.
+    setGD({ ["remote" + (b + 1)]: "team:" + key }).then((ok) => {
+      if (ok) toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    });
   };
   const fxOpen = new Set();  // buttons whose Change controls are open
   const fxParse = (v) => {
@@ -5445,7 +5447,12 @@ const homeColleges = (state) => {
   };
   // The panel follows the browser's zone unless someone picked one by hand.
   // The Time card is a single line; the dropdown only appears on request.
+  // tzApplied: the browser's zone was sent (or is on its way) this visit.
   let tzApplied = false;
+  // A zone the panel didn't take goes again on a read after this long. The
+  // read right after a failed post comes within a second, and going again on
+  // that one would toast a failure every second while the panel says no.
+  const TZ_RETRY_MS = 5000;
   const tzsel = $("#tzsel");
   TZS.forEach((z, i) => { const o = el("option", null, z[0]); o.value = String(i); tzsel.appendChild(o); });
   tzsel.onchange = () => { setGD({ tzauto: 0, tz: tzsel.value }); $("#tzpick").hidden = true; };
@@ -5477,8 +5484,10 @@ const homeColleges = (state) => {
       tzLink.textContent = "choose manually";
       if (mine && mine !== cur && mineIdx >= 0 && !tzApplied) {
         tzApplied = true;
-        setGD({ tz: mineIdx });
-        toast("Timezone set to " + mine + " from this browser");
+        setGD({ tz: mineIdx }).then((ok) => {
+          if (ok) toast("Timezone set to " + mine + " from this browser");
+          else setTimeout(() => { tzApplied = false; }, TZ_RETRY_MS);
+        });
       }
     } else {
       tzNote.textContent = " · chosen by hand";

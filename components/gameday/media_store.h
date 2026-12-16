@@ -67,9 +67,10 @@ class MediaStore {
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
-  // as uploaded, into out in PSRAM. Takes no lock. False when PSRAM has no
-  // block that big free or it couldn't be read (deleted since, say).
-  bool read(const ::espn::LibItem &it, ::espn::PsVector<uint8_t> &out) const;
+  // as uploaded, into out in PSRAM. Takes no lock. False, with out empty,
+  // when PSRAM has no block that big free or it couldn't be read (deleted
+  // since, say).
+  bool read(const ::espn::LibItem &it, ::espn::PsBytes &out) const;
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no
@@ -100,6 +101,9 @@ class MediaStore {
   // Under lock_. The items whose ids are in skip (nskip of them, each
   // listed) are left out of the file; the list in RAM is not changed.
   bool save_index_(const uint32_t *skip = nullptr, int nskip = 0);
+  // Setup only.
+  int read_index_(const char *path, ::espn::LibItem *into, int &count, uint32_t &next_id) const;
+  void drop_unread_index_();  // under lock_
   void remove_strays_();
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
