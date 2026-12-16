@@ -244,10 +244,10 @@ class EspnFetch {
 // handshake costs about 0.7 s, a read on an open connection about 50 ms).
 // An F1 round reads its order, its status and up to 22 drivers' statistics
 // on one, closed at the end of the round. Each fetch task keeps another for
-// the scoreboard, schedule and game reads (kept_conn_()), closed after
-// KEPT_CONN_IDLE_MS without a read. open_() sends a read over it when given
-// one, so its status, a refusal and its Retry-After are handled exactly as
-// for every other ESPN read. Fetch task only. ESPN drops an idle connection
+// the scoreboard, schedule, game and score strip reads (kept_conn_()),
+// closed after KEPT_CONN_IDLE_MS without a read. open_() sends a read over
+// it when given one, so its status, a refusal and its Retry-After are
+// handled exactly as for every other ESPN read. Fetch task only. ESPN drops an idle connection
 // within 30 s anyway, and an open one holds 5 to 12 KB of internal heap.
 class EspnConn {
  public:
@@ -10843,13 +10843,16 @@ void GamedayComponent::start_strip_job_(uint8_t league) {
 
 // Worker task. A league's whole day: 227 KB for an NFL Sunday, about 750 KB
 // for a college football Saturday, streamed through the parse's filter. The
-// main loop stops it if the board's own read comes due first.
+// main loop stops it if the board's own read comes due first. It reads on
+// the task's kept connection, the one the board's game reads use: a read
+// beside it would close it (open_), and the next game read would connect
+// again. A read stopped partway closes it anyway (EspnConn::Reply::end).
 void GamedayComponent::run_strip_job_() {
   Job &j = this->job_;
   const uint32_t t0 = millis();
   EspnFetch fetch;
-  auto container =
-      this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()), &fetch);
+  auto container = this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()),
+                               &fetch, this->kept_conn_());
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
