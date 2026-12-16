@@ -72,7 +72,7 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 - **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
 - **Select** picks several pictures at once, and **Delete** removes them together. **Select all** picks every picture in the library.
 
-The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones.
+The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones. The device page fetches the pictures only once you open the Pictures tab, and each one as it scrolls into view, so a big library of GIFs doesn't slow the panel's answers on the other tabs.
 
 ### Add a video clip
 

@@ -859,6 +859,8 @@ const homeColleges = (state) => {
   // so a reload stays on it.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
+  // What a tab does when it opens: the Pictures tab builds its grid then.
+  const paneOpens = {};
   const showPane = (k) => {
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
@@ -870,6 +872,7 @@ const homeColleges = (state) => {
     }
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
+    if (paneOpens[k]) paneOpens[k]();
   };
   paneTabs.forEach((b) => {
     b.onclick = () => {
@@ -1806,7 +1809,8 @@ const homeColleges = (state) => {
     const cards = S.cards;
     renderOwnCards(cards);
     renderGolfChips();
-    const key = cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
+    // The library's answer moves the pictures' switch to its own tab.
+    const key = libOn() + "|" + cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
     // Moving a card's controls takes the focus off them (the town being
@@ -3883,6 +3887,7 @@ const homeColleges = (state) => {
   // goes away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
+  let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
@@ -3913,7 +3918,7 @@ const homeColleges = (state) => {
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
-    if (S) renderPics();
+    if (S) { renderPics(); renderCards(); }
     libRender();
   };
   const libRender = () => {
@@ -3931,6 +3936,13 @@ const homeColleges = (state) => {
     $("#libDel").disabled = !libPick || !libPick.size;
     const all = !!libPick && items.length > 0 && libPick.size === items.length;
     $("#libAll").textContent = all ? "Select none" : "Select all";
+    // Each tile asks the panel for its whole file, and the panel's web server
+    // sends one at a time, so the tiles wait for the tab: a page open on Home
+    // asks for none, and the panel stays free to answer its saves.
+    if (curPane !== "pictures") return;
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    if (key === libGridKey) return;
+    libGridKey = key;
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3938,6 +3950,7 @@ const homeColleges = (state) => {
       const tile = el("button", "libtile");
       const pic = el("span", "libimg");
       const img = el("img");
+      img.loading = "lazy";
       img.src = "/gameday/library?file=" + it.id;
       img.alt = "";
       pic.appendChild(img);
@@ -3955,6 +3968,7 @@ const homeColleges = (state) => {
       grid.appendChild(tile);
     }
   };
+  paneOpens.pictures = () => libRender();
   const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
   $("#libAdd").onclick = libFilePick;
   $("#libEmpty").onclick = libFilePick;

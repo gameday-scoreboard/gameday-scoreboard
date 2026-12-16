@@ -326,3 +326,48 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
   await expect(sheet).toBeHidden();
   expect(await libPosts(request)).toHaveLength(0);
 });
+
+test("the library's pictures load only once the Pictures tab opens, each once", async ({ page, request }) => {
+  const items = Array.from({ length: 40 }, (_, i) => ({ n: "P" + i }));
+  await reset(request, { present: true, items });
+  const files = [];
+  page.on("request", (r) => { const id = new URL(r.url()).searchParams.get("file"); if (id) files.push(id); });
+  await page.goto("/");
+  // The library and the state have both answered.
+  await expect(page.locator("#tab-pictures")).toBeVisible();
+  await expect(page.locator("#libCount")).toHaveText("Yours (40)");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  for (const name of ["teams", "display", "customize", "device", "board"]) await tab(page, name);
+  await page.waitForTimeout(1000);
+  expect(files, "picture files asked for before the Pictures tab opened").toEqual([]);
+
+  await tab(page, "pictures");
+  await expect(page.locator(".libtile")).toHaveCount(40);
+  await expect(page.locator(".libtile img[loading=lazy]")).toHaveCount(40);
+  await expect.poll(() => files.length).toBeGreaterThan(0);
+  // Back to Home and back again: the grid stays as it was built.
+  await tab(page, "board");
+  await tab(page, "pictures");
+  await page.locator(".libtile").last().scrollIntoViewIfNeeded();
+  await expect.poll(() => files.length).toBe(40);
+  expect(new Set(files).size, "a picture file asked for twice").toBe(40);
+});
+
+test("the cards' link names the Pictures tab when the library answers after the state", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }] });
+  await request.post("/gameday/set", { form: { cards: "message:0,custom:0,picture:1" } });
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/library?_=*", async (route) => { await held; await route.continue(); });
+  await page.goto("/");
+  await tab(page, "display");
+  const go = page.locator("#cardList .also .linkbtn");
+  await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
+  await expect(go).toHaveText("Change them under Customize");
+  release();
+  await expect(page.locator("#tab-pictures")).toBeVisible();
+  await expect(go).toHaveText("Change them under Pictures");
+  await go.click();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await expect(page.locator('#pane-pictures .cardsw[data-card="picture"]')).toBeVisible();
+});
