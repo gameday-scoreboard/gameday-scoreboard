@@ -1,32 +1,40 @@
-name: Docker Hub through Google's mirror
+name: buildkit from Google's mirror, pinned
 description: >
-  Points the runner's Docker daemon at mirror.gcr.io, Google's pull-through
-  cache of Docker Hub, before esphome/build-action runs.
+  Puts a known copy of moby/buildkit on the runner before esphome/build-action
+  runs, fetched from mirror.gcr.io (Google's cache of Docker Hub) by digest,
+  or from Docker Hub by the same digest.
 # Why: esphome/build-action@v7 runs docker/setup-buildx-action, whose
 # docker-container driver pulls moby/buildkit:buildx-stable-1 from Docker Hub
-# on every build (buildx pulls even when the image is already there). On
-# 2026-12-16 Docker Hub turned GitHub's runners away for over half an hour
-# ("authentication required - incorrect username or password", and once
-# "429 Too Many Requests" from auth.docker.io): Build runs 49898384758 (five
-# attempts), 49902537650 and 49906068417 failed there before compiling. The
-# daemon asks the mirror first and Docker Hub only when the mirror fails.
+# on every build. On 2026-12-16 Docker Hub turned GitHub's runners away for
+# over half an hour ("authentication required - incorrect username or
+# password", and once "429 Too Many Requests" from auth.docker.io): Build runs
+# 49898384758 (five attempts), 49902537650 and 49906068417 failed there before
+# compiling.
+#
+# buildx still pulls the tag from Docker Hub itself, so while Docker Hub
+# answers nothing changes. When that pull fails, buildx uses the image already
+# on the runner under that tag (it logs "pulling failed, using local image"),
+# which is this one. The pull is by digest: Docker checks the bytes it gets
+# against it, so a mirror can't hand over anything else. The digest is the
+# multi-arch index of buildx-stable-1 on 2026-12-16 (buildkit 0.29); it only
+# has to be a working buildkit, so it needs no bump when Docker moves the tag.
 runs:
   using: composite
   steps:
-    - name: Docker Hub through mirror.gcr.io
+    - name: Pinned buildkit from mirror.gcr.io
       shell: bash
+      env:
+        DIGEST: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       run: |
-        set -euo pipefail
-        f=/etc/docker/daemon.json
-        cur=$(sudo cat "$f" 2>/dev/null || true)
-        [ -n "$cur" ] || cur='{}'
-        jq '.["registry-mirrors"] = ["https://mirror.gcr.io"]' <<< "$cur" | sudo tee "$f" > /dev/null
-        sudo systemctl restart docker
-        echo "Registry mirrors: $(docker info --format '{{.RegistryConfig.Mirrors}}')"
-        # The image buildx boots its builder from. buildx pulls it again
-        # itself; this only shows in the log whether the mirror answers.
+        set -uo pipefail
         for i in 1 2 3; do
-          docker pull -q moby/buildkit:buildx-stable-1 && exit 0
+          for src in mirror.gcr.io/moby/buildkit moby/buildkit; do
+            if docker pull -q "$src@$DIGEST"; then
+              docker tag "$src@$DIGEST" moby/buildkit:buildx-stable-1
+              echo "buildkit $DIGEST from $src"
+              exit 0
+            fi
+          done
           sleep $((i * 10))
         done
-        echo "::warning::Couldn't pull moby/buildkit through the mirror or Docker Hub; the build may fail setting up buildx."
+        echo "::warning::Couldn't fetch buildkit $DIGEST from mirror.gcr.io or Docker Hub; the build needs Docker Hub to answer."
