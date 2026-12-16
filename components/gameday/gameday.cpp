@@ -270,6 +270,9 @@ class EspnConn {
   // Sends a GET. Returns the reply once its headers are in, whatever its
   // status, or nullptr when no answer came. A request on a connection the
   // server had already closed gets one more try on a new connection.
+  // headers and collect must outlive the connection (open_'s static lists):
+  // the client keeps the headers it was last given and skips setting the
+  // same list again.
   std::shared_ptr<http_request::HttpContainer> get(const std::string &url,
                                                    const std::vector<http_request::Header> &headers,
                                                    const std::vector<std::string> &collect, uint32_t timeout_ms);
@@ -283,6 +286,7 @@ class EspnConn {
       esp_http_client_cleanup(this->client_);
     this->client_ = nullptr;
     this->live_ = false;
+    this->headers_set_ = nullptr;
   }
 
  private:
@@ -293,6 +297,8 @@ class EspnConn {
   // While a reply's headers come in: the reply, and the headers to keep.
   Reply *reply_{nullptr};
   const std::vector<std::string> *collect_{nullptr};
+  // The header list set on client_, nullptr when none is yet.
+  const std::vector<http_request::Header> *headers_set_{nullptr};
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
   uint32_t connects_{0};
@@ -400,13 +406,19 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       if (this->client_ == nullptr)
         return nullptr;
       this->https_ = https;
+      this->headers_set_ = nullptr;
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
-    // Headers stay set on the client from one read to the next.
-    esp_http_client_delete_header(this->client_, "Accept-Encoding");
-    for (const auto &h : headers)
-      esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
+    // Headers stay set on the client from one read to the next. Setting
+    // one again frees its value and copies it anew (IDF's http_header_set),
+    // so only a change of list sets them.
+    if (this->headers_set_ != &headers) {
+      esp_http_client_delete_header(this->client_, "Accept-Encoding");
+      for (const auto &h : headers)
+        esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
+      this->headers_set_ = &headers;
+    }
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
     auto reply = std::make_shared<Reply>(this->client_, &this->live_);
     this->reply_ = reply.get();
@@ -5055,21 +5067,38 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
   return true;
 }
 
-std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
-                                                                     EspnConn *conn) {
-  std::vector<http_request::Header> headers = {
+// Every ESPN read sends one of these two header lists and keeps the same two
+// reply headers. Built once on first use, they stay in internal RAM for good
+// (about 400 B) instead of being built and freed on each read, 360 times an
+// hour on a live game. Read only once built, so the fetch tasks share them.
+static const std::vector<http_request::Header> &espn_headers(bool gzip) {
+  static const std::vector<http_request::Header> plain = {
       {"User-Agent", USER_AGENT},
       {"Accept", "application/json"},
   };
-  if (fetch != nullptr && fetch->work() != nullptr)
-    headers.push_back({"Accept-Encoding", "gzip"});
+  static const std::vector<http_request::Header> zipped = {
+      {"User-Agent", USER_AGENT},
+      {"Accept", "application/json"},
+      {"Accept-Encoding", "gzip"},
+  };
+  return gzip ? zipped : plain;
+}
+
+static const std::vector<std::string> &espn_collect() {
+  static const std::vector<std::string> collect = {"retry-after", "content-encoding"};
+  return collect;
+}
+
+std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
+                                                                     EspnConn *conn) {
+  const auto &headers = espn_headers(fetch != nullptr && fetch->work() != nullptr);
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two
   // are never open at once.
   EspnConn *kept = this->kept_conn_();
   if (kept != nullptr && kept != conn)
     kept->close();
-  const std::vector<std::string> collect = {"retry-after", "content-encoding"};
+  const auto &collect = espn_collect();
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
                                    : this->http_->get(url, headers, collect);
@@ -9152,8 +9181,8 @@ std::string GamedayComponent::live_word_() const {
 // The cards for the leagues this mode reads. The card on the board stays up
 // until its time is over; a rotation with nothing up yet starts now.
 void GamedayComponent::recap_rebuild_() {
-  this->recap_cards_ = ::espn::recap_cards(this->recap_days_, this->recap_leagues_(), this->recap_next_kickoff_() != 0,
-                                           (int64_t) this->time_->timestamp_now());
+  ::espn::recap_fill_cards(this->recap_cards_, this->recap_days_, this->recap_leagues_(),
+                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now());
   if (!this->recap_on_)
     return;
   if (this->recap_step_ >= this->recap_cards_.size())
@@ -10293,7 +10322,7 @@ void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
   auto *api = api::global_api_server;
   if (api != nullptr && api->is_connected()) {
     ::espn::HaFields fields = ::espn::ha_event_fields(e);
-    fields.emplace_back("panel", panel);
+    fields.emplace_back("panel", ::espn::ha_text(panel));
     const std::string name = std::string("esphome.gameday_") + kind;
     api::HomeassistantActionRequest req;
     // ESPHome 2026.11 turned these fields into ProgmemStringRef, which takes a
@@ -10306,7 +10335,7 @@ void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
     for (const auto &kv : fields) {
       auto &m = req.data.emplace_back();
       m.key = Field(StringRef(kv.first));
-      m.value = Field(StringRef(kv.second));
+      m.value = Field(StringRef(kv.second.data(), kv.second.size()));
     }
     api->send_homeassistant_action(req);
   }
@@ -10370,7 +10399,8 @@ void GamedayComponent::send_test_event_() {
   this->send_game_event_(e);
 }
 
-void GamedayComponent::queue_hook_(std::string body) {
+void GamedayComponent::queue_hook_(PsString body) {
+  this->hook_queue_.reserve(kHookQueueMax);  // once: the queue never grows past it
   if (this->hook_queue_.size() >= kHookQueueMax) {
     this->hook_queue_.erase(this->hook_queue_.begin());
     this->hook_dropped_++;
@@ -10395,7 +10425,7 @@ void GamedayComponent::hook_tick_() {
       ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
                this->hook_task_url_.c_str(), stack_left);
     }
-    std::string().swap(this->hook_task_body_);
+    PsString().swap(this->hook_task_body_);
     this->rebuild_state_(&this->last_fields_);  // the page shows how the last post went
   }
   if (this->hook_queue_.empty())
@@ -10420,7 +10450,7 @@ void GamedayComponent::hook_tick_() {
   if (!this->hook_task_.create(&GamedayComponent::hook_task_fn_, "gameday_hook", 6144, this, 1, true)) {
     ESP_LOGW(TAG, "Webhook: could not start the post task (largest free PSRAM block %u bytes)",
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
-    std::string().swap(this->hook_task_body_);
+    PsString().swap(this->hook_task_body_);
     this->hook_running_ = false;
     this->hook_dropped_++;
   }

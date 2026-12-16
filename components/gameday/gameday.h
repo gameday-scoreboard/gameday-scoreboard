@@ -2664,16 +2664,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with the first post and then waits for the next: a task started and
   // ended per post kept about 42 bytes of internal RAM each time.
   static constexpr size_t kHookQueueMax = 6;
-  std::vector<std::string> hook_queue_;  // main loop only
+  ::espn::PsVector<PsString> hook_queue_;  // main loop only; bodies in PSRAM (ha_webhook_json)
   StaticTask hook_task_;  // stack in PSRAM
-  std::string hook_task_url_, hook_task_body_;  // set before the task is woken, read only by it
+  std::string hook_task_url_;  // set before the task is woken, read only by it
+  PsString hook_task_body_;    // the same
   std::atomic<bool> hook_running_{false};
   std::atomic<bool> hook_task_done_{false};
   std::atomic<int> hook_task_status_{0};
   std::atomic<uint32_t> hook_task_stack_{0};  // bytes of the task's stack it never used
   int hook_status_{-1};  // the last post's HTTP status, 0 no answer, -1 none yet
   uint32_t hook_sent_{0}, hook_dropped_{0};
-  void queue_hook_(std::string body);
+  void queue_hook_(PsString body);
   void hook_tick_();  // main loop: starts the next post, collects the last
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
@@ -3042,8 +3043,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with no team. Finals are kept across live spells and only re-read for a
   // day the panel has not seen; the cards are rebuilt from them.
   bool recap_on_{false};
-  std::vector<::espn::RecapDay> recap_days_;    // every league seen, newest day first
-  std::vector<::espn::RecapCard> recap_cards_;  // the leagues this mode reads; index into recap_days_
+  ::espn::RecapDays recap_days_;    // every league seen, newest day first
+  ::espn::RecapCards recap_cards_;  // the leagues this mode reads; index into recap_days_
   size_t recap_step_{0};
   uint32_t recap_step_ms_{0};  // when the card on the board went up, 0 = none yet
   std::string recap_message_, recap_ticker_;

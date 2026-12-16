@@ -941,8 +941,12 @@ script:
             shown_game = game;
             id(gd_card_turn) = 0;
           }
-          ::espn::LineScoreText ls = id(gameday_ctl).line_score(W);
-          if (ls.font == 0 || clock_card || (game_state != "IN" && game_state != "POST")) {
+          // Built only when the card can show: not under the clock card, and
+          // only for a game under way or over.
+          ::espn::LineScoreText ls;
+          if (!clock_card && (game_state == "IN" || game_state == "POST"))
+            ls = id(gameday_ctl).line_score(W);
+          if (ls.font == 0) {
             id(gd_line_ready) = false;
             if (id(gd_card_turn) == 1)
               id(gd_card_turn) = 0;
