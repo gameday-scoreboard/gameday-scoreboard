@@ -5131,6 +5131,84 @@ test("Showing and Brightness go back when the panel never got them", async ({ pa
   await expect(bright).toHaveValue(was);
 });
 
+// A slider, a time box and a day box keep the focus after a change, like a
+// dropdown. fill() focuses the box and sends its change.
+for (const { id, on, state, was, pick, sent, shown } of [
+  { id: "#nightLevel", on: "display", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
+  { id: "#nightStart", on: "display", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
+  { id: "#nightEnd", on: "display", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
+  { id: "#cddate", on: "customize", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
+]) {
+  test(`${id}: a change the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
+    await reset(request, state, ["set"]);
+    await page.goto("/");
+    await tab(page, on);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    await toastLog(page);
+    await box.fill(pick);
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    await expect(box).toHaveValue(was);
+    if (shown) await expect(page.locator(shown)).toHaveText(was);
+    await expect(box).toBeFocused();
+
+    await reset(request, state);
+    await box.fill(pick);
+    await expectSet(request, sent);
+    await expect(box).toHaveValue(pick);
+    if (shown) await expect(page.locator(shown)).toHaveText(pick);
+  });
+}
+
+test("a fighter, team or golfer follow the panel never got isn't called done", async ({ page, request }) => {
+  await reset(request, {}, ["set"]);
+  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
+    const sport = new URL(route.request().url()).searchParams.get("sport");
+    return route.fulfill({ json: { items: sport === "golf"
+      ? [{ id: "9478", displayName: "Scottie Scheffler", sport: "golf", league: "pga" }]
+      : [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } });
+  });
+  await page.goto("/");
+  await tab(page, "teams");
+  await toastLog(page);
+  await page.locator("#ufcQ").fill("adesanya");
+  const fighter = page.locator("#ufcFound .tile");
+  await fighter.click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(fighter).toHaveAttribute("aria-pressed", "false");
+
+  await page.locator("#favAdd").click();
+  await page.locator(".tabs button", { hasText: "NFL" }).click();
+  const gb = page.locator("#tiles .tile", { hasText: "Green Bay Packers" });
+  await page.evaluate(() => { window.toastLog = []; });
+  await gb.click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(gb).toHaveAttribute("aria-pressed", "false");
+
+  await page.locator(".tabs button", { hasText: "PGA" }).first().click();
+  await page.locator("#q").fill("schef");
+  const golfer = page.locator("#tiles .tile");
+  await page.evaluate(() => { window.toastLog = []; });
+  await golfer.click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(golfer).toHaveAttribute("aria-pressed", "false");
+
+  // Once the panel answers, each says so.
+  await reset(request);
+  await golfer.click();
+  await expectSet(request, { favs: "nfl:6,nfl:34,ncaa:145,pga:9478:Scottie Scheffler" });
+  await expect(page.locator("#toast")).toHaveText("Following Scottie Scheffler");
+  await page.locator(".tabs button", { hasText: "NFL" }).click();
+  await gb.click();
+  await expect(page.locator("#toast")).toHaveText("Added the Green Bay Packers");
+  await page.locator("#close").click();
+  await fighter.click();
+  await expectSet(request, { ufcfighters: "4285679:Israel Adesanya" });
+  await expect(page.locator("#toast")).toHaveText("Following Israel Adesanya");
+});
+
 // Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
 // it is on, the state the mock needs to show it, and a folded card to open.
 // A switch added to the page without a row here fails the first test below.
