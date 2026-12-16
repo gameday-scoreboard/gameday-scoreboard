@@ -31,10 +31,11 @@
 // 15 minutes in gameday-common.yaml run out, is back on the saved networks.
 // Joining a network ends setup mode without a restart (note_connected()).
 //
-// A new password for a saved network, from a setup that restarted before it
-// connected, is tried first that boot but not saved over the one that
-// worked: after PENDING_MS with no connection the panel goes back to the
-// saved password (wifi_list::merge_slot()).
+// A new network or a new password for a saved one, from a setup that
+// restarted before it connected, is tried first that boot but not saved
+// until it connects: after PENDING_MS with no connection the panel goes back
+// to the saved networks (wifi_list::merge_slot()). A panel with none saved
+// takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
 // ESPHome always did; a failed one hands the whole list back (reapply(),
@@ -188,8 +189,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
 
-  // How long a new password for a saved network gets before the panel goes
-  // back to the one that worked.
+  // How long a network or password from the slot that has not connected
+  // gets before the panel goes back to the saved networks.
   static constexpr uint32_t PENDING_MS = 60000;
   // How long switch_to() gives the new network, as long as the app gets.
   static constexpr uint32_t SWITCH_MS = 30000;

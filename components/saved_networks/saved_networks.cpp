@@ -76,9 +76,11 @@ void SavedNetworks::setup() {
     const wifi::WiFiAP slot = w->get_sta();
     const std::string ssid = slot.get_ssid().str();
     if (wifi_list::merge_slot(this->list_, ssid.c_str(), slot.get_password().c_str(), &this->pending_)) {
-      if (this->pending_.ssid[0] != '\0') {
+      if (this->pending_.ssid[0] != '\0' && wifi_list::find(this->list_, ssid.c_str()) >= 0) {
         ESP_LOGI(TAG, "New password for %s since the last boot: trying it first, the saved one stays until it connects",
                  ssid.c_str());
+      } else if (this->pending_.ssid[0] != '\0') {
+        ESP_LOGI(TAG, "New network %s since the last boot: trying it first, saved once it connects", ssid.c_str());
       } else {
         ESP_LOGI(TAG, "Network set up since the last boot: %s", ssid.c_str());
       }
@@ -124,8 +126,8 @@ void SavedNetworks::reapply() {
     this->apply_();
 }
 
-// The new password has had its minute and the panel is not on it: back to
-// the one that worked. Not in the middle of a setup from the app, which owns
+// The network or password from the slot has had its minute and the panel
+// is not on it: back to the saved networks. Not in the middle of a setup from the app, which owns
 // the live list until it ends.
 void SavedNetworks::pending_timeout_() {
   if (this->pending_.ssid[0] == '\0')
@@ -139,8 +141,8 @@ void SavedNetworks::pending_timeout_() {
 #endif
   // The network's name in an info line only: warnings go into the problem
   // report (gameday/report.h), and a network forgotten since isn't scrubbed.
-  ESP_LOGW(TAG, "A new password did not connect; back to the saved one");
-  ESP_LOGI(TAG, "The new password was for %s", this->pending_.ssid);
+  ESP_LOGW(TAG, "A network set up since the last boot did not connect; back to the saved ones");
+  ESP_LOGI(TAG, "The network set up was %s", this->pending_.ssid);
   this->pending_ = {};
   this->reapply();
 }
@@ -158,11 +160,12 @@ void SavedNetworks::apply_() {
   // enter setup mode exactly as before.
   if (w == nullptr || list.count == 0)
     return;
-  // The order they are tried in: a pending new password first, in place of
-  // the saved entry for that network (ESPHome joins a scanned network with
-  // the first entry that matches it, so two entries for one name would never
-  // reach the second), then the rest.
-  std::array<wifi_list::Network, MAX_NETWORKS> order{};
+  // The order they are tried in: a pending network first, in place of the
+  // saved entry for a network with a new password (ESPHome joins a scanned
+  // network with the first entry that matches it, so two entries for one
+  // name would never reach the second), then the rest, all of them: a
+  // pending network the list does not have yet makes one more.
+  std::array<wifi_list::Network, MAX_NETWORKS + 1> order{};
   size_t n = 0;
   const bool pending = this->pending_.ssid[0] != '\0';
   if (pending)
@@ -278,7 +281,7 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
       this->switch_failed_ms_ = 0;
     }
   }
-  // The pending new password worked, so put_front() below stores it.
+  // The pending network or password worked, so put_front() below stores it.
   if (this->pending_.ssid[0] != '\0' && ssid == this->pending_.ssid && password == this->pending_.password) {
     this->pending_ = {};
     this->cancel_timeout("pending");
@@ -309,8 +312,8 @@ static bool app_provisioning() {
 // outage that was the only one tried until a restart, so a typo there kept
 // the panel off the network that works once the router came back: the
 // offline restart only runs on a panel that has connected this boot. The
-// slot keeps the new network, which the next boot tries first again
-// (merge_slot()).
+// slot keeps the new network, which the next boot tries first again for a
+// minute, and the list stores it only once it connects (merge_slot()).
 // ESPHome's form requires neither field, and a blank name with no BSSID
 // matches any open network in range (WiFiScanResult::matches()), so Save
 // with no network picked could put a new panel on a stranger's Wi-Fi.

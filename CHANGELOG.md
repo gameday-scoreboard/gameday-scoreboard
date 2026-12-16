@@ -67,6 +67,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 
 ### 🐛 Fixes
 
+- ↩️ On the device page, **Night brightness**, the night **Starts at** and **Ends at** times and the date countdown's **Day** go back to what the panel has when a change doesn't get through, and a team, golfer or fighter is called added or followed only once the panel has it
 - 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration plays in the middle, over the card between games, where it played in the top half and the card's bottom rows showed under the confetti
@@ -78,6 +79,8 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
 - 🌅 **Weather** page on a single 64x64 panel: a sunrise from 10 AM on, as in Alaska in winter, reads **Rise 10:15** and fits the line, where **Sunrise 10:15** was a letter too long for it
 - ⏱️ Between overtimes the clock row reads **End 2OT**, **End 3OT** and so on, where ESPN's "End of 2nd OT" ran past both edges of a 128-wide board and lost a letter on a 64x64 panel
+- 📶 A network name typed wrong on the panel's hotspot page, while your router is down or in setup after **Reset Wi-Fi**, is no longer saved when the panel restarts before joining it. It's tried for a minute, then left off **Wi-Fi networks**, where it was tried first at every start and pushed the bottom network off a full list
+- 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**
 
 ## v2026.12.1
 
