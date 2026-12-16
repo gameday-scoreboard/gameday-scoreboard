@@ -3132,7 +3132,7 @@ void GamedayComponent::loop() {
           ::espn::StripRead *r =
               ::espn::strip_read_entry(this->strip_.reads, lg, n, this->job_.strip_league, this->gave_up_ms_);
           if (r != nullptr)
-            r->fail_ms = this->gave_up_ms_;
+            ::espn::strip_failed(*r, this->gave_up_ms_, false, 0, random_uint32());
         }
         if (this->job_.need_golf)
           this->golf_card_().fail_ms[this->job_.golf_slot] = this->gave_up_ms_;
@@ -10901,33 +10901,41 @@ void GamedayComponent::apply_strip_job_() {
   const size_t n = this->strip_leagues_(lg);
   const char *name = ::espn::league_key((League) j.strip_league);
   const uint32_t now = millis() == 0 ? 1 : millis();
+  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
   if (this->job_moot_) {
     this->strip_.cuts++;
     if (this->strip_cut_switch_) {
       // Stopped for Alternate's flip: tried again after kStripRetryMs, as a
       // failed read, since the next gap at a short Switch every ends the same.
-      ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
-      if (r != nullptr)
+      if (r != nullptr) {
         r->fail_ms = now;
+        r->wait_ms = ::espn::kStripRetryMs;
+      }
       ESP_LOGI(TAG, "Scores: %s day read stopped after %u ms for the switch, again in %u s (%u so far)", name,
                (unsigned) j.strip_ms, (unsigned) (::espn::kStripRetryMs / 1000), (unsigned) this->strip_.cuts);
       return;
     }
-    // Stopped for the board's read: due again at the next gap.
+    // Stopped for the board's read: due again at the next gap, unless that
+    // keeps happening (a link too slow for a day in the gap).
+    if (r != nullptr && ::espn::strip_cut(*r, now, random_uint32())) {
+      ESP_LOGW(TAG, "Scores: %s day read stopped after %u ms, %u in a row, again in %u s", name,
+               (unsigned) j.strip_ms, (unsigned) r->cuts, (unsigned) (r->wait_ms / 1000));
+      return;
+    }
     ESP_LOGI(TAG, "Scores: %s day read stopped after %u ms, the board's read goes first (%u so far)", name,
              (unsigned) j.strip_ms, (unsigned) this->strip_.cuts);
     return;
   }
-  ::espn::StripRead *r = ::espn::strip_read_entry(this->strip_.reads, lg, n, j.strip_league, now);
   if (r == nullptr)
     return;  // no longer followed
   if (!j.strip_ok) {
-    r->fail_ms = now;
-    ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes", name, (unsigned) j.strip_bytes);
+    const uint32_t wait = ::espn::strip_failed(*r, now, j.throttled, j.retry_after_ms, random_uint32());
+    ESP_LOGW(TAG, "Scores: %s day read failed after %u bytes%s, again in %u s (%u in a row)", name,
+             (unsigned) j.strip_bytes, j.throttled ? ", ESPN is refusing" : "", (unsigned) (wait / 1000),
+             (unsigned) r->fails.streak);
     return;
   }
-  r->fail_ms = 0;
-  r->read_ms = now;
+  ::espn::strip_read_ok(*r, now);
   ::espn::StripList &v = this->strip_.games;
   ::espn::strip_drop_old(this->strip_.reads, v, j.strip_league);
   this->strip_mark_(j.strip_games);

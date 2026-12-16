@@ -95,6 +95,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🔄 A firmware update on a slow connection no longer fails with a restart when the download pauses for more than 5 seconds, where the panel kept its old firmware and tried again the next night
 - 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
 - 📶 **Favorite teams** on a spotty connection: a favorite's game stays on the board when a read fails or comes back cut short during it, where the panel could swap it for the team's next game and not show this one again until it was over
+- 📰 **Other games' scores** on the ticker: a league whose day can't be read leaves the ticker after a few minutes, where its last scores stayed up as live for hours, and its reads slow down while they keep failing
 
 ## v2026.12.1
 
