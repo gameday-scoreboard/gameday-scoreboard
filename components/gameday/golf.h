@@ -246,11 +246,18 @@ inline bool golf_read_may_start(bool page_reads, bool paused, bool side_wait, ui
   return page_reads || (!paused && !side_wait && board_in_ms >= kStripGapMs);
 }
 // Whether the main loop stops a tour's read in flight: the board's own read
-// is due. The tour is read again at the next gap, not counted as failed.
-// Once only (cut_before: the last try was stopped): a link too slow for the
-// gap still gets the tour read, holding the board's read back once a tour
-// read as before, rather than starting it again at every gap.
-inline bool golf_read_stop(uint32_t board_in_ms, bool cut_before) { return board_in_ms == 0 && !cut_before; }
+// is due (board_in_ms 0), and the answer is arriving (arriving), so stopping
+// frees the connection at once. A read still waiting on its first byte holds
+// the connection either way, and stopping it then would only throw the
+// answer away. The tour is read again at the next gap, not counted as
+// failed. Never the Golf page's own reads (page_read), which have the
+// weather's longer gap. Once only (cut_before: the last try was stopped): a
+// link too slow for the gap still gets the tour read, holding the board's
+// read back once a tour read as before, rather than starting it again at
+// every gap.
+inline bool golf_read_stop(uint32_t board_in_ms, bool page_read, bool cut_before, bool arriving) {
+  return board_in_ms == 0 && !page_read && !cut_before && arriving;
+}
 
 // When a tour's board is read again, from its last read.
 inline uint32_t golf_read_ms(const GolfBoard &b) {
