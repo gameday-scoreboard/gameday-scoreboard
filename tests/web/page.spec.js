@@ -6527,6 +6527,144 @@ test("setup's leagues and night times the panel never got go back to the panel's
   await expect(page.locator("#wizNightStart")).toHaveValue("23:00");
 });
 
+test("setup's Night brightness the panel never got goes back to the panel's", async ({ page, request }) => {
+  const night = { night: true, nightstart: "23:00", nightend: "07:00", nightlevel: 16 };
+  await reset(request, night);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await page.locator("#wizRun").click();
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  for (let i = 0; i < 3; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Brightness");
+  const level = page.locator("#wizNightLevel");
+  await expect(level).toHaveValue("16");
+  await reset(request, night, ["set"]);
+  await slide(level, 200);
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await sets(request)).toEqual([{ nightlevel: "200" }, { nightlevel: "200" }]);
+  await expect(level).toHaveValue("16");
+  // One the panel takes stays, and is the level a later failure goes back to.
+  await reset(request, night);
+  await slide(level, 40);
+  await expectSet(request, { nightlevel: "40" });
+  await expect(level).toHaveValue("40");
+  await reset(request, Object.assign({}, night, { nightlevel: 40 }), ["set"]);
+  await slide(level, 90);
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(level).toHaveValue("40");
+});
+
+// Favorites, a playlist and an effect playlist, with every settings post
+// refused: set posts by the mock, playlist posts (the settings import) here.
+const refuseSaves = async (page, request) => {
+  const t = (l, id, abbr, name) => ({ l, id, abbr, name });
+  await reset(request, {
+    favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), t("nfl", 34, "HOU", "Houston Texans"), {}, {}],
+    lists: [{ n: "Sundays", f: [0], days: "0" }],
+    fxlists: [{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }],
+  }, ["set"]);
+  const refused = { n: 0 };
+  await page.route("**/gameday/settings", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    refused.n++;
+    return route.fulfill({ status: 500, body: "" });
+  });
+  await page.goto("/");
+  return refused;
+};
+
+test("a playlist's hours and Only today's games the panel never got go back to the panel's", async ({ page, request }) => {
+  const refused = await refuseSaves(page, request);
+  await tab(page, "teams");
+  const box = page.locator("#listCtls .plist").nth(0);
+  const from = box.getByLabel("from Sundays");
+  const fromWas = await from.inputValue();
+  await from.fill("11:00");
+  await expect.poll(() => refused.n).toBe(2);
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(from).toHaveValue(fromWas);
+  const today = box.getByLabel("Only today's games Sundays");
+  const todayWas = await today.inputValue();
+  await choose(today, todayWas === "1" ? "0" : "1");
+  await expect.poll(() => refused.n).toBe(4);
+  await expect(today).toHaveValue(todayWas);
+  // A later read keeps the panel's value.
+  const read = page.waitForResponse((r) => r.url().includes("/gameday/state"));
+  await push(request);
+  await read;
+  await expect(today).toHaveValue(todayWas);
+  await expect(from).toHaveValue(fromWas);
+});
+
+test("an effect playlist's effect the panel never got goes back to the panel's", async ({ page, request }) => {
+  const refused = await refuseSaves(page, request);
+  await tab(page, "customize");
+  const effect = page.locator("#fxCard").getByRole("combobox", { name: "Effect 1 in Party" });
+  await expect(effect).toHaveValue("Matrix");
+  await choose(effect, "Drift");
+  await expect.poll(() => refused.n).toBe(2);
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(effect).toHaveValue("Matrix");
+});
+
+test("a remote button the panel never got goes back to the panel's", async ({ page, request }) => {
+  await refuseSaves(page, request);
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  const b1 = page.locator("#remoteBtns .rbtn").nth(0).locator("select");
+  await expect(b1).toHaveValue("fav");
+  await choose(b1, "all");
+  await expect.poll(async () => (await sets(request)).filter((q) => q.remote1).length).toBe(2);
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(b1).toHaveValue("fav");
+  expect((await deviceState(request)).remote[0].v).toBe("fav");
+});
+
+test("a rare planes chip moves on the tap, before the panel answers", async ({ page, request }) => {
+  await reset(request, flTown);
+  await page.goto("/");
+  await pickPage(page, "Flights");
+  await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
+  await expect(page.locator("#flKindChips .chip.on")).toHaveText("Notable");
+  let answer;
+  const answered = new Promise((r) => (answer = r));
+  let waiting = 0;
+  await page.route("**/gameday/set?*", async (route) => {
+    waiting++;
+    await answered;
+    await route.continue();
+  });
+  await page.locator("#flKindChips .chip", { hasText: "Military" }).click();
+  await expect.poll(() => waiting).toBe(1);
+  await expect(page.locator("#flKindChips .chip.on")).toHaveText("Military");
+  await page.locator("#flRareChips .chip", { hasText: "Off" }).click();
+  // Still held: the chip and the row it hides follow the tap.
+  await expect(page.locator("#flRareChips .chip.on")).toHaveText("Off");
+  await expect(page.locator("#flKindChips")).toBeHidden();
+  expect(await sets(request)).not.toContainEqual({ flkind: "1" });
+  answer();
+  await expectSet(request, { flkind: "1" });
+  await expectSet(request, { flrare: "1" });
+  await expect(page.locator("#flRareChips .chip.on")).toHaveText("Off");
+});
+
+test("After the final shows a time the list doesn't offer as its own choice, in order", async ({ page, request }) => {
+  await reset(request, { release: 240 });
+  await page.goto("/");
+  await tab(page, "teams");
+  const release = page.locator("#release");
+  await expect(release).toHaveValue("240");
+  await expect(release.locator("option:checked")).toHaveText("4 min");
+  await expect(release.locator("option")).toHaveText(["30 s", "1 min", "2 min", "4 min", "5 min", "10 min", "15 min", "30 min", "60 min"]);
+  await reset(request, { release: 45 });
+  await page.reload();
+  await expect(release).toHaveValue("45");
+  await expect(release.locator("option")).toHaveText(["30 s", "45 s", "1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "60 min"]);
+  await release.selectOption("300");
+  await expectSet(request, { release: "300" });
+});
+
 test("a setup question whose answer the panel never got goes back to the panel's", async ({ page, request }) => {
   await reset(request, {}, ["set"]);
   await page.goto("/");
