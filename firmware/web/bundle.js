@@ -3612,7 +3612,7 @@ const homeColleges = (state) => {
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
-        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
+        (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -6012,12 +6012,18 @@ const homeColleges = (state) => {
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
+  let fwStateVer = "";      // S.version as it last drew
   const renderUpdate = (u) => {
     const box = $("#fw");
     box.hidden = false;
     box.classList.remove("important");
     fwWaiting = false;
-    const cur = u.current_version ? "v" + u.current_version : "";
+    fwStateVer = (S && S.version) || "";
+    // The update entity has no current_version until its first check, up to
+    // a few minutes after a restart (update_interval: never); the state's
+    // version ("v2026.12.1") is the same build's number.
+    const curVer = u.current_version || fwStateVer.replace(/^v/, "");
+    const cur = curVer ? "v" + curVer : "";
     const latest = u.value ? "v" + u.value : "";
     const st = String(u.state || "").toUpperCase();
     const btn = $("#fwInstall");
@@ -6034,7 +6040,7 @@ const homeColleges = (state) => {
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
-    } else if (st.includes("AVAILABLE") && isNewer(u.value, u.current_version) === false) {
+    } else if (st.includes("AVAILABLE") && isNewer(u.value, curVer) === false) {
       // The device offers any different version; a lower one is a downgrade.
       $("#fwText").textContent = "You're ahead of the latest release, " + cur;
       sub.textContent = "The newest published version is " + latest + ". Nothing to install.";
@@ -6070,7 +6076,7 @@ const homeColleges = (state) => {
           renderUpdate(ents[u.id] || u);
           return;
         }
-        waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
+        waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
     } else if (fwUnreached) {
       $("#fwText").textContent = "Firmware " + cur;
@@ -6128,7 +6134,11 @@ const homeColleges = (state) => {
           const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
           const j = r.ok ? await r.json().catch(() => ({})) : null;
           if (!j) toast("Could not forget " + n.ssid);
-          else if (j.moving) toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+          else if (j.moving) {
+            toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+            followMove();
+            return;
+          }
           else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
           else toast("Forgot " + n.ssid);
         } catch (_) {
@@ -6179,6 +6189,24 @@ const homeColleges = (state) => {
   };
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const bytes = (s) => new TextEncoder().encode(s).length;
+  // After a forget that moves the panel, it's off Wi-Fi a few seconds and
+  // lists no network as connected until it joins the next. Ask again until
+  // one is, so Connected shows and the next Forget warns about the right one.
+  let moveRun = 0;  // a newer forget ends the one before
+  const followMove = async () => {
+    const run = ++moveRun;
+    const until = Date.now() + 90000;
+    while (Date.now() < until) {
+      try {
+        const j = await wifiDoc(3000);
+        if (run !== moveRun) return;
+        renderNetworks(j);
+        if ((j.networks || []).some((x) => x.connected)) return;
+      } catch (_) {}
+      await nap(3000);
+      if (run !== moveRun) return;
+    }
+  };
   // Networks nearby: opening the form asks the panel to scan (POST scan=1,
   // about 4 s, the panel stays on its network) and lists what GET then names
   // under "nearby", strongest first. Tapping one fills in the name. The
@@ -6190,8 +6218,19 @@ const homeColleges = (state) => {
   };
   // The same line as the Wi-Fi card's: weak below -75 dBm.
   const signalWord = (rssi) => (rssi >= -60 ? "Strong" : rssi >= -75 ? "Good" : "Weak");
+  // The name as typed loses spaces at its ends; one picked from the nearby
+  // list, or the same as a saved one, keeps them, since a network's name can
+  // start or end with a space and the panel needs it exactly. A pick stays
+  // exact after Look again misses that network.
+  let netPicked = "";  // the name last tapped in Networks nearby, this form
+  const netNameValue = () => {
+    const raw = $("#netName").value;
+    const exact = raw === netPicked || [...document.querySelectorAll("#netNearby .netpick")].some((b) => b.dataset.ssid === raw) ||
+      (netsDoc.networks || []).some((n) => n.ssid === raw);
+    return exact ? raw : raw.trim();
+  };
   const markNetPick = () => {
-    const name = $("#netName").value.trim();
+    const name = netNameValue();
     document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
   };
   const renderNearby = (j) => {
@@ -6211,6 +6250,7 @@ const homeColleges = (state) => {
       b.appendChild(name);
       b.appendChild(el("span", "val", n.open ? "Open, " + signalWord(n.rssi).toLowerCase() : signalWord(n.rssi)));
       b.onclick = () => {
+        netPicked = n.ssid;
         $("#netName").value = n.ssid;
         $("#netPass").value = "";
         markNetPick();
@@ -6253,6 +6293,7 @@ const homeColleges = (state) => {
     $("#netAddRow").hidden = open;
     scanRun++;
     if (!open) return;
+    netPicked = "";
     $("#netName").value = "";
     $("#netPass").value = "";
     $("#netNearby").innerHTML = "";
@@ -6325,7 +6366,7 @@ const homeColleges = (state) => {
   };
 
   $("#netSave").onclick = async () => {
-    const ssid = $("#netName").value.trim();
+    const ssid = netNameValue();
     const pass = $("#netPass").value;
     if (!ssid || bytes(ssid) > 32) return netMsg("A network name is 1 to 32 characters.");
     if (pass && (pass.length < 8 || bytes(pass) > 64 || (pass.length === 64 && !/^[0-9a-f]{64}$/i.test(pass))))
@@ -7662,6 +7703,7 @@ const homeColleges = (state) => {
     reportSend.textContent = "Try again";
   };
 
+  let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -7679,7 +7721,15 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    es.onopen = () => { setConn(true); answered(); fetchState(); };
+    // A stream that opens again follows a restart or a move to another
+    // network, either of which can change the saved networks list.
+    es.onopen = () => {
+      setConn(true);
+      answered();
+      fetchState();
+      if (streamOpened) loadNetworks(2);
+      streamOpened = true;
+    };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
     es.onerror = () => { setConn(false); fetchState(); };
