@@ -1565,6 +1565,15 @@ static void test_schedule() {
 // The weekend read with the page down (f1_watch_every): the Scoreboard
 // only watches for a session, so with none within a day it waits for the
 // next one it knows of. Times worked out by hand from the constants.
+// The clock time of the weekend read after the one at read_at, found the way
+// the main loop does (f1_due_): asking each minute whether it is due.
+static int64_t next_week_read(const F1Weekend &w, bool page_up, int64_t read_at) {
+  int64_t t = read_at;
+  while (t - read_at < (int64_t) (f1_week_wait(w, page_up, read_at, t) / 1000))
+    t += 60;
+  return t;
+}
+
 static void test_watch() {
   const int64_t t0 = 1800000000;
   F1Weekend w;
@@ -1641,9 +1650,24 @@ static void test_watch() {
   int64_t t = t0;
   while (t < gap.next_race - kF1WatchNextGpS) {
     reads++;
-    t += f1_watch_every(gap, t) / 1000;
+    t = next_week_read(gap, false, t);
   }
   CHECK_EQ(reads, 36);
+  // The wait is the one worked out at the read, not one that shrinks as the
+  // wake nears: a read 5 h before the wake has the next 5 h later, not 2.5 h
+  const int64_t wake = gap.next_race - kF1WatchNextGpS;
+  CHECK_EQ(next_week_read(gap, false, wake - 5 * 3600) - (wake - 5 * 3600), (int64_t) 5 * 3600);
+  // and the read after it comes 10 minutes on, inside four days of the race
+  CHECK_EQ(next_week_read(gap, false, wake) - wake, (int64_t) (kF1WeekendMs / 1000));
+  // A Tuesday night, 60 h before FP1: reads at 6 h, 12 h, 18 h, 24 h, 30 h,
+  // then 36 h, a day before FP1, and every 10 minutes from there
+  reads = 0;
+  for (t = t0; t < t0 + 3600 * 36; t = next_week_read(tue, false, t))
+    reads++;
+  CHECK_EQ(reads, 6);
+  CHECK_EQ(t, t0 + 3600 * 36);
+  // With the page up the weekend is read every 10 minutes, whatever the wake
+  CHECK_EQ(next_week_read(gap, true, t0) - t0, (int64_t) (kF1WeekendMs / 1000));
 }
 
 static void test_settings() {

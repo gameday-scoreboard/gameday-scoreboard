@@ -8627,7 +8627,7 @@ uint8_t GamedayComponent::f1_due_() {
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const F1Data &d = this->f1_data_;
   // With the page down it waits for the next session it knows of.
-  const uint32_t week_every = d.on ? ::espn::f1_weekend_every(d.week, tnow) : ::espn::f1_watch_every(d.week, tnow);
+  const uint32_t week_every = ::espn::f1_week_wait(d.week, d.on, d.week_t, tnow);
   if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= week_every))
     return 1;
   if (d.fail.waiting(now) || !d.on)
@@ -8651,6 +8651,7 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
   j.f1_now = (int64_t) this->time_->timestamp_now();
   if (kind == 1) {
     this->f1_data_.week_ms = now;
+    this->f1_data_.week_t = j.f1_now;
   } else {
     F1Data &d = this->f1_data_;
     const int s = ::espn::f1_active(d.week, j.f1_now);
@@ -11380,8 +11381,10 @@ void GamedayComponent::read_golf_courses_() {
   ::espn::GolfBoardCut cut = b.cut;
   const bool ok = ::espn::parse_golf_courses_from(src, id, courses, cut);
   container->end();
-  if (this->job_moot_)
-    return;  // the whole read is dropped (apply_golf_job_), the cut's try with it
+  if (this->job_moot_) {
+    j.golf_stopped = true;  // the whole read is dropped (apply_golf_job_), the cut's try with it
+    return;
+  }
   if (!ok) {
     ESP_LOGW(TAG, "Golf: course read for event %u (read %u for the cut) failed after %u bytes",
              (unsigned) b.event_id, (unsigned) b.cut.tries, (unsigned) reader.total());

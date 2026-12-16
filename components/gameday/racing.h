@@ -1120,6 +1120,14 @@ inline uint32_t f1_watch_every(const F1Weekend &w, int64_t now) {
   return (uint32_t) (wake - now) * 1000u;
 }
 
+// How long after the weekend read that started at read_at the next is due,
+// worked out at now. With the page up the weekend is read every few minutes
+// from now; with it down the wait is the one worked out at the last read,
+// as logged then, not one that shrinks as the next session nears.
+inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, int64_t now) {
+  return page_up ? f1_weekend_every(w, now) : f1_watch_every(w, read_at);
+}
+
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it.

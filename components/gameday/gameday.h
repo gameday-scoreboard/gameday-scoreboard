@@ -1658,6 +1658,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
+    int64_t week_t{0};       // and its clock time, for the wait with the page down (f1_week_wait)
     uint32_t week_ok_ms{0};  // and of the last that worked
     uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
     // and of the last whose order and status both read. Written by the main
