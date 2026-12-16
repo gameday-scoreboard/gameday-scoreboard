@@ -142,7 +142,7 @@ The panel reads the forecast every 30 minutes, and once right after you set a to
 
 The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the forecast comes from
 

@@ -2457,6 +2457,20 @@ for (const [what, wx, words] of [
   });
 }
 
+// The panel's cached document keeps the wait it had when it was built; the
+// live ages win, so the countdown moves between rebuilds.
+test("between games: weather's countdown comes from the live ages", async ({ page, request }) => {
+  await reset(request, {
+    town: "75019", wxon: true,
+    wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 540 },
+    ages: { wx_read_s: -1, wx_wait_s: 240, fl_read_s: -1, fl_wait_s: 0 },
+  });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(page.locator("#wxRead")).toHaveText("Couldn't reach Open-Meteo, tries again in 4 minutes.");
+});
+
 test("between games: firmware from before the weather card leaves the block out", async ({ page, request }) => {
   await reset(request, { town: null, wxon: null });
   await page.goto("/");

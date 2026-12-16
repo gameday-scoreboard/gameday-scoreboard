@@ -7373,6 +7373,10 @@ void GamedayComponent::set_town(const std::string &town) {
   if (this->wx_page_.town_by != kTownByOwner) {
     this->wx_page_.town_by = kTownByOwner;
     this->wx_page_pref_.save(&this->wx_page_);
+    // Written now: the same town, the guess said yes to, returns below
+    // without save_wx_, and a power cut inside ESPHome's minute brought the
+    // question back.
+    this->sync_prefs_();
     this->rebuild_state_(&this->last_fields_);  // the guess's question goes
   }
   if (t == this->wx_.town) {
@@ -8090,10 +8094,13 @@ uint32_t GamedayComponent::fl_wait_s_() const {
   // Copied before the clock is read, as in ages_json_, which calls this on
   // the web server task.
   const uint32_t fail_ms = this->fl_fail_ms_, backoff_ms = this->fl_backoff_ms_;
-  if (fail_ms == 0)
-    return 0;
-  const uint32_t since = millis() - fail_ms;
-  return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
+  return ::espn::backoff_wait_s(fail_ms, backoff_ms, millis());
+}
+
+uint32_t GamedayComponent::wx_wait_s_() const {
+  // On the web server task too (ages_json_): copied before the clock is read.
+  const uint32_t fail_ms = this->wx_fail_ms_, backoff_ms = this->wx_backoff_ms_;
+  return ::espn::backoff_wait_s(fail_ms, backoff_ms, millis());
 }
 
 int GamedayComponent::fl_route_index_() const {
@@ -9604,10 +9611,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     wx["lon"] = this->wx_.lon;
     wx["lookup"] = this->wx_lookup_status_;
     wx["read"] = this->wx_status_;
-    if (this->wx_fail_ms_ != 0) {
-      uint32_t since = millis() - this->wx_fail_ms_;
-      wx["wait_s"] = since < this->wx_backoff_ms_ ? (this->wx_backoff_ms_ - since) / 1000 : 0;
-    }
+    if (this->wx_fail_ms_ != 0)
+      wx["wait_s"] = this->wx_wait_s_();
     if (this->weather_on() &&
         ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
       wx["held"] = true;
@@ -10040,9 +10045,10 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
   const uint32_t ufc_ms = this->ufc_.ok_ms;
   const uint32_t now = millis();
-  char buf[128];  // ages_json's widest is 121 characters
-  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), ::espn::read_age_s(fl_ms, now),
-                    this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now), ::espn::read_age_s(ufc_ms, now));
+  char buf[152];  // ages_json's widest is 144 characters
+  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
+                    ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
+                    ::espn::read_age_s(ufc_ms, now));
   return buf;
 }
 
