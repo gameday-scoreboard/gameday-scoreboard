@@ -977,6 +977,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
+    flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
@@ -1195,6 +1196,11 @@ const homeColleges = (state) => {
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
+        // The playlist, effect playlist and remote cards redraw only when
+        // their signature changes, and they skipped the redraw the tap made
+        // (the focus was in them). Back on the panel's value, the signature
+        // matches again, so forget it or they'd keep the tapped choice.
+        listSig = fxSig = remoteSig = "";
         redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
@@ -1679,7 +1685,18 @@ const homeColleges = (state) => {
     if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
     if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
-    if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
+    if (document.activeElement !== releaseSelect) {
+      // The app, a backup or a request can save any time from 30 s to an
+      // hour (45, 240): shown as its own choice, in order, not as a blank.
+      const v = String(S.release || 30);
+      if (!Array.from(releaseSelect.options).some((o) => o.value === v)) {
+        const w = Number(v);
+        const o = el("option", null, w < 60 ? w + " s" : Math.floor(w / 60) + " min" + (w % 60 ? " " + (w % 60) + " s" : ""));
+        o.value = v;
+        releaseSelect.insertBefore(o, Array.from(releaseSelect.options).find((x) => Number(x.value) > w) || null);
+      }
+      releaseSelect.value = v;
+    }
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
@@ -6478,7 +6495,15 @@ const homeColleges = (state) => {
     const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
     show();
     r.oninput = show;
-    r.onchange = () => onSet(Number(r.value));
+    // A level the panel didn't take goes back to the last one it did (an
+    // onSet that answers false; Brightness answers nothing and sends again).
+    let known = r.value;
+    r.onchange = async () => {
+      const v = r.value;
+      const ok = await onSet(Number(v));
+      if (ok === false && r.value === v) { r.value = known; show(); }
+      else if (ok === true) known = v;
+    };
     row.append(l, r, val);
     return row;
   };
