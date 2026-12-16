@@ -7,7 +7,10 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <new>
+
 #include "flights_scene.h"
+#include "psram.h"
 
 // Built for size, as flights.h is.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -119,7 +122,9 @@ struct FlrBox {
 };
 
 // What a name on the scope keeps clear of: home, the planes, their trails
-// and the names already there. The corners come in any order.
+// and the names already there. The corners come in any order. 1,172 B, too
+// much for the loop task's stack once kF1Texts went to 40, so it is made
+// once in PSRAM (flr_taken) and only the 128x128 scope ever makes it.
 struct FlrTaken {
   FlrBox b[1 + 2 * kSkyMax + kF1Texts];
   uint8_t n{0};
@@ -146,11 +151,22 @@ inline bool flr_name(F1Frame &f, FlrTaken &taken, int x, int y, int bottom, cons
   return true;
 }
 
+// The scope's box list, emptied for a frame. Only the loop task draws the
+// Flights page (gd_fl_draw in pages/flights.yaml), so one list serves every
+// frame.
+inline FlrTaken &flr_taken() {
+  static FlrTaken *taken = nullptr;
+  if (taken == nullptr)
+    taken = new (psram_alloc(sizeof(FlrTaken))) FlrTaken();
+  taken->n = 0;
+  return *taken;
+}
+
 // North, the rings' distances, and the planes' names, the gold one's first
 // and then the nearest. One that has no room beside, under or over its
 // plane is left out.
 inline void flr_names(F1Frame &f, const FlrScope &sc, const FlScene &s, int bottom) {
-  FlrTaken taken;
+  FlrTaken &taken = flr_taken();
   int x, y;
   taken.add(sc.cx - 1, sc.cy - 1, sc.cx + 1, sc.cy + 1);
   for (uint8_t i = 0; i < s.sky->n; i++) {

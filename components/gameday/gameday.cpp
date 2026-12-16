@@ -1840,7 +1840,23 @@ void GamedayComponent::fx_show_() {
   });
 }
 
+void GamedayComponent::set_fx_held(bool on) {
+  if (on == this->fx_held_)
+    return;
+  this->fx_held_ = on;
+  const uint32_t now = millis();
+  if (on) {
+    this->fx_held_ms_ = now;
+    return;
+  }
+  // The effect up when Show now came keeps the rest of its time.
+  if (this->fx_player_.list != 0)
+    this->fx_player_.next_ms += now - this->fx_held_ms_;
+}
+
 void GamedayComponent::fx_tick_() {
+  if (this->fx_held_)
+    return;  // paused under Show now (set_fx_held)
   if (!::espn::fx_due(this->fx_player_, millis()))
     return;
   ::espn::fx_advance(this->fx_().store, this->fx_player_, random_uint32());
@@ -7474,7 +7490,7 @@ void GamedayComponent::run_wx_job_() {
   bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
-                                             : ::espn::parse_forecast_from(source, j.wx_forecast);
+                                             : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
@@ -8546,9 +8562,10 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
       j.f1_event = d.week.event;
       j.f1_comp = d.week.s[s].comp;
       ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
-      // A bigger screen shows every car's gap at once, whatever scenes are picked
-      j.f1_nids = ::espn::f1_pick_reads(d.race, d.big ? ::espn::kF1AllScenes : d.prefs.scenes, this->f1_follow_(), now,
-                                        j.f1_ids, ::espn::kF1StatReads);
+      // A bigger screen, or three in a row with its tower, shows every car's
+      // gap at once, whatever scenes are picked
+      const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;
+      j.f1_nids = ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads);
     }
     this->f1_data_.round_ms = now;
   }
@@ -8763,6 +8780,7 @@ void GamedayComponent::apply_f1_job_() {
 ::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
   F1Data &d = this->f1_data_;
   d.big = ::espn::f1_big(f);
+  d.every = ::espn::f1_reads_every_car(f);
   const uint32_t now = millis() == 0 ? 1 : millis();
   ::espn::F1PageIn in;
   in.race = &d.race;

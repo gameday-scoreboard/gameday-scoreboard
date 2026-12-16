@@ -733,6 +733,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // in this: the panel taking the screen back is not the owner picking a
   // page, so the effect between games comes back when the reason ends.
   void set_fx_yielding(bool on) { this->fx_yielding_ = on; }
+  // Show now over the Effects page (media_card.cpp, pages/effects.yaml): a
+  // Show now picture is on the screen, and the effect is paused under it.
+  // While held, LVGL draws the picture, the effect's loop is parked, Showing
+  // stays Effects and the effect playlist's clock stops; at the end the
+  // playlist's next effect is due as much later as the picture was up.
+#ifdef USE_STORAGE
+  bool show_now_up() const;
+#else
+  bool show_now_up() const { return false; }
+#endif
+  bool fx_held() const { return this->fx_held_; }
+  void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
   // ListIcon) while it shows that playlist's name, white and no icon for
@@ -1202,7 +1214,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool library_show_(uint32_t id);  // the picture card
   void library_hide_();
   void library_now_(uint32_t id);   // Show now
-  void library_now_end_();
+  void library_now_end_(bool tell = true);  // tell: fire "show_now_done" for pages/effects.yaml
 #endif
   void library_setup_();
   void handle_library_(AsyncWebServerRequest *request);
@@ -1628,6 +1640,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsF1 prefs{};
     bool on{false};          // the F1 page is up on a lit screen
     bool big{false};         // that screen is a bigger one (f1_big), known from its first frame
+    bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
     uint32_t week_ok_ms{0};  // and of the last that worked
@@ -2002,6 +2015,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_ours_{false};
   bool fx_own_change_{false};
   bool fx_yielding_{false};
+  bool fx_held_{false};       // main loop only (set_fx_held)
+  uint32_t fx_held_ms_{0};    // when the hold began
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);

@@ -550,7 +550,7 @@ const homeColleges = (state) => {
           <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
           <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
           <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
           <p class="hint" id="libNote" hidden></p>
           <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
         </div>
@@ -606,7 +606,7 @@ const homeColleges = (state) => {
           </div>
           <div id="backup" hidden>
             <div class="sub">Backup</div>
-            <p class="hint">Save settings to a file, or copy them to another panel.</p>
+            <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
             <input type="file" id="bkFile" accept=".json,application/json" hidden>
             <p class="hint" id="bkNote" role="status" hidden></p>
@@ -737,7 +737,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It keeps the pictures on the Pictures tab; to clear those too, delete them there first.</span></p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -1153,9 +1153,11 @@ const homeColleges = (state) => {
       }
       if (!ok) {
         // A redraw skips the box with the focus, and a dropdown keeps it after
-        // a choice (a number box after Enter). So the box this came from gives
-        // it up for the redraw, or it would keep what the panel never got.
-        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        // a choice (a number box after Enter, a slider, time or day box after
+        // a change). So the box this came from gives it up for the redraw, or
+        // it would keep what the panel never got.
+        const box = from === document.activeElement
+          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
         overlay();
         renderAll();
@@ -2387,8 +2389,8 @@ const homeColleges = (state) => {
     const on = mine.some((f) => f.id === id);
     if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
     const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
-    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
-    toast((on ? "Stopped following " : "Following ") + name);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") })
+      .then((ok) => { if (ok) toast((on ? "Stopped following " : "Following ") + name); });
   };
   // ESPN's search covers every sport unless asked for one; its fighters have
   // sport "mma". Two can share a name, so a tile has the fighter's picture
@@ -2653,16 +2655,15 @@ const homeColleges = (state) => {
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
-      setGD({ keepfav: key });
-      return toast("The " + t[3] + " are a favorite now");
+      setGD({ keepfav: key }).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
+      return;
     }
     if (favKeys.includes(key)) {
-      postFavs(favKeys.filter((k) => k !== key));
-      return toast("Removed the " + t[3]);
+      postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Removed the " + t[3]); });
+      return;
     }
     if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-    postFavs(favKeys.concat([key]));
-    toast("Added the " + t[3]);
+    postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
   // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
   // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
@@ -3908,6 +3909,7 @@ const homeColleges = (state) => {
       return;
     }
     $("#tab-pictures").hidden = !L;
+    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
@@ -3927,6 +3929,8 @@ const homeColleges = (state) => {
     $("#libSelBar").hidden = !libPick;
     $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
     $("#libDel").disabled = !libPick || !libPick.size;
+    const all = !!libPick && items.length > 0 && libPick.size === items.length;
+    $("#libAll").textContent = all ? "Select none" : "Select all";
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3963,6 +3967,13 @@ const homeColleges = (state) => {
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  // The whole library at once, to clear it before the panel goes to someone
+  // else: Factory Reset keeps the pictures.
+  $("#libAll").onclick = () => {
+    const items = (L && L.items) || [];
+    libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
+    libRender();
+  };
   $("#libDel").onclick = async () => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
@@ -5190,13 +5201,13 @@ const homeColleges = (state) => {
     tile.appendChild(el("div", "a", LEAGUES[tour].name));
     tile.onclick = () => {
       if (favKeys.includes(key)) {
-        postFavs(favKeys.filter((k) => k !== key));
-        return toast("Stopped following " + name);
+        postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Stopped following " + name); });
+        return;
       }
       if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
       // The name goes with the follow; the panel keeps it (fav_names.h).
-      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]));
-      toast("Following " + name);
+      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
+        .then((ok) => { if (ok) toast("Following " + name); });
     };
     return tile;
   };
@@ -6311,19 +6322,35 @@ const homeColleges = (state) => {
   // A setup other than the one the panel ran undoes those. A second one picked
   // in the same run also puts back what the first one set and it doesn't, as
   // it was when the walkthrough opened.
-  const applySetup = (k) => {
+  const applySetup = (k, w = wiz) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
-    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
-    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    const from = SETUPS.find((s) => s.k === w.applied && s.k !== k);
+    const base = k === w.was ? w.before : Object.assign({}, w.before, w.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== w.was ? Object.keys(w.left) : []);
     for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    const w = wiz;
     const was = w.applied;
     w.setup = w.applied = k;
     // One the panel never got isn't applied, so Next sends it again.
-    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
+    const sent = setGD(params).then((ok) => {
+      if (!ok && w.applied === k) w.applied = was;
+      return ok;
+    });
+    w.sending = { k, sent };
+  };
+  // Next sends the marked setup unless the panel has it. A Next tapped before
+  // the panel answered the pick sends it again once the panel says it never
+  // got it, though the walkthrough has moved on (or closed), unless another
+  // setup was picked or another walkthrough opened in the meantime.
+  const setupNext = () => {
+    const w = wiz;
+    if (w.setup !== w.applied) return applySetup(w.setup);
+    const s = w.sending;
+    if (!s) return;
+    s.sent.then((ok) => {
+      if (!ok && w.setup === s.k && w.applied !== s.k && (!wiz || wiz === w)) applySetup(s.k, w);
+    });
   };
   // onPick can return its post's answer: one the panel never got puts the mark
   // back on the last choice it has.
@@ -6864,7 +6891,7 @@ const homeColleges = (state) => {
         body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
         body.appendChild(brightnessRow());
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y1: {
       title: "What you watch",
@@ -6959,7 +6986,7 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
         body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y4: {
       title: "Big moments",

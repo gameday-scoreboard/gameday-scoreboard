@@ -29,6 +29,15 @@ inline uint8_t f1_big_scenes(const F1Race &r) {
   return r.flag == F1Flag::CHECKER ? 0 : (uint8_t) (1 << (uint8_t) F1Scene::TRACK);
 }
 
+// Three modules in a row (192x64): the 128x64 page with a short timing
+// tower beside it (f1_three_wide below).
+inline bool f1_tower_beside(const F1Frame &f) { return !f1_big(f) && f.w >= 192 && f.h == 64; }
+
+// Whether the screen shows gaps for cars the owner's scenes may not need,
+// a bigger screen or three in a row with its tower: then each round reads
+// drivers for every scene (f1_pick_reads), not only the ones picked.
+inline bool f1_reads_every_car(const F1Frame &f) { return f1_big(f) || f1_tower_beside(f); }
+
 enum class F1Look : uint8_t { TRACK, TOWER, COUNT };
 // How long each look stays up, as the Flights page's do.
 constexpr uint32_t kF1LookMs = 24000;
@@ -542,7 +551,7 @@ inline F1Screen f1_three_wide(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
 // Draws one frame of the F1 page at any size.
 inline F1Screen f1_page_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   if (!f1_big(f))
-    return f.w >= 192 && f.h == 64 ? detail::f1_three_wide(f, in, ps) : f1_draw(f, in, ps);
+    return f1_tower_beside(f) ? detail::f1_three_wide(f, in, ps) : f1_draw(f, in, ps);
   f.nt = 0;
   if (f.px != nullptr)
     memset(f.px, 0, sizeof(uint16_t) * (f.stride > 0 ? f.stride : f.w) * f.h);

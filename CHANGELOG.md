@@ -62,11 +62,12 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board, the countdown and the tale of the tape fill it too
 - ✈️ **Flights**: a fifth **Look**, **The trip**, draws the plane's route as a line with the plane moving along it, and where it is in its flight, like **Climbing out of DFW** or **Landing at DAL in 6 min**. **Take turns** includes it when the plane's route is known
-- 🖼️ **Pictures** tab on a Waveshare board with a storage area: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once
+- 🖼️ **Pictures** tab on a Waveshare board with a storage area: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once, or all of them. The pictures stay through a factory reset
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 
 ### 🐛 Fixes
 
+- ↩️ On the device page, **Night brightness**, the night **Starts at** and **Ends at** times and the date countdown's **Day** go back to what the panel has when a change doesn't get through, and a team, golfer or fighter is called added or followed only once the panel has it
 - 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration plays in the middle, over the card between games, where it played in the top half and the card's bottom rows showed under the confetti
@@ -76,8 +77,14 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 📋 A playlist's **Plays on** hours still start, and still end on what played before, when the power goes out right as they switch, where the panel could skip that night's hours or stay on the playlist every night after
 - 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
+- 🕑 **Weather** page the evening before the clocks change: the next hours, **Rain after**, the day ahead's hours and the next sunrise follow the clock past 2 AM, where they were an hour off until the next read
 - 🌅 **Weather** page on a single 64x64 panel: a sunrise from 10 AM on, as in Alaska in winter, reads **Rise 10:15** and fits the line, where **Sunrise 10:15** was a letter too long for it
 - ⏱️ Between overtimes the clock row reads **End 2OT**, **End 3OT** and so on, where ESPN's "End of 2nd OT" ran past both edges of a 128-wide board and lost a letter on a 64x64 panel
+- 📶 A network name typed wrong on the panel's hotspot page, while your router is down or in setup after **Reset Wi-Fi**, is no longer saved when the panel restarts before joining it. It's tried for a minute, then left off **Wi-Fi networks**, where it was tried first at every start and pushed the bottom network off a full list
+- ✈️ **Flights**, **Out the window** on a 192x64 screen: a long airline name, like **Air Wisconsin**, is left out where it would run into the route, where the two were drawn over each other
+- 📡 **ADS-B receiver** takes the address of a map that ends in its page file, like **http://192.168.1.50/dump1090/gmap.html**, where the panel quietly read adsb.lol instead
+- 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**
+- 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
 
 ## v2026.12.1
 

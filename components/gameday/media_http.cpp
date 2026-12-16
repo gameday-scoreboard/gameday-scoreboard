@@ -25,6 +25,8 @@
 
 #include <esp_heap_caps.h>
 #include <esp_http_server.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "esphome/core/log.h"
 
@@ -93,6 +95,7 @@ struct FileOut {
   httpd_req_t *req;
   uint8_t kind;
   size_t sent;
+  bool send_failed;  // a send to the client failed, so a stop isn't the file's fault
 };
 
 bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
@@ -103,11 +106,32 @@ bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
     // starts from a random one, so a browser may keep a file a day.
     httpd_resp_set_hdr(f->req, "Cache-Control", "max-age=86400");
   }
-  if (httpd_resp_send_chunk(f->req, reinterpret_cast<const char *>(data), len) != ESP_OK)
+  if (httpd_resp_send_chunk(f->req, reinterpret_cast<const char *>(data), len) != ESP_OK) {
+    f->send_failed = true;
     return false;
+  }
   f->sent += len;
   return true;
 }
+
+// The library's work (an upload's writes and check, sending a file, a
+// delete, a rename) runs below the main loop. The web server's task sits
+// above it (priority 5 to the loop's 1) and lands on the loop's core, so
+// an upload's flash writes, the free-space read and the list's save held
+// the screen for as long as they took, up to a second on a fuller library.
+// The flash code waits on the chip in the calling task, so at the idle
+// priority the main loop takes the core back whenever it has work, and
+// the library gets the time the loop and the network leave.
+class BelowMainLoop {
+ public:
+  BelowMainLoop() : was_(uxTaskPriorityGet(nullptr)) { vTaskPrioritySet(nullptr, tskIDLE_PRIORITY); }
+  ~BelowMainLoop() { vTaskPrioritySet(nullptr, this->was_); }
+  BelowMainLoop(const BelowMainLoop &) = delete;
+  BelowMainLoop &operator=(const BelowMainLoop &) = delete;
+
+ private:
+  UBaseType_t was_;
+};
 
 struct ListOut {
   ::espn::PsString *out;
@@ -147,6 +171,7 @@ void GamedayComponent::library_setup_() {
 void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
   if (this->media_ == nullptr)
     return;
+  const BelowMainLoop below;
   if (index == 0)
     this->media_->begin(total);
   this->media_->append(data, len);
@@ -156,24 +181,37 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   MediaStore *store = this->media_ != nullptr && this->media_->ready() ? this->media_ : nullptr;
   httpd_req_t *req = *request;
   const Query query(req);
+  const BelowMainLoop below;
   if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
     if (store == nullptr || !store->find(query.id("file"), it)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;
     }
-    FileOut f{req, it.kind, 0};
-    if (store->send(it.id, send_chunk, &f)) {
+    FileOut f{req, it.kind, 0, false};
+    const FileSendEnd end = file_send_end(store->send(it.id, send_chunk, &f), f.send_failed, f.sent);
+    if (end == FileSendEnd::SENT) {
       httpd_resp_send_chunk(req, nullptr, 0);
-    } else if (f.sent == 0) {
+      return;
+    }
+    if (end == FileSendEnd::UNREAD) {
       ESP_LOGW(TAG, "Picture %u couldn't be read", (unsigned) it.id);
       request->send(500, "application/json", "{\"error\":\"The panel couldn't read that picture.\"}");
-    } else {
-      // Closed without the last chunk, so the browser takes it as a failed
-      // download and doesn't keep half a picture for a day.
-      ESP_LOGW(TAG, "Picture %u stopped after %u bytes", (unsigned) it.id, (unsigned) f.sent);
-      httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
+      return;
     }
+    // A client that went away (a tab closed mid-load) is no fault of the
+    // panel's, so it is logged at INFO, out of the problem report's
+    // warnings.
+    if (end == FileSendEnd::CLIENT_GONE)
+      ESP_LOGI(TAG, "Picture %u: the client went away after %u bytes", (unsigned) it.id, (unsigned) f.sent);
+    else
+      ESP_LOGW(TAG, "Picture %u stopped after %u bytes", (unsigned) it.id, (unsigned) f.sent);
+    // Closed without the last chunk, so the browser takes it as a failed
+    // download and doesn't keep half a picture for a day.
+    const esp_err_t closed = httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
+    if (closed != ESP_OK)
+      ESP_LOGW(TAG, "Couldn't close the reply for picture %u (%s); it may stay open until the browser drops it",
+               (unsigned) it.id, esp_err_to_name(closed));
     return;
   }
   if (request->method() == HTTP_GET) {

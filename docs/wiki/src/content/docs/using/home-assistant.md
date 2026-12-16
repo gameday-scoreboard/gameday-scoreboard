@@ -39,7 +39,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 
 A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readings (**Free Heap (PSRAM)**, **Free Heap (internal)** and **Largest Free Block (internal)**), are there but turned off until you turn them on in Home Assistant.
 
-Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Game-day wake**, **After the game**, the **Between games** cards, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page or in the app. To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
+Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Game-day wake**, **After the game**, the **Between games** cards, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app, or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
 A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
 
@@ -140,6 +140,7 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 - Turn the panel on before kickoff and off at bedtime with the panel's light, or turn its brightness down at night.
 - Switch **Mode** or **Playlist** for the evening's game.
 - Install updates on your own schedule with the **Firmware** entity.
+- Change a setting that has no entity, like **Game-day wake** or the night schedule's hours, with a web request from a [RESTful Command](https://www.home-assistant.io/integrations/rest_command/). Every setting's key is on the [Local API](/using/local-api/) page.
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
 
