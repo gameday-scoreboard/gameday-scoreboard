@@ -171,8 +171,9 @@ def version_variant(hub, folder):
     except Exception as err:
         if "-beta." not in version:
             raise
-        # Betas since 2026.12.1 went out with folders, so the beta keeps its
-        # folders and skips only the copy under the old plain names.
+        # Every beta numbered after 2026.12.1 went out with folders, so the
+        # beta keeps its folders and skips only the copy under the old plain
+        # names.
         print(f"::warning::{folder.name}: GitHub didn't say whether {version} went out without folders, "
               f"so its files aren't copied under their plain names: {err}")
         plain = None
