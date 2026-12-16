@@ -854,6 +854,8 @@ const homeColleges = (state) => {
   // so a reload stays on it.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
+  // What a tab does when it opens: the Pictures tab builds its grid then.
+  const paneOpens = {};
   const showPane = (k) => {
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
@@ -865,6 +867,7 @@ const homeColleges = (state) => {
     }
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
+    if (paneOpens[k]) paneOpens[k]();
   };
   paneTabs.forEach((b) => {
     b.onclick = () => {
@@ -898,6 +901,21 @@ const homeColleges = (state) => {
   // (older builds). Control URLs are /{domain}/{entity name}/{action}, matched
   // against the entity's name, so the name is what goes in the URL.
   const domainOf = (e) => e.domain || String(e.id || "").split(/[\/-]/)[0];
+  // A panel that lost power takes the connection and never answers, so every
+  // post to it gives up after 8 seconds: a tap, the toast after it and the
+  // settings posts queued behind it all wait on the answer. read(r) runs
+  // inside the limit, for an answer whose body is read too.
+  const ANSWER_MS = 8000;
+  const fetchIn = async (url, init, read = (r) => r) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+    try {
+      return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
     const domain = domainOf(e);
@@ -906,16 +924,18 @@ const homeColleges = (state) => {
       ? "?" + Object.entries(params).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&")
       : "";
     try {
-      const r = await fetch(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
+      const r = await fetchIn(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       return true;
     } catch (e) {
-      if (attempt < 1) {
-        // The device only has a handful of sockets; a busy moment is normal.
+      const why = whyNot(e);
+      // The device only has a handful of sockets; a busy moment is normal.
+      // 8 seconds of silence isn't, and gets no second try.
+      if (attempt < 1 && why !== "no answer") {
         await new Promise((res) => setTimeout(res, 500));
         return post(id, action, params, attempt + 1);
       }
-      toast("Device did not respond (" + (e.message || "network") + "). Try again.");
+      toast("Device did not respond (" + why + "). Try again.");
       return false;
     }
   };
@@ -993,10 +1013,21 @@ const homeColleges = (state) => {
     cards: (a, b) => (a || []).map((c) => c.id + ":" + c.on).join() === (b || []).map((c) => c.id + ":" + c.on).join(),
   };
   const same = (k, a, b) => (sameForm[k] ? sameForm[k](a, b) : a === b);
+  // A playlist's teams are places in one list of favorites: the panel's
+  // (D.favs) for its playlists, the page's at the tap for held ones. While
+  // a moved or removed favorite is held, those places name other teams in
+  // S.favs, so each team is found again by key there. The places are sorted,
+  // as the panel and stateForm.lists list them.
+  const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
+    f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
+  }));
   const overlay = () => {
     if (!D) return;
     S = Object.assign({}, D);
     for (const k of Object.keys(held)) S[k] = held[k].v;
+    const from = held.lists ? held.lists.slots : (D.favs || []).map(refKey);
+    const to = (S.favs || []).map(refKey);
+    if (S.lists && from.join() !== to.join()) S.lists = replaceLists(S.lists, from, to);
     game = S.game || null;
   };
 
@@ -1090,26 +1121,19 @@ const homeColleges = (state) => {
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
   const postSet = async (params, attempt = 0) => {
-    // A panel that lost power never answers; the next post in the queue
-    // can't wait on it forever.
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
     let why = "";
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
+      const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
       if (r.ok) return true;
       // The panel said no and why (celebnow): its words, and no second try.
-      if (r.status === 409) {
-        const j = await r.json().catch(() => ({}));
-        toast(j.error || "The panel can't do that now.");
+      if (r.no) {
+        toast(r.no.error || "The panel can't do that now.");
         return false;
       }
       why = "HTTP " + r.status;
     } catch (e) {
-      why = e.name === "AbortError" ? "no answer" : e.message || "network";
-    } finally {
-      clearTimeout(timer);
+      why = whyNot(e);
     }
     // A busy moment gets one more try; 8 seconds of silence doesn't.
     if (attempt < 1 && why !== "no answer") {
@@ -1123,6 +1147,16 @@ const homeColleges = (state) => {
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
+  // A redraw that throws still reports the error, after the post and its
+  // answer have gone through.
+  const redraw = () => {
+    try {
+      overlay();
+      renderAll();
+    } catch (e) {
+      setTimeout(() => { throw e; });
+    }
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
@@ -1133,13 +1167,15 @@ const homeColleges = (state) => {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
+    // The favorites its places count in (overlay).
+    if (mine.lists) mine.lists.slots = favSlots.slice();
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
     if (mine.live) {
       mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
-    if (Object.keys(mine).length) { overlay(); renderAll(); }
+    // The post is queued before the redraw, so a drawing bug can't stop a save.
     const run = setQueue.then(() => postSet(params)).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
@@ -1154,27 +1190,32 @@ const homeColleges = (state) => {
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
-        overlay();
-        renderAll();
+        redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
     setQueue = run;
+    if (Object.keys(mine).length) redraw();
     return run;
   };
   // The rest of an action's params go as a form body: a banner can pass the
   // 512 bytes the panel takes in an address, and the panel reads a body first.
+  // true once the panel has answered, so a toast that says it happened waits for that.
   const doAction = async (name, params) => {
+    let why;
     try {
       const init = { method: "POST" };
       if (params) Object.assign(init, { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) });
-      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name), init);
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      const r = await fetchIn("/gameday/action?do=" + encodeURIComponent(name), init);
+      if (r.ok) return true;
+      why = "HTTP " + r.status;
     } catch (e) {
-      toast("Device did not respond (" + (e.message || "network") + ")");
+      why = whyNot(e);
     }
+    toast("Device did not respond (" + why + ")");
+    return false;
   };
 
   // Every ping calls this. A panel that stops answering says so on the board.
@@ -1296,8 +1337,11 @@ const homeColleges = (state) => {
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
     if (!buf) return;
+    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
+    // to whatever fits, so the whole screen shows.
     const room = Math.max(160, $("#board").clientWidth - 36);
-    const p = Math.max(2, Math.min(Math.floor(room / w), Math.floor(384 / h), 8));
+    const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
+    const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
     const dpr = window.devicePixelRatio || 1;
     const cw = w * p, ch = h * p;
     if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
@@ -1643,7 +1687,9 @@ const homeColleges = (state) => {
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
       const set = (S.next || []).filter((n) => n.t && n.t.id).length;
-      const shown = (S.next || []).find((n) => n.slot === S.shown);
+      // Only a favorite's row: the team's upcoming games ride in next too,
+      // with no slot, and shown is left out outside Favorite teams.
+      const shown = (S.next || []).find((n) => n.t && n.slot === S.shown);
       const playing = playingList();
       // Says why the board shows what it does. Locked covers the lead-in
       // before kickoff and the stretch after the final, not only the game.
@@ -1801,7 +1847,8 @@ const homeColleges = (state) => {
     const cards = S.cards;
     renderOwnCards(cards);
     renderGolfChips();
-    const key = cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
+    // The library's answer moves the pictures' switch to its own tab.
+    const key = libOn() + "|" + cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
     // Moving a card's controls takes the focus off them (the town being
@@ -2129,9 +2176,12 @@ const homeColleges = (state) => {
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
-  let townEdit = false;      // Change was tapped: the box is open
+  let townEdit = false;      // Change was tapped or a town typed: the box is open
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
+  // A phone's keyboard closing takes the focus away before Show weather is
+  // tapped; what was typed stays through the state reads until then.
+  ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
@@ -2162,15 +2212,24 @@ const homeColleges = (state) => {
   };
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  // A town with no place yet, in the town box's own tests: -1 is a lookup
+  // on its way, 200 an answer that found no such place, anything else no answer.
+  const townLookText = () => {
+    if (!S.town) return "waiting for your town";
+    const look = (S.wx || {}).lookup;
+    if (look === -1) return "looking up " + S.town;
+    if (look === 200) return "no place found for " + S.town;
+    return "couldn't reach Open-Meteo";
+  };
   const pageStatusText = (page) => {
     if (page === "Flights" && S.fl) {
       const f = S.fl;
-      if (!f.place) return "waiting for your town";
+      if (!f.place) return townLookText();
       return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
     }
     if (page === "Weather") {
       const w = S.wx;
-      if (!S.town || !w || !w.place) return S.town ? "looking up " + S.town : "waiting for your town";
+      if (!S.town || !w || !w.place) return townLookText();
       if (w.read_s === undefined) return w.place + " · reading the forecast";
       return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
     }
@@ -3276,8 +3335,10 @@ const homeColleges = (state) => {
       if (document.activeElement) document.activeElement.blur();
       return renderRemote();
     }
-    setGD({ ["remote" + (b + 1)]: "team:" + key });
-    toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    // Said once the panel has it; a failed post has its own toast.
+    setGD({ ["remote" + (b + 1)]: "team:" + key }).then((ok) => {
+      if (ok) toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    });
   };
   const fxOpen = new Set();  // buttons whose Change controls are open
   const fxParse = (v) => {
@@ -3660,13 +3721,11 @@ const homeColleges = (state) => {
     if (!text) return toast("Type the banner first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs });
-    toast("Banner up for " + secs + " s");
+    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
-    doAction("regulatory");
-    toast("FCC information on the panel");
+    doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
   // The panel keeps an address of plain ASCII only (msg_url_ok, hook_url_ok)
   // and drops any other, so say so here rather than look saved.
@@ -3878,10 +3937,12 @@ const homeColleges = (state) => {
   // goes away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
+  let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
+  const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
     try {
@@ -3900,22 +3961,27 @@ const homeColleges = (state) => {
       const j = r.ok ? await r.json() : null;
       L = j && j.present ? j : null;
     } catch (_) {
-      if (tries > 0) setTimeout(() => libLoad(tries - 1), 5000);
+      if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
+      // The tiles on the page may be ones just deleted: say so.
+      if (L) { libNote(LIB_STALE); libRender(); }
       return;
     }
+    if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
     $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
-    if (S) renderPics();
+    if (S) { renderPics(); renderCards(); }
     libRender();
   };
   const libRender = () => {
     if (!L) return;
     const items = L.items || [];
     $("#libCount").textContent = "Yours (" + items.length + ")";
-    $("#libSpace").textContent = libMB(L.used) + " of " + libMB(L.total) + " used";
+    // The panel sends a total of 0 when it couldn't read its storage area's size.
+    $("#libSpace").textContent = L.total ? libMB(L.used) + " of " + libMB(L.total) + " used" : "The panel couldn't read how much room is left.";
+    $("#libMeter").parentElement.hidden = !L.total;
     $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
     $("#libEmpty").hidden = items.length > 0;
     $("#libSelect").hidden = !items.length;
@@ -3926,6 +3992,13 @@ const homeColleges = (state) => {
     $("#libDel").disabled = !libPick || !libPick.size;
     const all = !!libPick && items.length > 0 && libPick.size === items.length;
     $("#libAll").textContent = all ? "Select none" : "Select all";
+    // Each tile asks the panel for its whole file, and the panel's web server
+    // sends one at a time, so the tiles wait for the tab: a page open on Home
+    // asks for none, and the panel stays free to answer its saves.
+    if (curPane !== "pictures") return;
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    if (key === libGridKey) return;
+    libGridKey = key;
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3933,6 +4006,7 @@ const homeColleges = (state) => {
       const tile = el("button", "libtile");
       const pic = el("span", "libimg");
       const img = el("img");
+      img.loading = "lazy";
       img.src = "/gameday/library?file=" + it.id;
       img.alt = "";
       pic.appendChild(img);
@@ -3950,6 +4024,7 @@ const homeColleges = (state) => {
       grid.appendChild(tile);
     }
   };
+  paneOpens.pictures = () => libRender();
   const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
   $("#libAdd").onclick = libFilePick;
   $("#libEmpty").onclick = libFilePick;
@@ -3981,6 +4056,7 @@ const homeColleges = (state) => {
       if (r.error) break;
     }
     libPick = null;
+    libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
     libLoad();
@@ -4069,8 +4145,9 @@ const homeColleges = (state) => {
     const j = await libPost(qs({ name }), body);
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
-    const card = (S.cards || []).find((c) => c.id === "picture");
-    toast(msgHolds()
+    // S is null until the panel's state first reads.
+    const card = ((S && S.cards) || []).find((c) => c.id === "picture");
+    toast(S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
@@ -4380,8 +4457,8 @@ const homeColleges = (state) => {
     saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
-    doAction("event_test");
-    toast(S.hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant");
+    const hook = S.hook;
+    doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
   };
 
   // ---- nickname: the header, the tab title and the box ---------------------------
@@ -5359,7 +5436,12 @@ const homeColleges = (state) => {
   };
   // The panel follows the browser's zone unless someone picked one by hand.
   // The Time card is a single line; the dropdown only appears on request.
+  // tzApplied: the browser's zone was sent (or is on its way) this visit.
   let tzApplied = false;
+  // A zone the panel didn't take goes again on a read after this long. The
+  // read right after a failed post comes within a second, and going again on
+  // that one would toast a failure every second while the panel says no.
+  const TZ_RETRY_MS = 5000;
   const tzsel = $("#tzsel");
   TZS.forEach((z, i) => { const o = el("option", null, z[0]); o.value = String(i); tzsel.appendChild(o); });
   tzsel.onchange = () => { setGD({ tzauto: 0, tz: tzsel.value }); $("#tzpick").hidden = true; };
@@ -5391,8 +5473,10 @@ const homeColleges = (state) => {
       tzLink.textContent = "choose manually";
       if (mine && mine !== cur && mineIdx >= 0 && !tzApplied) {
         tzApplied = true;
-        setGD({ tz: mineIdx });
-        toast("Timezone set to " + mine + " from this browser");
+        setGD({ tz: mineIdx }).then((ok) => {
+          if (ok) toast("Timezone set to " + mine + " from this browser");
+          else setTimeout(() => { tzApplied = false; }, TZ_RETRY_MS);
+        });
       }
     } else {
       tzNote.textContent = " · chosen by hand";
@@ -5772,8 +5856,8 @@ const homeColleges = (state) => {
     const until = Date.now() + 70000;
     for (let wait = 4000; ; wait = 2000) {
       await new Promise((r) => setTimeout(r, wait));
-      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
-      const how = r.ok ? (await r.json()).update_check : "checking";
+      const how = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? (await r.json()).update_check : "checking"));
       if (how !== "checking") return how;
       if (Date.now() > until) return "failed";
     }
@@ -5800,9 +5884,9 @@ const homeColleges = (state) => {
       checking = false;
       if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok && uid) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j && uid) {
         onState(Object.assign({ id: uid }, j));
         const st = String(j.state || "").toUpperCase();
         // The firmware row shows the result; only shout when there is something to do
@@ -5832,9 +5916,9 @@ const homeColleges = (state) => {
     if (fwDetailInflight) return;
     fwDetailInflight = true;
     try {
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j) {
         ents[id] = Object.assign(ents[id] || {}, j, { id });
         renderUpdate(ents[id]);
       }
@@ -6434,7 +6518,7 @@ const homeColleges = (state) => {
   let walkOn = false;
   const walkPost = (on) => {
     walkOn = on;
-    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
   // Where's home on the panel's setup screen says how many home teams Add
   // all offers (hometeams=), the same number as the button, so the panel and
@@ -6446,7 +6530,7 @@ const homeColleges = (state) => {
   const homeCount = (n) => {
     if (!walkOn || wiz.homeN === n) return;
     wiz.homeN = n;
-    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -6720,7 +6804,7 @@ const homeColleges = (state) => {
   const payoff = () => {
     walkOn = false;
     const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    const post = (url) => fetchIn(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
     setQueue = setQueue.then(async () => {
       if (await post("/gameday/set?walk=2")) return;
       await post("/gameday/set?walk=0");
@@ -7165,7 +7249,8 @@ const homeColleges = (state) => {
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
+    // Effect too: the board names the effect playing, and a playlist moves it on.
+    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {

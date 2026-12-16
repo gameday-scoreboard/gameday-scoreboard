@@ -303,7 +303,7 @@ curl -X POST -H "Content-Type: image/png" --data-binary @logo.png "http://PANEL-
 
 Send a picture with its own type, `image/png` or `image/gif`, as above. Without `-H`, curl sends it as a form, and the panel answers `400` with `Bad request syntax` for anything over 1 KB.
 
-The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `POST` with a PNG or GIF of up to 64 KB as the body adds one in the first free slot, and `POST ?delete=1` to `4` deletes one. On a panel whose library has pictures, the slots refuse new ones.
+The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `POST` with a PNG or GIF of up to 64 KB as the body adds one in the first free slot, and `POST ?delete=1` to `4` deletes one. On a panel whose library has pictures, the slots refuse new ones. A slot with nothing in it answers `404`; one whose picture the panel can't read right now, when it's short of memory, answers `500` with a message saying to try again, so ask again a minute later.
 
 ## The screen: `/gameday/screen`
 

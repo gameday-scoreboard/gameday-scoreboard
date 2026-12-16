@@ -38,7 +38,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
                          exists (for screenshots). fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
-                         started copying yet (409)
+                         started copying yet (409). The reset body's "screen", "256x64"
+                         or "128x128", draws a bigger panel's screen
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -74,7 +75,12 @@ does, the switch first. "library" in the reset body is the picture library:
 box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
-"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
+"report_stall" sends the headers and half the report, then nothing. "hang"
+in the reset body is the start of an address, query included ("/switch/",
+"/gameday/set?walk=", "/" for all but the test hooks): each request to one is logged with
+"hung": true and gets no answer at all, the connection held open, the way a
+panel that lost power mid-request keeps it, until the page drops it. A later
+reset stops holding new ones and leaves the held ones held. "settings" is firmware without the backup: /gameday/settings
 answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
@@ -520,8 +526,12 @@ def entity_post(path, q):
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
+# The /gameday/screen size: 128x64 unless the reset body asks for another layout.
+SCREEN = {"w": 128, "h": 64}
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
+# The reset's "hang": requests whose address starts with it are never answered.
+HANG = [""]
 LOG = []
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
@@ -892,6 +902,24 @@ def state_doc():
             ufc.update(card="UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts=14, red="ADESANYA", blue="KOPYLOV",
                        state="live", round=3, clock=137, read_s=6)
     return STATE
+
+
+def favorites_mode(s):
+    """favorites_mode_(): Favorite teams with a favorite set and no sport
+    playlist or tournament row playing (sport_list_())."""
+    if s["mode"] != 4 or not any(counts(t) for t in s["favs"]) or s.get("tourney"):
+        return False
+    pl = s["lists"][s["list"] - 1] if 0 < s.get("list", 0) <= len(s["lists"]) else None
+    return not (pl and pl.get("lg"))
+
+
+def state_view():
+    """GET /gameday/state: rebuild_state_() writes shown and locked only in
+    Favorite teams mode, though next lists the team's upcoming games in every mode."""
+    s = state_doc()
+    if favorites_mode(s):
+        return s
+    return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
 # Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
@@ -2365,7 +2393,7 @@ def screen_frame(page, seq):
         f = Path(d) / (page + ".rgb565")
         if f.is_file():
             return f.read_bytes()
-    w, h = 128, 64
+    w, h = SCREEN["w"], SCREEN["h"]
     color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
     px = [0] * (w * h)
     for x in range(w):
@@ -2406,6 +2434,19 @@ class Handler(BaseHTTPRequestHandler):
             pass
         self.close_connection = True
 
+    def _hung(self, u):
+        """True when the panel is set to hang on this address: logged, then held unanswered until the page drops it."""
+        if not HANG[0] or u.path.startswith("/_") or not (u.path + ("?" + u.query if u.query else "")).startswith(HANG[0]):
+            return False
+        LOG.append({"path": u.path, "q": {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}, "hung": True})
+        try:
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+        return True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2417,7 +2458,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2434,7 +2475,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/state":
             if "state" in FAIL:
                 return self._send(500, "text/plain", "")
-            return self._json(200, state_doc())
+            return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
         if u.path == "/gameday/settings":
@@ -2471,7 +2512,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("X-Frame-Size", "128x64")
+            self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
             self.send_header("X-Frame-Seq", seq)
             self.end_headers()
             self.wfile.write(body)
@@ -2533,7 +2574,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2544,6 +2585,8 @@ class Handler(BaseHTTPRequestHandler):
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
             DOWN_UNTIL[0] = 0.0
+            HANG[0] = body.get("hang") or ""
+            SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
             REPORT.update(body.get("report") or {})
