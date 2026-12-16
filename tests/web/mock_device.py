@@ -894,6 +894,24 @@ def state_doc():
     return STATE
 
 
+def favorites_mode(s):
+    """favorites_mode_(): Favorite teams with a favorite set and no sport
+    playlist or tournament row playing (sport_list_())."""
+    if s["mode"] != 4 or not any(counts(t) for t in s["favs"]) or s.get("tourney"):
+        return False
+    pl = s["lists"][s["list"] - 1] if 0 < s.get("list", 0) <= len(s["lists"]) else None
+    return not (pl and pl.get("lg"))
+
+
+def state_view():
+    """GET /gameday/state: rebuild_state_() writes shown and locked only in
+    Favorite teams mode, though next lists the team's upcoming games in every mode."""
+    s = state_doc()
+    if favorites_mode(s):
+        return s
+    return {k: v for k, v in s.items() if k not in ("shown", "locked")}
+
+
 # Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
 # board itself: the firmware works it out from what's on; here a test sets it
 # with POST /_sportup?s=f1|golf|ufc (s= for none).
@@ -2434,7 +2452,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/state":
             if "state" in FAIL:
                 return self._send(500, "text/plain", "")
-            return self._json(200, state_doc())
+            return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
         if u.path == "/gameday/settings":

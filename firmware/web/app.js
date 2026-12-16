@@ -1123,6 +1123,16 @@ const homeColleges = (state) => {
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
+  // A redraw that throws still reports the error, after the post and its
+  // answer have gone through.
+  const redraw = () => {
+    try {
+      overlay();
+      renderAll();
+    } catch (e) {
+      setTimeout(() => { throw e; });
+    }
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
@@ -1139,7 +1149,7 @@ const homeColleges = (state) => {
       mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
-    if (Object.keys(mine).length) { overlay(); renderAll(); }
+    // The post is queued before the redraw, so a drawing bug can't stop a save.
     const run = setQueue.then(() => postSet(params)).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
@@ -1154,14 +1164,14 @@ const homeColleges = (state) => {
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
-        overlay();
-        renderAll();
+        redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
     setQueue = run;
+    if (Object.keys(mine).length) redraw();
     return run;
   };
   // The rest of an action's params go as a form body: a banner can pass the
@@ -1643,7 +1653,9 @@ const homeColleges = (state) => {
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
       const set = (S.next || []).filter((n) => n.t && n.t.id).length;
-      const shown = (S.next || []).find((n) => n.slot === S.shown);
+      // Only a favorite's row: the team's upcoming games ride in next too,
+      // with no slot, and shown is left out outside Favorite teams.
+      const shown = (S.next || []).find((n) => n.t && n.slot === S.shown);
       const playing = playingList();
       // Says why the board shows what it does. Locked covers the lead-in
       // before kickoff and the stretch after the final, not only the game.
