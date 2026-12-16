@@ -206,7 +206,7 @@ On iPhone, **Device** comes in groups. Each row shows its setting, like the firm
 - **Keep it safe**: **Back up or copy settings**, and **Run setup again**, which is what **Walk through the settings again** was.
 - Then **Panel size**, **Panel health** (what was **Diagnostics**, now with **Log detail**), **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
 
-**Teams > When favorites play** has the one **Two favorites at once**, with **Alternate every** under it while it alternates. **Teams > Live games** says where to find it.
+**Teams > When favorites play** has the one **Two favorites at once**, with **Alternate every** under it while it alternates. **Alternate every** is the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two favorites at once**.
 :::
 
 :::note[Coming in the next app update]
