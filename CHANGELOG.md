@@ -92,6 +92,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🔄 A firmware update on a slow connection no longer fails with a restart when the download pauses for more than 5 seconds, where the panel kept its old firmware and tried again the next night
 - 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
 - 📶 **Favorite teams** on a spotty connection: a favorite's game stays on the board when a read fails or comes back cut short during it, where the panel could swap it for the team's next game and not show this one again until it was over
+- 📶 On the device page after a restart, the **Firmware** line shows the version the panel runs before its first update check, and **Wi-Fi networks** reads the list again, with **Connected** beside the network the panel moved to after a **Forget**. A network picked from **Networks nearby** whose name starts or ends with a space saves with it, where the name lost the space and the panel never found that network
 
 ## v2026.12.1
 
