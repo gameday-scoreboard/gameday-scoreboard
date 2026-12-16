@@ -244,6 +244,52 @@ test("a delete that stops on a failed save says so and shows what's left", async
   await expect(page.locator(".libtile .libname")).toHaveText(["Two", "Three"]);
 });
 
+test("a delete whose list doesn't come back says so, and Select still works", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (3)");
+  // The delete goes through; the list read after it doesn't.
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { reads++; route.abort(); });
+  await page.locator("#libSelect").click();
+  await page.getByRole("checkbox", { name: /One/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect(page.locator("#toast")).toHaveText("Deleted 1 picture");
+  await expect(page.locator("#libNote")).toHaveText("The panel didn't answer, so this list may be out of date. Try again in a minute.");
+  expect(reads).toBe(1);
+  expect((await libDoc(request)).items.map((it) => it.n)).toEqual(["Two", "Three"]);
+  // Out of Select mode, so a tile opens its sheet and Select starts afresh.
+  await expect(page.locator("#libSelBar")).toBeHidden();
+  await expect(page.locator("#libSelect")).toHaveText("Select");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.locator("#libSelect").click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 0");
+  await page.getByRole("checkbox", { name: /Three/ }).click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 1");
+  // With the panel answering again, the next delete brings the list back
+  // and the note goes.
+  await page.unroute("**/gameday/library?_=*");
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator(".libtile .libname")).toHaveText("Two");
+  await expect(page.locator("#libNote")).toBeHidden();
+});
+
+test("a panel that can't read its storage area's size says so instead of 0 MB", async ({ page, request }) => {
+  await reset(request, { present: true, total: 0, items: [{ n: "One" }] });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator("#libSpace")).toHaveText("The panel couldn't read how much room is left.");
+  await expect(page.locator(".libspace .meter")).toBeHidden();
+  // A size that reads again brings the line and the meter back.
+  await reset(request, { present: true, items: [{ n: "One" }] });
+  await page.reload();
+  await expect(page.locator("#libSpace")).toHaveText(/^\d+\.\d MB of 11\.5 MB used$/);
+  await expect(page.locator(".libspace .meter")).toBeVisible();
+});
+
 test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
   await reset(request);
   await page.goto("/#customize");
@@ -325,4 +371,52 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   expect(await libPosts(request)).toHaveLength(0);
+});
+
+test("the library's pictures load only once the Pictures tab opens, each once", async ({ page, request }) => {
+  const items = Array.from({ length: 40 }, (_, i) => ({ n: "P" + i }));
+  await reset(request, { present: true, items });
+  const files = [];
+  page.on("request", (r) => { const id = new URL(r.url()).searchParams.get("file"); if (id) files.push(id); });
+  await page.goto("/");
+  // The library and the state have both answered.
+  await expect(page.locator("#tab-pictures")).toBeVisible();
+  await expect(page.locator("#libCount")).toHaveText("Yours (40)");
+  await expect(page.locator("#hostname")).not.toBeEmpty();
+  // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
+  for (const name of ["teams", "display", "customize", "device", "board"]) {
+    await tab(page, name);
+    await expect(page.locator("#libGrid img")).toHaveCount(0);
+  }
+  expect(files, "picture files asked for before the Pictures tab opened").toEqual([]);
+
+  await tab(page, "pictures");
+  await expect(page.locator(".libtile")).toHaveCount(40);
+  await expect(page.locator(".libtile img[loading=lazy]")).toHaveCount(40);
+  await expect.poll(() => files.length).toBeGreaterThan(0);
+  // Back to Home and back again: the grid stays as it was built.
+  await tab(page, "board");
+  await tab(page, "pictures");
+  await page.locator(".libtile").last().scrollIntoViewIfNeeded();
+  await expect.poll(() => files.length).toBe(40);
+  expect(new Set(files).size, "a picture file asked for twice").toBe(40);
+});
+
+test("the cards' link names the Pictures tab when the library answers after the state", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }] });
+  await request.post("/gameday/set", { form: { cards: "message:0,custom:0,picture:1" } });
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/library?_=*", async (route) => { await held; await route.continue(); });
+  await page.goto("/");
+  await tab(page, "display");
+  const go = page.locator("#cardList .also .linkbtn");
+  await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
+  await expect(go).toHaveText("Change them under Customize");
+  release();
+  await expect(page.locator("#tab-pictures")).toBeVisible();
+  await expect(go).toHaveText("Change them under Pictures");
+  await go.click();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await expect(page.locator('#pane-pictures .cardsw[data-card="picture"]')).toBeVisible();
 });

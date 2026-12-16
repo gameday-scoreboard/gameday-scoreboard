@@ -419,6 +419,30 @@ inline bool take_game_time(const WakePrefs &p, const WakeState &s, const WakeInp
   return in.clock_valid && in.has_team && !wake_between(p, s, in);
 }
 
+// What After the game's Smart board, Flights or Weather does to the page up
+// when its time between games starts or ends (pages/smart_board.yaml,
+// flights.yaml, weather.yaml). UP: its page goes up, only over the
+// Scoreboard, so a page somebody picked stays. DOWN: back to the Scoreboard,
+// only from its own page and only when nobody picked that page since.
+enum class AfterMove : uint8_t { NONE, UP, DOWN };
+inline AfterMove after_game_move(bool between, bool on_board, bool on_own, bool own_picked) {
+  if (between)
+    return on_board ? AfterMove::UP : AfterMove::NONE;
+  return on_own && !own_picked ? AfterMove::DOWN : AfterMove::NONE;
+}
+
+// A wake tick's page moves run in this order. Games take over goes first,
+// so at the final the Flights or Weather page it took comes back before
+// After the game looks, and After the game then finds a page off the
+// Scoreboard and leaves it (after_game_move). The other way round, After
+// the game's page went over the Scoreboard first, that page change cleared
+// the taken page's pick, and Games take over dropped it: the picked page
+// never came back.
+template <typename TakeOver, typename AfterGame> inline void wake_page_moves(TakeOver take_over, AfterGame after_game) {
+  take_over();
+  after_game();
+}
+
 // For the state document's wake_now and the log: "asleep" (After the game
 // turned the panel off), "clock" (the clock between games), "smartboard"
 // (the Smart board between games), "effects" (an effect between games),

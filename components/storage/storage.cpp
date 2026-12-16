@@ -61,7 +61,8 @@ bool space(size_t &total_bytes, size_t &used_bytes) {
   total_bytes = used_bytes = 0;
   if (!present())
     return false;
-  if (esp_littlefs_partition_info(g_partition, &total_bytes, &used_bytes) == ESP_OK)
+  if (esp_littlefs_partition_info(g_partition, &total_bytes, &used_bytes) == ESP_OK &&
+      space_read(total_bytes, used_bytes))
     return true;
   total_bytes = used_bytes = 0;
   return false;

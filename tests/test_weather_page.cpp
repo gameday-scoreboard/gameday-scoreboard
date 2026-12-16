@@ -242,6 +242,9 @@ static void test_clock_change() {
   CHECK_EQ((int) spring.n_hours, 15);  // the entry labeled 11:00 (noon) is past the 15 kept
   CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 1, 0) / 60)->t10, 540);
   CHECK(wx_hour_at(spring, wall(2027, 3, 14, 2, 0) / 60) == nullptr);  // the clock skips it
+  for (size_t k = 0; k < spring.n_hours; k++)
+    CHECK_EQ(spring.hours[k].skipped, spring.hour0 + (int32_t) k == wall(2027, 3, 14, 2, 0) / 60);
+  CHECK_EQ(wx_hour_on(spring, wall(2027, 3, 14, 1, 0) / 60, 1), wall(2027, 3, 14, 3, 0) / 60);
   CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 3, 0) / 60)->t10, 550);  // labeled 02:00
   CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 11, 0) / 60)->t10, 630);  // labeled 10:00
   CHECK_EQ((int) spring.sunrise[0], 6 * 60 + 47);   // before the change, as labeled
@@ -249,14 +252,56 @@ static void test_clock_change() {
   const int32_t spring_nine = wall(2027, 3, 13, 21, 15) / 60;
   CHECK(wx_rain_text(line, sizeof(line), rgb, spring, spring_nine, true));
   CHECK_STR(line, "Rain after 4 AM");
-  // The day ahead's marks name the clock's hours, and the 4 AM mark has the
-  // 4 AM entry's temperature (labeled 03:00)
+  // The day ahead counts the hours that come: the sixth after 9:15 PM is
+  // 4 AM, with the 4 AM entry's temperature (labeled 03:00), and no point
+  // is left for the 2 AM the clock skips
   WxPageIn in = page_in(wall(2027, 3, 13, 21, 15), 256, 64);
   WxPageView v;
   CHECK(wx_day_fill(v, in, spring, spring_nine));
-  CHECK_STR(v.mark[2].time, "3AM");
-  CHECK_EQ((int) v.day10[6], 550);
-  CHECK_EQ((int) v.day10[5], (int) kWxNoFact);  // 2 AM, bridged on the line
+  CHECK_STR(v.mark[1].time, "1AM");
+  CHECK_STR(v.mark[2].time, "4AM");
+  CHECK_STR(v.mark[2].temp, "56\xC2\xB0");
+  CHECK_EQ((int) v.day10[5], 550);  // 3 AM, labeled 02:00
+  CHECK_EQ((int) v.day10[6], 560);
+  for (int i = 1; i <= kWxDayHours; i++)
+    CHECK(v.day10[i] != kWxNoFact);
+  // So do the columns and the held line: 2, 4 and 6 hours after 10:10 PM
+  // are 12, 3 and 5 AM, never a "2AM --" for the hour that doesn't come
+  in = page_in(wall(2027, 3, 13, 22, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_EQ((int) v.cols, (int) kWxCols);
+  CHECK_STR(v.col[0].time, "12AM");
+  CHECK_STR(v.col[0].temp, "53\xC2\xB0");
+  CHECK_STR(v.col[1].time, "3AM");
+  CHECK_STR(v.col[1].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[2].time, "5AM");
+  CHECK_STR(v.col[2].temp, "57\xC2\xB0");
+  CHECK_STR(v.col[5].time, "11AM");
+  for (size_t i = 0; i < v.cols; i++)
+    CHECK(v.col[i].on);
+  WxFact fact = WxFact::HOURS;
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 0);
+  CHECK_STR(line, "12AM 53\xC2\xB0 3AM 55\xC2\xB0 5AM 57\xC2\xB0");
+  // On a 128x64 the held hours take turns, all three of them
+  in = page_in(wall(2027, 3, 13, 22, 10), 128, 64);
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 1);
+  CHECK_STR(line, "3 AM  55\xC2\xB0");
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 2);
+  CHECK_STR(line, "5 AM  57\xC2\xB0");
+  // From 12:10 AM, the first column is 3 AM, and so is the day's first mark
+  in = page_in(wall(2027, 3, 14, 0, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "3AM");
+  CHECK_STR(v.col[0].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[1].time, "5AM");
+  CHECK(wx_day_fill(v, in, spring, wall(2027, 3, 14, 0, 10) / 60));
+  CHECK_STR(v.mark[0].time, "3AM");
+  CHECK_STR(v.mark[0].temp, "55\xC2\xB0");
+  // From 3:10 AM CDT the clock is past it: 5, 7 and 9 AM
+  in = page_in(wall(2027, 3, 14, 3, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "5AM");
+  CHECK_STR(v.col[0].temp, "57\xC2\xB0");
   // With no offset function the labels are kept, as a host build without a
   // clock has them
   WxForecast as_labeled;
@@ -278,6 +323,8 @@ static void test_clock_change() {
   CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 2, 0) / 60)->t10, 560);  // labeled 03:00
   CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 10, 0) / 60)->t10, 640);  // labeled 11:00
   CHECK(wx_hour_at(fall, wall(2027, 11, 7, 11, 0) / 60) == nullptr);
+  for (size_t k = 0; k < fall.n_hours; k++)
+    CHECK(!fall.hours[k].skipped);  // nothing is skipped in the fall
   CHECK_EQ((int) fall.sunrise[0], 7 * 60 + 49);
   CHECK_EQ((int) fall.sunrise[1], 6 * 60 + 50);  // labeled 07:50 CDT
   CHECK_EQ((int) fall.sunrise[2], 6 * 60 + 51);  // labeled 07:51

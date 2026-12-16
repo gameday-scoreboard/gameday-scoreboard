@@ -289,7 +289,10 @@ bool PictureCard::show_loaded_(int slot, const PicInfo &info) {
     ::espn::PsVector<uint8_t>().swap(this->file_);
   }
   if (!ok) {
-    ESP_LOGW(TAG, "Picture %d didn't decode", slot + 1);
+    // A library picture (slot kPicSlots) is logged by its id where it's
+    // read (media_card.cpp).
+    if (slot < kPicSlots)
+      ESP_LOGW(TAG, "Picture %d didn't decode", slot + 1);
     this->hide();
     return false;
   }

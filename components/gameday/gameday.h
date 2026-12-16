@@ -744,7 +744,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #else
   bool show_now_up() const { return false; }
 #endif
-  bool fx_held() const { return this->fx_held_; }
+  bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
@@ -1212,9 +1212,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void library_start_();          // makes lib_view_, once the store is ready
   bool library_playing_() const;  // the library, not the four slots, has the picture card
   void library_tick_();
-  bool library_show_(uint32_t id);  // the picture card
+  bool library_show_(const ::espn::LibItem &it);  // the picture card
   void library_hide_();
   void library_now_(uint32_t id);   // Show now
+  void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms);
+  bool library_reload_(int slot, const ::espn::LibItem &it);  // a picture Show now took down
   void library_now_end_(bool tell = true);  // tell: fire "show_now_done" for pages/effects.yaml
 #endif
   void library_setup_();
@@ -1570,6 +1572,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t iss_gap_ms{0};  // the wait for the next read, from where the last one put the station
     uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
     ::espn::Backoff iss_fail;
+    char card[8]{};      // the card's plane, by its address; "" for none
+    uint32_t card_ms{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
+    // Looking farther out (flempty 0): the last read found no plane within
+    // the distance, so the reads go out to fl_far_km until one is.
+    bool far{false};
+    float read_far_km{0};  // how far out the read in sky went
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -1586,12 +1594,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
   ::espn::Backoff fl_fail_;
-  char fl_card_[8]{};  // the card's plane, by its address; "" for none
-  uint32_t fl_card_ms_{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
-  // Looking farther out (flempty 0): the last read found no plane within
-  // the distance, so the reads go out to fl_far_km until one is. Main loop.
-  bool fl_far_{false};
-  float fl_read_far_km_{0};  // how far out the read in fl_data_.sky went. Main loop.
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};
@@ -1606,7 +1608,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
   // How far the reads go now: the distance, or farther while the sky is empty.
   float fl_read_km_() const {
-    return this->fl_far_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+    return this->fl_data_.far ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
   }
   // Where the Space Station is from home now, moved on from the last read;
   // up_deg -90 with none fresh, or fliss off.
@@ -1997,6 +1999,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // The effect, speed and intensity kept through a restart (fx_kept.h)
     ::espn::FxKeeper keeper;
     ESPPreferenceObject kept_pref;
+    bool held{false};     // the playlist's clock is stopped (set_fx_held). Main loop only.
+    uint32_t held_ms{0};  // when the hold began
   };
   FxState *fx_state_{nullptr};
   ::espn::FxPlayer fx_player_;
@@ -2022,8 +2026,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_ours_{false};
   bool fx_own_change_{false};
   bool fx_yielding_{false};
-  bool fx_held_{false};       // main loop only (set_fx_held)
-  uint32_t fx_held_ms_{0};    // when the hold began
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);
@@ -2160,6 +2162,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct Job {
     uint32_t generation{0};
     uint32_t take_asks{0};  // take_asks_ when the job started (take_scan_now_after_job)
+    // The board's game was live when the job started: the fetch task keeps
+    // its ESPN connection open after the job for the next read (worker_).
+    bool keep_conn{false};
     const ::espn::Team *team{nullptr};
     uint8_t mode{0};  // effective_mode_() when the job was made; the worker reads this, not the prefs
     // live-game modes: scan the day's games first, then follow one
@@ -2397,10 +2402,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     StaticTask task;
     GamedayComponent *owner{nullptr};
     std::atomic<bool> idle{false};  // its job ended and it waits for the next
+    // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
+    // once by the task as it starts; only that task uses it.
+    EspnConn *conn{nullptr};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
   static void worker_(void *arg);
+  // The calling fetch task's kept connection, for the scoreboard, schedule
+  // and game reads; nullptr off a fetch task.
+  EspnConn *kept_conn_();
+  // Main loop: idle fetch tasks close their kept connections now.
+  void drop_kept_conns_();
   void run_job_();
   void apply_job_();
   void start_clock_job_();
@@ -3130,6 +3143,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the fetch task, read by the main loop.
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
+  std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
   // The last ESPN read through open_() (every read but logos and the probe):
   // its HTTP status (0 for no answer)
   // and millis() when it came, 0 before the first. Fetch task, HTTP task.
