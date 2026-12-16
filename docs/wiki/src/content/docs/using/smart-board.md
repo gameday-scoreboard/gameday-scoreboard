@@ -5,7 +5,7 @@ sidebar:
   order: 13.5
 ---
 
-The **Smart board** puts up to four rows of your own text on the panel in place of the scoreboard: the weather, whether the front door is locked, the air quality, the alarm. The rows usually come from [Home Assistant](/using/home-assistant/), so a row can show any entity's state or attribute, worked out by a template, and change the moment the thing it shows does. It is the fourth page under **Showing**, after the Scoreboard, the Clock and Effects.
+The **Smart board** puts up to four rows of your own text on the panel in place of the scoreboard: the weather, whether the front door is locked, the air quality, the alarm. The rows usually come from [Home Assistant](/using/home-assistant/), so a row can show any entity's state or attribute, worked out by a template, and change the moment the thing it shows does. It is one of the pages under **Showing**.
 
 ## Turning it on
 

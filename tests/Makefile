@@ -15,11 +15,14 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_sport_turn build/test_panel_shape
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_sport_turn build/test_panel_shape build/test_frame_rows build/test_frame_guard
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Shared storage (components/storage) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
+# saved_networks.cpp against ESPHome 2026.12's station list, sized as
+# components/saved_networks/__init__.py asks.
+TEST_PROGRAMS += build/test_saved_networks_slots
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -27,6 +30,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_parse
 	./build/test_networks
 	./build/test_saved_networks
+	./build/test_saved_networks_slots
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -55,11 +59,14 @@ all: $(TEST_PROGRAMS)
 	./build/test_flights_trip
 	./build/test_flights_rare
 	./build/test_flights_empty
+	./build/test_frame_bands
 	./build/test_weather_page
 	./build/test_weather_sky
 	./build/test_weather_big
 	./build/test_other_scores
 	./build/test_panel_shape
+	./build/test_frame_rows
+	./build/test_frame_guard
 	./build/test_storage
 	./build/test_clock
 	./build/test_report
@@ -293,6 +300,11 @@ build/test_flights_radar: test_flights_radar.cpp flights_scene_fixture.h $(PARSE
 build/test_flights_sky: test_flights_sky.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_sky.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+# The bands of rows a frame sends (frame_rows_bands in frame_rows.h), and what the Flights looks send
+# from one frame to the next.
+build/test_frame_bands: test_frame_bands.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_frame_bands.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 build/test_flights_board: test_flights_board.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_board.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
@@ -336,6 +348,16 @@ build/test_panel_shape: test_panel_shape.cpp ../components/panel_layout/panel_sh
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_panel_shape.cpp -o $@ $(LDFLAGS)
 
+# The live screen's copy against the flushes that write it, on two threads (frame_guard.h).
+build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -pthread test_frame_guard.cpp -o $@ $(LDFLAGS)
+
+# Which canvas rows changed since the last frame (frame_rows.h).
+build/test_frame_rows: test_frame_rows.cpp ../components/gameday/frame_rows.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_frame_rows.cpp -o $@ $(LDFLAGS)
+
 # Shared storage's folder names and the Waveshare flash map (storage_path.h,
 # firmware/partitions-waveshare.csv).
 build/test_storage: test_storage.cpp ../components/storage/storage_path.h ../firmware/partitions-waveshare.csv
@@ -368,6 +390,15 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+
+# The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
+# STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
+# with no networks in the YAML.
+STATION_SLOTS := $(shell sed -n 's/^STATION_SLOTS = \([0-9][0-9]*\)$$/\1/p' ../components/saved_networks/__init__.py)
+build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@test -n "$(STATION_SLOTS)" || { echo "no STATION_SLOTS = <number> line in components/saved_networks/__init__.py"; exit 1; }
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it

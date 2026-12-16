@@ -31,8 +31,10 @@ async def to_code(config):
     # Code that keeps files builds that part only when this is set (storage.h).
     cg.add_define("USE_STORAGE")
     # ESPHome builds in no file system; LittleFS comes from the IDF component
-    # registry, the version ESP-IDF 5.5's own example uses.
-    add_idf_component(name="joltwallet/littlefs", ref="1.20.1")
+    # registry. 1.20.3, not the 1.20.1 ESP-IDF 5.5's own example uses: 1.20.1
+    # calls time() without including time.h, which ESP-IDF 6.1.1 (ESPHome
+    # 2026.12.0b4) refuses to build (esp_littlefs.c:2403).
+    add_idf_component(name="joltwallet/littlefs", ref="1.20.3")
     # Its caches and file handles in PSRAM, not internal RAM.
     add_idf_sdkconfig_option("CONFIG_LITTLEFS_MALLOC_STRATEGY_SPIRAM", True)
     # ESPHome 2026.11.3 turns CONFIG_VFS_SUPPORT_DIR off unless a component

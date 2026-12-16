@@ -7,6 +7,7 @@
 // on the new map (12/14) and, for otadata, phy_init and nvs, from today's
 // release map: nvs has to stay exactly where every earlier build put it, or
 // an owner's settings are lost on the move.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -119,10 +120,12 @@ static void format_decision() {
         "block 1 failed but block 0 holds a superblock: a file system");
   check(read_area(erased, erased, 15) == AreaRead::UNREADABLE, "15 bytes can't show it's blank");
 
-  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN};
+  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN, MountedBefore::NO_NOTE};
   for (MountedBefore m : all) {
-    const std::string when = m == MountedBefore::NO ? " (never mounted)" : m == MountedBefore::YES ? " (mounted before)"
-                                                                                                    : " (NVS unknown)";
+    const std::string when = m == MountedBefore::NO        ? " (note: not mounted since)"
+                             : m == MountedBefore::YES     ? " (note: mounted before)"
+                             : m == MountedBefore::NO_NOTE ? " (no note)"
+                                                           : " (NVS unknown)";
     // Gap 1: both reads failed, so nothing says the area is blank. Never format.
     check(!format_after_failed_mount(read_area(nullptr, nullptr, 16), m), "both reads failed formats" + when);
     check(!format_after_failed_mount(read_area(nullptr, erased, 16), m), "block 0's read failed formats" + when);
@@ -138,6 +141,40 @@ static void format_decision() {
         "an area that mounted before (owner files may be in it) is formatted");
   check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::UNKNOWN),
         "an area is formatted when NVS couldn't say whether it mounted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO_NOTE),
+        "an area with no note (NVS erased) is formatted");
+
+  // Reading the note (mounted_from_note). The byte's meaning is fixed by
+  // storage.cpp: 0 is written before a format starts, 1 after a mount.
+  check(mounted_from_note(NoteRead::FOUND, 0) == MountedBefore::NO, "a note of 0 should say not mounted since");
+  check(mounted_from_note(NoteRead::FOUND, 1) == MountedBefore::YES, "a note of 1 should say mounted before");
+  check(mounted_from_note(NoteRead::MISSING, 0) == MountedBefore::NO_NOTE, "a missing note should say no note");
+  check(mounted_from_note(NoteRead::FAILED, 0) == MountedBefore::UNKNOWN, "a failed NVS read should say unknown");
+
+  // ESPHome erases all of NVS at a boot that finds it damaged, before any
+  // setup() runs. If the area also fails to mount on that start, its files
+  // must stay: the missing note isn't proof it never held any.
+  check(!format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::MISSING, 0)),
+        "a file system is formatted after NVS was erased");
+  // The ways back still work: a first format cut off by a power loss (the
+  // note of 0 went down before it), and a Factory Reset while the area
+  // wouldn't mount (it writes 0).
+  check(format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::FOUND, 0)),
+        "a cut-off first format, or a reset while unmounted, should format again");
+  // An area that mounted, after a Factory Reset that kept its note of 1.
+  check(!format_after_failed_mount(read_area(erased, superblock, 16), mounted_from_note(NoteRead::FOUND, 1)),
+        "an area that has mounted is formatted");
+
+  // After a mount, the note says 1 again (note_after_mount). A format writes
+  // 0 first, so a blank area formatted on a panel whose note was 1 must
+  // write 1 again, or a failed mount at the next start would format the
+  // files kept since (seen on a panel: the note stayed 0 until a restart).
+  check(note_after_mount(MountedBefore::YES, true), "a format over a note of 1 should write 1 again");
+  check(!note_after_mount(MountedBefore::YES, false), "a plain mount with a note of 1 writes again");
+  check(note_after_mount(MountedBefore::NO, true), "a format over a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO, false), "a mount with a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO_NOTE, false), "a mount with no note should write 1");
+  check(note_after_mount(MountedBefore::UNKNOWN, false), "a mount when NVS couldn't say should write 1");
 }
 
 struct Row {
@@ -218,12 +255,33 @@ static void waveshare_map() {
   }
 }
 
+// esp_littlefs_partition_info's used figure, the way esp_littlefs.c works
+// it out: MIN(total, block_size * lfs_fs_size()) in 32-bit unsigned
+// arithmetic, with lfs_fs_size's int32 result (an error is negative).
+static size_t littlefs_used(uint32_t total, uint32_t block_size, int32_t fs_size) {
+  const uint32_t used = block_size * (uint32_t) fs_size;
+  return used < total ? used : total;
+}
+
+static void space_figures() {
+  const uint32_t total = 0xB80000;  // the Waveshare area, 2,944 blocks of 4 KB
+  check(space_read(total, littlefs_used(total, 4096, 2)), "a new area's two blocks read");
+  check(space_read(total, littlefs_used(total, 4096, 2943)), "an area one block short of full reads");
+  // LFS_ERR_CORRUPT (-84) and LFS_ERR_IO (-5) from the walk wrap to more
+  // than the area and come back as a full area: not read.
+  check(littlefs_used(total, 4096, -84) == total, "a failed walk comes back as a full area");
+  check(!space_read(total, littlefs_used(total, 4096, -84)), "a corrupt walk doesn't read as full");
+  check(!space_read(total, littlefs_used(total, 4096, -5)), "a walk's read error doesn't read as full");
+  check(!space_read(0, 0), "an area of 0 bytes doesn't read");
+}
+
 int main() {
   names();
   paths();
   magic();
   format_decision();
   waveshare_map();
+  space_figures();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

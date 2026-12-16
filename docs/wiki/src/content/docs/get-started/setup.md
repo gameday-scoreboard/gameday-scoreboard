@@ -51,7 +51,7 @@ Each choice goes to the panel as you make it, and **Skip** moves on and leaves t
 
 **Where's home?** starts with **Use my location**, and **Type a city instead** under it. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. Then it asks **Add all 5?** with the number of home teams it found, while the panel shows their logos; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The panel gets only the town's name, and the app doesn't keep your location after setup.
 
-On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open the **Device** tab and tap **Run setup again**.
 :::
 
 :::note[Coming in the next app update]
@@ -83,7 +83,7 @@ On Wi-Fi that's slow to let the panel in, the panel can still finish joining a f
 When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
 :::
 
-On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
+On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list (**Other network...** on Android).
 
 After those 30 seconds a new panel goes back to **Scan to set up**.
 
@@ -129,10 +129,10 @@ When the panel starts after that, it goes straight to the board. It says **Loadi
 
 Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
-To get back to the device page any time, the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
+To get back to the device page any time, hold the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
-To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on.
+To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on. Holding the panel's button shows the address whether it's on or off, with a code to scan.
 :::
 
 ## Set up on the device page
@@ -144,7 +144,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 On a panel you built, both ways start with **Which panels does it drive?** (see [Pick the panel size](#pick-the-panel-size) below). A Game Day Scoreboard never asks: its size is set when it's made.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
 
 ### What the panel shows during setup
 
@@ -172,7 +172,7 @@ The app shows your home teams' logos and their count on the panel once it's upda
 
 On a panel you built, setup's first screen asks **Which panels does it drive?** and shows four pictures: **128x64**, **64x64**, **256x64** and **128x128**. Pick the one that matches the panels on your board. Go by the total size: it doesn't matter how many panels make it, so two 64x64 panels side by side are **128x64**, and two 128x64 panels side by side are **256x64**.
 
-Nothing is picked when the screen opens, so **Next** waits until you tap a picture. Then **Next** restarts the panel at that size, which takes about 10 seconds, and setup goes on at **Where is this scoreboard?** once the page is back. If you pick the size the panel already runs at, **Next** just goes on. **Skip** keeps the size it started at.
+Nothing is picked when the screen opens, so **Next** waits until you tap a picture. Then **Next** restarts the panel at that size, which takes about 10 seconds, and setup goes on at **Where is this scoreboard?** once the page is back. If you pick the size the panel already runs at, **Next** just goes on. **Skip** keeps the size it started at. If the panel couldn't save the size, the page says so within a few seconds and the screen stays open, so you can tap **Next** again or **Skip**.
 
 The panel's own screen stays laid out for the size it started at until the restart. A [factory reset](/using/buttons-and-resets/#factory-reset) erases the size along with everything else, so setup asks it again. The bigger sizes and how to wire them are on [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
@@ -197,7 +197,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
    - A town with no metro area or state the table knows says **No home teams near** it.
    - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
 
-   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**.
+   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
 3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
@@ -236,4 +236,4 @@ Every network you set up is added to a list of up to five. Set the panel up on a
 
 **Wi-Fi networks** on the device page's Device tab lists the saved networks. **Connected** marks the one in use, and **Tried first** marks the one it tries first. **Forget** takes a network off the list, and **Add network** saves another one without setting the panel up again. See [Wi-Fi](/using/wifi/) for more.
 
-**Reset Wi-Fi** keeps the saved networks. The panel restarts into setup for 15 minutes so you can give it a new network. If you unplug it and plug it back in, or the 15 minutes run out, it goes back to the networks it already knows. While it's in setup, the panel takes a turn saying **Unplug it to use saved Wi-Fi again**. **Factory reset** still erases everything.
+**Reset Wi-Fi** keeps the saved networks. The panel restarts into setup for 15 minutes so you can give it a new network. If you unplug it and plug it back in, or the 15 minutes run out, it goes back to the networks it already knows. While it's in setup, the panel takes a turn saying **Unplug it to use saved Wi-Fi again**. **Factory reset** still erases every setting.

@@ -208,11 +208,18 @@ static void test_changed_slot_is_added() {
   Slot slot{"Home", "pw-home"};
   boot(l, slot);
   // The app sets the panel up on a phone hotspot, and the panel restarts
-  // before it connects: the slot is new, so it goes first.
+  // before it connects: the slot is new, so it is tried first this boot,
+  // and stored once it connects.
+  Network pending{};
   slot = Slot{"iPhone", "pw-phone"};
-  CHECK(boot(l, slot));
+  CHECK(boot(l, slot, &pending));
+  CHECK(names(l) == "Home");
+  CHECK(strcmp(pending.ssid, "iPhone") == 0);
+  CHECK(strcmp(pending.password, "pw-phone") == 0);
+  CHECK(put_front(l, pending.ssid, pending.password));  // wifi: on_connect
   CHECK(names(l) == "iPhone,Home");
-  CHECK(!boot(l, slot));
+  CHECK(!boot(l, slot, &pending));
+  CHECK(pending.ssid[0] == '\0');
 
   // Set up on the hotspot without a restart: it connects and goes first,
   // then the panel gets home and Home goes first again. At the next boot
@@ -232,7 +239,6 @@ static void test_changed_slot_is_added() {
   // A new password for a known network may be mistyped: the list keeps the
   // one that worked, and the new one comes back as pending, to try first
   // this boot. Connecting with it (wifi: on_connect) is what stores it.
-  Network pending{};
   slot = Slot{"Home", "pw-new"};
   CHECK(boot(l, slot, &pending));
   CHECK(names(l) == "Home,iPhone");
@@ -260,11 +266,62 @@ static void test_changed_slot_is_added() {
   slot = Slot{"Home", "pw-other"};
   CHECK(boot(l, slot));
   CHECK(strcmp(l.nets[1].password, "pw-home") == 0);
-  // A network the list does not have still goes first at once.
+  // A network the list does not have is pending the same way.
   slot = Slot{"Cabin", "pw-cabin"};
   CHECK(boot(l, slot, &pending));
-  CHECK(names(l) == "Cabin,iPhone,Home");
+  CHECK(names(l) == "iPhone,Home");
+  CHECK(strcmp(pending.ssid, "Cabin") == 0);
+  // Without somewhere to put it, it is dropped too.
+  slot = Slot{"Lake", "pw-lake"};
+  CHECK(boot(l, slot));
+  CHECK(names(l) == "iPhone,Home");
+}
+
+// A name typed wrong on the hotspot page, in an outage or in setup after
+// Reset Wi-Fi, and the panel restarts before it joins anything: the typo is
+// tried first that boot only, never listed, and a full list keeps its
+// bottom network, which works.
+static void test_never_joined_name_is_not_stored() {
+  NetworkList l;
+  clear(l);
+  Slot slot{"Cabin", "pw-cabin"};
+  boot(l, slot);
+  put_front(l, "Friend", "pw-friend");
+  put_front(l, "Library", "");
+  put_front(l, "iPhone", "pw-phone");
+  put_front(l, "Home", "pw-home");
+  CHECK(names(l) == "Home,iPhone,Library,Friend,Cabin");
+  // The hotspot page writes the typo to ESPHome's slot.
+  slot = Slot{"Hoem", "pw-home"};
+  Network pending{};
+  CHECK(boot(l, slot, &pending));  // changed: the hash is recorded
+  CHECK(names(l) == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(strcmp(l.nets[4].password, "pw-cabin") == 0);
+  CHECK(strcmp(pending.ssid, "Hoem") == 0);
+  CHECK(find(l, "Hoem") == -1);
+  // The minute passes and nothing connects. The restart after: nothing new
+  // in the slot, nothing pending, the five as they were.
+  CHECK(!boot(l, slot, &pending));
   CHECK(pending.ssid[0] == '\0');
+  CHECK(names(l) == "Home,iPhone,Library,Friend,Cabin");
+  // A flash round trip keeps it that way.
+  NetworkList back;
+  memcpy(&back, &l, sizeof(back));
+  CHECK(valid(back));
+  CHECK(!boot(back, slot, &pending));
+  CHECK(names(back) == "Home,iPhone,Library,Friend,Cabin");
+  // The right name typed next time joins, and only then goes first; the
+  // bottom one drops as for any new network that worked.
+  slot = Slot{"Hotel", "pw-hotel"};
+  CHECK(boot(l, slot, &pending));
+  CHECK(names(l) == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(put_front(l, pending.ssid, pending.password));  // wifi: on_connect
+  CHECK(names(l) == "Hotel,Home,iPhone,Library,Friend");
+  // A name too long to keep is not pending either.
+  slot = Slot{std::string(SSID_SIZE, 'n'), "pw"};
+  CHECK(boot(l, slot, &pending));
+  CHECK(pending.ssid[0] == '\0');
+  CHECK(names(l) == "Hotel,Home,iPhone,Library,Friend");
 }
 
 static void test_blank_slot_keeps_the_list() {
@@ -282,10 +339,12 @@ static void test_blank_slot_keeps_the_list() {
   CHECK(l.slot_hash == hash);
   CHECK(!merge_slot(l, nullptr, nullptr));
   CHECK(l.count == 2);
-  // A real setup afterwards still goes to the front.
+  // A real setup afterwards is tried first, and stored once it connects.
+  Network pending{};
   slot = Slot{"Cabin", "pw-cabin"};
-  CHECK(boot(l, slot));
-  CHECK(names(l) == "Cabin,iPhone,Home");
+  CHECK(boot(l, slot, &pending));
+  CHECK(strcmp(pending.ssid, "Cabin") == 0);
+  CHECK(names(l) == "iPhone,Home");
 }
 
 static void test_forget_survives_a_restart() {
@@ -297,6 +356,7 @@ static void test_forget_survives_a_restart() {
   boot(l, slot);
   slot = Slot{"iPhone", "pw-phone"};
   boot(l, slot);
+  put_front(l, "iPhone", "pw-phone");  // wifi: on_connect
   put_front(l, "Home", "pw-home");
   CHECK(names(l) == "Home,iPhone");
   // Forget the hotspot, the slot's network, and restart: it stays forgotten,
@@ -468,14 +528,15 @@ static void test_names_that_share_a_start() {
   CHECK(remove(l, "Home-5G"));
   CHECK(names(l) == "home");
   CHECK(!remove(l, "hom"));
-  // A changed slot under the longer name is that network, not the shorter one.
+  // A changed slot under the longer name is that network, not the shorter
+  // one: a new network, pending, and the shorter one keeps its password.
   clear(l);
-  put_front(l, "Home", "pw-home");
+  CHECK(merge_slot(l, "Home", "pw-home"));
   Network pending;
   CHECK(merge_slot(l, "Home-5G", "pw-5g", &pending));
-  CHECK(names(l) == "Home-5G,Home");
-  CHECK(pending.ssid[0] == '\0');
-  CHECK(strcmp(l.nets[1].password, "pw-home") == 0);
+  CHECK(names(l) == "Home");
+  CHECK(strcmp(pending.ssid, "Home-5G") == 0);
+  CHECK(strcmp(l.nets[0].password, "pw-home") == 0);
 }
 
 // A network typed in on the device page or in the app goes second, behind
@@ -542,6 +603,7 @@ int main() {
   test_slot_hash();
   test_migration_from_one_network();
   test_changed_slot_is_added();
+  test_never_joined_name_is_not_stored();
   test_blank_slot_keeps_the_list();
   test_forget_survives_a_restart();
   test_forget_the_last_network();

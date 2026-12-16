@@ -274,6 +274,28 @@ static void test_details() {
   CHECK(says(f, "JTL939", kFlGrey) && says(f, "N5NR", kFlGrey) && says(f, "EJA926", kFlGrey));
 }
 
+// The square's box list is kept from one frame to the next (flr_taken): a
+// frame drawn after a full sky still finds room for every name, so nothing
+// of the last frame's boxes is left in it.
+static void test_names_every_frame() {
+  Scene full, four;
+  scene(full);
+  full.sky.n = 0;
+  for (int i = 0; i < 16; i++) {
+    char call[9];
+    snprintf(call, sizeof(call), "AAL%d", 100 + i);
+    full.sky.p[full.sky.n++] =
+        plane(call, "A321", 1.0f + i * 0.9f, (float) (i * 22), (float) (i * 40), 30000, 400.0f, 0);
+  }
+  scene(four);
+  for (int frame = 0; frame < 3; frame++) {
+    draw(kSquare, full.s);
+    const F1Frame f = draw(kSquare, four.s);
+    CHECK(says(f, "N", 0x008C3C) && text(f, "mi") != nullptr);
+    CHECK(says(f, "JTL939", kFlGrey) && says(f, "N5NR", kFlGrey) && says(f, "EJA926", kFlGrey));
+  }
+}
+
 // Passed already, or never within 2 km: where it is, in white. 2.0 km is
 // 1.2 mi.
 static void test_not_overhead() {
@@ -455,6 +477,7 @@ int main() {
   test_edge();
   test_same_spot();
   test_details();
+  test_names_every_frame();
   test_not_overhead();
   test_no_route();
   test_emergency();

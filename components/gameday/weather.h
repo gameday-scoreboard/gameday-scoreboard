@@ -76,6 +76,7 @@ struct WxHourly {
   uint8_t code{255};  // WMO weather code; 255 for an hour the reply left out
   int8_t pop{-1};     // the chance of rain, snow or storms in the hour from then on, 0 to 100; -1 unknown
   bool night{false};
+  bool skipped{false};  // an hour the panel's clock skips (spring forward): it never comes
 };
 // The hours read: the one under way and the 14 after it, so a forecast read
 // up to 2 hours ago still covers the page's next 12 hours. The last one has
@@ -201,6 +202,7 @@ inline void fill_where_filter(JsonDocument &f) {
 }
 
 inline void fill_forecast_filter(JsonDocument &f) {
+  f["utc_offset_seconds"] = true;
   JsonObject c = f["current"].to<JsonObject>();
   c["temperature_2m"] = true;
   c["weather_code"] = true;
@@ -275,6 +277,26 @@ inline int32_t wx_local_minutes(const char *t) {
       y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
+}
+
+// The panel's UTC offset in seconds at an epoch, from its time zone (the
+// firmware's utc_offset_at; night.h's NightUtcOffset is the same).
+using WxUtcOffset = int32_t (*)(int64_t epoch);
+
+// Open-Meteo's offsets run from -12 to +14 hours.
+constexpr int32_t kWxOffsetMaxS = 18 * 3600;
+
+// A reply time (wx_local_minutes) on the panel's clock. Open-Meteo labels
+// every time in a reply with one offset, reply_s (utc_offset_seconds), the
+// one in force when it answers, so past a daylight saving change its labels
+// are an hour off the clock: asked at 11 PM CDT on 10/31, its "03:00" is
+// 2 AM CST. With no offset function the label is kept. 0 stays 0.
+inline int32_t wx_panel_minutes(int32_t label, int32_t reply_s, WxUtcOffset offset) {
+  if (label == 0 || offset == nullptr)
+    return label;
+  const int64_t epoch = (int64_t) label * 60 - reply_s;
+  const int64_t m = (epoch + offset(epoch)) / 60;
+  return m > 0 && m <= INT32_MAX ? (int32_t) m : 0;
 }
 
 // The day of the week of "2026-10-29", 0 Sunday. 0 for a date that doesn't read.
@@ -369,7 +391,9 @@ template<typename TInput> bool parse_where(TInput &input, WxPlace &out) {
 }
 
 // Parses the forecast. False when it lacks the reading now or three days.
-template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
+// offset, when given, puts the hours and suns on the panel's own clock
+// (wx_panel_minutes), so they stay right across a daylight saving change.
+template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, WxUtcOffset offset = nullptr) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_forecast_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -378,6 +402,14 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   if (err || !doc.is<JsonObjectConst>())
     return false;
   WxForecast f;
+  // A reply without its offset keeps its labels as they are
+  JsonVariantConst off = doc["utc_offset_seconds"];
+  const int32_t reply_s = off.is<int32_t>() ? off.as<int32_t>() : 0;
+  if (!off.is<int32_t>() || reply_s < -kWxOffsetMaxS || reply_s > kWxOffsetMaxS)
+    offset = nullptr;
+  auto on_clock = [&](JsonVariantConst t) {
+    return wx_panel_minutes(wx_local_minutes(t.as<const char *>()), reply_s, offset);
+  };
   JsonObjectConst cur = doc["current"];
   if (!detail::wx_degrees(cur["temperature_2m"], f.t10))
     return false;
@@ -416,7 +448,7 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   JsonArrayConst sr = daily["sunrise"], ss = daily["sunset"];
   for (size_t i = 0; i < kWxSunDays && f.day0 != 0; i++) {
     const int32_t day = (f.day0 + (int32_t) i) * 1440;
-    const int32_t rise = wx_local_minutes(sr[i].as<const char *>()), set = wx_local_minutes(ss[i].as<const char *>());
+    const int32_t rise = on_clock(sr[i]), set = on_clock(ss[i]);
     if (rise >= day && rise < day + 1440)
       f.sunrise[i] = (int16_t) (rise - day);
     if (set >= day && set < day + 1440)
@@ -425,14 +457,27 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   JsonObjectConst hourly = doc["hourly"];
   JsonArrayConst ht = hourly["time"], htemp = hourly["temperature_2m"], hcode = hourly["weather_code"],
                  hpop = hourly["precipitation_probability"], hday = hourly["is_day"];
-  f.hour0 = ht.size() > 0 ? wx_local_minutes(ht[0].as<const char *>()) / 60 : 0;
+  const int32_t label0 = ht.size() > 0 ? wx_local_minutes(ht[0].as<const char *>()) : 0;
+  f.hour0 = wx_panel_minutes(label0, reply_s, offset) / 60;
+  int32_t last = -1;
   for (size_t i = 0; f.hour0 != 0 && i < ht.size() && i < kWxHours; i++) {
-    f.n_hours = (uint8_t) (i + 1);
-    WxHourly &h = f.hours[i];
+    // The i-th entry's hour on the panel's clock. Across a change it isn't
+    // the i-th: in the fall two entries are 1 AM, and the first is kept; in
+    // the spring 2 AM never comes, stays empty and is marked skipped, so the
+    // page counts past it (wx_hour_on).
+    const int32_t k = wx_panel_minutes(label0 + 60 * (int32_t) i, reply_s, offset) / 60 - f.hour0;
+    if (k < 0 || k >= (int32_t) kWxHours || f.hours[k].code != 255)
+      continue;
+    for (int32_t s = last + 1; last >= 0 && s < k; s++)
+      f.hours[s].skipped = true;
+    last = k;
+    if (k + 1 > f.n_hours)
+      f.n_hours = (uint8_t) (k + 1);
+    WxHourly &h = f.hours[k];
     int t10 = 0;
     // Each entry is the hour after the one before; one that isn't, or has no
     // temperature, stays empty (code 255).
-    if (wx_local_minutes(ht[i].as<const char *>()) / 60 != f.hour0 + (int32_t) i ||
+    if (wx_local_minutes(ht[i].as<const char *>()) / 60 != label0 / 60 + (int32_t) i ||
         !detail::wx_degrees(htemp[i], t10))
       continue;
     h.code = detail::wx_code(hcode[i]);
@@ -440,7 +485,7 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
     // Open-Meteo stamps a chance, and a rain, snow or storm code, with the end
     // of the hour it is for ("preceding hour" in its docs), so this hour's are
     // in the next entry. A dry sky's code is the one at its own time.
-    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == f.hour0 + (int32_t) i + 1) {
+    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == label0 / 60 + (int32_t) i + 1) {
       const int pop = hpop[i + 1] | -1;
       h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
       const uint8_t next = detail::wx_code(hcode[i + 1]);
@@ -493,7 +538,7 @@ class WxSource {
 };
 bool parse_geocode_from(WxSource &input, WxPlace &out);
 bool parse_where_from(WxSource &input, WxPlace &out);
-bool parse_forecast_from(WxSource &input, WxForecast &out);
+bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
 
 // ---- The kickoff forecast ------------------------------------------------------
 

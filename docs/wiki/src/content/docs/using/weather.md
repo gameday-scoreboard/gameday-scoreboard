@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/#between-games)'
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the board on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer.
 
 A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
 
@@ -31,7 +31,7 @@ At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
 
-**Weather** is also a page of its own under **Showing**, after Flights. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
+**Weather** is also one of the pages under **Showing**. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
 - **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
 - **Between games:** set **After the game** to **Show the weather** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
@@ -140,7 +140,9 @@ This works without a town set and whether the weather card is on or off. The pan
 
 The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
+The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
+
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the forecast comes from
 

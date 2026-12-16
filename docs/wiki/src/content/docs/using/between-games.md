@@ -19,6 +19,8 @@ When none of your teams is playing, the panel doesn't have to sit on a scoreboar
 
 **After the game** can also turn the panel off, and **Game-day wake** turns it back on before your next game.
 
+If you picked [Flights](/using/flights/#when-your-team-plays) or [Weather](/using/weather/#when-your-team-plays) under **Showing** and your game took the panel from it, that page comes back after the final, and **After the game** leaves it up.
+
 ## Cards that take turns on the scoreboard
 
 On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **Between games** on the device page's Display tab. See [Between games on the device page](/using/device-page/#between-games).

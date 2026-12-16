@@ -250,17 +250,29 @@ inline int32_t read_age_s(uint32_t read_ms, uint32_t now_ms) {
   return read_ms != 0 ? (int32_t) ((now_ms - read_ms) / 1000) : -1;
 }
 
+// Seconds left of the wait a failed read at fail_ms started (backoff_ms
+// long), 0 once it is over or with no failure (fail_ms 0). Both are millis(),
+// and now_ms is the later one, as for read_age_s.
+inline uint32_t backoff_wait_s(uint32_t fail_ms, uint32_t backoff_ms, uint32_t now_ms) {
+  if (fail_ms == 0)
+    return 0;
+  const uint32_t since = now_ms - fail_ms;
+  return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
+}
+
 // The "ages" object in /gameday/state: seconds since the last weather and
 // plane reads, the F1 page's last round and the UFC page's last good card
-// read (-1 for none yet), and the seconds left before Flights tries again.
-// The cached document's own read_s values stop counting between rebuilds, so
-// the page takes these. At most 121 characters with every number at its
-// widest.
-inline int ages_json(char *buf, size_t size, int32_t wx_read_s, int32_t fl_read_s, uint32_t fl_wait_s,
-                     int32_t f1_read_s = -1, int32_t ufc_read_s = -1) {
+// read (-1 for none yet), and the seconds left before the weather and
+// Flights try again. The cached document's own read_s and wait_s values stop
+// counting between rebuilds, so the page takes these. At most 144 characters
+// with every number at its widest.
+inline int ages_json(char *buf, size_t size, int32_t wx_read_s, uint32_t wx_wait_s, int32_t fl_read_s,
+                     uint32_t fl_wait_s, int32_t f1_read_s = -1, int32_t ufc_read_s = -1) {
   return snprintf(buf, size,
-                  "{\"wx_read_s\":%ld,\"fl_read_s\":%ld,\"fl_wait_s\":%lu,\"f1_read_s\":%ld,\"ufc_read_s\":%ld}",
-                  (long) wx_read_s, (long) fl_read_s, (unsigned long) fl_wait_s, (long) f1_read_s, (long) ufc_read_s);
+                  "{\"wx_read_s\":%ld,\"wx_wait_s\":%lu,\"fl_read_s\":%ld,\"fl_wait_s\":%lu,\"f1_read_s\":%ld,"
+                  "\"ufc_read_s\":%ld}",
+                  (long) wx_read_s, (unsigned long) wx_wait_s, (long) fl_read_s, (unsigned long) fl_wait_s,
+                  (long) f1_read_s, (long) ufc_read_s);
 }
 
 }  // namespace espn
