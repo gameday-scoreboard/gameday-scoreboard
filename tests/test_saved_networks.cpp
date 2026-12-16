@@ -363,10 +363,12 @@ static void test_failed_switch_goes_home() {
   p.run(1000);
   CHECK(p.wifi.disconnects == 1);
   CHECK(p.live() == "Library");
-  // Library never answers.
+  // Library never answers. The radio is on no network, so nothing is
+  // dropped: ESPHome's own try at Library fails by itself, where a
+  // disconnect made it wait out its 46 s connect timeout.
   p.run(SavedNetworks::SWITCH_MS);
   CHECK(!p.nets->switching());
-  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.wifi.disconnects == 1);
   CHECK(p.live_pw() == "Home:pw-Home");
   CHECK(p.nets->switch_failed() == "Library");
   // A network added meanwhile is saved but doesn't widen the live list.
@@ -380,7 +382,7 @@ static void test_failed_switch_goes_home() {
   CHECK(p.nets->switch_failed() == "Library");
   // Nothing more happens at the fallback's deadline.
   p.run(SavedNetworks::FALLBACK_MS);
-  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.wifi.disconnects == 1);
   CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
 }
 
@@ -395,7 +397,7 @@ static void test_failed_switch_home_gone() {
   CHECK(p.live() == "Home");
   p.run(SavedNetworks::FALLBACK_MS);
   CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
-  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.wifi.disconnects == 1);
   // ESPHome joins iPhone: it goes to the front.
   p.wifi.radio = p.wifi.live[1];
   p.land();
@@ -421,6 +423,24 @@ static void test_failed_switch_joins_late() {
   CHECK(p.live() == "Library,Home,iPhone,Friend,Cabin");
 }
 
+// On the switch's network at the deadline but with no address, through the
+// grace too: that link is dropped, and the panel goes back home alone.
+static void test_failed_switch_drops_a_link() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.wifi.on_air = "Library";  // associated, no address yet
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.nets->switching());
+  CHECK(p.wifi.disconnects == 1);
+  p.run(SavedNetworks::SWITCH_GRACE_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.live() == "Home");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -437,6 +457,7 @@ int main() {
   test_failed_switch_goes_home();
   test_failed_switch_home_gone();
   test_failed_switch_joins_late();
+  test_failed_switch_drops_a_link();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -550,22 +550,28 @@ bool SavedNetworks::switch_to(const std::string &ssid) {
 // the panel was on, alone, and the whole list once it has rejoined it
 // (note_connected()) or after FALLBACK_MS (fallback_timeout_()).
 //
-// Not the whole list at once. ESPHome's retry phase carries on through
-// set_sta(): it gave up on the switch's network after its scan did not show
-// it and was trying it as a hidden one, and with the whole list back it
-// moved on to the next saved network the scan had not shown, and the next,
-// before it scanned again. Bluetooth is back on 30 seconds after the drop
-// (gd_ble_grace), and with it ESPHome waits 30 seconds between rounds. Four
-// saved networks out of range took the panel past the minute the offline
-// restart gives, so it restarted (ESPHome 2026.11.3, bench 2026-12-15). With
-// one network there is nothing to walk: the next attempt, or the scan after
-// it, is the network the panel came from.
+// While it switches, ESPHome scans, finds no such network, tries it as a
+// hidden one and starts over, about every 6 seconds, and from 30 seconds
+// after the drop, when Bluetooth is back on (gd_ble_grace), it waits 30
+// seconds between rounds. Two things kept a panel whose deadline landed in
+// that hidden try off Wi-Fi for over a minute, so the offline restart ran
+// (ESPHome 2026.11.3, bench 2026-12-16, five networks saved, four out of
+// range):
+// - esp_wifi_disconnect() there ends the try, but ESPHome takes that for
+//   the leave it expects from its own earlier attempt and waits out its
+//   46 second connect timeout. With no link to drop, the try is left to
+//   fail by itself, in 2 to 5 seconds.
+// - ESPHome's retry phase carries on through set_sta(). With the whole list
+//   back it went on to the next saved network its scan had not shown, as a
+//   hidden one, and the next, before it scanned again. With one network
+//   there is nothing to walk: the next attempt, or the scan after it, is
+//   the network the panel came from.
 //
-// Left the same way switch_to() leaves: hand ESPHome the list and drop the
-// link, and its reconnect picks the front network. Not start_connecting():
-// a join that finished at the deadline is a live link, and that call while
-// one is up reset DHCP on it and left the panel associated but unreachable,
-// with ESPHome never noticing the drop (bench, 2026-11-15).
+// A link that is up (a join that finished at the deadline, after the grace)
+// is dropped, as switch_to() leaves, and ESPHome's reconnect picks the
+// front network. Not start_connecting(): that call while a link is up reset
+// DHCP on it and left the panel associated but unreachable, with ESPHome
+// never noticing the drop (bench, 2026-11-15).
 void SavedNetworks::switch_timeout_() {
   if (!this->switching_)
     return;
@@ -578,7 +584,8 @@ void SavedNetworks::switch_timeout_() {
   // Already associated with it, still getting an address: once, a little
   // longer, rather than pulling it off a network that is working.
   wifi_ap_record_t ap{};
-  if (!this->switch_grace_ && esp_wifi_sta_get_ap_info(&ap) == ESP_OK &&
+  const bool associated = esp_wifi_sta_get_ap_info(&ap) == ESP_OK;
+  if (!this->switch_grace_ && associated &&
       strncmp(reinterpret_cast<const char *>(ap.ssid), target.ssid, wifi_list::SSID_SIZE) == 0) {
     this->switch_grace_ = true;
     ESP_LOGI(TAG, "On %s but not connected yet; %u s more", target.ssid, (unsigned) (SWITCH_GRACE_MS / 1000));
@@ -612,7 +619,8 @@ void SavedNetworks::switch_timeout_() {
     this->apply_();
   }
 #ifdef USE_ESP32
-  esp_wifi_disconnect();
+  if (associated)
+    esp_wifi_disconnect();
 #endif
 }
 
