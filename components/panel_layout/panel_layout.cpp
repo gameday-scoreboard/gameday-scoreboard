@@ -273,13 +273,18 @@ void PanelLayout::factory_reset() {
 #ifdef USE_STORAGE
   keep = keep || storage::present();
 #endif
-  if (keep && nvs_flash_init() == ESP_OK) {
-    if (this->built_byte_present_ && !save_built(this->built_byte_))
-      ESP_LOGW(TAG, "Couldn't keep the built-as byte");
+  if (keep) {
+    const esp_err_t err = nvs_flash_init();
+    if (err != ESP_OK) {
+      ESP_LOGW(TAG, "Factory reset: couldn't open the settings again (%s), so nothing more is kept", esp_err_to_name(err));
+    } else {
+      if (this->built_byte_present_ && !save_built(this->built_byte_))
+        ESP_LOGW(TAG, "Couldn't keep the built-as byte");
 #ifdef USE_STORAGE
-    storage::note_mounted_after_reset();
+      storage::note_mounted_after_reset();
 #endif
-    nvs_flash_deinit();
+      nvs_flash_deinit();
+    }
   }
   App.safe_reboot();
 }
