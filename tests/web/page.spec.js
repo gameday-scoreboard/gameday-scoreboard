@@ -3080,12 +3080,19 @@ test("a playlist tap right after a favorite moves or goes keeps the playlist's t
   const box = page.locator("#listCtls .plist");
   await expect(box.nth(0).locator(".pteams .chip.on")).toHaveText(["DAL"]);
   await slowReads(page, 2000);
+  // The page holds what it posted until a read that left APPLY_MS (300 ms)
+  // after the panel answered comes back. The state read's _= is when it left.
+  let answered = Infinity;
+  page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/gameday/settings")
+    .then(() => { answered = Date.now(); });
+  const readBack = page.waitForResponse((r) => new URL(r.url()).pathname === "/gameday/state"
+    && Number(new URL(r.url()).searchParams.get("_")) > answered + 300);
   // No waiting between the taps: an expect that retries would sit out the read.
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Move down" }).click();
   expect(await box.nth(0).locator(".pteams .chip.on").allTextContents()).toEqual(["DAL"]);
   await box.nth(0).getByRole("switch", { name: "Only this list's games Football" }).click();
   await expectLists(request, "Football=nfl:6,@only;Rebels=ncaa:145");
-  await sleep(2500);  // the reads that left before the move are back
+  await readBack;  // the page now draws the panel's favorites and playlists again
   // A removed favorite takes its place with it: the teams after it move up one.
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Remove" }).click();
   expect(await box.nth(1).locator(".pteams .chip.on").allTextContents()).toEqual(["MISS"]);

@@ -1004,7 +1004,8 @@ const homeColleges = (state) => {
   // A playlist's teams are places in one list of favorites: the panel's
   // (D.favs) for its playlists, the page's at the tap for held ones. While
   // a moved or removed favorite is held, those places name other teams in
-  // S.favs, so each team is found again by key there.
+  // S.favs, so each team is found again by key there. The places are sorted,
+  // as the panel and stateForm.lists list them.
   const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
     f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
   }));
