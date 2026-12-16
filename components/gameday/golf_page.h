@@ -851,7 +851,9 @@ inline const ::golf::Flag *golf_flag_of(const GolfPageIn &in, uint32_t id) {
 inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
   const bool wide = c.w >= 128;
   const GolfBoard &b = *in.board;
-  // The golfers: the top six of both reads, in the order the read before
+  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
+  const uint8_t lanes = (uint8_t) l.lanes;
+  // The golfers: the top lanes' worth (three or six) of both reads, in the order the read before
   // had them (so only the golfers who scored move), any it didn't have
   // last. With no change to play, this read's top six.
   ::golf::RaceRow rows[::golf::kRaceRows];
@@ -879,10 +881,10 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
   if (ps.playing) {
     for (uint8_t k = 0; k < ps.nbefore; k++)
       for (uint8_t i = 0; i < ps.nnow; i++)
-        if (ps.now[i].id == ps.before[k].id && (k < ::golf::kRaceLanes || i < ::golf::kRaceLanes))
+        if (ps.now[i].id == ps.before[k].id && (k < lanes || i < lanes))
           add(ps.now[i], &ps.before[k]);
   }
-  for (uint8_t i = 0; i < ps.nnow && i < ::golf::kRaceLanes; i++) {
+  for (uint8_t i = 0; i < ps.nnow && i < lanes; i++) {
     const GolfSeen *was = nullptr;
     for (uint8_t k = 0; ps.playing && k < ps.nbefore; k++)
       if (ps.before[k].id == ps.now[i].id)
@@ -891,9 +893,9 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
   }
   ::golf::draw_race(c, rows, flags, n, t);
 
-  // The words over each lane: place, name, total
+  // The words over each lane: place, name, total; beside each of the top
+  // three's lanes the name and total
   std::array<::golf::LaneFrame, ::golf::kRaceRows> lf{};
-  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
   const GolfFont font = l.big ? GolfFont::F12 : GolfFont::F8;
   const size_t laid = ::golf::race_frame(rows, n, l, t, lf);
   bool better = false, lit_any = false;
@@ -917,9 +919,17 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       golf_place_text(place, sizeof(place), f.place, now_place ? tied_now[i] : tied_before[i]);
       golf_text_r(c, l.place_r, f.y, place, f.place == 1 ? kGolfGold : kGolfDim, font);
     }
+    if (l.top_three) {
+      golf_text(c, l.name_x, f.y + (wide ? 4 : 0), name, nc);
+      golf_text_r(c, c.w, f.y + (wide ? 3 : 10), tot, golf_score_rgb((int) std::lround(f.total)),
+                  wide ? GolfFont::F12 : GolfFont::F8);
+      continue;
+    }
     golf_text(c, l.name_x, f.y, name, nc, font);
     golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)), font);
   }
+  if (l.top_three)
+    return;  // no words over the top three's lanes
   char head[32];
   if (wide) {
     const bool cheer = lit_any && t > ::golf::kChangeStart && t < ::golf::kLitEnd;
