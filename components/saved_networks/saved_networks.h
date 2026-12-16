@@ -227,6 +227,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
   void fallback_timeout_();
+  wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
   void hotspot_timeout_();
 
   NetworkList list_{};
@@ -250,11 +251,13 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
   // add() reads it on the HTTP task.
   std::atomic<bool> falling_back_{false};
-  // The network being switched to, the one the panel left for it, and the
-  // one that would not join; all three under mutex_.
+  // The network being switched to, the one the panel left for it, the one
+  // that would not join, and the one a failed switch is going back to; all
+  // four under mutex_.
   wifi_list::Network switch_to_{};
   wifi_list::Network switch_from_{};
   wifi_list::Network switch_failed_{};
+  wifi_list::Network fallback_to_{};
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
 

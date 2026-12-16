@@ -121,8 +121,11 @@ void SavedNetworks::setup() {
 }
 
 void SavedNetworks::reapply() {
-  // In setup mode the blank network is what keeps the panel in setup.
-  if (!this->in_setup_)
+  // In setup mode the blank network is what keeps the panel in setup. After
+  // a failed switch the network the panel was on is tried alone until it
+  // joins or FALLBACK_MS pass, and both of those hand the list back
+  // (switch_timeout_()).
+  if (!this->in_setup_ && !this->falling_back_)
     this->apply_();
 }
 
@@ -604,24 +607,38 @@ void SavedNetworks::switch_timeout_() {
   this->switch_failed_ms_ = std::max<uint32_t>(millis(), 1);
   this->switching_ = false;
   // The names in info lines only, as in pending_timeout_().
-  ESP_LOGW(TAG, "The network it switched to did not connect; back to the one it was on");
-  ESP_LOGI(TAG, "The network that did not connect: %s", target.ssid);
   if (from.ssid[0] != '\0') {
+    ESP_LOGW(TAG, "The network it switched to did not connect; back to the one it was on");
+    ESP_LOGI(TAG, "The network that did not connect: %s", target.ssid);
     ESP_LOGI(TAG, "Back to %s; the other saved networks once it has joined, or in %u s", from.ssid,
              (unsigned) (FALLBACK_MS / 1000));
-    wifi::WiFiAP ap{};
-    ap.set_ssid(from.ssid);
-    ap.set_password(from.password);
-    wifi::global_wifi_component->set_sta(ap);
+    {
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      this->fallback_to_ = from;
+    }
     this->falling_back_ = true;
+    wifi::global_wifi_component->set_sta(this->fallback_ap_());
     this->set_timeout("fallback", FALLBACK_MS, [this]() { this->fallback_timeout_(); });
   } else {
+    // switch_to() could not read the network the panel was on from the
+    // driver, so every saved network is tried, as before this fallback.
+    ESP_LOGW(TAG, "The network it switched to did not connect; the one it was on is unknown, trying every saved network");
+    ESP_LOGI(TAG, "The network that did not connect: %s", target.ssid);
     this->apply_();
   }
 #ifdef USE_ESP32
   if (associated)
     esp_wifi_disconnect();
 #endif
+}
+
+// The network a failed switch goes back to, as ESPHome takes it.
+wifi::WiFiAP SavedNetworks::fallback_ap_() {
+  wifi::WiFiAP ap{};
+  std::lock_guard<std::mutex> lock(this->mutex_);
+  ap.set_ssid(this->fallback_to_.ssid);
+  ap.set_password(this->fallback_to_.password);
+  return ap;
 }
 
 // The network the panel was on has not rejoined since the switch failed:
@@ -663,6 +680,17 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
   this->defer([this, rewrite_slot, leaves, ssid]() {
     if (ssid == this->pending_.ssid)
       this->pending_ = {};
+    // Forgetting the network a failed switch is going back to ends that:
+    // every network left is tried, and joining that one would save it again.
+    bool ends_fallback = false;
+    if (this->falling_back_) {
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      ends_fallback = ssid == this->fallback_to_.ssid;
+    }
+    if (ends_fallback) {
+      this->falling_back_ = false;
+      this->cancel_timeout("fallback");
+    }
     if (rewrite_slot) {
       // ESPHome's slot becomes the front network, so the one just forgotten
       // is not read back from it at the next boot. Copied out under the lock
@@ -682,9 +710,13 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
         w->save_wifi_sta(front.ssid, front.password);
         if (this->in_setup_)
           w->set_sta(setup_network());
+        else if (this->falling_back_)
+          w->set_sta(this->fallback_ap_());
         else
           this->apply_();
       }
+    } else if (ends_fallback) {
+      this->apply_();
     }
     this->save_();
     // A second for the HTTP reply to reach the page or the app first.

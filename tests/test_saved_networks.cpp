@@ -371,6 +371,15 @@ static void test_failed_switch_goes_home() {
   CHECK(p.wifi.disconnects == 1);
   CHECK(p.live_pw() == "Home:pw-Home");
   CHECK(p.nets->switch_failed() == "Library");
+  // Nothing else widens it meanwhile: a failed setup from the app, a
+  // network from the slot or the hotspot page giving up (reapply()), or
+  // forgetting another network that rewrites ESPHome's slot.
+  p.nets->reapply();
+  p.run(100);
+  CHECK(p.live() == "Home");
+  CHECK(p.nets->forget("Cabin") == Forgot::STAYS);
+  p.run(100);
+  CHECK(p.live() == "Home");
   // A network added meanwhile is saved but doesn't widen the live list.
   CHECK(p.nets->add("Hotel", "pw-hotel") == AddResult::ADDED);
   p.run(100);
@@ -441,6 +450,39 @@ static void test_failed_switch_drops_a_link() {
   CHECK(p.nets->switch_failed() == "Library");
 }
 
+// Forgetting the network a failed switch is going back to ends the
+// fallback: every network left is tried, and it isn't saved again.
+static void test_forget_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  // The device page has no network to talk to the panel on here, but the
+  // app's Bluetooth link does, so Forget can still come in.
+  p.nets->forget("Home");
+  p.run(100);
+  CHECK(p.saved() == "iPhone,Library,Friend,Cabin");
+  CHECK(p.live() == "iPhone,Library,Friend,Cabin");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "iPhone,Library,Friend,Cabin");
+}
+
+// switch_to() couldn't read the network the panel was on from the driver:
+// at the deadline every saved network is tried, as before the fallback.
+static void test_failed_switch_unknown_home() {
+  Panel p;
+  five_saved(p);
+  p.wifi.radio.set_ssid("Elsewhere");  // the driver's config doesn't match
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -458,6 +500,8 @@ int main() {
   test_failed_switch_home_gone();
   test_failed_switch_joins_late();
   test_failed_switch_drops_a_link();
+  test_forget_during_fallback();
+  test_failed_switch_unknown_home();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
