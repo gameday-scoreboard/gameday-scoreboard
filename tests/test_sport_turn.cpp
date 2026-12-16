@@ -288,9 +288,12 @@ static void test_golf_gate() {
   CHECK(golf_read_may_start(true, false, false, 0));
   CHECK(golf_read_may_start(true, true, false, 0));
   // Stopped once the board's read is due, not before
-  CHECK(golf_read_stop(0));
-  CHECK(!golf_read_stop(1));
-  CHECK(!golf_read_stop(10000));
+  CHECK(golf_read_stop(0, false));
+  CHECK(!golf_read_stop(1, false));
+  CHECK(!golf_read_stop(10000, false));
+  // The try after a stopped one runs to its end, even past the board's read
+  CHECK(!golf_read_stop(0, true));
+  CHECK(!golf_read_stop(10000, true));
   // A live game on a 10 s poll: the read may start from 10 s to 6 s before
   // the next poll, so it has at least 6 s before it is stopped
   uint32_t open_ms = 0;

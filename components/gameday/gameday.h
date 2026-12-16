@@ -1124,6 +1124,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   GolfCard &golf_card_();
   void golf_free_();
   bool golf_read_due_{false};
+  bool golf_cut_{false};  // the last tour read was stopped for the board's read (golf_read_stop)
   bool golf_wide_{false};
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer

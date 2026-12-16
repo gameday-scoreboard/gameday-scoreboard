@@ -3072,7 +3072,7 @@ void GamedayComponent::loop() {
     }
     // A tour's read the same way, for the board's read.
     if (!this->job_done_ && this->job_.need_golf && !this->job_moot_ &&
-        ::espn::golf_read_stop(this->strip_quiet_ms_()))
+        ::espn::golf_read_stop(this->strip_quiet_ms_(), this->golf_cut_))
       this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
@@ -11317,8 +11317,10 @@ void GamedayComponent::apply_golf_job_() {
     // Stopped for the board's read, or a change the board made: due again
     // at the next gap, as it was.
     ESP_LOGI(TAG, "Golf: tour read stopped after %u ms, the board's read goes first", (unsigned) j.golf_ms);
+    this->golf_cut_ = true;
     return;
   }
+  this->golf_cut_ = false;
   if (!j.golf_ok) {
     c.fail_ms[s] = now;
     return;
