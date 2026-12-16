@@ -960,6 +960,27 @@ static void test_set_aside_index_back() {
     CHECK(exists(pic_name(ia)) && exists(pic_name(ib, "png")));
   }
 
+  // A set-aside list cut short after its head never reads, so deleting the
+  // last picture clears it like any damaged one.
+  two_pictures(ia, ib, stray);
+  CHECK(rename((g_dir + "/index.bin").c_str(), (g_dir + "/index.bad").c_str()) == 0);
+  CHECK(truncate((g_dir + "/index.bad").c_str(), sizeof(LibIndexHead) + 8) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+    std::vector<uint8_t> c = load("still.gif");
+    uint32_t ic = 0;
+    CHECK(upload(s, c, "C", ic) == "");
+    CHECK(s.remove(ic));
+    CHECK(!exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(!exists(pic_name(ia)) && !exists(pic_name(ib, "png")));
+  }
+
   // An index.bad whose lookup fails (a link to itself, ELOOP; on the panel
   // a flash read error) counts as kept: no stray sweep deletes its pictures.
   two_pictures(ia, ib, stray);

@@ -178,13 +178,15 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   }
   if (!known) {
     if (got < 0)
-      ESP_LOGW(TAG, "The library's index didn't open (errno %d)", -got);
+      ESP_LOGW(TAG, "The library's index didn't open or read (errno %d)", -got);
     else
       ESP_LOGW(TAG, "The library's index didn't read: a damaged file, or one a later release wrote");
     // With the index not set aside, the first save would replace it and a
     // later start would take its pictures for strays, so the library stays
     // off until a start that can set it aside. Any pictures taken back
-    // from an older index.bad are saved below, before anything else.
+    // from an older index.bad are saved below, before anything else; if
+    // that save fails, the older list is lost (its files stay) once this
+    // rename replaces it, which takes two failed starts and a failed save.
     if (::rename(path, bad) != 0) {
       ESP_LOGW(TAG, "Couldn't keep the index as index.bad (errno %d); the library is off until the next start", errno);
       return false;
@@ -242,41 +244,51 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   return true;
 }
 
-// Reads an index file into `into` (kLibMax items): 1 when it read cleanly
-// with this build's magic and version, 0 when it opened but didn't, else
-// minus the errno of the failed open. count and next_id change only on 1.
+// Reads an index file into `into` (kLibMax items, or nullptr to only
+// check it): 1 when it read cleanly with this build's magic and version, 0
+// when it read but isn't such a list (damaged, cut short, or a later
+// release's), else minus the errno of the failed open or read. count and
+// next_id change only on 1.
 int MediaStore::read_index_(const char *path, LibItem *into, int &count, uint32_t &next_id) const {
   const int fd = ::open(path, O_RDONLY);
   if (fd < 0)
     return errno > 0 ? -errno : -EIO;
+  // read_all stops at the end of the file without touching errno, so only
+  // a read error leaves it set.
+  errno = 0;
   ::espn::LibIndexHead head{};
-  int got = 0;
-  if (read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
-      head.version == ::espn::kLibIndexVersion && head.count <= kLibMax &&
-      read_all(fd, into, sizeof(LibItem) * head.count)) {
-    count = head.count;
-    next_id = head.next_id == 0 ? 1 : head.next_id;
-    got = 1;
+  bool ok = read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
+            head.version == ::espn::kLibIndexVersion && head.count <= kLibMax;
+  if (ok && into != nullptr) {
+    ok = read_all(fd, into, sizeof(LibItem) * head.count);
+  } else if (ok) {
+    LibItem chunk[4];
+    for (uint32_t left = head.count; ok && left > 0;) {
+      const uint32_t n = left < 4 ? left : 4;
+      ok = read_all(fd, chunk, sizeof(LibItem) * n);
+      left -= n;
+    }
   }
+  const int err = errno;
   ::close(fd);
-  return got;
+  if (!ok)
+    return err > 0 ? -err : 0;
+  count = head.count;
+  next_id = head.next_id == 0 ? 1 : head.next_id;
+  return 1;
 }
 
 // The owner emptied the library, so an index set aside on an earlier
 // start that this build can't read (damaged, or a later release's) goes
 // too: the next start then removes the files it listed, which no one could
-// delete from the page. One that reads is joined back at the next start.
+// delete from the page. One that reads is joined back at the next start,
+// and one that fails to open or read is kept: it may read next time.
 void MediaStore::drop_unread_index_() {
   char bad[64];
   snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
-  const int fd = ::open(bad, O_RDONLY);
-  if (fd < 0)
-    return;
-  ::espn::LibIndexHead head{};
-  const bool reads = read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
-                     head.version == ::espn::kLibIndexVersion && head.count <= kLibMax;
-  ::close(fd);
-  if (!reads && ::unlink(bad) == 0)
+  int count = 0;
+  uint32_t next = 0;
+  if (this->read_index_(bad, nullptr, count, next) == 0 && ::unlink(bad) == 0)
     ESP_LOGW(TAG, "Removed index.bad with the last picture: files no list names go at the next start");
 }
 
