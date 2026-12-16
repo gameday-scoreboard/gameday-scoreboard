@@ -5,7 +5,7 @@ sidebar:
   order: 13.6
 ---
 
-**Flights** shows the planes flying near your home in place of the scoreboard: the callsign of the one highest in your sky, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's the fifth page under **Showing**, after the Scoreboard, the Clock, Effects and the Smart board. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
+**Flights** shows the planes flying near your home in place of the scoreboard: the callsign of the one highest in your sky, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's one of the pages under **Showing**. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
 
 ## Turning it on
 
