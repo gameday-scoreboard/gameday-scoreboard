@@ -44,12 +44,17 @@ static std::vector<uint8_t> load(const char *name) {
   return d;
 }
 
-// The storage area's free bytes, as the test sets them.
-static size_t g_free = 11776u * 1024u;
-static bool g_free_reads = true;
-static bool free_bytes(size_t &free) {
-  free = g_free_reads ? g_free : 0;
-  return g_free_reads;
+// The storage area's size and used bytes, as the test sets them, and how
+// many times the store read them (on the panel each read walks the area).
+static const size_t kArea = 11776u * 1024u;
+static size_t g_used = 0;
+static bool g_space_reads = true;
+static int g_space_calls = 0;
+static bool area_space(size_t &total, size_t &used) {
+  g_space_calls++;
+  total = g_space_reads ? kArea : 0;
+  used = g_space_reads ? g_used : 0;
+  return g_space_reads;
 }
 static int g_png_checks = 0;
 static bool g_png_ok = true;
@@ -181,6 +186,87 @@ static void test_fits() {
   CHECK(lib_fits(kLibMaxBytes, 11776u * 1024u));
 }
 
+// LittleFS's blocks for a file, counted by hand. Block 0 holds 4,096
+// bytes; block k after it gives up 4 bytes for each pointer it keeps,
+// 1 + (the times k divides by 2): blocks 1 and 3 hold 4,092, block 2 holds
+// 4,088, block 4 holds 4,084. n blocks hold 4,096n - 4(2(n - 1) - ones in
+// the binary of n - 1).
+static void test_file_bytes() {
+  CHECK(lib_file_bytes(0) == 0);
+  CHECK(lib_file_bytes(512) == 0);  // kept in the folder's metadata
+  CHECK(lib_file_bytes(513) == 4096);
+  CHECK(lib_file_bytes(4096) == 4096);
+  CHECK(lib_file_bytes(4097) == 8192);
+  CHECK(lib_file_bytes(8188) == 8192);  // 4,096 + 4,092
+  CHECK(lib_file_bytes(8189) == 12288);
+  CHECK(lib_file_bytes(12276) == 12288);  // + 4,088
+  CHECK(lib_file_bytes(12277) == 16384);
+  // 75 KB: 19 blocks hold 77,824 - 4(36 - 2) = 77,688; 18 hold 73,728 - 4(34 - 2) = 73,600.
+  CHECK(lib_file_bytes(75 * 1024) == 19 * 4096);
+  // 1 MB: 257 blocks hold 1,052,672 - 4(512 - 1) = 1,050,628; 256 hold 1,048,576 - 4(510 - 8) = 1,046,568.
+  CHECK(lib_file_bytes(kLibMaxBytes) == 257 * 4096);
+}
+
+// The store reads the area's space once, at setup, and keeps it: saves and
+// deletes move the figure by their files' blocks (test_file_bytes), and a
+// list or an upload never reads it again.
+static void test_space_kept() {
+  wipe_dir();
+  g_used = 10 * 4096;  // other files in the area
+  g_space_calls = 0;
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 1);
+  size_t total = 0, used = 0;
+  CHECK(s.space(total, used) && total == kArea && used == 10 * 4096);
+
+  // noise.gif is 7,009 bytes: 2 blocks. box_d3.gif is 640: 1. box_d2.gif
+  // (472) and still.gif (150) stay in the folder's metadata, as does an
+  // index of up to 8 pictures (16 + 60 x 8 = 496 bytes).
+  std::vector<uint8_t> noise = load("noise.gif"), d3 = load("box_d3.gif"), d2 = load("box_d2.gif"),
+                       still = load("still.gif");
+  CHECK(noise.size() == 7009 && d3.size() == 640 && d2.size() == 472 && still.size() == 150);
+  uint32_t in = 0, i3 = 0, i2 = 0, id = 0;
+  CHECK(upload(s, noise, "Noise", in) == "");
+  CHECK(s.space(total, used) && used == 12 * 4096);
+  CHECK(upload(s, d3, "Three", i3) == "");
+  CHECK(s.space(total, used) && used == 13 * 4096);
+  CHECK(upload(s, d2, "Two", i2) == "");
+  CHECK(s.space(total, used) && used == 13 * 4096);
+  std::vector<uint32_t> stills;
+  for (int i = 0; i < 5; i++) {
+    CHECK(upload(s, still, "Still", id) == "");
+    stills.push_back(id);
+  }
+  CHECK(s.count() == 8);
+  CHECK(s.space(total, used) && used == 13 * 4096);
+  // The ninth picture makes the index 556 bytes: a block of its own.
+  CHECK(upload(s, still, "Still", id) == "");
+  stills.push_back(id);
+  CHECK(s.space(total, used) && used == 14 * 4096);
+  // A rename changes no file's size.
+  CHECK(s.rename(in, "Static"));
+  CHECK(s.space(total, used) && used == 14 * 4096);
+  // Deleting noise.gif frees its 2 blocks, and the index of 8 is back in
+  // the metadata.
+  CHECK(s.remove(in));
+  CHECK(s.space(total, used) && used == 11 * 4096);
+  // A refused upload (a file that isn't a picture) leaves it as it was.
+  std::vector<uint8_t> text(5000, 'x');
+  CHECK(upload(s, text, "Notes", id) == "Pictures can be PNG or GIF files.");
+  CHECK(s.space(total, used) && used == 11 * 4096);
+  // Deleting the rest in one go leaves the area as the store found it.
+  std::vector<uint32_t> rest = stills;
+  rest.push_back(i3);
+  rest.push_back(i2);
+  CHECK(s.remove_many(rest.data(), (int) rest.size()) == 8);
+  CHECK(s.count() == 0);
+  CHECK(s.space(total, used) && total == kArea && used == 10 * 4096);
+  // One read in all: setup's.
+  CHECK(g_space_calls == 1);
+  g_used = 0;
+}
+
 static void test_check_limits() {
   // The picture card keeps its own limits; the library takes a bigger file.
   std::vector<uint8_t> big(70 * 1024, 0);
@@ -200,7 +286,7 @@ static void test_check_limits() {
 static void test_upload_list_send() {
   wipe_dir();
   MediaStore s;
-  CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
   CHECK(s.ready());
   CHECK(s.count() == 0);
   const uint32_t v0 = s.version();
@@ -261,7 +347,7 @@ static void test_upload_list_send() {
 static void test_refusals() {
   wipe_dir();
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   uint32_t id = 99;
 
   // Not a picture: refused, and nothing is left behind.
@@ -283,18 +369,34 @@ static void test_refusals() {
   CHECK(files_in_dir() == 0);
 
   // No room left in the storage area (64 KB stays free for other things).
-  g_free = 64 * 1024;
-  CHECK(upload(s, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
-  CHECK(files_in_dir() == 0);
-  g_free = 11776u * 1024u;
+  {
+    g_used = kArea - 64 * 1024;
+    MediaStore full;
+    full.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(upload(full, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
+    CHECK(files_in_dir() == 0);
+    g_used = 0;
+  }
 
-  // The free space couldn't be read: never taken for a full library.
-  g_free_reads = false;
-  CHECK(upload(s, gif, "Unread", id) == "The panel couldn't read its storage area. Try again.");
-  CHECK(id == 0);
-  CHECK(s.count() == 0);
-  CHECK(files_in_dir() == 0);
-  g_free_reads = true;
+  // The free space couldn't be read: never taken for a full library, and
+  // read again at the next upload.
+  {
+    g_space_reads = false;
+    MediaStore unread;
+    unread.setup(g_dir.c_str(), area_space, png_check);
+    size_t total = 1, used = 1;
+    CHECK(!unread.space(total, used) && total == 0 && used == 0);
+    CHECK(upload(unread, gif, "Unread", id) == "The panel couldn't read its storage area. Try again.");
+    CHECK(id == 0);
+    CHECK(unread.count() == 0);
+    CHECK(files_in_dir() == 0);
+    g_space_reads = true;
+    g_space_calls = 0;
+    CHECK(upload(unread, gif, "Read", id) == "");
+    CHECK(g_space_calls == 1);
+    CHECK(unread.remove(id));
+    unlink((g_dir + "/index.bin").c_str());  // the empty list it saved
+  }
 
   // A damaged PNG.
   g_png_ok = false;
@@ -329,7 +431,7 @@ static void test_rename_delete_restart() {
   uint32_t ia = 0, ib = 0, ic = 0;
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     upload(s, a, "A", ia);
     upload(s, b, "B", ib);
     upload(s, c, "C", ic);
@@ -345,7 +447,7 @@ static void test_rename_delete_restart() {
   // A restart reads the index back: names, order and what was deleted.
   {
     MediaStore s;
-    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
     std::vector<LibItem> l = listed(s);
     CHECK(l.size() == 2);
     if (l.size() == 2) {
@@ -367,7 +469,7 @@ static void test_rename_delete_restart() {
     fputs("half", f);
     fclose(f);
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     CHECK(s.count() == 2);
     LibItem it;
     CHECK(!s.find(ib, it));
@@ -375,7 +477,7 @@ static void test_rename_delete_restart() {
     CHECK(!exists("upload.tmp"));
     // And that drop was saved.
     MediaStore again;
-    again.setup(g_dir.c_str(), free_bytes, png_check);
+    again.setup(g_dir.c_str(), area_space, png_check);
     CHECK(again.count() == 2);
   }
   // A damaged index starts an empty list rather than a wrong one, and is
@@ -387,7 +489,7 @@ static void test_rename_delete_restart() {
     fclose(f);
     CHECK(files_in_dir() == 3);
     MediaStore s;
-    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
     CHECK(s.count() == 0);
     CHECK(exists("index.bad") && !exists("index.bin"));
     CHECK(files_in_dir() == 3);  // two pictures and index.bad
@@ -398,7 +500,7 @@ static void test_rename_delete_restart() {
   }
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     CHECK(s.count() == 1);
     CHECK(files_in_dir() == 5);
   }
@@ -413,7 +515,7 @@ static void test_index_not_set_aside() {
   uint32_t ia = 0, ib = 0;
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     upload(s, a, "A", ia);
     upload(s, b, "B", ib);
   }
@@ -426,7 +528,7 @@ static void test_index_not_set_aside() {
   fclose(g);
   {
     MediaStore s;
-    CHECK(!s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(!s.setup(g_dir.c_str(), area_space, png_check));
     CHECK(!s.ready());
     uint32_t id = 0;
     CHECK(upload(s, a, "C", id) == "This panel has no room set aside for a picture library.");
@@ -435,7 +537,7 @@ static void test_index_not_set_aside() {
   rmdir((g_dir + "/index.bad").c_str());
   {
     MediaStore s;
-    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
     CHECK(s.count() == 0 && exists("index.bad"));
   }
   char fa[32], fb[32];
@@ -450,7 +552,7 @@ static void test_many_strays() {
   wipe_dir();
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     uint32_t id = 0;
     std::vector<uint8_t> a = load("box_d2.gif");
     upload(s, a, "A", id);
@@ -464,7 +566,7 @@ static void test_many_strays() {
   }
   CHECK(files_in_dir() == 32);
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   CHECK(s.count() == 1);
   CHECK(files_in_dir() == 2);
 }
@@ -477,7 +579,7 @@ static void test_newer_index() {
   uint32_t ia = 0, ib = 0;
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     upload(s, a, "A", ia);
     upload(s, b, "B", ib);
   }
@@ -489,7 +591,7 @@ static void test_newer_index() {
   fwrite(&head, sizeof(head), 1, f);
   fclose(f);
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   CHECK(s.count() == 0);
   char fa[32], fb[32];
   snprintf(fa, sizeof(fa), "%08x.gif", (unsigned) ia);
@@ -535,7 +637,7 @@ static void test_page_time() {
 static void test_play_reads() {
   wipe_dir();
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
   uint32_t ia = 0, ib = 0;
   upload(s, a, "A", ia);
@@ -562,7 +664,7 @@ static void test_remove_many() {
   wipe_dir();
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("still.gif");
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   uint32_t id[5] = {};
   const std::vector<uint8_t> *files[5] = {&a, &b, &c, &a, &b};
   const char *names[5] = {"A", "B", "C", "D", "E"};
@@ -589,7 +691,7 @@ static void test_remove_many() {
   // The saved list matches: a restart lists the same three in order.
   {
     MediaStore again;
-    CHECK(again.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(again.setup(g_dir.c_str(), area_space, png_check));
     std::vector<LibItem> r = listed(again);
     CHECK(r.size() == 3);
     if (r.size() == 3)
@@ -629,7 +731,7 @@ struct HeldStore : MediaStore {
 static void test_try_lookups() {
   wipe_dir();
   HeldStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
   uint32_t ia = 0, ib = 0;
   upload(s, a, "A", ia);
@@ -657,7 +759,7 @@ static void test_save_fails() {
   std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("blue.png");
   uint32_t ia = 0, ib = 0, ic = 0;
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   upload(s, a, "A", ia);
   upload(s, b, "B", ib);
   upload(s, c, "C", ic);
@@ -680,7 +782,7 @@ static void test_save_fails() {
   rmdir((g_dir + "/index.tmp").c_str());
   // After a restart the list is the one last saved, every file still there.
   MediaStore again;
-  again.setup(g_dir.c_str(), free_bytes, png_check);
+  again.setup(g_dir.c_str(), area_space, png_check);
   l = listed(again);
   CHECK(l.size() == 3);
   if (l.size() == 3)
@@ -696,7 +798,7 @@ static void test_strays() {
   uint32_t ia = 0;
   {
     MediaStore s;
-    s.setup(g_dir.c_str(), free_bytes, png_check);
+    s.setup(g_dir.c_str(), area_space, png_check);
     upload(s, a, "A", ia);
   }
   char stray[32];
@@ -707,7 +809,7 @@ static void test_strays() {
     fclose(f);
   }
   MediaStore s;
-  s.setup(g_dir.c_str(), free_bytes, png_check);
+  s.setup(g_dir.c_str(), area_space, png_check);
   CHECK(s.count() == 1);
   CHECK(!exists(stray));
   // Files that aren't the store's own picture names stay.
@@ -724,7 +826,7 @@ static void test_strays() {
 static void test_file_send_end() {
   wipe_dir();
   MediaStore s;
-  CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
   std::vector<uint8_t> noise = load("noise.gif");  // more than one 4 KB piece
   CHECK(noise.size() > 4096 + 100);
   uint32_t id = 0;
@@ -787,7 +889,7 @@ static void test_no_storage() {
   CHECK(!s.send(1, sink, &k));
   // A folder name too long for the store is refused.
   std::string long_dir(40, 'd');
-  CHECK(!s.setup(long_dir.c_str(), free_bytes, png_check));
+  CHECK(!s.setup(long_dir.c_str(), area_space, png_check));
 }
 
 int main() {
@@ -800,6 +902,8 @@ int main() {
   g_dir = dir;
   test_names();
   test_fits();
+  test_file_bytes();
+  test_space_kept();
   test_check_limits();
   test_upload_list_send();
   test_refusals();

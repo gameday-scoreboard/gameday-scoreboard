@@ -104,6 +104,28 @@ inline bool lib_fits(size_t bytes, size_t free_bytes) {
   return free_bytes >= need && free_bytes - need >= kLibReserve;
 }
 
+// The bytes of storage area a file of `bytes` takes, as LittleFS counts its
+// used space (lfs_fs_size counts every block a walk of the files reaches).
+// With this build's 512-byte cache (CONFIG_LITTLEFS_CACHE_SIZE), a file of
+// up to 512 bytes is kept inside its folder's metadata and takes no block
+// of its own. A bigger one is a chain of 4 KB blocks, and each block after
+// the first gives up 4 bytes per pointer back along the chain: one, plus
+// one more for each time its number divides by two (lfs_ctz_index in
+// joltwallet/littlefs 1.20.3, the LittleFS the storage component builds).
+constexpr size_t kLfsBlock = 4096;
+constexpr size_t kLfsInlineMax = 512;
+inline size_t lib_file_bytes(size_t bytes) {
+  if (bytes <= kLfsInlineMax)
+    return 0;
+  // lfs_ctz_index for the file's last byte: the number of its last block.
+  const size_t off = bytes - 1;
+  const size_t b = kLfsBlock - 2 * 4;
+  size_t i = off / b;
+  if (i != 0)
+    i = (off - 4 * ((size_t) __builtin_popcount((unsigned) (i - 1)) + 2)) / b;
+  return (i + 1) * kLfsBlock;
+}
+
 // How long a library picture stays up: a still picture 10 s, a GIF whole
 // passes until 10 s are up, and a long GIF one pass, up to a minute (the
 // picture card's own cap is 30 s; the library takes longer GIFs).
