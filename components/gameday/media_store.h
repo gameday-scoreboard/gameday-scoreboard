@@ -129,4 +129,23 @@ class MediaStore {
   uint8_t *send_buf_{nullptr};  // 4 KB in PSRAM, made at setup
 };
 
+// How a GET ?file= ended (media_http.cpp), from send()'s answer, whether
+// the sink's own send to the client failed, and the bytes that went out.
+enum class FileSendEnd : uint8_t {
+  SENT,         // the whole file went out
+  CLIENT_GONE,  // a send to the client failed: it went away, the file is fine
+  UNREAD,       // the file couldn't be read before any byte went: answer 500
+  UNREAD_PART,  // a read failed part way: end the reply by closing it
+};
+
+inline FileSendEnd file_send_end(bool sent_all, bool send_failed, size_t sent) {
+  if (sent_all)
+    return FileSendEnd::SENT;
+  // A failed send can come with nothing counted as sent (the first piece),
+  // so it is checked before the byte count: it is never the file's fault.
+  if (send_failed)
+    return FileSendEnd::CLIENT_GONE;
+  return sent == 0 ? FileSendEnd::UNREAD : FileSendEnd::UNREAD_PART;
+}
+
 }  // namespace esphome::gameday
