@@ -217,6 +217,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  protected:
   void apply_();  // hands the list to the Wi-Fi component; main loop only
   void save_();   // main loop only
+  // note_connected() once it knows the network the driver joined.
+  void note_joined_(const std::string &ssid, const std::string &password);
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
