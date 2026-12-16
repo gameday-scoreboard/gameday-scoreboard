@@ -6,14 +6,10 @@
 // needs it, so a panel that never shows either pays nothing. Only one page
 // is up at a time and each draws every pixel of every frame before it is
 // shown, so they share the one picture, each on a canvas of its own.
-//
-// A frame reaches the screen through screen_picture_send, which marks only
-// the rows that changed since the frame before (picture_rows.h), in place of
-// lv_obj_invalidate on the whole canvas: LVGL sends each marked area to the
-// panel on the loop task, about 13 ms for a whole 128x64 screen. Whatever
-// else makes LVGL draw the canvas (a page opening, a label moving, the
-// canvas shown again, the screen lit again) draws it from this same picture,
-// so a row left unmarked is never one the screen shows wrong.
+// A frame goes to the screen through screen_picture_send, which marks only
+// the rows that changed (picture_rows.h). Anything else that makes LVGL draw
+// the canvas (a page opening, the canvas shown, the screen lit) draws it from
+// this same picture, so a row left unmarked is never shown wrong.
 #pragma once
 
 #include "esphome/core/defines.h"

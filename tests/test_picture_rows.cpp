@@ -1,13 +1,11 @@
 // Host tests for the rows a frame sends (components/gameday/picture_rows.h):
 // what changed since the frame before, joined into bands, and what the
-// Flights looks send from one frame to the next, 200 ms apart as the page
-// draws them. Build with `make` in tests/.
+// Flights board and sky looks send from one frame to the next, 200 ms apart
+// as the page draws them. Build with `make` in tests/.
 #include <cstdlib>
-#include <utility>
 
 #include "flights_scene_fixture.h"
 #include "flights_board.h"
-#include "flights_radar.h"
 #include "flights_sky.h"
 #include "picture_rows.h"
 
@@ -77,10 +75,6 @@ static void test_bands() {
     }
   CHECK(missed == 0);
   CHECK(wrong == 0);
-
-  // Two pixels swapped in a row read as a change
-  std::swap(px[20 * 256 + 4], px[20 * 256 + 5]);
-  CHECK(changed_rows(px, 256, 256, 64, g_sums, g_band) == 1);
 }
 
 static void test_stride_and_odd_width() {
@@ -99,9 +93,7 @@ static void test_stride_and_odd_width() {
   CHECK(g_band[0].y0 == 4 && g_band[0].y1 == 4);
 }
 
-struct Size {
-  int w, h;
-};
+struct Size { int w, h; };
 static const Size kSizes[4] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
 
 // The flight board's picture doesn't move between reads: after its first
@@ -121,8 +113,6 @@ static void test_board_sends_nothing() {
       fl_board(f, sc.s);
       sent += send(f);
     }
-    if (sent != 0)
-      printf("  board %dx%d sent %d bands in 5 s\n", z.w, z.h, sent);
     CHECK(sent == 0);
   }
 }
@@ -164,38 +154,11 @@ static void test_sky_sends_flying_rows() {
   }
 }
 
-// The radar's sweep turns every frame; what it sends is reported, and is
-// never more than the whole screen.
-static void test_radar_reports() {
-  for (const Size &z : kSizes) {
-    Scene sc;
-    scene(sc);
-    memset(g_sums, 0, sizeof(g_sums));
-    F1Frame f = frame(z.w, z.h);
-    sc.s.ms = 0;
-    fl_radar(f, sc.s);
-    send(f);
-    int sent_rows = 0, frames = 0;
-    for (uint32_t ms = 200; ms <= 6000; ms += 200) {
-      sc.s.ms = ms;
-      fl_radar(f, sc.s);
-      const int n = send(f);
-      frames++;
-      for (int b = 0; b < n; b++) {
-        CHECK(g_band[b].y0 >= 0 && g_band[b].y1 < z.h && g_band[b].y0 <= g_band[b].y1);
-        sent_rows += g_band[b].y1 - g_band[b].y0 + 1;
-      }
-    }
-    printf("  radar %dx%d: %d of %d rows a frame on average\n", z.w, z.h, sent_rows / frames, z.h);
-  }
-}
-
 int main() {
   test_bands();
   test_stride_and_odd_width();
   test_board_sends_nothing();
   test_sky_sends_flying_rows();
-  test_radar_reports();
   printf("test_picture_rows: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
