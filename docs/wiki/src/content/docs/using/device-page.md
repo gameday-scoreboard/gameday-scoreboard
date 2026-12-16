@@ -11,6 +11,8 @@ The page is plain HTML built into the firmware, so there is nothing to install a
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
+Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
+
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number or slider goes back to what the panel has. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
 The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. A Waveshare board with a storage area has a sixth, **Pictures**, between **Customize** and **Device**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
