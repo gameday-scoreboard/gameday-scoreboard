@@ -5601,17 +5601,20 @@ void GamedayComponent::start_job_() {
     }
   }
   if (this->live_mode_() && this->recap_on_) {
-    // The finals rotation is up: read the days it still needs one by one,
-    // then rescan for a live game when the wait is over.
+    // The finals rotation is up: rescan for a live game when the wait is
+    // over, and in between read the days it still needs one by one.
     if (this->force_schedule_) {
       this->force_schedule_ = false;  // Refresh Now: scan now
       this->live_started_ms_ = 0;
     }
-    if (this->recap_job_(j, (int64_t) this->time_->timestamp_now())) {
+    const bool rescan_due = ::espn::live_rescan_due(now, this->live_started_ms_, this->live_rescan_ms_, take_due);
+    const ::espn::RecapRead next = ::espn::recap_next_read(
+        rescan_due, [&] { return this->recap_job_(j, (int64_t) this->time_->timestamp_now()); });
+    if (next == ::espn::RecapRead::kDay) {
       this->start_worker_();
       return;
     }
-    if (!::espn::live_rescan_due(now, this->live_started_ms_, this->live_rescan_ms_, take_due)) {
+    if (next == ::espn::RecapRead::kWait) {
       this->schedule_next_(this->live_rescan_ms_ - (now - this->live_started_ms_));
       return;
     }
@@ -7649,10 +7652,10 @@ void GamedayComponent::apply_wx_job_() {
     ESP_LOGW(TAG, "Weather: %u failed read(s) in a row, next try in %us", (unsigned) this->wx_fail_.streak,
              (unsigned) (this->wx_backoff_ms_ / 1000));
     if (j.need_wx == 1) {
-      this->wx_lookup_status_ = j.wx_status;
+      this->wx_lookup_status_ = ::espn::wx_failed_status(j.wx_status);
       this->wx_lookup_due_ = true;  // tried again after the wait
     } else {
-      this->wx_status_ = j.wx_status;
+      this->wx_status_ = ::espn::wx_failed_status(j.wx_status);
     }
     this->rebuild_state_(&this->last_fields_);
     return;
@@ -7833,8 +7836,13 @@ uint32_t GamedayComponent::espn_quiet_ms_() const {
   }
   // Favorite teams re-runs its choice every FAV_TICK, so next_fetch_ms_ is
   // never far off there: the reads it would start come from the favorites.
-  if (this->force_schedule_ || this->backing_off_())
+  if (this->force_schedule_)
     return 0;
+  // No favorite is read until a back-off is over, a live one's polls
+  // included (start_fav_job_), so the gap runs to its end.
+  const uint32_t backoff = ::espn::backoff_left_ms(this->backoff_since_ms_, this->backoff_ms_, now);
+  if (backoff > 0)
+    return backoff;
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   uint32_t quiet = UINT32_MAX;
   for (const auto &e : this->fav_) {
@@ -7863,9 +7871,12 @@ uint32_t GamedayComponent::espn_quiet_ms_() const {
 uint32_t GamedayComponent::strip_quiet_ms_() const {
   if (!this->favorites_mode_() || this->demo_playing_())
     return this->espn_quiet_ms_();
-  if (this->force_schedule_ || this->backing_off_())
+  if (this->force_schedule_)
     return 0;
   const uint32_t now = millis();
+  const uint32_t backoff = ::espn::backoff_left_ms(this->backoff_since_ms_, this->backoff_ms_, now);
+  if (backoff > 0)
+    return backoff;  // as in espn_quiet_ms_()
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const bool locked = this->fav_locked_ && this->fav_shown_ >= 0;
   uint32_t quiet = UINT32_MAX;
@@ -7941,7 +7952,7 @@ void GamedayComponent::apply_kick_job_() {
   Job &j = this->job_;
   const uint32_t now = millis() == 0 ? 1 : millis();
   if (!j.wx_ok) {
-    this->kick_status_ = j.wx_status;
+    this->kick_status_ = ::espn::wx_failed_status(j.wx_status);
     this->kick_fail_ms_ = now;
     this->kick_backoff_ms_ =
         this->kick_fail_.fail(::espn::is_throttle_status(j.wx_status), j.wx_retry_after_ms, random_uint32());
