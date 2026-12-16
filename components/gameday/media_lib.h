@@ -126,6 +126,12 @@ inline size_t lib_file_bytes(size_t bytes) {
   return (i + 1) * kLfsBlock;
 }
 
+// Each picture's share of its folder's metadata, which LittleFS keeps in
+// pairs of blocks that split as the folder fills and go as it empties.
+// Measured on a Waveshare panel (12/16): 160 pictures of 48 KB took 10
+// blocks more than their files, about 256 bytes each.
+constexpr size_t kLibMetaShare = 256;
+
 // How long a library picture stays up: a still picture 10 s, a GIF whole
 // passes until 10 s are up, and a long GIF one pass, up to a minute (the
 // picture card's own cap is 30 s; the library takes longer GIFs).

@@ -31,10 +31,12 @@ namespace esphome::gameday {
 // the panel walks every block of the area under LittleFS's lock, up to
 // about 200 ms on a full library) and then kept: each picture saved, each
 // picture deleted and each save of the index moves the used figure by the
-// blocks LittleFS gives that file (lib_file_bytes). So the list and each
-// upload answer from memory. The figure leaves out the folder's own
-// metadata, which grows by a few blocks over a full library, and assumes
-// the library is the only writer in the area; a restart reads it afresh.
+// blocks LittleFS gives that file (lib_file_bytes), plus each picture's
+// share of the folder's metadata (kLibMetaShare). So the list and each
+// upload answer from memory. The folder's metadata moves in whole blocks
+// as it fills and empties, so the figure can be a few blocks off what a
+// walk would say (the 64 KB reserve covers that); it assumes the library
+// is the only writer in the area, and a restart reads it afresh.
 class MediaStore {
  public:
   // The storage area's size and used bytes, or false when they couldn't be

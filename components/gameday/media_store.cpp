@@ -569,6 +569,7 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     return false;
   }
   this->listed_.store(this->count_, std::memory_order_relaxed);
+  this->used_ += ::espn::kLibMetaShare;
   this->used_moved_(0, it.bytes);
   id = it.id;
   ESP_LOGI(TAG, "Picture %u saved: %s %ux%u, %u frames, %u bytes, \"%s\"", (unsigned) it.id,
@@ -643,7 +644,7 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
     if (::unlink(path) != 0)
       ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
     else
-      freed += ::espn::lib_file_bytes(bytes[j]);
+      freed += ::espn::lib_file_bytes(bytes[j]) + ::espn::kLibMetaShare;
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
   }
   if (freed > 0) {

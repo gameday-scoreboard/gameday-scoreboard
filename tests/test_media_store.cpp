@@ -208,9 +208,11 @@ static void test_file_bytes() {
 }
 
 // The store reads the area's space once, at setup, and keeps it: saves and
-// deletes move the figure by their files' blocks (test_file_bytes), and a
-// list or an upload never reads it again.
+// deletes move the figure by their files' blocks (test_file_bytes) and 256
+// bytes a picture for the folder's metadata, and a list or an upload never
+// reads it again.
 static void test_space_kept() {
+  const auto at = [](size_t blocks, size_t pictures) { return blocks * 4096 + pictures * 256; };
   wipe_dir();
   g_used = 10 * 4096;  // other files in the area
   g_space_calls = 0;
@@ -228,33 +230,33 @@ static void test_space_kept() {
   CHECK(noise.size() == 7009 && d3.size() == 640 && d2.size() == 472 && still.size() == 150);
   uint32_t in = 0, i3 = 0, i2 = 0, id = 0;
   CHECK(upload(s, noise, "Noise", in) == "");
-  CHECK(s.space(total, used) && used == 12 * 4096);
+  CHECK(s.space(total, used) && used == at(12, 1));
   CHECK(upload(s, d3, "Three", i3) == "");
-  CHECK(s.space(total, used) && used == 13 * 4096);
+  CHECK(s.space(total, used) && used == at(13, 2));
   CHECK(upload(s, d2, "Two", i2) == "");
-  CHECK(s.space(total, used) && used == 13 * 4096);
+  CHECK(s.space(total, used) && used == at(13, 3));
   std::vector<uint32_t> stills;
   for (int i = 0; i < 5; i++) {
     CHECK(upload(s, still, "Still", id) == "");
     stills.push_back(id);
   }
   CHECK(s.count() == 8);
-  CHECK(s.space(total, used) && used == 13 * 4096);
+  CHECK(s.space(total, used) && used == at(13, 8));
   // The ninth picture makes the index 556 bytes: a block of its own.
   CHECK(upload(s, still, "Still", id) == "");
   stills.push_back(id);
-  CHECK(s.space(total, used) && used == 14 * 4096);
+  CHECK(s.space(total, used) && used == at(14, 9));
   // A rename changes no file's size.
   CHECK(s.rename(in, "Static"));
-  CHECK(s.space(total, used) && used == 14 * 4096);
+  CHECK(s.space(total, used) && used == at(14, 9));
   // Deleting noise.gif frees its 2 blocks, and the index of 8 is back in
   // the metadata.
   CHECK(s.remove(in));
-  CHECK(s.space(total, used) && used == 11 * 4096);
+  CHECK(s.space(total, used) && used == at(11, 8));
   // A refused upload (a file that isn't a picture) leaves it as it was.
   std::vector<uint8_t> text(5000, 'x');
   CHECK(upload(s, text, "Notes", id) == "Pictures can be PNG or GIF files.");
-  CHECK(s.space(total, used) && used == 11 * 4096);
+  CHECK(s.space(total, used) && used == at(11, 8));
   // Deleting the rest in one go leaves the area as the store found it.
   std::vector<uint32_t> rest = stills;
   rest.push_back(i3);
