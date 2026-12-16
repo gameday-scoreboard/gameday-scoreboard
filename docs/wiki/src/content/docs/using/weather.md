@@ -140,7 +140,7 @@ This works without a town set and whether the weather card is on or off. The pan
 
 The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
 
-The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time.
+The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
 
 If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
 
