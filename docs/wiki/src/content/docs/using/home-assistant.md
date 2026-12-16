@@ -24,13 +24,13 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
 | **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
-| **Select Page** | The page the panel shows, the same as **Showing** on the device page: **Scoreboard**, **Clock**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
+| **Select Page** | The page the panel shows, one of the pages under **Showing** on the device page: **Clock**, **Scoreboard**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
 | **Firmware** | The firmware update, so Home Assistant shows when a new release is out. |
 | **Install Updates Automatically** | The same switch as on the device page. See [Firmware updates](/using/updates/). |
 | **Check for Updates**, **Refresh Now**, **Reboot** | The device page's buttons. |
-| **Reset Wi-Fi**, **Factory Reset** | The resets. See [The boot button and resets](/using/buttons-and-resets/). |
+| **Reset Wi-Fi**, **Factory Reset** | The resets. See [The top button and resets](/using/buttons-and-resets/). |
 | **WizMote Auto-Discovery**, **WizMote MAC Address**, **WizMote Status**, **Clear WizMote Pairing** | Pairing a WiZmote. Auto-Discovery listens for a new remote for 30 seconds, then turns itself off. Setting **WizMote MAC Address** to a remote's address pairs that remote at once, with no 30-second window. See [WiZmote remote](/using/remote/#pair-from-home-assistant). |
 | **IP**, **ESPN Data** | The panel's IP address, and how much it has downloaded from ESPN since it started. |
 | **Log Level** | How much the panel writes to its log: INFO normally, DEBUG while troubleshooting, or WARN, ERROR or NONE for less. Back to INFO at every restart. See [Diagnostics](/using/device-page/#diagnostics). |
@@ -65,7 +65,7 @@ The game entities below, Game Status and Last Play come from the Scoreboard. Whi
 
 The panel also sends an event before the start, at the start, when the lead changes and at the end of each period, every event carries the league and both teams' colors, and there are ready-made blueprints for team-colored lights and a goal horn. The score and final events keep every field below. See [Game events](/using/game-events/).
 
-The panel sends Home Assistant an event every time either side scores in the game Game Status follows, and another when that game ends. They come whether or not the panel celebrates the score on screen, in every sport, basketball included. An event goes out once per score, so nothing repeats in your logbook. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
+The panel sends Home Assistant an event every time either side scores in the game Game Status follows, and another when that game ends. They come only while the panel is lit and on the Scoreboard (see [When they come](/using/game-events/#when-they-come)), whether or not the panel celebrates the score on screen, in every sport, basketball included. An event goes out once per score, so nothing repeats in your logbook. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
 
 `esphome.gameday_score` carries:
 

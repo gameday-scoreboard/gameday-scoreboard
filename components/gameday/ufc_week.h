@@ -297,24 +297,6 @@ inline void ufc_tape(UfcCanvas &c, const UfcWeekIn &in, const UfcBout &b) {
 
 // ---- On a bigger screen ------------------------------------------------------
 
-// A part of the canvas `w` x `h` from (x, y) to draw a scene in, as its own
-inline UfcCanvas ufc_view(const UfcCanvas &c, int x, int y, int w, int h) {
-  UfcCanvas v = c;
-  const int stride = c.stride != 0 ? c.stride : c.w;
-  v.px = c.px != nullptr ? c.px + (size_t) y * stride + x : nullptr;
-  v.w = w, v.h = h, v.stride = stride;
-  return v;
-}
-
-// A fighter's picture in a spot `side` pixels a side: the face, red's facing
-// right and blue's left, or the 28 pixel flag in the middle of the spot
-inline void ufc_week_pic(UfcCanvas &c, int x, int y, int side, const UfcWeekIn &in, int i) {
-  if (in.faces)
-    ufc_pic(c, x, y, in.pic[i], side, i == 1);
-  else
-    ufc_pic(c, x + (side - 28) / 2, y + (side - 28) / 2, in.pic[i], 28, false, 200);
-}
-
 // The square's countdown: the event, the faces with VS between them and the
 // names under them, the weight class, the part of the card and when it
 // starts, then the time to go in letters twice the size
@@ -327,7 +309,7 @@ inline void ufc_countdown_square(UfcCanvas &c, const UfcWeekIn &in, const UfcBou
   ufc_text_c(c, 64, 0, text, kUfcGold, UfcFont::F16);
   const UfcFighter *who[2] = {&b.red, &b.blue};
   for (int i = 0; i < 2; i++) {
-    ufc_week_pic(c, i == 0 ? 0 : 80, 17, 48, in, i);
+    ufc_spot(c, i == 0 ? 0 : 80, 17, 48, in.pic[i], in.faces, i == 1);
     ufc_fit(text, sizeof(text), ufc_name_or_tba(*who[i]), 12);
     ufc_name_c(c, 32 + i * 64, 66, text, i == 0 ? kUfcRed : kUfcBlue, 64);
   }
@@ -360,18 +342,18 @@ inline void ufc_week_draw(UfcCanvas &c, const UfcWeekIn &in) {
     }
     // The faces with VS between them, the tape's names and rows under them
     for (int i = 0; i < 2; i++)
-      detail::ufc_week_pic(c, i == 0 ? 0 : 80, 0, 48, in, i);
+      ufc_spot(c, i == 0 ? 0 : 80, 0, 48, in.pic[i], in.faces, i == 1);
     ufc_text_c(c, 64, 18, "VS", kUfcGrey, UfcFont::F12);
-    UfcCanvas under = detail::ufc_view(c, 0, 56, c.w, 64);
+    UfcCanvas under = ufc_view(c, 0, 56, c.w, 64);
     detail::ufc_tape(under, in, b);
     return;
   }
   UfcCanvas v = c;
   if (ufc_fills(c)) {
     // The faces at the ends, the two panel scene in the 144 pixels between
-    detail::ufc_week_pic(c, 0, 0, 56, in, 0);
-    detail::ufc_week_pic(c, c.w - 56, 0, 56, in, 1);
-    v = detail::ufc_view(c, 56, 0, c.w - 112, c.h);
+    ufc_spot(c, 0, 0, 56, in.pic[0], in.faces, false);
+    ufc_spot(c, c.w - 56, 0, 56, in.pic[1], in.faces, true);
+    v = ufc_view(c, 56, 0, c.w - 112, c.h);
   }
   if (tape)
     detail::ufc_tape(v, in, b);

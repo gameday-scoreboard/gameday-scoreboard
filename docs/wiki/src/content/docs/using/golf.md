@@ -5,7 +5,7 @@ sidebar:
   order: 9.5
 ---
 
-Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top ten, with the golfers you follow pinned onto the board wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
+Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top three in big type, with the golfers you follow taking turns beside them wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
 
 There are two ways to watch: the leaderboard card takes turns between games, and the Scoreboard puts the [Golf page](#the-golf-page) up while a golfer you follow is on the course.
 
@@ -23,20 +23,20 @@ A golfer you follow:
 
 - takes a place in your favorites list, by name, and counts toward the same limit as teams;
 - turns on their tour's leaderboard, even if you didn't pick that tour on the card;
-- stays on the board while they're in the field, even when they're far down the leaderboard;
+- takes turns in the card's third row while they're in the field, even when they're far down the leaderboard;
 - is on the board from the next golf turn after you follow them, and off it from the next turn after you stop.
 
 A golfer who isn't playing this week simply isn't on the board. They come back the next time they play.
 
 Some weeks a tour plays two tournaments at once. The board is the one your golfer is playing; with no golfer followed in either, it's the first one ESPN lists.
 
-Golf has no games, so it never joins [Live games](/using/modes/), and a golfer isn't offered in a [playlist](/using/favorites/) or on a remote button. A panel in Live games that follows only golfers follows every league until you pick leagues, as a panel with no favorites does, and a golf tour can't be picked there. A panel in Favorite teams that follows only golfers has no team yet, so it plays every league's live games and shows the **Pick your team in the app** code until you add one.
+Golf has no games, so a golfer isn't offered in a [playlist](/using/favorites/) or on a remote button, and a golf tour isn't one of the leagues in [Live games](/using/modes/#live-games). The **Golf** chip there puts the [Golf page](#the-golf-page) up while a round is being played. A panel in Live games that follows only golfers follows every league until you pick leagues, as a panel with no favorites does. A panel in Favorite teams that follows only golfers has no team yet, so it plays every league's live games until you add one.
 
 The search needs the phone or computer you're using to reach ESPN. The panel keeps each golfer's name with their ESPN number, so the golfer shows by name on any phone or computer you open the device page on, and in a [backup](/using/backup/).
 
 ## When it shows
 
-The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, five seconds a page, and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
+The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, six seconds long (longer when you follow more than two golfers below the top three), and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
 
 While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon. If ESPN answers with no tournament at all while one is being played, the panel keeps the leaderboard it has and reads again at the same pace.
 
@@ -46,27 +46,27 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 ## What it looks like
 
-The top line names the tour and the round, like **PGA R2** during the second round, **PGA PLAYOFF** during a playoff, or **PGA FINAL** once the tournament is over. A round stopped for weather or dark still shows its round number. Each row has the golfer's place and score.
+A gold bar along the top, then the top three: each golfer's place, surname and score, in big type. A golfer you follow is in their own color, and one who stands below the top three takes the third row every other second and a half, then gives it back. With more than one, they take turns, so each comes up once a turn.
 
-A single 64x64 panel shows surnames, five rows a page, cut to fit beside the score:
-
-```
- 1 James  -11
- 2 Greyse -10
- 2 Fisk   -10
-```
-
-A 128x64 display has room for more of the name, with a **T** on a tied place, and while a round is being played, today's score and the hole they're through. **F** means they've finished the round:
+A single 64x64 panel shows the place in small type and five letters of the surname:
 
 ```
-  1 B. James   -11  -4  9
- T2 Greyserman -10  -3 11
- T2 S. Fisk    -10  -6  F
+1 JAMES  -11
+2 YELLA   -9
+2 ECKRO   -9
 ```
 
-The board holds the top ten, plus up to six golfers you follow who stand below them. Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**.
+A 128x64 display has room for seven letters of the surname, with a **T** on a tied place:
 
-A golfer you follow who is no longer playing shows this in place of their place:
+```
+  1 JAMES    -11
+ T2 YELLAMA   -9
+T97 FISK       E
+```
+
+Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
+
+A golfer you follow who is no longer playing shows this in place of their place, or on a 64x64 panel in place of their score:
 
 - **CUT:** they missed the cut.
 - **OUT:** they withdrew or were disqualified. ESPN doesn't say which.
@@ -75,8 +75,7 @@ ESPN marks neither, so the panel works them out from the rounds a golfer has no 
 
 Some things the board shows only as ESPN has them:
 
-- **Thru:** only the PGA Tour's leaderboard carries hole-by-hole scores. On the LPGA and DP World Tour the hole a golfer is through is left off, not guessed.
-- **Pairs:** in a pairs event like the Zurich Classic, the board lists the pairs, "Smalley/Springer" on a wide board.
+- **Pairs:** in a pairs event like the Zurich Classic, the board lists each pair by its first golfer's surname.
 - **Team matches:** the Presidents Cup and Ryder Cup aren't leaderboards, so the card takes no turns for them.
 
 ## The Golf page
