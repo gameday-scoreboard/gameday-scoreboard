@@ -247,8 +247,9 @@ class EspnFetch {
 // the scoreboard, schedule, game and score strip reads (kept_conn_()),
 // closed after KEPT_CONN_IDLE_MS without a read. open_() sends a read over
 // it when given one, so its status, a refusal and its Retry-After are
-// handled exactly as for every other ESPN read. Fetch task only. ESPN drops an idle connection
-// within 30 s anyway, and an open one holds 5 to 12 KB of internal heap.
+// handled exactly as for every other ESPN read. Fetch task only. ESPN drops
+// an idle connection within 30 s anyway, and an open one holds 5 to 12 KB
+// of internal heap.
 class EspnConn {
  public:
   EspnConn() = default;
