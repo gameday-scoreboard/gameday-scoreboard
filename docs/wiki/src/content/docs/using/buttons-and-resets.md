@@ -52,7 +52,7 @@ Before a factory reset you mean to set up again from, save a backup: **Export se
 
 Start it from **Factory reset** at the bottom of the device page's Device tab. The page asks you to confirm first.
 
-With no app and no device page, hold the boot button until the screen says **Let go to erase all**, at 20 seconds, then let go. If you change your mind, keep holding past 30 seconds until it says **Let go to cancel**.
+With no app and no device page, hold the top button until the screen says **Let go to erase all**, at 20 seconds, then let go. If you change your mind, keep holding past 30 seconds until it says **Let go to cancel**.
 
 ## What each reset keeps
 
