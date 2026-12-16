@@ -859,6 +859,8 @@ const homeColleges = (state) => {
   // so a reload stays on it.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
+  // What a tab does when it opens: the Pictures tab builds its grid then.
+  const paneOpens = {};
   const showPane = (k) => {
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
@@ -870,6 +872,7 @@ const homeColleges = (state) => {
     }
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
+    if (paneOpens[k]) paneOpens[k]();
   };
   paneTabs.forEach((b) => {
     b.onclick = () => {
@@ -998,10 +1001,21 @@ const homeColleges = (state) => {
     cards: (a, b) => (a || []).map((c) => c.id + ":" + c.on).join() === (b || []).map((c) => c.id + ":" + c.on).join(),
   };
   const same = (k, a, b) => (sameForm[k] ? sameForm[k](a, b) : a === b);
+  // A playlist's teams are places in one list of favorites: the panel's
+  // (D.favs) for its playlists, the page's at the tap for held ones. While
+  // a moved or removed favorite is held, those places name other teams in
+  // S.favs, so each team is found again by key there. The places are sorted,
+  // as the panel and stateForm.lists list them.
+  const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
+    f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
+  }));
   const overlay = () => {
     if (!D) return;
     S = Object.assign({}, D);
     for (const k of Object.keys(held)) S[k] = held[k].v;
+    const from = held.lists ? held.lists.slots : (D.favs || []).map(refKey);
+    const to = (S.favs || []).map(refKey);
+    if (S.lists && from.join() !== to.join()) S.lists = replaceLists(S.lists, from, to);
     game = S.game || null;
   };
 
@@ -1128,6 +1142,16 @@ const homeColleges = (state) => {
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
+  // A redraw that throws still reports the error, after the post and its
+  // answer have gone through.
+  const redraw = () => {
+    try {
+      overlay();
+      renderAll();
+    } catch (e) {
+      setTimeout(() => { throw e; });
+    }
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
@@ -1138,13 +1162,15 @@ const homeColleges = (state) => {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
+    // The favorites its places count in (overlay).
+    if (mine.lists) mine.lists.slots = favSlots.slice();
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
     if (mine.live) {
       mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
-    if (Object.keys(mine).length) { overlay(); renderAll(); }
+    // The post is queued before the redraw, so a drawing bug can't stop a save.
     const run = setQueue.then(() => postSet(params)).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
@@ -1159,14 +1185,14 @@ const homeColleges = (state) => {
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
-        overlay();
-        renderAll();
+        redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
     setQueue = run;
+    if (Object.keys(mine).length) redraw();
     return run;
   };
   // The rest of an action's params go as a form body: a banner can pass the
@@ -1301,8 +1327,11 @@ const homeColleges = (state) => {
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
     if (!buf) return;
+    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
+    // to whatever fits, so the whole screen shows.
     const room = Math.max(160, $("#board").clientWidth - 36);
-    const p = Math.max(2, Math.min(Math.floor(room / w), Math.floor(384 / h), 8));
+    const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
+    const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
     const dpr = window.devicePixelRatio || 1;
     const cw = w * p, ch = h * p;
     if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
@@ -1648,7 +1677,9 @@ const homeColleges = (state) => {
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
       const set = (S.next || []).filter((n) => n.t && n.t.id).length;
-      const shown = (S.next || []).find((n) => n.slot === S.shown);
+      // Only a favorite's row: the team's upcoming games ride in next too,
+      // with no slot, and shown is left out outside Favorite teams.
+      const shown = (S.next || []).find((n) => n.t && n.slot === S.shown);
       const playing = playingList();
       // Says why the board shows what it does. Locked covers the lead-in
       // before kickoff and the stretch after the final, not only the game.
@@ -1806,7 +1837,8 @@ const homeColleges = (state) => {
     const cards = S.cards;
     renderOwnCards(cards);
     renderGolfChips();
-    const key = cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
+    // The library's answer moves the pictures' switch to its own tab.
+    const key = libOn() + "|" + cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
     // Moving a card's controls takes the focus off them (the town being
@@ -2134,9 +2166,12 @@ const homeColleges = (state) => {
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
-  let townEdit = false;      // Change was tapped: the box is open
+  let townEdit = false;      // Change was tapped or a town typed: the box is open
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
+  // A phone's keyboard closing takes the focus away before Show weather is
+  // tapped; what was typed stays through the state reads until then.
+  ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
@@ -2167,15 +2202,24 @@ const homeColleges = (state) => {
   };
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  // A town with no place yet, in the town box's own tests: -1 is a lookup
+  // on its way, 200 an answer that found no such place, anything else no answer.
+  const townLookText = () => {
+    if (!S.town) return "waiting for your town";
+    const look = (S.wx || {}).lookup;
+    if (look === -1) return "looking up " + S.town;
+    if (look === 200) return "no place found for " + S.town;
+    return "couldn't reach Open-Meteo";
+  };
   const pageStatusText = (page) => {
     if (page === "Flights" && S.fl) {
       const f = S.fl;
-      if (!f.place) return "waiting for your town";
+      if (!f.place) return townLookText();
       return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
     }
     if (page === "Weather") {
       const w = S.wx;
-      if (!S.town || !w || !w.place) return S.town ? "looking up " + S.town : "waiting for your town";
+      if (!S.town || !w || !w.place) return townLookText();
       if (w.read_s === undefined) return w.place + " · reading the forecast";
       return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
     }
@@ -3883,10 +3927,12 @@ const homeColleges = (state) => {
   // goes away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
+  let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
+  const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
     try {
@@ -3905,22 +3951,27 @@ const homeColleges = (state) => {
       const j = r.ok ? await r.json() : null;
       L = j && j.present ? j : null;
     } catch (_) {
-      if (tries > 0) setTimeout(() => libLoad(tries - 1), 5000);
+      if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
+      // The tiles on the page may be ones just deleted: say so.
+      if (L) { libNote(LIB_STALE); libRender(); }
       return;
     }
+    if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
     $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
-    if (S) renderPics();
+    if (S) { renderPics(); renderCards(); }
     libRender();
   };
   const libRender = () => {
     if (!L) return;
     const items = L.items || [];
     $("#libCount").textContent = "Yours (" + items.length + ")";
-    $("#libSpace").textContent = libMB(L.used) + " of " + libMB(L.total) + " used";
+    // The panel sends a total of 0 when it couldn't read its storage area's size.
+    $("#libSpace").textContent = L.total ? libMB(L.used) + " of " + libMB(L.total) + " used" : "The panel couldn't read how much room is left.";
+    $("#libMeter").parentElement.hidden = !L.total;
     $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
     $("#libEmpty").hidden = items.length > 0;
     $("#libSelect").hidden = !items.length;
@@ -3931,6 +3982,13 @@ const homeColleges = (state) => {
     $("#libDel").disabled = !libPick || !libPick.size;
     const all = !!libPick && items.length > 0 && libPick.size === items.length;
     $("#libAll").textContent = all ? "Select none" : "Select all";
+    // Each tile asks the panel for its whole file, and the panel's web server
+    // sends one at a time, so the tiles wait for the tab: a page open on Home
+    // asks for none, and the panel stays free to answer its saves.
+    if (curPane !== "pictures") return;
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    if (key === libGridKey) return;
+    libGridKey = key;
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3938,6 +3996,7 @@ const homeColleges = (state) => {
       const tile = el("button", "libtile");
       const pic = el("span", "libimg");
       const img = el("img");
+      img.loading = "lazy";
       img.src = "/gameday/library?file=" + it.id;
       img.alt = "";
       pic.appendChild(img);
@@ -3955,6 +4014,7 @@ const homeColleges = (state) => {
       grid.appendChild(tile);
     }
   };
+  paneOpens.pictures = () => libRender();
   const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
   $("#libAdd").onclick = libFilePick;
   $("#libEmpty").onclick = libFilePick;
@@ -3986,6 +4046,7 @@ const homeColleges = (state) => {
       if (r.error) break;
     }
     libPick = null;
+    libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
     libLoad();
@@ -4074,8 +4135,9 @@ const homeColleges = (state) => {
     const j = await libPost(qs({ name }), body);
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
-    const card = (S.cards || []).find((c) => c.id === "picture");
-    toast(msgHolds()
+    // S is null until the panel's state first reads.
+    const card = ((S && S.cards) || []).find((c) => c.id === "picture");
+    toast(S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
@@ -7170,7 +7232,8 @@ const homeColleges = (state) => {
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
+    // Effect too: the board names the effect playing, and a playlist moves it on.
+    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {

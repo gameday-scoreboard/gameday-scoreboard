@@ -1,7 +1,10 @@
 // Host stand-in for ESPHome 2026.11's WiFiComponent, for
 // test_saved_networks.cpp. It keeps the live list and the one saved slot the
 // way the real one does: set_sta() replaces the list with one network and
-// selects it, and save_wifi_sta() writes the slot and then does the same. The
+// selects it, and save_wifi_sta() writes the slot and then does the same.
+// Built with WIFI_NETWORK_COUNT it is 2026.12's instead: the list holds that
+// many and add_sta() drops a network past them (a StaticVector, sized from
+// request_wifi_network_slots()), and there is no init_sta(). The
 // radio is the test's: on_air is the network it is on, radio is the network
 // and password the driver was last told to join (esp_wifi_get_config()), and
 // esp_wifi_disconnect() takes it off and counts.
@@ -74,8 +77,15 @@ class WiFiComponent {
   bool has_sta() const { return !this->live.empty(); }
   WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
   void set_sta(const WiFiAP &ap) { this->live = {ap}; }
+#ifdef WIFI_NETWORK_COUNT
+  void add_sta(const WiFiAP &ap) {
+    if (this->live.size() < WIFI_NETWORK_COUNT)
+      this->live.push_back(ap);
+  }
+#else
   void init_sta(size_t) { this->live.clear(); }
   void add_sta(const WiFiAP &ap) { this->live.push_back(ap); }
+#endif
   void save_wifi_sta(const char *ssid, const char *password) {
     this->slot.set_ssid(ssid);
     this->slot.set_password(password);

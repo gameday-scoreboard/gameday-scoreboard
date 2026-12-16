@@ -541,19 +541,23 @@ static void test_play_reads() {
   upload(s, a, "A", ia);
   upload(s, b, "B", ib);
   LibItem next;
-  CHECK(s.next_turn(0, next) && next.id == ia);
-  CHECK(s.next_turn(ia, next) && next.id == ib);
-  CHECK(s.next_turn(ib, next) && next.id == ia);
+  CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
+  CHECK(s.try_next_turn(ia, next) == 1 && next.id == ib);
+  CHECK(s.try_next_turn(ib, next) == 1 && next.id == ia);
   // The file comes back whole for the picture card.
   PsVector<uint8_t> file;
-  CHECK(s.read(ib, file));
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file));
   CHECK(std::vector<uint8_t>(file.begin(), file.end()) == b);
-  PsVector<uint8_t> none;
-  CHECK(!s.read(4242, none));
-  CHECK(none.empty());
+  // Deleted after the lookup gave it: no file, and out stays empty.
+  CHECK(s.try_find(ia, next) == 1);
   s.remove(ia);
+  PsVector<uint8_t> none;
+  CHECK(!s.read(next, none));
+  CHECK(none.empty());
+  CHECK(!s.read(LibItem{}, none));  // no picture at all
+  CHECK(none.empty());
   s.remove(ib);
-  CHECK(!s.next_turn(0, next));
+  CHECK(s.try_next_turn(0, next) == 0);
 }
 
 // A delete of several: one save of the list, the files gone after it, and

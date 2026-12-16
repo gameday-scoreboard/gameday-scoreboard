@@ -83,6 +83,41 @@ inline FrameBand frame_rows_changed(FrameRows &f, const uint16_t *px, int stride
   return b;
 }
 
+// A page whose changes sit apart (a plane in the sky and the bar along the
+// bottom on Flights) sends each as a band of its own, not one band from the
+// first to the last.
+constexpr int kFrameBands = 4;  // the most bands a frame sends
+constexpr int kFrameJoin = 4;   // changed rows fewer than this apart share a band
+
+// As frame_rows_changed, but puts the rows that changed in out as up to
+// kFrameBands bands, top to bottom: changed rows with fewer than kFrameJoin
+// unchanged rows between them share a band, and past kFrameBands the last
+// band reaches down to the last changed row. Returns how many bands, 0 when
+// no row changed.
+inline int frame_rows_bands(FrameRows &f, const uint16_t *px, int stride, int w, int h, FrameBand *out) {
+  if (px == nullptr || w <= 0 || h <= 0)
+    return 0;
+  if (stride <= 0)
+    stride = w;
+  int n = 0;
+  for (int y = 0; y < h; y++) {
+    if (y < kFrameRowsMax) {
+      const uint32_t v = frame_row_hash(px + (size_t) y * (size_t) stride, w);
+      if (f.primed && v == f.hash[y])
+        continue;
+      f.hash[y] = v;
+    }
+    if (n > 0 && (y - out[n - 1].y1 <= kFrameJoin || n == kFrameBands)) {
+      out[n - 1].y1 = y;
+    } else {
+      out[n].y0 = out[n].y1 = y;
+      n++;
+    }
+  }
+  f.primed = true;
+  return n;
+}
+
 // The next frame counts every row (the canvas got a new picture buffer).
 inline void frame_rows_reset(FrameRows &f) { f.primed = false; }
 

@@ -394,15 +394,6 @@ void MediaStore::each(void (*f)(void *ctx, const LibItem &it), void *ctx) const 
     f(ctx, this->items_[i]);
 }
 
-bool MediaStore::next_turn(uint32_t after, LibItem &out) const {
-  std::lock_guard<std::mutex> guard(this->lock_);
-  const int k = ::espn::lib_next_turn(this->items_, this->count_, after);
-  if (k < 0)
-    return false;
-  out = this->items_[k];
-  return true;
-}
-
 int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
   if (!guard.owns_lock())
@@ -414,20 +405,19 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   return 1;
 }
 
-bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) const {
-  LibItem it;
-  if (!this->ready_ || !this->find(id, it))
+bool MediaStore::read(const LibItem &it, ::espn::PsVector<uint8_t> &out) const {
+  if (!this->ready_ || it.id == 0)
     return false;
 #ifdef ESP_PLATFORM
   // PsVector aborts when PSRAM can't give the block; a picture that can't
   // load waits for a turn when there is room.
   if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
-    ESP_LOGW(TAG, "Picture %u: no %u-byte block free in PSRAM", (unsigned) id, (unsigned) it.bytes);
+    ESP_LOGW(TAG, "Picture %u: no %u-byte block free in PSRAM", (unsigned) it.id, (unsigned) it.bytes);
     return false;
   }
 #endif
   char path[64];
-  this->path_(id, it.kind, path, sizeof(path));
+  this->path_(it.id, it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
   if (fd < 0)
     return false;
