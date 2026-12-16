@@ -2,7 +2,9 @@
 // (weather.h), what the page says (weather_page.h), and its place under
 // Showing and After the game (showing.h, wake.h). Build with `make` in tests/.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -173,6 +175,207 @@ static void test_parse_hours() {
   CHECK_EQ((int) rolled.sunrise[2], 7 * 60 + 8);
   CHECK_EQ((int) rolled.sunrise[3], (int) kWxNoSun);
   CHECK_EQ(rolled.hour0, f.hour0);  // hours are kept by the clock, not the day
+}
+
+// The panel's UTC offset in its POSIX TZ, as utc_offset_at gives the parse.
+static int32_t tz_offset_at(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm lt{};
+  localtime_r(&t, &lt);
+  return (int32_t) lt.tm_gmtoff;
+}
+
+// Local minutes since 1970 of a wall time.
+static int32_t wall(int y, unsigned m, unsigned d, int hour, int minute) {
+  return wx_days_from_civil(y, m, d) * 1440 + hour * 60 + minute;
+}
+
+// A 15-hour reply as Open-Meteo sends it: every label with the one offset in
+// force when it answered, from 9 PM on the date given. Hour i's temperature
+// is 50 + i degrees; entry wet_i carries rain at 80% (for the hour before it).
+static std::string clock_change_reply(int offset_s, int y, unsigned m, unsigned d, int wet_i, const char *days,
+                                      const char *sunrise, const char *sunset) {
+  std::string times, temps, codes, pops;
+  const int32_t first = wall(y, m, d, 21, 0);
+  for (int i = 0; i < 15; i++) {
+    const int32_t t = first + 60 * i;
+    const int32_t day = t / 1440;
+    char date[24];
+    const int dd = (int) d + (day - first / 1440);  // neither change is near a month's end
+    snprintf(date, sizeof(date), "\"%04d-%02u-%02dT%02d:00\"", y, m, dd, (int) (t % 1440) / 60);
+    times += (i ? "," : "") + std::string(date);
+    temps += (i ? "," : "") + std::to_string(50 + i);
+    codes += std::string(i ? "," : "") + (i == wet_i ? "61" : "0");
+    pops += std::string(i ? "," : "") + (i == wet_i ? "80" : "0");
+  }
+  return "{\"utc_offset_seconds\":" + std::to_string(offset_s) +
+         ",\"current\":{\"temperature_2m\":50,\"weather_code\":0,\"is_day\":0},\"daily\":{\"time\":[" + days +
+         "],\"weather_code\":[0,0,0,0],\"temperature_2m_max\":[60,61,62,63],\"temperature_2m_min\":[40,41,42,43],"
+         "\"sunrise\":[" + sunrise + "],\"sunset\":[" + sunset + "]},\"hourly\":{\"time\":[" + times +
+         "],\"temperature_2m\":[" + temps + "],\"weather_code\":[" + codes + "],\"precipitation_probability\":[" +
+         pops + "],\"is_day\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}}";
+}
+
+// A forecast read the evening before a daylight saving change labels the
+// hours past it with the offset from before; the panel's clock doesn't.
+// US Central, both 2027 changes and Open-Meteo's own reply across 11/1/2026.
+static void test_clock_change() {
+  const char *was = getenv("TZ");
+  const std::string saved = was != nullptr ? was : "";
+  setenv("TZ", "CST6CDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  char line[48];
+  uint32_t rgb = 0;
+
+  // Spring, 3/14/2027: read at 9:15 PM CST, every label at -6. The entry
+  // labeled 02:00 is 3 AM CDT, so 2 AM stays empty and every hour after it
+  // moves on one; rain in the hour labeled 3:00 (stamped 04:00) is 4 AM's.
+  std::string json = clock_change_reply(-21600, 2027, 3, 13, 7,
+                                        "\"2027-03-13\",\"2027-03-14\",\"2027-03-15\",\"2027-03-16\"",
+                                        "\"2027-03-13T06:47\",\"2027-03-14T06:46\",\"2027-03-15T06:44\","
+                                        "\"2027-03-16T06:43\"",
+                                        "\"2027-03-13T18:33\",\"2027-03-14T18:34\",\"2027-03-15T18:34\","
+                                        "\"2027-03-16T18:35\"");
+  WxForecast spring;
+  CHECK(parse_forecast(json, spring, tz_offset_at));
+  CHECK_EQ(spring.hour0, wall(2027, 3, 13, 21, 0) / 60);
+  CHECK_EQ((int) spring.n_hours, 15);  // the entry labeled 11:00 (noon) is past the 15 kept
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 1, 0) / 60)->t10, 540);
+  CHECK(wx_hour_at(spring, wall(2027, 3, 14, 2, 0) / 60) == nullptr);  // the clock skips it
+  for (size_t k = 0; k < spring.n_hours; k++)
+    CHECK_EQ(spring.hours[k].skipped, spring.hour0 + (int32_t) k == wall(2027, 3, 14, 2, 0) / 60);
+  CHECK_EQ(wx_hour_on(spring, wall(2027, 3, 14, 1, 0) / 60, 1), wall(2027, 3, 14, 3, 0) / 60);
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 3, 0) / 60)->t10, 550);  // labeled 02:00
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 11, 0) / 60)->t10, 630);  // labeled 10:00
+  CHECK_EQ((int) spring.sunrise[0], 6 * 60 + 47);   // before the change, as labeled
+  CHECK_EQ((int) spring.sunrise[1], 7 * 60 + 46);   // labeled 06:46 CST
+  const int32_t spring_nine = wall(2027, 3, 13, 21, 15) / 60;
+  CHECK(wx_rain_text(line, sizeof(line), rgb, spring, spring_nine, true));
+  CHECK_STR(line, "Rain after 4 AM");
+  // The day ahead counts the hours that come: the sixth after 9:15 PM is
+  // 4 AM, with the 4 AM entry's temperature (labeled 03:00), and no point
+  // is left for the 2 AM the clock skips
+  WxPageIn in = page_in(wall(2027, 3, 13, 21, 15), 256, 64);
+  WxPageView v;
+  CHECK(wx_day_fill(v, in, spring, spring_nine));
+  CHECK_STR(v.mark[1].time, "1AM");
+  CHECK_STR(v.mark[2].time, "4AM");
+  CHECK_STR(v.mark[2].temp, "56\xC2\xB0");
+  CHECK_EQ((int) v.day10[5], 550);  // 3 AM, labeled 02:00
+  CHECK_EQ((int) v.day10[6], 560);
+  for (int i = 1; i <= kWxDayHours; i++)
+    CHECK(v.day10[i] != kWxNoFact);
+  // So do the columns and the held line: 2, 4 and 6 hours after 10:10 PM
+  // are 12, 3 and 5 AM, never a "2AM --" for the hour that doesn't come
+  in = page_in(wall(2027, 3, 13, 22, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_EQ((int) v.cols, (int) kWxCols);
+  CHECK_STR(v.col[0].time, "12AM");
+  CHECK_STR(v.col[0].temp, "53\xC2\xB0");
+  CHECK_STR(v.col[1].time, "3AM");
+  CHECK_STR(v.col[1].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[2].time, "5AM");
+  CHECK_STR(v.col[2].temp, "57\xC2\xB0");
+  CHECK_STR(v.col[5].time, "11AM");
+  for (size_t i = 0; i < v.cols; i++)
+    CHECK(v.col[i].on);
+  WxFact fact = WxFact::HOURS;
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 0);
+  CHECK_STR(line, "12AM 53\xC2\xB0 3AM 55\xC2\xB0 5AM 57\xC2\xB0");
+  // On a 128x64 the held hours take turns, all three of them
+  in = page_in(wall(2027, 3, 13, 22, 10), 128, 64);
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 1);
+  CHECK_STR(line, "3 AM  55\xC2\xB0");
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 2);
+  CHECK_STR(line, "5 AM  57\xC2\xB0");
+  // From 12:10 AM, the first column is 3 AM, and so is the day's first mark
+  in = page_in(wall(2027, 3, 14, 0, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "3AM");
+  CHECK_STR(v.col[0].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[1].time, "5AM");
+  CHECK(wx_day_fill(v, in, spring, wall(2027, 3, 14, 0, 10) / 60));
+  CHECK_STR(v.mark[0].time, "3AM");
+  CHECK_STR(v.mark[0].temp, "55\xC2\xB0");
+  // From 3:10 AM CDT the clock is past it: 5, 7 and 9 AM
+  in = page_in(wall(2027, 3, 14, 3, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "5AM");
+  CHECK_STR(v.col[0].temp, "57\xC2\xB0");
+  // With no offset function the labels are kept, as a host build without a
+  // clock has them
+  WxForecast as_labeled;
+  CHECK(parse_forecast(json, as_labeled));
+  CHECK_EQ((int) wx_hour_at(as_labeled, wall(2027, 3, 14, 2, 0) / 60)->t10, 550);
+  CHECK(wx_rain_text(line, sizeof(line), rgb, as_labeled, spring_nine, true));
+  CHECK_STR(line, "Rain after 3 AM");
+
+  // Fall, 11/7/2027: read at 9:15 PM CDT, every label at -5. 1 AM comes
+  // twice: the first is kept, and the entry labeled 03:00 is 2 AM CST.
+  json = clock_change_reply(-18000, 2027, 11, 6, 7, "\"2027-11-06\",\"2027-11-07\",\"2027-11-08\",\"2027-11-09\"",
+                            "\"2027-11-06T07:49\",\"2027-11-07T07:50\",\"2027-11-08T07:51\",\"2027-11-09T07:52\"",
+                            "\"2027-11-06T18:37\",\"2027-11-07T18:36\",\"2027-11-08T18:35\",\"2027-11-09T18:34\"");
+  WxForecast fall;
+  CHECK(parse_forecast(json, fall, tz_offset_at));
+  CHECK_EQ(fall.hour0, wall(2027, 11, 6, 21, 0) / 60);
+  CHECK_EQ((int) fall.n_hours, 14);
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 1, 0) / 60)->t10, 540);  // 1 AM CDT
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 2, 0) / 60)->t10, 560);  // labeled 03:00
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 10, 0) / 60)->t10, 640);  // labeled 11:00
+  CHECK(wx_hour_at(fall, wall(2027, 11, 7, 11, 0) / 60) == nullptr);
+  for (size_t k = 0; k < fall.n_hours; k++)
+    CHECK(!fall.hours[k].skipped);  // nothing is skipped in the fall
+  CHECK_EQ((int) fall.sunrise[0], 7 * 60 + 49);
+  CHECK_EQ((int) fall.sunrise[1], 6 * 60 + 50);  // labeled 07:50 CDT
+  CHECK_EQ((int) fall.sunrise[2], 6 * 60 + 51);  // labeled 07:51
+  CHECK_EQ((int) fall.sunset[1], 17 * 60 + 36);  // labeled 18:36
+  const int32_t fall_nine = wall(2027, 11, 6, 21, 15) / 60;
+  CHECK(wx_rain_text(line, sizeof(line), rgb, fall, fall_nine, true));
+  CHECK_STR(line, "Rain after 2 AM");
+  in = page_in(wall(2027, 11, 6, 21, 15), 256, 64);
+  CHECK(wx_day_fill(v, in, fall, fall_nine));
+  CHECK_STR(v.mark[2].time, "3AM");
+  CHECK_EQ((int) v.day10[6], 570);  // 3 AM CST, labeled 04:00
+  // After 4 AM the sun line names tomorrow's sunrise by the clock
+  CHECK(wx_sun_text(line, sizeof(line), fall, wall(2027, 11, 7, 4, 0), true));
+  CHECK_STR(line, "Sunrise 6:50 AM");
+
+  // Open-Meteo's own reply across 11/1/2026, asked on 12/15 (CST): every
+  // label at -6, so the hours before the change are an hour behind the
+  // clock. Its labels 00:00 and 01:00 are both 1 AM; 21:00 on 10/31 is 10 PM.
+  json = slurp("fixtures/wx_forecast_fall_back.json");
+  WxForecast real;
+  CHECK(parse_forecast(json, real, tz_offset_at));
+  CHECK_EQ(real.hour0, wall(2026, 10, 31, 22, 0) / 60);
+  CHECK_EQ((int) real.n_hours, 14);
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 10, 31, 22, 0) / 60)->t10, 687);
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 11, 1, 1, 0) / 60)->t10, 663);  // labeled 00:00, CDT
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 11, 1, 2, 0) / 60)->t10, 645);  // labeled 02:00, CST
+  CHECK(wx_hour_at(real, wall(2026, 11, 1, 6, 0) / 60)->night);
+  CHECK(!wx_hour_at(real, wall(2026, 11, 1, 7, 0) / 60)->night);  // after the 6:46 sunrise
+  CHECK_EQ((int) real.sunrise[0], 7 * 60 + 45);  // labeled 06:45: the clock said 7:45 CDT
+  CHECK_EQ((int) real.sunset[0], 18 * 60 + 37);
+  CHECK_EQ((int) real.sunrise[1], 6 * 60 + 46);
+  CHECK(wx_sun_text(line, sizeof(line), real, wall(2026, 10, 31, 7, 0), true));
+  CHECK_STR(line, "Sunrise 7:45 AM");
+
+  // A reply with no offset, or one no place has, keeps its labels
+  WxForecast bare;
+  const std::string no_off = json.substr(0, json.find("\"utc_offset_seconds\"")) +
+                             json.substr(json.find(",", json.find("\"utc_offset_seconds\"")) + 1);
+  CHECK(parse_forecast(no_off, bare, tz_offset_at));
+  CHECK_EQ(bare.hour0, wall(2026, 10, 31, 21, 0) / 60);
+  CHECK_EQ((int) bare.sunrise[0], 6 * 60 + 45);
+  std::string far_off = json;
+  far_off.replace(far_off.find("-21600"), 6, "-90000");
+  CHECK(parse_forecast(far_off, bare, tz_offset_at));
+  CHECK_EQ(bare.hour0, wall(2026, 10, 31, 21, 0) / 60);
+
+  if (saved.empty())
+    unsetenv("TZ");
+  else
+    setenv("TZ", saved.c_str(), 1);
+  tzset();
 }
 
 static void test_text() {
@@ -1474,6 +1677,7 @@ static void test_day() {
 int main() {
   test_kick_reads();
   test_parse_hours();
+  test_clock_change();
   test_text();
   test_page();
   test_sky_facts();

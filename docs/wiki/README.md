@@ -47,7 +47,8 @@ A change often belongs on more than one page. Change each page the list names fo
 - A new saved setting: the list of what a backup holds in `using/backup.md`.
 - A change to what the phone app shows or does: `get-started/the-app.md`, plus the setup or pick-your-team steps it touches.
 - A new message the panel shows on its screen: `help/panel-messages.md`.
-- A new `/gameday/set` key: the page for the feature it sets, named as code, like `big`.
+- A new `/gameday/set` key: the page for the feature it sets, named as code, like `big`, and its row in the key tables on `using/local-api.md`.
+- A new `/gameday/...` route or `/gameday/action` action: `using/local-api.md`.
 
 `scripts/docs_coverage.py` checks two of these on every pull request into `dev`: each device page row is named in bold on some page, and each `/gameday/set` key in `tests/fixtures/api/set_params.json` is named as code on some page. One that has no docs on purpose (an older key, a bench-only control) goes in `scripts/docs_coverage_allow.json` with its reason. The check also fails on an entry a page now names, or a row or key that is gone, so the list only shrinks. `python3 scripts/docs_coverage.py --list` shows where each row and key is named.
 

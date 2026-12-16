@@ -97,14 +97,17 @@ void GamedayComponent::ufc_tick_() {
   if (on == d.on)
     return;
   d.on = on;
+  if (!on)
+    d.down_ms = now == 0 ? 1 : now;
   // Up again: read at once, and a card older than its next read isn't drawn
-  // as current while that read runs (picked again days later): the page and
+  // as current while that read runs (up again hours later): the page and
   // /gameday/state say it is loading, and no bout that ended meanwhile is
-  // held as if it just had. Failures from the last visit don't carry over,
-  // unless ESPN refused reads (403 or 429): that wait stands.
+  // held as if it just had. The last failure's wait is let go only when the
+  // page was down longer than it, so a turn against a live game doesn't
+  // retry a failing read every turn (ufc_up_clears_fail).
   if (on) {
     d.read_ms = 0;
-    if (!d.fail.b.throttled) {
+    if (::espn::ufc_up_clears_fail(d.fail.b.throttled, d.down_ms, now, d.fail.backoff_ms)) {
       d.fail.ms = 0;
       d.fail.b.streak = 0;
     }
@@ -425,29 +428,24 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
   in.last = &d.result;
-  // The splash and the knockdown draw the two panel picture in the top left
-  // of the strip and the square (ufc_card_part); the rest is cleared only
-  // when one of them drew, as ufc_draw clears the whole canvas itself
+  // On a bigger screen the splash shows the faces too, so they're asked for
+  // before it there
   const bool fills = ::espn::ufc_fills(c);
-  ::espn::UfcCanvas part = fills ? ::espn::ufc_card_part(c) : c;
+  if (fills)
+    this->ufc_pictures_(b, ::espn::ufc_face_side(c), 28, in);
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
-      ::espn::ufc_splash_draw(part, b, d.result, d.splash, millis() - d.splash.start_ms)) {
-    if (fills)
-      ::espn::ufc_card_rest(c);
+      ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms, &in))
     return;
-  }
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
   if (tnow != 0 && b.start > tnow) {
     // Before its part of the card, with the card under way: when that starts
     ::espn::ufc_when_text(when, sizeof(when), b.start, tnow);
     in.when = when;
   }
-  this->ufc_pictures_(b, ::espn::ufc_face_side(c), fills ? 28 : 14, in);
-  if (::espn::ufc_moment_draw(part, b, d.moment, in.clock_s, millis())) {
-    if (fills)
-      ::espn::ufc_card_rest(c);
+  if (!fills)
+    this->ufc_pictures_(b, ::espn::ufc_face_side(c), 14, in);
+  if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))
     return;
-  }
   in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());
   ::espn::ufc_draw(c, in);
 }

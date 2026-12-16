@@ -27,6 +27,7 @@ The components in `components/` are:
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
+- `storage`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
 
 `gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
 
@@ -106,7 +107,13 @@ The parser and game logic have host tests. They need g++.
 make -C tests
 ```
 
-The device page has browser tests against a mock panel, in `tests/web`. They need Node and Python 3. Run these once:
+The device page has browser tests against a mock panel, in `tests/web`. They need Node and Python 3, and every command below runs in that folder:
+
+```sh
+cd tests/web
+```
+
+Run these once:
 
 ```sh
 npm ci
@@ -116,7 +123,7 @@ npm ci
 npx playwright install chromium
 ```
 
-Then run the tests from `tests/web`:
+Then run the tests:
 
 ```sh
 npm test

@@ -123,12 +123,21 @@ inline FavPollEffect fav_poll_effect(bool ok, bool side, bool refused, bool boar
   return fx;
 }
 
+// A game poll that didn't give the game: did ESPN stop serving it under its
+// id? opened: a reply came back (status is its HTTP status when none did).
+// parsed: that reply's document read through whole (parse_event). Gone is a
+// 404, or a whole document for another game or without our team. A reply cut
+// short is the network's doing, not ESPN's answer: the game is still there,
+// and the next poll asks again.
+inline bool poll_says_gone(bool opened, int status, bool parsed) { return opened ? parsed : status == 404; }
+
 // After a fallback team game poll failed: read the team endpoint again now
 // instead of backing off. Yes when the game came from the boot cache and no poll has
-// confirmed it, or when ESPN answered but didn't serve the game (gone: a 404,
-// another game's document, one the parser rejects), once per game (again:
-// the team was already read again for this one and named it anyway). Never
-// on a refusal (403 or 429), which every read waits out.
+// confirmed it, or when ESPN answered but didn't serve the game (gone:
+// poll_says_gone), once per game (again: the team was already read again for
+// this one and named it anyway). Never on a refusal (403 or 429), which every
+// read waits out, nor on a reply cut short: a team read in the middle of a
+// game is the one that can lose it (take_today_game).
 inline bool reread_team_after_poll(bool cache_unconfirmed, bool gone, bool throttled, bool again) {
   if (throttled)
     return false;

@@ -89,7 +89,7 @@
   <h1>Game Day Scoreboard</h1>
   <p class="sub">Live scoreboard for HUB75 LED matrix panels: NFL, college football, MLB, NBA, WNBA, college basketball, women's college volleyball, NHL, men's college hockey, soccer, golf, F1 and UFC. Version __VERSION__.</p>
 
-  <video class="demo" src="media/demo.mp4" autoplay muted loop playsinline preload="metadata"></video>
+  <video class="demo" src="media/demo.mp4" poster="media/demo-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
   <p class="note demo-note">What it looks like during a game: a scripted game recorded on a panel, with the real celebrations.</p>
 
   <div class="card" id="signup">
@@ -155,9 +155,10 @@
   <div class="card">
     <h2>3. Pick your team</h2>
     <p>Once it's online, the panel shows <strong>Scan to pick a team</strong> and a QR code. Scan it with your phone's camera to open the panel's own page. If the code is gone, or you want the page on a computer, hold the button on the controller for about 1.5 seconds and let go: for 20 seconds the panel shows the code again and the page's address, like <code>gameday-2f6a70.local</code>, with a numeric one to type if that doesn't open.</p>
+    <p>The page opens setup by itself. Pick <strong>Quick start</strong> or <strong>Make it yours</strong>; on a board you built, it first asks <strong>Which panels does it drive?</strong>, so click the picture that matches your panels. Setup finds your home teams and picks what the panel is for. To do it by hand instead, tap <strong>Skip setup</strong> and use these steps:</p>
     <ol>
       <li>In the <strong>Favorites</strong> card, tap <strong>Add a favorite</strong> and pick from the logos, a tab per league, or use the <strong>On now</strong> tab to add a team that's playing now. One favorite follows one team; add more and the panel takes turns.</li>
-      <li>Wrong panel size? On the <strong>Device</strong> tab, open <strong>Panel size</strong> and click the picture that matches. Go by the total size: it doesn't matter how many panels make it. The panel restarts with it. <strong>Panel size</strong> offers the one-row sizes, 128x64 and 64x64; for 256x64 or 128x128, click <strong>Run setup</strong> under <strong>Setup</strong> on the same tab and pick the size on its first screen.</li>
+      <li>Wrong panel size? On the <strong>Device</strong> tab, open <strong>Panel size</strong> and click the picture that matches. Go by the total size: it doesn't matter how many panels make it. The panel restarts with it.</li>
       <li>The timezone follows the phone or computer you opened the page on, so kickoff times read right without setting anything.</li>
       <li>Optional: the ticker parts, opponent celebrations, more favorites up to 16 (the first four on a <a href="https://docs.gameday-scoreboard.com/using/remote/">WiZmote remote</a>), or <strong>Live games</strong>, which follows a random game in progress in the leagues you pick.</li>
     </ol>

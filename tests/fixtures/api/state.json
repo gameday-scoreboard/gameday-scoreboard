@@ -485,6 +485,7 @@
   },
   "ages": {
     "wx_read_s": 312,
+    "wx_wait_s": 0,
     "fl_read_s": -1,
     "fl_wait_s": 0,
     "f1_read_s": 4,

@@ -15,6 +15,14 @@ constexpr uint32_t kFlRareBannerMs = 20000;
 // The banner's colors, dark enough for white letters on them.
 constexpr uint32_t kFlRareRed = 0x901010, kFlRareGold = 0x805800;
 
+// Whether a rare card's banner is up: its first kFlRareBannerMs on the card
+// (card_ms), counted from when the page came up (on_ms) if it took the card
+// while another page showed.
+inline bool fl_rare_banner_on(uint32_t now, uint32_t card_ms, uint32_t on_ms) {
+  const uint32_t start = (int32_t) (card_ms - on_ms) > 0 ? card_ms : on_ms;
+  return now - start < kFlRareBannerMs;
+}
+
 // The banner's word for why the plane is rare: "MILITARY", "NOTABLE", or its
 // type's short name ("A380", "747-8"). Returns it.
 inline const char *fl_rare_word(char *out, size_t n, const Plane &p, FlRare why) {

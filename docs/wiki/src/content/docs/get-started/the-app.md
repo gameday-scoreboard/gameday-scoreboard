@@ -7,6 +7,8 @@ sidebar:
 
 The Game Day app is the companion app for your panel, for iPhone and Android. It has no account and no cloud service. The app talks to the panel directly, over Bluetooth during setup and over your Wi-Fi after that.
 
+Get the iPhone app from the [App Store](https://apps.apple.com/us/app/game-day-scoreboard-app/id6822542820). The Android app is on its way to Google Play. Until then, set your panel up in your browser, as in [Set up your panel](/get-started/setup/).
+
 ## What the app does
 
 - **Finds your panels.** A new panel shows up as a new panel nearby, over Bluetooth. A panel that's already on your Wi-Fi shows up under **Found on your network**.
@@ -18,12 +20,43 @@ The Game Day app is the companion app for your panel, for iPhone and Android. It
 
 Both apps have three tabs: **Board**, **Teams** and **Settings**. They show the panel you picked last. The iPhone app runs on iPad too, with the same tabs.
 
+:::note[Coming in the next app update]
+On Android, the tabs become **Home**, **Teams**, **Display** and **Device**:
+
+- **Home** is the Board under a new name. It adds **Message**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds.
+- **Display** holds how the panel looks, in four groups: **During a game** (Ticker, Live pictures, Team records, Celebrations), **Between games** (Cards, Message card, Pictures, Your own countdown, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Game-day wake, After the game). Each row shows its setting and opens a short page. A card's page starts with **Show between games**, which puts that card in the panel's turns between games. What was under Customize is here now.
+- **Device** holds the panel itself: **Name**, **Home** (your town and timezone), **Updates**, **Wi-Fi networks**, **Remote**, **Smart home events**, **Back up or copy settings** and **Run setup again**, then **Panel size**, **Panel health**, **Restart and reset**, **Show how to connect at start** and **FCC information**.
+- The app's own settings (your panels, the app icon, team logos, help and **Connection check**) are under **App**, the button at the top of **Home**.
+- **Teams** has one **Two favorites at once**, under **When favorites play**.
+
+Where this page and others say, for Android:
+
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games).
+- **Settings > Device**: open the **Device** tab. Diagnostics is **Panel health**, and **Setup**'s rows are under **Home** (the timezone), **Updates** and **Run setup again**.
+- **Walk through the settings again**: **Device > Run setup again**.
+- **Settings > App icon**, **Settings > Help** or **Settings > Panels**: tap **App** at the top of **Home**.
+:::
+
+:::note[Coming in the next app update]
+On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
+
+- **Home** is the Board under a new name.
+- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now. **Customize** is at the bottom of **Display**, and so is the row named by the panel, on a panel that has its own extra controls.
+- The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
+
+Where this page and others say, for iPhone:
+
+- **Settings > Display** or **Settings > Device**: open that tab.
+- **Settings > Customize**: open the **Display** tab and tap **Customize** at the bottom.
+- **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
+:::
+
 A few things are on iPhone only for now: the night schedule, and the **Pick the best game** and **Favorites take over** switches. They're marked below. On Android, use the [device page](/using/device-page/) for them.
 
 :::note[Coming in the next app update]
 The Android app gets all three, so none of them stays on iPhone only:
 
-- **Settings > Display > Screen** has the night schedule: **Night schedule**, **Starts at**, **Ends at**, **Screen at night** and **Night brightness**. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+- **Display > Schedule > Night schedule** has **Night schedule**, **Starts at**, **Ends at**, **Screen at night** and **Night brightness**. **Game-day wake** and **After the game** are the next two rows under **Schedule**. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 - The Board's night line below, with **Turn on for tonight** and **Back to night mode**, is on Android too.
 - **Teams > Live games** has **Pick the best game** under **Switch every**: on, the panel follows the closest game with the least time left and moves only at a break in play; off, a random game. The Board's line says "Showing the best game on" while it's on. It shows once the panel runs firmware with the switch. See [Live games](/using/modes/#live-games).
 - **Teams > Live games** has **Favorites take over**, with **Two favorites at once** while it's on.
@@ -35,8 +68,9 @@ What you reach for during a game:
 
 - The game on the panel, and what's up next.
 - The mode, **Favorites** or **Live games**, with the one switch that goes with it: **Only today's games** for Favorites, the leagues for Live games. The device page calls the first one **Favorite teams**.
-- **Message**, for a banner or a message card on the panel. See [Your own messages](/using/messages/).
-- **Brightness**, **Screen** to turn the panel's screen off and on, and **Refresh now** to read the scores again right away.
+- **Panel on** to turn the panel's screen off and on, **Brightness**, and **Showing**, what the panel shows: the scoreboard, the clock or another page.
+- **Refresh scores** to read the scores again right away.
+- On iPhone, **Customize**, for a banner or a message card on the panel. On Android it's in **Settings**. See [Your own messages](/using/messages/).
 
 The panel's name is at the top. Tap it to switch to another panel, to add one, or, with two or more, to manage them.
 
@@ -142,8 +176,8 @@ In both apps, **Only today's games**, **Jump to the action** and **Score banner*
 
 ### Settings
 
-- **Display**: ticker speed, **Showing** (the scoreboard or the clock), the ticker and celebrations. It also has **Between games**, with the countdown to the next game and your own countdown, and on iPhone the night schedule. See [Brightness and the clock](/using/brightness-and-clock/), [The ticker](/using/ticker/) and [Countdowns](/using/countdowns/).
-- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Advanced** has the panel size, the remote and the panel's memory. On Android the panel size is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
+- **Display**: ticker speed, the ticker and celebrations. It also has **Between games**, with the countdown to the next game and your own countdown, and on iPhone the night schedule. See [Brightness and the clock](/using/brightness-and-clock/), [The ticker](/using/ticker/) and [Countdowns](/using/countdowns/).
+- **Device**: the panel's **Nickname**, **Setup**, firmware updates, **Reboot**, **Reset Wi-Fi**, the panel's saved Wi-Fi networks and the remote. **Setup** has the timezone, and on iPhone the walkthrough again. **Backup** saves and restores the panel's settings. On iPhone, **Remote** and **Matrix** (the panel size) are sections of **Device**, and the panel's memory, **Free PSRAM**, is under **Diagnostics**. On Android the panel size is under **Setup** and the remote under **Remote**. See [Back up and restore settings](/using/backup/), [Wi-Fi](/using/wifi/) and [WiZmote remote](/using/remote/).
 - **Panels**: every panel saved in the app, and new ones nearby.
 - **Team logos**, the app's version, links to help, **Diagnostics** and **Copy diagnostics**, which puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
@@ -171,10 +205,10 @@ In both apps, Settings has three pages for the panel, like the device page's tab
 
 - **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. **Celebrations** has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is, above **Opponent scores too** (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.
-- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events**, Wi-Fi networks and **Diagnostics**, then **Advanced** on iPhone, or **Remote** and **Matrix** (the panel size) on Android. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
+- **Device**: the nickname, address and firmware first, then **Setup**, **Backup**, **Game events** and Wi-Fi networks. **Remote** and **Matrix** (the panel size) come next on iPhone, then **Diagnostics**. On Android, **Diagnostics** comes first, then **Remote** and **Matrix**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 :::note[Coming in the next app update]
-On iPhone, **Advanced** goes away: **Remote**, **Buttons 1 to 4** and **Panel size** become sections of **Device** itself, and **Free PSRAM** stays under **Diagnostics**. In both apps, **Remote** and the panel size come after Wi-Fi networks and before **Diagnostics**, as on the device page.
+On Android, **Remote** and the panel size come after Wi-Fi networks and before **Diagnostics**, as on iPhone and the device page.
 :::
 
 :::note[Coming in the next app update]
@@ -276,7 +310,7 @@ On Android, **After the game** also has **Show flights** and **Show the weather*
 On iPhone and Android, **Customize** has **Pictures** after the message card, like the device page: the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
-On Android, **Customize** has a **Flights** card after **Date countdown**, like the device page's: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the card shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line shows under it, with **Flights settings under Customize**. The card shows once the panel runs firmware with the Flights page.
+On Android, **Flights** under **Display > Pages** has the device page's Flights settings: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, it shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line and the page's settings show right under it. Flights shows once the panel runs firmware with the Flights page.
 :::
 
 :::note[Coming in the next app update]
@@ -306,7 +340,7 @@ On iPhone, once the panel runs firmware with rare planes, **Flights** on **Custo
 :::
 
 :::note[Coming in the next app update]
-On Android, once the panel runs firmware with rare planes, the **Flights** card on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. See [Flights](/using/flights/). The demo panel has both.
+On Android, once the panel runs firmware with rare planes, **Flights** under **Display > Pages** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. See [Flights](/using/flights/). The demo panel has both.
 :::
 
 :::note[Coming in the next app update]
@@ -331,7 +365,7 @@ On iPhone, **Showing** on the Board offers **UFC**, after **Golf**, once the pan
 **UFC settings** under **Showing** opens **UFC** on **Customize**, like the device page's UFC card (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. With **Fight cards** off, the line under **Showing** says when no fighter you follow is on the card. The settings show once the panel runs firmware with them, and the demo panel's fighter search finds the two fighters in its main event.
 :::
 
-On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device > Advanced** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
+On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
 
 On iPhone, the pickers group their choices by sport, as on the device page: your playlists first, then under each sport **All NFL live games** for each league, **My football teams**, your favorites in that sport, and **Another NFL team...**, which opens every team in that league. A team that isn't one of your favorites goes on the button only: **Favorites** marks it **Button only**, and tapping it in **Add a favorite** makes it a full favorite. With 16 favorites already, the app says your favorites are full and leaves the button as it was. See [One league's live games](/using/remote/#one-leagues-live-games) and [A team on a button only](/using/remote/#a-team-on-a-button-only). They show once the panel runs firmware with those choices.
 

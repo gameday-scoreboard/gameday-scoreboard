@@ -209,6 +209,11 @@ static const uint32_t FAV_TICK = 1000;  // playlist / lock decisions re-run this
 // A live favorite that is not on the board is polled this often, for Jump to
 // the action and the score banner. One game's read is 8 to 20 KB.
 static const uint32_t FAV_SIDE_INTERVAL = 30 * 1000;
+// A fetch task's kept ESPN connection (kept_conn_()) closes after this long
+// without a read: past a live game's 10 s poll and a 5 s Switch every, under
+// the 30 s ESPN keeps an idle connection, and it gives the 5 to 12 KB of
+// internal heap back soon after the game ends.
+static const uint32_t KEPT_CONN_IDLE_MS = 15 * 1000;
 
 // One ESPN read's gzip state, made before the request goes out. It takes the
 // inflater's 44 KB (gz::Work: a 32 KB window, the decompressor, 1 KB of
@@ -235,21 +240,20 @@ class EspnFetch {
   uint32_t start_ms_;
 };
 
-// One connection kept open across several reads of one host: an F1 round
-// reads its order, its status and up to 22 drivers' statistics on it (a new
-// TLS handshake costs about 0.7 s, a read on an open connection about 50 ms).
-// open_() sends a read over it when given one, so its status, a refusal and
-// its Retry-After are handled exactly as for every other ESPN read. Worker
-// task only. Closed when it goes out of scope at the end of the round: ESPN
-// drops an idle connection within 30 s anyway, and an open one holds 5 to
-// 12 KB of internal heap.
+// One connection kept open across several reads of one host (a new TLS
+// handshake costs about 0.7 s, a read on an open connection about 50 ms).
+// An F1 round reads its order, its status and up to 22 drivers' statistics
+// on one, closed at the end of the round. Each fetch task keeps another for
+// the scoreboard, schedule, game and score strip reads (kept_conn_()),
+// closed after KEPT_CONN_IDLE_MS without a read. open_() sends a read over
+// it when given one, so its status, a refusal and its Retry-After are
+// handled exactly as for every other ESPN read. Fetch task only. ESPN drops
+// an idle connection within 30 s anyway, and an open one holds 5 to 12 KB
+// of internal heap.
 class EspnConn {
  public:
   EspnConn() = default;
-  ~EspnConn() {
-    if (this->client_ != nullptr)
-      esp_http_client_cleanup(this->client_);
-  }
+  ~EspnConn() { this->close(); }
   EspnConn(const EspnConn &) = delete;
   EspnConn &operator=(const EspnConn &) = delete;
 
@@ -260,7 +264,16 @@ class EspnConn {
                                                    const std::vector<http_request::Header> &headers,
                                                    const std::vector<std::string> &collect, uint32_t timeout_ms);
   // Connections opened so far.
-  uint8_t connects() const { return this->connects_; }
+  uint32_t connects() const { return this->connects_; }
+  // A client is set up, open or not: its buffers are held.
+  bool is_open() const { return this->client_ != nullptr; }
+  // Frees the client, its buffers and its socket. The next get() opens anew.
+  void close() {
+    if (this->client_ != nullptr)
+      esp_http_client_cleanup(this->client_);
+    this->client_ = nullptr;
+    this->live_ = false;
+  }
 
  private:
   class Reply;
@@ -271,7 +284,8 @@ class EspnConn {
   Reply *reply_{nullptr};
   const std::vector<std::string> *collect_{nullptr};
   bool live_{false};  // a connection is open from an earlier read
-  uint8_t connects_{0};
+  bool https_{false};  // the client was set up for https (its certificates)
+  uint32_t connects_{0};
 };
 
 // A reply on an EspnConn. end() reads what's left of a short body so the
@@ -331,7 +345,7 @@ esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
   auto *self = static_cast<EspnConn *>(evt->user_data);
   if (self == nullptr)
     return ESP_OK;
-  if (evt->event_id == HTTP_EVENT_ON_CONNECTED && self->connects_ < 255)
+  if (evt->event_id == HTTP_EVENT_ON_CONNECTED)
     self->connects_++;
   else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && self->collect_ != nullptr &&
            evt->header_key != nullptr && evt->header_value != nullptr) {
@@ -351,6 +365,12 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
                                                            uint32_t timeout_ms) {
   if (!network::is_connected())
     return nullptr;
+  // The client changes host by itself (esp_http_client_set_url closes the
+  // old connection), but its certificates were set up for the first URL's
+  // scheme: a bench's http root, then ESPN's https one, needs a new client.
+  const bool https = strncasecmp(url.c_str(), "https:", 6) == 0;
+  if (this->client_ != nullptr && https != this->https_)
+    this->close();
   for (int attempt = 0; attempt < 2; attempt++) {
     if (this->client_ == nullptr) {
       esp_http_client_config_t cfg = {};
@@ -359,7 +379,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       cfg.timeout_ms = (int) timeout_ms;
       cfg.disable_auto_redirect = true;
 #if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
-      if (strncasecmp(url.c_str(), "https:", 6) == 0)
+      if (https)
         cfg.crt_bundle_attach = esp_crt_bundle_attach;
 #endif
       cfg.buffer_size = 2048;  // http_request's buffer_size_rx (gameday-common.yaml)
@@ -369,6 +389,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       this->client_ = esp_http_client_init(&cfg);
       if (this->client_ == nullptr)
         return nullptr;
+      this->https_ = https;
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
@@ -1840,7 +1861,24 @@ void GamedayComponent::fx_show_() {
   });
 }
 
+void GamedayComponent::set_fx_held(bool on) {
+  FxState &f = this->fx_();
+  if (on == f.held)
+    return;
+  f.held = on;
+  const uint32_t now = millis();
+  if (on) {
+    f.held_ms = now;
+    return;
+  }
+  // The effect up when Show now came keeps the rest of its time.
+  if (this->fx_player_.list != 0)
+    this->fx_player_.next_ms += now - f.held_ms;
+}
+
 void GamedayComponent::fx_tick_() {
+  if (this->fx_held())
+    return;  // paused under Show now (set_fx_held)
   if (!::espn::fx_due(this->fx_player_, millis()))
     return;
   ::espn::fx_advance(this->fx_().store, this->fx_player_, random_uint32());
@@ -3012,7 +3050,12 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
-  this->picture_tick_();
+#ifdef USE_STORAGE
+  if (this->library_playing_())
+    this->library_tick_();  // media_card.cpp
+  else
+#endif
+    this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
@@ -3236,11 +3279,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
-  // The F1 page's reads, the same way: while it is up on a lit screen, and
-  // with a driver followed, the weekend alone with the page down, so the
-  // Scoreboard knows when a session is on (sport_turn.h).
-  if ((this->f1_data_.on || this->f1_watch_()) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+  // The F1 page's reads: while it is up on a lit screen, and with a driver
+  // followed, the weekend alone with the page down, so the Scoreboard knows
+  // when a session is on (sport_turn.h). Up on the Scoreboard they take
+  // turns with a team's live game, so they go in the gaps between its polls
+  // (sport_read_may_start), not only in the weather's longer gap.
+  const bool f1_reads = this->f1_data_.on || this->f1_watch_();
+  const bool ufc_reads = this->ufc_.on || this->ufc_watch_();
+  const bool sport_gap =
+      (f1_reads || ufc_reads) && ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_());
+  if (f1_reads && network::is_connected() && sport_gap &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const uint8_t f1 = this->f1_due_();
     if (f1 != 0) {
@@ -3250,8 +3298,7 @@ void GamedayComponent::loop() {
   }
   // The UFC page's reads, the same way, and with a fighter followed the
   // card with the page down, so the Scoreboard knows when their bout is on.
-  if ((this->ufc_.on || this->ufc_watch_()) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+  if (ufc_reads && network::is_connected() && sport_gap &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->ufc_due_()) {
     this->start_ufc_job_();
     return;
@@ -3264,8 +3311,11 @@ void GamedayComponent::loop() {
   // the Weather page has its forecast read whatever has it up. A new town's
   // lookup and first forecast don't wait for the gap (wx_read_may_start):
   // during a live game none comes, and setup needs the place and its weather.
+  // Flights up with the weather picked for an empty sky reads it the way the
+  // Weather page does, or a picked page's forecast runs out of date.
   const bool wx_new = this->wx_new_town_due_();
-  if ((!paused || wx_new || this->wxp_on_) && network::is_connected() &&
+  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
+  if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const bool wx = this->wx_due_();
@@ -3605,6 +3655,10 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
+#ifdef USE_STORAGE
+      if (this->library_playing_())
+        return true;
+#endif
       return ::espn::pic_next_slot(slots, -1) >= 0;
     }
     case ::espn::Card::WEATHER:
@@ -4145,43 +4199,46 @@ void GamedayComponent::wake_tick_() {
   const bool weather = ::espn::wake_weather(this->wake_, this->wake_state_, in) && !live_other;
   const bool changed = clock != this->wake_clock_ || smart != this->wake_smart_ || fx != this->wake_fx_ ||
                        flights != this->wake_fl_ || weather != this->wake_wxp_ || was_asleep != this->wake_state_.asleep;
-  if (fx != this->wake_fx_) {
-    // fx_between_tick_ puts the page up or takes it down on its next check.
-    ESP_LOGI(TAG, fx ? "After the game: effects until the next game is near"
-                     : "After the game: back to the scoreboard");
-    this->wake_fx_ = fx;
-    // The next game's countdown waits while the effect has the screen.
-    if (this->board_ready_)
-      this->emit_({});
-  }
-  if (smart != this->wake_smart_) {
-    ESP_LOGI(TAG, smart ? "After the game: the Smart board until the next game is near"
-                        : "After the game: back to the scoreboard");
-    this->wake_smart_ = smart;
-    this->fire_action_("smartboard");
-  }
-  if (flights != this->wake_fl_) {
-    ESP_LOGI(TAG, flights ? "After the game: Flights until the next game is near"
+  // Games take over first, so a page it took comes back at the final before
+  // After the game looks (wake_page_moves).
+  ::espn::wake_page_moves([&]() { this->take_tick_(in); }, [&]() {
+    if (fx != this->wake_fx_) {
+      // fx_between_tick_ puts the page up or takes it down on its next check.
+      ESP_LOGI(TAG, fx ? "After the game: effects until the next game is near"
+                       : "After the game: back to the scoreboard");
+      this->wake_fx_ = fx;
+      // The next game's countdown waits while the effect has the screen.
+      if (this->board_ready_)
+        this->emit_({});
+    }
+    if (smart != this->wake_smart_) {
+      ESP_LOGI(TAG, smart ? "After the game: the Smart board until the next game is near"
                           : "After the game: back to the scoreboard");
-    this->wake_fl_ = flights;
-    this->fire_action_("flights");
-  }
-  if (weather != this->wake_wxp_) {
-    ESP_LOGI(TAG, weather ? "After the game: the Weather page until the next game is near"
+      this->wake_smart_ = smart;
+      this->fire_action_("smartboard");
+    }
+    if (flights != this->wake_fl_) {
+      ESP_LOGI(TAG, flights ? "After the game: Flights until the next game is near"
+                            : "After the game: back to the scoreboard");
+      this->wake_fl_ = flights;
+      this->fire_action_("flights");
+    }
+    if (weather != this->wake_wxp_) {
+      ESP_LOGI(TAG, weather ? "After the game: the Weather page until the next game is near"
+                            : "After the game: back to the scoreboard");
+      this->wake_wxp_ = weather;
+      this->fire_action_("weather");
+    }
+    if (clock != this->wake_clock_) {
+      ESP_LOGI(TAG, clock ? "After the game: the clock until the next game is near"
                           : "After the game: back to the scoreboard");
-    this->wake_wxp_ = weather;
-    this->fire_action_("weather");
-  }
-  if (clock != this->wake_clock_) {
-    ESP_LOGI(TAG, clock ? "After the game: the clock until the next game is near"
-                        : "After the game: back to the scoreboard");
-    this->wake_clock_ = clock;
-    if (this->board_ready_)
-      this->emit_({});
-  }
+      this->wake_clock_ = clock;
+      if (this->board_ready_)
+        this->emit_({});
+    }
+  });
   if (changed)
     this->rebuild_state_(&this->last_fields_);
-  this->take_tick_(in);
 }
 
 void GamedayComponent::take_tick_(const ::espn::WakeInputs &in) {
@@ -4268,6 +4325,7 @@ void GamedayComponent::check_for_update() {
   this->beta_update_->status_clear_error();  // set again if this check fails
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
+  this->drop_kept_conns_();
   this->beta_update_->update();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
@@ -4317,6 +4375,7 @@ void GamedayComponent::update_schedule_tick_() {
   }
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
+  this->drop_kept_conns_();
   this->beta_update_->update();
 }
 
@@ -4511,6 +4570,7 @@ void GamedayComponent::auto_update_tick_() {
       this->prefs6_.tried_day = in.today;
       this->pref6_.save(&this->prefs6_);
       global_preferences->sync();
+      this->drop_kept_conns_();
       u->perform();
       break;
   }
@@ -4953,9 +5013,18 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   if (fetch != nullptr && fetch->work() != nullptr)
     headers.push_back({"Accept-Encoding", "gzip"});
   this->espn_requests_++;
+  // A read on another connection closes this task's kept one first, so two
+  // are never open at once.
+  EspnConn *kept = this->kept_conn_();
+  if (kept != nullptr && kept != conn)
+    kept->close();
   const std::vector<std::string> collect = {"retry-after", "content-encoding"};
+  const uint32_t had = conn != nullptr ? conn->connects() : 0;
   auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
                                    : this->http_->get(url, headers, collect);
+  // A read through http_request opens its own connection, when it gets an
+  // answer; a kept one counts each connect it made (EspnConn::event_).
+  this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
   this->espn_status_ = container == nullptr ? 0 : container->status_code;
   this->espn_answer_ms_ = millis() == 0 ? 1 : millis();
   if (container == nullptr) {
@@ -5147,7 +5216,7 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
                                          : ::espn::team_url(team->league, team->espn_id);
   ESP_LOGD(TAG, "Fetching schedule: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5174,7 +5243,7 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
   std::string url = ::espn::team_day_url(team->league, group, day_epoch, comp_slug);
   ESP_LOGD(TAG, "Looking ahead: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return -1;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5191,25 +5260,26 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
 // checks today's scoreboard for one on now. Its date is taken 9 hours back
 // (team_day_url's 5 plus 4 here), so a late West Coast game still finds its
 // own day after midnight Eastern. The NFL's endpoint keeps the game
-// (team_names_game_on_now), so it skips the read.
-void GamedayComponent::take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
+// (team_names_game_on_now), so it skips the read. A failed day read fails
+// the team read (take_today_game): taking the next game then would drop the
+// one on now until it was over.
+bool GamedayComponent::take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
                                          const char *comp_slug) {
   if (::espn::team_names_game_on_now(team->league))
-    return;
+    return true;
   int64_t now = (int64_t) this->time_->timestamp_now();
   if (!s.event_id.empty() && s.kickoff_epoch <= now)
-    return;
+    return true;
   Schedule today;
-  if (this->fetch_team_day_(team, s.group, now - 4 * 3600, done_event, today, comp_slug) > 0 &&
-      ::espn::today_game_first(s, today)) {
-    ESP_LOGI(TAG, "%s is playing now: event %s", team->abbr, today.event_id.c_str());
-    s.event_id = today.event_id;
-    s.kickoff_epoch = today.kickoff_epoch;
-    s.time_tbd = today.time_tbd;
-    // The team endpoint's opponent belongs to the next game.
-    s.opp_id = 0;
-    s.opp_abbr.clear();
+  int found = this->fetch_team_day_(team, s.group, now - 4 * 3600, done_event, today, comp_slug);
+  const std::string named = s.event_id;
+  if (!::espn::take_today_game(s, found, today)) {
+    ESP_LOGW(TAG, "%s: today's scoreboard didn't answer, so the team read counts as failed", team->abbr);
+    return false;
   }
+  if (s.event_id != named)
+    ESP_LOGI(TAG, "%s is playing now: event %s", team->abbr, s.event_id.c_str());
+  return true;
 }
 
 bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::espn::Upcoming> &out) {
@@ -5221,7 +5291,7 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   std::string url = ::espn::schedule_url(team->league, team->espn_id);
   ESP_LOGD(TAG, "Fetching upcoming games: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5245,7 +5315,7 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
       ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -5290,20 +5360,23 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   std::string url = ::espn::event_url(league, schedule.event_id, schedule.comp_slug);
   ESP_LOGD(TAG, "Fetching game: %s", url.c_str());
   EspnFetch fetch;
-  auto container = this->open_(url, &fetch);
+  auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr) {
     // Worker task: the job is this task's until it reports done.
-    this->job_.game_gone = this->espn_status_ == 404;
+    this->job_.game_gone = ::espn::poll_says_gone(false, this->espn_status_, false);
     return false;
   }
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   // parse_event writes out only once the whole document parsed, so no copy of
   // its own is needed here.
-  bool ok = ::espn::parse_event(reader, info->sport, this->our_id_(), out, schedule.event_id);
+  bool parsed = false;
+  bool ok = ::espn::parse_event(reader, info->sport, this->our_id_(), out, schedule.event_id, &parsed);
   container->end();
   if (!ok) {
-    ESP_LOGW(TAG, "Game %s not parsed (%s)", schedule.event_id.c_str(), reader.stats());
-    this->job_.game_gone = true;
+    ESP_LOGW(TAG, "Game %s %s (%s)", schedule.event_id.c_str(),
+             parsed ? "not in ESPN's reply" : "not parsed: the reply was cut short", reader.stats());
+    this->job_.game_gone = ::espn::poll_says_gone(true, 0, parsed);
+    this->job_.game_cut = !parsed;
     return false;
   }
   ESP_LOGD(TAG, "Game: %s %s %d - %s %d [%s] (%s)", ::espn::state_name(out.state), out.team_abbr.c_str(),
@@ -5688,6 +5761,11 @@ void GamedayComponent::start_job_() {
 void GamedayComponent::start_worker_() {
   this->job_moot_ = false;
   this->job_.take_asks = this->take_asks_;
+  // Only a live game is read again within KEPT_CONN_IDLE_MS (IN_INTERVAL,
+  // and Switch every under it). A connection kept after any other job sat
+  // beside the boot's logo and firmware reads for nothing: least free
+  // internal heap since boot 128.0 to 123.5 KiB on 500ebc (memory_ab, 12/16).
+  this->job_.keep_conn = this->game_.state == GameState::IN;
   this->job_done_ = false;
   this->busy_ = true;
   this->busy_since_ms_ = millis() == 0 ? 1 : millis();
@@ -5719,12 +5797,27 @@ void GamedayComponent::start_worker_() {
   this->schedule_next_(RETRY_INTERVAL);
 }
 
+EspnConn *GamedayComponent::kept_conn_() {
+  TaskHandle_t me = xTaskGetCurrentTaskHandle();
+  for (auto &s : this->fetch_slots_)
+    if (s.task.is_created() && s.task.get_handle() == me)
+      return s.conn;
+  return nullptr;
+}
+
 void GamedayComponent::worker_(void *arg) {
   auto *slot = static_cast<FetchSlot *>(arg);
   GamedayComponent *self = slot->owner;
+  // This task's kept connection: on its stack (PSRAM), for as long as the
+  // task runs, which is for good.
+  EspnConn conn;
+  slot->conn = &conn;
   while (true) {
     uint32_t mine = self->worker_seq_;
+    const bool keep = self->job_.keep_conn;
     self->run_job_();
+    if (!keep)
+      conn.close();
     // The least stack a fetch task has left untouched, for /gameday/heap.
     uint32_t left = uxTaskGetStackHighWaterMark(nullptr);
     uint32_t low = self->fetch_stack_low_.load();
@@ -5739,8 +5832,29 @@ void GamedayComponent::worker_(void *arg) {
     // was writing into belongs to a later cycle by now.
     if (self->worker_seq_ == mine)
       self->job_done_ = true;
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    // The next job within KEPT_CONN_IDLE_MS reads on a connection kept for
+    // a live game. A wait that ends with none, or a wake while still idle (a poke from
+    // drop_kept_conns_: start_worker_ clears idle before it wakes the task
+    // for a job), closes it, and the task waits on.
+    while (true) {
+      uint32_t woke = ulTaskNotifyTake(pdTRUE, conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS) : portMAX_DELAY);
+      if (woke != 0 && !slot->idle.load())
+        break;
+      conn.close();
+    }
   }
+}
+
+// Main loop: each idle fetch task closes its kept connection now, not at
+// KEPT_CONN_IDLE_MS, before a firmware check or install opens a connection
+// of its own. The boot's first check is timed for after the boot's reads
+// (update_check_due), and an ESPN connection held open beside it took the
+// least free internal heap since boot 4 to 12 KiB lower on a Waveshare
+// panel (61d448, 12/15). A task in the middle of a job keeps its connection.
+void GamedayComponent::drop_kept_conns_() {
+  for (auto &s : this->fetch_slots_)
+    if (s.task.is_created() && s.idle.load())
+      xTaskNotifyGive(s.task.get_handle());
 }
 
 // A scan that stopped at its first game (live_scan.h) left the leagues it
@@ -5965,8 +6079,9 @@ void GamedayComponent::run_job_() {
           break;
         }
       }
-    } else {
-      this->take_game_on_now_(j.team, j.schedule, j.done_event);
+    } else if (!this->take_game_on_now_(j.team, j.schedule, j.done_event)) {
+      j.schedule_ok = false;  // the board keeps the game it has, and the read is tried again
+      return;
     }
     if (!j.comps.empty()) {
       // Soccer: the cup reads from the last sweep still count.
@@ -6425,7 +6540,7 @@ void GamedayComponent::apply_job_() {
     const std::string failed = this->schedule_.event_id;
     const bool back = this->rotate_put_back_();
     this->count_miss_();
-    if (back && j.game_gone && !j.throttled) {
+    if (back && (j.game_gone || j.game_cut) && !j.throttled) {
       // ESPN no longer serves that game, or its reply was cut short: off the
       // kept list until the next scan, and the game back up is read now.
       auto &l = this->rot_.list;
@@ -6504,8 +6619,10 @@ void GamedayComponent::run_cup_job_() {
   if (j.cup_ok) {
     ::espn::adopt_league(s, j.team->league);
     ::espn::adopt_comp(s, slug);
-    this->take_game_on_now_(j.team, s, j.done_event, slug);
-    j.comps[j.comp] = s;
+    // A failed day read fails the cup read: the cup keeps its last read.
+    j.cup_ok = this->take_game_on_now_(j.team, s, j.done_event, slug);
+    if (j.cup_ok)
+      j.comps[j.comp] = s;
   }
   int pick = ::espn::pick_schedule(j.comps, (int64_t) this->time_->timestamp_now(), j.done_event);
   Schedule next = pick >= 0 ? j.comps[pick] : j.comps[0];
@@ -7256,6 +7373,10 @@ void GamedayComponent::set_town(const std::string &town) {
   if (this->wx_page_.town_by != kTownByOwner) {
     this->wx_page_.town_by = kTownByOwner;
     this->wx_page_pref_.save(&this->wx_page_);
+    // Written now: the same town, the guess said yes to, returns below
+    // without save_wx_, and a power cut inside ESPHome's minute brought the
+    // question back.
+    this->sync_prefs_();
     this->rebuild_state_(&this->last_fields_);  // the guess's question goes
   }
   if (t == this->wx_.town) {
@@ -7465,7 +7586,7 @@ void GamedayComponent::run_wx_job_() {
   bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
-                                             : ::espn::parse_forecast_from(source, j.wx_forecast);
+                                             : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
@@ -7942,7 +8063,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   if (rad) {
     // Read the new distance now; until then the page draws the planes within
     // it. The next read finds out again whether the sky is empty.
-    this->fl_far_ = false;
+    this->fl_data_.far = false;
     this->fl_rx_ms_ = 0;
     this->fl_lol_ms_ = 0;
   }
@@ -7973,18 +8094,25 @@ uint32_t GamedayComponent::fl_wait_s_() const {
   // Copied before the clock is read, as in ages_json_, which calls this on
   // the web server task.
   const uint32_t fail_ms = this->fl_fail_ms_, backoff_ms = this->fl_backoff_ms_;
-  if (fail_ms == 0)
-    return 0;
-  const uint32_t since = millis() - fail_ms;
-  return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
+  return ::espn::backoff_wait_s(fail_ms, backoff_ms, millis());
+}
+
+uint32_t GamedayComponent::wx_wait_s_() const {
+  // On the web server task too (ages_json_): copied before the clock is read.
+  const uint32_t fail_ms = this->wx_fail_ms_, backoff_ms = this->wx_backoff_ms_;
+  return ::espn::backoff_wait_s(fail_ms, backoff_ms, millis());
+}
+
+int GamedayComponent::fl_route_index_() const {
+  return ::espn::fl_route_plane(this->fl_data_.sky, this->fl_card_index_(), this->fl_data_.far);
 }
 
 int GamedayComponent::fl_card_index_() const {
-  if (this->fl_card_[0] == '\0')
+  if (this->fl_data_.card[0] == '\0')
     return -1;
   const ::espn::Sky &sky = this->fl_data_.sky;
   for (uint8_t i = 0; i < sky.n; i++)
-    if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
+    if (strcmp(sky.p[i].hex, this->fl_data_.card) == 0)
       return i;
   return -1;
 }
@@ -8045,17 +8173,15 @@ uint8_t GamedayComponent::fl_due_() {
   }
   if (this->fl_.no_iss == 0) {
     const FlData &d = this->fl_data_;
-    const uint32_t gap =
-        d.iss_ms == 0 ? 0 : ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, d.iss[1]));
-    if (::espn::iss_read_due(now, d.iss_try_ms, gap, d.iss_fail_ms, d.iss_backoff_ms))
+    if (::espn::iss_read_due(now, d.iss_try_ms, d.iss_gap_ms, d.iss_fail_ms, d.iss_backoff_ms))
       return 4;
   }
   if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= ::espn::kFlStaleMs)
     return 0;
-  const int card = this->fl_card_index_();
-  if (card < 0)
+  const int plane = this->fl_route_index_();
+  if (plane < 0)
     return 0;
-  const char *call = this->fl_data_.sky.p[card].call;
+  const char *call = this->fl_data_.sky.p[plane].call;
   if (!::espn::airline_call(call) || this->fl_route_slot_(call) != nullptr)
     return 0;
   if (this->fl_route_ms_ != 0 && now - this->fl_route_ms_ < ::espn::kFlRouteGapMs)
@@ -8072,9 +8198,9 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
   j.need_fl = kind;
   const uint32_t now = millis() == 0 ? 1 : millis();
   if (kind == 3) {
-    const int card = this->fl_card_index_();
-    if (card >= 0)
-      memcpy(j.fl_call, this->fl_data_.sky.p[card].call, sizeof(j.fl_call));
+    const int plane = this->fl_route_index_();
+    if (plane >= 0)
+      memcpy(j.fl_call, this->fl_data_.sky.p[plane].call, sizeof(j.fl_call));
     j.fl_url = ::espn::route_url(j.fl_call);
     this->fl_route_ms_ = now;
   } else if (kind == 4) {
@@ -8194,6 +8320,7 @@ void GamedayComponent::apply_fl_job_() {
     d.iss[0] = d.iss[1];
     d.iss[1] = j.fl_iss;
     d.iss_ms = now;
+    d.iss_gap_ms = ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, j.fl_iss));
     const ::espn::IssLook l = this->fl_iss_now_(now);
     ESP_LOGD(TAG, "Flights: the Space Station is %.0f km away, %.0f deg up", l.ground_km, l.up_deg);
     if (pass == ::espn::IssPass::ROSE)
@@ -8243,25 +8370,19 @@ void GamedayComponent::apply_fl_job_() {
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
-  this->fl_read_far_km_ = j.fl_radius_km;
+  this->fl_data_.read_far_km = j.fl_radius_km;
   // Looking farther out: no plane within the distance, so the next reads go
   // farther until one is within it again.
   const bool far = ::espn::fl_far_after(this->fl_.empty, sky, this->fl_radius_km_());
-  if (far != this->fl_far_) {
+  if (far != this->fl_data_.far) {
     // The next read, when it is due, goes to the new distance: a far read
     // holds the planes within the distance too, so nothing is read twice.
-    this->fl_far_ = far;
+    this->fl_data_.far = far;
     ESP_LOGI(TAG, far ? "Flights: no planes within the distance, looking farther out"
                       : "Flights: a plane within the distance again");
   }
-  const int card = ::espn::pick_card(sky, this->fl_card_, (::espn::FlRareMode) this->fl_.rare,
-                                     (::espn::FlRareKind) this->fl_.kind);
-  if (card >= 0 && strcmp(sky.p[card].hex, this->fl_card_) != 0) {
-    memcpy(this->fl_card_, sky.p[card].hex, sizeof(this->fl_card_));
-    this->fl_card_ms_ = now;
-  } else if (card < 0) {
-    this->fl_card_[0] = '\0';
-  }
+  const int card = ::espn::fl_card_after(sky, this->fl_radius_km_(), this->fl_data_.card, this->fl_data_.card_ms, now,
+                                         (::espn::FlRareMode) this->fl_.rare, (::espn::FlRareKind) this->fl_.kind);
   ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
            rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
            card >= 0 ? (int) lroundf(::espn::plane_elev_deg(sky.p[card])) : 0,
@@ -8318,8 +8439,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   };
   if (in.home && in.fresh) {
     planes_within(this->fl_radius_km_());
-    for (uint8_t i = 0; i < sky.n && this->fl_card_[0] != '\0'; i++)
-      if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
+    for (uint8_t i = 0; i < sky.n && this->fl_data_.card[0] != '\0'; i++)
+      if (strcmp(sky.p[i].hex, this->fl_data_.card) == 0)
         card = i;
     if (card < 0)
       card = ::espn::pick_card(sky, nullptr, (::espn::FlRareMode) this->fl_.rare,
@@ -8343,7 +8464,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     // No plane within the distance: what the owner picked for an empty sky
     const bool forecast =
         this->wx_forecast_.valid && this->wx_read_ms_ != 0 && now - this->wx_read_ms_ < ::espn::kWxFreshMs;
-    const ::espn::FlEmpty pick = ::espn::fl_empty_screen(this->fl_.empty, this->fl_far_, forecast, this->clock_set_());
+    const ::espn::FlEmpty pick =
+        ::espn::fl_empty_screen(this->fl_.empty, this->fl_data_.far, forecast, this->clock_set_());
     if (pick == ::espn::FlEmpty::WEATHER) {
       v.weather = true;
       return false;
@@ -8363,7 +8485,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       planes_within(far_km);
       if (sky.n == 0) {
         char sub[48];
-        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_read_far_km_, far_km);
+        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_data_.read_far_km, far_km);
         ::espn::fl_message(v, "Quiet sky", sub);
         return false;
       }
@@ -8394,10 +8516,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     s.hour = (int8_t) this->time_->now().hour;
   // A rare plane's banner for its first 20 s on the card, counted from when
   // the page came up if it took the card while another page showed.
-  const uint32_t start =
-      (int32_t) (this->fl_card_ms_ - this->fl_on_ms_) > 0 ? this->fl_card_ms_ : this->fl_on_ms_;
-  if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_card_) == 0 &&
-      now - start < ::espn::kFlRareBannerMs)
+  if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_data_.card) == 0 &&
+      ::espn::fl_rare_banner_on(now, this->fl_data_.card_ms, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
   ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
   return true;
@@ -8537,9 +8657,10 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
       j.f1_event = d.week.event;
       j.f1_comp = d.week.s[s].comp;
       ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
-      // A bigger screen shows every car's gap at once, whatever scenes are picked
-      j.f1_nids = ::espn::f1_pick_reads(d.race, d.big ? ::espn::kF1AllScenes : d.prefs.scenes, this->f1_follow_(), now,
-                                        j.f1_ids, ::espn::kF1StatReads);
+      // A bigger screen, or three in a row with its tower, shows every car's
+      // gap at once, whatever scenes are picked
+      const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;
+      j.f1_nids = ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads);
     }
     this->f1_data_.round_ms = now;
   }
@@ -8605,7 +8726,7 @@ void GamedayComponent::run_f1_job_() {
       ::espn::f1_stat_mark(j.f1_stat_ok, i);
   }
   j.f1_ms = millis() - start;
-  j.f1_conns = conn.connects();
+  j.f1_conns = (uint8_t) std::min<uint32_t>(conn.connects(), 255);
 }
 
 // Worker task. The UFC page's read: the card, then how the bout on the board
@@ -8754,6 +8875,7 @@ void GamedayComponent::apply_f1_job_() {
 ::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
   F1Data &d = this->f1_data_;
   d.big = ::espn::f1_big(f);
+  d.every = ::espn::f1_reads_every_car(f);
   const uint32_t now = millis() == 0 ? 1 : millis();
   ::espn::F1PageIn in;
   in.race = &d.race;
@@ -9489,10 +9611,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     wx["lon"] = this->wx_.lon;
     wx["lookup"] = this->wx_lookup_status_;
     wx["read"] = this->wx_status_;
-    if (this->wx_fail_ms_ != 0) {
-      uint32_t since = millis() - this->wx_fail_ms_;
-      wx["wait_s"] = since < this->wx_backoff_ms_ ? (this->wx_backoff_ms_ - since) / 1000 : 0;
-    }
+    if (this->wx_fail_ms_ != 0)
+      wx["wait_s"] = this->wx_wait_s_();
     if (this->weather_on() &&
         ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
       wx["held"] = true;
@@ -9578,7 +9698,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     fl["err"] = ::espn::fl_err_word(this->fl_err_);
     fl["place"] = (const char *) this->wx_.place;
     fl["radius"] = (const char *) radius;
-    fl["far"] = this->fl_far_;
+    fl["far"] = this->fl_data_.far;
     const ::espn::IssLook iss = this->fl_iss_now_(millis());
     fl["iss_up"] = (int) lroundf(iss.up_deg);
   }
@@ -9925,9 +10045,10 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
   const uint32_t ufc_ms = this->ufc_.ok_ms;
   const uint32_t now = millis();
-  char buf[128];  // ages_json's widest is 121 characters
-  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), ::espn::read_age_s(fl_ms, now),
-                    this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now), ::espn::read_age_s(ufc_ms, now));
+  char buf[152];  // ages_json's widest is 144 characters
+  ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
+                    ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
+                    ::espn::read_age_s(ufc_ms, now));
   return buf;
 }
 
@@ -10755,13 +10876,16 @@ void GamedayComponent::start_strip_job_(uint8_t league) {
 
 // Worker task. A league's whole day: 227 KB for an NFL Sunday, about 750 KB
 // for a college football Saturday, streamed through the parse's filter. The
-// main loop stops it if the board's own read comes due first.
+// main loop stops it if the board's own read comes due first. It reads on
+// the task's kept connection, the one the board's game reads use: a read
+// beside it would close it (open_), and the next game read would connect
+// again. A read stopped partway closes it anyway (EspnConn::Reply::end).
 void GamedayComponent::run_strip_job_() {
   Job &j = this->job_;
   const uint32_t t0 = millis();
   EspnFetch fetch;
-  auto container =
-      this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()), &fetch);
+  auto container = this->open_(::espn::scan_url((League) j.strip_league, (int64_t) this->time_->timestamp_now()),
+                               &fetch, this->kept_conn_());
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -11056,7 +11180,17 @@ void GamedayComponent::golf_show_() {
   const ::espn::GolfBoard &b = c.board[c.slot];
   c.shown = true;
   ::espn::golf_header(b, c.head);
-  ::espn::golf_page(b, c.page, this->golf_wide_, c.text);
+  // The followed golfers of this tour, in the favorites' order, for their colours
+  uint32_t follow[FAV_MAX];
+  size_t n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == b.league)
+      follow[n++] = this->fav_id_(i);
+  ::espn::GolfCardText t;
+  ::espn::golf_card(b, c.step, this->golf_wide_, follow, n, t);
+  for (int k = 0; k < 3; k++)
+    ::espn::golf_card_col(t, k, c.col[k]);
+  c.name_x = t.name_x;
   c.since_ms = millis();
   this->fire_action_("golf");
 }
@@ -11113,10 +11247,10 @@ void GamedayComponent::golf_tick_() {
   if (!between)
     return;  // only the page's reads
   if (c.shown) {
-    if (now - c.since_ms < ::espn::kGolfPageMs)
+    if (now - c.since_ms < ::espn::golf_card_step_ms(c.board[c.slot]))
       return;
-    if (c.page + 1 < c.pages && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
-      c.page++;
+    if (c.step + 1 < c.steps && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
+      c.step++;
       this->golf_show_();
     } else {
       this->golf_hide_();
@@ -11136,10 +11270,10 @@ void GamedayComponent::golf_tick_() {
   if (next < 0)
     return;
   c.slot = next;
-  c.page = 0;
-  c.pages = ::espn::golf_pages(c.board[next]);
+  c.step = 0;
+  c.steps = ::espn::golf_card_steps(c.board[next]);
   this->golf_show_();
-  ESP_LOGI(TAG, "Golf: a turn, %s, %u pages", c.head, (unsigned) c.pages);
+  ESP_LOGI(TAG, "Golf: a turn, %s, %u steps", c.head, (unsigned) c.steps);
 }
 
 void GamedayComponent::start_golf_job_() {
@@ -11741,9 +11875,18 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
     const int slot = atoi(request->arg("slot").c_str()) - 1;
     ::espn::PicInfo slots[::espn::kPicSlots];
     this->pictures_.slots(slots);
-    ::espn::PsVector<uint8_t> file;
-    if (slot < 0 || slot >= ::espn::kPicSlots || !this->pictures_.read(slot, file)) {
+    ::espn::PsBytes file;
+    if (slot < 0 || slot >= ::espn::kPicSlots || slots[slot].kind == (uint8_t)::espn::PicKind::NONE) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    // The slot has a picture, so a failed read is a short block or a flash
+    // error, not an empty slot. 500, as the library's own short-of-memory
+    // answer: ESPHome 2026.11's web server (web_server_idf.cpp) names only
+    // 200, 204, 400, 401, 403, 404, 409 and 422, and sends any other as 500.
+    if (!this->pictures_.read(slot, file)) {
+      request->send(500, "application/json",
+                    "{\"error\":\"The panel couldn't read that picture right now. Try again in a minute.\"}");
       return;
     }
     request->send(request->beginResponse(200, ::espn::pic_mime((::espn::PicKind) slots[slot].kind), file.data(),
@@ -11766,6 +11909,17 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   PsString body;
   body.swap(this->picture_body_);
   const size_t length = request->contentLength();
+#ifdef USE_STORAGE
+  // While the library has pictures the four slots sit out, so a fifth
+  // would never come up (a phone app still sends here). Answered before
+  // the error string below, so this refusal takes no heap.
+  if (this->media_ != nullptr && this->media_->ready() && this->media_->count() > 0) {
+    ESP_LOGW(TAG, "Picture refused: the library has the pictures");
+    request->send(400, "application/json",
+                  "{\"error\":\"This panel keeps your pictures on the device page's Pictures tab.\"}");
+    return;
+  }
+#endif
   std::string error;
   int slot = -1;
   if (length > ::espn::kPicMaxBytes) {
@@ -11981,8 +12135,9 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // The screen as drawn: RGB565, little-endian, row by row. X-Frame-Size is
   // "WxH" and X-Frame-Seq counts the panel's redraws: a request that sends
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
-  // while the copying starts, which takes one loop (the web server sends only
-  // a few codes, and anything else as 500). Effects draws straight into the
+  // while the copying starts, which takes one loop, or when every try at a
+  // copy met a redraw under way (the web server sends only a few codes, and
+  // anything else as 500). Effects draws straight into the
   // HUB75 display with LVGL paused, so while it is up there is no picture
   // here, and the answer says so as JSON in place of a stale one.
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
@@ -12023,20 +12178,23 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     // this web server task (5,632 B, web_stack.h) and the fetch tasks (16 KB); -1
     // before there is a reading. "min" is the least free internal heap since
     // boot (KiB), for the nightly watch: a reading every few minutes misses
-    // the short dip each ESPN read makes. This handler runs on the web server
-    // task, whose stack is the tightest, so the buffer stays at 128 (the
-    // longest reply is 115 bytes).
-    char body[128];
+    // the short dip each ESPN read makes. "reads" and "conns" are the ESPN
+    // reads since boot and the connections they opened: a read on a kept
+    // connection opens none. This handler runs on the web server task, whose
+    // stack is the tightest, so the buffer stays at 160 (the longest reply is
+    // 153 bytes).
+    char body[160];
     const uint32_t fetch = this->fetch_stack_low_.load();
     snprintf(body, sizeof(body),
              "{\"internal\":%.1f,\"min\":%.1f,\"block\":%.1f,\"psram\":%.1f,\"loop_stack\":%d,"
-             "\"web_stack\":%u,\"fetch_stack\":%d}",
+             "\"web_stack\":%u,\"fetch_stack\":%d,\"reads\":%u,\"conns\":%u}",
              heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f,
              this->loop_task_ == nullptr ? -1 : (int) uxTaskGetStackHighWaterMark(this->loop_task_),
-             (unsigned) uxTaskGetStackHighWaterMark(nullptr), fetch == UINT32_MAX ? -1 : (int) fetch);
+             (unsigned) uxTaskGetStackHighWaterMark(nullptr), fetch == UINT32_MAX ? -1 : (int) fetch,
+             (unsigned) this->espn_requests_.load(), (unsigned) this->espn_conns_.load());
     request->send(200, "application/json", body);
     return;
   }

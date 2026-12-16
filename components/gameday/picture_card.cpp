@@ -11,6 +11,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "media_lib.h"
 #include "pngle.h"
 
 namespace esphome::gameday {
@@ -216,7 +217,7 @@ bool PictureCard::remove(int slot) {
   return true;
 }
 
-bool PictureCard::read(int slot, ::espn::PsVector<uint8_t> &out) const {
+bool PictureCard::read(int slot, ::espn::PsBytes &out) const {
   if (slot < 0 || slot >= kPicSlots)
     return false;
   size_t bytes;
@@ -231,12 +232,16 @@ bool PictureCard::read(int slot, ::espn::PsVector<uint8_t> &out) const {
     return false;
   char fk[4];
   file_key(slot, fk);
-  out.resize(bytes);
+  if (!out.alloc(bytes)) {
+    nvs_close(h);
+    ESP_LOGW(TAG, "Picture %d: no %u-byte block free", slot + 1, (unsigned) bytes);
+    return false;
+  }
   size_t len = bytes;
   esp_err_t err = nvs_get_blob(h, fk, out.data(), &len);
   nvs_close(h);
   if (err != ESP_OK || len != bytes) {
-    ::espn::PsVector<uint8_t>().swap(out);
+    out.reset();
     return false;
   }
   return true;
@@ -253,6 +258,21 @@ bool PictureCard::show(int slot) {
   }
   if (info.kind == (uint8_t) PicKind::NONE || !this->read(slot, this->file_))
     return false;
+  return this->show_loaded_(slot, info);
+}
+
+bool PictureCard::show_file(const PicInfo &info, ::espn::PsBytes &file) {
+  this->hide();
+  if (info.kind == (uint8_t) PicKind::NONE || file.empty())
+    return false;
+  this->file_.swap(file);
+  if (!this->show_loaded_(kPicSlots, info))
+    return false;
+  this->page_ms_ = ::espn::lib_page_ms(info.loop_ms);
+  return true;
+}
+
+bool PictureCard::show_loaded_(int slot, const PicInfo &info) {
   this->w_ = info.w;
   this->h_ = info.h;
   this->canvas_.assign((size_t) info.w * info.h, 0);
@@ -270,10 +290,13 @@ bool PictureCard::show(int slot) {
   if (!this->playing_) {
     // A still picture needs only its canvas.
     this->gif_ = ::espn::GifPlayer{};
-    ::espn::PsVector<uint8_t>().swap(this->file_);
+    this->file_.reset();
   }
   if (!ok) {
-    ESP_LOGW(TAG, "Picture %d didn't decode", slot + 1);
+    // A library picture (slot kPicSlots) is logged by its id where it's
+    // read (media_card.cpp).
+    if (slot < kPicSlots)
+      ESP_LOGW(TAG, "Picture %d didn't decode", slot + 1);
     this->hide();
     return false;
   }
@@ -288,7 +311,7 @@ void PictureCard::hide() {
   this->shown_id_ = 0;
   this->playing_ = false;
   this->gif_ = ::espn::GifPlayer{};
-  ::espn::PsVector<uint8_t>().swap(this->file_);
+  this->file_.reset();
   ::espn::PsVector<uint16_t>().swap(this->canvas_);
 }
 

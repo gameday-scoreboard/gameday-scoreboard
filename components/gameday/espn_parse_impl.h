@@ -1834,10 +1834,14 @@ int parse_team_game(TInput &input, uint32_t our_team_id, const std::string &skip
 // ESPN serves it with the same fields as the event's entry in the day's
 // scoreboard, at a tenth of the size or less. Returns false on a JSON error,
 // when our team is not in it, or when event_id is given and the document is
-// some other game.
+// some other game. parsed, when given, says whether the JSON read through
+// whole: false for a reply cut short or broken, true when the document was
+// rejected for what it holds.
 template<typename TInput>
 bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot &out,
-                 const std::string &event_id = "") {
+                 const std::string &event_id = "", bool *parsed = nullptr) {
+  if (parsed != nullptr)
+    *parsed = false;
   JsonDocument filter(detail::json_allocator());
   detail::fill_event_filter(filter.to<JsonObject>());
   if (sport != Sport::SOCCER && sport != Sport::VOLLEYBALL)
@@ -1857,6 +1861,8 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
                                               DeserializationOption::NestingLimit(40));
   if (err)
     return false;
+  if (parsed != nullptr)
+    *parsed = true;
   if (!event_id.empty() && detail::str_or_empty(doc["id"]) != event_id)
     return false;
   GameSnapshot s;

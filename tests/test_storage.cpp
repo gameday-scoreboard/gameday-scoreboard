@@ -1,12 +1,13 @@
 // Shared storage (components/storage): the folder names features may use,
-// the check that keeps a failed mount from formatting an area with files in
-// it, and the Waveshare flash map that holds the area
+// the checks that keep a failed mount from formatting an area with files in
+// it (or one it couldn't read), and the Waveshare flash map that holds the area
 // (firmware/partitions-waveshare.csv).
 //
 // The map's expected offsets are the table read back from a Waveshare panel
 // on the new map (12/14) and, for otadata, phy_init and nvs, from today's
 // release map: nvs has to stay exactly where every earlier build put it, or
 // an owner's settings are lost on the move.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +89,94 @@ static void magic() {
   check(!has_littlefs_magic(shifted, sizeof(shifted)), "the name at offset 9 doesn't count");
 }
 
+// What a failed mount may do with the area (storage_path.h read_area and
+// format_after_failed_mount). The cases come from the card's two gaps: a
+// read that fails must never count as blank, and an area that holds a
+// superblock's name but has never mounted on this panel (a first format cut
+// off by a power loss) must be formatted, not left absent for good.
+static void format_decision() {
+  unsigned char erased[16], superblock[16], app[16];
+  std::memset(erased, 0xff, sizeof(erased));  // erased flash
+  std::memset(superblock, 0xff, sizeof(superblock));
+  const unsigned char rev_and_tag[8] = {0x03, 0x00, 0x00, 0x00, 0xf0, 0x0f, 0xff, 0xf7};
+  std::memcpy(superblock, rev_and_tag, 8);
+  std::memcpy(superblock + 8, "littlefs", 8);
+  // The start of an ESP32 app image (magic 0xE9) left from an old app slot.
+  const unsigned char app_head[16] = {0xe9, 0x06, 0x02, 0x4f, 0x10, 0x12, 0x38, 0x40,
+                                      0xee, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00};
+  std::memcpy(app, app_head, sizeof(app));
+
+  // Reading the start of the area.
+  check(read_area(erased, erased, 16) == AreaRead::BLANK, "two erased blocks read blank");
+  check(read_area(app, erased, 16) == AreaRead::BLANK, "an old app's bytes read blank");
+  check(read_area(superblock, erased, 16) == AreaRead::FILE_SYSTEM, "a superblock in block 0");
+  check(read_area(erased, superblock, 16) == AreaRead::FILE_SYSTEM, "a superblock in block 1");
+  check(read_area(nullptr, nullptr, 16) == AreaRead::UNREADABLE, "both reads failed: unreadable, not blank");
+  check(read_area(nullptr, erased, 16) == AreaRead::UNREADABLE, "block 0 failed, block 1 blank: unreadable");
+  check(read_area(erased, nullptr, 16) == AreaRead::UNREADABLE, "block 1 failed, block 0 blank: unreadable");
+  check(read_area(nullptr, superblock, 16) == AreaRead::FILE_SYSTEM,
+        "block 0 failed but block 1 holds a superblock: a file system");
+  check(read_area(superblock, nullptr, 16) == AreaRead::FILE_SYSTEM,
+        "block 1 failed but block 0 holds a superblock: a file system");
+  check(read_area(erased, erased, 15) == AreaRead::UNREADABLE, "15 bytes can't show it's blank");
+
+  const MountedBefore all[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN, MountedBefore::NO_NOTE};
+  for (MountedBefore m : all) {
+    const std::string when = m == MountedBefore::NO        ? " (note: not mounted since)"
+                             : m == MountedBefore::YES     ? " (note: mounted before)"
+                             : m == MountedBefore::NO_NOTE ? " (no note)"
+                                                           : " (NVS unknown)";
+    // Gap 1: both reads failed, so nothing says the area is blank. Never format.
+    check(!format_after_failed_mount(read_area(nullptr, nullptr, 16), m), "both reads failed formats" + when);
+    check(!format_after_failed_mount(read_area(nullptr, erased, 16), m), "block 0's read failed formats" + when);
+    check(!format_after_failed_mount(read_area(erased, nullptr, 16), m), "block 1's read failed formats" + when);
+    // A blank area always formats: a new unit or a panel moved to this map.
+    check(format_after_failed_mount(read_area(erased, erased, 16), m), "a blank area isn't formatted" + when);
+    check(format_after_failed_mount(read_area(app, erased, 16), m), "an old app slot isn't formatted" + when);
+  }
+  // Gap 2: a superblock's name with no file system behind it.
+  check(format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO),
+        "an area that never mounted here (cut-off first format, or after a Factory Reset) isn't formatted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::YES),
+        "an area that mounted before (owner files may be in it) is formatted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::UNKNOWN),
+        "an area is formatted when NVS couldn't say whether it mounted");
+  check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO_NOTE),
+        "an area with no note (NVS erased) is formatted");
+
+  // Reading the note (mounted_from_note). The byte's meaning is fixed by
+  // storage.cpp: 0 is written before a format starts, 1 after a mount.
+  check(mounted_from_note(NoteRead::FOUND, 0) == MountedBefore::NO, "a note of 0 should say not mounted since");
+  check(mounted_from_note(NoteRead::FOUND, 1) == MountedBefore::YES, "a note of 1 should say mounted before");
+  check(mounted_from_note(NoteRead::MISSING, 0) == MountedBefore::NO_NOTE, "a missing note should say no note");
+  check(mounted_from_note(NoteRead::FAILED, 0) == MountedBefore::UNKNOWN, "a failed NVS read should say unknown");
+
+  // ESPHome erases all of NVS at a boot that finds it damaged, before any
+  // setup() runs. If the area also fails to mount on that start, its files
+  // must stay: the missing note isn't proof it never held any.
+  check(!format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::MISSING, 0)),
+        "a file system is formatted after NVS was erased");
+  // The ways back still work: a first format cut off by a power loss (the
+  // note of 0 went down before it), and a Factory Reset while the area
+  // wouldn't mount (it writes 0).
+  check(format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::FOUND, 0)),
+        "a cut-off first format, or a reset while unmounted, should format again");
+  // An area that mounted, after a Factory Reset that kept its note of 1.
+  check(!format_after_failed_mount(read_area(erased, superblock, 16), mounted_from_note(NoteRead::FOUND, 1)),
+        "an area that has mounted is formatted");
+
+  // After a mount, the note says 1 again (note_after_mount). A format writes
+  // 0 first, so a blank area formatted on a panel whose note was 1 must
+  // write 1 again, or a failed mount at the next start would format the
+  // files kept since (seen on a panel: the note stayed 0 until a restart).
+  check(note_after_mount(MountedBefore::YES, true), "a format over a note of 1 should write 1 again");
+  check(!note_after_mount(MountedBefore::YES, false), "a plain mount with a note of 1 writes again");
+  check(note_after_mount(MountedBefore::NO, true), "a format over a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO, false), "a mount with a note of 0 should write 1");
+  check(note_after_mount(MountedBefore::NO_NOTE, false), "a mount with no note should write 1");
+  check(note_after_mount(MountedBefore::UNKNOWN, false), "a mount when NVS couldn't say should write 1");
+}
+
 struct Row {
   std::string name, type, subtype;
   unsigned long offset, size;
@@ -166,11 +255,33 @@ static void waveshare_map() {
   }
 }
 
+// esp_littlefs_partition_info's used figure, the way esp_littlefs.c works
+// it out: MIN(total, block_size * lfs_fs_size()) in 32-bit unsigned
+// arithmetic, with lfs_fs_size's int32 result (an error is negative).
+static size_t littlefs_used(uint32_t total, uint32_t block_size, int32_t fs_size) {
+  const uint32_t used = block_size * (uint32_t) fs_size;
+  return used < total ? used : total;
+}
+
+static void space_figures() {
+  const uint32_t total = 0xB80000;  // the Waveshare area, 2,944 blocks of 4 KB
+  check(space_read(total, littlefs_used(total, 4096, 2)), "a new area's two blocks read");
+  check(space_read(total, littlefs_used(total, 4096, 2943)), "an area one block short of full reads");
+  // LFS_ERR_CORRUPT (-84) and LFS_ERR_IO (-5) from the walk wrap to more
+  // than the area and come back as a full area: not read.
+  check(littlefs_used(total, 4096, -84) == total, "a failed walk comes back as a full area");
+  check(!space_read(total, littlefs_used(total, 4096, -84)), "a corrupt walk doesn't read as full");
+  check(!space_read(total, littlefs_used(total, 4096, -5)), "a walk's read error doesn't read as full");
+  check(!space_read(0, 0), "an area of 0 bytes doesn't read");
+}
+
 int main() {
   names();
   paths();
   magic();
+  format_decision();
   waveshare_map();
+  space_figures();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

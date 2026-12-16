@@ -71,15 +71,9 @@ inline int golf_strip_round_x(int place_w) { return 124 + place_w + 4 > 168 ? 12
 // for the bigger screens: no more font data in the flash.
 enum class GolfFont : uint8_t { F8, F12, F16, F24 };
 
-// The design mockup's colours (the beta lab's golf experiment).
-constexpr uint32_t kGolfWhite = 0xE1E1E1, kGolfDim = 0x5A5A5A, kGolfGold = 0xFFB000, kGolfRed = 0xFF2828,
-                   kGolfBlue = 0x468CFF, kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
-// A followed golfer's own colour, by their place in the favorites
-inline constexpr uint32_t kGolferColours[5] = {0xFF7800, 0x00C8FF, 0xFF3CC8, 0x8CFF3C, 0xFFE63C};
-
-// A total or a round to par: red under, white level, blue over (a TV board's
-// black for over can't show on LEDs).
-inline uint32_t golf_score_rgb(int to_par) { return to_par < 0 ? kGolfRed : to_par > 0 ? kGolfBlue : kGolfWhite; }
+// The design mockup's colours (the beta lab's golf experiment); the board's
+// own (kGolfWhite to kGolfBlue, kGolferColours, golf_score_rgb) are golf.h's.
+constexpr uint32_t kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
 
 // "-11", "E", "+4"
 inline void golf_par_text(char *out, size_t n, int to_par) {

@@ -31,10 +31,11 @@
 // 15 minutes in gameday-common.yaml run out, is back on the saved networks.
 // Joining a network ends setup mode without a restart (note_connected()).
 //
-// A new password for a saved network, from a setup that restarted before it
-// connected, is tried first that boot but not saved over the one that
-// worked: after PENDING_MS with no connection the panel goes back to the
-// saved password (wifi_list::merge_slot()).
+// A new network or a new password for a saved one, from a setup that
+// restarted before it connected, is tried first that boot but not saved
+// until it connects: after PENDING_MS with no connection the panel goes back
+// to the saved networks (wifi_list::merge_slot()). A panel with none saved
+// takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
 // ESPHome always did; a failed one hands the whole list back (reapply(),
@@ -49,10 +50,14 @@
 // without joining it (add()). It goes second in the list and is tried the
 // next time the panel looks for a network. When a scan shows it in range,
 // switch_to() joins it now: the live list narrows to it the way a setup from
-// the app does, and if it has not connected after SWITCH_MS the whole list
-// goes back and the panel rejoins the network it was on. The page asks for a
+// the app does, and if it has not connected after SWITCH_MS the panel
+// rejoins the network it was on. The page asks for a
 // scan when its Add network form opens and lists what it finds (nearby()),
 // so a name can be picked rather than typed.
+//
+// A switch that fails goes back to the network the panel was on, alone, and
+// the whole list comes back once it has rejoined it or after FALLBACK_MS
+// (switch_timeout_() says why not the whole list at once).
 
 #include <array>
 #include <atomic>
@@ -188,8 +193,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
 
-  // How long a new password for a saved network gets before the panel goes
-  // back to the one that worked.
+  // How long a network or password from the slot that has not connected
+  // gets before the panel goes back to the saved networks.
   static constexpr uint32_t PENDING_MS = 60000;
   // How long switch_to() gives the new network, as long as the app gets.
   static constexpr uint32_t SWITCH_MS = 30000;
@@ -203,6 +208,11 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   static constexpr size_t MAX_SCANNED = 24;
   // How long switch_failed() names a network that would not join.
   static constexpr uint32_t FAILED_MS = 120000;
+  // How long a failed switch gives the network the panel was on, alone,
+  // before the whole list goes back. Rejoining a network in range takes a
+  // few seconds; the offline restart in gameday-common.yaml runs a minute
+  // after the switch gave up.
+  static constexpr uint32_t FALLBACK_MS = 20000;
 
  protected:
   void apply_();  // hands the list to the Wi-Fi component; main loop only
@@ -216,6 +226,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // Safe from the HTTP task.
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
+  void fallback_timeout_();
+  wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
   void hotspot_timeout_();
 
   NetworkList list_{};
@@ -235,10 +247,17 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::atomic<bool> scanning_{false};
   std::atomic<bool> switching_{false};
   std::atomic<bool> switch_grace_{false};  // switch_timeout_() gave the extra time
-  // The network being switched to, and the one that would not join; both
-  // under mutex_.
+  // A failed switch has narrowed the live list to switch_from_ until the
+  // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
+  // add() reads it on the HTTP task.
+  std::atomic<bool> falling_back_{false};
+  // The network being switched to, the one the panel left for it, the one
+  // that would not join, and the one a failed switch is going back to; all
+  // four under mutex_.
   wifi_list::Network switch_to_{};
+  wifi_list::Network switch_from_{};
   wifi_list::Network switch_failed_{};
+  wifi_list::Network fallback_to_{};
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
 
