@@ -34,7 +34,8 @@ const test = base.test.extend({
 const reset = (request, state, fail, wifi) =>
   request.post("/_reset", { data: wifi === undefined ? { state, fail } : { state, fail, wifi } });
 // The panel's next board update: Game Status on every open event stream.
-const push = (request, name = "Game Status") => request.post("/_push?name=" + encodeURIComponent(name));
+const push = (request, name = "Game Status", state) =>
+  request.post("/_push?name=" + encodeURIComponent(name) + (state ? "&state=" + encodeURIComponent(state) : ""));
 // Playlists post to the settings import (app.js setRequest); a post of only
 // them reads back as the lists= text it stands for, so tests check it like a set.
 const playlistsPost = (p) => {
@@ -5318,14 +5319,217 @@ test("Import of another panel's backup keeps this panel's Serpentine and names i
   expect((await deviceState(request)).serpentine).toBe(false);
 });
 
-test("the backup section hides on firmware without it", async ({ page, request }) => {
+test("the backup section shows without a download at page open, and hides when Export finds firmware without it", async ({ page, request }) => {
   await reset(request, {}, ["settings"]);
+  const reads = [];
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/settings") reads.push(r.method()); });
+  // Page open asked for the backup right after the saved networks.
+  const networks = page.waitForRequest((r) => new URL(r.url()).pathname === "/gameday/wifi");
   await page.goto("/");
+  await networks;
+  await settled(page);
+  expect(reads).toEqual([]);
   await tab(page, "device");
   await unfold(page, "#setupCard");
-  await expect(page.locator("#tzline")).toBeVisible();
-  await sleep(300);
+  await expect(page.locator("#backup")).toBeVisible();
+  await page.click("#bkExport");
   await expect(page.locator("#backup")).toBeHidden();
+  expect(reads).toEqual(["GET"]);
+});
+
+// Each state read is a copy of the whole document on the panel's one web
+// server task, the one that also takes saves. These tests count them on a
+// clock they move themselves, and count what the page has done: liveEvents,
+// the stream's events after its opening list (ESPHome's state shape, no
+// name) that the page has handled; stateRead, the state reads whose answer
+// it has taken in; setsHandled, the saves whose answer it has handled. A hidden tab is set by hand (tabHidden), as headless
+// Chromium shows every page.
+const stateReads = (page) => {
+  const reads = { n: 0 };
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/state") reads.n++; });
+  return reads;
+};
+const counted = (page) => page.addInitScript(() => {
+  window.tabHidden = false;
+  Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => window.tabHidden });
+  Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => (window.tabHidden ? "hidden" : "visible") });
+  window.liveEvents = 0;
+  const listen = EventSource.prototype.addEventListener;
+  EventSource.prototype.addEventListener = function (type, fn, opts) {
+    const f = type !== "state" ? fn : function (ev) {
+      try { fn.call(this, ev); } finally { if (JSON.parse(ev.data).name === undefined) window.liveEvents++; }
+    };
+    return listen.call(this, type, f, opts);
+  };
+  // A save's answer is handled in the promise callbacks that follow its
+  // fetch. A message is a task, which the page's clock doesn't hold, and it
+  // runs after those callbacks, so this counts saves the page has handled.
+  window.setsHandled = 0;
+  const fetch0 = window.fetch;
+  window.fetch = function (url, init) {
+    const p = fetch0.call(this, url, init);
+    if (String(url).startsWith("/gameday/set")) {
+      const done = () => { const c = new MessageChannel(); c.port1.onmessage = () => { window.setsHandled++; }; c.port2.postMessage(0); };
+      p.then(done, done);
+    }
+    return p;
+  };
+  // fetchState doesn't wait on anything after the body, so once this
+  // counts, the read is done.
+  window.stateRead = 0;
+  const json = Response.prototype.json;
+  Response.prototype.json = async function () {
+    const v = await json.call(this);
+    if (new URL(this.url).pathname === "/gameday/state") window.stateRead++;
+    return v;
+  };
+});
+const pageCount = (page, name) => page.evaluate((n) => window[n], name);
+// An entity's update, handled by the page. The mock sends updates after the
+// stream's opening list, so the first one handled means the list was too.
+const pushed = async (page, request, name, state) => {
+  const n = await pageCount(page, "liveEvents");
+  await push(request, name, state);
+  await expect.poll(() => pageCount(page, "liveEvents")).toBe(n + 1);
+};
+const setHidden = (page, on) => page.evaluate((on) => {
+  window.tabHidden = on;
+  document.dispatchEvent(new Event("visibilitychange"));
+}, on);
+// The page sends one more request and the test sees it, so every request
+// the page sent before it has been counted.
+const settled = async (page) => {
+  const mark = "/_settled" + Math.random().toString(36).slice(2);
+  const seen = page.waitForRequest((r) => r.url().includes(mark));
+  await page.evaluate((m) => { fetch(m).catch(() => {}); }, mark);
+  await seen;
+};
+// Opens the page and stops its clock once the first read is in and the
+// stream has listed every entity (an RSSI update, which reads nothing,
+// comes after the list).
+const openCounted = async (page, request) => {
+  await counted(page);
+  await page.clock.install();
+  const reads = stateReads(page);
+  await page.goto("/");
+  await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(1);
+  await pushed(page, request, "RSSI");
+  return reads;
+};
+
+test("page open reads the state once, not again for the stream's first events or its opening", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  // Past any read the stream's opening or its first events would ask for.
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(1);
+  // A board update after that still reads it.
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(2);
+});
+
+test("the 15 s poll runs only when no read came for 15 s, and a hidden tab reads nothing until it's shown", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  // A board update reads at once (150 ms) ...
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(2);
+  // ... and puts the poll 15 s after it: none at 14 s, one by 16 s.
+  await page.clock.runFor(14000);
+  await settled(page);
+  expect(reads.n).toBe(2);
+  await page.clock.runFor(2000);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(3);
+  // Hidden: board updates and a minute of polls read nothing.
+  await setHidden(page, true);
+  for (let i = 0; i < 3; i++) {
+    await pushed(page, request);
+    await page.clock.runFor(1000);
+  }
+  await page.clock.runFor(60000);
+  await settled(page);
+  expect(reads.n).toBe(3);
+  // Shown again: one read, at once, and nothing more before the next poll.
+  await setHidden(page, false);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(4);
+  await page.clock.runFor(14000);
+  await settled(page);
+  expect(reads.n).toBe(4);
+});
+
+test("a read asked for while one is out runs after it only to read back a save", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  await tab(page, "display");
+  const field = page.locator('.sw[data-set="field"]');
+  await expect(field).toHaveAttribute("aria-checked", "true");
+  // The next read is held until the test lets it go.
+  let release;
+  await page.route("**/gameday/state*", async (route) => {
+    const res = await route.fetch();
+    await new Promise((ok) => { release = ok; });
+    await route.fulfill({ response: res });
+  });
+  // A board update during a read brings nothing more.
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(2);
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => !!release).toBe(true);
+  release();
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(2);
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(2);
+  // A save answered during a read gets one read after it.
+  release = null;
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(3);
+  await field.click();
+  await expectSet(request, { field: "0" });
+  await expect.poll(() => pageCount(page, "setsHandled")).toBe(1);
+  await page.clock.runFor(500);  // its read-back, asked for while the read is held
+  await settled(page);
+  expect(reads.n).toBe(3);
+  await expect.poll(() => !!release).toBe(true);
+  const first = release;
+  release = null;
+  first();
+  await expect.poll(() => reads.n).toBe(4);
+  await expect.poll(() => !!release).toBe(true);
+  release();
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(4);
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(4);
+  await expect(field).toHaveAttribute("aria-checked", "false");
+});
+
+test("an install's progress events read the firmware detail only when its state changes", async ({ page, request }) => {
+  await reset(request);
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "INSTALLING", summary: "", release_url: "",
+    value: "1.5.4", current_version: "1.5.4" };
+  let detail = 0;
+  await page.route("**/update/Firmware*", (route) => { detail++; return route.fulfill({ json: fw }); });
+  await counted(page);
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fw")).toBeVisible();
+  // One read when the stream lists it, and one when the state changes.
+  await expect.poll(() => detail).toBe(1);
+  await pushed(page, request, "Firmware", "UPDATE AVAILABLE");
+  await expect.poll(() => detail).toBe(2);
+  // The install's progress events repeat the state that read came back with.
+  for (let i = 0; i < 3; i++) await pushed(page, request, "Firmware", "INSTALLING");
+  await settled(page);
+  expect(detail).toBe(2);
 });
 
 // These five were missing from the page's list of settings it holds while a

@@ -599,7 +599,7 @@ const homeColleges = (state) => {
             <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
-          <div id="backup" hidden>
+          <div id="backup">
             <div class="sub">Backup</div>
             <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
@@ -1032,14 +1032,29 @@ const homeColleges = (state) => {
     game = S.game || null;
   };
 
+  // Each read is a copy of the whole document on the panel's one web server
+  // task, the one that also takes saves, so the page reads only when it needs
+  // to. The board's events ask for most reads; the poll is the fallback for a
+  // missed one, so it runs only after 15 s with no read. A hidden tab reads
+  // nothing and catches up once when it's shown again.
+  const POLL_MS = 15000;
   let stateTimer = null;
+  let stateTimerPost = false;
+  let pollTimer = null;
   let stateInflight = false;
   let stateAgain = false;
-  const fetchState = async () => {
+  let stateLanded = 0;
+  let stateMissed = false;
+  // post: this read is to read back a post the panel answered.
+  const fetchState = async (post = false) => {
     if (stopped) return;
-    // A read asked for during another one runs after it, so it sees the latest post.
-    if (stateInflight) { stateAgain = true; return; }
+    if (document.hidden) { stateMissed = true; return; }
+    // A read asked for during another one runs after it only to read back a
+    // post: the one in flight may have left before the panel applied it.
+    // Anything else gets what the read in flight brings back.
+    if (stateInflight) { if (post) stateAgain = true; return; }
     stateInflight = true;
+    clearTimeout(pollTimer);
     const left = Date.now();
     // A panel that lost power never closes the connection, so give up on it.
     const ctl = new AbortController();
@@ -1072,7 +1087,11 @@ const homeColleges = (state) => {
         }
         overlay();
         renderAll();
-        if (Object.values(held).some((h) => h.ack)) scheduleState(APPLY_MS + 100);
+        // A follow-up read already on its way (stateAgain) left after the post too.
+        if (Object.values(held).some((h) => h.ack)) { if (!stateAgain) scheduleState(APPLY_MS + 100); }
+        // A panel just started answers before its first build, without the
+        // settings, and the board may say nothing new for a while.
+        else if (D.mode === undefined) scheduleState(1000, false);
       }
     } catch (_) {
       // The poll comes back around.
@@ -1080,9 +1099,27 @@ const homeColleges = (state) => {
     }
     clearTimeout(timer);
     stateInflight = false;
-    if (stateAgain) { stateAgain = false; fetchState(); }
+    stateLanded = Date.now();
+    pollTimer = setTimeout(fetchState, POLL_MS);
+    if (stateAgain) { stateAgain = false; fetchState(true); }
   };
-  const scheduleState = (ms) => { clearTimeout(stateTimer); stateTimer = setTimeout(fetchState, ms); };
+  // A read in ms. Every call reads back a post except the board's events,
+  // which pass post false. A post's read-back survives an event read
+  // scheduled over it.
+  const scheduleState = (ms, post = true) => {
+    clearTimeout(stateTimer);
+    stateTimerPost = stateTimerPost || post;
+    stateTimer = setTimeout(() => {
+      const p = stateTimerPost;
+      stateTimerPost = false;
+      fetchState(p);
+    }, ms);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !stateMissed) return;
+    stateMissed = false;
+    fetchState();
+  });
   // Playlists run to about 5 KB, past the 512 bytes the panel takes in a URL
   // (and ESPHome reads a form body in one piece, so a long one can arrive cut
   // short). They go to the settings import instead, which reads a JSON body
@@ -4614,32 +4651,28 @@ const homeColleges = (state) => {
 
   // ---- settings backup ---------------------------------------------------------
   // GET /gameday/settings is the file; POST takes one back, checked whole on
-  // the panel before anything changes. Firmware without it answers 404 and the
-  // section stays hidden.
+  // the panel before anything changes. The page ships in the same firmware as
+  // the route, so the file is read only for Export. A 404 there (firmware
+  // without it) hides the section.
   // The panel takes a backup of up to 16384 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
   const BACKUP_MAX = 16384;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
-  // tries: how many more times to ask when the panel doesn't answer.
-  const probeBackup = async (tries = 0) => {
+  const readBackup = async () => {
     try {
       const r = await fetch("/gameday/settings?_=" + Date.now(), { cache: "no-store" });
       // Only a 404 is firmware without it; a 500 is a panel still starting.
       if (r.status === 404) { $("#backup").hidden = true; return null; }
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const doc = await r.json();
-      $("#backup").hidden = false;
-      return doc;
+      return await r.json();
     } catch (_) {
-      // A panel still starting or busy, or a dropped request: ask again.
-      if (tries > 0) setTimeout(() => probeBackup(tries - 1), 5000);
       return null;
     }
   };
   $("#bkExport").onclick = async () => {
-    const doc = await probeBackup();
+    const doc = await readBackup();
     if (!doc) { toast("Device did not respond. Try again."); return; }
     const day = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -5853,7 +5886,7 @@ const homeColleges = (state) => {
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
@@ -6008,7 +6041,13 @@ const homeColleges = (state) => {
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
   let fwStateVer = "";      // S.version as it last drew
+  // Diagnostics' ticker row shows while a release waits, so it follows the box.
   const renderUpdate = (u) => {
+    const was = fwWaiting;
+    drawUpdate(u);
+    if (fwWaiting !== was && S) renderHealth();
+  };
+  const drawUpdate = (u) => {
     const box = $("#fw");
     box.hidden = false;
     box.classList.remove("important");
@@ -7328,6 +7367,12 @@ const homeColleges = (state) => {
 
   // ---- event stream ------------------------------------------------------
   const onState = (e) => {
+    // An entity's first event on each stream lists it whole, with its name
+    // (ESPHome's detail=all); a change after that carries only its state.
+    // The page reads the state document as the stream opens, so the first
+    // look at the board needs no read of its own.
+    const first = e.name !== undefined && (stateInflight || (!!D && D.mode !== undefined));
+    const was = ents[e.id] ? ents[e.id].state + "\n" + ents[e.id].value : "";
     ents[e.id] = Object.assign(ents[e.id] || {}, e);
     if (e.name) byName[e.name] = e.id;
     const name = ents[e.id].name;
@@ -7344,14 +7389,21 @@ const homeColleges = (state) => {
     switch (name) {
       // Sent on every board update: re-read the state document. Its value is
       // Home Assistant's shorter line, so the ticker and last play come from there.
-      case "Game Status": scheduleState(150); break;
+      case "Game Status": if (!first) scheduleState(150, false); break;
       // The panel publishes it whenever an effect playlist starts or stops
       // (a hand pick, Showing leaving Effects): re-read which one plays.
-      case "Effect playlist": if (S && S.fxlists !== undefined) scheduleState(150); break;
+      case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;
       // Flights reads only while it is up: re-read whether it is.
       // So does F1.
-      case "Select Page": if (S && (S.fl || S.f1)) scheduleState(500); break;
-      case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
+      case "Select Page": if (!first && S && (S.fl || S.f1)) scheduleState(500, false); break;
+      // The detail (current_version, the notes) is read when the stream
+      // lists the update and when its state or the version offered changes.
+      // An install sends the same state with each step of its progress, and
+      // that needs no read.
+      case "Firmware":
+        renderUpdate(ents[e.id]);
+        if (e.name !== undefined || was !== e.state + "\n" + e.value) refreshFirmwareDetail(e.id);
+        break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
         // While the panel listens the status says Listening whether or not a
@@ -7721,7 +7773,8 @@ const homeColleges = (state) => {
     es.onopen = () => {
       setConn(true);
       answered();
-      fetchState();
+      // At page open the first read is usually still on its way.
+      if (Date.now() - stateLanded > 1000) fetchState();
       if (streamOpened) loadNetworks(2);
       streamOpened = true;
     };
@@ -7732,7 +7785,4 @@ const homeColleges = (state) => {
   connect();
   fetchState();
   loadNetworks(3);
-  probeBackup(3);
-  // Fallback poll in case an event is missed; the ticker event is the fast path.
-  const pollTimer = setInterval(fetchState, 15000);
 })();
