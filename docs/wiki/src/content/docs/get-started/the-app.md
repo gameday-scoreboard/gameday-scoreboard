@@ -37,6 +37,20 @@ Where this page and others say, for Android:
 - **Settings > App icon**, **Settings > Help** or **Settings > Panels**: tap **App** at the top of **Home**.
 :::
 
+:::note[Coming in the next app update]
+On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
+
+- **Home** is the Board under a new name.
+- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now. **Customize** is at the bottom of **Display**, and so is the row named by the panel, on a panel that has its own extra controls.
+- The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
+
+Where this page and others say, for iPhone:
+
+- **Settings > Display** or **Settings > Device**: open that tab.
+- **Settings > Customize**: open the **Display** tab and tap **Customize** at the bottom.
+- **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
+:::
+
 A few things are on iPhone only for now: the night schedule, and the **Pick the best game** and **Favorites take over** switches. They're marked below. On Android, use the [device page](/using/device-page/) for them.
 
 :::note[Coming in the next app update]
