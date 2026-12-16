@@ -546,17 +546,18 @@ static void test_play_reads() {
   CHECK(s.try_next_turn(ia, next) == 1 && next.id == ib);
   CHECK(s.try_next_turn(ib, next) == 1 && next.id == ia);
   // The file comes back whole for the picture card.
-  PsVector<uint8_t> file;
+  PsBytes file;
   CHECK(s.try_find(ib, next) == 1 && s.read(next, file));
-  CHECK(std::vector<uint8_t>(file.begin(), file.end()) == b);
-  // Deleted after the lookup gave it: no file, and out stays empty.
+  CHECK(std::vector<uint8_t>(file.data(), file.data() + file.size()) == b);
+  // Deleted after the lookup gave it: no file, and out is left empty,
+  // whatever it held before.
   CHECK(s.try_find(ia, next) == 1);
   s.remove(ia);
-  PsVector<uint8_t> none;
-  CHECK(!s.read(next, none));
-  CHECK(none.empty());
-  CHECK(!s.read(LibItem{}, none));  // no picture at all
-  CHECK(none.empty());
+  CHECK(!s.read(next, file));
+  CHECK(file.empty() && file.data() == nullptr);
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file) && file.size() == b.size());
+  CHECK(!s.read(LibItem{}, file));  // no picture at all
+  CHECK(file.empty());
   s.remove(ib);
   CHECK(s.try_next_turn(0, next) == 0);
 }
@@ -679,7 +680,7 @@ static void test_delete_while_read() {
   CHECK(on_disk(pic_path(ia)) && s.removes_left() == 1);
   // The read ends (A closed): the next read finishes the delete.
   g_busy.clear();
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   LibItem bi;
   CHECK(s.try_find(ib, bi) == 1 && s.read(bi, file) && file.size() == b.size());
   CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
@@ -1197,7 +1198,7 @@ static void test_stat_error_keeps_picture() {
     MediaStore s;
     CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
     CHECK(s.count() == 2 && !exists(stray));
-    PsVector<uint8_t> file;
+    PsBytes file;
     LibItem a{};
     CHECK(s.try_find(ia, a) == 1 && s.read(a, file) && file.size() == load("box_d2.gif").size());
   }

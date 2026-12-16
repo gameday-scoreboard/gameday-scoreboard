@@ -67,10 +67,11 @@ class MediaStore {
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
-  // as uploaded, into out in PSRAM. Takes no lock. False when PSRAM has no
-  // block that big free or it couldn't be read (deleted since, say). Once
-  // the file is closed, a delete that hit it is finished (retry_removes).
-  bool read(const ::espn::LibItem &it, ::espn::PsVector<uint8_t> &out);
+  // as uploaded, into out in PSRAM. Takes no lock. False, with out empty,
+  // when PSRAM has no block that big free or it couldn't be read (deleted
+  // since, say). Once the file is closed, a delete that hit it is finished
+  // (retry_removes).
+  bool read(const ::espn::LibItem &it, ::espn::PsBytes &out);
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no

@@ -11859,9 +11859,18 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
     const int slot = atoi(request->arg("slot").c_str()) - 1;
     ::espn::PicInfo slots[::espn::kPicSlots];
     this->pictures_.slots(slots);
-    ::espn::PsVector<uint8_t> file;
-    if (slot < 0 || slot >= ::espn::kPicSlots || !this->pictures_.read(slot, file)) {
+    ::espn::PsBytes file;
+    if (slot < 0 || slot >= ::espn::kPicSlots || slots[slot].kind == (uint8_t)::espn::PicKind::NONE) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+      return;
+    }
+    // The slot has a picture, so a failed read is a short block or a flash
+    // error, not an empty slot. 500, as the library's own short-of-memory
+    // answer: ESPHome 2026.11's web server (web_server_idf.cpp) names only
+    // 200, 204, 400, 401, 403, 404, 409 and 422, and sends any other as 500.
+    if (!this->pictures_.read(slot, file)) {
+      request->send(500, "application/json",
+                    "{\"error\":\"The panel couldn't read that picture right now. Try again in a minute.\"}");
       return;
     }
     request->send(request->beginResponse(200, ::espn::pic_mime((::espn::PicKind) slots[slot].kind), file.data(),

@@ -69,7 +69,7 @@ bool GamedayComponent::library_playing_() const {
 
 // The file of a picture found in the list, into file in PSRAM. Nothing on
 // the board changes, so a file that won't read leaves up what is up.
-static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsVector<uint8_t> &file) {
+static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsBytes &file) {
   if (store->read(it, file))
     return true;
   ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) it.id);
@@ -77,7 +77,7 @@ static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsVector<uin
 }
 
 // The file into PictureCard, which lets go of the picture it had first.
-static bool decode(PictureCard &card, const LibItem &it, ::espn::PsVector<uint8_t> &file) {
+static bool decode(PictureCard &card, const LibItem &it, ::espn::PsBytes &file) {
   if (card.show_file(pic_info(it), file))
     return true;
   ESP_LOGW(TAG, "Picture %u didn't decode", (unsigned) it.id);
@@ -88,7 +88,7 @@ bool GamedayComponent::library_show_(const LibItem &it) {
   this->pic_since_ms_ = millis();
   this->lib_view_->last_id = it.id;
   const bool was = this->pic_shown_;
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   this->pic_shown_ = read_file(this->media_, it, file) && decode(this->pictures_, it, file);
   if (this->pic_shown_)
     ESP_LOGI(TAG, "Picture card: \"%s\" (%u), %ux%u, %u frames, up for %u s", it.name, (unsigned) it.id, it.w,
@@ -146,7 +146,7 @@ void GamedayComponent::library_now_(uint32_t id) {
     if (got == 0)
       back.id = 0;  // deleted since: the tick takes it down
   }
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   if (!read_file(this->media_, it, file))
     return;
   if (!decode(this->pictures_, it, file)) {
@@ -225,7 +225,7 @@ void GamedayComponent::library_now_up_(const LibItem &it, uint32_t since_ms) {
 bool GamedayComponent::library_reload_(int slot, const LibItem &it) {
   if (slot < ::espn::kPicSlots)
     return this->pictures_.show(slot);
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   return it.id != 0 && read_file(this->media_, it, file) && decode(this->pictures_, it, file);
 }
 
