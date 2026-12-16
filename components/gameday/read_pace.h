@@ -39,6 +39,38 @@ inline bool hold_for_written_off(bool running, uint32_t now, uint32_t gave_up_ms
   return running && gave_up_ms != 0 && now - gave_up_ms < kWrittenOffWaitMs;
 }
 
+// True once a job's reads must stop: aborted, or `limit_ms` (0: none) have
+// passed since `since_ms`.
+inline bool read_time_up(uint32_t now, uint32_t since_ms, uint32_t limit_ms, bool aborted) {
+  return aborted || (limit_ms != 0 && now - since_ms >= limit_ms);
+}
+
+// A job's stop where its fetch slot keeps it, for a read outside a
+// ReadPace: the cleanup after a body (EspnConn::Reply::end in gameday.cpp).
+// Null pointers: no stop.
+struct ReadStop {
+  const uint32_t *since_ms{nullptr};
+  const uint32_t *limit_ms{nullptr};
+  const std::atomic<bool> *abort{nullptr};
+
+  bool up(uint32_t now) const {
+    return read_time_up(now, since_ms != nullptr ? *since_ms : 0, limit_ms != nullptr ? *limit_ms : 0,
+                        abort != nullptr && abort->load());
+  }
+};
+
+// The cleanup after a body reads what's left of it so the connection can
+// carry the next read. How many bytes it may ask for next, at most `max`:
+// none once the job's reads must stop, since one read can run for minutes
+// on a link that trickles (see ReadPace::ask), and no more than the `left`
+// bytes when the body's length is known, so it never waits on bytes that
+// aren't coming.
+inline size_t drain_ask(bool time_up, size_t max, bool length_known, size_t left) {
+  if (time_up)
+    return 0;
+  return length_known && left < max ? left : max;
+}
+
 // The stops one body read takes, checked before each read off the socket:
 // the job's time limit and up to two abort flags.
 class ReadPace {
@@ -49,6 +81,16 @@ class ReadPace {
   void set_limit(uint32_t since, uint32_t ms) {
     this->since_ms_ = since;
     this->limit_ms_ = ms;
+  }
+  // Stop `ms` after `now` too, if that comes before the limit already set.
+  void tighten_limit(uint32_t now, uint32_t ms) {
+    if (this->limit_ms_ != 0) {
+      const uint32_t used = now - this->since_ms_;
+      const uint32_t left = used < this->limit_ms_ ? this->limit_ms_ - used : 0;
+      if (left <= ms)
+        return;
+    }
+    this->set_limit(now, ms);
   }
   // Stop once `flag` is set. Two at most; a third is ignored.
   void add_abort(const std::atomic<bool> *flag) {

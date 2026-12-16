@@ -12,6 +12,7 @@
 #include "read_pace.h"
 
 using espn::ReadPace;
+using espn::ReadStop;
 
 static int failures = 0;
 static int checks = 0;
@@ -267,6 +268,136 @@ static void test_against_loop() {
   job_against_loop("2 KB/s, then 10 B/s at 80 s", drop, true);
 }
 
+// The reply's cleanup after the body (EspnConn::Reply::end) reads what's
+// left so the connection can carry the next read, 128 bytes a read. At a
+// byte every 5 s that one read takes 640 s, so after a paced stop the task
+// would end long after the loop wrote it off. With the job's stop up the
+// cleanup asks for nothing and closes, and the task ends before the
+// deadline.
+static size_t drain(Link &link, const ReadStop &stop, size_t length_left, bool length_known) {
+  size_t drained = 0;
+  while (drained < 4096 && link.left > 0) {
+    const size_t ask = espn::drain_ask(stop.up(now_ms()), 128, length_known, length_known ? length_left - drained : 0);
+    if (ask == 0)
+      break;
+    const int n = link.read(ask);
+    if (n <= 0)
+      break;
+    drained += (size_t) n;
+  }
+  return drained;
+}
+
+static void test_drain_after_stop() {
+  const uint32_t limit = espn::read_limit_ms(kDeadlineMs);
+  // Dev: one 128-byte read after the stop.
+  g_us = 0;
+  {
+    Link link = steady(1000000, 5 * kSec);
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    const uint32_t stopped = now_ms();
+    CHECK(link.read(128) == 128);
+    CHECK(now_ms() - stopped == 128u * 5 * 1000);
+    CHECK(now_ms() > kDeadlineMs + 5 * 60 * 1000);  // past the write-off and the hold
+  }
+  // Fix: the slot's stop is up, so the cleanup reads nothing.
+  g_us = 0;
+  uint32_t since = 0;
+  uint32_t lim = limit;
+  std::atomic<bool> abort{false};
+  ReadStop stop{&since, &lim, &abort};
+  Link link = steady(1000000, 5 * kSec);
+  ReadPace pace(now_ms());
+  pace.set_limit(since, lim);
+  pace.add_abort(&abort);
+  read_body(link, pace);
+  CHECK(pace.timed_out());
+  CHECK(stop.up(now_ms()));
+  const int calls = link.calls;
+  CHECK(drain(link, stop, 1000000, true) == 0);
+  CHECK(link.calls == calls);
+  CHECK(now_ms() < kDeadlineMs);
+  // Written off before the limit: the abort stops the cleanup too.
+  g_us = 0;
+  ReadStop stop2{&since, &lim, &abort};
+  CHECK(!stop2.up(now_ms()));
+  abort = true;
+  CHECK(stop2.up(now_ms()));
+  CHECK(espn::drain_ask(stop2.up(now_ms()), 128, false, 0) == 0);
+  // No stop (off a fetch task): never up.
+  ReadStop none;
+  CHECK(!none.up(UINT32_MAX));
+}
+
+// A parse that ended in time leaves a few bytes (gzip's 8-byte trailer):
+// the cleanup asks for exactly those, so it never waits on bytes that
+// aren't coming. A chunked body (length unknown) asks for up to 128.
+static void test_drain_in_time() {
+  CHECK(espn::drain_ask(false, 128, true, 8) == 8);
+  CHECK(espn::drain_ask(false, 128, true, 4000) == 128);
+  CHECK(espn::drain_ask(false, 128, false, 0) == 128);
+  g_us = 0;
+  uint32_t since = 0;
+  uint32_t lim = espn::read_limit_ms(kDeadlineMs);
+  ReadStop stop{&since, &lim, nullptr};
+  // The trailer at a byte every 2 s, then more at a byte every 5 s: asked
+  // for 128, the read would wait 600 s more for bytes past the body.
+  Link trailer{1000, 2 * kSec, 16 * kSec, 5 * kSec};
+  CHECK(drain(trailer, stop, 8, true) == 8);
+  CHECK(trailer.calls == 1);
+  CHECK(now_ms() == 16 * 1000);
+}
+
+// The message list read's own 30 s limit only tightens the job's: a body
+// that starts 70 s into a 90 s job still stops at 90 s.
+static void test_tighten_limit() {
+  const uint32_t limit = espn::read_limit_ms(kDeadlineMs);
+  const uint32_t msg = 30 * 1000;
+  g_us = 70 * kSec;
+  {
+    Link link = steady(1000000, 10000);  // 100 B/s
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    pace.tighten_limit(now_ms(), msg);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(now_ms() <= limit + 1000);
+  }
+  // Early in the job, the 30 s limit is the tighter one.
+  g_us = 5 * kSec;
+  {
+    Link link = steady(1000000, 10000);
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    pace.tighten_limit(now_ms(), msg);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(now_ms() >= 5 * 1000 + msg - 1000);
+    CHECK(now_ms() <= 5 * 1000 + msg + 1000);
+  }
+  // With no job limit (off a fetch task), the 30 s one applies.
+  g_us = 0;
+  {
+    Link link = steady(1000000, 10000);
+    ReadPace pace(now_ms());
+    pace.tighten_limit(now_ms(), msg);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(now_ms() <= msg + 1000);
+  }
+  // Past the job's limit already: stops at once.
+  g_us = 95 * kSec;
+  {
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    pace.tighten_limit(now_ms(), msg);
+    CHECK(pace.ask(now_ms(), 512) == 0);
+  }
+}
+
 int main() {
   test_limits();
   test_fast_link();
@@ -276,6 +407,9 @@ int main() {
   test_abort();
   test_hold_rule();
   test_against_loop();
+  test_drain_after_stop();
+  test_drain_in_time();
+  test_tighten_limit();
   printf("read_pace: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -2429,6 +2429,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const FetchSlot *my_slot_();
   // Fetch task: adds the job's time limit and the slot's abort to a read.
   void bound_read_(::espn::ReadPace &pace);
+  // Fetch task: the job's stop, where its slot keeps it (empty off a fetch
+  // task).
+  ::espn::ReadStop read_stop_();
   // Fetch task: the job's reads are over (past its limit, or written off),
   // so it asks for nothing more.
   bool read_time_up_();
@@ -3145,6 +3148,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t busy_since_ms_{0};  // millis() when the worker task was started
   uint32_t gave_up_ms_{0};     // millis() when the loop last wrote a worker off, 0 = never
   uint32_t deadline_ms_{0};    // the running job's job_deadline_ms_(), set as it starts
+  uint32_t hold_logged_{0};    // the gave_up_ms_ whose hold (hold_for_written_off) was logged
   uint32_t worker_seq_{0};     // bumped when a worker is abandoned
   Job &job_{psram_object<Job>()};  // PSRAM, as last_fields_
   // Bumped by the main loop when what the board follows changes. Atomic, so

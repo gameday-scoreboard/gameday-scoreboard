@@ -261,6 +261,9 @@ class EspnConn {
                                                    const std::vector<std::string> &collect, uint32_t timeout_ms);
   // Connections opened so far.
   uint32_t connects() const { return this->connects_; }
+  // The job's stop, for the replies get() makes from now on: once it is
+  // up, a reply's end() closes without reading the rest of the body.
+  void set_stop(const ::espn::ReadStop &stop) { this->stop_ = stop; }
   // A client is set up, open or not: its buffers are held.
   bool is_open() const { return this->client_ != nullptr; }
   // Frees the client, its buffers and its socket. The next get() opens anew.
@@ -282,13 +285,15 @@ class EspnConn {
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
   uint32_t connects_{0};
+  ::espn::ReadStop stop_;
 };
 
 // A reply on an EspnConn. end() reads what's left of a short body so the
 // connection can carry the next read, or closes it.
 class EspnConn::Reply : public http_request::HttpContainer {
  public:
-  Reply(esp_http_client_handle_t client, bool *live) : client_(client), live_(live) {}
+  Reply(esp_http_client_handle_t client, bool *live, const ::espn::ReadStop &stop)
+      : client_(client), live_(live), stop_(stop) {}
   ~Reply() override { this->end(); }
 
   int read(uint8_t *buf, size_t max_len) override {
@@ -308,13 +313,20 @@ class EspnConn::Reply : public http_request::HttpContainer {
     if (this->client_ == nullptr)
       return;
     // A parse stops at the document's end, and the inflater before gzip's
-    // trailer: the few bytes after it come off here. More than that, or a
-    // reply that would close the connection anyway, closes it now.
+    // trailer: the few bytes after it come off here. More than that, a
+    // reply that would close the connection anyway, or a read the job's
+    // time limit or abort stopped, closes it now: one more read off a link
+    // that trickles can take minutes (read_pace.h, drain_ask).
     uint8_t buf[128];
     const uint32_t start = millis();
     size_t drained = 0;
     while (!this->is_read_complete() && drained < 4096 && millis() - start < 500) {
-      int n = this->read(buf, sizeof(buf));
+      const size_t left = this->content_length > this->bytes_read_ ? this->content_length - this->bytes_read_ : 0;
+      const size_t ask = ::espn::drain_ask(this->stop_.up(millis()), sizeof(buf),
+                                           !this->is_chunked_ && this->content_length > 0, left);
+      if (ask == 0)
+        break;
+      int n = this->read(buf, ask);
       if (n <= 0)
         break;
       drained += (size_t) n;
@@ -335,6 +347,7 @@ class EspnConn::Reply : public http_request::HttpContainer {
  private:
   esp_http_client_handle_t client_;
   bool *live_;
+  ::espn::ReadStop stop_;  // the job's stop when the read was sent
 };
 
 esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
@@ -394,7 +407,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
     for (const auto &h : headers)
       esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
-    auto reply = std::make_shared<Reply>(this->client_, &this->live_);
+    auto reply = std::make_shared<Reply>(this->client_, &this->live_, this->stop_);
     this->reply_ = reply.get();
     this->collect_ = &collect;
     const bool reused = this->live_;
@@ -3183,8 +3196,19 @@ void GamedayComponent::loop() {
   }
   // Every start below rebuilds job_ in place, so none starts while a task
   // written off at its deadline may still be writing into it.
-  if (::espn::hold_for_written_off(this->written_off_running_(), millis(), this->gave_up_ms_))
+  const bool written_off = this->written_off_running_();
+  if (::espn::hold_for_written_off(written_off, millis(), this->gave_up_ms_)) {
+    if (this->hold_logged_ != this->gave_up_ms_) {
+      ESP_LOGW(TAG, "Waiting for the fetch task given up on to end before the next read");
+      this->hold_logged_ = this->gave_up_ms_;
+    }
     return;
+  }
+  if (written_off && this->hold_logged_ == this->gave_up_ms_ && this->gave_up_ms_ != 0) {
+    ESP_LOGW(TAG, "The fetch task given up on is still running after %us: the next read starts on another task",
+             (unsigned) (::espn::kWrittenOffWaitMs / 1000));
+    this->hold_logged_ = 0;
+  }
   // After a settings change the board's reads go first (board_first): a
   // 1 MB season read used to start between the first favorite's read and
   // the rest, and the new pick waited behind it.
@@ -4989,8 +5013,11 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   // asking once its time is up, so it ends before the loop writes it off.
   if (this->read_time_up_()) {
     ESP_LOGW(TAG, "Out of time for this job's reads, not asking for %s", url.c_str());
+    this->espn_status_ = 0;  // no answer, as for a request that failed
     return nullptr;
   }
+  if (conn != nullptr)
+    conn->set_stop(this->read_stop_());
   std::vector<http_request::Header> headers = {
       {"User-Agent", USER_AGENT},
       {"Accept", "application/json"},
@@ -5816,10 +5843,18 @@ void GamedayComponent::bound_read_(::espn::ReadPace &pace) {
   pace.add_abort(&s->abort);
 }
 
-bool GamedayComponent::read_time_up_() {
+::espn::ReadStop GamedayComponent::read_stop_() {
+  ::espn::ReadStop stop;
   const FetchSlot *s = this->my_slot_();
-  return s != nullptr && (s->abort.load() || (s->limit_ms != 0 && millis() - s->since_ms >= s->limit_ms));
+  if (s != nullptr) {
+    stop.since_ms = &s->since_ms;
+    stop.limit_ms = &s->limit_ms;
+    stop.abort = &s->abort;
+  }
+  return stop;
 }
+
+bool GamedayComponent::read_time_up_() { return this->read_stop_().up(millis()); }
 
 bool GamedayComponent::written_off_running_() const {
   for (const auto &s : this->fetch_slots_)
@@ -10657,11 +10692,11 @@ void GamedayComponent::run_msg_job_() {
     bool more = true;
     bool complete = false;
     // A server that trickles its file out is cut off well inside the loop's
-    // WORKER_DEADLINE, so this task is never written off: MSG_READ_LIMIT,
-    // tighter than the job's own, and the slot's abort.
+    // WORKER_DEADLINE, so this task is never written off: MSG_READ_LIMIT or
+    // the job's own limit, whichever ends first, and the slot's abort.
     ::espn::ReadPace pace(millis());
     this->bound_read_(pace);
-    pace.set_limit(millis(), MSG_READ_LIMIT);
+    pace.tighten_limit(millis(), MSG_READ_LIMIT);
     while (more && reader.bytes() < ::espn::kMsgReadMaxBytes) {
       const size_t ask = pace.ask(millis(), sizeof(buf));
       if (ask == 0)
