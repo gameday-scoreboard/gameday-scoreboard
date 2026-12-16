@@ -1064,7 +1064,7 @@ static void test_stat_error_keeps_picture() {
     MediaStore s;
     CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
     CHECK(s.count() == 2 && !exists(stray));
-    PsVector<uint8_t> file;
+    PsBytes file;
     LibItem a{};
     CHECK(s.try_find(ia, a) == 1 && s.read(a, file) && file.size() == load("box_d2.gif").size());
   }
