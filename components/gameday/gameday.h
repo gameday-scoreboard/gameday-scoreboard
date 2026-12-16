@@ -52,6 +52,7 @@
 #include "flights_empty.h"
 #include "flights_looks.h"
 #include "flights_page.h"
+#include "frame_rows.h"
 #include "racing_page.h"
 #include "golf_page.h"
 #include "ufc_moment.h"
@@ -1571,6 +1572,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // failure.
     ::espn::Iss iss[2];
     uint32_t iss_ms{0}, iss_try_ms{0};
+    uint32_t iss_gap_ms{0};  // the wait for the next read, from where the last one put the station
     uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
     ::espn::Backoff iss_fail;
   };
@@ -1618,6 +1620,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
+  int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
   // The F1 page (racing.h, racing_page.h, pages/f1.yaml): its settings in
   // their own blob, fixed size with spare bytes like the Flights page's.
@@ -1698,6 +1701,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
     bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
     // The course map's painted holes, the screen's size in RGB565 (16 KB of
     // PSRAM at 128x64, 32 KB on a 256x64 or 128x128 screen), made the first
     // time the map shows and kept. Only the main loop's page drawing
@@ -1748,6 +1754,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
+    uint32_t down_ms{0};  // millis() when the page last went down, 0 = never up (ufc_up_clears_fail)
     bool no_clock{false};  // the last read started before the clock was set
     uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
     // and of the last that worked: the round clock counts from it. The web
@@ -2159,6 +2166,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct Job {
     uint32_t generation{0};
     uint32_t take_asks{0};  // take_asks_ when the job started (take_scan_now_after_job)
+    // The board's game was live when the job started: the fetch task keeps
+    // its ESPN connection open after the job for the next read (worker_).
+    bool keep_conn{false};
     const ::espn::Team *team{nullptr};
     uint8_t mode{0};  // effective_mode_() when the job was made; the worker reads this, not the prefs
     // live-game modes: scan the day's games first, then follow one
@@ -2203,8 +2213,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     GameSnapshot game;
     bool game_ok{false};
     // The poll reached ESPN, which didn't serve this game: a 404, or a
-    // document for another game or one the parser rejects (fetch_game_).
+    // whole document for another game or without our team (poll_says_gone).
     bool game_gone{false};
+    // The poll's reply came back cut short or broken: the game may still
+    // be there. Live games' kept list drops it like a gone one; nothing
+    // reads the team again over it.
+    bool game_cut{false};
     // Favorite Teams mode: which cached entry this cycle refreshes or polls
     int fav_index{-1};
     bool fav_side{false};  // a poll of a live favorite another favorite's game has the board over
@@ -2393,10 +2407,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     StaticTask task;
     GamedayComponent *owner{nullptr};
     std::atomic<bool> idle{false};  // its job ended and it waits for the next
+    // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
+    // once by the task as it starts; only that task uses it.
+    EspnConn *conn{nullptr};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
   static void worker_(void *arg);
+  // The calling fetch task's kept connection, for the scoreboard, schedule
+  // and game reads; nullptr off a fetch task.
+  EspnConn *kept_conn_();
+  // Main loop: idle fetch tasks close their kept connections now.
+  void drop_kept_conns_();
   void run_job_();
   void apply_job_();
   void start_clock_job_();
@@ -2489,7 +2511,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                       Schedule &out, const char *comp_slug = nullptr);
   // A team read that names a game not started yet: swap in the team's game on
   // now from today's scoreboard (the league's, or the cup's), if it has one.
-  void take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
+  // False when that read failed: the team read fails with it.
+  bool take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
                          const char *comp_slug = nullptr);
   void emit_(const ::espn::Splash &splash);
   bool hold_for_logos_(const UpdateFields &f);
@@ -3125,6 +3148,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the fetch task, read by the main loop.
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
+  std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
   // The last ESPN read through open_() (every read but logos and the probe):
   // its HTTP status (0 for no answer)
   // and millis() when it came, 0 before the first. Fetch task, HTTP task.

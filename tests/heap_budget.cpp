@@ -282,6 +282,16 @@ int main() {
       return parse_sky(json, 32.96, -96.99, 25 * 1.852f, s) && s.n > 0;
     });
   }
+  // Looking farther out (an empty sky, flights_empty.h): the same read out
+  // to 50 mi (43 nm), here over London Heathrow on a weekday morning, 97
+  // planes against the 25 nm fixture's 69.
+  {
+    std::string json = slurp("fixtures/flights_adsblol_point_lhr43.json");
+    measure("flights_sky_far", [&] {
+      Sky s;
+      return parse_sky(json, 51.47, -0.45, fl_far_km(kFlRadiusDefault, false), s) && s.n > 0;
+    });
+  }
   {
     std::string json = slurp("fixtures/flights_adsbdb_aal2192.json");
     measure("flights_route", [&] {

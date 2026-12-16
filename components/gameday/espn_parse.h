@@ -501,9 +501,9 @@ bool parse_scoreboard_str(const std::string &json, const std::string &event_id, 
 bool parse_team_game_str(const std::string &json, uint32_t our_team_id, Schedule &out,
                          const std::string &skip_event = "");
 // The single-event document from event_url(). With event_id, a document for
-// some other game reads as a failure.
+// some other game reads as a failure. parsed: as parse_event's.
 bool parse_event_str(const std::string &json, Sport sport, uint32_t our_team_id, GameSnapshot &out,
-                     const std::string &event_id = "");
+                     const std::string &event_id = "", bool *parsed = nullptr);
 // parse_news into a std::string, for the host tests.
 int parse_news_str(const std::string &json, std::string &list);
 
@@ -765,6 +765,27 @@ inline bool today_game_first(const Schedule &team, const Schedule &today) {
   if (today.event_id.empty() || today.event_id == team.event_id)
     return false;
   return team.event_id.empty() || today.kickoff_epoch < team.kickoff_epoch;
+}
+
+// A team read's game once today's scoreboard was read for one on now.
+// found is parse_team_game's answer for that day: 1 a game, 0 none, -1 the
+// read failed or was cut short. A game on now replaces the team endpoint's
+// and returns true. A failed day read returns false and leaves team as it
+// is: the team read fails with it, so the board keeps the game it had (the
+// one on now, perhaps) and the read is tried again, instead of taking the
+// next game and not reading this one again until it is over.
+inline bool take_today_game(Schedule &team, int found, const Schedule &today) {
+  if (found < 0)
+    return false;
+  if (found > 0 && today_game_first(team, today)) {
+    team.event_id = today.event_id;
+    team.kickoff_epoch = today.kickoff_epoch;
+    team.time_tbd = today.time_tbd;
+    // The team endpoint's opponent belongs to the next game.
+    team.opp_id = 0;
+    team.opp_abbr.clear();
+  }
+  return true;
 }
 
 // The NFL's team endpoint keeps naming a game through its final (NE @ CHI on

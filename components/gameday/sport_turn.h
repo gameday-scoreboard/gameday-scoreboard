@@ -13,6 +13,7 @@
 
 #include "golf.h"
 #include "racing.h"
+#include "score_strip.h"
 #include "ufc.h"
 
 namespace espn {
@@ -121,6 +122,30 @@ inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc) {
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;
+}
+
+// Whether an F1 or UFC read may start now (gameday.cpp, the main loop's
+// read gates). On a picked page, or with the screen dark, no board read is
+// waiting (paused), so it goes at once. Off one, it waits while the board's
+// reads go first after a settings change (side_wait) and then goes in a gap
+// before the board's next poll, as the ticker's day reads do (quiet_ms,
+// strip_quiet_ms_; kStripGapMs). The weather's 25 s gap (weather.h
+// wx_gap_ok) never comes while a favorite is live or under Live games' 10 s
+// poll, so with that gap F1 said "Waiting for timing" for a team's whole
+// game and a followed fighter's bout dropped off the Scoreboard.
+inline bool sport_read_may_start(bool paused, bool side_wait, uint32_t quiet_ms) {
+  return paused || (!side_wait && quiet_ms >= kStripGapMs);
+}
+
+// The UFC page coming up again (ufc_tick_): whether the last failed read's
+// wait is let go, so the page reads at once. The page is up only for a
+// fighter followed, whose card is read with the page down too (ufc_watch_),
+// so taking turns with a live game, each turn letting it go, would retry a
+// failing read every turn. It goes only when the page was down longer than
+// that wait (down_ms: millis() when it went down, 0 if it never was up), and
+// never when ESPN refused reads (throttled): that wait stands.
+inline bool ufc_up_clears_fail(bool throttled, uint32_t down_ms, uint32_t now, uint32_t backoff_ms) {
+  return !throttled && down_ms != 0 && now - down_ms >= backoff_ms;
 }
 
 struct SportTurn {

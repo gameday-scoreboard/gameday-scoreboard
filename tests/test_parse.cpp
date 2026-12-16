@@ -4885,6 +4885,38 @@ static void test_lookahead() {
   CHECK(parse_team_game_str(dh_live, 15, next));
   CHECK(today_game_first(game2, next));
 
+  // The team read takes the game on now from today's scoreboard
+  // (take_today_game), and a day read that fails or comes back cut short
+  // fails the team read, so the board keeps the game it had instead of
+  // jumping to the next one for the rest of this game.
+  {
+    std::string day = slurp("fixtures/day_mlb_20261012.json");
+    Schedule team = mil, today;
+    team.opp_id = 119;
+    team.opp_abbr = "LAD";
+    CHECK_EQ(parse_team_game(day, 8, std::string(), today), 1);
+    CHECK(take_today_game(team, 1, today));
+    CHECK_EQ(team.event_id, std::string("401908031"));  // LAD @ MIL, on now
+    CHECK_EQ(team.opp_id, 0u);
+    CHECK(team.opp_abbr.empty());
+    for (size_t cut : {day.size() * 9 / 10, day.size() / 2, (size_t) 200}) {
+      Schedule t = mil, d;
+      std::string part = day.substr(0, cut);
+      int found = parse_team_game(part, 8, std::string(), d);
+      CHECK_EQ(found, -1);
+      CHECK(!take_today_game(t, found, d));
+      CHECK_EQ(t.event_id, std::string("401908032"));  // left alone: the read fails
+    }
+    // Off today, or a game later today the team endpoint already names: it
+    // answered, and the team endpoint's game stands.
+    Schedule t = mil;
+    CHECK(take_today_game(t, 0, Schedule{}));
+    CHECK_EQ(t.event_id, std::string("401908032"));
+    Schedule c = cle;
+    CHECK(take_today_game(c, 1, cle_today));
+    CHECK_EQ(c.event_id, std::string("401908023"));
+  }
+
   // Soccer jumps the same way: CRU @ BRA at 25' (Brazil's Serie A, the same
   // documents as MLS and the Premier League, 2026-10-12).
   Schedule cru;
@@ -6666,6 +6698,43 @@ static void test_reread_after_poll() {
   // A refusal waits out the back-off in every case.
   CHECK(!reread_team_after_poll(true, true, true, false));
   CHECK(!reread_team_after_poll(false, true, true, false));
+}
+
+// What a failed game poll says about the game (poll_says_gone): ESPN not
+// serving it under its id, or a reply the network cut short.
+static void test_poll_says_gone() {
+  // No reply document: only a 404 is ESPN's answer.
+  CHECK(poll_says_gone(false, 404, false));
+  CHECK(!poll_says_gone(false, 0, false));  // a timeout or no connection
+  CHECK(!poll_says_gone(false, 500, false));
+  CHECK(!poll_says_gone(false, 429, false));
+  std::string live = slurp("fixtures/event_nba_live.json");
+  GameSnapshot g;
+  bool parsed = false;
+  CHECK(parse_event(live, Sport::BASKETBALL, kPacers, g, std::string("401914123"), &parsed));
+  CHECK(parsed);
+  // A whole document for another game, without our team, or ESPN's own
+  // "no event" body: gone, and My team reads the team again.
+  CHECK(!parse_event(live, Sport::BASKETBALL, kPacers, g, std::string("401914124"), &parsed));
+  CHECK(parsed);
+  CHECK(poll_says_gone(true, 0, parsed));
+  CHECK(!parse_event(live, Sport::BASKETBALL, kBlazers, g, std::string("401914123"), &parsed));
+  CHECK(parsed && poll_says_gone(true, 0, parsed));
+  CHECK(!parse_event_str("{\"code\":404,\"message\":\"No event found\"}", Sport::BASKETBALL, kPacers, g,
+                         "401914123", &parsed));
+  CHECK(parsed && poll_says_gone(true, 0, parsed));
+  // The live document cut short, or broken JSON: not gone, so no team read
+  // starts in the middle of the game, and the next poll asks again.
+  for (size_t cut : {live.size() * 9 / 10, live.size() / 2, (size_t) 1}) {
+    parsed = true;
+    std::string part = live.substr(0, cut);
+    CHECK(!parse_event(part, Sport::BASKETBALL, kPacers, g, std::string("401914123"), &parsed));
+    CHECK(!parsed);
+    CHECK(!poll_says_gone(true, 0, parsed));
+    CHECK(!reread_team_after_poll(false, poll_says_gone(true, 0, parsed), false, false));
+  }
+  CHECK(!parse_event_str("{not json", Sport::BASKETBALL, kPacers, g, "401914123", &parsed));
+  CHECK(!parsed);
 }
 
 static void test_cup_backoff() {
@@ -13232,6 +13301,7 @@ int main() {
   test_cup_backoff();
   test_fav_side_polls();
   test_reread_after_poll();
+  test_poll_says_gone();
   test_auto_update();
   test_update_nudge();
   test_update_schedule();

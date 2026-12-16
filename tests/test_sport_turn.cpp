@@ -311,6 +311,35 @@ static void test_turn_length() {
   CHECK(sport_turn_ms(300) == 300000);
 }
 
+static void test_reads() {
+  // A picked page or a dark screen: no board read is waiting, go now
+  CHECK(sport_read_may_start(true, false, 0));
+  CHECK(sport_read_may_start(true, true, 0));
+  // A team's live game: the quiet is the time to the board's next poll.
+  // Right after a 10 s poll there is room; with under 6 s left there isn't.
+  CHECK(sport_read_may_start(false, false, 9000));
+  CHECK(sport_read_may_start(false, false, kStripGapMs));
+  CHECK(!sport_read_may_start(false, false, kStripGapMs - 1));
+  CHECK(!sport_read_may_start(false, false, 0));
+  // The weather's 25 s gap is not needed: 10 s is enough
+  CHECK(kStripGapMs < 10000);
+  // The board's reads go first after a settings change, whatever the gap
+  CHECK(!sport_read_may_start(false, true, 60000));
+  // No game near: a long quiet still lets it go
+  CHECK(sport_read_may_start(false, false, 0xFFFFFFFFu));
+
+  // UFC up again: the wait goes only when the page was down longer than it
+  CHECK(ufc_up_clears_fail(false, 1000, 61000, 40000));   // down 60 s, wait 40 s
+  CHECK(!ufc_up_clears_fail(false, 1000, 31000, 40000));  // down 30 s, wait 40 s
+  CHECK(ufc_up_clears_fail(false, 1000, 41000, 40000));   // down exactly the wait
+  // ESPN refused reads: that wait stands, however long the page was down
+  CHECK(!ufc_up_clears_fail(true, 1000, 3600000, 40000));
+  // Never up before (reads came from following the fighter): it stands
+  CHECK(!ufc_up_clears_fail(false, 0, 3600000, 40000));
+  // millis() wrapped while the page was down
+  CHECK(ufc_up_clears_fail(false, 0xFFFFF000u, 60000, 40000));
+}
+
 int main() {
   test_turn_length();
   test_f1();
@@ -320,6 +349,7 @@ int main() {
   test_by_chips();
   test_want();
   test_step();
+  test_reads();
   test_reshow();
   test_golf_gate();
   printf("%d checks, %d failed\n", checks, failures);

@@ -335,12 +335,15 @@ gameday:
               const char *page = cur.empty() ? "" : cur.c_str();
               const bool on_sb = strcmp(page, "Smart board") == 0;
               const bool on_board = strcmp(page, "Scoreboard") == 0;
-              if (id(gameday_ctl).smart_between()) {
-                if (on_board) {
+              switch (::espn::after_game_move(id(gameday_ctl).smart_between(), on_board, on_sb, id(gd_sb_pinned))) {
+                case ::espn::AfterMove::UP:
                   ::espn::sb_flags().own_change = true;
                   id(page_manager).show_page("gd_sb_page");
-                }
-              } else if (on_sb && !id(gd_sb_pinned)) {
-                ::espn::sb_flags().own_change = true;
-                id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::DOWN:
+                  ::espn::sb_flags().own_change = true;
+                  id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::NONE:
+                  break;
               }

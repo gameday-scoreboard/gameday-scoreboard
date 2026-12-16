@@ -71,6 +71,14 @@ substitutions:
 # mbedtls bounds-checks a fixed buffer correctly; IDF master fixed the dynamic
 # one in September 2026, after 5.5.
 esp32:
+  # The task watchdog restarts the panel when the main loop hangs this long.
+  # Keep it equal to http_request's watchdog_timeout below: each ESPHome
+  # request sets that value while it runs and puts this one back when it
+  # ends, for every task at once. At ESPHome's 5 s default, any weather,
+  # flights, logo, message or clock read ending during a firmware download
+  # cut the download's window to 5 s, so a stall over 5 s restarted the panel
+  # and the update failed.
+  watchdog_timeout: 30s
   framework:
     advanced:
       loop_task_stack_size: 16384
@@ -538,7 +546,8 @@ script:
   # Bluetooth off once the panel is on Wi-Fi (see wifi: above). ESPHome turns
   # Bluedroid off on the main loop, and Bluedroid waits a fixed 5 s there
   # whenever a phone's link is still open, even once the link closes; that
-  # races the 5 s task watchdog, which often restarted the panel. The Game
+  # froze the panel for 5 s and, with the 5 s task watchdog it once had,
+  # often restarted it. The Game
   # Day app stays connected after a Bluetooth setup until the panel hangs up,
   # so a setup, or Wi-Fi coming back with the app connected, could do it. Hang up
   # first, after a second for the Wi-Fi result to reach the app, and turn
@@ -709,6 +718,10 @@ web_server:
 http_request:
   id: http_client
   timeout: 20s
+  # Equal to esp32's watchdog_timeout, so a request ending on one task never
+  # shortens the watchdog under a request still running on another. Left
+  # out, ESPHome would use 3 x timeout + 1 s, and each request ending would
+  # cut that back to 30 s.
   watchdog_timeout: 30s
   # ESPN, its logo CDN and GitHub Pages all use Let's Encrypt, which is in the
   # ESP-IDF certificate bundle, so every fetch (including firmware) is verified.
