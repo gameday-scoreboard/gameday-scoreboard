@@ -76,6 +76,7 @@ struct WxHourly {
   uint8_t code{255};  // WMO weather code; 255 for an hour the reply left out
   int8_t pop{-1};     // the chance of rain, snow or storms in the hour from then on, 0 to 100; -1 unknown
   bool night{false};
+  bool skipped{false};  // an hour the panel's clock skips (spring forward): it never comes
 };
 // The hours read: the one under way and the 14 after it, so a forecast read
 // up to 2 hours ago still covers the page's next 12 hours. The last one has
@@ -458,13 +459,18 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, Wx
                  hpop = hourly["precipitation_probability"], hday = hourly["is_day"];
   const int32_t label0 = ht.size() > 0 ? wx_local_minutes(ht[0].as<const char *>()) : 0;
   f.hour0 = wx_panel_minutes(label0, reply_s, offset) / 60;
+  int32_t last = -1;
   for (size_t i = 0; f.hour0 != 0 && i < ht.size() && i < kWxHours; i++) {
     // The i-th entry's hour on the panel's clock. Across a change it isn't
     // the i-th: in the fall two entries are 1 AM, and the first is kept; in
-    // the spring 2 AM never comes, and stays empty.
+    // the spring 2 AM never comes, stays empty and is marked skipped, so the
+    // page counts past it (wx_hour_on).
     const int32_t k = wx_panel_minutes(label0 + 60 * (int32_t) i, reply_s, offset) / 60 - f.hour0;
     if (k < 0 || k >= (int32_t) kWxHours || f.hours[k].code != 255)
       continue;
+    for (int32_t s = last + 1; last >= 0 && s < k; s++)
+      f.hours[s].skipped = true;
+    last = k;
     if (k + 1 > f.n_hours)
       f.n_hours = (uint8_t) (k + 1);
     WxHourly &h = f.hours[k];
