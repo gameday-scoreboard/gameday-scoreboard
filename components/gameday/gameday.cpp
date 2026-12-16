@@ -11777,7 +11777,7 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
     const int slot = atoi(request->arg("slot").c_str()) - 1;
     ::espn::PicInfo slots[::espn::kPicSlots];
     this->pictures_.slots(slots);
-    ::espn::PsVector<uint8_t> file;
+    ::espn::PsBytes file;
     if (slot < 0 || slot >= ::espn::kPicSlots || !this->pictures_.read(slot, file)) {
       request->send(404, "application/json", "{\"error\":\"no picture there\"}");
       return;

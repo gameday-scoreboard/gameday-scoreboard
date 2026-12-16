@@ -545,12 +545,20 @@ static void test_play_reads() {
   CHECK(s.next_turn(ia, next) && next.id == ib);
   CHECK(s.next_turn(ib, next) && next.id == ia);
   // The file comes back whole for the picture card.
-  PsVector<uint8_t> file;
+  PsBytes file;
   CHECK(s.read(ib, file));
-  CHECK(std::vector<uint8_t>(file.begin(), file.end()) == b);
-  PsVector<uint8_t> none;
-  CHECK(!s.read(4242, none));
-  CHECK(none.empty());
+  CHECK(std::vector<uint8_t>(file.data(), file.data() + file.size()) == b);
+  // A picture that isn't listed, or whose file is gone, leaves out empty,
+  // whatever it held before.
+  CHECK(!s.read(4242, file));
+  CHECK(file.empty() && file.data() == nullptr);
+  CHECK(s.read(ia, file) && file.size() == a.size());
+  char path[64];
+  snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) ia);
+  CHECK(rename(path, (g_dir + "/moved").c_str()) == 0);
+  CHECK(!s.read(ia, file));
+  CHECK(file.empty());
+  CHECK(rename((g_dir + "/moved").c_str(), path) == 0);
   s.remove(ia);
   s.remove(ib);
   CHECK(!s.next_turn(0, next));
@@ -790,6 +798,203 @@ static void test_no_storage() {
   CHECK(!s.setup(long_dir.c_str(), free_bytes, png_check));
 }
 
+static std::string pic_name(uint32_t id, const char *ext = "gif") {
+  char name[32];
+  snprintf(name, sizeof(name), "%08x.%s", (unsigned) id, ext);
+  return name;
+}
+
+static void put_file(const std::string &name, const char *text = "left over") {
+  FILE *f = fopen((g_dir + "/" + name).c_str(), "wb");
+  fputs(text, f);
+  fclose(f);
+}
+
+// A library of two pictures, A (GIF) and B (PNG), and a stray file no list
+// names: the setup the index.bad tests start from.
+static void two_pictures(uint32_t &ia, uint32_t &ib, std::string &stray) {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("blue.png");
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  stray = pic_name(ib + 7);
+}
+
+static void test_set_aside_index_back() {
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  // An index an earlier start set aside, with none in its place: the next
+  // start puts it back, with every picture, name and order.
+  two_pictures(ia, ib, stray);
+  CHECK(rename((g_dir + "/index.bin").c_str(), (g_dir + "/index.bad").c_str()) == 0);
+  put_file(stray);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    std::vector<LibItem> l = listed(s);
+    CHECK(l.size() == 2);
+    if (l.size() == 2)
+      CHECK(l[0].id == ia && std::strcmp(l[0].name, "A") == 0 && l[1].id == ib && std::strcmp(l[1].name, "B") == 0);
+    CHECK(exists("index.bin") && !exists("index.bad"));
+    // With the list back, a file it doesn't name goes.
+    CHECK(!exists(stray) && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    // The next picture's id is past every id the set-aside index gave out.
+    uint32_t id = 0;
+    std::vector<uint8_t> c = load("still.gif");
+    CHECK(upload(s, c, "C", id) == "");
+    CHECK(id > ib);
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 3);
+  }
+
+  // The whole way round: one start where the index won't open sets it
+  // aside, and the start after, with the error gone, takes it back.
+  // (Root opens a file of mode 000, so this part needs another user.)
+  if (geteuid() != 0) {
+    two_pictures(ia, ib, stray);
+    CHECK(chmod((g_dir + "/index.bin").c_str(), 0) == 0);
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+      CHECK(s.count() == 0 && exists("index.bad") && !exists("index.bin"));
+    }
+    {
+      // Still unreadable: it stays set aside, the files with it.
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+      CHECK(s.count() == 0 && exists("index.bad") && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    }
+    CHECK(chmod((g_dir + "/index.bad").c_str(), 0644) == 0);
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+      CHECK(s.count() == 2 && exists("index.bin") && !exists("index.bad"));
+      LibItem it;
+      CHECK(s.find(ia, it) && s.find(ib, it));
+    }
+  }
+
+  // A set-aside index this build can't read (a later release's) stays set
+  // aside, start after start, with every picture file.
+  two_pictures(ia, ib, stray);
+  {
+    FILE *f = fopen((g_dir + "/index.bin").c_str(), "r+b");
+    LibIndexHead head{};
+    CHECK(fread(&head, sizeof(head), 1, f) == 1);
+    head.version = kLibIndexVersion + 1;
+    fseek(f, 0, SEEK_SET);
+    fwrite(&head, sizeof(head), 1, f);
+    fclose(f);
+  }
+  for (int start = 0; start < 2; start++) {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 0 && exists("index.bad") && !exists("index.bin"));
+    CHECK(exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+  }
+
+  // An index that reads keeps its place: a set-aside one beside it isn't
+  // taken back over it.
+  two_pictures(ia, ib, stray);
+  {
+    std::ifstream in(g_dir + "/index.bin", std::ios::binary);
+    std::ofstream out(g_dir + "/index.bad", std::ios::binary);
+    out << in.rdbuf();
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.remove(ia));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 1 && exists("index.bad"));
+  }
+}
+
+static void test_set_aside_way_out() {
+  // A set-aside index that never reads keeps its pictures' files out of
+  // reach. Deleting every picture the list has removes it, and the next
+  // start removes those files.
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  two_pictures(ia, ib, stray);
+  put_file("index.bin", "not an index");
+  std::vector<uint8_t> c = load("still.gif");
+  uint32_t ic = 0, id = 0;
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+    CHECK(upload(s, c, "C", ic) == "");
+    CHECK(upload(s, c, "D", id) == "");
+    // One of two deleted: the list isn't empty, so index.bad stays.
+    CHECK(s.remove(ic));
+    CHECK(exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 1 && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    CHECK(s.remove(id));
+    CHECK(s.count() == 0 && !exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 0);
+    CHECK(!exists(pic_name(ia)) && !exists(pic_name(ib, "png")));
+    CHECK(files_in_dir() == 1);  // the index
+  }
+}
+
+static void test_stat_error_keeps_picture() {
+  // A picture whose file can't be looked up at start (here a link that
+  // loops, ELOOP; on the panel a flash read error) stays listed, and that
+  // start removes no strays: its file may still be there.
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  two_pictures(ia, ib, stray);
+  const std::string a_path = g_dir + "/" + pic_name(ia);
+  CHECK(rename(a_path.c_str(), (g_dir + "/a.keep").c_str()) == 0);
+  CHECK(symlink(pic_name(ia).c_str(), a_path.c_str()) == 0);  // points at itself
+  put_file(stray);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 2);
+    LibItem it;
+    CHECK(s.find(ia, it) && s.find(ib, it));
+    CHECK(exists(stray));
+    struct stat st;
+    CHECK(lstat(a_path.c_str(), &st) == 0);  // the unreadable file wasn't removed
+  }
+  // The error gone: the picture is there and the stray goes.
+  CHECK(unlink(a_path.c_str()) == 0);
+  CHECK(rename((g_dir + "/a.keep").c_str(), a_path.c_str()) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+    CHECK(s.count() == 2 && !exists(stray));
+    PsBytes file;
+    CHECK(s.read(ia, file) && file.size() == load("box_d2.gif").size());
+  }
+  // A file that is gone, or a different size, still leaves the list.
+  CHECK(unlink(a_path.c_str()) == 0);
+  CHECK(truncate((g_dir + "/" + pic_name(ib, "png")).c_str(), 10) == 0);
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), free_bytes, png_check);
+    CHECK(s.count() == 0);
+  }
+}
+
 int main() {
   char tmpl[] = "/tmp/media_store_XXXXXX";
   const char *dir = mkdtemp(tmpl);
@@ -814,6 +1019,9 @@ int main() {
   test_newer_index();
   test_index_not_set_aside();
   test_many_strays();
+  test_set_aside_index_back();
+  test_set_aside_way_out();
+  test_stat_error_keeps_picture();
   test_file_send_end();
   test_no_storage();
   wipe_dir();
