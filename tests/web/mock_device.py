@@ -26,7 +26,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          list (400 for the one it is on); switch=<ssid> joins one at
                          once, or fails for a name in WIFI_BAD; scan=1. GET marks the
                          names in WIFI_NEARBY seen, and after a scan lists WIFI_SCAN
-                         under "nearby"
+                         under "nearby". With the reset body's "wifimove" (a count),
+                         a forget that moves lists no network connected in that many
+                         GETs after it, as while the panel joins the next one
   GET  /gameday/settings the settings backup (components/gameday/settings_doc.h)
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
@@ -85,6 +87,14 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"serial" in the reset body is the panel's web server, which answers one
+request at a time on 7 sockets: true, or the milliseconds each answer takes
+(100 for true). Every route but /events and the test hooks waits its turn
+behind one lock, a "hang" holding it, and an eighth connection closes the
+least recently used one that isn't being answered, unanswered, as ESP-IDF's
+lru_purge does. GET /_serial is {"ms", "open": connections counted,
+"served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
+reset, in order.
 GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -108,8 +118,11 @@ import itertools
 import json
 import os
 import re
+import select
+import socket
 import struct
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -533,12 +546,66 @@ DOWN_UNTIL = [0.0]
 # The reset's "hang": requests whose address starts with it are never answered.
 HANG = [""]
 LOG = []
+
+# The reset's "serial": the panel's web server, which runs one handler at a
+# time (ESP-IDF httpd, one task) on 7 sockets (WEB_SERVER_MAX_OPEN_SOCKETS,
+# ESPHome 2026.11 web_server_idf). "ms" is how long each answer takes; 0 is off,
+# and every request is answered at once on its own thread. The test hooks
+# (/_...) are never held. Every handler thread reads and writes CONNS, the
+# records in it and SERVED under CONNS_LOCK; SERIAL_LOCK is the one handler.
+SERIAL = {"ms": 0}
+SERIAL_MS_DEFAULT = 100
+SOCKETS_MAX = 7
+SERIAL_LOCK = threading.Lock()
+CONNS_LOCK = threading.Lock()
+# Open connections: {"sock", "used", "busy", "dropped"}. "used" is httpd's LRU
+# counter: set when the connection opens, moved on when an answer goes out, and
+# kept moving on a live event stream (AsyncEventSourceResponse::refresh_lru_).
+CONNS = []
+USED = [0]
+# The addresses answered since the reset, in the order they went out.
+SERVED = []
+
+
+def conn_open(sock):
+    """Counts a connection in; past 7 the least recently used one not being answered is closed, as httpd's lru_purge does."""
+    with CONNS_LOCK:
+        if len(CONNS) >= SOCKETS_MAX:
+            idle = [c for c in CONNS if not c["busy"]]
+            if idle:
+                old = min(idle, key=lambda c: c["used"])
+                old["dropped"] = True
+                CONNS.remove(old)
+                try:
+                    old["sock"].shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        c = {"sock": sock, "used": USED[0], "busy": False, "dropped": False}
+        CONNS.append(c)
+        return c
+
+
+def conn_used(c, busy=False):
+    with CONNS_LOCK:
+        USED[0] += 1
+        c["used"] = USED[0]
+        c["busy"] = busy
+
+
+def conn_close(c):
+    with CONNS_LOCK:
+        if c in CONNS:
+            CONNS.remove(c)
+
+
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
-WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False}
+# "move_reads": how many GETs after a forget's move list no network connected,
+# and "join_in" how many are left (0: the next network shows connected).
+WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_reads": 0, "join_in": 0}
 # The networks the mock panel's scans see, and the ones a switch can't join.
 WIFI_NEARBY = {"Home", "iPhone", "Cabin", "Attic"}
 # What a scan finds, as GET /gameday/wifi lists it under "nearby" (strongest
@@ -2439,6 +2506,7 @@ class Handler(BaseHTTPRequestHandler):
         if not HANG[0] or u.path.startswith("/_") or not (u.path + ("?" + u.query if u.query else "")).startswith(HANG[0]):
             return False
         LOG.append({"path": u.path, "q": {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}, "hung": True})
+        self._held = True
         try:
             while self.rfile.read(1):
                 pass
@@ -2449,14 +2517,53 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push"):
+        if path in ("/_reset", "/_log", "/_push", "/_serial"):
             return False
         if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
             return True
         return False
 
+    def _serially(self, answer):
+        """Answers the request, one at a time and each taking SERIAL["ms"] in serial mode."""
+        path = urlparse(self.path).path
+        if not SERIAL["ms"] or path.startswith("/_"):
+            return answer()
+        conn = self._conn = conn_open(self.connection)
+        try:
+            # The stream's first answer is quick on the panel, and its events
+            # go out from the main loop, not the handler.
+            if path == "/events":
+                return answer()
+            with SERIAL_LOCK:
+                with CONNS_LOCK:
+                    # Closed by an eighth connection while it waited.
+                    gone = conn["dropped"]
+                    conn["busy"] = not gone
+                if gone:
+                    self.close_connection = True
+                    return
+                time.sleep(SERIAL["ms"] / 1000)
+                try:
+                    answer()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    # The page went while the request stood in line.
+                    self.close_connection = True
+                    return
+                if not getattr(self, "_held", False):
+                    with CONNS_LOCK:
+                        SERVED.append(self.command + " " + self.path)
+                conn_used(conn)
+        finally:
+            conn_close(conn)
+
     def do_GET(self):
+        self._serially(self._get)
+
+    def do_POST(self):
+        self._serially(self._post)
+
+    def _get(self):
         u = urlparse(self.path)
         if self._gone(u.path) or self._hung(u):
             return
@@ -2485,6 +2592,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/wifi":
             if WIFI["list"] is None:
                 return self._json(404, {"error": "unknown route"})
+            if WIFI["join_in"]:
+                WIFI["join_in"] -= 1
+                if not WIFI["join_in"] and WIFI["list"]:
+                    WIFI["list"][0]["connected"] = True
             doc = {"networks": [dict(n, seen=n["ssid"] in WIFI_NEARBY) for n in WIFI["list"]], "max": 5,
                    "scanning": False, "nearby": copy.deepcopy(WIFI_SCAN) if WIFI["scanned"] else []}
             if WIFI["failed"]:
@@ -2538,7 +2649,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_serial":
+            with CONNS_LOCK:
+                return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})
         self._send(404, "text/plain", "Not Found")
+
+    def _peer_closed(self):
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def _events(self):
         self.send_response(200)
@@ -2561,6 +2682,15 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.5)
                 if "down" in FAIL or "events" in FAIL:
                     return
+                conn = getattr(self, "_conn", None)
+                if conn:
+                    # httpd closes a session the browser closed at once, not
+                    # at the next write, so it stops counting against the 7.
+                    with CONNS_LOCK:
+                        dropped = conn["dropped"]
+                    if dropped or self._peer_closed():
+                        return
+                    conn_used(conn)
                 # A reset empties the list under an open stream
                 sent = min(sent, len(PUSHED))
                 for e in PUSHED[sent:]:
@@ -2572,7 +2702,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
-    def do_POST(self):
+    def _post(self):
         u = urlparse(self.path)
         if self._gone(u.path) or self._hung(u):
             return
@@ -2586,6 +2716,10 @@ class Handler(BaseHTTPRequestHandler):
             FAIL.update(body.get("fail") or [])
             DOWN_UNTIL[0] = 0.0
             HANG[0] = body.get("hang") or ""
+            serial = body.get("serial")
+            SERIAL["ms"] = SERIAL_MS_DEFAULT if serial is True else int(serial or 0)
+            with CONNS_LOCK:
+                SERVED.clear()
             SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
@@ -2596,6 +2730,8 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
+            WIFI["move_reads"] = int(body.get("wifimove") or 0)
+            WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
@@ -2673,7 +2809,9 @@ class Handler(BaseHTTPRequestHandler):
             gone = next(n for n in WIFI["list"] if n["ssid"] == q["forget"])
             moving = gone["connected"] and len(keep) > 0
             if moving:
-                keep = [dict(n, connected=(i == 0)) for i, n in enumerate(keep)]
+                keep = [dict(n, connected=(i == 0 and not WIFI["move_reads"])) for i, n in enumerate(keep)]
+                # One more than the GETs that list none: the one that lists it connected.
+                WIFI["join_in"] = WIFI["move_reads"] + 1 if WIFI["move_reads"] else 0
             WIFI["list"] = keep
             return self._json(200, {"ok": True, "moving": moving})
         if u.path == "/gameday/picture":

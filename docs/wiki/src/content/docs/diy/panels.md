@@ -25,9 +25,9 @@ Pixel pitch isn't part of these settings, so a 64x64 panel is driven the same wa
 
 | You have | Pick | What the board shows |
 | --- | --- | --- |
-| One 64x64 panel | One 64x64 panel | Logos side by side, stacked scores |
-| One 128x64 panel | One 128x64 panel | Logos at the edges, big scores, records and timeout pips in the middle |
-| Two 64x64 panels side by side | One 128x64 panel (the same choice) | Same as one 128x64 panel |
+| One 64x64 panel | **64x64** | Logos side by side, stacked scores |
+| One 128x64 panel | **128x64** | Logos at the edges, big scores, records and timeout pips in the middle |
+| Two 64x64 panels side by side | **128x64** (the same choice) | Same as one 128x64 panel |
 
 One firmware drives every layout. Setup on the device page asks which panels yours drives, and you can change it later. See [Panel sizes](/using/panel-sizes/).
 

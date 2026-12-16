@@ -30,12 +30,13 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 
 - The panel's **Nickname**.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
-- Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
+- Your favorites in their order, and what the WiZmote's buttons 1 to 4 are set to: a team, a playlist, a league's live games or a page
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
+- The **Live pictures** switches, like **Field strip** and **Win chance**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
@@ -84,4 +85,4 @@ curl -X POST -H "Content-Type: application/json" --data-binary @backup.json http
 
 The restore answers `{"ok":true,"restart":false,"skipped":[]}`, or an `error` with the reason and nothing changed. Send it as `application/json`, as above.
 
-The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel, `nick` and `panels`.
+The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel: `nick`, `panels` and `serpentine`.

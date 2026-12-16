@@ -51,7 +51,7 @@ Each choice goes to the panel as you make it, and **Skip** moves on and leaves t
 
 **Where's home?** starts with **Use my location**, and **Type a city instead** under it. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. Then it asks **Add all 5?** with the number of home teams it found, while the panel shows their logos; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The panel gets only the town's name, and the app doesn't keep your location after setup.
 
-On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open the **Device** tab and tap **Run setup again**.
 :::
 
 :::note[Coming in the next app update]
@@ -83,7 +83,7 @@ On Wi-Fi that's slow to let the panel in, the panel can still finish joining a f
 When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
 :::
 
-On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
+On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list (**Other network...** on Android).
 
 After those 30 seconds a new panel goes back to **Scan to set up**.
 
@@ -129,7 +129,7 @@ When the panel starts after that, it goes straight to the board. It says **Loadi
 
 Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
-To get back to the device page any time, the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
+To get back to the device page any time, hold the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
 To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on.

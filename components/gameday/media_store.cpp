@@ -104,11 +104,11 @@ MediaStore::~MediaStore() {
   ::espn::psram_free(this->send_buf_);
 }
 
-bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
+bool MediaStore::setup(const char *dir, SpaceFn space_fn, PngCheck png_ok) {
   if (this->ready_ || dir == nullptr || std::strlen(dir) >= sizeof(this->dir_))
     return false;
   std::strcpy(this->dir_, dir);
-  this->free_bytes_ = free_bytes;
+  this->space_fn_ = space_fn;
   this->png_ok_ = png_ok;
   // The list lives in PSRAM: 200 items of 60 bytes.
   this->items_ = static_cast<LibItem *>(::espn::psram_alloc(sizeof(LibItem) * kLibMax));
@@ -236,6 +236,11 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   const bool bad_gone = ::stat(bad, &bad_st) != 0 && errno == ENOENT;
   if (known && !unsure && bad_gone)
     this->remove_strays_();
+  // The one read of the area's space, after every file setup removes is
+  // gone, with the index's size as it stands for the saves that follow.
+  struct stat idx_st;
+  snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
+  this->index_bytes_ = ::stat(path, &idx_st) == 0 ? (size_t) idx_st.st_size : 0;
   size_t room;
   if (this->free_(room))
     ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (room / 1024));
@@ -283,6 +288,8 @@ int MediaStore::read_index_(const char *path, LibItem *into, int &count, uint32_
 // too: the next start then removes the files it listed, which no one could
 // delete from the page. One that reads is joined back at the next start,
 // and one that fails to open or read is kept: it may read next time.
+// The kept space figure isn't moved, so it stays high by the file's blocks
+// until the next read: an error toward full, never toward room.
 void MediaStore::drop_unread_index_() {
   char bad[64];
   snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
@@ -380,6 +387,62 @@ bool MediaStore::save_index_(const uint32_t *skip, int nskip) {
     ::unlink(tmp);
     return false;
   }
+  const size_t now = sizeof(head) + sizeof(LibItem) * (size_t) head.count;
+  this->used_moved_(this->index_bytes_, now);
+  this->index_bytes_ = now;
+  return true;
+}
+
+void MediaStore::used_moved_(size_t was, size_t now) {
+  const size_t gone = ::espn::lib_file_bytes(was), added = ::espn::lib_file_bytes(now);
+  this->used_ = this->used_ > gone ? this->used_ - gone : 0;
+  this->used_ += added;
+  if (this->used_ > this->total_)
+    this->used_ = this->total_;
+}
+
+bool MediaStore::read_space_() {
+  // The read walks the area under LittleFS's lock, so it runs outside this
+  // one: the main loop's find() never waits on it. Only the web server task
+  // changes the files after setup, and this runs on it (or in setup), so
+  // nothing moves the figure between the read and its keeping. A read that
+  // fails leaves the kept figure as it was.
+  size_t t = 0, u = 0;
+  if (this->space_fn_ == nullptr || !this->space_fn_(t, u))
+    return false;
+  std::lock_guard<std::mutex> guard(this->lock_);
+  this->total_ = t;
+  this->used_ = u < t ? u : t;
+  this->space_read_ = true;
+  this->shares_off_ = 0;
+  return true;
+}
+
+bool MediaStore::space(size_t &total, size_t &used) {
+  total = used = 0;
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    if (this->space_read_) {
+      total = this->total_;
+      used = this->used_;
+      return true;
+    }
+  }
+  // Not read yet, or the last read failed.
+  if (!this->read_space_())
+    return false;
+  std::lock_guard<std::mutex> guard(this->lock_);
+  total = this->total_;
+  used = this->used_;
+  return true;
+}
+
+bool MediaStore::free_(size_t &free) {
+  size_t total, used;
+  free = 0;
+  if (!this->space(total, used))
+    return false;
+  free = total - used;
   return true;
 }
 
@@ -463,6 +526,18 @@ void MediaStore::begin(size_t total) {
   this->up_failed_ = false;
   size_t room = 0;
   this->up_unread_ = this->ready_ && !this->free_(room);
+  // Close to full: read the area afresh (lib_tight). The kept figure is low
+  // by at most the metadata shares deletes took off since the last read
+  // (LittleFS may keep that metadata), so the check counts them as used.
+  // A read that fails keeps the figure.
+  size_t off = 0;
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    off = this->shares_off_;
+  }
+  if (this->ready_ && !this->up_unread_ && total > 0 && ::espn::lib_tight(total, room > off ? room - off : 0) &&
+      this->read_space_())
+    this->free_(room);
   if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || this->up_unread_ ||
       !::espn::lib_fits(total, room)) {
     this->up_failed_ = true;  // commit() says which
@@ -605,6 +680,10 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     return false;
   }
   this->listed_.store(this->count_, std::memory_order_relaxed);
+  // used_moved_ clamps the sum to the area's size, so the share added
+  // first never leaves the figure out of range.
+  this->used_ += ::espn::kLibMetaShare;
+  this->used_moved_(0, it.bytes);
   id = it.id;
   ESP_LOGI(TAG, "Picture %u saved: %s %ux%u, %u frames, %u bytes, \"%s\"", (unsigned) it.id,
            ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w, it.h, it.frames, (unsigned) it.bytes, it.name);
@@ -637,6 +716,7 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
   // The listed ones among ids, with their kinds for the file names.
   uint32_t gone[::espn::kLibRemoveBatch];
   uint8_t kind[::espn::kLibRemoveBatch];
+  size_t bytes[::espn::kLibRemoveBatch];
   int found = 0;
   {
     std::lock_guard<std::mutex> guard(this->lock_);
@@ -646,6 +726,7 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       for (int i = 0; i < this->count_; i++)
         if (this->items_[i].id == ids[j]) {
           gone[found] = ids[j];
+          bytes[found] = this->items_[i].bytes;
           kind[found++] = this->items_[i].kind;
           break;
         }
@@ -670,12 +751,23 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       this->drop_unread_index_();
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
+  // A file left behind keeps its room until the next start removes it.
+  size_t freed = 0, shares = 0;
   for (int j = 0; j < found; j++) {
     char path[64];
     this->path_(gone[j], kind[j], path, sizeof(path));
     if (::unlink(path) != 0)
       ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
+    else {
+      freed += ::espn::lib_file_bytes(bytes[j]) + ::espn::kLibMetaShare;
+      shares += ::espn::kLibMetaShare;
+    }
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
+  }
+  if (freed > 0) {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    this->used_ = this->used_ > freed ? this->used_ - freed : 0;
+    this->shares_off_ += shares;
   }
   return found;
 }

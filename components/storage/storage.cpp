@@ -244,13 +244,11 @@ void StorageComponent::setup() {
   g_why_absent = "";
   // At INFO, so a boot log read over USB shows the area on a release build:
   // the logger starts at INFO there, which hides dump_config's CONFIG lines.
-  size_t t, u;
-  if (space(t, u))
-    ESP_LOGI(TAG, "Area %s at 0x%" PRIx32 ", %" PRIu32 " KB, mounted at %s in %" PRIu32 " ms, %u KB used", part->label,
-             part->address, part->size / 1024, ROOT, g_mount_ms, (unsigned) (u / 1024));
-  else
-    ESP_LOGI(TAG, "Area %s at 0x%" PRIx32 ", %" PRIu32 " KB, mounted at %s in %" PRIu32 " ms; used space couldn't be read",
-             part->label, part->address, part->size / 1024, ROOT, g_mount_ms);
+  // No used figure here or in dump_config: reading it walks the whole area
+  // (space()), and the picture library logs it from its one read a moment
+  // later.
+  ESP_LOGI(TAG, "Area %s at 0x%" PRIx32 ", %" PRIu32 " KB, mounted at %s in %" PRIu32 " ms", part->label,
+           part->address, part->size / 1024, ROOT, g_mount_ms);
 }
 
 void StorageComponent::dump_config() {
@@ -259,18 +257,11 @@ void StorageComponent::dump_config() {
     ESP_LOGCONFIG(TAG, "  Absent: %s", g_why_absent);
     return;
   }
-  size_t t, u;
-  if (!space(t, u)) {
-    ESP_LOGCONFIG(TAG, "  Area: %s at 0x%" PRIx32 ", mounted at %s; used space couldn't be read",
-                  g_partition->label, g_partition->address, ROOT);
-    return;
-  }
   ESP_LOGCONFIG(TAG,
                 "  Area: %s at 0x%" PRIx32 ", %" PRIu32 " KB\n"
-                "  Mounted at %s in %" PRIu32 " ms%s\n"
-                "  Used: %u of %u KB",
+                "  Mounted at %s in %" PRIu32 " ms%s",
                 g_partition->label, g_partition->address, g_partition->size / 1024, ROOT, g_mount_ms,
-                g_formatted ? ", formatted first" : "", (unsigned) (u / 1024), (unsigned) (t / 1024));
+                g_formatted ? ", formatted first" : "");
 }
 
 }  // namespace esphome::storage
