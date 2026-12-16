@@ -101,12 +101,53 @@ inline void lib_set_name(LibItem &it, const char *name) {
     std::strcpy(it.name, "Picture");
 }
 
+// What a file of `bytes` may need: LittleFS keeps a file in whole 4 KB
+// blocks, plus its metadata pair.
+inline size_t lib_need(size_t bytes) { return ((bytes + 4095) / 4096 + 2) * 4096; }
+
 // Room for a file of `bytes` given what the storage area has free.
 inline bool lib_fits(size_t bytes, size_t free_bytes) {
-  // LittleFS keeps a file in whole 4 KB blocks, plus its metadata pair.
-  const size_t need = ((bytes + 4095) / 4096 + 2) * 4096;
+  const size_t need = lib_need(bytes);
   return free_bytes >= need && free_bytes - need >= kLibReserve;
 }
+
+// An upload that would leave less than this free past the reserve, by the
+// library's kept figure, has the area's used space read afresh first. The
+// kept figure can drift low between restarts (media_store.h), and this way
+// the drift only ever costs a walk of the area, never a file let into an
+// area that is full.
+constexpr size_t kLibRecheck = 256 * 1024;
+inline bool lib_tight(size_t bytes, size_t free_bytes) {
+  return free_bytes < lib_need(bytes) + kLibReserve + kLibRecheck;
+}
+
+// The bytes of storage area a file of `bytes` takes, as LittleFS counts its
+// used space (lfs_fs_size counts every block a walk of the files reaches).
+// With this build's 512-byte cache (CONFIG_LITTLEFS_CACHE_SIZE), a file of
+// up to 512 bytes is kept inside its folder's metadata and takes no block
+// of its own. A bigger one is a chain of 4 KB blocks, and each block after
+// the first gives up 4 bytes per pointer back along the chain: one, plus
+// one more for each time its number divides by two (lfs_ctz_index in
+// joltwallet/littlefs 1.20.3, the LittleFS the storage component builds).
+constexpr size_t kLfsBlock = 4096;
+constexpr size_t kLfsInlineMax = 512;
+inline size_t lib_file_bytes(size_t bytes) {
+  if (bytes <= kLfsInlineMax)
+    return 0;
+  // lfs_ctz_index for the file's last byte: the number of its last block.
+  const size_t off = bytes - 1;
+  const size_t b = kLfsBlock - 2 * 4;
+  size_t i = off / b;
+  if (i != 0)
+    i = (off - 4 * ((size_t) __builtin_popcount((unsigned) (i - 1)) + 2)) / b;
+  return (i + 1) * kLfsBlock;
+}
+
+// Each picture's share of its folder's metadata, which LittleFS keeps in
+// pairs of blocks that split as the folder fills and go as it empties.
+// Measured on a Waveshare panel (12/16): 160 pictures of 48 KB took 10
+// blocks more than their files, about 256 bytes each.
+constexpr size_t kLibMetaShare = 256;
 
 // How long a library picture stays up: a still picture 10 s, a GIF whole
 // passes until 10 s are up, and a long GIF one pass, up to a minute (the

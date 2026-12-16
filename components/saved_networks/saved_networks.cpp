@@ -32,6 +32,9 @@ SavedNetworks *global_saved_networks = nullptr;  // NOLINT(cppcoreguidelines-avo
 // log to anyone on the network, so passwords never go through here.
 // Five 32-character names, four ", " between them and the terminator.
 static constexpr size_t NAMES_SIZE = MAX_NETWORKS * (wifi_list::SSID_SIZE + 1);
+// The networks apply_() hands ESPHome: every saved one, and one set up since
+// the last boot that the list does not have yet.
+static constexpr size_t ORDER_SIZE = MAX_NETWORKS + 1;
 static void names_to(const NetworkList &list, char *buf, size_t size) {
   size_t n = 0;
   buf[0] = '\0';
@@ -168,7 +171,7 @@ void SavedNetworks::apply_() {
   // network with the first entry that matches it, so two entries for one
   // name would never reach the second), then the rest, all of them: a
   // pending network the list does not have yet makes one more.
-  std::array<wifi_list::Network, MAX_NETWORKS + 1> order{};
+  std::array<wifi_list::Network, ORDER_SIZE> order{};
   size_t n = 0;
   const bool pending = this->pending_.ssid[0] != '\0';
   if (pending)
@@ -197,8 +200,10 @@ void SavedNetworks::apply_() {
 #ifdef WIFI_NETWORK_COUNT
   // ESPHome 2026.12 (esphome/esphome#22340) sizes the list at build time
   // and has no init_sta(); add_sta() past that size drops the network.
-  // __init__.py requests the room through request_wifi_network_slots().
-  static_assert(WIFI_NETWORK_COUNT >= MAX_NETWORKS, "ESPHome's station list is too short for every saved network");
+  // __init__.py requests the room through request_wifi_network_slots(): all
+  // of order, the saved networks and one pending.
+  static_assert(WIFI_NETWORK_COUNT >= ORDER_SIZE,
+                "ESPHome's station list is too short for the saved networks and a pending one");
   for (size_t i = 1; i < n; i++)
     w->add_sta(ap_at(i));
 #else

@@ -14,8 +14,11 @@ DEPENDENCIES = ["wifi"]
 saved_networks_ns = cg.esphome_ns.namespace("saved_networks")
 SavedNetworks = saved_networks_ns.class_("SavedNetworks", cg.Component)
 
-# MAX_NETWORKS in network_list.h.
-SAVED_NETWORK_SLOTS = 5
+# ESPHome station slots the panel needs: one per saved network (MAX_NETWORKS
+# in network_list.h) plus one for a network set up since the last boot, which
+# saved_networks.cpp tries first with all five behind it. saved_networks.cpp
+# asserts it is enough, and tests/Makefile builds the host test with it.
+STATION_SLOTS = 6
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -39,8 +42,7 @@ async def to_code(config):
     # can offer to switch to one just added.
     wifi.request_wifi_scan_results_listener()
     # Since ESPHome 2026.12 the station list is sized at build time from the
-    # networks in the YAML, and ours lists none. Ask for a slot per saved
-    # network (MAX_NETWORKS in network_list.h; saved_networks.cpp asserts the
-    # two agree). Older ESPHome grows the list at run time and has no helper.
+    # networks in the YAML, and ours lists none, so ask for STATION_SLOTS.
+    # Older ESPHome grows the list at run time and has no helper.
     if hasattr(wifi, "request_wifi_network_slots"):
-        wifi.request_wifi_network_slots(SAVED_NETWORK_SLOTS)
+        wifi.request_wifi_network_slots(STATION_SLOTS)

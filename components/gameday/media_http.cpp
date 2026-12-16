@@ -43,20 +43,12 @@ static const char *const TAG = "gameday.library";
 
 namespace {
 
-bool storage_free(size_t &free) {
-  size_t total, used;
-  free = 0;
-  if (!storage::space(total, used))
-    return false;
-  free = total > used ? total - used : 0;
-  return true;
-}
-
 // The request's query and one value from it. ESPHome's hasParam() and arg()
 // copy each value they find into a new std::string (hasParam keeps it in a
 // new AsyncWebParameter too), so this handler reads the query itself. The
-// web server's task has 4.5 KB of stack, too little for two 512-byte
-// buffers, so they are taken from PSRAM once at setup; the server runs one
+// web server's task has 5,632 bytes of stack (web_stack.h), and an upload
+// leaves about 1 KB of it free, too little for two 512-byte buffers, so
+// they are taken from PSRAM once at setup; the server runs one
 // handler at a time, so one pair serves every request.
 struct QueryScratch {
   char query[512];  // the server refuses an address past 512 characters
@@ -161,7 +153,7 @@ void GamedayComponent::library_setup_() {
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
   this->media_ = new (mem) MediaStore();
-  if (!this->media_->setup(dir, storage_free, pic_png_ok)) {
+  if (!this->media_->setup(dir, storage::space, pic_png_ok)) {
     ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
     return;
   }
@@ -219,8 +211,9 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     ::espn::PsString out;
     const int count = store != nullptr ? store->count() : 0;
     out.reserve(160 + (size_t) count * 120);
+    // The store's kept figure: no walk of the storage area per list.
     size_t total = 0, used = 0;
-    if (store == nullptr || !storage::space(total, used))
+    if (store == nullptr || !store->space(total, used))
       total = used = 0;
     char head[160];
     snprintf(head, sizeof(head),

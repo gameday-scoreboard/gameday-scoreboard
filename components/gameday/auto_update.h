@@ -5,7 +5,8 @@
 // compile it directly.
 //
 // The rules: only between 3 and 5 AM panel time, never while a game the
-// panel follows is live, and one try a night. A failed or interrupted
+// panel follows is live, only on a manifest answer from the last two hours
+// with the network up, and one try a night. A failed or interrupted
 // install leaves the old firmware running (the new image only boots once it
 // is fully written and checked), and the next try is the next night. A
 // release that rolled back on the panel is not installed on its own again
@@ -16,6 +17,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+
+#include "health.h"  // the reset reasons, for rollback_counts()
 
 namespace espn {
 
@@ -126,6 +129,15 @@ enum class UpdateOutcome : uint8_t {
   NOT_INSTALLED,  // still on the old firmware with no rollback (power cut mid-download)
 };
 
+// Whether a rollback found at boot counts against the release. The
+// bootloader rolls back any image that restarts before its first good
+// minute, whatever the reason (ESP-IDF 5.5.6, bootloader_utility.c). A power
+// cut, a brownout or a power glitch in that minute is the supply's doing,
+// not the release's, so that release is tried again.
+inline bool rollback_counts(int reset_reason) {
+  return reset_reason != kResetPowerOn && reset_reason != kResetBrownout && reset_reason != kResetPowerGlitch;
+}
+
 // At boot: what became of the install in the mark. `rolled_back` is the
 // bootloader's word that an app image was rolled back. Clears `installing`
 // unless it is PENDING (the caller clears that once the boot is good), and
@@ -228,8 +240,19 @@ inline bool update_check_due(const UpdateScheduleInputs &in) {
   return in.clock && in.board_ready && !in.reading && !in.logos;
 }
 
+// How fresh the manifest answer the night's install goes on must be. The
+// scheduled check runs every 6 hours, so one in the last 2 hours spares the
+// night's own read; an older one is read again first. The afternoon's
+// answer, kept through a router's nightly restart, would otherwise send the
+// install to a server it can't reach and spend the night's one try.
+static const int64_t kAutoUpdateFreshS = 2 * 60 * 60;
+// A check with no answer (no network for it, a server error, a task that
+// couldn't start, which ESPHome 2026.11 doesn't log) is asked again this
+// long after, while the window is open.
+static const int64_t kAutoUpdateRecheckS = 10 * 60;
+
 enum class AutoUpdateStep : uint8_t {
-  IDLE,       // off, outside the window, before the panel's minute, or done for tonight
+  IDLE,       // off, outside the window, before the panel's minute, no network, waiting on a read, or done for tonight
   CHECK,      // read the manifest now, then come back
   WAIT_GAME,  // an update is waiting but a followed game is live
   INSTALL,    // record tonight's try, then install
@@ -243,14 +266,22 @@ struct AutoUpdateInputs {
   int minute{0};
   int32_t today{0};      // auto_update_day() for the local date
   int32_t tried_day{0};  // the night of the last install try, saved in flash
-  int32_t checked_day{0};  // the night the manifest was last read for this, not saved
-  int slot{0};             // auto_update_slot()
-  bool check_done{false};  // tonight's read has had time to come back
+  int slot{0};           // auto_update_slot()
+  bool network{false};   // Wi-Fi (or Ethernet) is up now
+  int64_t now{0};        // the clock, Unix seconds
+  int64_t answered{0};   // when the updater last published an answer from the server with no error, 0 = none
+  int64_t checked{0};    // when this last asked for a read, 0 = none since boot
   bool available{false};   // the update entity says a different version is out
   bool newer{false};       // and version_newer() agrees it is newer
   bool live{false};        // a game the panel follows is in progress
   bool failed{false};      // update_failed_here() for the release on offer
 };
+
+// `then` happened less than `span` seconds before `now`. A clock set back
+// past it doesn't count.
+inline bool auto_update_within(int64_t now, int64_t then, int64_t span) {
+  return then != 0 && now >= then && now - then < span;
+}
 
 inline AutoUpdateStep auto_update_step(const AutoUpdateInputs &in) {
   if (!in.enabled || !in.clock_valid || in.tried_day == in.today)
@@ -260,9 +291,16 @@ inline AutoUpdateStep auto_update_step(const AutoUpdateInputs &in) {
   int minutes = (in.hour - kAutoUpdateStartHour) * 60 + in.minute;
   if (minutes < in.slot)
     return AutoUpdateStep::IDLE;
-  if (in.checked_day != in.today)
+  // With no network a read does nothing and an install fails at once. Both
+  // wait for it to come back while the window is open.
+  if (!in.network)
+    return AutoUpdateStep::IDLE;
+  if (!auto_update_within(in.now, in.answered, kAutoUpdateFreshS)) {
+    if (auto_update_within(in.now, in.checked, kAutoUpdateRecheckS))
+      return AutoUpdateStep::IDLE;  // the read is out, or came back with no answer
     return AutoUpdateStep::CHECK;
-  if (!in.check_done || !in.available || !in.newer)
+  }
+  if (!in.available || !in.newer)
     return AutoUpdateStep::IDLE;
   if (in.failed)
     return AutoUpdateStep::SKIP_FAILED;

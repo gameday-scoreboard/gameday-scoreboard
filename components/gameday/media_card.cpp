@@ -81,7 +81,7 @@ bool GamedayComponent::library_playing_() const {
 // read: only for putting back a picture Show now took down when the new
 // one didn't decode. Nothing on the board changes, so a file that won't
 // read leaves up what is up.
-static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsVector<uint8_t> &file) {
+static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsBytes &file) {
   if (store->read(it, file))
     return true;
   ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) it.id);
@@ -89,7 +89,7 @@ static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsVector<uin
 }
 
 // The file into PictureCard, which lets go of the picture it had first.
-static bool decode(PictureCard &card, const LibItem &it, ::espn::PsVector<uint8_t> &file) {
+static bool decode(PictureCard &card, const LibItem &it, ::espn::PsBytes &file) {
   if (card.show_file(pic_info(it), file))
     return true;
   ESP_LOGW(TAG, "Picture %u didn't decode", (unsigned) it.id);
@@ -201,7 +201,7 @@ bool GamedayComponent::library_now_in_() {
     if (got == 0)
       back.id = 0;  // deleted since: the tick takes it down
   }
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   file.swap(v->load.file);
   v->load.clear();
   if (!decode(this->pictures_, it, file)) {
@@ -309,7 +309,7 @@ void GamedayComponent::library_now_up_(const LibItem &it, uint32_t since_ms) {
 bool GamedayComponent::library_reload_(int slot, const LibItem &it) {
   if (slot < ::espn::kPicSlots)
     return this->pictures_.show(slot);
-  ::espn::PsVector<uint8_t> file;
+  ::espn::PsBytes file;
   return it.id != 0 && read_file(this->media_, it, file) && decode(this->pictures_, it, file);
 }
 
@@ -332,8 +332,8 @@ void GamedayComponent::library_tick_() {
   // Both before now is read: a picture the load puts up takes millis() as
   // its start, and an earlier now would make its time on screen look over
   // at once. A piece of the file loading, then Show now asked for since the
-  // last pass (the last tap wins), whose block, zeroed as it is sized, is
-  // taken a pass before its first piece is read.
+  // last pass (the last tap wins), whose block of up to 1 MB is taken a
+  // pass before its first piece is read.
   this->library_load_tick_();
   const uint32_t want = this->now_want_.exchange(0);
   if (want != 0)

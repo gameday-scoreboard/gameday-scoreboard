@@ -744,7 +744,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #else
   bool show_now_up() const { return false; }
 #endif
-  bool fx_held() const { return this->fx_held_; }
+  bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
@@ -779,7 +779,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its header, "" while the card is down, and its rows. wide says the
   // display has room for today's score and thru.
   const char *golf_head() const { return this->golf_ != nullptr ? this->golf_->head : ""; }
-  const char *golf_text() const { return this->golf_ != nullptr ? this->golf_->text : ""; }
+  // The card's columns (golf.h golf_card_col): 0 places, 1 names, 2 totals,
+  // and where the names start.
+  const char *golf_col(int col) const { return this->golf_ != nullptr ? this->golf_->col[col % 3] : ""; }
+  int golf_name_x() const { return this->golf_ != nullptr ? this->golf_->name_x : 11; }
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -1110,12 +1113,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t fail_ms[::espn::kGolfSlots]{};    // millis() of the last failed read, 0 = none since
     uint8_t read_slot{0};
     int slot{-1};  // the tour up now, or the last one shown
-    uint32_t page{0};
-    uint32_t pages{0};
+    uint32_t step{0};  // golf.h golf_card_steps: the third row's turns
+    uint32_t steps{0};
     bool shown{false};
-    uint32_t since_ms{0};  // when the page went up, or the card last came down
-    char head[::espn::kGolfHead]{};  // "" while the card is down
-    char text[::espn::kGolfText]{};
+    uint32_t since_ms{0};  // when the step went up, or the card last came down
+    char head[::espn::kGolfHead]{};  // "PGA R2" for the log; "" while the card is down
+    char col[3][::espn::kGolfCardCol]{};
+    uint8_t name_x{11};
   };
   GolfCard *golf_{nullptr};
   GolfCard &golf_card_();
@@ -1487,9 +1491,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // the main loop; the web server task reads it for the ages (ages_json_).
   uint32_t wx_read_ms_{0};
   bool wx_reread_{false};     // read the forecast again now: a new day, or a new time zone
+  // Written by the main loop; the web server task reads both for the ages
+  // (ages_json_, wx_wait_s_).
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_due_() const;      // a lookup or a forecast read is due now
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.
@@ -1579,6 +1586,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t iss_gap_ms{0};  // the wait for the next read, from where the last one put the station
     uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
     ::espn::Backoff iss_fail;
+    char card[8]{};      // the card's plane, by its address; "" for none
+    uint32_t card_ms{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
+    // Looking farther out (flempty 0): the last read found no plane within
+    // the distance, so the reads go out to fl_far_km until one is.
+    bool far{false};
+    float read_far_km{0};  // how far out the read in sky went
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -1595,12 +1608,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
   ::espn::Backoff fl_fail_;
-  char fl_card_[8]{};  // the card's plane, by its address; "" for none
-  uint32_t fl_card_ms_{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
-  // Looking farther out (flempty 0): the last read found no plane within
-  // the distance, so the reads go out to fl_far_km until one is. Main loop.
-  bool fl_far_{false};
-  float fl_read_far_km_{0};  // how far out the read in fl_data_.sky went. Main loop.
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};
@@ -1615,7 +1622,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
   // How far the reads go now: the distance, or farther while the sky is empty.
   float fl_read_km_() const {
-    return this->fl_far_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+    return this->fl_data_.far ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
   }
   // Where the Space Station is from home now, moved on from the last read;
   // up_deg -90 with none fresh, or fliss off.
@@ -2006,6 +2013,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // The effect, speed and intensity kept through a restart (fx_kept.h)
     ::espn::FxKeeper keeper;
     ESPPreferenceObject kept_pref;
+    bool held{false};     // the playlist's clock is stopped (set_fx_held). Main loop only.
+    uint32_t held_ms{0};  // when the hold began
   };
   FxState *fx_state_{nullptr};
   ::espn::FxPlayer fx_player_;
@@ -2031,8 +2040,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_ours_{false};
   bool fx_own_change_{false};
   bool fx_yielding_{false};
-  bool fx_held_{false};       // main loop only (set_fx_held)
-  uint32_t fx_held_ms_{0};    // when the hold began
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);
@@ -2725,9 +2732,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject pref6_;
   Prefs6 prefs6_{};
   // Install updates automatically (auto_update.h), run from loop().
-  uint32_t auto_update_ms_{0};      // last look
-  int32_t auto_update_checked_{0};  // the night the manifest was read for it
-  uint32_t auto_update_check_ms_{0};
+  uint32_t auto_update_ms_{0};        // last look
+  int64_t auto_update_check_s_{0};    // when it last asked for a read (clock seconds), 0 = not since boot
+  int32_t auto_update_check_day_{0};  // the night of that read, for the log
+  // When the updater last published an answer from the server with no error,
+  // from any check (clock seconds), 0 = none since boot or since Follow beta
+  // switched. Main loop only: the updater publishes from a defer.
+  int64_t update_answered_s_{0};
   bool auto_update_waiting_{false};  // logged "waiting for the game" tonight
   int32_t auto_update_skipped_{0};   // the night it last logged skipping a rolled-back release
   // The install under way and the release that rolled back here, in its own

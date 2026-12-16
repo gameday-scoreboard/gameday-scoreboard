@@ -13,7 +13,7 @@ A change is saved on the panel the moment you make it, from the page, the app, H
 
 Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
 
-If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
+If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A banner, **Show on panel** for the FCC information and **Send a test event** say they happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
 The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. A Waveshare board with a storage area has a sixth, **Pictures**, between **Customize** and **Device**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
@@ -31,7 +31,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. The dots shrink to fit, so a 256x64 screen shows whole on a phone. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -53,7 +53,7 @@ Under it, **Showing** picks the page the panel shows, by picture: a tile for eac
 **Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
 
 - **The town.** With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change** (see [Weather](/using/weather/#set-your-town)). Once it's set, the town shows with a **Change** button.
-- **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within**, **Rare planes** and **Which planes**, sit under it. Each change shows on the panel as you tap it, and the same settings, other than **Rare planes** and **Which planes**, stay on the Weather and Flights cards.
+- **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**, sit under it, with **Games take over** for both (see [Weather](/using/weather/)). Each change shows on the panel as you tap it, and the same settings, other than **Rare planes**, **Which planes**, **When the sky is empty**, the Space Station switch and **Games take over**, stay on the Weather and Flights cards.
 - **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
 **F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
@@ -76,7 +76,7 @@ In Favorite teams, the **Up next** list has one row per favorite: the live score
 
 Two cards pick what the panel follows, each with one line on what it does: **Favorite teams** (only the teams you pick) and **Live games** (games on right now, in the leagues you pick). See [Show: Favorite teams, Live games](/using/modes/).
 
-The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays.
+The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays. With a playlist that holds [sports](/using/favorites/#sports-in-a-playlist) playing, the line names it and its sports, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
 In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
 
@@ -103,7 +103,7 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | Setting | What it does |
 | --- | --- |
 | **Take over** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. |
-| **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. |
+| **After the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. A time set from the app or a backup that the list doesn't offer, like 4 minutes, shows as its own choice. |
 | **Two games at once** | **Stick with the higher team** in your list, or **Alternate** between them every **Switch every**, from 5 seconds to 30 minutes. |
 
 ### Live games
@@ -265,7 +265,7 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 
 - **Setup**: things you set once.
   - **Run setup** opens the setup walkthrough: Quick start or Make it yours, a screen at a time. It opens by itself the first time the page loads on a panel nobody has set up yet. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
-  - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone. Tap **choose manually** to pick one from the list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A new panel starts on US Central.
+  - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone, and the page says **Timezone set** once the panel has it. A move the panel doesn't get is sent again a few seconds later. Tap **choose manually** to pick one from the **Timezone** list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A new panel starts on US Central.
   - **Show how to connect when the panel starts**: off unless you turn it on. When it's on, the panel shows its address for about 8 seconds after it joins Wi-Fi, then the scoreboard. Off, it goes straight to the scoreboard. Holding the top button shows the address any time, with a QR code for this page.
   - **Backup**: **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks and the WiZmote pairing aren't in the file. See [Back up and restore settings](/using/backup/).
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).
@@ -302,7 +302,7 @@ Your browser reads the report from the panel and sends it to support.gameday-sco
 A red box near the bottom of the Device tab has the three buttons that restart the panel:
 
 - **Reboot** restarts the panel and keeps everything. The page says it's restarting and reconnects when the panel is back.
-- **Reset Wi-Fi** starts setup for 15 minutes and keeps the saved networks. **Factory reset** erases every setting and the saved networks. Both restart the panel into setup, so the page can't follow it. See [The boot button and resets](/using/buttons-and-resets/).
+- **Reset Wi-Fi** starts setup for 15 minutes and keeps the saved networks. **Factory reset** erases every setting and the saved networks. Both restart the panel into setup, so the page can't follow it. See [The top button and resets](/using/buttons-and-resets/).
 
 ### FCC information
 

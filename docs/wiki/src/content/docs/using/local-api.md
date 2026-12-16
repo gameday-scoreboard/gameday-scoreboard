@@ -155,7 +155,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `opp` | `1` or `0` | **Opponent scores too**. |
 | `celebrate` | `0` off, `1` subtle, `2` full | **Celebrations**. |
 | `bigplays` | `1` or `0` | **Big plays**. |
-| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up), it answers `409` with the reason. |
+| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page up in place of the Scoreboard), it answers `409` with the reason. |
 
 ### Between games
 
@@ -251,7 +251,7 @@ These still work so older apps keep working, but each has a newer way:
 | `night_skip` | Turns the night schedule off for tonight, like **Turn on for tonight**. |
 | `night_resume` | Turns the night schedule back on tonight. |
 | `event_test` | Sends a test game event to Home Assistant and the webhook. See [Game events](/using/game-events/). |
-| `regulatory` | Shows the FCC information on the screen for a minute. |
+| `regulatory` | Shows the FCC information on the screen for about 80 seconds: five pages, 8 seconds each, twice over. |
 | `qc` | Runs the factory test screen. See [No factory check](/diy/whats-different/#no-factory-check). |
 
 ```sh
@@ -303,11 +303,11 @@ curl -X POST -H "Content-Type: image/png" --data-binary @logo.png "http://PANEL-
 
 Send a picture with its own type, `image/png` or `image/gif`, as above. Without `-H`, curl sends it as a form, and the panel answers `400` with `Bad request syntax` for anything over 1 KB.
 
-The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `POST` with a PNG or GIF of up to 64 KB as the body adds one in the first free slot, and `POST ?delete=1` to `4` deletes one. On a panel whose library has pictures, the slots refuse new ones.
+The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `POST` with a PNG or GIF of up to 64 KB as the body adds one in the first free slot, and `POST ?delete=1` to `4` deletes one. On a panel whose library has pictures, the slots refuse new ones. A slot with nothing in it answers `404`; one whose picture the panel can't read right now, when it's short of memory, answers `500` with a message saying to try again, so ask again a minute later.
 
 ## The screen: `/gameday/screen`
 
-`GET /gameday/screen` is the picture on the screen right now, the one the device page draws under **While another page is up**. It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While **Effects** is up it answers `{"drawn":"effects"}` instead, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+`GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While **Effects** is up it answers `{"drawn":"effects"}` instead, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
 
 ## Previews from the apps: `/gameday/preview`
 

@@ -26,7 +26,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          list (400 for the one it is on); switch=<ssid> joins one at
                          once, or fails for a name in WIFI_BAD; scan=1. GET marks the
                          names in WIFI_NEARBY seen, and after a scan lists WIFI_SCAN
-                         under "nearby"
+                         under "nearby". With the reset body's "wifimove" (a count),
+                         a forget that moves lists no network connected in that many
+                         GETs after it, as while the panel joins the next one
   GET  /gameday/settings the settings backup (components/gameday/settings_doc.h)
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
@@ -38,7 +40,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
                          exists (for screenshots). fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
-                         started copying yet (409)
+                         started copying yet (409). The reset body's "screen", "256x64"
+                         or "128x128", draws a bigger panel's screen
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -74,18 +77,32 @@ does, the switch first. "library" in the reset body is the picture library:
 box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
-"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
+"report_stall" sends the headers and half the report, then nothing. "hang"
+in the reset body is the start of an address, query included ("/switch/",
+"/gameday/set?walk=", "/" for all but the test hooks): each request to one is logged with
+"hung": true and gets no answer at all, the connection held open, the way a
+panel that lost power mid-request keeps it, until the page drops it. A later
+reset stops holding new ones and leaves the held ones held. "settings" is firmware without the backup: /gameday/settings
 answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"serial" in the reset body is the panel's web server, which answers one
+request at a time on 7 sockets: true, or the milliseconds each answer takes
+(100 for true). Every route but /events and the test hooks waits its turn
+behind one lock, a "hang" holding it, and an eighth connection closes the
+least recently used one that isn't being answered, unanswered, as ESP-IDF's
+lru_purge does. GET /_serial is {"ms", "open": connections counted,
+"served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
+reset, in order.
 GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
-/_push?name=<entity> sends that entity's state on every open stream; with no
-name it is Game Status, which the panel sends on every board update and the
-page takes as its cue to re-read the state.
+/_push?name=<entity> sends that entity's state on every open stream (with
+&state=<state>, that state instead); with no name it is Game Status, which the
+panel sends on every board update and the page takes as its cue to re-read
+the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
 and open http://127.0.0.1:8765/.
@@ -102,8 +119,11 @@ import itertools
 import json
 import os
 import re
+import select
+import socket
 import struct
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -456,6 +476,15 @@ def entity_post_ok(path):
 # listener.
 PUSHED = []
 
+# ESPHome lists an entity whole (detail=all) only in a stream's first events;
+# a change after that leaves out its domain and name, and an update entity's
+# version and notes. The device page tells the two apart by the name.
+DETAIL_ALL_ONLY = ("domain", "name", "current_version", "title", "summary", "release_url")
+
+
+def state_event(e):
+    return {k: v for k, v in e.items() if k not in DETAIL_ALL_ONLY}
+
 
 def entity_post(path, q):
     """A control post the way ESPHome's web server applies it: the switch turns,
@@ -520,15 +549,73 @@ def entity_post(path, q):
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
+# The /gameday/screen size: 128x64 unless the reset body asks for another layout.
+SCREEN = {"w": 128, "h": 64}
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
+# The reset's "hang": requests whose address starts with it are never answered.
+HANG = [""]
 LOG = []
+
+# The reset's "serial": the panel's web server, which runs one handler at a
+# time (ESP-IDF httpd, one task) on 7 sockets (WEB_SERVER_MAX_OPEN_SOCKETS,
+# ESPHome 2026.11 web_server_idf). "ms" is how long each answer takes; 0 is off,
+# and every request is answered at once on its own thread. The test hooks
+# (/_...) are never held. Every handler thread reads and writes CONNS, the
+# records in it and SERVED under CONNS_LOCK; SERIAL_LOCK is the one handler.
+SERIAL = {"ms": 0}
+SERIAL_MS_DEFAULT = 100
+SOCKETS_MAX = 7
+SERIAL_LOCK = threading.Lock()
+CONNS_LOCK = threading.Lock()
+# Open connections: {"sock", "used", "busy", "dropped"}. "used" is httpd's LRU
+# counter: set when the connection opens, moved on when an answer goes out, and
+# kept moving on a live event stream (AsyncEventSourceResponse::refresh_lru_).
+CONNS = []
+USED = [0]
+# The addresses answered since the reset, in the order they went out.
+SERVED = []
+
+
+def conn_open(sock):
+    """Counts a connection in; past 7 the least recently used one not being answered is closed, as httpd's lru_purge does."""
+    with CONNS_LOCK:
+        if len(CONNS) >= SOCKETS_MAX:
+            idle = [c for c in CONNS if not c["busy"]]
+            if idle:
+                old = min(idle, key=lambda c: c["used"])
+                old["dropped"] = True
+                CONNS.remove(old)
+                try:
+                    old["sock"].shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        c = {"sock": sock, "used": USED[0], "busy": False, "dropped": False}
+        CONNS.append(c)
+        return c
+
+
+def conn_used(c, busy=False):
+    with CONNS_LOCK:
+        USED[0] += 1
+        c["used"] = USED[0]
+        c["busy"] = busy
+
+
+def conn_close(c):
+    with CONNS_LOCK:
+        if c in CONNS:
+            CONNS.remove(c)
+
+
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
-WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False}
+# "move_reads": how many GETs after a forget's move list no network connected,
+# and "join_in" how many are left (0: the next network shows connected).
+WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_reads": 0, "join_in": 0}
 # The networks the mock panel's scans see, and the ones a switch can't join.
 WIFI_NEARBY = {"Home", "iPhone", "Cabin", "Attic"}
 # What a scan finds, as GET /gameday/wifi lists it under "nearby" (strongest
@@ -892,6 +979,24 @@ def state_doc():
             ufc.update(card="UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts=14, red="ADESANYA", blue="KOPYLOV",
                        state="live", round=3, clock=137, read_s=6)
     return STATE
+
+
+def favorites_mode(s):
+    """favorites_mode_(): Favorite teams with a favorite set and no sport
+    playlist or tournament row playing (sport_list_())."""
+    if s["mode"] != 4 or not any(counts(t) for t in s["favs"]) or s.get("tourney"):
+        return False
+    pl = s["lists"][s["list"] - 1] if 0 < s.get("list", 0) <= len(s["lists"]) else None
+    return not (pl and pl.get("lg"))
+
+
+def state_view():
+    """GET /gameday/state: rebuild_state_() writes shown and locked only in
+    Favorite teams mode, though next lists the team's upcoming games in every mode."""
+    s = state_doc()
+    if favorites_mode(s):
+        return s
+    return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
 # Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
@@ -2365,7 +2470,7 @@ def screen_frame(page, seq):
         f = Path(d) / (page + ".rgb565")
         if f.is_file():
             return f.read_bytes()
-    w, h = 128, 64
+    w, h = SCREEN["w"], SCREEN["h"]
     color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
     px = [0] * (w * h)
     for x in range(w):
@@ -2406,18 +2511,71 @@ class Handler(BaseHTTPRequestHandler):
             pass
         self.close_connection = True
 
+    def _hung(self, u):
+        """True when the panel is set to hang on this address: logged, then held unanswered until the page drops it."""
+        if not HANG[0] or u.path.startswith("/_") or not (u.path + ("?" + u.query if u.query else "")).startswith(HANG[0]):
+            return False
+        LOG.append({"path": u.path, "q": {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}, "hung": True})
+        self._held = True
+        try:
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+        return True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push"):
+        if path in ("/_reset", "/_log", "/_push", "/_serial"):
             return False
         if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
             return True
         return False
 
+    def _serially(self, answer):
+        """Answers the request, one at a time and each taking SERIAL["ms"] in serial mode."""
+        path = urlparse(self.path).path
+        if not SERIAL["ms"] or path.startswith("/_"):
+            return answer()
+        conn = self._conn = conn_open(self.connection)
+        try:
+            # The stream's first answer is quick on the panel, and its events
+            # go out from the main loop, not the handler.
+            if path == "/events":
+                return answer()
+            with SERIAL_LOCK:
+                with CONNS_LOCK:
+                    # Closed by an eighth connection while it waited.
+                    gone = conn["dropped"]
+                    conn["busy"] = not gone
+                if gone:
+                    self.close_connection = True
+                    return
+                time.sleep(SERIAL["ms"] / 1000)
+                try:
+                    answer()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    # The page went while the request stood in line.
+                    self.close_connection = True
+                    return
+                if not getattr(self, "_held", False):
+                    with CONNS_LOCK:
+                        SERVED.append(self.command + " " + self.path)
+                conn_used(conn)
+        finally:
+            conn_close(conn)
+
     def do_GET(self):
+        self._serially(self._get)
+
+    def do_POST(self):
+        self._serially(self._post)
+
+    def _get(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2434,7 +2592,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/state":
             if "state" in FAIL:
                 return self._send(500, "text/plain", "")
-            return self._json(200, state_doc())
+            return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
         if u.path == "/gameday/settings":
@@ -2444,6 +2602,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/wifi":
             if WIFI["list"] is None:
                 return self._json(404, {"error": "unknown route"})
+            if WIFI["join_in"]:
+                WIFI["join_in"] -= 1
+                if not WIFI["join_in"] and WIFI["list"]:
+                    WIFI["list"][0]["connected"] = True
             doc = {"networks": [dict(n, seen=n["ssid"] in WIFI_NEARBY) for n in WIFI["list"]], "max": 5,
                    "scanning": False, "nearby": copy.deepcopy(WIFI_SCAN) if WIFI["scanned"] else []}
             if WIFI["failed"]:
@@ -2471,7 +2633,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("X-Frame-Size", "128x64")
+            self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
             self.send_header("X-Frame-Seq", seq)
             self.end_headers()
             self.wfile.write(body)
@@ -2497,7 +2659,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_serial":
+            with CONNS_LOCK:
+                return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})
         self._send(404, "text/plain", "Not Found")
+
+    def _peer_closed(self):
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def _events(self):
         self.send_response(200)
@@ -2520,10 +2692,19 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.5)
                 if "down" in FAIL or "events" in FAIL:
                     return
+                conn = getattr(self, "_conn", None)
+                if conn:
+                    # httpd closes a session the browser closed at once, not
+                    # at the next write, so it stops counting against the 7.
+                    with CONNS_LOCK:
+                        dropped = conn["dropped"]
+                    if dropped or self._peer_closed():
+                        return
+                    conn_used(conn)
                 # A reset empties the list under an open stream
                 sent = min(sent, len(PUSHED))
                 for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(e) + "\n\n").encode())
+                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
                 sent = len(PUSHED)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
@@ -2531,9 +2712,9 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
-    def do_POST(self):
+    def _post(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2544,6 +2725,12 @@ class Handler(BaseHTTPRequestHandler):
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
             DOWN_UNTIL[0] = 0.0
+            HANG[0] = body.get("hang") or ""
+            serial = body.get("serial")
+            SERIAL["ms"] = SERIAL_MS_DEFAULT if serial is True else int(serial or 0)
+            with CONNS_LOCK:
+                SERVED.clear()
+            SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
             REPORT.update(body.get("report") or {})
@@ -2553,6 +2740,8 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
+            WIFI["move_reads"] = int(body.get("wifimove") or 0)
+            WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
@@ -2583,6 +2772,9 @@ class Handler(BaseHTTPRequestHandler):
             e = copy.deepcopy(entity(pairs.get("name", ["Game Status"])[0]))
             if e["name"] == "Game Status":
                 e["state"] = e["value"] = STATE.get("status", e["value"])
+            # state= sends it with another state, as an update's install does.
+            if "state" in pairs:
+                e["state"] = pairs["state"][0]
             PUSHED.append(e)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/wifi":
@@ -2630,7 +2822,9 @@ class Handler(BaseHTTPRequestHandler):
             gone = next(n for n in WIFI["list"] if n["ssid"] == q["forget"])
             moving = gone["connected"] and len(keep) > 0
             if moving:
-                keep = [dict(n, connected=(i == 0)) for i, n in enumerate(keep)]
+                keep = [dict(n, connected=(i == 0 and not WIFI["move_reads"])) for i, n in enumerate(keep)]
+                # One more than the GETs that list none: the one that lists it connected.
+                WIFI["join_in"] = WIFI["move_reads"] + 1 if WIFI["move_reads"] else 0
             WIFI["list"] = keep
             return self._json(200, {"ok": True, "moving": moving})
         if u.path == "/gameday/picture":

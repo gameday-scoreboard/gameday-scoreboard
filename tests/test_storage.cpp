@@ -7,6 +7,7 @@
 // on the new map (12/14) and, for otadata, phy_init and nvs, from today's
 // release map: nvs has to stay exactly where every earlier build put it, or
 // an owner's settings are lost on the move.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -254,12 +255,33 @@ static void waveshare_map() {
   }
 }
 
+// esp_littlefs_partition_info's used figure, the way esp_littlefs.c works
+// it out: MIN(total, block_size * lfs_fs_size()) in 32-bit unsigned
+// arithmetic, with lfs_fs_size's int32 result (an error is negative).
+static size_t littlefs_used(uint32_t total, uint32_t block_size, int32_t fs_size) {
+  const uint32_t used = block_size * (uint32_t) fs_size;
+  return used < total ? used : total;
+}
+
+static void space_figures() {
+  const uint32_t total = 0xB80000;  // the Waveshare area, 2,944 blocks of 4 KB
+  check(space_read(total, littlefs_used(total, 4096, 2)), "a new area's two blocks read");
+  check(space_read(total, littlefs_used(total, 4096, 2943)), "an area one block short of full reads");
+  // LFS_ERR_CORRUPT (-84) and LFS_ERR_IO (-5) from the walk wrap to more
+  // than the area and come back as a full area: not read.
+  check(littlefs_used(total, 4096, -84) == total, "a failed walk comes back as a full area");
+  check(!space_read(total, littlefs_used(total, 4096, -84)), "a corrupt walk doesn't read as full");
+  check(!space_read(total, littlefs_used(total, 4096, -5)), "a walk's read error doesn't read as full");
+  check(!space_read(0, 0), "an area of 0 bytes doesn't read");
+}
+
 int main() {
   names();
   paths();
   magic();
   format_decision();
   waveshare_map();
+  space_figures();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
