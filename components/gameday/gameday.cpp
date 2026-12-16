@@ -7563,15 +7563,18 @@ void GamedayComponent::run_wx_job_() {
   Job &j = this->job_;
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}};
   this->wx_requests_++;
-  ESP_LOGD(TAG, "Weather: %s", j.wx_url.c_str());
+  // The address carries the town's coordinates, so it stays out of the log,
+  // which the device page streams to the network and the problem report
+  // keeps.
+  ESP_LOGD(TAG, "Weather: reading the forecast");
   auto container = this->http_->get(j.wx_url, headers, {"retry-after"});
   if (container == nullptr) {
-    ESP_LOGW(TAG, "Weather: no answer from %s", j.wx_url.c_str());
+    ESP_LOGW(TAG, "Weather: no answer from Open-Meteo");
     return;
   }
   j.wx_status = container->status_code;
   if (container->status_code != 200) {
-    ESP_LOGW(TAG, "Weather: HTTP %d for %s", container->status_code, j.wx_url.c_str());
+    ESP_LOGW(TAG, "Weather: HTTP %d from Open-Meteo", container->status_code);
     j.wx_retry_after_ms = ::espn::parse_retry_after_ms(container->get_response_header("retry-after"));
     container->end();
     return;
@@ -7639,9 +7642,9 @@ void GamedayComponent::apply_wx_job_() {
       memcpy(this->wx_.country, j.wx_place.country.data(), 2);
     this->wx_.lat = j.wx_place.lat;
     this->wx_.lon = j.wx_place.lon;
-    ESP_LOGI(TAG, "Weather: %s is %s (%.4f, %.4f)", this->wx_.town,
-             this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows", (double) this->wx_.lat,
-             (double) this->wx_.lon);
+    // The town, not its coordinates: the log is streamed to the network.
+    ESP_LOGI(TAG, "Weather: %s is %s", this->wx_.town,
+             this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows");
     this->save_wx_();  // rebuilds the state; the forecast read is due now
     if (this->walk_home_up_())
       this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
@@ -7700,8 +7703,7 @@ void GamedayComponent::apply_where_job_() {
   this->wx_lookup_status_ = 200;
   this->wx_page_.town_by = kTownByGuess;
   this->wx_page_pref_.save(&this->wx_page_);
-  ESP_LOGI(TAG, "Weather: guessed %s from the internet address (%.4f, %.4f)", this->wx_.place,
-           (double) this->wx_.lat, (double) this->wx_.lon);
+  ESP_LOGI(TAG, "Weather: guessed %s from the internet address", this->wx_.place);
   this->save_wx_();  // rebuilds the state; the forecast read is due now
 }
 
@@ -7928,8 +7930,7 @@ void GamedayComponent::apply_kick_job_() {
     const ::espn::WxKicks::Venue &v =
         this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
     if (v.found)
-      ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
-               (double) v.lat, (double) v.lon);
+      ESP_LOGI(TAG, "Kickoff forecast: %s is %s", v.place.c_str(), j.wx_place.name.c_str());
     else {
       // The town in an info line only: warnings go into the problem report.
       ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo doesn't know the panel's town, so no forecast of its own");
@@ -10155,8 +10156,10 @@ void GamedayComponent::set_hook_(const std::string *url, int pregame) {
   p.pregame = this->pregame_min_;
   this->hook_pref_.save(&p);
   this->sync_prefs_();
+  // "set", never the address: a Home Assistant webhook's address is all it
+  // takes to post to it, and the log is streamed to the network.
   ESP_LOGI(TAG, "Game events: webhook %s, reminder %u min before the start",
-           this->hook_url_.empty() ? "off" : this->hook_url_.c_str(), (unsigned) this->pregame_min_);
+           this->hook_url_.empty() ? "off" : "set", (unsigned) this->pregame_min_);
   this->rebuild_state_(&this->last_fields_);
 }
 
@@ -10321,11 +10324,10 @@ void GamedayComponent::hook_tick_() {
     if (status >= 200 && status < 300) {
       ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
     } else if (status == 0) {
-      ESP_LOGW(TAG, "Webhook: no answer from %s (%u bytes of the post's stack unused)", this->hook_task_url_.c_str(),
-               stack_left);
+      ESP_LOGW(TAG, "Webhook: no answer from the webhook address (%u bytes of the post's stack unused)", stack_left);
     } else {
-      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
-               this->hook_task_url_.c_str(), stack_left);
+      ESP_LOGW(TAG, "Webhook: HTTP %d from the webhook address (%u bytes of the post's stack unused)", status,
+               stack_left);
     }
     std::string().swap(this->hook_task_body_);
     this->rebuild_state_(&this->last_fields_);  // the page shows how the last post went
@@ -10434,7 +10436,8 @@ void GamedayComponent::set_msg_(const std::string *text, const std::string *url,
   p.every = this->msg_every_;
   this->msg_pref_.save(&p);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Message card: %s, every %u min", !this->msg_url_.empty() ? this->msg_url_.c_str()
+  // A list address can carry a sharing key, so the log only says one is set.
+  ESP_LOGI(TAG, "Message card: %s, every %u min", !this->msg_url_.empty() ? "a list address"
                                                   : !this->msg_text_.empty() ? "own text" : "off",
            (unsigned) this->msg_every_);
   this->msg_reset_();
@@ -10593,12 +10596,12 @@ void GamedayComponent::run_msg_job_() {
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "text/plain"}};
   auto container = this->http_->get(j.msg_url, headers);
   if (container == nullptr) {
-    ESP_LOGW(TAG, "Message list: no answer from %s", j.msg_url.c_str());
+    ESP_LOGW(TAG, "Message list: no answer from the list address");
     return;
   }
   j.msg_status = container->status_code;
   if (container->status_code != 200) {
-    ESP_LOGW(TAG, "Message list: HTTP %d for %s", container->status_code, j.msg_url.c_str());
+    ESP_LOGW(TAG, "Message list: HTTP %d from the list address", container->status_code);
     container->end();
     return;
   }
