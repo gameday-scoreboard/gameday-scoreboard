@@ -2,6 +2,7 @@
 // on a folder of this computer, its names and room rules (media_lib.h), and
 // the upload check with the library's limits (picture.h). Build with `make`
 // in tests/. Frame counts and sizes of the fixtures were read with Pillow.
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -822,6 +823,217 @@ struct HeldStore : MediaStore {
   std::mutex &lock() { return this->lock_; }
 };
 
+// LittleFS on the panel refuses to unlink a file that is open (EBUSY);
+// POSIX removes it. These paths answer EBUSY, as files the main loop is
+// reading would.
+static std::vector<std::string> g_busy;
+static int g_fail_errno = EBUSY;  // what a path in g_busy answers
+// Called once, inside the next refused unlink, then cleared.
+static void (*g_on_refuse)() = nullptr;
+static int busy_unlink(const char *path) {
+  for (const std::string &b : g_busy)
+    if (b == path) {
+      if (void (*f)() = g_on_refuse) {
+        g_on_refuse = nullptr;
+        f();
+      }
+      errno = g_fail_errno;
+      return -1;
+    }
+  return unlink(path);
+}
+
+static std::string pic_path(uint32_t id, const char *kind = "gif") {
+  char name[32];
+  snprintf(name, sizeof(name), "/%08x.%s", (unsigned) id, kind);
+  return g_dir + name;
+}
+
+static bool on_disk(const std::string &path) {
+  struct stat st;
+  return stat(path.c_str(), &st) == 0;
+}
+
+// A delete while the main loop reads the picture's file: the picture leaves
+// the list at once, and its file goes when the read ends or at the next
+// library request, not at the next start.
+static void test_delete_while_read() {
+  wipe_dir();
+  esphome::gameday::media_unlink_hook = busy_unlink;
+  std::vector<uint8_t> a = load("noise.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  HeldStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t ia = 0, ib = 0, ic = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  upload(s, c, "C", ic);
+
+  // The kept space figure, and A's room in it worked out by hand: 7009
+  // bytes take two 4 KB blocks (the first holds 4096 bytes, the second
+  // 4092 after its pointer back), plus a picture's 256-byte share of the
+  // folder's metadata.
+  size_t total = 0, used0 = 0, used = 0;
+  CHECK(a.size() == 7009);
+  CHECK(s.space(total, used0));
+  const size_t a_room = 2 * 4096 + 256;
+
+  // A is open: the delete still answers that it went, and A's room stays
+  // counted while its file is there.
+  g_busy = {pic_path(ia)};
+  CHECK(s.remove(ia));
+  CHECK(s.count() == 2 && s.removes_left() == 1);
+  CHECK(on_disk(pic_path(ia)));
+  CHECK(s.space(total, used) && used == used0);
+  // A library request while A is still open keeps it for later.
+  s.retry_removes();
+  CHECK(on_disk(pic_path(ia)) && s.removes_left() == 1);
+  CHECK(s.space(total, used) && used == used0);
+  // The read ends (A closed): the next read finishes the delete, and A's
+  // room comes off the figure.
+  g_busy.clear();
+  ::espn::PsBytes file;
+  LibItem bi;
+  CHECK(s.try_find(ib, bi) == 1 && s.read(bi, file) && file.size() == b.size());
+  CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+  CHECK(s.space(total, used) && used == used0 - a_room);
+  CHECK(on_disk(pic_path(ib)) && on_disk(pic_path(ic)));
+
+  // The main loop never waits for it: with the store's lock held (a save
+  // of the list on the web server task) it leaves the file for later.
+  g_busy = {pic_path(ib)};
+  CHECK(s.remove(ib));
+  g_busy.clear();
+  {
+    std::lock_guard<std::mutex> held(s.lock());
+    s.retry_removes(false);
+    CHECK(on_disk(pic_path(ib)) && s.removes_left() == 1);
+  }
+  // The next library request removes it.
+  s.retry_removes();
+  CHECK(!on_disk(pic_path(ib)) && s.removes_left() == 0);
+
+  // A kept file that is gone some other way just leaves the list; the
+  // figure isn't moved for it.
+  g_busy = {pic_path(ic)};
+  CHECK(s.remove(ic));
+  CHECK(s.removes_left() == 1);
+  g_busy.clear();
+  CHECK(unlink(pic_path(ic).c_str()) == 0);
+  size_t before = 0;
+  CHECK(s.space(total, before));
+  s.retry_removes();
+  CHECK(s.removes_left() == 0 && s.count() == 0);
+  CHECK(s.space(total, used) && used == before);
+
+  // More open files than the store keeps: the extra one waits for the next
+  // start, which removes it as a file no list names.
+  uint32_t ids[6] = {};
+  for (uint32_t &i : ids)
+    upload(s, a, "Many", i);
+  g_busy.clear();
+  for (uint32_t i : ids)
+    g_busy.push_back(pic_path(i));
+  CHECK(s.remove_many(ids, 5) == 5);
+  CHECK(s.count() == 1 && s.removes_left() == 4);
+  for (int i = 0; i < 5; i++)
+    CHECK(on_disk(pic_path(ids[i])));
+  g_busy.clear();
+  s.retry_removes();
+  CHECK(s.removes_left() == 0);
+  for (int i = 0; i < 4; i++)
+    CHECK(!on_disk(pic_path(ids[i])));
+  CHECK(on_disk(pic_path(ids[4])));
+  {
+    MediaStore again;
+    again.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(again.count() == 1 && !on_disk(pic_path(ids[4])) && on_disk(pic_path(ids[5])));
+  }
+  esphome::gameday::media_unlink_hook = nullptr;
+}
+
+// The main loop's read closes, and its retry runs, after a delete's unlink
+// was refused but before the store kept the file: the delete's own retry
+// removes it, with no other request or read after it.
+static HeldStore *g_racing = nullptr;
+static void read_ends_now() {
+  g_busy.clear();
+  g_racing->retry_removes(false);  // finds nothing kept yet
+}
+
+static void test_delete_race_and_other_errors() {
+  wipe_dir();
+  esphome::gameday::media_unlink_hook = busy_unlink;
+  std::vector<uint8_t> a = load("box_d2.gif");
+  HeldStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t ia = 0, ib = 0, ic = 0;
+  upload(s, a, "A", ia);
+  upload(s, a, "B", ib);
+  upload(s, a, "C", ic);
+
+  g_racing = &s;
+  g_busy = {pic_path(ia)};
+  g_on_refuse = read_ends_now;
+  CHECK(s.remove(ia));
+  CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+  CHECK(g_on_refuse == nullptr);
+
+  // A failure that isn't a read in the way (EIO) isn't kept: the file
+  // waits for the next start, as before.
+  g_busy = {pic_path(ib)};
+  g_fail_errno = EIO;
+  CHECK(s.remove(ib));
+  CHECK(on_disk(pic_path(ib)) && s.removes_left() == 0 && s.count() == 1);
+
+  // A kept file whose retry fails with another error leaves the list of
+  // kept files, so it never holds a slot until the next start.
+  g_busy = {pic_path(ic)};
+  g_fail_errno = EBUSY;
+  CHECK(s.remove(ic));
+  CHECK(s.removes_left() == 1);
+  g_fail_errno = EIO;
+  s.retry_removes();
+  CHECK(s.removes_left() == 0 && on_disk(pic_path(ic)));
+  g_busy.clear();
+  g_fail_errno = EBUSY;
+  esphome::gameday::media_unlink_hook = nullptr;
+  {
+    MediaStore again;
+    again.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(again.count() == 0 && !on_disk(pic_path(ib)) && !on_disk(pic_path(ic)));
+  }
+}
+
+// An upload whose body broke off never reaches commit(): its file stays
+// open until a library GET drops it.
+static void test_broken_upload() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  std::vector<uint8_t> a = load("noise.gif");
+  s.begin(a.size());
+  s.append(a.data(), a.size() / 2);
+  CHECK(exists("upload.tmp"));
+  s.drop_broken_upload();
+  CHECK(!exists("upload.tmp") && s.count() == 0);
+  // Nothing open: nothing changes, and the next upload is kept.
+  s.drop_broken_upload();
+  uint32_t id = 0;
+  CHECK(upload(s, a, "Whole", id) == "");
+  CHECK(id != 0 && s.count() == 1 && on_disk(pic_path(id)));
+  s.drop_broken_upload();
+  CHECK(s.count() == 1 && on_disk(pic_path(id)) && !exists("upload.tmp"));
+  // A commit after a dropped upload says it broke off and keeps nothing.
+  s.begin(a.size());
+  s.append(a.data(), 1000);
+  s.drop_broken_upload();
+  char err[128];
+  uint32_t none = 0;
+  CHECK(!s.commit("Late", none, err, sizeof(err)) && none == 0);
+  CHECK(std::strcmp(err, "The upload broke off. Try again.") == 0);
+  CHECK(s.count() == 1 && !exists("upload.tmp"));
+}
+
 static void test_try_lookups() {
   wipe_dir();
   HeldStore s;
@@ -1291,6 +1503,9 @@ int main() {
   test_play_reads();
   test_remove_many();
   test_try_lookups();
+  test_delete_while_read();
+  test_delete_race_and_other_errors();
+  test_broken_upload();
   test_save_fails();
   test_strays();
   test_newer_index();
