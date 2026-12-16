@@ -3257,11 +3257,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
-  // The F1 page's reads, the same way: while it is up on a lit screen, and
-  // with a driver followed, the weekend alone with the page down, so the
-  // Scoreboard knows when a session is on (sport_turn.h).
-  if ((this->f1_data_.on || this->f1_watch_()) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+  // The F1 page's reads: while it is up on a lit screen, and with a driver
+  // followed, the weekend alone with the page down, so the Scoreboard knows
+  // when a session is on (sport_turn.h). Up on the Scoreboard they take
+  // turns with a team's live game, so they go in the gaps between its polls
+  // (sport_read_may_start), not only in the weather's longer gap.
+  const bool f1_reads = this->f1_data_.on || this->f1_watch_();
+  const bool ufc_reads = this->ufc_.on || this->ufc_watch_();
+  const bool sport_gap =
+      (f1_reads || ufc_reads) && ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_());
+  if (f1_reads && network::is_connected() && sport_gap &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const uint8_t f1 = this->f1_due_();
     if (f1 != 0) {
@@ -3271,8 +3276,7 @@ void GamedayComponent::loop() {
   }
   // The UFC page's reads, the same way, and with a fighter followed the
   // card with the page down, so the Scoreboard knows when their bout is on.
-  if ((this->ufc_.on || this->ufc_watch_()) && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+  if (ufc_reads && network::is_connected() && sport_gap &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->ufc_due_()) {
     this->start_ufc_job_();
     return;
