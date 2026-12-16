@@ -125,8 +125,15 @@ void GamedayComponent::sport_tick_() {
   // no team picked and no playlist the board follows anyone's game, so the
   // followed driver, golfer or fighter keeps the screen.
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
-  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s())))
+  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()))) {
+    const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
+    if (p.show != nullptr && p.board_shown != nullptr &&
+        ::espn::sport_reshow(p.turn.up, on_board, on_board && p.board_shown())) {
+      ESP_LOGI(TAG, "Scoreboard picked again: %s back up", ::espn::sport_up_word(p.turn.up));
+      p.show((uint8_t) p.turn.up);
+    }
     return;
+  }
   ESP_LOGI(TAG, "Scoreboard: %s up, in place of %s", ::espn::sport_up_word(p.turn.up), ::espn::sport_up_word(was));
   if (p.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
     p.show((uint8_t) p.turn.up);

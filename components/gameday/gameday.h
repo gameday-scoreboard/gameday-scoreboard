@@ -705,8 +705,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ufc_draw(::espn::UfcCanvas &c);
   // F1, Golf and UFC on the Scoreboard (sport_turn.h): gameday-common.yaml
   // hands over how to put a sport's page up, or the board's page back
-  // (SportUp::NONE). Captureless, so a plain pointer: no std::function here.
-  void set_sport_show(void (*show)(uint8_t sport)) { this->sport_.show = show; }
+  // (SportUp::NONE), and whether the board's page is the one on the screen.
+  // Captureless, so plain pointers: no std::function here.
+  void set_sport_show(void (*show)(uint8_t sport), bool (*board_shown)()) {
+    this->sport_.show = show;
+    this->sport_.board_shown = board_shown;
+  }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
   bool f1_up() const { return this->f1_data_.on; }
@@ -1125,6 +1129,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   GolfCard &golf_card_();
   void golf_free_();
   bool golf_read_due_{false};
+  // The last tour read was stopped (golf_read_stop, or a board change made the
+  // job moot): either way the next one runs to its end. Main loop only.
+  bool golf_cut_{false};
+  // A tour read's answer is arriving. Written by the fetch task
+  // (run_golf_job_), cleared by the main loop when it starts the job; the
+  // main loop reads it to stop the read only then (golf_read_stop).
+  std::atomic<bool> golf_body_{false};
+  bool golf_stop_decided_{false};  // golf_read_stop has decided for the tour read running. Main loop only.
   bool golf_wide_{false};
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer
@@ -1662,6 +1674,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
+    int64_t week_t{0};       // and its clock time, for the wait with the page down (f1_week_wait)
     uint32_t week_ok_ms{0};  // and of the last that worked
     uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
     // and of the last whose order and status both read. Written by the main
@@ -1794,6 +1807,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::SportTurn turn;
     uint32_t tick_ms{0};
     void (*show)(uint8_t sport){nullptr};
+    bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
   };
@@ -2306,6 +2320,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
+    uint32_t golf_ms{0};  // how long the read took
+    bool golf_page{false};     // started by the Golf page's own rule: never stopped for the board
+    bool golf_stopped{false};  // the read was stopped before the end of the answer
     // The kept board's course and cut (GolfBoard::course_event and on), so
     // the event's leaderboard is read only when the event is new or the cut
     // is due (golf_cut_read_due).
@@ -2438,7 +2455,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void start_top25_job_();
   void run_top25_job_();
   void apply_top25_job_();
-  void start_golf_job_();
+  void start_golf_job_(bool page_read);  // page_read: started by the Golf page's own rule
   void read_golf_courses_();
   size_t golf_fav_ids_(League league, uint32_t *ids) const;
   void run_golf_job_();

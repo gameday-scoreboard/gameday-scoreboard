@@ -3090,6 +3090,11 @@ void GamedayComponent::loop() {
         this->job_moot_ = true;
       }
     }
+    // A tour's read the same way, for the board's read.
+    if (!this->job_done_ && this->job_.need_golf && !this->job_moot_ &&
+        ::espn::golf_read_stop(this->golf_stop_decided_, this->strip_quiet_ms_(), this->job_.golf_page,
+                               this->golf_cut_, this->golf_body_))
+      this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
       // forever and Refresh Now could never clear it. Give up eventually, but
@@ -3243,13 +3248,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
-  // The golf card's leaderboard, the same way. For the golf page, as the F1
-  // page's reads: it is only ever a page somebody picked.
+  // The golf card's leaderboard and the followed golfers' tours, the same
+  // way, with kStripGapMs to go before the board's next read like the
+  // ticker's day read. For the golf page, as the F1 page's reads.
   const bool golf_page_reads =
       this->golf_page_.on && (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_())));
-  if (this->golf_read_due_ && (golf_page_reads || (!paused && !side_wait)) && network::is_connected() &&
+  if (this->golf_read_due_ &&
+      ::espn::golf_read_may_start(golf_page_reads, paused, side_wait, this->strip_quiet_ms_()) &&
+      network::is_connected() &&
       this->clock_set_() && (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
-    this->start_golf_job_();
+    this->start_golf_job_(golf_page_reads);
     return;
   }
   // The news card's headlines, the same way.
@@ -8656,7 +8664,9 @@ uint8_t GamedayComponent::f1_due_() {
   const uint32_t now = millis();
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const F1Data &d = this->f1_data_;
-  if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= ::espn::f1_weekend_every(d.week, tnow)))
+  // With the page down it waits for the next session it knows of.
+  const uint32_t week_every = ::espn::f1_week_wait(d.week, d.on, d.week_t, tnow);
+  if (!d.week_fail.waiting(now) && (d.week_ms == 0 || now - d.week_ms >= week_every))
     return 1;
   if (d.fail.waiting(now) || !d.on)
     return 0;  // rounds only for the page up
@@ -8679,6 +8689,7 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
   j.f1_now = (int64_t) this->time_->timestamp_now();
   if (kind == 1) {
     this->f1_data_.week_ms = now;
+    this->f1_data_.week_t = j.f1_now;
   } else {
     F1Data &d = this->f1_data_;
     const int s = ::espn::f1_active(d.week, j.f1_now);
@@ -8877,6 +8888,9 @@ void GamedayComponent::apply_f1_job_() {
     if (changed)
       ESP_LOGI(TAG, "F1: %s, %u sessions, %u drivers", d.week.name[0] != '\0' ? d.week.name : "no weekend listed",
                (unsigned) d.week.ns, (unsigned) d.week.nn);
+    if (!d.on)
+      ESP_LOGI(TAG, "F1: weekend read with the page down, next in %u min",
+               (unsigned) (::espn::f1_watch_every(d.week, j.f1_now) / 60000u));
     this->rebuild_state_(&this->last_fields_);
     return;
   }
@@ -11313,7 +11327,7 @@ void GamedayComponent::golf_tick_() {
   ESP_LOGI(TAG, "Golf: a turn, %s, %u steps", c.head, (unsigned) c.steps);
 }
 
-void GamedayComponent::start_golf_job_() {
+void GamedayComponent::start_golf_job_(bool page_read) {
   this->golf_read_due_ = false;
   const uint8_t slot = this->golf_card_().read_slot;
   ::espn::reset_in_place(this->job_);
@@ -11329,6 +11343,9 @@ void GamedayComponent::start_golf_job_() {
   // The moments compare every golfer read to read, so the read keeps the
   // whole field while the Golf page is up with Moments on.
   this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
+  this->job_.golf_page = page_read;
+  this->golf_body_ = false;
+  this->golf_stop_decided_ = false;
   this->start_worker_();
 }
 
@@ -11343,13 +11360,16 @@ size_t GamedayComponent::golf_fav_ids_(League league, uint32_t *ids) const {
 
 void GamedayComponent::run_golf_job_() {
   Job &j = this->job_;
+  const uint32_t t0 = millis();
   // Asked for gzip like every other ESPN read: the PGA Tour's document is
-  // about 600 KB as text and a tenth of that compressed.
+  // about 600 KB as text and a tenth of that compressed. The main loop stops
+  // it if the board's own read comes due first (golf_read_stop).
   EspnFetch fetch;
   auto container = this->open_(::espn::golf_url(::espn::golf_slot_league(j.golf_slot)), &fetch);
   if (container == nullptr)
     return;
-  ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  this->golf_body_ = true;  // the answer is arriving: the main loop may stop it now
+  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   // Through espn_parse.cpp (ByteSource), as the season read: the golf parse
   // instantiated here put this file's literal pool out of reach of its code
   // ("l32r: literal target out of range" linking the Waveshare build,
@@ -11362,8 +11382,15 @@ void GamedayComponent::run_golf_job_() {
   } src(reader);
   j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
                                       j.golf_board, j.golf_keep_field);
+  this->golf_body_ = false;
   container->end();
   j.golf_bytes = (uint32_t) reader.total();
+  j.golf_ms = millis() - t0;
+  // Stopped before the end of the answer: apply_golf_job_ says so. A stop
+  // that came after the whole answer was in keeps the read.
+  j.golf_stopped = reader.aborted();
+  if (j.golf_stopped)
+    return;
   if (!j.golf_ok) {
     ESP_LOGW(TAG, "Golf: parse failed after %u bytes", (unsigned) reader.total());
     return;
@@ -11381,6 +11408,7 @@ void GamedayComponent::run_golf_job_() {
   } else if (b.event_id != 0) {
     this->read_golf_courses_();
   }
+  j.golf_ms = millis() - t0;
 }
 
 // The event's leaderboard, for the course and the cut the scoreboard
@@ -11396,7 +11424,7 @@ void GamedayComponent::read_golf_courses_() {
   auto container = this->open_(::espn::golf_leaderboard_url(b.league, b.event_id), &fetch);
   if (container == nullptr)
     return;
-  ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   struct Source : ::espn::ByteSource {
     ContainerReader &r;
     explicit Source(ContainerReader &reader) : r(reader) {}
@@ -11408,6 +11436,10 @@ void GamedayComponent::read_golf_courses_() {
   ::espn::GolfBoardCut cut = b.cut;
   const bool ok = ::espn::parse_golf_courses_from(src, id, courses, cut);
   container->end();
+  if (this->job_moot_) {
+    j.golf_stopped = true;  // the whole read is dropped (apply_golf_job_), the cut's try with it
+    return;
+  }
   if (!ok) {
     ESP_LOGW(TAG, "Golf: course read for event %u (read %u for the cut) failed after %u bytes",
              (unsigned) b.event_id, (unsigned) b.cut.tries, (unsigned) reader.total());
@@ -11437,6 +11469,14 @@ void GamedayComponent::apply_golf_job_() {
   if (this->golf_ == nullptr && this->golf_slots_() == 0)
     return;
   GolfCard &c = this->golf_card_();
+  if (j.golf_stopped) {
+    // Stopped for the board's read, or a change the board made: due again
+    // at the next gap, as it was.
+    ESP_LOGI(TAG, "Golf: tour read stopped after %u ms, the board's read goes first", (unsigned) j.golf_ms);
+    this->golf_cut_ = true;
+    return;
+  }
+  this->golf_cut_ = false;
   if (!j.golf_ok) {
     c.fail_ms[s] = now;
     return;
@@ -11454,9 +11494,9 @@ void GamedayComponent::apply_golf_job_() {
   // PSRAM figures too: the boards and every read's document live there.
   char head[::espn::kGolfHead];
   ::espn::golf_header(j.golf_board, head);
-  ESP_LOGI(TAG, "Golf: %s %s, %u of %u golfers (%u bytes), PSRAM free %u KB, largest block %u KB", head,
+  ESP_LOGI(TAG, "Golf: %s %s, %u of %u golfers (%u bytes in %u ms), PSRAM free %u KB, largest block %u KB", head,
            j.golf_board.event, (unsigned) j.golf_board.rows.size(), (unsigned) j.golf_board.field,
-           (unsigned) j.golf_bytes, (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+           (unsigned) j.golf_bytes, (unsigned) j.golf_ms, (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
            (unsigned) (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
   this->golf_find_moments_(s, j.golf_board);
   ::espn::golf_take(c.board[s], std::move(j.golf_board),

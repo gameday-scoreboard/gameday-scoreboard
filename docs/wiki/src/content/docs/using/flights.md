@@ -10,15 +10,15 @@ sidebar:
 ## Turning it on
 
 - **All the time:** set **Showing** to **Flights** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
-- **Between games:** set **After the game** to **Show flights** (under **Screen** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **Between games:** set **After the game** to **Show flights** (under **Schedule** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Customize tab keeps **Look** and **Within**, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
 
-The **Flights** card on the device page's Customize tab has these settings:
+The **Flights** card under **Pages** on the device page's Display tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).

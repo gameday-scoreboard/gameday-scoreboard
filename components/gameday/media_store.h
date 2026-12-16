@@ -89,8 +89,9 @@ class MediaStore {
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
   // as uploaded, into out in PSRAM, all at once. Takes no lock. False,
   // with out empty, when PSRAM has no block that big free or it couldn't
-  // be read (deleted since, say).
-  bool read(const ::espn::LibItem &it, ::espn::PsBytes &out) const;
+  // be read (deleted since, say). Once the file is closed, a delete that
+  // hit it is finished (retry_removes).
+  bool read(const ::espn::LibItem &it, ::espn::PsBytes &out);
 
   // Main loop: the same file read in pieces, one a loop pass, so no pass
   // holds LittleFS's lock (and the web server task's upload or delete
@@ -98,8 +99,10 @@ class MediaStore {
   // block in PSRAM: false when PSRAM has no block that big free. Each
   // load_piece() opens the file, reads up to `most` bytes where the last
   // piece ended and closes it again, so a delete never finds it open
-  // between pieces. 1 when the file is in, 0 when more is to come, -1 when
-  // it couldn't be read (deleted since, say): then load is emptied.
+  // between pieces; a delete that came during a piece is finished once it
+  // is closed (retry_removes). 1 when the file is in, 0 when more is to
+  // come, -1 when it couldn't be read (deleted since, say): then load is
+  // emptied.
   struct Load {
     ::espn::LibItem it{};  // it.id is 0 when no load is going
     ::espn::PsBytes file;
@@ -108,7 +111,7 @@ class MediaStore {
     void clear();
   };
   bool load_start(const ::espn::LibItem &it, Load &load) const;
-  int load_piece(Load &load, size_t most) const;
+  int load_piece(Load &load, size_t most);
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no
@@ -119,6 +122,13 @@ class MediaStore {
   void append(const uint8_t *data, size_t len);
   bool commit(const char *name, uint32_t &id, char *err, size_t n);
   void abort();
+  // Web server task, at a request that is no upload: an upload whose body
+  // broke off (the phone left Wi-Fi part way) never reaches commit(), so
+  // its file stays open and counted as used until this closes it.
+  void drop_broken_upload() {
+    if (this->up_fd_ >= 0)
+      this->abort();
+  }
 
   // False when there is no such picture or the list couldn't be saved; the
   // picture is then as it was.
@@ -129,7 +139,18 @@ class MediaStore {
   // holds up the main loop's reads for one save, not one per picture.
   // Returns how many went; ids not in the list are skipped. *saved (when
   // given) is false when the list couldn't be saved: then none went.
+  // A file being read can't be removed on the panel (LittleFS answers
+  // EBUSY while it is open), so that one is kept and removed by
+  // retry_removes(); a file that fails for any other reason waits for the
+  // next start (remove_strays_).
   int remove_many(const uint32_t *ids, int n, bool *saved = nullptr);
+  // Web server task, at each library request, and the main loop after a
+  // read: removes the files of deleted pictures that were open when they
+  // were deleted. The main loop never waits for it: with the store's lock
+  // held elsewhere it leaves them for the next try.
+  void retry_removes(bool wait = true);
+  // Deleted pictures whose files are still waiting to go.
+  int removes_left() const { return this->stuck_n_.load(std::memory_order_relaxed); }
   // Sends id's file in pieces of up to 4 KB to sink, which returns false to
   // stop. False when there is no such picture, it couldn't be read, or the
   // sink stopped.
@@ -143,6 +164,7 @@ class MediaStore {
   int read_index_(const char *path, ::espn::LibItem *into, int &count, uint32_t &next_id) const;
   void drop_unread_index_();  // under lock_
   void remove_strays_();
+  bool keep_stuck_(uint32_t id, uint8_t kind, size_t bytes);  // false when the slots are full
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
   bool free_(size_t &free);
@@ -177,8 +199,23 @@ class MediaStore {
   size_t up_total_{0}, up_bytes_{0};
   bool up_failed_{false};
   bool up_unread_{false};  // begin() couldn't read the free space
+
+  // Deleted pictures whose files were open for a read, under lock_.
+  // One file is read at a time, so a few slots hold any real case; past
+  // them a file waits for the next start (remove_strays_).
+  static const int kStuckMax = 4;
+  uint32_t stuck_id_[kStuckMax]{};
+  size_t stuck_bytes_[kStuckMax]{};  // each picture's size, for the kept figure
+  uint8_t stuck_kind_[kStuckMax]{};
+  std::atomic<int> stuck_n_{0};  // written under lock_, read by any task without it
   uint8_t *send_buf_{nullptr};  // 4 KB in PSRAM, made at setup
 };
+
+#ifndef ESP_PLATFORM
+// Host tests only: stands in for unlink(), so a test can answer EBUSY the
+// way LittleFS does for an open file (POSIX removes an open file).
+extern int (*media_unlink_hook)(const char *path);
+#endif
 
 // How a GET ?file= ended (media_http.cpp), from send()'s answer, whether
 // the sink's own send to the client failed, and the bytes that went out.

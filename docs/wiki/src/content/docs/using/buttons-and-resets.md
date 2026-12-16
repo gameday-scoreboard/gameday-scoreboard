@@ -64,7 +64,7 @@ With no app and no device page, hold the top button until the screen says **Let 
 | WiZmote pairing | Kept | Cleared |
 | Panel size | Kept | 128x64 on a Game Day Scoreboard; on a panel you built, the firmware's starting size, and setup asks again |
 | Pictures in the [picture library](/using/pictures/#the-picture-library) | Kept | Kept |
-| Pictures on the Customize tab | Kept | Cleared |
+| Pictures on the Display tab's Pictures card | Kept | Cleared |
 | Firmware version | Kept | Kept |
 
 If the panel won't start at all, a reset can't help. See [Troubleshooting](/help/troubleshooting/).
