@@ -4313,6 +4313,7 @@ void GamedayComponent::check_for_update() {
   this->beta_update_->status_clear_error();  // set again if this check fails
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
+  this->drop_kept_conns_();
   this->beta_update_->update();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
@@ -4362,6 +4363,7 @@ void GamedayComponent::update_schedule_tick_() {
   }
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
+  this->drop_kept_conns_();
   this->beta_update_->update();
 }
 
@@ -4556,6 +4558,7 @@ void GamedayComponent::auto_update_tick_() {
       this->prefs6_.tried_day = in.today;
       this->pref6_.save(&this->prefs6_);
       global_preferences->sync();
+      this->drop_kept_conns_();
       u->perform();
       break;
   }
@@ -5803,11 +5806,29 @@ void GamedayComponent::worker_(void *arg) {
     // was writing into belongs to a later cycle by now.
     if (self->worker_seq_ == mine)
       self->job_done_ = true;
-    // The next job within KEPT_CONN_IDLE_MS reads on the kept connection;
-    // with none by then, it closes and the task waits as long as it takes.
-    while (ulTaskNotifyTake(pdTRUE, conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS) : portMAX_DELAY) == 0)
+    // The next job within KEPT_CONN_IDLE_MS reads on the kept connection.
+    // A wait that ends with none, or a wake while still idle (a poke from
+    // drop_kept_conns_: start_worker_ clears idle before it wakes the task
+    // for a job), closes it, and the task waits on.
+    while (true) {
+      uint32_t woke = ulTaskNotifyTake(pdTRUE, conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS) : portMAX_DELAY);
+      if (woke != 0 && !slot->idle.load())
+        break;
       conn.close();
+    }
   }
+}
+
+// Main loop: each idle fetch task closes its kept connection now, not at
+// KEPT_CONN_IDLE_MS, before a firmware check or install opens a connection
+// of its own. The boot's first check is timed for after the boot's reads
+// (update_check_due), and an ESPN connection held open beside it took the
+// least free internal heap since boot 4 to 12 KiB lower on a Waveshare
+// panel (61d448, 12/15). A task in the middle of a job keeps its connection.
+void GamedayComponent::drop_kept_conns_() {
+  for (auto &s : this->fetch_slots_)
+    if (s.task.is_created() && s.idle.load())
+      xTaskNotifyGive(s.task.get_handle());
 }
 
 // A scan that stopped at its first game (live_scan.h) left the leagues it

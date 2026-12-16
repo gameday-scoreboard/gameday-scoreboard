@@ -2395,6 +2395,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The calling fetch task's kept connection, for the scoreboard, schedule
   // and game reads; nullptr off a fetch task.
   EspnConn *kept_conn_();
+  // Main loop: idle fetch tasks close their kept connections now.
+  void drop_kept_conns_();
   void run_job_();
   void apply_job_();
   void start_clock_job_();
