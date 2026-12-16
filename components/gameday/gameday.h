@@ -2725,9 +2725,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject pref6_;
   Prefs6 prefs6_{};
   // Install updates automatically (auto_update.h), run from loop().
-  uint32_t auto_update_ms_{0};      // last look
-  int32_t auto_update_checked_{0};  // the night the manifest was read for it
-  uint32_t auto_update_check_ms_{0};
+  uint32_t auto_update_ms_{0};        // last look
+  int64_t auto_update_check_s_{0};    // when it last asked for a read (clock seconds), 0 = not since boot
+  int32_t auto_update_check_day_{0};  // the night of that read, for the log
+  // When the updater last published an answer from the server with no error,
+  // from any check (clock seconds), 0 = none since boot or since Follow beta
+  // switched. Main loop only: the updater publishes from a defer.
+  int64_t update_answered_s_{0};
   bool auto_update_waiting_{false};  // logged "waiting for the game" tonight
   int32_t auto_update_skipped_{0};   // the night it last logged skipping a rolled-back release
   // The install under way and the release that rolled back here, in its own
