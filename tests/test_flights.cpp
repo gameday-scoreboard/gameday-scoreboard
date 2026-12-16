@@ -265,6 +265,88 @@ static void test_sky_receiver() {
   CHECK(parse_route_from(rsrc, r) && r.found);
 }
 
+// The far read over DFW at midday on a weekday: 132 planes in the reply.
+// The figures come from the fixture itself (a script counting the planes
+// with a position within 50 mi, and the nearest one in the air).
+static void test_sky_far_busy() {
+  std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
+  Sky s;
+  CHECK(parse_sky(json, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.heard, 132);
+  CHECK_EQ((int) s.airborne, 97);
+  CHECK_EQ((int) s.n, (int) kSkyMax);
+  for (int i = 0; i < s.n; i++) {
+    CHECK(!s.p[i].ground);
+    if (i > 0)
+      CHECK(s.p[i - 1].dist_km <= s.p[i].dist_km);
+  }
+  CHECK_STR(s.p[0].hex, "a2da59");
+  CHECK_STR(s.p[0].call, "ENY3362");
+
+  // Cut off part way: false, and the last read stays.
+  Sky keep = s;
+  std::string cut = json.substr(0, json.size() / 2);
+  CHECK(!parse_sky(cut, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.n, (int) keep.n);
+  CHECK_EQ((int) s.heard, (int) keep.heard);
+  CHECK_STR(s.p[0].hex, keep.p[0].hex);
+}
+
+// The list streams in one plane at a time; these read as the whole document
+// did through ArduinoJson.
+static void test_sky_keys() {
+  const std::string a = R"({"hex":"aaaaaa","lat":32.9,"lon":-97.04,"alt_baro":1000,"seen_pos":0})";
+  const std::string b = R"({"hex":"bbbbbb","lat":32.91,"lon":-97.04,"alt_baro":2000,"seen_pos":0})";
+  auto one = [](std::string json, const char *hex) {
+    Sky s;
+    bool ok = parse_sky(json, 32.9f, -97.04f, 25.0f, s);
+    CHECK(ok);
+    CHECK_EQ((int) s.n, 1);
+    if (ok && s.n == 1)
+      CHECK_STR(s.p[0].hex, hex);
+  };
+  auto none = [](std::string json) {
+    Sky s;
+    CHECK(!parse_sky(json, 32.9f, -97.04f, 25.0f, s));
+  };
+  // "ac" wins over "aircraft" in either order.
+  one(R"({"aircraft":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  one(R"({"ac":[)" + b + R"(],"aircraft":[)" + a + "]}", "bbbbbb");
+  // A later key replaces an earlier one, a list or not.
+  one(R"({"ac":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  none(R"({"ac":[)" + a + R"(],"ac":7})");
+  none(R"({"aircraft":[)" + a + R"(],"aircraft":null})");
+  one(R"({"ac":null,"aircraft":[)" + a + "]}", "aaaaaa");
+  // Escaped keys read as the text they stand for, and a key without quotes
+  // as itself; a longer key that only starts with "aircraft" is neither.
+  // JSON's backslash-u escape, built from a backslash and "u00".
+  const std::string esc = std::string(1, '\\') + "u00";
+  one(R"({"a)" + esc + R"(63":[)" + a + "]}", "aaaaaa");
+  one(R"({")" + esc + R"(61ircraft":[)" + a + "]}", "aaaaaa");
+  none(R"({")" + esc + R"(61ircraftXX":[)" + a + "]}");
+  one("{ac:[" + a + "]}", "aaaaaa");
+  // What isn't a plane in the list is passed over.
+  {
+    Sky s;
+    std::string mixed = R"({"ac":[)" + a + R"(,7,"x",[1],null,)" + b + "]}";
+    CHECK(parse_sky(mixed, 32.9f, -97.04f, 25.0f, s));
+    CHECK_EQ((int) s.n, 2);
+  }
+  // Nested too deep, in a plane or a key the read skips: false, as before.
+  none(R"({"ac":[{"x":[[[[[[[[[[1]]]]]]]]]],)" + a.substr(1) + "]}");
+  none(R"({"y":[[[[[[[[[[[1]]]]]]]]]]],"ac":[)" + a + "]}");
+  one(R"({"ac":[{"x":[[[[[1]]]]],)" + a.substr(1) + "]}", "aaaaaa");
+  // Cut off after the list: false. ArduinoJson takes a comma before the
+  // closing bracket, and so does the walk.
+  none(R"({"ac":[)" + a + "]");
+  none(R"({"ac":[])");
+  one(R"({"ac":[)" + a + ",]}", "aaaaaa");
+  // An object where the list goes, or no object at all.
+  none(R"({"ac":{}})");
+  none("[]");
+  none("");
+}
+
 static void test_routes() {
   Route r;
   std::string json = slurp("fixtures/flights_adsbdb_aal2192.json");
@@ -796,6 +878,8 @@ int main() {
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();
+  test_sky_far_busy();
+  test_sky_keys();
   test_routes();
   test_geometry();
   test_cpa();

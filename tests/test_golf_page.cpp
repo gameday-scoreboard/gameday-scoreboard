@@ -397,38 +397,41 @@ static void test_race_change() {
   golf_draw(c, in, ps);
   save(p, "race_change_4100_128");
   CHECK(p.count(kGolfGold) > 0);
-  // The header cheers: BIRDIES! in red or gold at the right
-  CHECK(p.lit(88, 0, 127, 7) > 0);
+  // The top three's race has no header: nothing over the top lane (y 4)
+  CHECK_EQ(p.lit(0, 0, 127, 3), 0);
   // Before the change the leaders' balls are level at the cup; after it
-  // Hojgaard's alone is there, the rest a stroke (7 px) back.
+  // Hojgaard's alone is there, the next a stroke (8 px) back.
   in.now_ms = turn + 3000;
   golf_draw(c, in, ps);
   save(p, "race_before_128");
-  // lanes 1 and 2 (y 18, 27; the top lane's ball is under the pin), ball
-  // rows y+3 and y+4, ball at x 104..105
-  CHECK(p.at(104, 18 + 3) == ::golf::race_565(::golf::kRaceBall));
-  CHECK(p.at(104, 27 + 3) == ::golf::race_565(::golf::kRaceBall));
+  // lanes 1 and 2 (y 4, 23, 19 px apart), ball rows y+8 and y+9, ball at
+  // x 104..105
+  CHECK(p.at(104, 4 + 8) == ::golf::race_565(::golf::kRaceBall));
+  CHECK(p.at(104, 23 + 8) == ::golf::race_565(::golf::kRaceBall));
   in.now_ms = turn + 8000;
   golf_draw(c, in, ps);
   save(p, "race_after_128");
-  CHECK(p.count_in(kGolfGold, 0, 9, 15, 16) > 0);  // Hojgaard's 1 in gold
-  CHECK_EQ(p.count_in(kGolfGold, 0, 18, 15, 63), 0);  // nobody else's place
-  CHECK(p.at(97, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // the rest one stroke back
-  CHECK(p.at(104, 18 + 3) != ::golf::race_565(::golf::kRaceBall));
-  // No flag data: every flag is the grey box
-  CHECK(p.at(17, 9 + 1) == ::golf::race_565(0x464646));
-  // Valimaki is followed but 12th: not in the race's six lanes
+  CHECK(p.lit(0, 8, 36, 15) > 0);                       // Hojgaard's name beside the top lane
+  CHECK(p.count_in(kGolfRed, 106, 7, 127, 18) > 0);      // and his -14 in red at the right
+  CHECK_EQ(p.count_in(kGolfGold, 0, 4, 36, 63), 0);      // no places
+  CHECK(p.at(96, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // the next one stroke back
+  CHECK(p.at(104, 23 + 8) != ::golf::race_565(::golf::kRaceBall));
+  CHECK_EQ(p.lit(0, 61, 127, 63), 0);                    // three lanes only
+  CHECK_EQ(p.count(0x464646), 0);                        // no flags
+  // Valimaki is followed but 12th: not in the race's three lanes
   CHECK_EQ(p.count(kGolferColours[0]), 0);
 
-  // On a single panel: three letters, flag at the left edge, no place column
+  // On a single panel: three letters at the left, the total under them at
+  // the right, no flag, place or header
   Pic s(64, 64);
   GolfCanvas sc = s.canvas();
   in.now_ms = turn + 8000;
   golf_draw(sc, in, ps);
   save(s, "race_after_64");
-  CHECK(s.at(0, 9 + 1) == ::golf::race_565(0x464646));
-  CHECK(s.at(39, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
-  CHECK(s.lit(1, 0, 30, 7) > 0);  // "PGA R4"
+  CHECK_EQ(s.lit(0, 0, 63, 3), 0);
+  CHECK(s.lit(0, 4, 15, 11) > 0);
+  CHECK(s.count_in(kGolfRed, 48, 14, 63, 21) > 0);
+  CHECK(s.at(39, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
 }
 
 static void test_flags_and_climb() {

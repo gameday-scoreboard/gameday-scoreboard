@@ -800,6 +800,12 @@ inline void wx_town_ask(char *out, size_t n, const char *addr) {
   snprintf(out, n, "Set your town on the device page");
 }
 
+// The status a failed weather read keeps for the card and the device page.
+// 200 there means Open-Meteo answered (for a lookup, that it knows no such
+// place), so an answer that came back 200 but didn't parse (cut off, a
+// proxy's page) keeps 0, no answer, as a read given up on does.
+inline int wx_failed_status(int http_status) { return http_status == 200 ? 0 : http_status; }
+
 // What the card says when it has no forecast to draw: with no town set, or a
 // town the geocoder didn't know. "" when it has a forecast, or nothing to say.
 inline std::string wx_card_text(bool on, const std::string &town, bool lookup_answered, bool found) {
