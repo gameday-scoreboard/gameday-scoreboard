@@ -11188,7 +11188,17 @@ void GamedayComponent::golf_show_() {
   const ::espn::GolfBoard &b = c.board[c.slot];
   c.shown = true;
   ::espn::golf_header(b, c.head);
-  ::espn::golf_page(b, c.page, this->golf_wide_, c.text);
+  // The followed golfers of this tour, in the favorites' order, for their colours
+  uint32_t follow[FAV_MAX];
+  size_t n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == b.league)
+      follow[n++] = this->fav_id_(i);
+  ::espn::GolfCardText t;
+  ::espn::golf_card(b, c.step, this->golf_wide_, follow, n, t);
+  for (int k = 0; k < 3; k++)
+    ::espn::golf_card_col(t, k, c.col[k]);
+  c.name_x = t.name_x;
   c.since_ms = millis();
   this->fire_action_("golf");
 }
@@ -11245,10 +11255,10 @@ void GamedayComponent::golf_tick_() {
   if (!between)
     return;  // only the page's reads
   if (c.shown) {
-    if (now - c.since_ms < ::espn::kGolfPageMs)
+    if (now - c.since_ms < ::espn::golf_card_step_ms(c.board[c.slot]))
       return;
-    if (c.page + 1 < c.pages && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
-      c.page++;
+    if (c.step + 1 < c.steps && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
+      c.step++;
       this->golf_show_();
     } else {
       this->golf_hide_();
@@ -11268,10 +11278,10 @@ void GamedayComponent::golf_tick_() {
   if (next < 0)
     return;
   c.slot = next;
-  c.page = 0;
-  c.pages = ::espn::golf_pages(c.board[next]);
+  c.step = 0;
+  c.steps = ::espn::golf_card_steps(c.board[next]);
   this->golf_show_();
-  ESP_LOGI(TAG, "Golf: a turn, %s, %u pages", c.head, (unsigned) c.pages);
+  ESP_LOGI(TAG, "Golf: a turn, %s, %u steps", c.head, (unsigned) c.steps);
 }
 
 void GamedayComponent::start_golf_job_() {

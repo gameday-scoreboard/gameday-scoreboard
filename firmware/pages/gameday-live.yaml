@@ -18,8 +18,8 @@ esphome:
             id(shared_scroll_speed).add_on_state_callback([](float sp) { id(gameday_ctl).ticker_speed(sp); });
 
 # The celebrations (components/gameday/celebrate_fx.h) draw on tt_fx_canvas
-# behind the splash words. The canvas is allocated at the widest layout and
-# simply clips on a single panel.
+# behind the splash words. The canvas is allocated at the largest layout
+# (128x128) and simply clips on a smaller screen.
 script:
   - id: tt_hide_splash
     mode: restart
@@ -274,11 +274,12 @@ script:
                                  id(tt_news), id(tt_season)})
             lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
-          // A celebration covers the middle too, over the card under it and,
-          // on the square, over the bottom of the big game's logos and its
-          // scores, the same place on every page so no card peeks out.
-          lv_obj_set_size(id(tt_splash), W, 64);
-          lv_obj_set_pos(id(tt_splash), strip_big ? 64 : 0, tall ? 32 : 0);
+          // A celebration covers the card in the middle of a 256x64 screen,
+          // and the whole of a 128x128 one in either Big screen choice,
+          // over the card, the big game or the other scores.
+          const bool square = wide && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          lv_obj_set_size(id(tt_splash), W, square ? 128 : 64);
+          lv_obj_set_pos(id(tt_splash), strip_big ? 64 : 0, 0);
           lv_obj_set_width(id(tt_splash_lbl), W);
           lv_obj_set_width(id(tt_no_game_msg_lbl), W);
           // Centered both ways, so a message that wraps to three lines on a
@@ -1127,17 +1128,18 @@ script:
           then:
             - lambda: |-
                 // The celebration the component picked (celebrate.h): the words
-                // where celeb_text_place puts them, the animation on the canvas
+                // where celeb_label puts them, the animation on the canvas
                 // behind them for the animated kinds, a solid flash otherwise.
+                // The splash is 128 tall on a 128x128 screen (tt_apply_layout).
                 const int W = gameday::card_w();
+                const int H = W >= 128 && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128 ? 128 : 64;
                 const auto kind = (::espn::CelebKind) celeb_kind;
-                const ::espn::CelebTextPlace place = ::espn::celeb_text_place(kind, W, 64);
+                const ::espn::CelebLabel words = ::espn::celeb_label(kind, splash_text, celeb_line2, W, H);
+                const ::espn::CelebTextPlace &place = words.place;
                 lv_obj_t *lbl = id(tt_splash_lbl);
-                std::string words = splash_text;
-                if (!celeb_line2.empty())
-                  words += "\n" + celeb_line2;
-                lv_label_set_text(lbl, words.c_str());
-                const lv_font_t *font = place.font == 16 ? id(spleen_16)->get_lv_font()
+                lv_label_set_text(lbl, words.words.c_str());
+                const lv_font_t *font = place.font == 24   ? id(spleen_24)->get_lv_font()
+                                        : place.font == 16 ? id(spleen_16)->get_lv_font()
                                         : place.font == 12 ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
                 lv_obj_set_style_text_font(lbl, font, 0);
                 lv_obj_set_style_text_line_space(lbl, 2, 0);
@@ -1270,8 +1272,13 @@ script:
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
 
-  # The golf card (components/gameday/golf.h): a page of the leaderboard,
-  # or nothing. The component turns the pages and sends "golf" for each.
+  # The golf card (components/gameday/golf.h golf_card): the top three in
+  # big type under a gold bar, or nothing. The component steps a followed
+  # golfer into the third row and sends "golf" for each step. Each column is
+  # one label, its lines in their own colours; rows are 20 px apart. A wide
+  # display has the names and totals in 8x16 and the places in 6x12, a
+  # single panel the names and totals in 6x12 and the places in 5x8, each
+  # centred on its row's names.
   - id: gd_golf_card
     then:
       - lambda: |-
@@ -1281,11 +1288,29 @@ script:
             return;
           }
           const int32_t W = gameday::card_w();
+          const bool wide = W >= 128;
+          const lv_font_t *big = wide ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font();
+          const lv_font_t *small = wide ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
+          const int32_t top = wide ? 5 : 6, gap = wide ? 4 : 8;
           lv_obj_set_size(id(tt_golf), W, 64);
-          lv_obj_set_width(id(tt_golf_head_lbl), W);
-          lv_label_set_text(id(tt_golf_head_lbl), head);
-          lv_obj_set_width(id(tt_golf_lbl), W + 2);
-          lv_label_set_text(id(tt_golf_lbl), id(gameday_ctl).golf_text());
+          lv_obj_set_width(id(tt_golf_bar), W);
+          lv_obj_t *place = id(tt_golf_place_lbl), *name = id(tt_golf_lbl), *score = id(tt_golf_score_lbl);
+          lv_obj_set_style_text_font(place, small, 0);
+          lv_obj_set_style_text_line_space(place, wide ? 8 : 12, 0);
+          lv_obj_set_style_text_align(place, wide ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
+          lv_obj_set_pos(place, 0, top + 2);
+          lv_obj_set_width(place, wide ? 22 : 16);
+          for (lv_obj_t *l : {name, score}) {
+            lv_obj_set_style_text_font(l, big, 0);
+            lv_obj_set_style_text_line_space(l, gap, 0);
+          }
+          lv_obj_set_pos(name, id(gameday_ctl).golf_name_x(), top);
+          lv_obj_set_width(name, wide ? 7 * 8 : 5 * 6);
+          lv_obj_set_pos(score, 0, top);
+          lv_obj_set_width(score, W);
+          lv_label_set_text(place, id(gameday_ctl).golf_col(0));
+          lv_label_set_text(name, id(gameday_ctl).golf_col(1));
+          lv_label_set_text(score, id(gameday_ctl).golf_col(2));
           lv_obj_move_foreground(id(tt_golf));
           lv_obj_set_hidden(id(tt_golf), false);
 
@@ -2277,7 +2302,7 @@ lvgl:
                   x: 0
                   y: 0
                   width: 128
-                  height: 64
+                  height: 128
                   hidden: true
               - label:
                   id: tt_splash_lbl
@@ -2595,8 +2620,9 @@ lvgl:
                   text_line_space: 3
 
         # The golf leaderboard, over the board between games (gd_golf_card):
-        # the tour and round, then five rows in one column the width of the
-        # display.
+        # a gold bar, then the top three as places, names and totals, each
+        # column one label whose lines carry their own colours. The lambda
+        # sets the fonts and places for the display's width.
         - obj:
             id: tt_golf
             scrollbar_mode: "OFF"
@@ -2611,26 +2637,45 @@ lvgl:
             pad_all: 0
             border_width: 0
             widgets:
-              - label:
-                  id: tt_golf_head_lbl
+              - obj:
+                  id: tt_golf_bar
                   x: 0
                   y: 0
                   width: 64
-                  text_align: CENTER
+                  height: 2
+                  bg_opa: COVER
+                  bg_color: 0xFFB000
+                  radius: 0
+                  pad_all: 0
+                  border_width: 0
+              - label:
+                  id: tt_golf_place_lbl
+                  x: 0
+                  y: 8
+                  width: 16
                   long_mode: CLIP
+                  recolor: true
                   text: ""
-                  text_color: 0xFFB000
                   text_font: spleen_8
               - label:
                   id: tt_golf_lbl
-                  x: 0
-                  y: 10
-                  width: 66
+                  x: 11
+                  y: 6
+                  width: 30
                   long_mode: CLIP
+                  recolor: true
                   text: ""
-                  text_color: 0xFFFFFF
-                  text_font: spleen_8
-                  text_line_space: 3
+                  text_font: spleen_12
+              - label:
+                  id: tt_golf_score_lbl
+                  x: 0
+                  y: 6
+                  width: 64
+                  long_mode: CLIP
+                  recolor: true
+                  text_align: RIGHT
+                  text: ""
+                  text_font: spleen_12
 
         # The news card, over the board between games (gd_news_card): the
         # top line, and the headline in the box under it, rolling when long.

@@ -397,7 +397,7 @@ const homeColleges = (state) => {
         <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
-          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
+          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: when it comes up and on a swing).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
       </div>
       <div class="card">
@@ -601,7 +601,7 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
           <div id="backup" hidden>
@@ -744,7 +744,7 @@ const homeColleges = (state) => {
       <details class="card fold" id="fccCard">
         <summary><h2>FCC information</h2><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <div class="ctl"><label>Shows the FCC ID on the panel for a minute.</label><button class="btn" id="fccShow">Show on panel</button></div>
+          <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>
         </div>
       </details>
     </div>
@@ -6086,7 +6086,7 @@ const homeColleges = (state) => {
       sub.textContent = "";
     } else {
       $("#fwText").textContent = "Firmware " + cur;
-      sub.textContent = "Not checked yet. It checks a few seconds after the clock syncs, or tap Check for updates.";
+      sub.textContent = "Not checked yet. The panel checks once its first scores and logos are in, within 2 minutes of starting, or tap Check for updates.";
     }
     const notesUrl = notesLink(u);
     if (notesUrl && !st.includes("INSTALLING")) {
