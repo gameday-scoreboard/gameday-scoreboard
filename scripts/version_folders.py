@@ -166,7 +166,16 @@ def version_variant(hub, folder):
             print(f"::warning::{folder.name}: the beta before {version} is left out: {err}")
             previous = None
 
-    plain = next((v for v in (version, previous) if v and had_no_folders(hub, v)), None)
+    try:
+        plain = next((v for v in (version, previous) if v and had_no_folders(hub, v)), None)
+    except Exception as err:
+        if "-beta." not in version:
+            raise
+        # Betas since 2026.12.1 went out with folders, so the beta keeps its
+        # folders and skips only the copy under the old plain names.
+        print(f"::warning::{folder.name}: GitHub didn't say whether {version} went out without folders, "
+              f"so its files aren't copied under their plain names: {err}")
+        plain = None
     if plain:
         copy_files(folder / plain, folder)
 
@@ -316,6 +325,31 @@ def selftest():
         raise SystemExit("selftest: a release went out without the one before it")
     except zipfile.BadZipFile:
         pass
+
+    # GitHub not answering after retries stops a release, but not over its beta.
+    class Down(Fake):
+        """GitHub stops answering, even after retries, once `answers` reads of a tag's scripts are in."""
+
+        def __init__(self, *args, answers):
+            super().__init__(*args)
+            self.answers = answers
+
+        def scripts(self, tag):
+            if self.answers == 0:
+                raise subprocess.CalledProcessError(1, ["gh", "api"])
+            self.answers -= 1
+            return super().scripts(tag)
+
+    stored = {"firmware-w-beta-previous.zip": pack("w-beta", "2026.12.2-beta.9")}
+    try:
+        deploy(Down(["v2026.12.1"] + old, stored, answers=0), w="2026.12.2", w_beta="2026.12.3-beta.2")
+        raise SystemExit("selftest: a release went out without knowing how its version before went out")
+    except subprocess.CalledProcessError:
+        pass
+    # The release's own two reads are in when GitHub goes down.
+    b5, log = deploy(Down(["v2026.12.1"] + old, stored, answers=2), w="2026.12.2", w_beta="2026.12.3-beta.2")
+    assert installs(b5, b5, "w") and installs(b5, b5, "w-beta") and "w-beta/2026.12.2-beta.9/g.ota.bin" in b5
+    assert "::warning::w-beta" in log.getvalue() and "w-beta/g.ota.bin" not in b5
 
     # A file that isn't the one its manifest describes, and a version that isn't one.
     with tempfile.TemporaryDirectory() as t:

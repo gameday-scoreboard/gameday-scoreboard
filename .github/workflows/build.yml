@@ -653,7 +653,7 @@ jobs:
             gh release upload beta-firmware release/*.zip --clobber
             # A file this run didn't make is a board no longer built. Left on,
             # it is an older beta than the rest, and add_beta_channel.sh then
-            # leaves the other boards' beta out of the site.
+            # stops every site deploy over it.
             for a in $(gh release view beta-firmware --json assets --jq '.assets[].name'); do
               [ -f "release/$a" ] || gh release delete-asset beta-firmware "$a" -y
             done
@@ -874,11 +874,14 @@ jobs:
           python3 scripts/site_seo.py build site
           ls -R site
           bash scripts/check_site_firmware.sh site "$GITHUB_REF_NAME"
-      # Keep the Follow beta channel on the site through a release.
+      # Keep the Follow beta channel on the site through a release. A release
+      # doesn't wait on the beta: without it the site still goes out, and
+      # the last step fails the run with the reason.
       - name: Add the beta channel
+        id: beta
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/add_beta_channel.sh site
+        run: bash scripts/add_beta_channel.sh --release site
       # A panel installs the file named in the manifest it last read, so the
       # release before this one has to stay on the site.
       - name: Give each version its own folder
@@ -936,3 +939,10 @@ jobs:
           } > release/body.md
           gh release create "$GITHUB_REF_NAME" $ASSETS --title "$GITHUB_REF_NAME" --notes-file release/body.md || \
           { gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber; gh release edit "$GITHUB_REF_NAME" --notes-file release/body.md; }
+      - name: The site has the Follow beta channel
+        if: steps.beta.outputs.missing != ''
+        env:
+          MISSING: ${{ steps.beta.outputs.missing }}
+        run: |
+          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+          exit 1
