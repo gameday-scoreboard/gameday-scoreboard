@@ -86,6 +86,7 @@ After you save, the panel checks which networks it can see. If the new one is in
 - The panel leaves its network and shows **Joining** and the new network's name.
 - If it joins, the page says the panel is on the new network.
 - If it can't join within 30 seconds, the panel goes back to the network it was on and shows **Can't join** and the name for a moment. The page says so once it can reach the panel again. Check the name and password, then add it again.
+- Going back, the panel tries the network it was on before any other saved network, so networks saved for other places don't hold it up. If that network has gone too, it tries all of them after 20 seconds.
 
 If your phone isn't on the new network, the page can't reach the panel after the switch. Join your phone to that network, then open the panel's address again.
 
