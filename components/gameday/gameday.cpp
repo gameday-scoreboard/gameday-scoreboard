@@ -168,10 +168,8 @@ static const uint32_t HTTP_CLOCK_RETRY = 30 * 1000;
 static const char *const HTTP_CLOCK_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 static const int64_t PRE_NEAR_SECONDS = 60 * 60;
 static const uint32_t NO_LIVE_RESCAN = 2 * MINUTE;
-// Install updates automatically: how often loop() looks, and how long a
-// manifest read gets before its answer is used (the HTTP timeout is 20 s).
+// Install updates automatically: how often loop() looks.
 static const uint32_t AUTO_UPDATE_TICK = 10 * 1000;
-static const uint32_t AUTO_UPDATE_CHECK_WAIT = MINUTE;
 // After an install, how long the new firmware runs before the update counts
 // as taken: past safe_mode's one minute, when the bootloader can no longer
 // roll it back.
@@ -4411,6 +4409,7 @@ void GamedayComponent::forget_update_() {
   info.current_version = ESPHOME_PROJECT_VERSION;
 #endif
   u->*UpdateEntityAccess::kState = update::UPDATE_STATE_UNKNOWN;
+  this->update_answered_s_ = 0;  // the night's install waits for the new channel's answer
   u->publish_state();
 }
 
@@ -4444,9 +4443,10 @@ void GamedayComponent::settle_update_mark_() {
     this->update_mark_ = ::espn::UpdateMark{};
   const ::espn::UpdateMark before = this->update_mark_;
   const std::string running = ESPHOME_PROJECT_VERSION;
-  // A power cut in the new firmware's first minute rolls it back too, but
-  // says nothing against the release, so that one is tried again.
-  const bool rolled_back = esp_ota_get_last_invalid_partition() != nullptr && esp_reset_reason() != ESP_RST_POWERON;
+  // A power cut, brownout or glitch in the new firmware's first minute rolls
+  // it back too, but says nothing against the release (rollback_counts).
+  const bool rolled_back =
+      esp_ota_get_last_invalid_partition() != nullptr && ::espn::rollback_counts(esp_reset_reason());
   switch (::espn::update_mark_boot(this->update_mark_, running, rolled_back)) {
     case ::espn::UpdateOutcome::NONE:
       break;
@@ -4480,6 +4480,7 @@ void GamedayComponent::settle_update_mark_() {
 void GamedayComponent::update_state_changed_() {
 #if defined(USE_UPDATE) && defined(ESPHOME_PROJECT_VERSION)
   update::UpdateEntity *u = App.get_updates()[0];
+  const bool was_installing = this->update_installing_;
   if (u->state == update::UPDATE_STATE_INSTALLING) {
     if (this->update_installing_)
       return;  // a progress update
@@ -4499,11 +4500,25 @@ void GamedayComponent::update_state_changed_() {
     this->update_mark_pref_.save(&this->update_mark_);
   }
 #ifdef GAMEDAY_BETA_CHANNEL
-  this->check_channel_result_();
+  this->check_channel_result_();  // may drop a read from the other channel, back to UNKNOWN
   this->set_update_check_(::espn::update_check_published(
       this->update_check_, this->beta_update_->status_has_error(),
       u->state == update::UPDATE_STATE_NO_UPDATE || u->state == update::UPDATE_STATE_AVAILABLE));
 #endif
+  // An answer from the server, for the night's install: a finished read
+  // publishes NO_UPDATE or AVAILABLE with its error cleared. A failed
+  // install publishes AVAILABLE too, with the error set; a failed read
+  // publishes nothing.
+  bool answered = !was_installing &&
+                  (u->state == update::UPDATE_STATE_NO_UPDATE || u->state == update::UPDATE_STATE_AVAILABLE);
+#ifdef GAMEDAY_BETA_CHANNEL
+  answered = answered && !this->beta_update_->status_has_error();
+#endif
+  if (answered && this->time_ != nullptr) {
+    ESPTime now = this->time_->now();
+    if (now.is_valid())
+      this->update_answered_s_ = (int64_t) now.timestamp;
+  }
 #endif
 }
 
@@ -4527,11 +4542,13 @@ void GamedayComponent::auto_update_tick_() {
   in.minute = now.minute;
   in.today = ::espn::auto_update_day(now.year, now.day_of_year);
   in.tried_day = this->prefs6_.tried_day;
-  in.checked_day = this->auto_update_checked_;
   uint8_t mac[6];
   get_mac_address_raw(mac);
   in.slot = ::espn::auto_update_slot(mac[4], mac[5]);
-  in.check_done = millis() - this->auto_update_check_ms_ >= AUTO_UPDATE_CHECK_WAIT;
+  in.network = network::is_connected();
+  in.now = (int64_t) now.timestamp;
+  in.answered = this->update_answered_s_;
+  in.checked = this->auto_update_check_s_;
   in.available = u->state == update::UPDATE_STATE_AVAILABLE;
   in.newer = ::espn::version_newer(u->update_info.latest_version, u->update_info.current_version);
   in.live = this->followed_game_live_();
@@ -4543,9 +4560,12 @@ void GamedayComponent::auto_update_tick_() {
       this->auto_update_waiting_ = false;
       break;
     case ::espn::AutoUpdateStep::CHECK:
-      ESP_LOGI(TAG, "Auto update: checking for a new release");
-      this->auto_update_checked_ = in.today;
-      this->auto_update_check_ms_ = millis();
+      if (in.checked != 0 && in.today == this->auto_update_check_day_)
+        ESP_LOGI(TAG, "Auto update: no answer to the last check, checking again");
+      else
+        ESP_LOGI(TAG, "Auto update: checking for a new release");
+      this->auto_update_check_s_ = in.now;
+      this->auto_update_check_day_ = in.today;
       this->auto_update_waiting_ = false;
       u->check();
       break;
