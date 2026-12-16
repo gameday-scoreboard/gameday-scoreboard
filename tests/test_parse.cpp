@@ -1488,21 +1488,23 @@ static void test_ha_events_after_correction() {
   CHECK(three.update(hoop, ha_ctx(20 + kHaStepBackHoldS)).empty());
 
   // A touchdown overturned, then a new one back to the same score inside the
-  // 90 s. The lower read still shows the overturned play, so it is no old
-  // copy, and the new touchdown goes out when the 90 s are up.
+  // 90 s. A football play id is the game's id and a running number (game
+  // "1" here, so 1102 is its 102nd play). A lower read with a play after the
+  // touchdown's is no old copy, so the new touchdown goes out when the 90 s
+  // are up.
   HaTracker td;
   GameSnapshot p = live(0, 7);
-  p.play_id = 101;
+  p.play_id = 1101;
   td.update(p, ha_ctx(0));
   p.team_score = 6;
-  p.play_id = 102;  // the touchdown
+  p.play_id = 1102;  // the touchdown
   CHECK_EQ(kinds(td.update(p, ha_ctx(10))), std::string("score"));
   p.team_score = 0;  // overturned, the same play
   CHECK(td.update(p, ha_ctx(20)).empty());
-  p.play_id = 103;
+  p.play_id = 1103;  // the next snap, at 0-7
   CHECK(td.update(p, ha_ctx(40)).empty());
   p.team_score = 6;
-  p.play_id = 105;  // the new touchdown, a minute on
+  p.play_id = 1105;  // the new touchdown, a minute on
   CHECK(td.update(p, ha_ctx(60)).empty());
   e = td.update(p, ha_ctx(20 + kHaStepBackHoldS));
   CHECK_EQ(kinds(e), std::string("score"));
@@ -1515,30 +1517,63 @@ static void test_ha_events_after_correction() {
   // earlier play, then back: nothing again, even with a later play by then.
   HaTracker old_copy;
   GameSnapshot q = live(0, 7);
-  q.play_id = 101;
+  q.play_id = 1101;
   old_copy.update(q, ha_ctx(0));
   q.team_score = 6;
-  q.play_id = 102;
+  q.play_id = 1102;
   old_copy.update(q, ha_ctx(10));
   GameSnapshot was = live(0, 7);
-  was.play_id = 101;
+  was.play_id = 1101;
   CHECK(old_copy.update(was, ha_ctx(20)).empty());
-  q.play_id = 104;  // the kickoff
+  q.play_id = 1104;  // the kickoff
   CHECK(old_copy.update(q, ha_ctx(30)).empty());
   CHECK(old_copy.update(q, ha_ctx(30 + kHaStepBackHoldS)).empty());
-  // ESPN posted the play before its points: the touchdown's play was already
-  // the last one at 0, so an old copy can show it too. Nothing again.
-  HaTracker early_play;
+  // ESPN posted the touchdown's play a read before its points, and the panel
+  // missed that read: an old copy then shows the touchdown's own play at
+  // 0-7. Nothing again.
+  HaTracker skipped;
   GameSnapshot r = live(0, 7);
-  r.play_id = 102;
-  early_play.update(r, ha_ctx(0));
+  r.play_id = 1101;
+  skipped.update(r, ha_ctx(0));
   r.team_score = 6;
-  early_play.update(r, ha_ctx(10));
+  r.play_id = 1102;
+  CHECK_EQ(kinds(skipped.update(r, ha_ctx(20))), std::string("score"));
   GameSnapshot early_copy = live(0, 7);
-  early_copy.play_id = 102;
-  CHECK(early_play.update(early_copy, ha_ctx(20)).empty());
-  CHECK(early_play.update(r, ha_ctx(30)).empty());
-  CHECK(early_play.update(r, ha_ctx(30 + kHaStepBackHoldS)).empty());
+  early_copy.play_id = 1102;
+  CHECK(skipped.update(early_copy, ha_ctx(30)).empty());
+  CHECK(skipped.update(r, ha_ctx(40)).empty());
+  CHECK(skipped.update(r, ha_ctx(30 + kHaStepBackHoldS)).empty());
+  // Another sport's play ids aren't in posting order: the same reads in
+  // basketball, with ids that only look later, keep the old copy rule.
+  HaTracker hoops;
+  GameSnapshot b2 = live(40, 47);
+  b2.sport = Sport::BASKETBALL;
+  b2.play_id = 1101;
+  hoops.update(b2, ha_ctx(0));
+  b2.team_score = 43;
+  b2.play_id = 1102;
+  hoops.update(b2, ha_ctx(10));
+  GameSnapshot b_old = b2;
+  b_old.team_score = 40;
+  b_old.play_id = 1105;
+  CHECK(hoops.update(b_old, ha_ctx(20)).empty());
+  CHECK(hoops.update(b2, ha_ctx(30)).empty());
+  CHECK(hoops.update(b2, ha_ctx(20 + kHaStepBackHoldS)).empty());
+  // A college id that isn't the game's id and a number (ESPN gives some
+  // negative ones) tells nothing either.
+  HaTracker neg;
+  GameSnapshot n1 = live(0, 7);
+  n1.play_id = -89356481;
+  neg.update(n1, ha_ctx(0));
+  n1.team_score = 6;
+  n1.play_id = -89356470;
+  neg.update(n1, ha_ctx(10));
+  GameSnapshot n_low = n1;
+  n_low.team_score = 0;
+  n_low.play_id = -89356400;
+  CHECK(neg.update(n_low, ha_ctx(20)).empty());
+  CHECK(neg.update(n1, ha_ctx(30)).empty());
+  CHECK(neg.update(n1, ha_ctx(20 + kHaStepBackHoldS)).empty());
 
   // The same, read from the other side when the 90 s are up.
   HaTracker o;

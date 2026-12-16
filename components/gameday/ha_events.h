@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <vector>
@@ -404,12 +405,12 @@ class HaTracker {
     bool lower = cur.team_score < was_team || cur.opp_score < was_opp;
     bool back = lower || rank(cur.state) < rank(s->state) ||
                 (cur.state == GameState::IN && s->state == GameState::IN && cur.period < s->period);
-    // A lower read still showing the play that raised the score is that
-    // play taken off: an older copy can't hold a play that came with the
-    // higher score. A new score back up to where it was is then new, so it
-    // waits out the hold with the rest instead of reading as the old copy
-    // going away.
-    if (lower && play_key_(cur) != 0 && play_key_(cur) == s->rise_play)
+    // A lower read showing a play ESPN posted after the one that raised the
+    // score is no old copy: an older document can't hold a later play. The
+    // score really was taken off, so a new score back up to where it was is
+    // new, and it waits out the hold with the rest instead of reading as the
+    // old copy going away. Only football's play ids are in posting order.
+    if (lower && s->rise_seq >= 0 && play_seq_(cur) > s->rise_seq)
       s->back_real = true;
     if (!back && s->back_since_set && s->back_real)
       back = true;
@@ -522,10 +523,9 @@ class HaTracker {
     // Each side's score before its last rise, team_abbr's side first: what a
     // touchdown taken off goes back to.
     int16_t team_before{0}, opp_before{0};
-    uint32_t play{0};       // play_key_ of the last read
-    uint32_t rise_play{0};  // play_key_ of the read the score last rose in, 0 when unknown
+    int32_t rise_seq{-1};  // play_seq_ of the read the score last rose in
     bool back_since_set{false};
-    bool back_real{false};   // a lower read showed rise_play: the step back is a real one
+    bool back_real{false};   // a lower read showed a play after rise_seq: the step back is a real one
     uint32_t back_since{0};  // mono_ms when reads started going back
     int back_team{0}, back_opp{0};  // what each side counts from once the step back holds, team_abbr's side first
   };
@@ -562,24 +562,31 @@ class HaTracker {
     s.team_score = cur.team_score;
     s.opp_score = cur.opp_score;
     s.period = cur.period;
-    s.play = play_key_(cur);
   }
 
-  // ESPN's last play id folded to 32 bits, 0 when it gives none.
-  static uint32_t play_key_(const GameSnapshot &cur) {
-    return (uint32_t) cur.play_id ^ (uint32_t) ((uint64_t) cur.play_id >> 32);
+  // Where the last play comes in ESPN's posting order: a football play's id
+  // is the game's id followed by a running number ("401873040" then
+  // "3926"). -1 for other sports and any id not made that way (college
+  // games sometimes have a negative one).
+  static int32_t play_seq_(const GameSnapshot &cur) {
+    if (cur.sport != Sport::FOOTBALL || cur.play_id <= 0 || cur.event_id.empty())
+      return -1;
+    char id[24];
+    int n = snprintf(id, sizeof(id), "%lld", (long long) cur.play_id);
+    size_t len = cur.event_id.size();
+    if (n <= (int) len || n - (int) len > 6 || cur.event_id.compare(0, len, id, len) != 0)
+      return -1;
+    return (int32_t) strtol(id + len, nullptr, 10);
   }
 
   // The same for a read compared with was_team and was_opp (cur's sides),
   // keeping each side's score before its last rise and the play it rose on.
-  // A rise whose play was already the last one (ESPN posted the play before
-  // its points) has no play of its own to tell it by.
   static void store_(Seen &s, const GameSnapshot &cur, bool same_side, int was_team, int was_opp) {
     int before_team = same_side ? s.team_before : s.opp_before;
     int before_opp = same_side ? s.opp_before : s.team_before;
     bool rose = cur.team_score > was_team || cur.opp_score > was_opp;
     if (rose)
-      s.rise_play = play_key_(cur) != s.play ? play_key_(cur) : 0;
+      s.rise_seq = play_seq_(cur);
     store_(s, cur);
     s.team_before = (int16_t) (cur.team_score > was_team ? was_team : std::min(before_team, cur.team_score));
     s.opp_before = (int16_t) (cur.opp_score > was_opp ? was_opp : std::min(before_opp, cur.opp_score));
@@ -590,7 +597,9 @@ class HaTracker {
   // field goal in the same read (6-7 straight to 3-7) counts from the score
   // before the touchdown instead, so the field goal goes out: a correction
   // to the touchdown's own play takes off the try or all of it, never
-  // leaves three.
+  // leaves three. Two field goals the panel saw as one rise of 6 and an old
+  // copy at the first that holds the whole 90 s would send the first again;
+  // that needs ESPN to serve the old copy for a minute and a half.
   static int back_base_(const GameSnapshot &cur, int stored, int before, int now) {
     int td = stored - before;
     if (cur.sport == Sport::FOOTBALL && td >= 6 && td <= 8 && now - before == 3)
