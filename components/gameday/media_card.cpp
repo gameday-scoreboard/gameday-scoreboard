@@ -15,6 +15,8 @@
 #include <cstring>
 #include <new>
 
+#include <esp_timer.h>
+
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -27,11 +29,19 @@ using ::espn::LibItem;
 // Main loop only, in PSRAM: made with the store at boot (library_setup_).
 struct GamedayComponent::LibView {
   uint32_t last_id{0};      // the picture whose turn came last
+  uint32_t prev_id{0};      // the one before it, for a turn dropped before it loaded
   lv_obj_t *top{nullptr};   // Show now's black box on LVGL's top layer, made the first time
   lv_obj_t *top_img{nullptr};
   lv_image_dsc_t dsc{};     // Show now's picture, pointing at PictureCard's canvas
   uint32_t now_id{0};       // Show now's picture, 0 when none
   uint32_t now_ms{0};       // when it went up
+  // The picture whose file is being read, a piece each loop pass
+  // (library_load_tick_), for Show now or else for the card's turn. One
+  // at a time: a later ask takes the place of the one going.
+  MediaStore::Load load;
+  bool load_now{false};
+  uint16_t load_pieces{0};
+  uint32_t load_max_us{0};  // the longest piece, for the log
 };
 
 namespace {
@@ -64,11 +74,14 @@ bool GamedayComponent::library_playing_() const {
   if (this->media_ == nullptr || !this->media_->ready() || this->lib_view_ == nullptr)
     return false;
   return this->media_->count() > 0 || this->lib_view_->now_id != 0 ||
-         this->pictures_.shown_slot() == ::espn::kPicSlots;
+         this->pictures_.shown_slot() == ::espn::kPicSlots || this->lib_view_->load.active() ||
+         this->now_want_.load(std::memory_order_relaxed) != 0;
 }
 
-// The file of a picture found in the list, into file in PSRAM. Nothing on
-// the board changes, so a file that won't read leaves up what is up.
+// The file of a picture found in the list, into file in PSRAM, in one
+// read: only for putting back a picture Show now took down when the new
+// one didn't decode. Nothing on the board changes, so a file that won't
+// read leaves up what is up.
 static bool read_file(MediaStore *store, const LibItem &it, ::espn::PsBytes &file) {
   if (store->read(it, file))
     return true;
@@ -84,18 +97,36 @@ static bool decode(PictureCard &card, const LibItem &it, ::espn::PsBytes &file) 
   return false;
 }
 
+// The card's turn: starts reading the picture's file, which
+// library_load_tick_ puts up when it is in. A file that won't load waits
+// for the next turn, which tries the next one.
 bool GamedayComponent::library_show_(const LibItem &it) {
+  LibView *v = this->lib_view_;
   this->pic_since_ms_ = millis();
-  this->lib_view_->last_id = it.id;
+  v->prev_id = v->last_id;
+  v->last_id = it.id;
+  v->load_now = false;
+  v->load_pieces = 0;
+  v->load_max_us = 0;
+  if (this->media_->load_start(it, v->load))
+    return true;
+  ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) it.id);
+  return false;
+}
+
+void GamedayComponent::library_show_in_() {
+  LibView *v = this->lib_view_;
+  const LibItem it = v->load.it;
   const bool was = this->pic_shown_;
-  ::espn::PsBytes file;
-  this->pic_shown_ = read_file(this->media_, it, file) && decode(this->pictures_, it, file);
+  this->pic_since_ms_ = millis();  // its time on screen counts from when it is up
+  this->pic_shown_ = decode(this->pictures_, it, v->load.file);
+  v->load.clear();
   if (this->pic_shown_)
-    ESP_LOGI(TAG, "Picture card: \"%s\" (%u), %ux%u, %u frames, up for %u s", it.name, (unsigned) it.id, it.w,
-             it.h, it.frames, (unsigned) (this->pictures_.page_ms() / 1000));
+    ESP_LOGI(TAG, "Picture card: \"%s\" (%u), %ux%u, %u frames, up for %u s, read in %u pieces, longest %u ms",
+             it.name, (unsigned) it.id, it.w, it.h, it.frames, (unsigned) (this->pictures_.page_ms() / 1000),
+             (unsigned) v->load_pieces, (unsigned) ((v->load_max_us + 999) / 1000));
   if (this->pic_shown_ || was)
     this->fire_action_("picture");  // gd_picture_card in firmware/pages/gameday-live.yaml
-  return this->pic_shown_;
 }
 
 void GamedayComponent::library_hide_() {
@@ -110,9 +141,9 @@ void GamedayComponent::library_hide_() {
 bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr && this->lib_view_->now_id != 0; }
 
 // Show now takes the one decoded picture from whatever has it: the
-// picture card, or an earlier Show now. Its file is read before anything
-// comes down, and when it doesn't decode the picture it took is put back,
-// so a bad file leaves the screen as it was.
+// picture card, or an earlier Show now. Its file is read first, a piece a
+// loop pass, with the screen as it is; when it doesn't decode the picture
+// it took is put back, so a bad file leaves the screen as it was.
 //
 // Over the Effects page, "show_now" pauses the effect and "show_now_done"
 // starts it again (pages/effects.yaml gd_fx_hold, gd_fx_unhold): the
@@ -121,17 +152,45 @@ void GamedayComponent::library_now_(uint32_t id) {
   LibView *v = this->lib_view_;
   if (v == nullptr)
     return;
+  if (v->load.active() && v->load_now && v->load.it.id == id)
+    return;  // another tap on the picture on its way
+  if (id == v->now_id) {
+    // Up already: its time starts again, with no second read. Any other
+    // picture on its way gives way to this tap.
+    v->load.clear();
+    v->now_ms = millis();
+    ESP_LOGI(TAG, "Show now: %u again, for %u s", (unsigned) id, (unsigned) (this->pictures_.page_ms() / 1000));
+    return;
+  }
   LibItem it;
   const int found = this->media_->try_find(id, it);
   if (found < 0) {
-    // The web server task is saving the list (media_store.h): next loop.
-    this->defer([this, id]() { this->library_now_(id); });
+    // The web server task is saving the list (media_store.h): next pass,
+    // unless a later tap has asked for another picture by then.
+    uint32_t none = 0;
+    this->now_want_.compare_exchange_strong(none, id);
     return;
   }
   if (found == 0) {
     ESP_LOGW(TAG, "Show now: picture %u is gone", (unsigned) id);
     return;
   }
+  // The last tap wins: a load going, Show now's or a turn's, gives way, and
+  // its block is freed before this one is taken.
+  v->load.clear();
+  v->load_now = true;
+  v->load_pieces = 0;
+  v->load_max_us = 0;
+  if (!this->media_->load_start(it, v->load))
+    ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) id);
+}
+
+// Show now's file is in v->load. False when the list is busy: the file
+// waits there for the next pass.
+bool GamedayComponent::library_now_in_() {
+  LibView *v = this->lib_view_;
+  const LibItem it = v->load.it;
+  const uint32_t id = it.id;
   const uint32_t was_now = v->now_id, was_now_ms = v->now_ms;
   const int was_slot = was_now != 0 ? ::espn::kPicSlots : this->pic_shown_ ? this->pictures_.shown_slot() : -1;
   // The library picture up now, looked up before anything comes down, so
@@ -139,16 +198,14 @@ void GamedayComponent::library_now_(uint32_t id) {
   LibItem back;
   if (was_slot == ::espn::kPicSlots) {
     const int got = this->media_->try_find(was_now != 0 ? was_now : this->pictures_.shown_id(), back);
-    if (got < 0) {
-      this->defer([this, id]() { this->library_now_(id); });
-      return;
-    }
+    if (got < 0)
+      return false;
     if (got == 0)
       back.id = 0;  // deleted since: the tick takes it down
   }
   ::espn::PsBytes file;
-  if (!read_file(this->media_, it, file))
-    return;
+  file.swap(v->load.file);
+  v->load.clear();
   if (!decode(this->pictures_, it, file)) {
     // Until put back, the page and the top layer point at a canvas that
     // was freed; both are set again before LVGL next draws.
@@ -168,7 +225,7 @@ void GamedayComponent::library_now_(uint32_t id) {
       }
       this->fire_action_("picture");  // the page takes the new canvas, or comes down
     }
-    return;
+    return true;
   }
   if (was_now == 0 && was_slot >= 0) {
     // The card's picture is gone from PictureCard: its page comes down,
@@ -178,9 +235,44 @@ void GamedayComponent::library_now_(uint32_t id) {
     this->fire_action_("picture");
   }
   this->library_now_up_(it, millis());
-  ESP_LOGI(TAG, "Show now: \"%s\" (%u), %ux%u on %dx%d, for %u s", it.name, (unsigned) id, it.w, it.h,
-           (int) screen_w(), (int) screen_h(), (unsigned) (this->pictures_.page_ms() / 1000));
+  ESP_LOGI(TAG, "Show now: \"%s\" (%u), %ux%u on %dx%d, for %u s, read in %u pieces, longest %u ms", it.name,
+           (unsigned) id, it.w, it.h, (int) screen_w(), (int) screen_h(), (unsigned) (this->pictures_.page_ms() / 1000),
+           (unsigned) v->load_pieces, (unsigned) ((v->load_max_us + 999) / 1000));
   this->fire_action_("show_now");
+  return true;
+}
+
+// Web server task: the size of the block the load going holds, which the
+// main loop frees before a Show now's load takes its own.
+size_t GamedayComponent::library_load_held_() const {
+  return this->lib_view_ != nullptr ? this->lib_view_->load.held.load(std::memory_order_relaxed) : 0;
+}
+
+// Each loop pass: a piece of the file loading (MediaStore::load_piece),
+// and the picture up once it is in.
+void GamedayComponent::library_load_tick_() {
+  LibView *v = this->lib_view_;
+  if (!v->load.active())
+    return;
+  if (v->load.done < v->load.file.size()) {
+    const uint32_t id = v->load.it.id;
+    const int64_t t0 = esp_timer_get_time();
+    const int got = this->media_->load_piece(v->load, ::espn::kLibLoadPiece);
+    const uint32_t us = (uint32_t) (esp_timer_get_time() - t0);
+    v->load_pieces++;
+    if (us > v->load_max_us)
+      v->load_max_us = us;
+    if (got < 0) {
+      ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) id);
+      return;
+    }
+    if (got == 0)
+      return;
+  }
+  if (v->load_now)
+    this->library_now_in_();
+  else
+    this->library_show_in_();
 }
 
 // The picture in PictureCard over the whole screen, whatever its shape,
@@ -245,6 +337,15 @@ void GamedayComponent::library_now_end_(bool tell) {
 
 void GamedayComponent::library_tick_() {
   LibView *v = this->lib_view_;
+  // Both before now is read: a picture the load puts up takes millis() as
+  // its start, and an earlier now would make its time on screen look over
+  // at once. A piece of the file loading, then Show now asked for since the
+  // last pass (the last tap wins), whose block of up to 1 MB is taken a
+  // pass before its first piece is read.
+  this->library_load_tick_();
+  const uint32_t want = this->now_want_.exchange(0);
+  if (want != 0)
+    this->library_now_(want);
   const uint32_t now = millis();
   // A GIF's frames keep their own time, checked every loop.
   if (this->pictures_.shown() && this->pictures_.tick(now)) {
@@ -282,6 +383,17 @@ void GamedayComponent::library_tick_() {
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
+  if (v->load.active()) {
+    // A turn's picture on its way is dropped when the card's time ends
+    // before it is in, and has the next turn; Show now's comes up over any
+    // page.
+    if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE))) {
+      ESP_LOGI(TAG, "Picture %u: its turn ended before it loaded", (unsigned) v->load.it.id);
+      v->load.clear();
+      v->last_id = v->prev_id;
+    }
+    return;
+  }
   LibItem next;
   const int any = this->media_->try_next_turn(v->last_id, next);
   if (any < 0)

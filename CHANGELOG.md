@@ -70,6 +70,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 
 ### 🐛 Fixes
 
+- 📶 While ESPN isn't answering, Favorite teams keeps the weather, the kickoff forecast, the ticker's other scores, Flights and F1 and UFC updating, Live games' recent finals no longer hold up the check for a game that kicked off, and a town lookup cut off on a bad connection no longer says **Town not found**
 - ↩️ On the device page, **Night brightness** (in setup too), the night **Starts at** and **Ends at** times, the date countdown's **Day**, a playlist's **Plays on** hours and **Only today's games**, an effect playlist's settings and a remote button go back to what the panel has when a change doesn't get through, and a team, golfer or fighter is called added or followed, a team put on a remote button is called on it, and this browser's time zone is called set, only once the panel has it. A time zone that doesn't get through is sent again a few seconds later
 - 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it

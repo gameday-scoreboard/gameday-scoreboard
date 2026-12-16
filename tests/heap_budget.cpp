@@ -292,6 +292,15 @@ int main() {
       return parse_sky(json, 51.47, -0.45, fl_far_km(kFlRadiusDefault, false), s) && s.n > 0;
     });
   }
+  // The same far read over DFW at midday on a weekday (12:25 PM CT, the
+  // busiest of 27 reads from 12:12 to 12:58 PM, 97 to 132 planes), 132 planes.
+  {
+    std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
+    measure("flights_sky_far_busy", [&] {
+      Sky s;
+      return parse_sky(json, 32.90, -97.04, fl_far_km(kFlRadiusDefault, false), s) && s.n > 0;
+    });
+  }
   {
     std::string json = slurp("fixtures/flights_adsbdb_aal2192.json");
     measure("flights_route", [&] {

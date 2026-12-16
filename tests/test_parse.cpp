@@ -5557,6 +5557,28 @@ static void test_recap_walk() {
   back.back_read(mon, 4);
   CHECK(!back.back_due(mon, 4, day));
 
+  // Live games with the rotation up, and Sunday's read failing every time:
+  // a failed read leaves the walk where it was, so Sunday is due again after
+  // the back-off. Before the rescan's wait is over the day goes; once it is
+  // over (or a favorite's kickoff comes) the scan goes first, and the walk
+  // is not asked.
+  back = RecapWalk{};
+  int asked = 0;
+  auto sunday = [&] {
+    asked++;
+    return back.back_due(mon, 0, day);
+  };
+  CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);
+  CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);  // failed: the same day
+  CHECK_EQ(asked, 2);
+  const uint32_t rescan = 3u * 3600 * 1000, up_ms = 5000;
+  CHECK(recap_next_read(live_rescan_due(up_ms + rescan, up_ms, rescan, false), sunday) == RecapRead::kScan);
+  CHECK(recap_next_read(live_rescan_due(up_ms + 60000, up_ms, rescan, true), sunday) == RecapRead::kScan);
+  CHECK_EQ(asked, 2);
+  // With every day read, nothing until the rescan.
+  back.back_read(mon, 4);
+  CHECK(recap_next_read(false, sunday) == RecapRead::kWait);
+
   // Today's scan already had enough: no read at all.
   back = RecapWalk{};
   CHECK(!back.back_due(mon, 5, day));
@@ -7492,6 +7514,18 @@ static void test_boot_log() {
   CHECK(classify_restart(kResetExternal, false, false) == Restart::POWER);
   CHECK(classify_restart(kResetDeepSleep, false, false) == Restart::OTHER);
   CHECK(classify_restart(99, false, false) == Restart::OTHER);
+  // RTC records: power and the reset button forget them; the nightly
+  // update's restart (a software reset, or the S3's watchdog stand-in for
+  // one), a crash, a watchdog and a brownout keep them.
+  CHECK(!rtc_state_kept(kResetPowerOn));
+  CHECK(!rtc_state_kept(kResetExternal));
+  CHECK(rtc_state_kept(kResetSoftware));
+  CHECK(rtc_state_kept(kResetWdt));
+  CHECK(rtc_state_kept(kResetPanic));
+  CHECK(rtc_state_kept(kResetTaskWdt));
+  CHECK(rtc_state_kept(kResetBrownout));
+  CHECK(rtc_state_kept(kResetUsb));
+  CHECK(rtc_state_kept(kResetUnknown));
   CHECK_EQ(std::string(restart_key(Restart::BROWNOUT)), std::string("brownout"));
   CHECK_EQ(std::string(restart_key(Restart::OTHER)), std::string("other"));
 }
@@ -9986,6 +10020,19 @@ static void test_weather() {
   // Not the geocoder's document: a failed read.
   json = "<html>";
   CHECK(!parse_geocode(json, p));
+  // A lookup cut off halfway through a 200 answer fails like that, and keeps
+  // 0, no answer: the card says nothing yet instead of "Town not found",
+  // and the device page says it couldn't reach Open-Meteo. Only an answer
+  // that parsed and named no place is not found.
+  json = slurp("fixtures/wx_geocode_75019.json");
+  json.resize(json.size() / 2);
+  CHECK(!parse_geocode(json, p));
+  CHECK_EQ(wx_failed_status(200), 0);
+  CHECK_EQ(wx_card_text(true, "75019", wx_failed_status(200) == 200, false), std::string(""));
+  CHECK_EQ(wx_card_text(true, "Nowhereville", true, false), std::string("Town not found"));
+  CHECK_EQ(wx_failed_status(503), 503);  // an error answer keeps its status
+  CHECK_EQ(wx_failed_status(429), 429);
+  CHECK_EQ(wx_failed_status(0), 0);      // no answer at all
   CHECK_EQ(place_text(std::string(50, 'y'), "", "Chile", "CL").size(), kPlaceMax);
   // Where the panel is, from its internet address (where_url): the town as
   // kept, the place as the geocoder would name it, its coordinates.
@@ -10312,6 +10359,17 @@ static void test_kickoff_weather() {
   CHECK_EQ(wx_due_in_ms(0, 60000, t), 0u);
   CHECK_EQ(wx_due_in_ms(t - 70000, 60000, t), 0u);
   CHECK(wx_gap_ok(kWxEspnGapMs) && !wx_gap_ok(kWxEspnGapMs - 1));
+  // Favorite teams while ESPN's reads back off: no favorite is read until
+  // the wait is over, so the gap is the wait left. Ten minutes started a
+  // minute ago leaves nine, room for the weather; with 20 s left there is
+  // none, and once it is over the favorites' own times decide.
+  CHECK_EQ(backoff_left_ms(t - 60000, 600000, t), 540000u);
+  CHECK(wx_gap_ok(backoff_left_ms(t - 60000, 600000, t)));
+  CHECK(!wx_gap_ok(backoff_left_ms(t - 580000, 600000, t)));
+  CHECK_EQ(backoff_left_ms(t - 600000, 600000, t), 0u);
+  CHECK_EQ(backoff_left_ms(t - 700000, 600000, t), 0u);
+  CHECK_EQ(backoff_left_ms(t, 0, t), 0u);                         // none running
+  CHECK_EQ(backoff_left_ms(0xFFFFFF00u, 600000, 0x100u), 599488u);  // across millis()' wrap
 
   // A new town's lookup and first forecast go during a live game: its polls
   // every 10 s leave no gap, and setup's Where's home waits on the place and

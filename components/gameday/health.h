@@ -109,6 +109,14 @@ inline Restart classify_restart(int reason, bool planned, bool new_build) {
   }
 }
 
+// Whether what an earlier start left in RTC memory (the skipped night, the
+// wake's state) still counts at this one. A power cut normally scrambles that
+// memory but not always, and a short one can leave a record whole: a panel
+// After the game turned off would then stay dark when the power came back.
+// So a start from power, or the reset button, forgets it; a restart, an
+// update, a crash or a watchdog keeps it.
+inline bool rtc_state_kept(int reason) { return classify_restart(reason, false, false) != Restart::POWER; }
+
 static const uint32_t kBootLogMagic = 0x47444231;  // "GDB1"
 
 // Laid out with no padding, so the check covers every byte before it.
