@@ -7490,7 +7490,7 @@ void GamedayComponent::run_wx_job_() {
   bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
-                                             : ::espn::parse_forecast_from(source, j.wx_forecast);
+                                             : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
