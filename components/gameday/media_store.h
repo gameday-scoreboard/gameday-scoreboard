@@ -100,6 +100,9 @@ class MediaStore {
   // Under lock_. The items whose ids are in skip (nskip of them, each
   // listed) are left out of the file; the list in RAM is not changed.
   bool save_index_(const uint32_t *skip = nullptr, int nskip = 0);
+  // Setup only.
+  int read_index_(const char *path, ::espn::LibItem *into, int &count, uint32_t &next_id) const;
+  void drop_unread_index_();  // under lock_
   void remove_strays_();
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
