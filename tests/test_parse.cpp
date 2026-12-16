@@ -1449,6 +1449,97 @@ static void test_ha_events_after_correction() {
   CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
   CHECK(f.update(live(3, 7), ha_ctx(120)).empty());
 
+  // A touchdown overturned and a field goal in the same read, 6-7 straight
+  // to 3-7: the field goal goes out when the 90 s are up.
+  HaTracker fg;
+  fg.update(live(0, 7), ha_ctx(0));
+  CHECK_EQ(kinds(fg.update(live(6, 7), ha_ctx(10))), std::string("score"));
+  CHECK(fg.update(live(3, 7), ha_ctx(20)).empty());
+  CHECK(fg.update(live(3, 7), ha_ctx(60)).empty());
+  e = fg.update(live(3, 7), ha_ctx(20 + kHaStepBackHoldS));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("field_goal"));
+  CHECK(fg.update(live(3, 7), ha_ctx(130)).empty());
+  // The same with the extra point already in: 7-7 straight to 3-7.
+  HaTracker fg7;
+  fg7.update(live(0, 7), ha_ctx(0));
+  fg7.update(live(7, 7), ha_ctx(10));
+  fg7.update(live(3, 7), ha_ctx(20));
+  e = fg7.update(live(3, 7), ha_ctx(20 + kHaStepBackHoldS));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 3);
+  // Not a touchdown's points: a two-point try taken off (8 to 6) is the
+  // same touchdown, never a second one.
+  HaTracker try2;
+  try2.update(live(0, 7), ha_ctx(0));
+  try2.update(live(8, 7), ha_ctx(10));
+  try2.update(live(6, 7), ha_ctx(20));
+  CHECK(try2.update(live(6, 7), ha_ctx(20 + kHaStepBackHoldS)).empty());
+  // A basket's points corrected (a three made a two, 50 to 49) is the same
+  // basket: nothing more.
+  HaTracker three;
+  GameSnapshot hoop = live(47, 40);
+  hoop.sport = Sport::BASKETBALL;
+  three.update(hoop, ha_ctx(0));
+  hoop.team_score = 50;
+  CHECK_EQ(kinds(three.update(hoop, ha_ctx(10))), std::string("score"));
+  hoop.team_score = 49;
+  three.update(hoop, ha_ctx(20));
+  CHECK(three.update(hoop, ha_ctx(20 + kHaStepBackHoldS)).empty());
+
+  // A touchdown overturned, then a new one back to the same score inside the
+  // 90 s. The lower read still shows the overturned play, so it is no old
+  // copy, and the new touchdown goes out when the 90 s are up.
+  HaTracker td;
+  GameSnapshot p = live(0, 7);
+  p.play_id = 101;
+  td.update(p, ha_ctx(0));
+  p.team_score = 6;
+  p.play_id = 102;  // the touchdown
+  CHECK_EQ(kinds(td.update(p, ha_ctx(10))), std::string("score"));
+  p.team_score = 0;  // overturned, the same play
+  CHECK(td.update(p, ha_ctx(20)).empty());
+  p.play_id = 103;
+  CHECK(td.update(p, ha_ctx(40)).empty());
+  p.team_score = 6;
+  p.play_id = 105;  // the new touchdown, a minute on
+  CHECK(td.update(p, ha_ctx(60)).empty());
+  e = td.update(p, ha_ctx(20 + kHaStepBackHoldS));
+  CHECK_EQ(kinds(e), std::string("score"));
+  CHECK_EQ(e.empty() ? 0 : e[0].points, 6);
+  CHECK_EQ(e.empty() ? std::string() : std::string(e[0].play), std::string("touchdown"));
+  CHECK(td.update(p, ha_ctx(120)).empty());
+  p.team_score = 7;
+  CHECK_EQ(kinds(td.update(p, ha_ctx(130))), std::string("score,lead_change"));
+  // The same touchdown read from an old copy of the document, which shows an
+  // earlier play, then back: nothing again, even with a later play by then.
+  HaTracker old_copy;
+  GameSnapshot q = live(0, 7);
+  q.play_id = 101;
+  old_copy.update(q, ha_ctx(0));
+  q.team_score = 6;
+  q.play_id = 102;
+  old_copy.update(q, ha_ctx(10));
+  GameSnapshot was = live(0, 7);
+  was.play_id = 101;
+  CHECK(old_copy.update(was, ha_ctx(20)).empty());
+  q.play_id = 104;  // the kickoff
+  CHECK(old_copy.update(q, ha_ctx(30)).empty());
+  CHECK(old_copy.update(q, ha_ctx(30 + kHaStepBackHoldS)).empty());
+  // ESPN posted the play before its points: the touchdown's play was already
+  // the last one at 0, so an old copy can show it too. Nothing again.
+  HaTracker early_play;
+  GameSnapshot r = live(0, 7);
+  r.play_id = 102;
+  early_play.update(r, ha_ctx(0));
+  r.team_score = 6;
+  early_play.update(r, ha_ctx(10));
+  GameSnapshot early_copy = live(0, 7);
+  early_copy.play_id = 102;
+  CHECK(early_play.update(early_copy, ha_ctx(20)).empty());
+  CHECK(early_play.update(r, ha_ctx(30)).empty());
+  CHECK(early_play.update(r, ha_ctx(30 + kHaStepBackHoldS)).empty());
+
   // The same, read from the other side when the 90 s are up.
   HaTracker o;
   o.update(live(6, 7), ha_ctx(0));
