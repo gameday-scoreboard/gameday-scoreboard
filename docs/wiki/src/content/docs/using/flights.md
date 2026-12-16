@@ -59,7 +59,7 @@ The panel reads the planes once a minute, and in between it moves each one along
 
 ### Rare planes
 
-A military plane, or a notable one, takes the page first when it's within your **Within** distance. For its first 20 seconds on the page it shows with a banner across the top in place of the look: **RARE PLANE MILITARY** on red for a military plane, **RARE PLANE A380** (its type) on gold for a standout type, **RARE PLANE NOTABLE** on gold for another notable one. Under the banner are its callsign, its type, what makes it stand out, like **Biggest airliner**, its altitude and where to look. Then the page goes back to your look, still on that plane. A single panel shows a shorter banner, like **MILITARY** or **RARE A380**.
+A military plane, or a notable one, takes the page first when it's within your **Within** distance. For its first 20 seconds on the page it shows with a banner across the top in place of the look: **RARE PLANE MILITARY** on red for a military plane, **RARE PLANE A380** (its type) on gold for a standout type, **RARE PLANE NOTABLE** on gold for another notable one. Under the banner are its callsign, its type, what makes it stand out, like **Biggest airliner**, its altitude and where to look. Then the page goes back to your look, still on that plane. A rare plane first seen while the page looks farther out gets its banner when it comes within your distance. A single panel shows a shorter banner, like **MILITARY** or **RARE A380**.
 
 The two settings sit under **Showing** on Home with Flights up:
 
@@ -105,7 +105,7 @@ If Flights is useful to you, please support them: [sponsor adsb.lol](https://www
 
 The panel reads only while Flights is on screen and the panel is lit. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
-A route is looked up once for the plane the page is about and kept for 3 hours.
+A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 
 The Space Station's position is read every 2 minutes while Flights is on screen, and every 15 seconds once it is within about 1,500 miles of your home, so a pass shows within seconds of the Station rising past 10 degrees. These reads don't count toward adsb.lol's limit.
 
