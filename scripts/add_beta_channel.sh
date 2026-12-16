@@ -168,9 +168,9 @@ else
   echo "::warning::The beta-firmware prerelease has no Follow beta builds, or they don't check out; this deploy leaves them out."
 fi
 
-# Waveshare's Follow beta goes on by itself: prereleases published before
-# publish-beta built it have no Waveshare file, and that mustn't take the
-# other boards' channel down. It has to be the same beta as theirs.
+# Waveshare's Follow beta is checked on its own and has to be the same beta
+# as the other boards'. Without it, a release's site still gets theirs; any
+# other deploy stops below.
 want=$(jq -r .version "$tmp/firmware/moonhub75-beta/manifest.json" 2>/dev/null || true)
 if download waveshare &&
    unzip -q -o "$tmp/firmware-waveshare-beta.zip" -d "$tmp/firmware" &&
