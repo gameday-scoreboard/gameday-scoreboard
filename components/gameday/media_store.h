@@ -67,9 +67,28 @@ class MediaStore {
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
-  // as uploaded, into out in PSRAM. Takes no lock. False when PSRAM has no
-  // block that big free or it couldn't be read (deleted since, say).
+  // as uploaded, into out in PSRAM, all at once. Takes no lock. False when
+  // PSRAM has no block that big free or it couldn't be read (deleted
+  // since, say).
   bool read(const ::espn::LibItem &it, ::espn::PsVector<uint8_t> &out) const;
+
+  // Main loop: the same file read in pieces, one a loop pass, so no pass
+  // holds LittleFS's lock (and the web server task's upload or delete
+  // waiting on it) for a whole file. load_start() takes the item and its
+  // block in PSRAM: false when PSRAM has no block that big free. Each
+  // load_piece() opens the file, reads up to `most` bytes where the last
+  // piece ended and closes it again, so a delete never finds it open
+  // between pieces. 1 when the file is in, 0 when more is to come, -1 when
+  // it couldn't be read (deleted since, say): then load is emptied.
+  struct Load {
+    ::espn::LibItem it{};  // it.id is 0 when no load is going
+    ::espn::PsVector<uint8_t> file;
+    size_t done{0};
+    bool active() const { return this->it.id != 0; }
+    void clear();
+  };
+  bool load_start(const ::espn::LibItem &it, Load &load) const;
+  int load_piece(Load &load, size_t most) const;
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no

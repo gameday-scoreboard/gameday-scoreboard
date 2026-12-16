@@ -560,6 +560,75 @@ static void test_play_reads() {
   CHECK(s.try_next_turn(0, next) == 0);
 }
 
+// Open files of this process, to see a load keeps none open between pieces.
+static int open_fds() {
+  int n = 0;
+  if (DIR *d = opendir("/proc/self/fd")) {
+    while (readdir(d) != nullptr)
+      n++;
+    closedir(d);
+  }
+  return n;
+}
+
+// A file read in pieces across loop passes comes back the same as in one
+// read, with no file left open between pieces, and a picture deleted part
+// way stops the load with its block freed.
+static void test_load_pieces() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), free_bytes, png_check);
+  std::vector<uint8_t> b = load("noise.gif"), a = load("box_d2.gif");
+  uint32_t ib = 0, ia = 0;
+  upload(s, b, "B", ib);
+  upload(s, a, "A", ia);
+  LibItem it;
+  CHECK(s.try_find(ib, it) == 1 && it.bytes == 7009);  // the fixture's size on disk
+  MediaStore::Load ld;
+  CHECK(!ld.active());
+  const int fds = open_fds();
+  CHECK(s.load_start(it, ld) && ld.active() && ld.done == 0 && ld.file.size() == 7009);
+  // 7009 bytes in pieces of 1000: seven whole pieces, then the last 9.
+  int pieces = 0, got = 0;
+  while ((got = s.load_piece(ld, 1000)) == 0) {
+    pieces++;
+    CHECK(ld.done == (size_t) pieces * 1000);
+    CHECK(open_fds() == fds);
+  }
+  CHECK(got == 1 && pieces == 7 && ld.done == 7009);
+  CHECK(open_fds() == fds);
+  CHECK(std::vector<uint8_t>(ld.file.begin(), ld.file.end()) == b);
+  CHECK(s.load_piece(ld, 1000) == 1);  // in: asking again reads nothing more
+  CHECK(ld.done == 7009);
+  // One piece bigger than the file reads it in one.
+  CHECK(s.load_start(it, ld) && s.load_piece(ld, 32 * 1024) == 1);
+  CHECK(std::vector<uint8_t>(ld.file.begin(), ld.file.end()) == b);
+  // A second start drops what the first held.
+  LibItem ia_it;
+  CHECK(s.try_find(ia, ia_it) == 1 && s.load_start(ia_it, ld) && ld.it.id == ia && ld.done == 0);
+  CHECK(s.load_piece(ld, 100) == 0 && s.load_piece(ld, 1000) == 1);
+  CHECK(std::vector<uint8_t>(ld.file.begin(), ld.file.end()) == a);
+  // Deleted part way: the next piece fails, and the load is emptied.
+  CHECK(s.load_start(it, ld) && s.load_piece(ld, 1000) == 0);
+  CHECK(s.remove(ib));
+  CHECK(s.load_piece(ld, 1000) == -1);
+  CHECK(!ld.active() && ld.file.empty() && ld.done == 0);
+  CHECK(s.load_piece(ld, 1000) == -1);  // nothing going
+  CHECK(open_fds() == fds);
+  // No picture, an empty item, or a store that never set up: nothing starts.
+  CHECK(!s.load_start(LibItem{}, ld) && !ld.active());
+  LibItem empty = ia_it;
+  empty.bytes = 0;
+  CHECK(!s.load_start(empty, ld) && !ld.active());
+  MediaStore none;
+  CHECK(!none.load_start(ia_it, ld) && !ld.active());
+  // clear() frees the block.
+  CHECK(s.load_start(ia_it, ld) && ld.active());
+  ld.clear();
+  CHECK(!ld.active() && ld.file.capacity() == 0 && ld.done == 0);
+  s.remove(ia);
+}
+
 // A delete of several: one save of the list, the files gone after it, and
 // none gone when the save fails.
 static void test_remove_many() {
@@ -811,6 +880,7 @@ int main() {
   test_turns();
   test_page_time();
   test_play_reads();
+  test_load_pieces();
   test_remove_many();
   test_try_lookups();
   test_save_fails();

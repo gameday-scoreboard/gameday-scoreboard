@@ -316,7 +316,9 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
                     "{\"error\":\"The panel is short of memory right now. Try again in a minute.\"}");
       return;
     }
-    this->defer([this, id]() { this->library_now_(id); });
+    // The main loop takes it on its next pass (library_tick_). Taps before
+    // then, or while its file is read, make one load: the last one wins.
+    this->now_want_.store(id);
     request->send(200, "application/json", "{\"ok\":true}");
     return;
   }

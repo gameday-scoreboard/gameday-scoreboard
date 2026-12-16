@@ -313,7 +313,23 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
 }
 
 bool MediaStore::read(const LibItem &it, ::espn::PsVector<uint8_t> &out) const {
-  if (!this->ready_ || it.id == 0)
+  ::espn::PsVector<uint8_t>().swap(out);
+  Load load;
+  if (!this->load_start(it, load) || this->load_piece(load, it.bytes) != 1)
+    return false;
+  out.swap(load.file);
+  return true;
+}
+
+void MediaStore::Load::clear() {
+  this->it = LibItem{};
+  ::espn::PsVector<uint8_t>().swap(this->file);
+  this->done = 0;
+}
+
+bool MediaStore::load_start(const LibItem &it, Load &load) const {
+  load.clear();
+  if (!this->ready_ || it.id == 0 || it.bytes == 0)
     return false;
 #ifdef ESP_PLATFORM
   // PsVector aborts when PSRAM can't give the block; a picture that can't
@@ -323,17 +339,34 @@ bool MediaStore::read(const LibItem &it, ::espn::PsVector<uint8_t> &out) const {
     return false;
   }
 #endif
+  load.file.resize(it.bytes);
+  load.it = it;
+  return true;
+}
+
+int MediaStore::load_piece(Load &load, size_t most) const {
+  if (!load.active())
+    return -1;
+  const size_t left = load.file.size() - load.done;
+  if (left == 0)
+    return 1;
+  const size_t n = left < most ? left : most;
   char path[64];
-  this->path_(it.id, it.kind, path, sizeof(path));
+  this->path_(load.it.id, load.it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
-  if (fd < 0)
-    return false;
-  out.resize(it.bytes);
-  const bool ok = read_all(fd, out.data(), out.size());
-  ::close(fd);
-  if (!ok)
-    ::espn::PsVector<uint8_t>().swap(out);
-  return ok;
+  bool ok = fd >= 0;
+  if (ok && load.done > 0)
+    ok = ::lseek(fd, (off_t) load.done, SEEK_SET) == (off_t) load.done;
+  if (ok)
+    ok = read_all(fd, load.file.data() + load.done, n);
+  if (fd >= 0)
+    ::close(fd);
+  if (!ok) {
+    load.clear();
+    return -1;
+  }
+  load.done += n;
+  return load.done == load.file.size() ? 1 : 0;
 }
 
 bool MediaStore::find(uint32_t id, LibItem &out) const {
