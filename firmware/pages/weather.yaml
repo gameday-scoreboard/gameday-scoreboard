@@ -268,12 +268,15 @@ gameday:
               const char *page = cur.empty() ? "" : cur.c_str();
               const bool on_wx = strcmp(page, "Weather") == 0;
               const bool on_board = strcmp(page, "Scoreboard") == 0;
-              if (id(gameday_ctl).weather_between()) {
-                if (on_board) {
+              switch (::espn::after_game_move(id(gameday_ctl).weather_between(), on_board, on_wx, id(gd_wxp_pinned))) {
+                case ::espn::AfterMove::UP:
                   ::espn::wxp_flags().own_change = true;
                   id(page_manager).show_page("gd_wxp_page");
-                }
-              } else if (on_wx && !id(gd_wxp_pinned)) {
-                ::espn::wxp_flags().own_change = true;
-                id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::DOWN:
+                  ::espn::wxp_flags().own_change = true;
+                  id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::NONE:
+                  break;
               }
