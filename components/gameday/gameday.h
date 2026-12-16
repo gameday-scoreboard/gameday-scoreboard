@@ -1641,6 +1641,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PrefsF1 prefs{};
     bool on{false};          // the F1 page is up on a lit screen
     bool big{false};         // that screen is a bigger one (f1_big), known from its first frame
+    bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
     uint32_t week_ok_ms{0};  // and of the last that worked
