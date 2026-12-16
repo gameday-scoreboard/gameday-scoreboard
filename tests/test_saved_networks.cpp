@@ -349,6 +349,78 @@ static void test_hotspot_save_needs_a_network() {
   CHECK(q.live_pw() == name32 + ":" + pw64);
 }
 
+// Switch now to a saved network that isn't answering, with others saved out
+// of range. At SWITCH_MS the panel goes back to the network it was on, alone:
+// with the whole list ESPHome first tried every saved network its scan had
+// not shown, as hidden ones, and the panel restarted before it got home
+// (bench, 2026-12-15). Once home, the whole list is back for the next drop,
+// and the page can still say which network failed.
+static void test_failed_switch_goes_home() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  CHECK(p.wifi.disconnects == 1);
+  CHECK(p.live() == "Library");
+  // Library never answers.
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.live_pw() == "Home:pw-Home");
+  CHECK(p.nets->switch_failed() == "Library");
+  // A network added meanwhile is saved but doesn't widen the live list.
+  CHECK(p.nets->add("Hotel", "pw-hotel") == AddResult::ADDED);
+  p.run(100);
+  CHECK(p.live() == "Home");
+  p.join();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
+  CHECK(p.saved() == "Home,Hotel,iPhone,Library,Friend");
+  CHECK(p.nets->switch_failed() == "Library");
+  // Nothing more happens at the fallback's deadline.
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
+}
+
+// The same, with Home gone at that moment too: after FALLBACK_MS every saved
+// network is tried again, and whichever joins brings the list back as usual.
+static void test_failed_switch_home_gone() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.wifi.disconnects == 2);
+  // ESPHome joins iPhone: it goes to the front.
+  p.wifi.radio = p.wifi.live[1];
+  p.land();
+  CHECK(p.wifi.on_air == "iPhone");
+  CHECK(p.saved() == "iPhone,Home,Library,Friend,Cabin");
+}
+
+// The switch's network joins after all, late: it is what the panel is on, it
+// goes to the front, and the page no longer says it failed.
+static void test_failed_switch_joins_late() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  const wifi::WiFiAP library = p.wifi.get_sta();
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.wifi.radio = library;
+  p.land();
+  CHECK(p.wifi.on_air == "Library");
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.saved() == "Library,Home,iPhone,Friend,Cabin");
+  CHECK(p.live() == "Library,Home,iPhone,Friend,Cabin");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -362,6 +434,9 @@ int main() {
   test_hotspot_typo_then_restart();
   test_hotspot_save_that_joins();
   test_hotspot_save_needs_a_network();
+  test_failed_switch_goes_home();
+  test_failed_switch_home_gone();
+  test_failed_switch_joins_late();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

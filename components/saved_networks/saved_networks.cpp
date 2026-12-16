@@ -273,6 +273,11 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     this->cancel_timeout("switch");
     ESP_LOGI(TAG, "Switched to %s", ssid.c_str());
   }
+  // Back on a network after a failed switch narrowed the live list to the
+  // one it left: the whole list goes back below.
+  const bool fell_back = this->falling_back_.exchange(false);
+  if (fell_back)
+    this->cancel_timeout("fallback");
   // A join that landed just after the fallback gave up on it did work.
   if (this->switch_failed_ms_ != 0) {
     std::lock_guard<std::mutex> lock(this->mutex_);
@@ -295,7 +300,7 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
     this->save_();
   }
-  if (switched || was_setup)
+  if (switched || was_setup || fell_back)
     this->apply_();
 }
 
@@ -375,8 +380,9 @@ AddResult SavedNetworks::add(const std::string &ssid, const std::string &passwor
     }
     this->save_();
     // Into the live list, so a drop from this network can land on it. Not
-    // while a switch or a setup from the app has the live list narrowed.
-    if (!this->switching_ && !app_provisioning())
+    // while a switch, its fallback or a setup from the app has the live list
+    // narrowed.
+    if (!this->switching_ && !this->falling_back_ && !app_provisioning())
       this->reapply();
   });
   this->scan();
@@ -491,10 +497,14 @@ void SavedNetworks::end_scan_() {
 
 bool SavedNetworks::switch_to(const std::string &ssid) {
   auto *w = wifi::global_wifi_component;
-  if (w == nullptr || !w->is_connected() || this->in_setup_ || this->switching_ ||
-      ssid == this->connected_ssid_().data() ||
+  const auto now = this->connected_ssid_();
+  if (w == nullptr || !w->is_connected() || this->in_setup_ || this->switching_ || ssid == now.data() ||
       app_provisioning())
     return false;
+  // The network it is on, with the password that joined it, for a fallback.
+  wifi_list::Network from{};
+  if (!driver_network(&from) || strncmp(from.ssid, now.data(), wifi_list::SSID_SIZE) != 0)
+    from = {};
   wifi_list::Network target{};
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
@@ -503,6 +513,7 @@ bool SavedNetworks::switch_to(const std::string &ssid) {
       return false;
     target = this->list_.nets[at];
     this->switch_to_ = target;
+    this->switch_from_ = from;
     this->switch_failed_ = {};
   }
   this->switch_failed_ms_ = 0;
@@ -535,8 +546,21 @@ bool SavedNetworks::switch_to(const std::string &ssid) {
   return true;
 }
 
-// The network switch_to() was given has not connected: back to the whole
-// list, starting with the network the panel was on, still at the front.
+// The network switch_to() was given has not connected: back to the network
+// the panel was on, alone, and the whole list once it has rejoined it
+// (note_connected()) or after FALLBACK_MS (fallback_timeout_()).
+//
+// Not the whole list at once. ESPHome's retry phase carries on through
+// set_sta(): it gave up on the switch's network after its scan did not show
+// it and was trying it as a hidden one, and with the whole list back it
+// moved on to the next saved network the scan had not shown, and the next,
+// before it scanned again. Bluetooth is back on 30 seconds after the drop
+// (gd_ble_grace), and with it ESPHome waits 30 seconds between rounds. Four
+// saved networks out of range took the panel past the minute the offline
+// restart gives, so it restarted (ESPHome 2026.11.3, bench 2026-12-15). With
+// one network there is nothing to walk: the next attempt, or the scan after
+// it, is the network the panel came from.
+//
 // Left the same way switch_to() leaves: hand ESPHome the list and drop the
 // link, and its reconnect picks the front network. Not start_connecting():
 // a join that finished at the deadline is a live link, and that call while
@@ -562,20 +586,44 @@ void SavedNetworks::switch_timeout_() {
     return;
   }
 #endif
+  wifi_list::Network from{};
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->switch_failed_ = target;
     this->switch_to_ = {};
+    from = this->switch_from_;
+    this->switch_from_ = {};
   }
   this->switch_failed_ms_ = std::max<uint32_t>(millis(), 1);
   this->switching_ = false;
-  // The name in an info line only, as in pending_timeout_().
-  ESP_LOGW(TAG, "The network it switched to did not connect; back to the saved networks");
+  // The names in info lines only, as in pending_timeout_().
+  ESP_LOGW(TAG, "The network it switched to did not connect; back to the one it was on");
   ESP_LOGI(TAG, "The network that did not connect: %s", target.ssid);
-  this->apply_();
+  if (from.ssid[0] != '\0') {
+    ESP_LOGI(TAG, "Back to %s; the other saved networks once it has joined, or in %u s", from.ssid,
+             (unsigned) (FALLBACK_MS / 1000));
+    wifi::WiFiAP ap{};
+    ap.set_ssid(from.ssid);
+    ap.set_password(from.password);
+    wifi::global_wifi_component->set_sta(ap);
+    this->falling_back_ = true;
+    this->set_timeout("fallback", FALLBACK_MS, [this]() { this->fallback_timeout_(); });
+  } else {
+    this->apply_();
+  }
 #ifdef USE_ESP32
   esp_wifi_disconnect();
 #endif
+}
+
+// The network the panel was on has not rejoined since the switch failed:
+// the router may have gone at the same moment. The whole list goes back, so
+// any saved network in range can be joined.
+void SavedNetworks::fallback_timeout_() {
+  if (!this->falling_back_.exchange(false))
+    return;
+  ESP_LOGW(TAG, "Not back on its network after a failed switch; trying every saved network");
+  this->apply_();
 }
 
 std::string SavedNetworks::switching_ssid() {

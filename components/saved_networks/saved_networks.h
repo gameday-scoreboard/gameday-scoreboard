@@ -50,10 +50,14 @@
 // without joining it (add()). It goes second in the list and is tried the
 // next time the panel looks for a network. When a scan shows it in range,
 // switch_to() joins it now: the live list narrows to it the way a setup from
-// the app does, and if it has not connected after SWITCH_MS the whole list
-// goes back and the panel rejoins the network it was on. The page asks for a
+// the app does, and if it has not connected after SWITCH_MS the panel
+// rejoins the network it was on. The page asks for a
 // scan when its Add network form opens and lists what it finds (nearby()),
 // so a name can be picked rather than typed.
+//
+// A switch that fails goes back to the network the panel was on, alone, and
+// the whole list comes back once it has rejoined it or after FALLBACK_MS
+// (switch_timeout_() says why not the whole list at once).
 
 #include <array>
 #include <atomic>
@@ -204,6 +208,11 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   static constexpr size_t MAX_SCANNED = 24;
   // How long switch_failed() names a network that would not join.
   static constexpr uint32_t FAILED_MS = 120000;
+  // How long a failed switch gives the network the panel was on, alone,
+  // before the whole list goes back. Rejoining a network in range takes a
+  // few seconds; the offline restart in gameday-common.yaml runs a minute
+  // after the switch gave up.
+  static constexpr uint32_t FALLBACK_MS = 20000;
 
  protected:
   void apply_();  // hands the list to the Wi-Fi component; main loop only
@@ -217,6 +226,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // Safe from the HTTP task.
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
+  void fallback_timeout_();
   void hotspot_timeout_();
 
   NetworkList list_{};
@@ -236,9 +246,14 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::atomic<bool> scanning_{false};
   std::atomic<bool> switching_{false};
   std::atomic<bool> switch_grace_{false};  // switch_timeout_() gave the extra time
-  // The network being switched to, and the one that would not join; both
-  // under mutex_.
+  // A failed switch has narrowed the live list to switch_from_ until the
+  // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
+  // add() reads it on the HTTP task.
+  std::atomic<bool> falling_back_{false};
+  // The network being switched to, the one the panel left for it, and the
+  // one that would not join; all three under mutex_.
   wifi_list::Network switch_to_{};
+  wifi_list::Network switch_from_{};
   wifi_list::Network switch_failed_{};
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
