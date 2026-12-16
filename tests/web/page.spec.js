@@ -5653,7 +5653,7 @@ for (const { name, open, tap, said } of [
   {
     name: "a banner",
     open: async (page) => {
-      await tab(page, "customize");
+      await tab(page, "board");
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
@@ -5751,7 +5751,7 @@ for (const { id, on, state, was, pick, sent, shown } of [
   { id: "#nightLevel", on: "display", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
   { id: "#nightStart", on: "display", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
   { id: "#nightEnd", on: "display", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
-  { id: "#cddate", on: "customize", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
+  { id: "#cddate", on: "display", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
 ]) {
   test(`${id}: a change the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
@@ -7017,7 +7017,7 @@ test("a playlist's hours and Only today's games the panel never got go back to t
 
 test("an effect playlist's effect the panel never got goes back to the panel's", async ({ page, request }) => {
   const refused = await refuseSaves(page, request);
-  await tab(page, "customize");
+  await tab(page, "display");
   const effect = page.locator("#fxCard").getByRole("combobox", { name: "Effect 1 in Party" });
   await expect(effect).toHaveValue("Matrix");
   await choose(effect, "Drift");

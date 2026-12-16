@@ -406,7 +406,7 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   await expect(page.locator("#libCount")).toHaveText("Yours (40)");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
-  for (const name of ["teams", "display", "customize", "device", "board"]) {
+  for (const name of ["teams", "display", "device", "board"]) {
     await tab(page, name);
     await expect(page.locator("#libGrid img")).toHaveCount(0);
   }
@@ -434,7 +434,7 @@ test("the cards' link names the Pictures tab when the library answers after the 
   await tab(page, "display");
   const go = page.locator("#cardList .also .linkbtn");
   await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
-  await expect(go).toHaveText("Change them under Customize");
+  await expect(go).toHaveText("Change them below");
   release();
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(go).toHaveText("Change them under Pictures");
