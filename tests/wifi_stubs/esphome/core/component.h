@@ -23,12 +23,15 @@ class Component {
   virtual void dump_config() {}
   virtual float get_setup_priority() const { return 0.0f; }
 
-  // Runs everything due up to then, in the order it is due.
+  // Runs everything due up to then, in the order it is due. Times are
+  // compared as differences, so a run across millis()'s wrap keeps working
+  // as ESPHome's own timers do; then is less than 2^31 ms ahead.
   void run_until(uint32_t then) {
     while (true) {
       size_t next = this->timers_.size();
       for (size_t i = 0; i < this->timers_.size(); i++)
-        if (this->timers_[i].at <= then && (next == this->timers_.size() || this->timers_[i].at < this->timers_[next].at))
+        if ((int32_t) (this->timers_[i].at - then) <= 0 &&
+            (next == this->timers_.size() || (int32_t) (this->timers_[i].at - this->timers_[next].at) < 0))
           next = i;
       if (next == this->timers_.size())
         break;

@@ -54,10 +54,16 @@ class WiFiAP {
 
 class WiFiScanResult {
  public:
-  CompactString get_ssid() const { return {}; }
+  WiFiScanResult() = default;
+  WiFiScanResult(std::string ssid, int8_t rssi) : ssid_(std::move(ssid)), rssi_(rssi) {}
+  CompactString get_ssid() const { return this->ssid_; }
   bool get_is_hidden() const { return false; }
   bool get_with_auth() const { return true; }
-  int8_t get_rssi() const { return 0; }
+  int8_t get_rssi() const { return this->rssi_; }
+
+ protected:
+  std::string ssid_;
+  int8_t rssi_{0};
 };
 
 class WiFiScanResultsListener {

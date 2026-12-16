@@ -1947,6 +1947,95 @@ static void test_status_text() {
 
 // The words for an empty board. "No upcoming game" (the empty answer) is only
 // right once ESPN said so; until then a failed read is ESPN out of reach.
+// A network that blocks the time server: the clock set from ESPN's Date
+// header is read again once a day while no time server has answered this
+// boot, and 5 minutes into a boot that kept the clock through a restart.
+static void test_clock_reread() {
+  CHECK_EQ(kClockRereadMs, (uint32_t) 86400000);
+  ClockReread c;
+  // The boot that set the clock from the header at 40 s.
+  c.clock_set = true;
+  c.read = true;
+  c.up_ms = 40000;
+  c.since_read_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.up_ms += kClockRereadMs - 1;
+  c.since_read_ms = kClockRereadMs - 1;
+  CHECK(!clock_reread_due(c));
+  // A day with no time server: due.
+  c.up_ms += 1;
+  c.since_read_ms = kClockRereadMs;
+  CHECK(clock_reread_due(c));
+  // A time server answered at any point this boot: never.
+  c.server_answered = true;
+  CHECK(!clock_reread_due(c));
+  c.server_answered = false;
+  // No clock at all is the boot's own read (wait_for_clock_), not this.
+  c.clock_set = false;
+  CHECK(!clock_reread_due(c));
+  c.clock_set = true;
+  // The read failed (no Date header): again 10 minutes after the try, not
+  // in a loop.
+  c.tried = true;
+  c.since_try_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadRetryMs - 1;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadRetryMs;
+  c.since_read_ms = kClockRereadMs + kClockRereadRetryMs;
+  CHECK(clock_reread_due(c));
+  // It worked: the next one a day on.
+  c.since_try_ms = 0;
+  c.since_read_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadMs;
+  c.since_read_ms = kClockRereadMs - 1;
+  CHECK(!clock_reread_due(c));
+  // A restart kept the clock and nothing has read the header this boot:
+  // 5 minutes in, once a time server has had its chance.
+  ClockReread k;
+  k.clock_set = true;
+  k.up_ms = kClockKeptMs - 1;
+  CHECK(!clock_reread_due(k));
+  k.up_ms = kClockKeptMs;
+  CHECK(clock_reread_due(k));
+  k.server_answered = true;  // it answered in the first seconds, as it does on most networks
+  CHECK(!clock_reread_due(k));
+  // Dev's rule was "only while the clock is unset", so a set clock was
+  // never read again: the boot above would have kept its first read for good.
+}
+
+// Stamps judged by millis() differences around its wrap, every 49.7 days.
+static void test_wrap_stamps() {
+  // A banner sent near the wrap for 300 s is up for its 300 s across it,
+  // then over for good: 49.7 days later millis() comes round to the same
+  // reading, where the plain sum (dev's say_up_) called it up again.
+  bool on = true;
+  const uint32_t at = 0xFFFFF000u;
+  CHECK(say_up(on, at + 1000u, at, 300));
+  CHECK(say_up(on, at + 299999u, at, 300));  // past the wrap
+  CHECK(!say_up(on, at + 300000u, at, 300));
+  CHECK(!on);
+  const uint32_t later = at + 60000u;  // the same 32 bits as at + 2^32 + 60 s
+  CHECK(later - at < 300u * 1000u);     // what dev's sum saw
+  CHECK(!say_up(on, later, at, 300));
+  // A new banner starts it again.
+  on = true;
+  CHECK(say_up(on, later, later, 10));
+  // "0 means never": the millisecond when millis() reads 0 is stored as 1.
+  CHECK_EQ(ms_stamp(0), (uint32_t) 1);
+  CHECK_EQ(ms_stamp(1), (uint32_t) 1);
+  CHECK_EQ(ms_stamp(0xFFFFFFFFu), (uint32_t) 0xFFFFFFFFu);
+  CHECK_EQ(ms_stamp(123456), (uint32_t) 123456);
+  // The Top 25 card coming down at millis() == 0 waits its 10 minutes for
+  // the next turn, where a stored 0 read as "never" and started the
+  // first-turn minute (top25_tick_; golf_tick_ is the same).
+  const uint32_t since = ms_stamp(0);
+  CHECK(since != 0);
+  CHECK(60000u - since < kTop25EveryMs);
+  CHECK(kGolfEveryMs == kTop25EveryMs);
+}
+
 static void test_no_game_text() {
   // Favorites: ESPN said "no game" only once every favorite's read answered.
   // An off-season first favorite read before ESPN went away says nothing of
@@ -13322,6 +13411,8 @@ int main() {
   test_splash();
   test_status_text();
   test_no_game_text();
+  test_clock_reread();
+  test_wrap_stamps();
   test_captive();
   test_ha_status_text();
   test_short_game_name();

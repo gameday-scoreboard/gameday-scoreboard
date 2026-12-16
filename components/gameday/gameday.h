@@ -949,11 +949,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int say_secs_{::espn::kSayDefaultSecs};
   // When the banner went up. say_text_ keeps its words after
   // firmware/pages/message.yaml takes it down, so this says whether it is
-  // still up (say_up_).
+  // still up (say_up_). say_on_ is false once its seconds have passed.
   uint32_t say_ms_{0};
-  bool say_up_(uint32_t now) const {
-    return !this->say_text_.empty() && now - this->say_ms_ < (uint32_t) this->say_secs_ * 1000u;
-  }
+  bool say_on_{false};
+  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_secs_); }
   uint8_t say_mark_{0};
   // The entries on hand, [msg_from_, msg_from_ + msg_n_), one per line:
   // the saved text, or one read's window of the list (PSRAM).
@@ -1589,6 +1588,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
   uint32_t fl_on_ms_{0};   // when it came up, for the card's and the list's turns
+  uint64_t fl_down_ms_{0};  // millis_64() when it last went down, 0 before the first time
   uint32_t fl_tick_ms_{0};
   // millis() of the last good read of the planes, 0 = none. Written by the
   // main loop, as fl_fail_ms_ and fl_backoff_ms_ are; the web server task
@@ -2882,6 +2882,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t sntp_asked_ms_{0};   // millis() of the last nudge to the time server, 0 = none since Wi-Fi came up
   uint32_t http_clock_ms_{0};   // millis() of the last Date header read, 0 = none since Wi-Fi came up
   bool clock_approx_{false};    // the clock came from ESPN's Date header and no time server has answered since
+  bool time_server_answered_{false};  // a time server has set the clock this boot (on_time_sync)
+  uint32_t clock_read_ms_{0};   // millis() when the Date header last set the clock, 0 = not this boot
+  uint32_t clock_reread_ms_{0};  // millis() of the last read of it once the clock was set, 0 = none
+  bool clock_reread_due_() const;
   bool clock_wait_shown_{false};
   bool clock_late_shown_{false};  // the board has said "No internet" since Wi-Fi came up
   // millis() since the loop saw Wi-Fi come up with no clock, 0 off Wi-Fi.
