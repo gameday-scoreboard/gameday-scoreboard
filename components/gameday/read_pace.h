@@ -75,7 +75,7 @@ inline size_t drain_ask(bool time_up, size_t max, bool length_known, size_t left
 // the job's time limit and up to two abort flags.
 class ReadPace {
  public:
-  explicit ReadPace(uint32_t now) : start_ms_(now) {}
+  explicit ReadPace(uint32_t now) : asked_ms_(now) {}
 
   // Stop once `ms` have passed since `since`; 0 means no limit.
   void set_limit(uint32_t since, uint32_t ms) {
@@ -106,8 +106,12 @@ class ReadPace {
   // ESP-IDF's esp_http_client_read (5.5.6) returns only with the whole
   // amount asked for, or after a 20 s gap with nothing new, so on a link
   // that trickles, one 1 KB read can run for minutes past the limit. With a
-  // limit set, ask for no more than the body's pace so far brings in the
-  // time left: one byte first, while the pace isn't known yet.
+  // limit set, ask for no more than the link's pace brings in the time
+  // left. The pace counts from the first read that had to wait: bytes that
+  // came in with the headers, or were already waiting, return at once and
+  // say nothing about the link. Until a read waits, the ask starts at one
+  // byte and doubles, so it overshoots what was waiting by no more than
+  // that much again.
   size_t ask(uint32_t now, size_t max) {
     if (this->limit_ms_ != 0 && now - this->since_ms_ >= this->limit_ms_) {
       this->timed_out_ = true;
@@ -119,34 +123,49 @@ class ReadPace {
         return 0;
       }
     }
+    this->asked_ms_ = now;
     if (this->limit_ms_ == 0 || max == 0)
       return max;
-    if (this->got_ == 0)
-      return 1;
-    const uint32_t spent = now - this->start_ms_;
-    if (spent == 0)
-      return max;
+    const uint32_t spent = now - this->paced_from_ms_;
+    if (!this->paced_ || spent == 0)
+      return this->probe_ < max ? this->probe_ : max;
     const uint32_t left = this->limit_ms_ - (now - this->since_ms_);
     const uint64_t want = (uint64_t) this->got_ * left / spent;
     if (want < 1)
       return 1;
     return want < max ? (size_t) want : max;
   }
-  // After a read off the socket: `n` bytes came.
-  void got(int n) {
-    if (n > 0)
-      this->got_ += (size_t) n;
+  // After a read off the socket, at `now`: `n` bytes came.
+  void got(int n, uint32_t now) {
+    if (n <= 0)
+      return;
+    if (!this->paced_ && now == this->asked_ms_) {
+      this->probe_ *= 2;  // it was waiting: ask for more next time
+      return;
+    }
+    if (!this->paced_) {
+      // Some of these bytes may have been waiting: only the last one surely
+      // came over the link while this read waited.
+      this->paced_ = true;
+      this->paced_from_ms_ = this->asked_ms_;
+      this->got_ = 1;
+      return;
+    }
+    this->got_ += (size_t) n;
   }
 
   bool timed_out() const { return this->timed_out_; }
   bool aborted() const { return this->aborted_; }
 
  private:
-  uint32_t start_ms_;
+  uint32_t asked_ms_;           // when the last ask was made
+  uint32_t paced_from_ms_{0};   // when the first read that waited was asked for
+  bool paced_{false};           // a read has waited, so got_ / time is the pace
+  size_t probe_{1};             // the ask until then
   uint32_t since_ms_{0};
   uint32_t limit_ms_{0};  // 0: no limit
   const std::atomic<bool> *abort_[2]{nullptr, nullptr};
-  size_t got_{0};
+  size_t got_{0};  // bytes since paced_from_ms_
   bool timed_out_{false};
   bool aborted_{false};
 };

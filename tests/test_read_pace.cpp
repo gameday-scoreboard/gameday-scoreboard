@@ -47,10 +47,16 @@ struct Link {
   std::atomic<bool> *abort{nullptr};  // set once the clock passes abort_at
   uint64_t abort_at{0};
   int calls{0};
+  size_t waiting{0};  // bytes already in at the start (with the headers)
 
   int read(size_t max) {
     calls++;
     size_t n = 0;
+    while (n < max && this->left > 0 && this->waiting > 0) {
+      this->waiting--;
+      this->left--;
+      n++;
+    }
     while (n < max && this->left > 0) {
       const uint64_t gap = g_us < this->slow_at ? this->fast : this->slow;
       if (gap >= kGap)
@@ -82,7 +88,7 @@ static size_t read_body(Link &link, ReadPace &pace) {
     if (ask == 0)
       break;
     int n = link.read(ask);
-    pace.got(n);
+    pace.got(n, now_ms());
     if (n <= 0)
       break;
     total += (size_t) n;
@@ -99,7 +105,8 @@ static void test_limits() {
   CHECK(espn::read_limit_ms(40 * 1000) == 20 * 1000);
 }
 
-// A good link reads the whole body, in 1 KB reads after the first byte.
+// A good link reads the whole body, in 1 KB reads after the first few
+// (1, 2, 4 ... bytes while no read has had to wait).
 static void test_fast_link() {
   g_us = 0;
   Link link = steady(600000, 1);  // 1 MB/s: 600 KB in 0.6 s
@@ -107,7 +114,7 @@ static void test_fast_link() {
   pace.set_limit(0, espn::read_limit_ms(kDeadlineMs));
   CHECK(read_body(link, pace) == 600000);
   CHECK(!pace.timed_out());
-  CHECK(link.calls <= 600000 / 1024 + 3);
+  CHECK(link.calls <= 600000 / 1024 + 12);
 }
 
 // Golf's board (60 KB) and course (36 KB) in one job at 400 B/s. Without a
@@ -398,6 +405,63 @@ static void test_tighten_limit() {
   }
 }
 
+// The body's first bytes come in with the headers and the rest at a byte
+// every 5 s. The first ask returns at once; asked for 1 KB next, as when
+// the pace counted from the reader's start, that read takes 85 minutes.
+// Paced from the first read that waited, the read stops by the limit.
+static void test_bytes_with_headers() {
+  const uint32_t limit = espn::read_limit_ms(kDeadlineMs);
+  g_us = 0;
+  {
+    Link link = steady(1000000, 5 * kSec);
+    link.waiting = 1;
+    CHECK(link.read(1) == 1);
+    CHECK(now_ms() == 0);
+    CHECK(link.read(1024) == 1024);
+    CHECK(now_ms() == 1024u * 5 * 1000);
+  }
+  const size_t waits[] = {1, 24};
+  for (size_t waiting : waits) {
+    g_us = 0;
+    Link link = steady(1000000, 5 * kSec);
+    link.waiting = waiting;
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    const size_t got = read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(got >= waiting);
+    CHECK(now_ms() <= limit + 5 * 1000);
+    CHECK(now_ms() < kDeadlineMs);
+  }
+  // 200 bytes waiting at this pace: the doubling asks 1 to 64 (127 bytes)
+  // at once, then 128, which waits for 55 more, 275 s. That read runs past
+  // the deadline, the same as a TLS record would; the loop writes the task
+  // off and waits for it (hold_for_written_off). The overshoot stays under
+  // what was waiting, at the link's pace.
+  {
+    g_us = 0;
+    Link link = steady(1000000, 5 * kSec);
+    link.waiting = 200;
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(now_ms() <= limit + 200u * 5 * 1000);
+  }
+  // A whole packet waiting (1400 bytes), then 10 B/s: the read that runs
+  // past what was waiting asks for up to as much again, 65 s at this pace,
+  // and the read still stops by the limit.
+  g_us = 0;
+  Link link = steady(1000000, 100000);
+  link.waiting = 1400;
+  ReadPace pace(now_ms());
+  pace.set_limit(0, limit);
+  read_body(link, pace);
+  CHECK(pace.timed_out());
+  CHECK(now_ms() <= limit + 10 * 1000);
+  CHECK(now_ms() < kDeadlineMs);
+}
+
 int main() {
   test_limits();
   test_fast_link();
@@ -410,6 +474,7 @@ int main() {
   test_drain_after_stop();
   test_drain_in_time();
   test_tighten_limit();
+  test_bytes_with_headers();
   printf("read_pace: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

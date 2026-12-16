@@ -508,7 +508,7 @@ class ContainerReader {
     if (ask == 0)
       return 0;
     int n = this->container_->read(buf, ask);
-    this->pace_.got(n);
+    this->pace_.got(n, millis());
     if (n > 0)
       this->total_ += (size_t) n;
     return n;
@@ -10702,7 +10702,7 @@ void GamedayComponent::run_msg_job_() {
       if (ask == 0)
         break;
       int n = container->read(buf, ask);
-      pace.got(n);
+      pace.got(n, millis());
       if (n <= 0) {
         complete = n == 0 && container->is_read_complete();
         break;
