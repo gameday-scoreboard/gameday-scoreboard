@@ -245,18 +245,22 @@ inline bool golf_cut_gave_up(const GolfBoard &b) {
 inline bool golf_read_may_start(bool page_reads, bool paused, bool side_wait, uint32_t board_in_ms) {
   return page_reads || (!paused && !side_wait && board_in_ms >= kStripGapMs);
 }
-// Whether the main loop stops a tour's read in flight: the board's own read
-// is due (board_in_ms 0), and the answer is arriving (arriving), so stopping
-// frees the connection at once. A read still waiting on its first byte holds
-// the connection either way, and stopping it then would only throw the
-// answer away. The tour is read again at the next gap, not counted as
-// failed. Never the Golf page's own reads (page_read), which have the
-// weather's longer gap. Once only (cut_before: the last try was stopped): a
-// link too slow for the gap still gets the tour read, holding the board's
-// read back once a tour read as before, rather than starting it again at
-// every gap.
-inline bool golf_read_stop(uint32_t board_in_ms, bool page_read, bool cut_before, bool arriving) {
-  return board_in_ms == 0 && !page_read && !cut_before && arriving;
+// Whether the main loop stops a tour's read in flight, called on each loop
+// while it runs; decided once, when the board's own read comes due
+// (board_in_ms 0; decided carries it from loop to loop). Stopped only if its
+// answer is arriving then (arriving): stopping frees the connection for the
+// board's read. A read still waiting on its first byte then holds the board
+// back either way, so it runs to its end and is kept, rather than thrown
+// away when its answer starts. A stopped read is read again at the next gap,
+// not counted as failed. Never the Golf page's own reads (page_read), which
+// have the weather's longer gap. Once only (cut_before: the last try was
+// stopped): a link too slow for the gap still gets the tour read, rather
+// than starting it again at every gap.
+inline bool golf_read_stop(bool &decided, uint32_t board_in_ms, bool page_read, bool cut_before, bool arriving) {
+  if (decided || board_in_ms != 0)
+    return false;
+  decided = true;
+  return !page_read && !cut_before && arriving;
 }
 
 // When a tour's board is read again, from its last read.

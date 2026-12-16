@@ -3093,7 +3093,8 @@ void GamedayComponent::loop() {
     }
     // A tour's read the same way, for the board's read.
     if (!this->job_done_ && this->job_.need_golf && !this->job_moot_ &&
-        ::espn::golf_read_stop(this->strip_quiet_ms_(), this->job_.golf_page, this->golf_cut_, this->golf_body_))
+        ::espn::golf_read_stop(this->golf_stop_decided_, this->strip_quiet_ms_(), this->job_.golf_page,
+                               this->golf_cut_, this->golf_body_))
       this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
@@ -11288,6 +11289,7 @@ void GamedayComponent::start_golf_job_(bool page_read) {
   this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
   this->job_.golf_page = page_read;
   this->golf_body_ = false;
+  this->golf_stop_decided_ = false;
   this->start_worker_();
 }
 

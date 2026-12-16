@@ -288,18 +288,34 @@ static void test_golf_gate() {
   CHECK(golf_read_may_start(true, false, false, 0));
   CHECK(golf_read_may_start(true, true, false, 0));
   // Stopped once the board's read is due, not before
-  // (page_read, cut_before, arriving)
-  CHECK(golf_read_stop(0, false, false, true));
-  CHECK(!golf_read_stop(1, false, false, true));
-  CHECK(!golf_read_stop(10000, false, false, true));
-  // Still waiting on the answer's first byte: stopping frees nothing, so it
-  // goes on (a server 12 s to answer held the board's read either way)
-  CHECK(!golf_read_stop(0, false, false, false));
-  // The try after a stopped one runs to its end, even past the board's read
-  CHECK(!golf_read_stop(0, false, true, true));
-  CHECK(!golf_read_stop(10000, false, true, true));
-  // The Golf page's own reads are never stopped for the board
-  CHECK(!golf_read_stop(0, true, false, true));
+  // golf_read_stop(decided, board_in_ms, page_read, cut_before, arriving),
+  // called on each loop while a tour read runs
+  {
+    // The answer arriving when the board's read comes due: stopped, once
+    bool d = false;
+    CHECK(!golf_read_stop(d, 3000, false, false, true));
+    CHECK(!golf_read_stop(d, 1, false, false, true));
+    CHECK(golf_read_stop(d, 0, false, false, true));
+    CHECK(!golf_read_stop(d, 0, false, false, true));
+  }
+  {
+    // A server 12 s to its first byte, the board's read due at 9 s: the read
+    // already holds the board, so it is not stopped when its answer starts
+    // at 12 s, and is kept
+    bool d = false;
+    CHECK(!golf_read_stop(d, 0, false, false, false));
+    CHECK(!golf_read_stop(d, 0, false, false, true));
+  }
+  {
+    // The try after a stopped one runs to its end, even past the board's read
+    bool d = false;
+    CHECK(!golf_read_stop(d, 0, false, true, true));
+  }
+  {
+    // The Golf page's own reads are never stopped for the board
+    bool d = false;
+    CHECK(!golf_read_stop(d, 0, true, false, true));
+  }
   // A live game on a 10 s poll: the read may start from 10 s to 6 s before
   // the next poll, so it has at least 6 s before it is stopped
   uint32_t open_ms = 0;

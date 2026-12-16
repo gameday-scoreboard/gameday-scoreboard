@@ -1132,6 +1132,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (run_golf_job_), cleared by the main loop when it starts the job; the
   // main loop reads it to stop the read only then (golf_read_stop).
   std::atomic<bool> golf_body_{false};
+  bool golf_stop_decided_{false};  // golf_read_stop has decided for the tour read running. Main loop only.
   bool golf_wide_{false};
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer
