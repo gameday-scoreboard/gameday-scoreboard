@@ -329,13 +329,15 @@ void GamedayComponent::library_now_end_(bool tell) {
 
 void GamedayComponent::library_tick_() {
   LibView *v = this->lib_view_;
-  // Show now asked for since the last pass: the last tap wins. Before now
-  // is read: a picture the load puts up takes millis() as its start, and
-  // an earlier now would make its time on screen look over at once.
+  // Both before now is read: a picture the load puts up takes millis() as
+  // its start, and an earlier now would make its time on screen look over
+  // at once. A piece of the file loading, then Show now asked for since the
+  // last pass (the last tap wins), whose block, zeroed as it is sized, is
+  // taken a pass before its first piece is read.
+  this->library_load_tick_();
   const uint32_t want = this->now_want_.exchange(0);
   if (want != 0)
     this->library_now_(want);
-  this->library_load_tick_();
   const uint32_t now = millis();
   // A GIF's frames keep their own time, checked every loop.
   if (this->pictures_.shown() && this->pictures_.tick(now)) {
