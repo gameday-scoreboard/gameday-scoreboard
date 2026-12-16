@@ -38,7 +38,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
                          exists (for screenshots). fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
-                         started copying yet (409)
+                         started copying yet (409). The reset body's "screen", "256x64"
+                         or "128x128", draws a bigger panel's screen
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -520,6 +521,8 @@ def entity_post(path, q):
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
+# The /gameday/screen size: 128x64 unless the reset body asks for another layout.
+SCREEN = {"w": 128, "h": 64}
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
 LOG = []
@@ -2383,7 +2386,7 @@ def screen_frame(page, seq):
         f = Path(d) / (page + ".rgb565")
         if f.is_file():
             return f.read_bytes()
-    w, h = 128, 64
+    w, h = SCREEN["w"], SCREEN["h"]
     color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
     px = [0] * (w * h)
     for x in range(w):
@@ -2489,7 +2492,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("X-Frame-Size", "128x64")
+            self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
             self.send_header("X-Frame-Seq", seq)
             self.end_headers()
             self.wfile.write(body)
@@ -2562,6 +2565,7 @@ class Handler(BaseHTTPRequestHandler):
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
             DOWN_UNTIL[0] = 0.0
+            SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
             REPORT.update(body.get("report") or {})
