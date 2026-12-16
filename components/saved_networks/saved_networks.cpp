@@ -186,12 +186,22 @@ void SavedNetworks::apply_() {
   // selected, as start() left the slot's. clear_sta() alone leaves none,
   // and get_sta() would read blank until the first scan finishes, which the
   // on_boot checks in gameday-common.yaml take for a panel after Reset
-  // Wi-Fi. init_sta() then makes room for the whole list and keeps the
-  // index, and the front network goes back in at 0.
+  // Wi-Fi.
   w->set_sta(ap_at(0));
+#ifdef WIFI_NETWORK_COUNT
+  // ESPHome 2026.12 (esphome/esphome#22340) sizes the list at build time
+  // and has no init_sta(); add_sta() past that size drops the network.
+  // __init__.py requests the room through request_wifi_network_slots().
+  static_assert(WIFI_NETWORK_COUNT >= MAX_NETWORKS, "ESPHome's station list is too short for every saved network");
+  for (size_t i = 1; i < n; i++)
+    w->add_sta(ap_at(i));
+#else
+  // ESPHome 2026.11 and older: init_sta() makes room for the whole list and
+  // keeps the index, and the front network goes back in at 0.
   w->init_sta(n);
   for (size_t i = 0; i < n; i++)
     w->add_sta(ap_at(i));
+#endif
   char names[NAMES_SIZE];
   names_to(list, names, sizeof(names));
   ESP_LOGI(TAG, "Saved networks (%u), in order: %s", list.count, names);
