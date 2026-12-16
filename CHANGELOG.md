@@ -50,7 +50,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 ### ✨ New
 
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
-- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home

@@ -97,14 +97,17 @@ void GamedayComponent::ufc_tick_() {
   if (on == d.on)
     return;
   d.on = on;
+  if (!on)
+    d.down_ms = now == 0 ? 1 : now;
   // Up again: read at once, and a card older than its next read isn't drawn
-  // as current while that read runs (picked again days later): the page and
+  // as current while that read runs (up again hours later): the page and
   // /gameday/state say it is loading, and no bout that ended meanwhile is
-  // held as if it just had. Failures from the last visit don't carry over,
-  // unless ESPN refused reads (403 or 429): that wait stands.
+  // held as if it just had. The last failure's wait is let go only when the
+  // page was down longer than it, so a turn against a live game doesn't
+  // retry a failing read every turn (ufc_up_clears_fail).
   if (on) {
     d.read_ms = 0;
-    if (!d.fail.b.throttled) {
+    if (::espn::ufc_up_clears_fail(d.fail.b.throttled, d.down_ms, now, d.fail.backoff_ms)) {
       d.fail.ms = 0;
       d.fail.b.streak = 0;
     }

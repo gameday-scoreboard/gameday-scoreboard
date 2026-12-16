@@ -1747,6 +1747,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
+    uint32_t down_ms{0};  // millis() when the page last went down, 0 = never up (ufc_up_clears_fail)
     bool no_clock{false};  // the last read started before the clock was set
     uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
     // and of the last that worked: the round clock counts from it. The web
