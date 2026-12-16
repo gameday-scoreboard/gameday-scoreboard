@@ -387,7 +387,9 @@ inline void fl_sky(F1Frame &f, const FlScene &s) {
   const bool strip = f.w > 128, square = f.h > 64, small = f.w < 128;
   const FlSkyRows &r = strip ? kFlSkyStrip : square ? kFlSkySquare : small ? kFlSky64 : kFlSkyWide;
   const FlSkyTint &t = fl_sky_tint(s.hour);
-  fl_frame_clear(f);
+  // fl_frame_clear's work, less the rows fl_sky_back paints edge to edge
+  f1_rect(f, 0, r.sky, f.w - 1, f.h - 1, 0x000000);
+  f.nt = 0;
   fl_sky_back(f, r, t);
   const Plane &p = s.sky->p[s.card];
   const FlSkyArt &art = airline_call(p.call) ? kFlSkyJetArt : kFlSkyPropArt;
