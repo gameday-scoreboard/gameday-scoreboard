@@ -735,9 +735,23 @@ inline bool fl_ends_with(const std::string &s, const char *tail) {
   return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
 }
 
+// Ends with tail, any case; tail is lowercase.
+inline bool fl_ends_with_nocase(const std::string &s, const char *tail) {
+  size_t n = strlen(tail);
+  if (s.size() < n)
+    return false;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[s.size() - n + i];
+    if ((c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c) != tail[i])
+      return false;
+  }
+  return true;
+}
+
 // The owner's receiver (the flrx setting): a bare host or IP reads tar1090's
 // aircraft.json; its map's address, copied from the browser, the one under
-// that page; a full http:// address ending in .json is used as is. "" for
+// that page, with a page file on the end (dump1090's gmap.html, index.html)
+// dropped; a full http:// address ending in .json is used as is. "" for
 // nothing set or an address with a space in it.
 inline std::string receiver_url(const std::string &addr) {
   size_t a = addr.find_first_not_of(" \t"), b = addr.find_last_not_of(" \t");
@@ -753,9 +767,16 @@ inline std::string receiver_url(const std::string &addr) {
   if (fl_ends_with(s, ".json"))
     return s;
   s = s.substr(0, s.find_first_of("?#"));  // the plane picked on the map
+  const size_t host = s.find("://") + 3, slash = s.rfind('/');
+  // The map's data sits beside its page, even a page at the top (SkyAware's
+  // http://192.168.1.50:8080/index.html)
+  const bool file = slash != std::string::npos && slash >= host &&
+                    (fl_ends_with_nocase(s, ".html") || fl_ends_with_nocase(s, ".htm"));
+  if (file)
+    s.erase(slash);
   while (!s.empty() && s.back() == '/')
     s.pop_back();
-  const bool page = s.find('/', s.find("://") + 3) != std::string::npos;
+  const bool page = file || s.find('/', host) != std::string::npos;
   return s + (page ? "/data/aircraft.json" : "/tar1090/data/aircraft.json");
 }
 
