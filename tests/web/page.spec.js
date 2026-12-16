@@ -3410,8 +3410,13 @@ test.describe("in New York", () => {
     await reset(request);  // US Central, following the browser
     let refused = 0;
     await page.route("**/gameday/set?*", (route) => { refused++; return route.fulfill({ status: 500, body: "" }); });
+    // The zone goes out on the first read, so the toast log starts with the page.
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+      window.toastLog = [];
+      new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
+        .observe(document.querySelector("#toast"), { childList: true });
+    }));
     await page.goto("/");
-    await toastLog(page);
     await expect(page.locator("#toast")).toHaveText(FAILED);
     // One post and its one retry, not a post on every read after it.
     await sleep(2000);

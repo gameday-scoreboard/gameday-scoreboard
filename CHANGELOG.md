@@ -67,7 +67,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 
 ### 🐛 Fixes
 
-- ↩️ On the device page, **Night brightness**, the night **Starts at** and **Ends at** times and the date countdown's **Day** go back to what the panel has when a change doesn't get through, and a team, golfer or fighter is called added or followed only once the panel has it
+- ↩️ On the device page, **Night brightness**, the night **Starts at** and **Ends at** times and the date countdown's **Day** go back to what the panel has when a change doesn't get through, and a team, golfer or fighter is called added or followed, a team put on a remote button is called on it, and this browser's time zone is called set, only once the panel has it. A time zone that doesn't get through is sent again a few seconds later
 - 📐 A **Panel size** change the panel couldn't save leaves it at the size it had, after a restart or a power cut too, where it could restart half dark or at its first size
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration plays in the middle, over the card between games, where it played in the top half and the card's bottom rows showed under the confetti
