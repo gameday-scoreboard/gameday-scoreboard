@@ -269,6 +269,68 @@ static void test_space_kept() {
   g_used = 0;
 }
 
+// Close to full, an upload reads the area afresh, so a kept figure that
+// drifted low (LittleFS keeping folder metadata after deletes) can't let a
+// file into a full area. With room to spare it never reads.
+static void test_space_recheck() {
+  wipe_dir();
+  std::vector<uint8_t> noise = load("noise.gif");  // 7,009 bytes: 2 blocks
+  // noise.gif may need 4 blocks (lib_fits): with the 64 KB reserve and the
+  // 256 KB margin, under 336 KB free is close to full.
+  CHECK(::espn::lib_need(noise.size()) == 16384);
+  CHECK(::espn::lib_tight(noise.size(), 336 * 1024 - 1));
+  CHECK(!::espn::lib_tight(noise.size(), 336 * 1024));
+  g_used = kArea - 300 * 1024;
+  g_space_calls = 0;
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 1);
+  size_t total = 0, used = 0;
+  uint32_t a = 0, b = 0, c = 0, id = 0;
+
+  // 300 KB free: close, so it reads again, finds the same and takes it.
+  CHECK(upload(s, noise, "First", a) == "");
+  CHECK(g_space_calls == 2);
+  CHECK(s.space(total, used) && used == kArea - 300 * 1024 + 2 * 4096 + 256);
+
+  // The area is fuller than the kept figure says: only 70 KB free. The
+  // fresh read refuses the file, and the kept figure is now the read's.
+  g_used = kArea - 70 * 1024;
+  CHECK(upload(s, noise, "Second", id) == "The library has no room for that file. Delete a picture or two first.");
+  CHECK(id == 0);
+  CHECK(g_space_calls == 3);
+  CHECK(s.count() == 1);
+  CHECK(s.space(total, used) && used == kArea - 70 * 1024);
+
+  // Something freed a megabyte: the next upload reads it and fits.
+  g_used = kArea - 1024 * 1024;
+  CHECK(upload(s, noise, "Third", b) == "");
+  CHECK(g_space_calls == 4);
+  CHECK(s.space(total, used) && used == kArea - 1024 * 1024 + 2 * 4096 + 256);
+
+  // Room to spare: no read.
+  CHECK(upload(s, noise, "Fourth", c) == "");
+  CHECK(g_space_calls == 4);
+
+  CHECK(s.count() == 3);
+  uint32_t all[] = {a, b, c};
+  CHECK(s.remove_many(all, 3) == 3);
+
+  // Close to full and the fresh read fails: the kept figure decides, and a
+  // failed read is never taken for a full area.
+  g_used = kArea - 300 * 1024;
+  MediaStore t;
+  CHECK(t.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 5);
+  g_space_reads = false;
+  CHECK(upload(t, noise, "Fifth", id) == "");
+  CHECK(g_space_calls == 6);
+  g_space_reads = true;
+  CHECK(t.space(total, used) && used == kArea - 300 * 1024 + 2 * 4096 + 256);
+  CHECK(t.remove(id));
+  g_used = 0;
+}
+
 static void test_check_limits() {
   // The picture card keeps its own limits; the library takes a bigger file.
   std::vector<uint8_t> big(70 * 1024, 0);
@@ -906,6 +968,7 @@ int main() {
   test_fits();
   test_file_bytes();
   test_space_kept();
+  test_space_recheck();
   test_check_limits();
   test_upload_list_send();
   test_refusals();

@@ -97,11 +97,24 @@ inline void lib_set_name(LibItem &it, const char *name) {
     std::strcpy(it.name, "Picture");
 }
 
+// What a file of `bytes` may need: LittleFS keeps a file in whole 4 KB
+// blocks, plus its metadata pair.
+inline size_t lib_need(size_t bytes) { return ((bytes + 4095) / 4096 + 2) * 4096; }
+
 // Room for a file of `bytes` given what the storage area has free.
 inline bool lib_fits(size_t bytes, size_t free_bytes) {
-  // LittleFS keeps a file in whole 4 KB blocks, plus its metadata pair.
-  const size_t need = ((bytes + 4095) / 4096 + 2) * 4096;
+  const size_t need = lib_need(bytes);
   return free_bytes >= need && free_bytes - need >= kLibReserve;
+}
+
+// An upload that would leave less than this free past the reserve, by the
+// library's kept figure, has the area's used space read afresh first. The
+// kept figure can drift low between restarts (media_store.h), and this way
+// the drift only ever costs a walk of the area, never a file let into an
+// area that is full.
+constexpr size_t kLibRecheck = 256 * 1024;
+inline bool lib_tight(size_t bytes, size_t free_bytes) {
+  return free_bytes < lib_need(bytes) + kLibReserve + kLibRecheck;
 }
 
 // The bytes of storage area a file of `bytes` takes, as LittleFS counts its

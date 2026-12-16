@@ -28,15 +28,18 @@ namespace esphome::gameday {
 // task alone. LittleFS has its own lock for the files.
 //
 // The storage area's size and used bytes are read once (space_fn, which on
-// the panel walks every block of the area under LittleFS's lock, up to
-// about 200 ms on a full library) and then kept: each picture saved, each
+// the panel walks every block of the area under LittleFS's lock: 1.25 s
+// with 164 pictures, measured 12/16) and then kept: each picture saved, each
 // picture deleted and each save of the index moves the used figure by the
 // blocks LittleFS gives that file (lib_file_bytes), plus each picture's
 // share of the folder's metadata (kLibMetaShare). So the list and each
 // upload answer from memory. The folder's metadata moves in whole blocks
 // as it fills and empties, so the figure can be a few blocks off what a
 // walk would say (the 64 KB reserve covers that); it assumes the library
-// is the only writer in the area, and a restart reads it afresh.
+// is the only writer in the area, and a restart reads it afresh. Folder
+// metadata that stays after deletes can leave it low, more so with each
+// round of uploads and deletes, so an upload that would come close to
+// full by the kept figure reads the area afresh first (lib_tight).
 class MediaStore {
  public:
   // The storage area's size and used bytes, or false when they couldn't be
@@ -122,6 +125,9 @@ class MediaStore {
   bool id_taken_(uint32_t id) const;  // a file of either kind has this id
   void path_(uint32_t id, uint8_t kind, char *out, size_t n) const;
   bool free_(size_t &free);
+  // Reads the area with space_fn and keeps the figure; false, keeping the
+  // old one, when the read fails. Never under lock_.
+  bool read_space_();
   // Under lock_: moves the kept used figure from a file of was bytes to one
   // of now bytes (0 for none).
   void used_moved_(size_t was, size_t now);

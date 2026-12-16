@@ -306,6 +306,22 @@ void MediaStore::used_moved_(size_t was, size_t now) {
     this->used_ = this->total_;
 }
 
+bool MediaStore::read_space_() {
+  // The read walks the area under LittleFS's lock, so it runs outside this
+  // one: the main loop's find() never waits on it. Only the web server task
+  // changes the files after setup, and this runs on it (or in setup), so
+  // nothing moves the figure between the read and its keeping. A read that
+  // fails leaves the kept figure as it was.
+  size_t t = 0, u = 0;
+  if (this->space_fn_ == nullptr || !this->space_fn_(t, u))
+    return false;
+  std::lock_guard<std::mutex> guard(this->lock_);
+  this->total_ = t;
+  this->used_ = u < t ? u : t;
+  this->space_read_ = true;
+  return true;
+}
+
 bool MediaStore::space(size_t &total, size_t &used) {
   total = used = 0;
   {
@@ -316,18 +332,10 @@ bool MediaStore::space(size_t &total, size_t &used) {
       return true;
     }
   }
-  // Not read yet, or the last read failed. The read walks the area under
-  // LittleFS's lock, so it runs outside this one: the main loop's find()
-  // never waits on it. Only the web server task changes the files after
-  // setup, and this runs on it (or in setup), so nothing moves the figure
-  // between the read and its keeping.
-  size_t t = 0, u = 0;
-  if (this->space_fn_ == nullptr || !this->space_fn_(t, u))
+  // Not read yet, or the last read failed.
+  if (!this->read_space_())
     return false;
   std::lock_guard<std::mutex> guard(this->lock_);
-  this->total_ = t;
-  this->used_ = u < t ? u : t;
-  this->space_read_ = true;
   total = this->total_;
   used = this->used_;
   return true;
@@ -427,6 +435,10 @@ void MediaStore::begin(size_t total) {
   this->up_failed_ = false;
   size_t room = 0;
   this->up_unread_ = this->ready_ && !this->free_(room);
+  // Close to full by the kept figure: read the area afresh, since the kept
+  // figure may have drifted low (lib_tight). A read that fails keeps it.
+  if (this->ready_ && !this->up_unread_ && total > 0 && ::espn::lib_tight(total, room) && this->read_space_())
+    this->free_(room);
   if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || this->up_unread_ ||
       !::espn::lib_fits(total, room)) {
     this->up_failed_ = true;  // commit() says which
@@ -569,6 +581,8 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
     return false;
   }
   this->listed_.store(this->count_, std::memory_order_relaxed);
+  // used_moved_ clamps the sum to the area's size, so the share added
+  // first never leaves the figure out of range.
   this->used_ += ::espn::kLibMetaShare;
   this->used_moved_(0, it.bytes);
   id = it.id;
