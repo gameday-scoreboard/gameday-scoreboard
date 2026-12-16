@@ -304,13 +304,29 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
     this->cancel_timeout("pending");
   }
   bool changed;
+  wifi_list::Front kind;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    kind = wifi_list::front_change(this->list_, ssid.c_str(), password.c_str());
     changed = wifi_list::put_front(this->list_, ssid.c_str(), password.c_str());
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
-    this->save_();
+    // A new network or password, or the owner's pick (a switch, a setup), is
+    // saved now. A rejoin that only lands on another saved network, which a
+    // flaky network with two in range can do on every drop, waits: the list
+    // is written at most once an hour for it. Lost to a restart first, the
+    // order costs one try of the old front network at boot (ESPHome gives
+    // way after one failed try, apply_()). No save at shutdown: after
+    // Factory Reset ESPHome's saves fail until the restart.
+    if (kind == wifi_list::Front::ORDER && !switched && !was_setup && !fell_back) {
+      if (!this->order_unsaved_) {
+        this->order_unsaved_ = true;
+        this->set_timeout("save-order", ORDER_SAVE_MS, [this]() { this->save_(); });
+      }
+    } else {
+      this->save_();
+    }
   }
   if (switched || was_setup || fell_back)
     this->apply_();
@@ -792,6 +808,11 @@ size_t SavedNetworks::count() {
 }
 
 void SavedNetworks::save_() {
+  // The whole list goes, so a reorder waiting for its hour goes with it.
+  if (this->order_unsaved_) {
+    this->order_unsaved_ = false;
+    this->cancel_timeout("save-order");
+  }
   std::lock_guard<std::mutex> lock(this->mutex_);
   this->pref_.save(&this->list_);
   global_preferences->sync();

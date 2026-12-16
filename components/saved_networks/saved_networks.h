@@ -213,6 +213,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // few seconds; the offline restart in gameday-common.yaml runs a minute
   // after the switch gave up.
   static constexpr uint32_t FALLBACK_MS = 20000;
+  // The longest a rejoin that only changed the order waits to be saved.
+  static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
   void apply_();  // hands the list to the Wi-Fi component; main loop only
@@ -241,6 +243,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   ESPPreferenceObject setup_pref_;
   // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
   std::atomic<bool> in_setup_{false};
+  // list_'s order differs from flash and a save is due within
+  // ORDER_SAVE_MS. Main loop only.
+  bool order_unsaved_{false};
   // What the last scan found, one entry per name, strongest first, under
   // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
   std::array<Nearby, MAX_SCANNED> scanned_{};

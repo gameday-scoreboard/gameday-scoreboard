@@ -178,8 +178,22 @@ void step(Input &in, NetworkList &list, Model &m) {
   const char *p = has_password ? password.c_str() : nullptr;
   switch (op) {
     case 0: {  // The panel joins a network (note_connected)
+      const Front kind = front_change(list, s, p);
+      const NetworkList before = list;
       const bool changed = put_front(list, s, p);
       require(changed == (has_ssid && model_put_front(m, ssid, password)), "put_front()'s result");
+      // The firmware defers the save of a reorder, so a reorder must hold
+      // the same networks and passwords, only moved.
+      require(changed || kind != Front::ORDER, "front_change() said reorder where put_front() changed nothing");
+      require(!changed || kind != Front::SAME, "front_change() said same where put_front() changed the list");
+      if (changed && kind == Front::ORDER) {
+        require(list.count == before.count, "a reorder changed the count");
+        for (size_t i = 0; i < before.count; i++) {
+          const int at = find(list, before.nets[i].ssid);
+          require(at >= 0 && strcmp(list.nets[at].password, before.nets[i].password) == 0,
+                  "a reorder lost a network or changed a password");
+        }
+      }
       break;
     }
     case 1: {  // Switch now to a saved network, which then connects
