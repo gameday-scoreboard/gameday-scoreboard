@@ -74,6 +74,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
 - 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
+- 🔌 A panel **After the game** turned off comes back on after a short power cut, where it could stay dark until you turned it on
 - ⏱️ On the device page, **After the final** shows a time set from the app or a backup that its list doesn't offer, like **4 min**, where the box was blank
 - ⏳ On the device page, a tap the panel takes and never answers, as when it loses power, says **Device did not respond** after 8 seconds and goes back, where the switch could stay as tapped and later changes were held for good. A banner, the FCC information and a test event say they happened only once the panel answers
 - 👆 On the device page, a tap on **Favorite teams** from **Live games** reaches the panel when it's showing your team's next games, and so do the switches and dropdowns after it, where the panel stayed on Live games and later changes were shown but never sent until a reload

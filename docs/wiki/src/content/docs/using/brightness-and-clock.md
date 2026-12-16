@@ -59,7 +59,7 @@ During the night schedule's hours, a team or mode picked in the app or on the de
 
 The panel always comes back on after a restart or a power cut.
 
-One exception: a panel that **After the game** turned off stays off through a restart, like the nightly update, so it doesn't light up at 3 AM. A power cut still brings it back on.
+One exception: a panel that **After the game** turned off stays off through a restart, like the nightly update, so it doesn't light up at 3 AM. A power cut still brings it back on, even one of a second or two.
 
 ## Game-day wake and after the game
 
