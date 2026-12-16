@@ -448,6 +448,27 @@ static void test_bytes_with_headers() {
     CHECK(pace.timed_out());
     CHECK(now_ms() <= limit + 200u * 5 * 1000);
   }
+  // The bench's link: the first byte 230 ms after the headers, then a byte
+  // every 5 s. Paced on that one byte alone, the next ask was 390 bytes,
+  // 32 minutes at this pace. Asking at most twice the last read, the read
+  // stops by the limit.
+  {
+    g_us = 0;
+    Link link{1000000, 230000, 230000, 5 * kSec};
+    CHECK(link.read(1) == 1);
+    CHECK(link.read(390) == 390);
+    CHECK(now_ms() == 230 + 390u * 5 * 1000);
+  }
+  {
+    g_us = 0;
+    Link link{1000000, 230000, 230000, 5 * kSec};
+    ReadPace pace(now_ms());
+    pace.set_limit(0, limit);
+    read_body(link, pace);
+    CHECK(pace.timed_out());
+    CHECK(now_ms() <= limit + 5 * 1000);
+    CHECK(now_ms() < kDeadlineMs);
+  }
   // A whole packet waiting (1400 bytes), then 10 B/s: the read that runs
   // past what was waiting asks for up to as much again, 65 s at this pace,
   // and the read still stops by the limit.

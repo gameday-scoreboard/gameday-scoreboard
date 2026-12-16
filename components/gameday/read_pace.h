@@ -107,11 +107,15 @@ class ReadPace {
   // amount asked for, or after a 20 s gap with nothing new, so on a link
   // that trickles, one 1 KB read can run for minutes past the limit. With a
   // limit set, ask for no more than the link's pace brings in the time
-  // left. The pace counts from the first read that had to wait: bytes that
-  // came in with the headers, or were already waiting, return at once and
-  // say nothing about the link. Until a read waits, the ask starts at one
-  // byte and doubles, so it overshoots what was waiting by no more than
-  // that much again.
+  // left, and no more than twice what the last read brought, starting at
+  // one byte. One byte's wait says little about a link (on a bench link
+  // sending a byte every 5 s, the first came 230 ms after the headers and
+  // made it look 20 times as fast), so a read takes at most about twice as
+  // long as the one before while the pace builds up. The pace counts from
+  // the first read that had to wait: bytes that came in with the headers,
+  // or were already waiting, return at once and say nothing about the
+  // link, and doubling past them overshoots by no more than that much
+  // again.
   size_t ask(uint32_t now, size_t max) {
     if (this->limit_ms_ != 0 && now - this->since_ms_ >= this->limit_ms_) {
       this->timed_out_ = true;
@@ -126,23 +130,25 @@ class ReadPace {
     this->asked_ms_ = now;
     if (this->limit_ms_ == 0 || max == 0)
       return max;
+    size_t cap = this->last_n_ == 0 ? 1 : 2 * this->last_n_;
+    if (cap > max)
+      cap = max;
     const uint32_t spent = now - this->paced_from_ms_;
     if (!this->paced_ || spent == 0)
-      return this->probe_ < max ? this->probe_ : max;
+      return cap;
     const uint32_t left = this->limit_ms_ - (now - this->since_ms_);
     const uint64_t want = (uint64_t) this->got_ * left / spent;
     if (want < 1)
       return 1;
-    return want < max ? (size_t) want : max;
+    return want < cap ? (size_t) want : cap;
   }
   // After a read off the socket, at `now`: `n` bytes came.
   void got(int n, uint32_t now) {
     if (n <= 0)
       return;
-    if (!this->paced_ && now == this->asked_ms_) {
-      this->probe_ *= 2;  // it was waiting: ask for more next time
-      return;
-    }
+    this->last_n_ = (size_t) n;
+    if (!this->paced_ && now == this->asked_ms_)
+      return;  // it was waiting: says nothing about the link
     if (!this->paced_) {
       // Some of these bytes may have been waiting: only the last one surely
       // came over the link while this read waited.
@@ -161,7 +167,7 @@ class ReadPace {
   uint32_t asked_ms_;           // when the last ask was made
   uint32_t paced_from_ms_{0};   // when the first read that waited was asked for
   bool paced_{false};           // a read has waited, so got_ / time is the pace
-  size_t probe_{1};             // the ask until then
+  size_t last_n_{0};            // bytes the last read brought
   uint32_t since_ms_{0};
   uint32_t limit_ms_{0};  // 0: no limit
   const std::atomic<bool> *abort_[2]{nullptr, nullptr};
