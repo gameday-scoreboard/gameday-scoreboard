@@ -864,6 +864,9 @@ static void test_round_rules() {
   CHECK(!f1_round_stops(false, 404));
   CHECK(!f1_round_stops(false, 500));
   CHECK(!f1_round_stops(false, 200));
+  // A reply cut off (its timeout, a dropped connection) stops the round too
+  CHECK(f1_round_stops(false, 200, true));
+  CHECK(!f1_round_stops(false, 200, false));  // a whole reply that didn't parse
 
   // The backoff a refused round starts is the refusal's: 5 minutes at least
   Backoff b;

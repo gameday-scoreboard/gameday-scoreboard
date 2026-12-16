@@ -2429,6 +2429,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
     // once by the task as it starts; only that task uses it.
     EspnConn *conn{nullptr};
+    // Its kept adsb.lol connection (fl_conn_()), the same way.
+    EspnConn *fl_conn{nullptr};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
@@ -2436,6 +2438,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The calling fetch task's kept connection, for the scoreboard, schedule
   // and game reads; nullptr off a fetch task.
   EspnConn *kept_conn_();
+  // The calling fetch task's kept adsb.lol connection, for Flights.
+  EspnConn *fl_conn_();
   // Main loop: idle fetch tasks close their kept connections now.
   void drop_kept_conns_();
   void run_job_();

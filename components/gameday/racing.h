@@ -1154,8 +1154,10 @@ inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
 
 // Whether a round's reads stop before the rest of its statistics: ESPN
 // refused one (403 or 429), so the rest would only be refused too, or one
-// got no answer at all, so the rest would each wait out the timeout.
-inline bool f1_round_stops(bool refused, int status) { return refused || status <= 0; }
+// got no answer at all or its reply was cut off (cut), so the rest would
+// each wait out the timeout. A 404 or a 500 answers at once: the round
+// goes on.
+inline bool f1_round_stops(bool refused, int status, bool cut = false) { return refused || status <= 0 || cut; }
 
 // Whether a round failed, so the next waits out a backoff (a refusal's
 // longer one) instead of coming kF1RoundMs later. Its order or status

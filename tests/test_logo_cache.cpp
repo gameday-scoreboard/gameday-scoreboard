@@ -110,8 +110,8 @@ static void test_missing() {
   run_task(c);
   tick(c, 10);
   CHECK(c.missing(url(1)));
-  // Past the first wait, 30 s at most, it is asked for again
-  fake_clock::now_ms += 60000;
+  // Past the first wait, 5 min at most for a 404, it is asked for again
+  fake_clock::now_ms += 300000;
   CHECK(c.get(url(1), true) == nullptr);
   CHECK(c.waiting(url(1)));
   CHECK(c.missing(url(1)));
@@ -491,6 +491,25 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     CHECK(!c.loop());
     CHECK(!c.waiting(dark));
     CHECK(http.requests == 2);
+    // On screen, it is asked for again only after 150 s at least (a 404
+    // waits like a refusal, 5 min to an hour), and then the plain one alone.
+    c.pin(dark, "");
+    tick(c, 149000);
+    run_task(c);
+    CHECK(http.requests == 2);
+    tick(c, 151000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.requests == 3);
+    CHECK(http.asked.size() == 3 && http.asked[2] == plain);
+    CHECK(c.missing(dark));
+    // Once ESPN has it, it loads from the plain address.
+    http.replies[plain] = {200, "PNG plain"};
+    tick(c, 3600000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[3] == plain);
+    CHECK(c.get(dark) != nullptr);
   }
   // A server error is not a missing logo.
   {
