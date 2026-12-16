@@ -1309,6 +1309,7 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(team.locator("option", { hasText: "Philadelphia Eagles" })).toHaveCount(1);
   await team.selectOption("nfl:21");
   await expectSet(request, { remote1: "team:nfl:21" });
+  await expect(page.locator("#toast")).toHaveText("The Philadelphia Eagles are on button 1 only, not in your favorites elsewhere");
   let st = await deviceState(request);
   expect(st.favs[2]).toMatchObject({ l: "nfl", id: 21, btn: true });
   // The button shows it as Another NFL team, the Eagles picked.
@@ -3399,6 +3400,20 @@ test("a splash shows for a few seconds, then is gone for screen readers too", as
   await expect(page.getByText("TOUCHDOWN DAL")).toBeHidden();
 });
 
+test("a team the panel never put on a button doesn't say it's there", async ({ page, request }) => {
+  await reset(request, { favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}] }, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  await toastLog(page);
+  const btn = page.locator("#remoteBtns .rbtn").nth(1);
+  await btn.locator("select").first().selectOption("pick:nfl");
+  await btn.locator("select.rteam").selectOption("nfl:21");
+  // The old page toasted the team as the post went out, before the failure.
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+});
+
 test("timezone follows the browser, or a zone picked by hand", async ({ page, request }) => {
   await reset(request, { tz: 0, tz_name: "US Eastern", tz_auto: true });
   await page.goto("/");
@@ -3422,6 +3437,48 @@ test("timezone follows the browser, or a zone picked by hand", async ({ page, re
   await expectSet(request, { tzauto: "1" });
   await expect(page.locator("#tzline")).toContainText("· set from this browser");
   await expect(page.locator("#tzline").getByRole("button", { name: "choose manually" })).toBeFocused();
+});
+
+test.describe("in New York", () => {
+  test.use({ timezoneId: "America/New_York" });
+  test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {
+    await reset(request);  // US Central, following the browser
+    await page.clock.install();
+    let refused = 0;
+    await page.route("**/gameday/set?*", (route) => { refused++; return route.fulfill({ status: 500, body: "" }); });
+    let reads = 0;
+    page.on("requestfinished", (r) => { if (new URL(r.url()).pathname === "/gameday/state") reads++; });
+    // A state read the test asks for: the panel's board update, then the
+    // page's 150 ms wait, run 50 ms at a time as the event may land late.
+    const read = async () => {
+      const n = reads;
+      await push(request);
+      await expect.poll(async () => { await page.clock.runFor(50); return reads; }).toBeGreaterThan(n);
+    };
+    // The zone goes out on the first read, so the toast log starts with the page.
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+      window.toastLog = [];
+      new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
+        .observe(document.querySelector("#toast"), { childList: true });
+    }));
+    await page.goto("/");
+    // The old page toasted the zone as the post went out, before the failure.
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    await expect.poll(() => refused).toBe(2);  // the post and its one retry
+    // From here only the test moves the clock. Three reads inside the 5 s
+    // wait send nothing.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+    for (let i = 0; i < 3; i++) await read();
+    expect(refused).toBe(2);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    // Past the wait, the next read sends it again, and this time it says so.
+    await page.unroute("**/gameday/set?*");
+    await page.clock.runFor(5000);
+    await read();
+    await expectSet(request, { tz: "0" });
+    await expect(page.locator("#toast")).toHaveText("Timezone set to US Eastern from this browser");
+    expect((await deviceState(request)).tz_name).toBe("US Eastern");
+  });
 });
 
 test("the panel picker posts the new layout", async ({ page, request }) => {
@@ -5193,6 +5250,95 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.", { timeout: 10000 });
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
+
+// The mock's "hang" takes the connection and never answers, as a panel that
+// lost power mid-request does. The tests move the page's clock past its
+// limit on an unanswered post (ANSWER_MS in app.js) once the post is held.
+const ANSWER_MS = 8000;
+const hang = (request, start, state) => request.post("/_reset", { data: { state, hang: start } });
+const hung = async (request, path) =>
+  (await (await request.get("/_log")).json()).filter((p) => p.hung && p.path.startsWith(path)).length;
+
+test("a Panel on tap the panel takes and never answers gives up after 8 seconds, once, and the switch goes back", async ({ page, request }) => {
+  await hang(request, "/light/");
+  await page.clock.install();
+  await page.goto("/");
+  const power = page.locator("#quickCtls .sw");
+  await expect(power).toHaveAttribute("aria-checked", "true");
+  await power.click();
+  await expect.poll(() => hung(request, "/light/")).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.");
+  await expect(power).toHaveAttribute("aria-checked", "true");
+  // post() says so only after its last try, so a second try would have been held too.
+  expect(await hung(request, "/light/")).toBe(1);
+});
+
+test("a setup screen post the panel never answers holds the settings after it for 8 seconds, not for good", async ({ page, request }) => {
+  await hang(request, "/gameday/set?walk=1", NEW_PANEL);
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /^Quick start/ })).toBeVisible();
+  await expect.poll(() => hung(request, "/gameday/set")).toBe(1);
+  await page.locator("#wizClose").click();
+  await tab(page, "display");
+  await page.locator('.sw[data-set="play"]').click();
+  await page.clock.fastForward(ANSWER_MS);
+  await expectSet(request, { play: "0" });
+  await expect.poll(() => walks(request)).toEqual(["1", "0"]);
+});
+
+for (const { name, open, tap, said } of [
+  {
+    name: "a banner",
+    open: async (page) => {
+      await tab(page, "customize");
+      await page.locator("#sayText").fill("Pizza's here!");
+    },
+    tap: "#sayGo",
+    said: "Banner up for 10 s",
+  },
+  {
+    name: "the FCC information",
+    open: async (page) => {
+      await tab(page, "device");
+      await page.getByText("FCC information", { exact: true }).click();
+    },
+    tap: "#fccShow",
+    said: "FCC information on the panel",
+  },
+  {
+    name: "a test event",
+    open: async (page) => {
+      await tab(page, "device");
+      await unfold(page, "#evCard");
+    },
+    tap: "#evTest",
+    said: "Test event sent to Home Assistant",
+  },
+]) {
+  test(`${name} the panel never answers says so after 8 seconds, never that it happened`, async ({ page, request }) => {
+    await hang(request, "/gameday/action");
+    await page.clock.install();
+    await page.goto("/");
+    await open(page);
+    // Every toast the page shows, so one replaced by the next still counts.
+    await page.locator("#toast").evaluate((t) => {
+      window.toasts = [];
+      new MutationObserver(() => window.toasts.push(t.textContent)).observe(t, { childList: true, characterData: true, subtree: true });
+    });
+    await page.locator(tap).click();
+    await expect.poll(() => hung(request, "/gameday/action")).toBe(1);
+    const toast = page.locator("#toast");
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(toast).toHaveText("Device did not respond (no answer)");
+    expect(await page.evaluate(() => window.toasts)).not.toContain(said);
+    // The toast only says it happened once the panel has answered.
+    await reset(request);
+    await page.locator(tap).click();
+    await expect(toast).toHaveText(said);
+  });
+}
 
 // A dropdown keeps the focus once a choice is made.
 for (const { id, on, card, state, was, pick, sent } of [

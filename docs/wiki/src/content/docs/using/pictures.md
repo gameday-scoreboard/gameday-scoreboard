@@ -74,6 +74,8 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 
 The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones. The device page fetches the pictures only once you open the Pictures tab, and each one as it scrolls into view, so a big library of GIFs doesn't slow the panel's answers on the other tabs.
 
+If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
+
 ### Add a video clip
 
 The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:

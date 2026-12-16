@@ -125,78 +125,171 @@ bool MediaStore::setup(const char *dir, FreeFn free_bytes, PngCheck png_ok) {
   // it for a new picture.
   this->next_id_ = (random_start() & 0x00FFFFFF) | 1;
   snprintf(path, sizeof(path), "%s/index.bin", this->dir_);
+  char bad[64];
+  snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
   // The list is known when the index read cleanly, or when there is none
   // (a new library). Otherwise the picture files are kept: an index this
   // build can't read (a read error, or one a later release wrote) is set
-  // aside as index.bad, and the files stay for a build that can.
-  bool known = false;
-  int why = 0;  // errno when the index didn't open; 0 when it opened but didn't read
-  const int fd = ::open(path, O_RDONLY);
-  if (fd >= 0) {
-    ::espn::LibIndexHead head{};
-    if (read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
-        head.version == ::espn::kLibIndexVersion && head.count <= kLibMax &&
-        read_all(fd, this->items_, sizeof(LibItem) * head.count)) {
-      this->count_ = head.count;
-      this->next_id_ = head.next_id == 0 ? 1 : head.next_id;
-      known = true;
+  // aside as index.bad, and the files stay for a start or a build that can.
+  int count = 0;
+  uint32_t next = this->next_id_;
+  const int got = this->read_index_(path, this->items_, count, next);
+  if (got == 1) {
+    this->count_ = count;
+    this->next_id_ = next;
+  }
+  const bool known = got == 1 || got == -ENOENT;
+  // A list an earlier start set aside that reads cleanly now (its open
+  // failed once, say) joins this one: its pictures not listed go ahead
+  // of the ones that are, which were added after them.
+  int taken = 0;
+  bool bad_whole = false;  // index.bad read, and every picture in it is listed now
+  {
+    LibItem *old = static_cast<LibItem *>(::espn::psram_alloc(sizeof(LibItem) * kLibMax));
+    int nold = 0;
+    uint32_t old_next = 0;
+    if (this->read_index_(bad, old, nold, old_next) == 1) {
+      bad_whole = true;
+      // The ones to take back, gathered at the front of old.
+      for (int j = 0; j < nold; j++) {
+        bool listed = old[j].id == 0;
+        for (int i = 0; i < this->count_ && !listed; i++)
+          listed = this->items_[i].id == old[j].id;
+        for (int i = 0; i < taken && !listed; i++)
+          listed = old[i].id == old[j].id;
+        if (listed)
+          continue;
+        if (this->count_ + taken >= kLibMax) {
+          bad_whole = false;
+          continue;
+        }
+        old[taken++] = old[j];
+      }
+      // They were added first, so they go first.
+      std::memmove(this->items_ + taken, this->items_, sizeof(LibItem) * this->count_);
+      std::memcpy(this->items_, old, sizeof(LibItem) * taken);
+      this->count_ += taken;
+      if (old_next > this->next_id_)
+        this->next_id_ = old_next;
+      ESP_LOGW(TAG, "Took back %d pictures from the index an earlier start set aside%s", taken,
+               bad_whole ? "" : "; the library is full, so the rest stay set aside");
     }
-    ::close(fd);
-  } else {
-    why = errno;
-    known = why == ENOENT;
+    ::espn::psram_free(old);
   }
   if (!known) {
-    char bad[64];
-    snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
-    if (why != 0)
-      ESP_LOGW(TAG, "The library's index didn't open (errno %d)", why);
+    if (got < 0)
+      ESP_LOGW(TAG, "The library's index didn't open or read (errno %d)", -got);
     else
       ESP_LOGW(TAG, "The library's index didn't read: a damaged file, or one a later release wrote");
     // With the index not set aside, the first save would replace it and a
     // later start would take its pictures for strays, so the library stays
-    // off until a start that can set it aside.
+    // off until a start that can set it aside. Any pictures taken back
+    // from an older index.bad are saved below, before anything else; if
+    // that save fails, the older list is lost (its files stay) once this
+    // rename replaces it, which takes two failed starts and a failed save.
     if (::rename(path, bad) != 0) {
       ESP_LOGW(TAG, "Couldn't keep the index as index.bad (errno %d); the library is off until the next start", errno);
       return false;
     }
-    ESP_LOGW(TAG, "Kept it as index.bad with every picture file; starting an empty list");
+    ESP_LOGW(TAG, "Kept it as index.bad with every picture file");
   }
-  // A picture whose file is gone or cut short leaves the list.
+  // A picture whose file is gone or cut short leaves the list. A file that
+  // couldn't be looked up (a flash read error) may still be there, so its
+  // picture stays, and this start removes no strays.
   int kept = 0;
+  bool unsure = false;
   for (int i = 0; i < this->count_; i++) {
     LibItem &it = this->items_[i];
     it.name[sizeof(it.name) - 1] = '\0';
     this->path_(it.id, it.kind, path, sizeof(path));
     struct stat st;
-    if (it.id != 0 && ::stat(path, &st) == 0 && (size_t) st.st_size == it.bytes)
+    const int err = it.id == 0 ? ENOENT : ::stat(path, &st) == 0 ? 0 : errno;
+    if (err == 0 && (size_t) st.st_size == it.bytes) {
       this->items_[kept++] = it;
-    else
+    } else if (err != 0 && err != ENOENT) {
+      ESP_LOGW(TAG, "Picture %u's file couldn't be looked up (errno %d): kept", (unsigned) it.id, err);
+      this->items_[kept++] = it;
+      unsure = true;
+    } else {
       ESP_LOGW(TAG, "Picture %u has no file: dropped from the list", (unsigned) it.id);
+    }
     if (it.id >= this->next_id_)
       this->next_id_ = it.id + 1;
   }
-  const bool dropped = kept != this->count_;
+  const bool changed = kept != this->count_ || taken > 0;
   this->count_ = kept;
   this->listed_.store(kept, std::memory_order_relaxed);
   this->ready_ = true;
-  // Files no list names go only while no unread index is kept: with one,
-  // they may be the pictures it lists.
-  struct stat bad_st;
-  char bad_path[64];
-  snprintf(bad_path, sizeof(bad_path), "%s/index.bad", this->dir_);
-  if (known && ::stat(bad_path, &bad_st) != 0)
-    this->remove_strays_();
-  if (dropped) {
+  bool saved = true;
+  if (changed) {
     std::lock_guard<std::mutex> guard(this->lock_);
-    this->save_index_();
+    saved = this->save_index_();
   }
+  // index.bad goes once every picture in it is in a saved list. (Set
+  // aside on this start, it is the unread index instead, and stays.)
+  if (known && bad_whole && saved && ::unlink(bad) == 0)
+    ESP_LOGW(TAG, "Removed index.bad: its pictures are in the list");
+  // Files no list names go only while no unread index is kept (with one,
+  // they may be the pictures it lists) and every listed file was looked
+  // up. An index.bad whose lookup fails any other way counts as kept.
+  struct stat bad_st;
+  const bool bad_gone = ::stat(bad, &bad_st) != 0 && errno == ENOENT;
+  if (known && !unsure && bad_gone)
+    this->remove_strays_();
   size_t room;
   if (this->free_(room))
     ESP_LOGI(TAG, "Media library: %d pictures, %u KB free", this->count_, (unsigned) (room / 1024));
   else
     ESP_LOGW(TAG, "Media library: %d pictures, free space unread", this->count_);
   return true;
+}
+
+// Reads an index file into `into` (kLibMax items, or nullptr to only
+// check it): 1 when it read cleanly with this build's magic and version, 0
+// when it read but isn't such a list (damaged, cut short, or a later
+// release's), else minus the errno of the failed open or read. count and
+// next_id change only on 1.
+int MediaStore::read_index_(const char *path, LibItem *into, int &count, uint32_t &next_id) const {
+  const int fd = ::open(path, O_RDONLY);
+  if (fd < 0)
+    return errno > 0 ? -errno : -EIO;
+  // read_all stops at the end of the file without touching errno, so only
+  // a read error leaves it set.
+  errno = 0;
+  ::espn::LibIndexHead head{};
+  bool ok = read_all(fd, &head, sizeof(head)) && head.magic == ::espn::kLibIndexMagic &&
+            head.version == ::espn::kLibIndexVersion && head.count <= kLibMax;
+  if (ok && into != nullptr) {
+    ok = read_all(fd, into, sizeof(LibItem) * head.count);
+  } else if (ok) {
+    LibItem chunk[4];
+    for (uint32_t left = head.count; ok && left > 0;) {
+      const uint32_t n = left < 4 ? left : 4;
+      ok = read_all(fd, chunk, sizeof(LibItem) * n);
+      left -= n;
+    }
+  }
+  const int err = errno;
+  ::close(fd);
+  if (!ok)
+    return err > 0 ? -err : 0;
+  count = head.count;
+  next_id = head.next_id == 0 ? 1 : head.next_id;
+  return 1;
+}
+
+// The owner emptied the library, so an index set aside on an earlier
+// start that this build can't read (damaged, or a later release's) goes
+// too: the next start then removes the files it listed, which no one could
+// delete from the page. One that reads is joined back at the next start,
+// and one that fails to open or read is kept: it may read next time.
+void MediaStore::drop_unread_index_() {
+  char bad[64];
+  snprintf(bad, sizeof(bad), "%s/index.bad", this->dir_);
+  int count = 0;
+  uint32_t next = 0;
+  if (this->read_index_(bad, nullptr, count, next) == 0 && ::unlink(bad) == 0)
+    ESP_LOGW(TAG, "Removed index.bad with the last picture: files no list names go at the next start");
 }
 
 bool MediaStore::id_taken_(uint32_t id) const {
@@ -573,6 +666,8 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
         this->items_[k++] = this->items_[i];
     this->count_ = k;
     this->listed_.store(k, std::memory_order_relaxed);
+    if (k == 0)
+      this->drop_unread_index_();
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
   for (int j = 0; j < found; j++) {

@@ -1,7 +1,6 @@
 {
   "rows": {
     "Setup walkthrough": "The docs name the row by its button, Run setup.",
-    "Timezone": "The picker that opens under choose manually; the docs name the row Time.",
     "Last restart": "Described in Diagnostics as why the panel last restarted, without the row's name.",
     "Trouble since power on": "Described in Diagnostics as any crash, freeze or power dip since it was plugged in, without the row's name.",
     "Free memory": "Described in Diagnostics as the free memory, without the row's name in bold.",
