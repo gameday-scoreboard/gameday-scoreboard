@@ -1862,21 +1862,22 @@ void GamedayComponent::fx_show_() {
 }
 
 void GamedayComponent::set_fx_held(bool on) {
-  if (on == this->fx_held_)
+  FxState &f = this->fx_();
+  if (on == f.held)
     return;
-  this->fx_held_ = on;
+  f.held = on;
   const uint32_t now = millis();
   if (on) {
-    this->fx_held_ms_ = now;
+    f.held_ms = now;
     return;
   }
   // The effect up when Show now came keeps the rest of its time.
   if (this->fx_player_.list != 0)
-    this->fx_player_.next_ms += now - this->fx_held_ms_;
+    this->fx_player_.next_ms += now - f.held_ms;
 }
 
 void GamedayComponent::fx_tick_() {
-  if (this->fx_held_)
+  if (this->fx_held())
     return;  // paused under Show now (set_fx_held)
   if (!::espn::fx_due(this->fx_player_, millis()))
     return;
@@ -8058,7 +8059,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   if (rad) {
     // Read the new distance now; until then the page draws the planes within
     // it. The next read finds out again whether the sky is empty.
-    this->fl_far_ = false;
+    this->fl_data_.far = false;
     this->fl_rx_ms_ = 0;
     this->fl_lol_ms_ = 0;
   }
@@ -8096,15 +8097,15 @@ uint32_t GamedayComponent::fl_wait_s_() const {
 }
 
 int GamedayComponent::fl_route_index_() const {
-  return ::espn::fl_route_plane(this->fl_data_.sky, this->fl_card_index_(), this->fl_far_);
+  return ::espn::fl_route_plane(this->fl_data_.sky, this->fl_card_index_(), this->fl_data_.far);
 }
 
 int GamedayComponent::fl_card_index_() const {
-  if (this->fl_card_[0] == '\0')
+  if (this->fl_data_.card[0] == '\0')
     return -1;
   const ::espn::Sky &sky = this->fl_data_.sky;
   for (uint8_t i = 0; i < sky.n; i++)
-    if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
+    if (strcmp(sky.p[i].hex, this->fl_data_.card) == 0)
       return i;
   return -1;
 }
@@ -8362,18 +8363,18 @@ void GamedayComponent::apply_fl_job_() {
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   this->fl_read_ms_ = now;
-  this->fl_read_far_km_ = j.fl_radius_km;
+  this->fl_data_.read_far_km = j.fl_radius_km;
   // Looking farther out: no plane within the distance, so the next reads go
   // farther until one is within it again.
   const bool far = ::espn::fl_far_after(this->fl_.empty, sky, this->fl_radius_km_());
-  if (far != this->fl_far_) {
+  if (far != this->fl_data_.far) {
     // The next read, when it is due, goes to the new distance: a far read
     // holds the planes within the distance too, so nothing is read twice.
-    this->fl_far_ = far;
+    this->fl_data_.far = far;
     ESP_LOGI(TAG, far ? "Flights: no planes within the distance, looking farther out"
                       : "Flights: a plane within the distance again");
   }
-  const int card = ::espn::fl_card_after(sky, this->fl_radius_km_(), this->fl_card_, this->fl_card_ms_, now,
+  const int card = ::espn::fl_card_after(sky, this->fl_radius_km_(), this->fl_data_.card, this->fl_data_.card_ms, now,
                                          (::espn::FlRareMode) this->fl_.rare, (::espn::FlRareKind) this->fl_.kind);
   ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
            rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
@@ -8431,8 +8432,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   };
   if (in.home && in.fresh) {
     planes_within(this->fl_radius_km_());
-    for (uint8_t i = 0; i < sky.n && this->fl_card_[0] != '\0'; i++)
-      if (strcmp(sky.p[i].hex, this->fl_card_) == 0)
+    for (uint8_t i = 0; i < sky.n && this->fl_data_.card[0] != '\0'; i++)
+      if (strcmp(sky.p[i].hex, this->fl_data_.card) == 0)
         card = i;
     if (card < 0)
       card = ::espn::pick_card(sky, nullptr, (::espn::FlRareMode) this->fl_.rare,
@@ -8456,7 +8457,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     // No plane within the distance: what the owner picked for an empty sky
     const bool forecast =
         this->wx_forecast_.valid && this->wx_read_ms_ != 0 && now - this->wx_read_ms_ < ::espn::kWxFreshMs;
-    const ::espn::FlEmpty pick = ::espn::fl_empty_screen(this->fl_.empty, this->fl_far_, forecast, this->clock_set_());
+    const ::espn::FlEmpty pick =
+        ::espn::fl_empty_screen(this->fl_.empty, this->fl_data_.far, forecast, this->clock_set_());
     if (pick == ::espn::FlEmpty::WEATHER) {
       v.weather = true;
       return false;
@@ -8476,7 +8478,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       planes_within(far_km);
       if (sky.n == 0) {
         char sub[48];
-        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_read_far_km_, far_km);
+        ::espn::fl_far_none(sub, sizeof(sub), far, this->fl_data_.read_far_km, far_km);
         ::espn::fl_message(v, "Quiet sky", sub);
         return false;
       }
@@ -8507,8 +8509,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     s.hour = (int8_t) this->time_->now().hour;
   // A rare plane's banner for its first 20 s on the card, counted from when
   // the page came up if it took the card while another page showed.
-  if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_card_) == 0 &&
-      ::espn::fl_rare_banner_on(now, this->fl_card_ms_, this->fl_on_ms_))
+  if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_data_.card) == 0 &&
+      ::espn::fl_rare_banner_on(now, this->fl_data_.card_ms, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
   ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
   return true;
@@ -9691,7 +9693,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     fl["err"] = ::espn::fl_err_word(this->fl_err_);
     fl["place"] = (const char *) this->wx_.place;
     fl["radius"] = (const char *) radius;
-    fl["far"] = this->fl_far_;
+    fl["far"] = this->fl_data_.far;
     const ::espn::IssLook iss = this->fl_iss_now_(millis());
     fl["iss_up"] = (int) lroundf(iss.up_deg);
   }
