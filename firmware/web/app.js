@@ -5422,7 +5422,13 @@ const homeColleges = (state) => {
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#modal").classList.contains("open")) closePicker(); });
+  // Escape closes only the chooser: setup, which can open it, listens for
+  // Escape on the document after this and would close too.
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !$("#modal").classList.contains("open")) return;
+    closePicker();
+    ev.stopImmediatePropagation();
+  });
 
   // ---- timezone suggestion from the browser --------------------------------
   // Browsers report an IANA zone; the device's list carries one IANA name per
@@ -5755,7 +5761,9 @@ const homeColleges = (state) => {
   // took it (landedAs). The panel answers a set before it saves, and a save
   // that fails skips the restart, so a panel still up 5 seconds on without it
   // never took it. One that went down is checked again after the reload.
-  const waitForReboot = (fromVersion, line, want) => {
+  // gaveUp, if given, runs when the page stops waiting without a reload: the
+  // change didn't save, the update didn't install, or five minutes passed.
+  const waitForReboot = (fromVersion, line, want, gaveUp) => {
     // The 5 second read assumes a panel that took the change is down by then:
     // panel_layout restarts 1 second after the save. A panel still up then,
     // without the change, never took it.
@@ -5810,6 +5818,7 @@ const homeColleges = (state) => {
             renderGone();
             toast("The panel didn't save that change, so it isn't restarting. Try again.");
             connect();
+            if (gaveUp) gaveUp();
             return;
           }
           if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
@@ -5819,6 +5828,7 @@ const homeColleges = (state) => {
             renderGone();
             toast("The update didn't install. Try again.");
             connect();
+            if (gaveUp) gaveUp();
             return;
           }
         }
@@ -5830,6 +5840,7 @@ const homeColleges = (state) => {
       restart = "";
       renderGone();
       connect();
+      if (gaveUp) gaveUp();
     };
     setTimeout(tick, 3000);
   };
@@ -6907,20 +6918,30 @@ const homeColleges = (state) => {
         const z = SIZES.find((x) => x.v === wiz.size);
         if (!z || z.v === sizeNow()) return true;
         const path = wiz.path, i = wiz.i;
-        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
-        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        const here = () => wiz && wiz.path === path && wiz.i === i;
+        const hold = (on) => {
+          for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = on;
+          $("#wizNext").disabled = $("#wizSkip").disabled = on;
+        };
+        hold(true);
         setGD({ panels: z.v }).then((ok) => {
-          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!here()) return;
           if (!ok) {
-            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
-            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            hold(false);
             toast("The panel didn't take the size. Try again.");
             return;
           }
           // The restart reloads this page; setup opens again at the screen after this one.
           saveResume(path, i + 1);
           $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
-          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+          // The size is read back: a save that failed, or a panel not back in
+          // five minutes, leaves this screen as it was to try again.
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.", { panels: z.v }, () => {
+            takeResume();
+            if (!here()) return;
+            hold(false);
+            $("#wizSizeLine").textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+          });
         });
         return false;
       },
