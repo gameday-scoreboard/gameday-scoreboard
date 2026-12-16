@@ -63,6 +63,8 @@ There are three ways to add a network:
 - **The Game Day app** finds the panel over Bluetooth and hands it the network and password. While the panel joins, it shows **Joining** and the network's name. See [The Game Day app](/get-started/the-app/).
 - **The panel's hotspot.** While it shows **Scan to set up**, the panel starts its own Wi-Fi network named **Game Day** and six letters and numbers, like **Game Day 2f6a70**. The screen shows the name. Join it from any phone or laptop and a setup page opens. Pick your Wi-Fi network, enter the password and save.
 
+A new panel's hotspot has no password, so the first setup needs nothing typed. The first time the panel joins a Wi-Fi network, it makes a password for its hotspot: eight letters and numbers, like **pw K7MQ3XRD** on the screen. From then on the hotspot asks for it, and the panel's screen shows it under the hotspot's name, so only someone standing at the panel can join. The password stays the same until a [Factory reset](/using/buttons-and-resets/#factory-reset), which makes the hotspot open again for the next owner.
+
 A network the panel joins through the app or the hotspot goes to the top of the list. The six characters in the hotspot's name are the same as in the panel's address, so two panels in one house are easy to tell apart. See [Set up your panel](/get-started/setup/).
 
 Taking the panel somewhere new? Add that network on the device page before you go, and the panel joins it when it gets there. If you didn't, it says **Lost Wi-Fi** when it can't find any saved network, and the app can reach it over Bluetooth, as below, so you can give it the new network there. To put it into setup straight away, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
@@ -104,7 +106,7 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 - The panel asks for that press so nobody nearby can move it onto their own network while your Wi-Fi is down. Its screen says **Press the top button** until you do, then **Scan to fix**. After the press, the app has 3 minutes to connect, and once it's connected there's no time limit. A short press here doesn't turn the screen off. On a DIY panel, press the board's **BOOT** button instead.
 - Setting up a new panel, or one after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), needs no press.
 - After a minute without its network, a panel that was on it earlier restarts itself once, to recover. It never restarts while the app is connected to it.
-- Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
+- Without the app, press the top button and join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi, and after the press the screen takes turns showing its name and password.
 
 When the network comes back, the panel rejoins and the board comes back by itself.
 

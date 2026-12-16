@@ -720,19 +720,30 @@ script:
             // Wi-Fi we already had went away. Keep saying so rather than
             // "Connecting to <network>", which reads like a first boot and
             // does not tell the customer what to do about it. No hotspot turn
-            // here, even once the fallback AP is up, for the same reason.
-            id(boot_qr_cycle).execute(provisioning ? 0 : 2, false);
+            // here for the same reason, until someone at the panel presses the
+            // button: then the hotspot, whose password only the screen shows
+            // (components/saved_networks/hotspot_key.h), gets a turn.
+            auto *imp = improv_ble::global_improv_component;
+            // Bluetooth setup waits for the button (improv_ble in
+            // gameday-common.yaml): say to press it, then to scan.
+            const bool press = imp != nullptr && imp->get_improv_state() == improv::STATE_AWAITING_AUTHORIZATION;
+            const bool pressed = imp != nullptr && imp->needs_button() &&
+                                 imp->get_improv_state() == improv::STATE_AUTHORIZED;
+            const char *key = id(gd_networks).hotspot_password();
+            const bool hotspot = pressed && w->is_ap_active() && key[0] != '\0';
+            id(boot_qr_cycle).execute(provisioning ? 0 : 2, hotspot);
             id(boot_view).execute(wide && !provisioning,
                                   !provisioning && (wide || id(boot_qr_frame) == 1));
             if (provisioning) {
               const std::string joining = w->get_sta().get_ssid().str();
               id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
+            } else if (hotspot && id(boot_qr_frame) == 2) {
+              const std::string &name = App.get_name();
+              const std::string last = std::string("pw ") + key;
+              if (strcmp(lv_label_get_text(id(boot_ld)), last.c_str()) != 0)
+                id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), last, true);
             } else {
               if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
-              // Bluetooth setup waits for the button (improv_ble in
-              // gameday-common.yaml): say to press it, then to scan.
-              auto *imp = improv_ble::global_improv_component;
-              const bool press = imp != nullptr && imp->get_improv_state() == improv::STATE_AWAITING_AUTHORIZATION;
               const char *third = press ? "Press the" : "Trying again";
               const char *fourth = press ? "${setup_button}" : "Scan to fix";
               // Only when the lines change: boot_set_lines takes copies of
