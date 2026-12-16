@@ -2385,10 +2385,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     StaticTask task;
     GamedayComponent *owner{nullptr};
     std::atomic<bool> idle{false};  // its job ended and it waits for the next
+    // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
+    // once by the task as it starts; only that task uses it.
+    EspnConn *conn{nullptr};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
   static void worker_(void *arg);
+  // The calling fetch task's kept connection, for the scoreboard, schedule
+  // and game reads; nullptr off a fetch task.
+  EspnConn *kept_conn_();
   void run_job_();
   void apply_job_();
   void start_clock_job_();
@@ -3117,6 +3123,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the fetch task, read by the main loop.
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
+  std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
   // The last ESPN read through open_() (every read but logos and the probe):
   // its HTTP status (0 for no answer)
   // and millis() when it came, 0 before the first. Fetch task, HTTP task.
