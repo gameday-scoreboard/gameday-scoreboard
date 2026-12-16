@@ -6673,6 +6673,54 @@ test("a panel built at home is asked which panels it drives first, and setup goe
   expect((await sets(request)).filter((q) => "panels" in q)).toEqual([{ panels: "2" }]);
 });
 
+// A panel whose flash write fails answers the set and keeps its size, so it
+// never restarts: the screen reads the size back, says so, and opens again.
+test("the size screen: a size the panel didn't save says so, and Next and Skip work again", async ({ page, request }) => {
+  await reset(request, HOME_BUILT, ["nosave"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await toastLog(page);
+  await page.locator('#wizBody .panelpick[data-v="2"]').click();
+  await page.locator("#wizNext").click();
+  await expectSet(request, { panels: "2" });
+  await expect(page.locator("#wizSizeLine")).toHaveText(
+    "Restarting as 128x64. Setup goes on when the panel is back, in about 10 seconds.");
+  await expect(page.locator("#wizNext")).toBeDisabled();
+  const NOT_SAVED = "The panel didn't save that change, so it isn't restarting. Try again.";
+  await expect(page.locator("#toast")).toHaveText(NOT_SAVED, { timeout: 15000 });
+  expect(await page.evaluate(() => window.toastLog)).toEqual([NOT_SAVED]);
+  await expect(page.locator("#gone")).toBeHidden();
+  await expect(wizTitle(page)).toHaveText("Which panels does it drive?");
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 128x64.");
+  await expect(page.locator("#wizNext")).toBeEnabled();
+  await expect(page.locator("#wizSkip")).toBeEnabled();
+  await expect(page.locator("#wizBody .panelpick:disabled")).toHaveCount(0);
+  expect((await deviceState(request)).panels).toBe(1);
+  // Setup isn't promised past the size screen any more: a reload opens at Welcome.
+  await page.reload();
+  await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
+});
+
+test("Escape in the team chooser over setup closes only the chooser", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await page.locator("#wizSearch").click();
+  await expect(page.locator("#modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#modal")).toBeHidden();
+  await expect(page.locator("#wiz")).toBeVisible();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  // With the chooser shut, Escape closes setup, which sends walk=0 once.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#wiz")).toBeHidden();
+  await expect.poll(async () => (await walks(request)).filter((w) => w === "0")).toEqual(["0"]);
+});
+
 test("the size screen: Skip and the size it runs at change nothing, and a ready-made unit or older firmware is never asked", async ({ page, request }) => {
   await reset(request, HOME_BUILT);
   await page.goto("/");
