@@ -5342,7 +5342,7 @@ test("the backup section shows without a download at page open, and hides when E
 // clock they move themselves, and count what the page has done: liveEvents,
 // the stream's events after its opening list (ESPHome's state shape, no
 // name) that the page has handled; stateRead, the state reads whose answer
-// it has taken in. A hidden tab is set by hand (tabHidden), as headless
+// it has taken in; setsHandled, the saves whose answer it has handled. A hidden tab is set by hand (tabHidden), as headless
 // Chromium shows every page.
 const stateReads = (page) => {
   const reads = { n: 0 };
@@ -5360,6 +5360,19 @@ const counted = (page) => page.addInitScript(() => {
       try { fn.call(this, ev); } finally { if (JSON.parse(ev.data).name === undefined) window.liveEvents++; }
     };
     return listen.call(this, type, f, opts);
+  };
+  // A save's answer is handled in the promise callbacks that follow its
+  // fetch. A message is a task, which the page's clock doesn't hold, and it
+  // runs after those callbacks, so this counts saves the page has handled.
+  window.setsHandled = 0;
+  const fetch0 = window.fetch;
+  window.fetch = function (url, init) {
+    const p = fetch0.call(this, url, init);
+    if (String(url).startsWith("/gameday/set")) {
+      const done = () => { const c = new MessageChannel(); c.port1.onmessage = () => { window.setsHandled++; }; c.port2.postMessage(0); };
+      p.then(done, done);
+    }
+    return p;
   };
   // fetchState doesn't wait on anything after the body, so once this
   // counts, the read is done.
@@ -5481,6 +5494,7 @@ test("a read asked for while one is out runs after it only to read back a save",
   await expect.poll(() => reads.n).toBe(3);
   await field.click();
   await expectSet(request, { field: "0" });
+  await expect.poll(() => pageCount(page, "setsHandled")).toBe(1);
   await page.clock.runFor(500);  // its read-back, asked for while the read is held
   await settled(page);
   expect(reads.n).toBe(3);
