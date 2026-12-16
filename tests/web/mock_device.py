@@ -26,9 +26,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          list (400 for the one it is on); switch=<ssid> joins one at
                          once, or fails for a name in WIFI_BAD; scan=1. GET marks the
                          names in WIFI_NEARBY seen, and after a scan lists WIFI_SCAN
-                         under "nearby". With the reset body's "wifimove" (seconds),
-                         a forget that moves lists no network connected until that
-                         long has passed
+                         under "nearby". With the reset body's "wifimove" (a count),
+                         a forget that moves lists no network connected in that many
+                         GETs after it, as while the panel joins the next one
   GET  /gameday/settings the settings backup (components/gameday/settings_doc.h)
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
@@ -540,9 +540,9 @@ REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
-# "move_s": how long a forget's move takes before the next network shows
-# connected, and "join_at" when that one does (0: no move under way).
-WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_s": 0, "join_at": 0}
+# "move_reads": how many GETs after a forget's move list no network connected,
+# and "join_in" how many are left (0: the next network shows connected).
+WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_reads": 0, "join_in": 0}
 # The networks the mock panel's scans see, and the ones a switch can't join.
 WIFI_NEARBY = {"Home", "iPhone", "Cabin", "Attic"}
 # What a scan finds, as GET /gameday/wifi lists it under "nearby" (strongest
@@ -2489,9 +2489,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/wifi":
             if WIFI["list"] is None:
                 return self._json(404, {"error": "unknown route"})
-            if WIFI["join_at"] and time.time() >= WIFI["join_at"]:
-                WIFI["join_at"] = 0
-                if WIFI["list"]:
+            if WIFI["join_in"]:
+                WIFI["join_in"] -= 1
+                if not WIFI["join_in"] and WIFI["list"]:
                     WIFI["list"][0]["connected"] = True
             doc = {"networks": [dict(n, seen=n["ssid"] in WIFI_NEARBY) for n in WIFI["list"]], "max": 5,
                    "scanning": False, "nearby": copy.deepcopy(WIFI_SCAN) if WIFI["scanned"] else []}
@@ -2604,8 +2604,8 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
-            WIFI["move_s"] = float(body.get("wifimove") or 0)
-            WIFI["join_at"] = 0
+            WIFI["move_reads"] = int(body.get("wifimove") or 0)
+            WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
@@ -2683,9 +2683,9 @@ class Handler(BaseHTTPRequestHandler):
             gone = next(n for n in WIFI["list"] if n["ssid"] == q["forget"])
             moving = gone["connected"] and len(keep) > 0
             if moving:
-                keep = [dict(n, connected=(i == 0 and not WIFI["move_s"])) for i, n in enumerate(keep)]
-                if WIFI["move_s"]:
-                    WIFI["join_at"] = time.time() + WIFI["move_s"]
+                keep = [dict(n, connected=(i == 0 and not WIFI["move_reads"])) for i, n in enumerate(keep)]
+                # One more than the GETs that list none: the one that lists it connected.
+                WIFI["join_in"] = WIFI["move_reads"] + 1 if WIFI["move_reads"] else 0
             WIFI["list"] = keep
             return self._json(200, {"ok": True, "moving": moving})
         if u.path == "/gameday/picture":

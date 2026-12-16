@@ -4031,8 +4031,8 @@ test("the Add network form lists the networks the panel can see, and a tap fills
 });
 
 test("after a forget moves the panel, the list is read until the next network shows connected", async ({ page, request }) => {
-  // The mock panel is off Wi-Fi for 3 s before it joins iPhone.
-  await request.post("/_reset", { data: { wifi: [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }], wifimove: 3 } });
+  // The mock panel lists no network connected for two reads after the forget, then iPhone.
+  await request.post("/_reset", { data: { wifi: [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }], wifimove: 2 } });
   await page.goto("/");
   await tab(page, "device");
   await unfold(page, "#netsCard");
@@ -4099,6 +4099,31 @@ test("a nearby network whose name ends in a space is saved with it; a typed name
   await page.locator("#netSave").click();
   await expect(msg).toHaveText("Saved Lake. The panel joins it wherever it can't find a network it already knows.");
   expect((await posts())[1]).toEqual({ path: "/gameday/wifi", q: {}, form: { ssid: "Lake", password: "lakepass1" } });
+});
+
+test("a nearby name picked before Look again misses that network keeps its space", async ({ page, request }) => {
+  const { msg, posts } = await netForm(page, request);
+  let gone = false;  // the later scans don't see "Home "
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    if (j.nearby.length && !gone) j.nearby = [{ ssid: "Home ", rssi: -80 }, ...j.nearby];
+    await route.fulfill({ response: r, json: j });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#netAdd").click();
+  const picks = page.locator("#netNearby .netpick");
+  await expect(picks.first()).toHaveAttribute("data-ssid", "Home ");
+  await picks.first().click();
+  gone = true;
+  await page.locator("#netRescan").click();
+  await expect(page.locator("#netRescan")).toBeEnabled();
+  await expect(page.locator('#netNearby .netpick[data-ssid="Home "]')).toHaveCount(0);
+  await expect(page.locator("#netName")).toHaveValue("Home ");
+  await page.locator("#netPass").fill("homepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Home . The panel joins it wherever it can't find a network it already knows.");
+  expect(await posts()).toEqual([{ path: "/gameday/wifi", q: {}, form: { ssid: "Home ", password: "homepass1" } }]);
 });
 
 test("the stale tag follows the device's consecutive misses", async ({ page, request }) => {
