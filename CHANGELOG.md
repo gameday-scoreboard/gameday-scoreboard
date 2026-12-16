@@ -82,6 +82,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - ⏱️ Between overtimes the clock row reads **End 2OT**, **End 3OT** and so on, where ESPN's "End of 2nd OT" ran past both edges of a 128-wide board and lost a letter on a 64x64 panel
 - 📶 A network name typed wrong on the panel's hotspot page, while your router is down or in setup after **Reset Wi-Fi**, is no longer saved when the panel restarts before joining it. It's tried for a minute, then left off **Wi-Fi networks**, where it was tried first at every start and pushed the bottom network off a full list
 - 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**
+- 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
 
 ## v2026.12.1
 
