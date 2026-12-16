@@ -75,7 +75,12 @@ does, the switch first. "library" in the reset body is the picture library:
 box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
-"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
+"report_stall" sends the headers and half the report, then nothing. "hang"
+in the reset body is the start of an address, query included ("/switch/",
+"/gameday/set?walk=", "/" for all but the test hooks): each request to one is logged with
+"hung": true and gets no answer at all, the connection held open, the way a
+panel that lost power mid-request keeps it, until the page drops it. A later
+reset stops holding new ones and leaves the held ones held. "settings" is firmware without the backup: /gameday/settings
 answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
@@ -525,6 +530,8 @@ FAIL = set()
 SCREEN = {"w": 128, "h": 64}
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
+# The reset's "hang": requests whose address starts with it are never answered.
+HANG = [""]
 LOG = []
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
@@ -2427,6 +2434,19 @@ class Handler(BaseHTTPRequestHandler):
             pass
         self.close_connection = True
 
+    def _hung(self, u):
+        """True when the panel is set to hang on this address: logged, then held unanswered until the page drops it."""
+        if not HANG[0] or u.path.startswith("/_") or not (u.path + ("?" + u.query if u.query else "")).startswith(HANG[0]):
+            return False
+        LOG.append({"path": u.path, "q": {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}, "hung": True})
+        try:
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+        return True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
         if path in ("/_reset", "/_log", "/_push"):
@@ -2438,7 +2458,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2554,7 +2574,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2565,6 +2585,7 @@ class Handler(BaseHTTPRequestHandler):
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
             DOWN_UNTIL[0] = 0.0
+            HANG[0] = body.get("hang") or ""
             SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))

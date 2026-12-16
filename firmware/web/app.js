@@ -901,6 +901,21 @@ const homeColleges = (state) => {
   // (older builds). Control URLs are /{domain}/{entity name}/{action}, matched
   // against the entity's name, so the name is what goes in the URL.
   const domainOf = (e) => e.domain || String(e.id || "").split(/[\/-]/)[0];
+  // A panel that lost power takes the connection and never answers, so every
+  // post to it gives up after 8 seconds: a tap, the toast after it and the
+  // settings posts queued behind it all wait on the answer. read(r) runs
+  // inside the limit, for an answer whose body is read too.
+  const ANSWER_MS = 8000;
+  const fetchIn = async (url, init, read = (r) => r) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+    try {
+      return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
     const domain = domainOf(e);
@@ -909,16 +924,18 @@ const homeColleges = (state) => {
       ? "?" + Object.entries(params).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&")
       : "";
     try {
-      const r = await fetch(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
+      const r = await fetchIn(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       return true;
     } catch (e) {
-      if (attempt < 1) {
-        // The device only has a handful of sockets; a busy moment is normal.
+      const why = whyNot(e);
+      // The device only has a handful of sockets; a busy moment is normal.
+      // 8 seconds of silence isn't, and gets no second try.
+      if (attempt < 1 && why !== "no answer") {
         await new Promise((res) => setTimeout(res, 500));
         return post(id, action, params, attempt + 1);
       }
-      toast("Device did not respond (" + (e.message || "network") + "). Try again.");
+      toast("Device did not respond (" + why + "). Try again.");
       return false;
     }
   };
@@ -1104,26 +1121,19 @@ const homeColleges = (state) => {
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
   const postSet = async (params, attempt = 0) => {
-    // A panel that lost power never answers; the next post in the queue
-    // can't wait on it forever.
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
     let why = "";
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
+      const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
       if (r.ok) return true;
       // The panel said no and why (celebnow): its words, and no second try.
-      if (r.status === 409) {
-        const j = await r.json().catch(() => ({}));
-        toast(j.error || "The panel can't do that now.");
+      if (r.no) {
+        toast(r.no.error || "The panel can't do that now.");
         return false;
       }
       why = "HTTP " + r.status;
     } catch (e) {
-      why = e.name === "AbortError" ? "no answer" : e.message || "network";
-    } finally {
-      clearTimeout(timer);
+      why = whyNot(e);
     }
     // A busy moment gets one more try; 8 seconds of silence doesn't.
     if (attempt < 1 && why !== "no answer") {
@@ -1192,15 +1202,20 @@ const homeColleges = (state) => {
   };
   // The rest of an action's params go as a form body: a banner can pass the
   // 512 bytes the panel takes in an address, and the panel reads a body first.
+  // true once the panel has answered, so a toast that says it happened waits for that.
   const doAction = async (name, params) => {
+    let why;
     try {
       const init = { method: "POST" };
       if (params) Object.assign(init, { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) });
-      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name), init);
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      const r = await fetchIn("/gameday/action?do=" + encodeURIComponent(name), init);
+      if (r.ok) return true;
+      why = "HTTP " + r.status;
     } catch (e) {
-      toast("Device did not respond (" + (e.message || "network") + ")");
+      why = whyNot(e);
     }
+    toast("Device did not respond (" + why + ")");
+    return false;
   };
 
   // Every ping calls this. A panel that stops answering says so on the board.
@@ -3704,13 +3719,11 @@ const homeColleges = (state) => {
     if (!text) return toast("Type the banner first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs });
-    toast("Banner up for " + secs + " s");
+    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
-    doAction("regulatory");
-    toast("FCC information on the panel");
+    doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
   // The panel keeps an address of plain ASCII only (msg_url_ok, hook_url_ok)
   // and drops any other, so say so here rather than look saved.
@@ -4442,8 +4455,8 @@ const homeColleges = (state) => {
     saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
-    doAction("event_test");
-    toast(S.hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant");
+    const hook = S.hook;
+    doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
   };
 
   // ---- nickname: the header, the tab title and the box ---------------------------
@@ -5834,8 +5847,8 @@ const homeColleges = (state) => {
     const until = Date.now() + 70000;
     for (let wait = 4000; ; wait = 2000) {
       await new Promise((r) => setTimeout(r, wait));
-      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
-      const how = r.ok ? (await r.json()).update_check : "checking";
+      const how = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? (await r.json()).update_check : "checking"));
       if (how !== "checking") return how;
       if (Date.now() > until) return "failed";
     }
@@ -5862,9 +5875,9 @@ const homeColleges = (state) => {
       checking = false;
       if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok && uid) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j && uid) {
         onState(Object.assign({ id: uid }, j));
         const st = String(j.state || "").toUpperCase();
         // The firmware row shows the result; only shout when there is something to do
@@ -5894,9 +5907,9 @@ const homeColleges = (state) => {
     if (fwDetailInflight) return;
     fwDetailInflight = true;
     try {
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j) {
         ents[id] = Object.assign(ents[id] || {}, j, { id });
         renderUpdate(ents[id]);
       }
@@ -6496,7 +6509,7 @@ const homeColleges = (state) => {
   let walkOn = false;
   const walkPost = (on) => {
     walkOn = on;
-    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
   // Where's home on the panel's setup screen says how many home teams Add
   // all offers (hometeams=), the same number as the button, so the panel and
@@ -6508,7 +6521,7 @@ const homeColleges = (state) => {
   const homeCount = (n) => {
     if (!walkOn || wiz.homeN === n) return;
     wiz.homeN = n;
-    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -6782,7 +6795,7 @@ const homeColleges = (state) => {
   const payoff = () => {
     walkOn = false;
     const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    const post = (url) => fetchIn(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
     setQueue = setQueue.then(async () => {
       if (await post("/gameday/set?walk=2")) return;
       await post("/gameday/set?walk=0");
