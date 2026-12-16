@@ -725,6 +725,7 @@ jobs:
           python3 scripts/device_page_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
+          python3 scripts/settings_list.py --selftest
           python3 scripts/build_home_teams.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest

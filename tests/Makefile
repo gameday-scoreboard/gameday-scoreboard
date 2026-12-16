@@ -29,6 +29,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_saved_networks
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
+	$(PYTHON) ../scripts/settings_list.py check
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
 	./build/test_settings
 	./build/test_logo_cache
