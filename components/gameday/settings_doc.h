@@ -334,9 +334,16 @@ struct SettingsImport {
 // Does the import set what plays (the mode, a playlist, a sport or tournament
 // row)? Then it is the owner's pick, and a schedule's playlist that was on
 // lets go, as on a panel with no settings (apply_settings_).
+// list beside lists is a playlist edit (the device page posts its playlists
+// here), whose list only names the one playing after a rename (set_lists_
+// keep), as apply_set_ reads it: not a pick. A backup always has mode (the
+// export writes it), so a restore still counts.
 inline bool settings_picks(const SettingsImport &in) {
+  bool lists = false;
   for (const auto &op : in.ops)
-    if (op.kind == SetKind::MODE || op.kind == SetKind::LIST || op.kind == SetKind::SPORT ||
+    lists = lists || op.kind == SetKind::LISTS;
+  for (const auto &op : in.ops)
+    if (op.kind == SetKind::MODE || (op.kind == SetKind::LIST && !lists) || op.kind == SetKind::SPORT ||
         op.kind == SetKind::TOURNEY)
       return true;
   return false;

@@ -75,6 +75,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
 - 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
 - 👆 On the device page, a tap on **Favorite teams** from **Live games** reaches the panel when it's showing your team's next games, and so do the switches and dropdowns after it, where the panel stayed on Live games and later changes were shown but never sent until a reload
+- 📋 Renaming the playlist you picked during another playlist's **Plays on** hours keeps it on, where the scheduled playlist came back within a minute
 - 📋 A playlist's **Plays on** hours still start, and still end on what played before, when the power goes out right as they switch, where the panel could skip that night's hours or stay on the playlist every night after
 - 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
