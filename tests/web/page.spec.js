@@ -5160,34 +5160,39 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
 });
 
 // The mock's "hang" takes the connection and never answers, as a panel that
-// lost power mid-request does.
+// lost power mid-request does. The tests move the page's clock past its
+// limit on an unanswered post (ANSWER_MS in app.js) once the post is held.
+const ANSWER_MS = 8000;
 const hang = (request, start, state) => request.post("/_reset", { data: { state, hang: start } });
 const hung = async (request, path) =>
   (await (await request.get("/_log")).json()).filter((p) => p.hung && p.path.startsWith(path)).length;
 
 test("a Panel on tap the panel takes and never answers gives up after 8 seconds, once, and the switch goes back", async ({ page, request }) => {
   await hang(request, "/light/");
+  await page.clock.install();
   await page.goto("/");
   const power = page.locator("#quickCtls .sw");
   await expect(power).toHaveAttribute("aria-checked", "true");
   await power.click();
   await expect.poll(() => hung(request, "/light/")).toBe(1);
-  await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.", { timeout: 10000 });
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.");
   await expect(power).toHaveAttribute("aria-checked", "true");
-  // No second try after 8 seconds of silence.
-  await sleep(1000);
+  // post() says so only after its last try, so a second try would have been held too.
   expect(await hung(request, "/light/")).toBe(1);
 });
 
 test("a setup screen post the panel never answers holds the settings after it for 8 seconds, not for good", async ({ page, request }) => {
   await hang(request, "/gameday/set?walk=1", NEW_PANEL);
+  await page.clock.install();
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Quick start/ })).toBeVisible();
   await expect.poll(() => hung(request, "/gameday/set")).toBe(1);
   await page.locator("#wizClose").click();
   await tab(page, "display");
   await page.locator('.sw[data-set="play"]').click();
-  await expect.poll(() => sets(request), { timeout: 10000 }).toContainEqual({ play: "0" });
+  await page.clock.fastForward(ANSWER_MS);
+  await expectSet(request, { play: "0" });
   await expect.poll(() => walks(request)).toEqual(["1", "0"]);
 });
 
@@ -5222,6 +5227,7 @@ for (const { name, open, tap, said } of [
 ]) {
   test(`${name} the panel never answers says so after 8 seconds, never that it happened`, async ({ page, request }) => {
     await hang(request, "/gameday/action");
+    await page.clock.install();
     await page.goto("/");
     await open(page);
     // Every toast the page shows, so one replaced by the next still counts.
@@ -5232,7 +5238,8 @@ for (const { name, open, tap, said } of [
     await page.locator(tap).click();
     await expect.poll(() => hung(request, "/gameday/action")).toBe(1);
     const toast = page.locator("#toast");
-    await expect(toast).toHaveText("Device did not respond (no answer)", { timeout: 10000 });
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(toast).toHaveText("Device did not respond (no answer)");
     expect(await page.evaluate(() => window.toasts)).not.toContain(said);
     // The toast only says it happened once the panel has answered.
     await reset(request);
