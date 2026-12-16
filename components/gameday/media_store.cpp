@@ -492,6 +492,7 @@ bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) {
 
 void MediaStore::Load::clear() {
   this->it = LibItem{};
+  this->held.store(0, std::memory_order_relaxed);
   this->file.reset();
   this->done = 0;
 }
@@ -515,6 +516,7 @@ bool MediaStore::load_start(const LibItem &it, Load &load) const {
     return false;
   }
   load.it = it;
+  load.held.store(it.bytes, std::memory_order_relaxed);
   return true;
 }
 

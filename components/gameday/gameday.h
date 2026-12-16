@@ -1234,6 +1234,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void library_now_(uint32_t id);   // Show now: starts reading its file
   bool library_now_in_();           // Show now's file is in: puts it up
   void library_load_tick_();        // a piece of the file loading, each loop pass
+  size_t library_load_held_() const;  // web server task: the block that load holds
   // Show now's picture: written by the web server task (media_http.cpp),
   // taken by the main loop (library_tick_) with exchange, so the last tap
   // wins and taps before the loop takes one make one load. 0 when none waits.

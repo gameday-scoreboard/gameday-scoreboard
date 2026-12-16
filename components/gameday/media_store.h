@@ -107,6 +107,10 @@ class MediaStore {
     ::espn::LibItem it{};  // it.id is 0 when no load is going
     ::espn::PsBytes file;
     size_t done{0};
+    // file's size while the load holds its block, else 0. Written by the
+    // task that runs the load (the main loop), read by the web server task
+    // to count that block as free for a Show now that will replace it.
+    std::atomic<size_t> held{0};
     bool active() const { return this->it.id != 0; }
     void clear();
   };

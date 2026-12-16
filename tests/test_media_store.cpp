@@ -781,6 +781,7 @@ static void test_load_pieces() {
   CHECK(!ld.active());
   const int fds = open_fds();
   CHECK(s.load_start(it, ld) && ld.active() && ld.done == 0 && ld.file.size() == 7009);
+  CHECK(ld.held.load() == 7009);  // the web server task counts this block as free for Show now
   // 7009 bytes in pieces of 1000: seven whole pieces, then the last 9.
   int pieces = 0, got = 0;
   while ((got = s.load_piece(ld, 1000)) == 0) {
@@ -805,7 +806,7 @@ static void test_load_pieces() {
   CHECK(s.load_start(it, ld) && s.load_piece(ld, 1000) == 0);
   CHECK(s.remove(ib));
   CHECK(s.load_piece(ld, 1000) == -1);
-  CHECK(!ld.active() && ld.file.empty() && ld.done == 0);
+  CHECK(!ld.active() && ld.file.empty() && ld.done == 0 && ld.held.load() == 0);
   CHECK(s.load_piece(ld, 1000) == -1);  // nothing going
   CHECK(open_fds() == fds);
   // No picture, an empty item, or a store that never set up: nothing starts.
@@ -818,7 +819,7 @@ static void test_load_pieces() {
   // clear() frees the block.
   CHECK(s.load_start(ia_it, ld) && ld.active());
   ld.clear();
-  CHECK(!ld.active() && ld.file.data() == nullptr && ld.done == 0);
+  CHECK(!ld.active() && ld.file.data() == nullptr && ld.done == 0 && ld.held.load() == 0);
   s.remove(ia);
 }
 

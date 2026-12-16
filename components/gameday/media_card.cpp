@@ -29,6 +29,7 @@ using ::espn::LibItem;
 // Main loop only, in PSRAM: made with the store at boot (library_setup_).
 struct GamedayComponent::LibView {
   uint32_t last_id{0};      // the picture whose turn came last
+  uint32_t prev_id{0};      // the one before it, for a turn dropped before it loaded
   lv_obj_t *top{nullptr};   // Show now's black box on LVGL's top layer, made the first time
   lv_obj_t *top_img{nullptr};
   lv_image_dsc_t dsc{};     // Show now's picture, pointing at PictureCard's canvas
@@ -102,6 +103,7 @@ static bool decode(PictureCard &card, const LibItem &it, ::espn::PsBytes &file) 
 bool GamedayComponent::library_show_(const LibItem &it) {
   LibView *v = this->lib_view_;
   this->pic_since_ms_ = millis();
+  v->prev_id = v->last_id;
   v->last_id = it.id;
   v->load_now = false;
   v->load_pieces = 0;
@@ -238,6 +240,12 @@ bool GamedayComponent::library_now_in_() {
            (unsigned) v->load_pieces, (unsigned) ((v->load_max_us + 999) / 1000));
   this->fire_action_("show_now");
   return true;
+}
+
+// Web server task: the size of the block the load going holds, which the
+// main loop frees before a Show now's load takes its own.
+size_t GamedayComponent::library_load_held_() const {
+  return this->lib_view_ != nullptr ? this->lib_view_->load.held.load(std::memory_order_relaxed) : 0;
 }
 
 // Each loop pass: a piece of the file loading (MediaStore::load_piece),
@@ -377,9 +385,13 @@ void GamedayComponent::library_tick_() {
                        !this->season_shown_;
   if (v->load.active()) {
     // A turn's picture on its way is dropped when the card's time ends
-    // before it is in; Show now's comes up over any page.
-    if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE)))
+    // before it is in, and has the next turn; Show now's comes up over any
+    // page.
+    if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE))) {
+      ESP_LOGI(TAG, "Picture %u: its turn ended before it loaded", (unsigned) v->load.it.id);
       v->load.clear();
+      v->last_id = v->prev_id;
+    }
     return;
   }
   LibItem next;
