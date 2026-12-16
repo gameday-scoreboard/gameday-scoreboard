@@ -6055,19 +6055,35 @@ const homeColleges = (state) => {
   // A setup other than the one the panel ran undoes those. A second one picked
   // in the same run also puts back what the first one set and it doesn't, as
   // it was when the walkthrough opened.
-  const applySetup = (k) => {
+  const applySetup = (k, w = wiz) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
-    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
-    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    const from = SETUPS.find((s) => s.k === w.applied && s.k !== k);
+    const base = k === w.was ? w.before : Object.assign({}, w.before, w.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== w.was ? Object.keys(w.left) : []);
     for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    const w = wiz;
     const was = w.applied;
     w.setup = w.applied = k;
     // One the panel never got isn't applied, so Next sends it again.
-    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
+    const sent = setGD(params).then((ok) => {
+      if (!ok && w.applied === k) w.applied = was;
+      return ok;
+    });
+    w.sending = { k, sent };
+  };
+  // Next sends the marked setup unless the panel has it. A Next tapped before
+  // the panel answered the pick sends it again once the panel says it never
+  // got it, though the walkthrough has moved on (or closed), unless another
+  // setup was picked or another walkthrough opened in the meantime.
+  const setupNext = () => {
+    const w = wiz;
+    if (w.setup !== w.applied) return applySetup(w.setup);
+    const s = w.sending;
+    if (!s) return;
+    s.sent.then((ok) => {
+      if (!ok && w.setup === s.k && w.applied !== s.k && (!wiz || wiz === w)) applySetup(s.k, w);
+    });
   };
   // onPick can return its post's answer: one the panel never got puts the mark
   // back on the last choice it has.
@@ -6608,7 +6624,7 @@ const homeColleges = (state) => {
         body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
         body.appendChild(brightnessRow());
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y1: {
       title: "What you watch",
@@ -6703,7 +6719,7 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
         body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y4: {
       title: "Big moments",
