@@ -1153,9 +1153,11 @@ const homeColleges = (state) => {
       }
       if (!ok) {
         // A redraw skips the box with the focus, and a dropdown keeps it after
-        // a choice (a number box after Enter). So the box this came from gives
-        // it up for the redraw, or it would keep what the panel never got.
-        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        // a choice (a number box after Enter, a slider, time or day box after
+        // a change). So the box this came from gives it up for the redraw, or
+        // it would keep what the panel never got.
+        const box = from === document.activeElement
+          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
         overlay();
         renderAll();
@@ -2387,8 +2389,8 @@ const homeColleges = (state) => {
     const on = mine.some((f) => f.id === id);
     if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
     const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
-    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
-    toast((on ? "Stopped following " : "Following ") + name);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") })
+      .then((ok) => { if (ok) toast((on ? "Stopped following " : "Following ") + name); });
   };
   // ESPN's search covers every sport unless asked for one; its fighters have
   // sport "mma". Two can share a name, so a tile has the fighter's picture
@@ -2653,16 +2655,15 @@ const homeColleges = (state) => {
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
-      setGD({ keepfav: key });
-      return toast("The " + t[3] + " are a favorite now");
+      setGD({ keepfav: key }).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
+      return;
     }
     if (favKeys.includes(key)) {
-      postFavs(favKeys.filter((k) => k !== key));
-      return toast("Removed the " + t[3]);
+      postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Removed the " + t[3]); });
+      return;
     }
     if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-    postFavs(favKeys.concat([key]));
-    toast("Added the " + t[3]);
+    postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
   // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
   // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
@@ -4933,13 +4934,13 @@ const homeColleges = (state) => {
     tile.appendChild(el("div", "a", LEAGUES[tour].name));
     tile.onclick = () => {
       if (favKeys.includes(key)) {
-        postFavs(favKeys.filter((k) => k !== key));
-        return toast("Stopped following " + name);
+        postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Stopped following " + name); });
+        return;
       }
       if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
       // The name goes with the follow; the panel keeps it (fav_names.h).
-      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]));
-      toast("Following " + name);
+      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
+        .then((ok) => { if (ok) toast("Following " + name); });
     };
     return tile;
   };
