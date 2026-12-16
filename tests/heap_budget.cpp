@@ -293,7 +293,7 @@ int main() {
     });
   }
   // The same far read over DFW at midday on a weekday (12:25 PM CT, the
-  // busiest of 18 reads from noon to 1 PM), 132 planes.
+  // busiest of 27 reads from 12:12 to 12:58 PM, 97 to 132 planes), 132 planes.
   {
     std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
     measure("flights_sky_far_busy", [&] {

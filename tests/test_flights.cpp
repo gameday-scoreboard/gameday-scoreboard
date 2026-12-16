@@ -299,8 +299,13 @@ static void test_sky_keys() {
   none(R"({"ac":[)" + a + R"(],"ac":7})");
   none(R"({"aircraft":[)" + a + R"(],"aircraft":null})");
   one(R"({"ac":null,"aircraft":[)" + a + "]}", "aaaaaa");
-  // An escaped key, and one without quotes.
-  one(R"({"ac":[)" + a + "]}", "aaaaaa");
+  // Escaped keys read as the text they stand for, and a key without quotes
+  // as itself; a longer key that only starts with "aircraft" is neither.
+  // JSON's backslash-u escape, built from a backslash and "u00".
+  const std::string esc = std::string(1, '\\') + "u00";
+  one(R"({"a)" + esc + R"(63":[)" + a + "]}", "aaaaaa");
+  one(R"({")" + esc + R"(61ircraft":[)" + a + "]}", "aaaaaa");
+  none(R"({")" + esc + R"(61ircraftXX":[)" + a + "]}");
   one("{ac:[" + a + "]}", "aaaaaa");
   // What isn't a plane in the list is passed over.
   {
