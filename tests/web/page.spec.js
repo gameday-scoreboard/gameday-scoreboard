@@ -3374,8 +3374,8 @@ test("a team the panel never put on a button doesn't say it's there", async ({ p
   const btn = page.locator("#remoteBtns .rbtn").nth(1);
   await btn.locator("select").first().selectOption("pick:nfl");
   await btn.locator("select.rteam").selectOption("nfl:21");
+  // The old page toasted the team as the post went out, before the failure.
   await expect(page.locator("#toast")).toHaveText(FAILED);
-  await sleep(1000);
   expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
 });
 
@@ -3408,8 +3408,18 @@ test.describe("in New York", () => {
   test.use({ timezoneId: "America/New_York" });
   test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {
     await reset(request);  // US Central, following the browser
+    await page.clock.install();
     let refused = 0;
     await page.route("**/gameday/set?*", (route) => { refused++; return route.fulfill({ status: 500, body: "" }); });
+    let reads = 0;
+    page.on("requestfinished", (r) => { if (new URL(r.url()).pathname === "/gameday/state") reads++; });
+    // A state read the test asks for: the panel's board update, then the
+    // page's 150 ms wait, run 50 ms at a time as the event may land late.
+    const read = async () => {
+      const n = reads;
+      await push(request);
+      await expect.poll(async () => { await page.clock.runFor(50); return reads; }).toBeGreaterThan(n);
+    };
     // The zone goes out on the first read, so the toast log starts with the page.
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
       window.toastLog = [];
@@ -3417,14 +3427,20 @@ test.describe("in New York", () => {
         .observe(document.querySelector("#toast"), { childList: true });
     }));
     await page.goto("/");
+    // The old page toasted the zone as the post went out, before the failure.
     await expect(page.locator("#toast")).toHaveText(FAILED);
-    // One post and its one retry, not a post on every read after it.
-    await sleep(2000);
+    await expect.poll(() => refused).toBe(2);  // the post and its one retry
+    // From here only the test moves the clock. Three reads inside the 5 s
+    // wait send nothing.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+    for (let i = 0; i < 3; i++) await read();
     expect(refused).toBe(2);
     expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    // Past the wait, the next read sends it again, and this time it says so.
     await page.unroute("**/gameday/set?*");
-    // A later read sends it again, and this time it says so.
-    await expect.poll(async () => { await push(request); return sets(request); }, { timeout: 15000 }).toContainEqual({ tz: "0" });
+    await page.clock.runFor(5000);
+    await read();
+    await expectSet(request, { tz: "0" });
     await expect(page.locator("#toast")).toHaveText("Timezone set to US Eastern from this browser");
     expect((await deviceState(request)).tz_name).toBe("US Eastern");
   });
