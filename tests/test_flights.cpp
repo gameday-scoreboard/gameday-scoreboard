@@ -90,6 +90,15 @@ static void test_urls() {
             "http://192.168.1.50/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5:8504/?icao=a1b2c3#map"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5//"), "http://10.0.0.5/tar1090/data/aircraft.json");
+  // A page file on the end: dump1090's map, tar1090's own page, and a map at
+  // the top of its port
+  CHECK_STR(receiver_url("http://192.168.1.50/dump1090/gmap.html"), "http://192.168.1.50/dump1090/data/aircraft.json");
+  CHECK_STR(receiver_url("192.168.1.50/tar1090/index.html"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/index.html?icao=a1b2c3"),
+            "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/index.html"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/GMAP.HTM"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("adsb.html"), "http://adsb.html/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url(""), "");
   CHECK_STR(receiver_url("   "), "");
   CHECK_STR(receiver_url("my pi"), "");

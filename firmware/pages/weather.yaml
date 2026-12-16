@@ -23,8 +23,10 @@
 # place of the line of facts. What it says and where is components/gameday/
 # weather_page.h's; gd_wxp_draw draws the look and its texts into one canvas
 # on the screen's picture in PSRAM, which Flights shares (components/
-# gameday/screen_picture.h). With no forecast to draw, the page is a message
-# on labels, a live game under it.
+# gameday/screen_picture.h), and sends the screen only the rows that changed.
+# With no forecast to draw, the page is a message on labels, a live game
+# under it. While the screen is dark LVGL is paused and nothing is drawn;
+# the first frame is drawn as the screen lights again.
 #
 # Picked under Showing, Weather stays up through restarts and power cuts
 # (gd_wxp_pinned) until somebody picks something else there, as Flights
@@ -133,26 +135,34 @@ script:
               lv_label_set_text(l, t);
           };
           if (!up) {
-            // The title in the biggest font it fits in on one line
+            // The title in the biggest font it fits in on one line. A font
+            // or colour is set only when it changes: LVGL redraws the label
+            // on every set. Width and place compare on their own.
+            auto font = [](lv_obj_t *l, const lv_font_t *f) {
+              if (lv_obj_get_style_text_font(l, LV_PART_MAIN) != f)
+                lv_obj_set_style_text_font(l, f, 0);
+            };
             const bool wide = W >= 128;
             const lv_font_t *tf = wide ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font();
-            lv_obj_set_style_text_font(id(gd_wxp_title), tf, 0);
+            font(id(gd_wxp_title), tf);
             lv_obj_set_width(id(gd_wxp_title), W);
             lv_obj_set_pos(id(gd_wxp_title), 0, 6);
-            lv_obj_set_style_text_font(id(gd_wxp_sub),
-                                       wide ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font(), 0);
+            font(id(gd_wxp_sub), wide ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font());
             lv_obj_set_width(id(gd_wxp_sub), W);
             lv_obj_set_pos(id(gd_wxp_sub), 0, 6 + lv_font_get_line_height(tf) + 5);
             put(id(gd_wxp_title), v.title);
             put(id(gd_wxp_sub), v.sub);
             put(bottom, v.line);
-            lv_obj_set_style_text_color(bottom, lv_color_hex(v.line_rgb), 0);
+            const lv_color_t rgb = lv_color_hex(v.line_rgb);
+            if (!lv_color_eq(lv_obj_get_style_text_color(bottom, LV_PART_MAIN), rgb))
+              lv_obj_set_style_text_color(bottom, rgb, 0);
             return;
           }
 
           // The sky, then its texts into the same picture: each outlined
           // one first in the sky's dark color a pixel all round, then
-          // itself. The sky moves with the panel's clock.
+          // itself. The sky moves with the panel's clock. Only the rows
+          // that changed go to the screen (screen_picture_send).
           ::espn::WxsTexts &tx = keep->texts;
           ::espn::wx_page_draw(keep->frame, v, millis(), tx);
           const lv_font_t *fonts[5] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
@@ -182,19 +192,25 @@ script:
             lv_area_t a = {t.x, t.y, t.x + tw, t.y + th - 1};
             lv_draw_label(&layer, &d, &a);
           }
-          lv_canvas_finish_layer(keep->canvas, &layer);
-          lv_obj_invalidate(keep->canvas);
+          gameday::screen_picture_finish_layer(keep->canvas, &layer);
+          gameday::screen_picture_send(keep->canvas);
 
 interval:
-  # Five frames a second while the page is up: the sky moves, the line takes
-  # turns and a new forecast or game read shows
+  # Five frames a second while the page is up and the screen lit: the sky
+  # moves, the line takes turns and a new forecast or game read shows. A
+  # dark screen has LVGL paused (pages/guard.yaml), so no frame is drawn.
   - interval: 200ms
     then:
-      - lambda: |-
-          // current_option() is empty, with a null c_str(), before the first page
-          const auto cur = id(page_manager).current_option();
-          if (!cur.empty() && strcmp(cur.c_str(), "Weather") == 0)
-            id(gd_wxp_draw).execute();
+      - if:
+          condition:
+            not:
+              lvgl.is_paused:
+          then:
+            - lambda: |-
+                // current_option() is empty, with a null c_str(), before the first page
+                const auto cur = id(page_manager).current_option();
+                if (!cur.empty() && strcmp(cur.c_str(), "Weather") == 0)
+                  id(gd_wxp_draw).execute();
 
 font:
   # The temperature on a 64x64 panel's sky. Digits and the minus only.
@@ -204,6 +220,13 @@ font:
     glyphs: "0123456789-"
 
 lvgl:
+  # The screen lit again: a fresh frame before LVGL redraws the whole screen,
+  # not the one from before it went dark
+  on_resume:
+    - lambda: |-
+        const auto cur = id(page_manager).current_option();
+        if (!cur.empty() && strcmp(cur.c_str(), "Weather") == 0)
+          id(gd_wxp_draw).execute();
   pages:
     - id: gd_wxp_page
       bg_color: 0x000000
