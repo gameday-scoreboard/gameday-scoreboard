@@ -68,10 +68,10 @@ class MediaStore {
   // ask again next time).
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
-  // Main loop: id's file as uploaded, into out in PSRAM. False when there
-  // is no such picture, PSRAM has no block that big free, or it couldn't
-  // be read.
-  bool read(uint32_t id, ::espn::PsVector<uint8_t> &out) const;
+  // Main loop: id's file as uploaded, into out in PSRAM. False, with out
+  // empty, when there is no such picture, PSRAM has no block that big free,
+  // or it couldn't be read.
+  bool read(uint32_t id, ::espn::PsBytes &out) const;
 
   // Web server task: an upload, in pieces as they arrive. begin() takes the
   // body's length; append() writes each piece straight to a file, so no

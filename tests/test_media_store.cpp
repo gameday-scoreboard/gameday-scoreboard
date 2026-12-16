@@ -545,12 +545,20 @@ static void test_play_reads() {
   CHECK(s.next_turn(ia, next) && next.id == ib);
   CHECK(s.next_turn(ib, next) && next.id == ia);
   // The file comes back whole for the picture card.
-  PsVector<uint8_t> file;
+  PsBytes file;
   CHECK(s.read(ib, file));
-  CHECK(std::vector<uint8_t>(file.begin(), file.end()) == b);
-  PsVector<uint8_t> none;
-  CHECK(!s.read(4242, none));
-  CHECK(none.empty());
+  CHECK(std::vector<uint8_t>(file.data(), file.data() + file.size()) == b);
+  // A picture that isn't listed, or whose file is gone, leaves out empty,
+  // whatever it held before.
+  CHECK(!s.read(4242, file));
+  CHECK(file.empty() && file.data() == nullptr);
+  CHECK(s.read(ia, file) && file.size() == a.size());
+  char path[64];
+  snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) ia);
+  CHECK(rename(path, (g_dir + "/moved").c_str()) == 0);
+  CHECK(!s.read(ia, file));
+  CHECK(file.empty());
+  CHECK(rename((g_dir + "/moved").c_str(), path) == 0);
   s.remove(ia);
   s.remove(ib);
   CHECK(!s.next_turn(0, next));

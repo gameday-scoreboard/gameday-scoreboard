@@ -321,28 +321,33 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   return 1;
 }
 
-bool MediaStore::read(uint32_t id, ::espn::PsVector<uint8_t> &out) const {
+bool MediaStore::read(uint32_t id, ::espn::PsBytes &out) const {
+  out.reset();
   LibItem it;
   if (!this->ready_ || !this->find(id, it))
     return false;
 #ifdef ESP_PLATFORM
-  // PsVector aborts when PSRAM can't give the block; a picture that can't
-  // load waits for a turn when there is room.
+  // A picture that can't load waits for a turn when there is room, and
+  // leaves PSRAM a little for the reads and logos.
   if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < (size_t) it.bytes + 1024) {
     ESP_LOGW(TAG, "Picture %u: no %u-byte block free in PSRAM", (unsigned) id, (unsigned) it.bytes);
     return false;
   }
 #endif
+  // Another task can take the room after that check, so the block is
+  // asked for in a way that can fail.
+  if (!out.alloc(it.bytes)) {
+    ESP_LOGW(TAG, "Picture %u: its %u-byte block went before it was taken", (unsigned) id, (unsigned) it.bytes);
+    return false;
+  }
   char path[64];
   this->path_(id, it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
-  if (fd < 0)
-    return false;
-  out.resize(it.bytes);
-  const bool ok = read_all(fd, out.data(), out.size());
-  ::close(fd);
+  const bool ok = fd >= 0 && read_all(fd, out.data(), out.size());
+  if (fd >= 0)
+    ::close(fd);
   if (!ok)
-    ::espn::PsVector<uint8_t>().swap(out);
+    out.reset();
   return ok;
 }
 
