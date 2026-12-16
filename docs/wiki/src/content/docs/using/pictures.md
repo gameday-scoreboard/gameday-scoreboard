@@ -60,7 +60,7 @@ To stop the pictures for a while without deleting them, turn off **Show between 
 
 Pictures live in the same memory as the panel's settings. The panel always keeps room for its settings, so on a panel with a lot saved it may take fewer or smaller pictures; the device page says so when one doesn't fit.
 
-Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel.
+Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel. The [picture library](#the-picture-library) is different: its pictures stay through a factory reset.
 
 ## The picture library
 
@@ -70,7 +70,7 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 - **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first. The picture takes its file's name.
 - **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**.
 - **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
-- **Select** picks several pictures at once, and **Delete** removes them together.
+- **Select** picks several pictures at once, and **Delete** removes them together. **Select all** picks every picture in the library.
 
 The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones.
 
@@ -82,4 +82,10 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 
 While the library has pictures, any you added to the Customize tab's Pictures card before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
 
-A [settings backup](/using/backup/) doesn't carry the library's pictures: keep your files.
+### Factory reset and backups
+
+The library's pictures stay through a [factory reset](/using/buttons-and-resets/#factory-reset). They're kept in the storage area, apart from the settings, so the panel comes back from the reset with every picture, its name and its order, and they take turns between games again once the panel is set up. **Show between games** comes back on, like every other setting.
+
+To clear the library, before you sell the panel or give it away, say, delete the pictures on the Pictures tab: tap **Select**, then **Select all**, then **Delete**. A factory reset doesn't do it for you.
+
+A [settings backup](/using/backup/) doesn't carry the library's pictures. The panel keeps them through a reset, so a backup restored onto the same panel finds them there. For a new panel, keep your own files and add them again.

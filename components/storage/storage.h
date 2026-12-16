@@ -45,4 +45,13 @@ bool space(size_t &total, size_t &used);
 size_t used();
 size_t total();
 
+// For Factory Reset, right after it erased NVS and opened it again: writes
+// back the note that the area has mounted on this panel, when it is mounted
+// now. With the note, a start after the reset where the area doesn't mount
+// leaves the owner's files as they are instead of formatting the area. An
+// area that isn't mounted gets no note, so a reset is still the way back for
+// one that won't mount (storage_path.h format_after_failed_mount). True when
+// the note was written. Main loop only.
+bool note_mounted_after_reset();
+
 }  // namespace esphome::storage
