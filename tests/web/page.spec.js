@@ -2744,6 +2744,27 @@ test("Check for updates presses the button, then shows what the panel found", as
   await expect(page.locator("#fwInstall")).toBeVisible();
 });
 
+// After a restart the update entity has no current_version until its first
+// check (update_interval: never), which can be minutes away; the state's
+// version is the same build's number.
+test("before the first update check, the firmware box shows the version from the state", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "UNKNOWN", summary: "", release_url: "",
+    value: "", current_version: "" };
+  await reset(request, { version: "v2026.12.1" });
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("Firmware v2026.12.1");
+  await expect(page.locator("#fwSub")).toContainText("Not checked yet.");
+  // Once a check has run, the entity's own version is the one shown.
+  await page.unroute("**/update/Firmware*");
+  await page.route("**/update/Firmware*", (route) =>
+    route.fulfill({ json: { ...fw, state: "NO UPDATE", value: "2026.12.1", current_version: "2026.12.1" } }));
+  await page.reload();
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.12.1");
+});
+
 // The panel's update entity keeps the last answer it got when a check fails,
 // so these leave it on NO UPDATE and the state's update_check says how it went.
 test("Check for updates says so when the panel couldn't reach the update server", async ({ page, request }) => {
@@ -4078,6 +4099,102 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   await expect(page.locator("#netScanMsg")).toHaveText(
     "The panel can't see another 2.4 GHz network. Type its name below, or move closer and look again.");
   await expect(picks).toHaveCount(0);
+});
+
+test("after a forget moves the panel, the list is read until the next network shows connected", async ({ page, request }) => {
+  // The mock panel lists no network connected for two reads after the forget, then iPhone.
+  await request.post("/_reset", { data: { wifi: [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }], wifimove: 2 } });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
+  await expect(rows).toHaveCount(2);
+  const asked = [];
+  page.on("dialog", (d) => { asked.push(d.message()); d.accept(); });
+  await rows.nth(0).locator("button").click();
+  await expect(page.locator("#toast")).toContainText("Forgot Home. Moving to iPhone now");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected", { timeout: 15000 });
+  // The next Forget knows the panel is on iPhone now.
+  await rows.nth(0).locator("button").click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toContain("It's the only saved network, so the panel stays on it");
+});
+
+test("the saved networks are read again when the event stream opens again", async ({ page, request }) => {
+  await reset(request);
+  const isStream = (r) => new URL(r.url()).pathname === "/events";
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
+  await expect(rows.nth(0).locator("label")).toContainText("Home");
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
+  // The panel restarts and comes back on iPhone: the stream ends, then opens again.
+  const moved = [{ ssid: "iPhone", connected: true }, { ssid: "Home", connected: false }];
+  const ended = new Promise((ok) => {
+    for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
+  });
+  await reset(request, {}, ["events"], moved);
+  await ended;
+  const back = page.waitForResponse((r) => isStream(r) && r.status() === 200, { timeout: 20000 });
+  await reset(request, {}, [], moved);
+  await back;
+  await expect(rows.nth(0).locator("label")).toContainText("iPhone");
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
+});
+
+test("a nearby network whose name ends in a space is saved with it; a typed name is trimmed", async ({ page, request }) => {
+  const { msg, posts } = await netForm(page, request);
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    if (j.nearby.length) j.nearby = [{ ssid: "Home ", rssi: -50 }, ...j.nearby];
+    await route.fulfill({ response: r, json: j });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#netAdd").click();
+  const pick = page.locator("#netNearby .netpick").first();
+  await expect(pick).toHaveAttribute("data-ssid", "Home ");
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#netPass").fill("homepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Home . The panel joins it wherever it can't find a network it already knows.");
+  expect(await posts()).toEqual([{ path: "/gameday/wifi", q: {}, form: { ssid: "Home ", password: "homepass1" } }]);
+
+  // A typed name loses the spaces at its ends.
+  await page.locator("#netAdd").click();
+  await page.locator("#netName").fill("  Lake ");
+  await page.locator("#netPass").fill("lakepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Lake. The panel joins it wherever it can't find a network it already knows.");
+  expect((await posts())[1]).toEqual({ path: "/gameday/wifi", q: {}, form: { ssid: "Lake", password: "lakepass1" } });
+});
+
+test("a nearby name picked before Look again misses that network keeps its space", async ({ page, request }) => {
+  const { msg, posts } = await netForm(page, request);
+  let gone = false;  // the later scans don't see "Home "
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    if (j.nearby.length && !gone) j.nearby = [{ ssid: "Home ", rssi: -80 }, ...j.nearby];
+    await route.fulfill({ response: r, json: j });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#netAdd").click();
+  const picks = page.locator("#netNearby .netpick");
+  await expect(picks.first()).toHaveAttribute("data-ssid", "Home ");
+  await picks.first().click();
+  gone = true;
+  await page.locator("#netRescan").click();
+  await expect(page.locator("#netRescan")).toBeEnabled();
+  await expect(page.locator('#netNearby .netpick[data-ssid="Home "]')).toHaveCount(0);
+  await expect(page.locator("#netName")).toHaveValue("Home ");
+  await page.locator("#netPass").fill("homepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Home . The panel joins it wherever it can't find a network it already knows.");
+  expect(await posts()).toEqual([{ path: "/gameday/wifi", q: {}, form: { ssid: "Home ", password: "homepass1" } }]);
 });
 
 test("the stale tag follows the device's consecutive misses", async ({ page, request }) => {
