@@ -42,7 +42,7 @@ A release that fixes something broken, like scores that stopped after an ESPN ch
 
 While it installs, the box says **Installing** and the version, with **Keep the panel powered. It reboots when done and this page reconnects.** Leave the panel plugged in until it's back. The page reloads by itself once the panel answers on the new version.
 
-If the power goes out or the download fails partway through, the panel keeps running the firmware it had. A new version only starts once it's fully downloaded and checked. If the download fails and the panel stays on, the page says **The update didn't install. Try again.** and the box shows **Install** again.
+A slow connection is fine: the download can stall for up to 20 seconds at a time and carry on where it stopped. If the power goes out or the download fails partway through, the panel keeps running the firmware it had. A new version only starts once it's fully downloaded and checked. If the download fails and the panel stays on, the page says **The update didn't install. Try again.** and the box shows **Install** again.
 
 You can install an update at any time, during a game too. Your team, favorites and settings stay as they were.
 
