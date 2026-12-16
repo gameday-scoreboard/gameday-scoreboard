@@ -143,4 +143,13 @@ inline bool note_after_mount(MountedBefore before, bool formatted) {
   return formatted || before != MountedBefore::YES;
 }
 
+// Whether the area's size and used figures (esp_littlefs_partition_info)
+// count as read. That call works out used as MIN(total, block size times
+// lfs_fs_size()), and when lfs_fs_size's walk of the area fails it returns
+// a negative error, which the unsigned product wraps to more than total: a
+// failed walk comes back as a full area. So used at or past total counts as
+// not read. An area that really has every block in use reads the same way,
+// and an upload then says to try again rather than that there is no room.
+inline bool space_read(size_t total, size_t used) { return total > 0 && used < total; }
+
 }  // namespace esphome::storage
