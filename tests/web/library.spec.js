@@ -337,8 +337,11 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(page.locator("#libCount")).toHaveText("Yours (40)");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  for (const name of ["teams", "display", "customize", "device", "board"]) await tab(page, name);
-  await page.waitForTimeout(1000);
+  // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
+  for (const name of ["teams", "display", "customize", "device", "board"]) {
+    await tab(page, name);
+    await expect(page.locator("#libGrid img")).toHaveCount(0);
+  }
   expect(files, "picture files asked for before the Pictures tab opened").toEqual([]);
 
   await tab(page, "pictures");
