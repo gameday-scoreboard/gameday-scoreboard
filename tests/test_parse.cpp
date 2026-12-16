@@ -7514,6 +7514,18 @@ static void test_boot_log() {
   CHECK(classify_restart(kResetExternal, false, false) == Restart::POWER);
   CHECK(classify_restart(kResetDeepSleep, false, false) == Restart::OTHER);
   CHECK(classify_restart(99, false, false) == Restart::OTHER);
+  // RTC records: power and the reset button forget them; the nightly
+  // update's restart (a software reset, or the S3's watchdog stand-in for
+  // one), a crash, a watchdog and a brownout keep them.
+  CHECK(!rtc_state_kept(kResetPowerOn));
+  CHECK(!rtc_state_kept(kResetExternal));
+  CHECK(rtc_state_kept(kResetSoftware));
+  CHECK(rtc_state_kept(kResetWdt));
+  CHECK(rtc_state_kept(kResetPanic));
+  CHECK(rtc_state_kept(kResetTaskWdt));
+  CHECK(rtc_state_kept(kResetBrownout));
+  CHECK(rtc_state_kept(kResetUsb));
+  CHECK(rtc_state_kept(kResetUnknown));
   CHECK_EQ(std::string(restart_key(Restart::BROWNOUT)), std::string("brownout"));
   CHECK_EQ(std::string(restart_key(Restart::OTHER)), std::string("other"));
 }

@@ -636,8 +636,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Game-day wake and After the game (wake.h). The Power switch tells the
   // component when it turns on or off; the component asks for a turn with
   // the "wake_on" and "wake_off" actions. A panel After the game turned off
-  // stays off through a restart (the nightly update): on_boot asks
-  // asleep_at_boot() before the panel lights.
+  // stays off through a restart (the nightly update), not a power cut:
+  // on_boot asks asleep_at_boot() before the panel lights.
   void set_power(bool on);
   static bool asleep_at_boot();
   // "Follow beta": the update entity reads the beta manifest instead of the

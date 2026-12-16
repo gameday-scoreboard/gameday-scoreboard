@@ -87,8 +87,8 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // A skipped night (night.h) outlives a restart inside it, the nightly update's
-// among them, but not a power cut, which leaves this memory random: hence
-// the mark.
+// among them, but not a power cut: forget_rtc_after_power() drops it then,
+// and the mark catches memory a cut left random.
 struct NightSkipRtc {
   uint32_t mark;
   int64_t until;
@@ -127,6 +127,18 @@ static bool wake_mark_known(uint32_t mark) {
   return mark == WAKE_MARK || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
 }
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+// ESP-IDF never clears RTC_NOINIT memory, and a short power cut can leave a
+// mark whole (health.h, rtc_state_kept). A start from power drops both
+// records, so the panel comes on and a skipped night ends, as after any
+// power cut. Runs from on_boot and from setup(); the second call finds
+// nothing left to clear.
+static void forget_rtc_after_power() {
+  if (::espn::rtc_state_kept((int) esp_reset_reason()))
+    return;
+  night_skip_rtc.mark = 0;
+  wake_rtc.mark = 0;
+}
 
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
 // them, but accepts curl.
@@ -799,6 +811,7 @@ void GamedayComponent::setup() {
   // A restart keeps the clock, and the nightly update restarts inside the
   // default hours: the boot screen goes to the night's brightness on the
   // first loop rather than at full brightness until the first tick, 10 s on.
+  forget_rtc_after_power();
   if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
     this->night_skip_until_ = night_skip_rtc.until;
   this->defer([this]() { this->night_tick_(); });
@@ -4035,6 +4048,7 @@ void GamedayComponent::save_night_skip_() {
 }
 
 bool GamedayComponent::asleep_at_boot() {
+  forget_rtc_after_power();
   if (!wake_mark_known(wake_rtc.mark))
     return false;
   ::espn::WakeState s;
