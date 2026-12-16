@@ -1064,7 +1064,8 @@ static void test_stat_error_keeps_picture() {
     CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
     CHECK(s.count() == 2 && !exists(stray));
     PsVector<uint8_t> file;
-    CHECK(s.read(ia, file) && file.size() == load("box_d2.gif").size());
+    LibItem a{};
+    CHECK(s.try_find(ia, a) == 1 && s.read(a, file) && file.size() == load("box_d2.gif").size());
   }
   // A file that is gone, or a different size, still leaves the list.
   CHECK(unlink(a_path.c_str()) == 0);
