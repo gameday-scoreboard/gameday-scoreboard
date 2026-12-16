@@ -784,6 +784,15 @@ void GamedayComponent::setup() {
       // After a power cut the clock starts here: the night schedule
       // applies now, not at the next tick.
       this->night_tick_();
+#ifdef USE_ESP32
+      // ESPHome 2026.11's SNTP also calls this from its first loop when a
+      // restart kept the clock, with no server asked (sntp_component.cpp,
+      // loop()); seen on a bench with the time server at an address that
+      // never answers. Only a server's answer leaves ESP-IDF's status
+      // COMPLETED (lwip/apps/sntp/sntp.c, sntp_sync_time()).
+      if (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED)
+        return;
+#endif
       this->time_server_answered_ = true;  // the Date header is no longer read again (clock_reread_due_)
       if (!this->clock_approx_)
         return;
