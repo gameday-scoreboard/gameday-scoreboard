@@ -304,12 +304,15 @@ inline float card_score(const Plane &p, FlRareMode mode, FlRareKind kind) {
 // The index of the plane for the card, -1 for none. The current plane
 // (current_hex, "" or nullptr for none) stays while it is in the read, until
 // another scores higher by kKeepDeg; one about to pass overhead or a rare one
-// always takes the card from one that isn't.
+// always takes the card from one that isn't. Only planes within within_km
+// count (a read farther out holds planes beyond the owner's distance).
 inline int pick_card(const Sky &sky, const char *current_hex, FlRareMode mode = FlRareMode::OFF,
-                     FlRareKind kind = FlRareKind::NOTABLE) {
+                     FlRareKind kind = FlRareKind::NOTABLE, float within_km = INFINITY) {
   int best = -1, cur = -1;
   float best_score = 0, cur_score = 0;
   for (uint8_t i = 0; i < sky.n; i++) {
+    if (sky.p[i].dist_km > within_km)
+      continue;
     const float sc = card_score(sky.p[i], mode, kind);
     if (best < 0 || sc > best_score) {
       best = i;

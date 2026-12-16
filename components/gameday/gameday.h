@@ -1567,6 +1567,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // failure.
     ::espn::Iss iss[2];
     uint32_t iss_ms{0}, iss_try_ms{0};
+    uint32_t iss_gap_ms{0};  // the wait for the next read, from where the last one put the station
     uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
     ::espn::Backoff iss_fail;
   };
@@ -1614,6 +1615,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
+  int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
   // The F1 page (racing.h, racing_page.h, pages/f1.yaml): its settings in
   // their own blob, fixed size with spare bytes like the Flights page's.

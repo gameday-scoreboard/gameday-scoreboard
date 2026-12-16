@@ -3285,8 +3285,11 @@ void GamedayComponent::loop() {
   // the Weather page has its forecast read whatever has it up. A new town's
   // lookup and first forecast don't wait for the gap (wx_read_may_start):
   // during a live game none comes, and setup needs the place and its weather.
+  // Flights up with the weather picked for an empty sky reads it the way the
+  // Weather page does, or a picked page's forecast runs out of date.
   const bool wx_new = this->wx_new_town_due_();
-  if ((!paused || wx_new || this->wxp_on_) && network::is_connected() &&
+  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
+  if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const bool wx = this->wx_due_();
@@ -8011,6 +8014,10 @@ uint32_t GamedayComponent::fl_wait_s_() const {
   return since < backoff_ms ? (backoff_ms - since) / 1000 : 0;
 }
 
+int GamedayComponent::fl_route_index_() const {
+  return ::espn::fl_route_plane(this->fl_data_.sky, this->fl_card_index_(), this->fl_far_);
+}
+
 int GamedayComponent::fl_card_index_() const {
   if (this->fl_card_[0] == '\0')
     return -1;
@@ -8077,17 +8084,15 @@ uint8_t GamedayComponent::fl_due_() {
   }
   if (this->fl_.no_iss == 0) {
     const FlData &d = this->fl_data_;
-    const uint32_t gap =
-        d.iss_ms == 0 ? 0 : ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, d.iss[1]));
-    if (::espn::iss_read_due(now, d.iss_try_ms, gap, d.iss_fail_ms, d.iss_backoff_ms))
+    if (::espn::iss_read_due(now, d.iss_try_ms, d.iss_gap_ms, d.iss_fail_ms, d.iss_backoff_ms))
       return 4;
   }
   if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= ::espn::kFlStaleMs)
     return 0;
-  const int card = this->fl_card_index_();
-  if (card < 0)
+  const int plane = this->fl_route_index_();
+  if (plane < 0)
     return 0;
-  const char *call = this->fl_data_.sky.p[card].call;
+  const char *call = this->fl_data_.sky.p[plane].call;
   if (!::espn::airline_call(call) || this->fl_route_slot_(call) != nullptr)
     return 0;
   if (this->fl_route_ms_ != 0 && now - this->fl_route_ms_ < ::espn::kFlRouteGapMs)
@@ -8104,9 +8109,9 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
   j.need_fl = kind;
   const uint32_t now = millis() == 0 ? 1 : millis();
   if (kind == 3) {
-    const int card = this->fl_card_index_();
-    if (card >= 0)
-      memcpy(j.fl_call, this->fl_data_.sky.p[card].call, sizeof(j.fl_call));
+    const int plane = this->fl_route_index_();
+    if (plane >= 0)
+      memcpy(j.fl_call, this->fl_data_.sky.p[plane].call, sizeof(j.fl_call));
     j.fl_url = ::espn::route_url(j.fl_call);
     this->fl_route_ms_ = now;
   } else if (kind == 4) {
@@ -8226,6 +8231,7 @@ void GamedayComponent::apply_fl_job_() {
     d.iss[0] = d.iss[1];
     d.iss[1] = j.fl_iss;
     d.iss_ms = now;
+    d.iss_gap_ms = ::espn::iss_gap_ms(::espn::iss_look(this->wx_.lat, this->wx_.lon, j.fl_iss));
     const ::espn::IssLook l = this->fl_iss_now_(now);
     ESP_LOGD(TAG, "Flights: the Space Station is %.0f km away, %.0f deg up", l.ground_km, l.up_deg);
     if (pass == ::espn::IssPass::ROSE)
@@ -8286,14 +8292,8 @@ void GamedayComponent::apply_fl_job_() {
     ESP_LOGI(TAG, far ? "Flights: no planes within the distance, looking farther out"
                       : "Flights: a plane within the distance again");
   }
-  const int card = ::espn::pick_card(sky, this->fl_card_, (::espn::FlRareMode) this->fl_.rare,
-                                     (::espn::FlRareKind) this->fl_.kind);
-  if (card >= 0 && strcmp(sky.p[card].hex, this->fl_card_) != 0) {
-    memcpy(this->fl_card_, sky.p[card].hex, sizeof(this->fl_card_));
-    this->fl_card_ms_ = now;
-  } else if (card < 0) {
-    this->fl_card_[0] = '\0';
-  }
+  const int card = ::espn::fl_card_after(sky, this->fl_radius_km_(), this->fl_card_, this->fl_card_ms_, now,
+                                         (::espn::FlRareMode) this->fl_.rare, (::espn::FlRareKind) this->fl_.kind);
   ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
            rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
            card >= 0 ? (int) lroundf(::espn::plane_elev_deg(sky.p[card])) : 0,
@@ -8426,10 +8426,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     s.hour = (int8_t) this->time_->now().hour;
   // A rare plane's banner for its first 20 s on the card, counted from when
   // the page came up if it took the card while another page showed.
-  const uint32_t start =
-      (int32_t) (this->fl_card_ms_ - this->fl_on_ms_) > 0 ? this->fl_card_ms_ : this->fl_on_ms_;
   if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_card_) == 0 &&
-      now - start < ::espn::kFlRareBannerMs)
+      ::espn::fl_rare_banner_on(now, this->fl_card_ms_, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
   ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
   return true;
