@@ -2152,6 +2152,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct Job {
     uint32_t generation{0};
     uint32_t take_asks{0};  // take_asks_ when the job started (take_scan_now_after_job)
+    // The board's game was live when the job started: the fetch task keeps
+    // its ESPN connection open after the job for the next read (worker_).
+    bool keep_conn{false};
     const ::espn::Team *team{nullptr};
     uint8_t mode{0};  // effective_mode_() when the job was made; the worker reads this, not the prefs
     // live-game modes: scan the day's games first, then follow one

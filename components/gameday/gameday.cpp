@@ -5746,6 +5746,11 @@ void GamedayComponent::start_job_() {
 void GamedayComponent::start_worker_() {
   this->job_moot_ = false;
   this->job_.take_asks = this->take_asks_;
+  // Only a live game is read again within KEPT_CONN_IDLE_MS (IN_INTERVAL,
+  // and Switch every under it). A connection kept after any other job sat
+  // beside the boot's logo and firmware reads for nothing: least free
+  // internal heap since boot 128.0 to 123.5 KiB on 500ebc (memory_ab, 12/16).
+  this->job_.keep_conn = this->game_.state == GameState::IN;
   this->job_done_ = false;
   this->busy_ = true;
   this->busy_since_ms_ = millis() == 0 ? 1 : millis();
@@ -5794,7 +5799,10 @@ void GamedayComponent::worker_(void *arg) {
   slot->conn = &conn;
   while (true) {
     uint32_t mine = self->worker_seq_;
+    const bool keep = self->job_.keep_conn;
     self->run_job_();
+    if (!keep)
+      conn.close();
     // The least stack a fetch task has left untouched, for /gameday/heap.
     uint32_t left = uxTaskGetStackHighWaterMark(nullptr);
     uint32_t low = self->fetch_stack_low_.load();
@@ -5809,8 +5817,8 @@ void GamedayComponent::worker_(void *arg) {
     // was writing into belongs to a later cycle by now.
     if (self->worker_seq_ == mine)
       self->job_done_ = true;
-    // The next job within KEPT_CONN_IDLE_MS reads on the kept connection.
-    // A wait that ends with none, or a wake while still idle (a poke from
+    // The next job within KEPT_CONN_IDLE_MS reads on a connection kept for
+    // a live game. A wait that ends with none, or a wake while still idle (a poke from
     // drop_kept_conns_: start_worker_ clears idle before it wakes the task
     // for a job), closes it, and the task waits on.
     while (true) {
