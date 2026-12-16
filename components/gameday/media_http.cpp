@@ -25,6 +25,8 @@
 
 #include <esp_heap_caps.h>
 #include <esp_http_server.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "esphome/core/log.h"
 
@@ -112,6 +114,25 @@ bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
   return true;
 }
 
+// The library's work (an upload's writes and check, sending a file, a
+// delete, a rename) runs below the main loop. The web server's task sits
+// above it (priority 5 to the loop's 1) and lands on the loop's core, so
+// an upload's flash writes, the free-space read and the list's save held
+// the screen for as long as they took, up to a second on a fuller library.
+// The flash code waits on the chip in the calling task, so at the idle
+// priority the main loop takes the core back whenever it has work, and
+// the library gets the time the loop and the network leave.
+class BelowMainLoop {
+ public:
+  BelowMainLoop() : was_(uxTaskPriorityGet(nullptr)) { vTaskPrioritySet(nullptr, tskIDLE_PRIORITY); }
+  ~BelowMainLoop() { vTaskPrioritySet(nullptr, this->was_); }
+  BelowMainLoop(const BelowMainLoop &) = delete;
+  BelowMainLoop &operator=(const BelowMainLoop &) = delete;
+
+ private:
+  UBaseType_t was_;
+};
+
 struct ListOut {
   ::espn::PsString *out;
   bool first;
@@ -150,6 +171,7 @@ void GamedayComponent::library_setup_() {
 void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
   if (this->media_ == nullptr)
     return;
+  const BelowMainLoop below;
   if (index == 0)
     this->media_->begin(total);
   this->media_->append(data, len);
@@ -159,6 +181,7 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   MediaStore *store = this->media_ != nullptr && this->media_->ready() ? this->media_ : nullptr;
   httpd_req_t *req = *request;
   const Query query(req);
+  const BelowMainLoop below;
   if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
     if (store == nullptr || !store->find(query.id("file"), it)) {
