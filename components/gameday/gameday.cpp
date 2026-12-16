@@ -5216,25 +5216,26 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
 // checks today's scoreboard for one on now. Its date is taken 9 hours back
 // (team_day_url's 5 plus 4 here), so a late West Coast game still finds its
 // own day after midnight Eastern. The NFL's endpoint keeps the game
-// (team_names_game_on_now), so it skips the read.
-void GamedayComponent::take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
+// (team_names_game_on_now), so it skips the read. A failed day read fails
+// the team read (take_today_game): taking the next game then would drop the
+// one on now until it was over.
+bool GamedayComponent::take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
                                          const char *comp_slug) {
   if (::espn::team_names_game_on_now(team->league))
-    return;
+    return true;
   int64_t now = (int64_t) this->time_->timestamp_now();
   if (!s.event_id.empty() && s.kickoff_epoch <= now)
-    return;
+    return true;
   Schedule today;
-  if (this->fetch_team_day_(team, s.group, now - 4 * 3600, done_event, today, comp_slug) > 0 &&
-      ::espn::today_game_first(s, today)) {
-    ESP_LOGI(TAG, "%s is playing now: event %s", team->abbr, today.event_id.c_str());
-    s.event_id = today.event_id;
-    s.kickoff_epoch = today.kickoff_epoch;
-    s.time_tbd = today.time_tbd;
-    // The team endpoint's opponent belongs to the next game.
-    s.opp_id = 0;
-    s.opp_abbr.clear();
+  int found = this->fetch_team_day_(team, s.group, now - 4 * 3600, done_event, today, comp_slug);
+  const std::string named = s.event_id;
+  if (!::espn::take_today_game(s, found, today)) {
+    ESP_LOGW(TAG, "%s: today's scoreboard didn't answer, so the team read counts as failed", team->abbr);
+    return false;
   }
+  if (s.event_id != named)
+    ESP_LOGI(TAG, "%s is playing now: event %s", team->abbr, s.event_id.c_str());
+  return true;
 }
 
 bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::espn::Upcoming> &out) {
@@ -5318,17 +5319,20 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   auto container = this->open_(url, &fetch);
   if (container == nullptr) {
     // Worker task: the job is this task's until it reports done.
-    this->job_.game_gone = this->espn_status_ == 404;
+    this->job_.game_gone = ::espn::poll_says_gone(false, this->espn_status_, false);
     return false;
   }
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   // parse_event writes out only once the whole document parsed, so no copy of
   // its own is needed here.
-  bool ok = ::espn::parse_event(reader, info->sport, this->our_id_(), out, schedule.event_id);
+  bool parsed = false;
+  bool ok = ::espn::parse_event(reader, info->sport, this->our_id_(), out, schedule.event_id, &parsed);
   container->end();
   if (!ok) {
-    ESP_LOGW(TAG, "Game %s not parsed (%s)", schedule.event_id.c_str(), reader.stats());
-    this->job_.game_gone = true;
+    ESP_LOGW(TAG, "Game %s %s (%s)", schedule.event_id.c_str(),
+             parsed ? "not in ESPN's reply" : "not parsed: the reply was cut short", reader.stats());
+    this->job_.game_gone = ::espn::poll_says_gone(true, 0, parsed);
+    this->job_.game_cut = !parsed;
     return false;
   }
   ESP_LOGD(TAG, "Game: %s %s %d - %s %d [%s] (%s)", ::espn::state_name(out.state), out.team_abbr.c_str(),
@@ -5990,8 +5994,9 @@ void GamedayComponent::run_job_() {
           break;
         }
       }
-    } else {
-      this->take_game_on_now_(j.team, j.schedule, j.done_event);
+    } else if (!this->take_game_on_now_(j.team, j.schedule, j.done_event)) {
+      j.schedule_ok = false;  // the board keeps the game it has, and the read is tried again
+      return;
     }
     if (!j.comps.empty()) {
       // Soccer: the cup reads from the last sweep still count.
@@ -6450,7 +6455,7 @@ void GamedayComponent::apply_job_() {
     const std::string failed = this->schedule_.event_id;
     const bool back = this->rotate_put_back_();
     this->count_miss_();
-    if (back && j.game_gone && !j.throttled) {
+    if (back && (j.game_gone || j.game_cut) && !j.throttled) {
       // ESPN no longer serves that game, or its reply was cut short: off the
       // kept list until the next scan, and the game back up is read now.
       auto &l = this->rot_.list;
@@ -6529,8 +6534,10 @@ void GamedayComponent::run_cup_job_() {
   if (j.cup_ok) {
     ::espn::adopt_league(s, j.team->league);
     ::espn::adopt_comp(s, slug);
-    this->take_game_on_now_(j.team, s, j.done_event, slug);
-    j.comps[j.comp] = s;
+    // A failed day read fails the cup read: the cup keeps its last read.
+    j.cup_ok = this->take_game_on_now_(j.team, s, j.done_event, slug);
+    if (j.cup_ok)
+      j.comps[j.comp] = s;
   }
   int pick = ::espn::pick_schedule(j.comps, (int64_t) this->time_->timestamp_now(), j.done_event);
   Schedule next = pick >= 0 ? j.comps[pick] : j.comps[0];

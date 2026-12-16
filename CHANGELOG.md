@@ -85,6 +85,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 📡 **ADS-B receiver** takes the address of a map that ends in its page file, like **http://192.168.1.50/dump1090/gmap.html**, where the panel quietly read adsb.lol instead
 - 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**
 - 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
+- 📶 **Favorite teams** on a spotty connection: a favorite's game stays on the board when a read fails or comes back cut short during it, where the panel could swap it for the team's next game and not show this one again until it was over
 
 ## v2026.12.1
 

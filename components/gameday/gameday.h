@@ -2201,8 +2201,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     GameSnapshot game;
     bool game_ok{false};
     // The poll reached ESPN, which didn't serve this game: a 404, or a
-    // document for another game or one the parser rejects (fetch_game_).
+    // whole document for another game or without our team (poll_says_gone).
     bool game_gone{false};
+    // The poll's reply came back cut short or broken: the game may still
+    // be there. Live games' kept list drops it like a gone one; nothing
+    // reads the team again over it.
+    bool game_cut{false};
     // Favorite Teams mode: which cached entry this cycle refreshes or polls
     int fav_index{-1};
     bool fav_side{false};  // a poll of a live favorite another favorite's game has the board over
@@ -2486,7 +2490,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                       Schedule &out, const char *comp_slug = nullptr);
   // A team read that names a game not started yet: swap in the team's game on
   // now from today's scoreboard (the league's, or the cup's), if it has one.
-  void take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
+  // False when that read failed: the team read fails with it.
+  bool take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
                          const char *comp_slug = nullptr);
   void emit_(const ::espn::Splash &splash);
   bool hold_for_logos_(const UpdateFields &f);
