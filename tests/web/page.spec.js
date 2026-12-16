@@ -5467,6 +5467,35 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
   await expect(page.locator("#ptTown")).toHaveValue("75019");
 });
 
+test("weather page: a town typed under Showing stays through the next read until Show weather", async ({ page, request }) => {
+  // A phone's keyboard closing takes the focus out of the box before the tap.
+  // The next read changes °F to °C from elsewhere, so the redraw shows it ran.
+  const typeAndLeave = async (town) => {
+    await page.locator("#ptTown").fill(town);
+    await page.locator("#ptTown").blur();
+    await request.post("/gameday/set", { form: { wxunit: "2" } });
+    await push(request);
+    await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("°C");
+    await expect(page.locator("#ptTown")).toHaveValue(town);
+  };
+  // No town yet
+  await reset(request, { town: "" });
+  await page.goto("/");
+  await pickPage(page, "Weather");
+  await expect(page.locator("#ptAsk b")).toHaveText("Where's the panel?");
+  await typeAndLeave("75201");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expectSet(request, { town: "75201" });
+  // No place found: the old town doesn't come back over what was typed
+  await reset(request, { town: "nowhere", wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
+  await page.reload();
+  await pickPage(page, "Weather");
+  await expect(page.locator("#ptTown")).toHaveValue("nowhere");
+  await typeAndLeave("Lewisville");
+  await page.getByRole("button", { name: "Show weather" }).click();
+  await expectSet(request, { town: "Lewisville" });
+});
+
 test("flights page: its look, distance and rare planes are set up under Showing", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
