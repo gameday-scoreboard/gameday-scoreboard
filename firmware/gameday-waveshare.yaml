@@ -4,6 +4,7 @@
 # package differs. The installer offers it first.
 substitutions:
   variant: "waveshare"
+  setup_button: "top button"
   # Bench target is one 128x64 panel, so boot (and Factory Reset) as 128 wide.
   default_panel_cols: "2"
 
