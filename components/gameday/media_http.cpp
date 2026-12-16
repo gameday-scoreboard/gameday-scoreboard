@@ -25,6 +25,8 @@
 
 #include <esp_heap_caps.h>
 #include <esp_http_server.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "esphome/core/log.h"
 
@@ -109,6 +111,23 @@ bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
   return true;
 }
 
+// The library's own work (an upload's writes and check, a delete, a
+// rename) runs below the main loop. The web server's task sits above it
+// (priority 5 to the loop's 1) and may run on the loop's core, so a GIF
+// check there held the screen for its whole length, up to a second. At
+// the idle priority it takes only the time the main loop and the network
+// leave; the server's next request waits for it either way.
+class BelowMainLoop {
+ public:
+  BelowMainLoop() : was_(uxTaskPriorityGet(nullptr)) { vTaskPrioritySet(nullptr, tskIDLE_PRIORITY); }
+  ~BelowMainLoop() { vTaskPrioritySet(nullptr, this->was_); }
+  BelowMainLoop(const BelowMainLoop &) = delete;
+  BelowMainLoop &operator=(const BelowMainLoop &) = delete;
+
+ private:
+  UBaseType_t was_;
+};
+
 struct ListOut {
   ::espn::PsString *out;
   bool first;
@@ -147,6 +166,7 @@ void GamedayComponent::library_setup_() {
 void GamedayComponent::library_body_(const uint8_t *data, size_t len, size_t index, size_t total) {
   if (this->media_ == nullptr)
     return;
+  const BelowMainLoop below;
   if (index == 0)
     this->media_->begin(total);
   this->media_->append(data, len);
@@ -207,6 +227,7 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     request->send(404, "application/json", "{\"error\":\"This panel has no room set aside for a picture library.\"}");
     return;
   }
+  const BelowMainLoop below;
   if (query.has("delete") || query.has("set"))
     store->abort();  // a body sent along with them is no upload
   if (query.has("delete")) {
