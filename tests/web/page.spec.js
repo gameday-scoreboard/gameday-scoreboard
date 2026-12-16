@@ -1309,6 +1309,7 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(team.locator("option", { hasText: "Philadelphia Eagles" })).toHaveCount(1);
   await team.selectOption("nfl:21");
   await expectSet(request, { remote1: "team:nfl:21" });
+  await expect(page.locator("#toast")).toHaveText("The Philadelphia Eagles are on button 1 only, not in your favorites elsewhere");
   let st = await deviceState(request);
   expect(st.favs[2]).toMatchObject({ l: "nfl", id: 21, btn: true });
   // The button shows it as Another NFL team, the Eagles picked.
@@ -3399,6 +3400,20 @@ test("a splash shows for a few seconds, then is gone for screen readers too", as
   await expect(page.getByText("TOUCHDOWN DAL")).toBeHidden();
 });
 
+test("a team the panel never put on a button doesn't say it's there", async ({ page, request }) => {
+  await reset(request, { favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}] }, ["set"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  await toastLog(page);
+  const btn = page.locator("#remoteBtns .rbtn").nth(1);
+  await btn.locator("select").first().selectOption("pick:nfl");
+  await btn.locator("select.rteam").selectOption("nfl:21");
+  // The old page toasted the team as the post went out, before the failure.
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+});
+
 test("timezone follows the browser, or a zone picked by hand", async ({ page, request }) => {
   await reset(request, { tz: 0, tz_name: "US Eastern", tz_auto: true });
   await page.goto("/");
@@ -3422,6 +3437,48 @@ test("timezone follows the browser, or a zone picked by hand", async ({ page, re
   await expectSet(request, { tzauto: "1" });
   await expect(page.locator("#tzline")).toContainText("· set from this browser");
   await expect(page.locator("#tzline").getByRole("button", { name: "choose manually" })).toBeFocused();
+});
+
+test.describe("in New York", () => {
+  test.use({ timezoneId: "America/New_York" });
+  test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {
+    await reset(request);  // US Central, following the browser
+    await page.clock.install();
+    let refused = 0;
+    await page.route("**/gameday/set?*", (route) => { refused++; return route.fulfill({ status: 500, body: "" }); });
+    let reads = 0;
+    page.on("requestfinished", (r) => { if (new URL(r.url()).pathname === "/gameday/state") reads++; });
+    // A state read the test asks for: the panel's board update, then the
+    // page's 150 ms wait, run 50 ms at a time as the event may land late.
+    const read = async () => {
+      const n = reads;
+      await push(request);
+      await expect.poll(async () => { await page.clock.runFor(50); return reads; }).toBeGreaterThan(n);
+    };
+    // The zone goes out on the first read, so the toast log starts with the page.
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+      window.toastLog = [];
+      new MutationObserver(() => window.toastLog.push(document.querySelector("#toast").textContent))
+        .observe(document.querySelector("#toast"), { childList: true });
+    }));
+    await page.goto("/");
+    // The old page toasted the zone as the post went out, before the failure.
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    await expect.poll(() => refused).toBe(2);  // the post and its one retry
+    // From here only the test moves the clock. Three reads inside the 5 s
+    // wait send nothing.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+    for (let i = 0; i < 3; i++) await read();
+    expect(refused).toBe(2);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    // Past the wait, the next read sends it again, and this time it says so.
+    await page.unroute("**/gameday/set?*");
+    await page.clock.runFor(5000);
+    await read();
+    await expectSet(request, { tz: "0" });
+    await expect(page.locator("#toast")).toHaveText("Timezone set to US Eastern from this browser");
+    expect((await deviceState(request)).tz_name).toBe("US Eastern");
+  });
 });
 
 test("the panel picker posts the new layout", async ({ page, request }) => {
