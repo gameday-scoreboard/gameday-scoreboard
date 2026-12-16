@@ -178,7 +178,7 @@
     {"id": "message", "name": "Message card", "on": true, "ok": true, "hint": "Add text or a list in the Message card first"},
     {"id": "picture", "name": "Pictures", "on": true, "ok": true, "hint": "Add a picture in the Pictures card first"},
     {"id": "gameleaders", "name": "Game leaders", "on": true, "ok": true, "hint": ""},
-    {"id": "top25", "name": "College Top 25", "on": true, "ok": true, "hint": "Only while you follow a college football or basketball team"},
+    {"id": "top25", "name": "College Top 25", "on": true, "ok": true, "hint": "Only while you follow a college football or men's college basketball team"},
     {"id": "schedule", "name": "Schedule", "on": true, "ok": true, "hint": "Only for teams in Favorite teams, not baseball"},
     {"id": "seasonrecap", "name": "Season recap", "on": true, "ok": true, "hint": "Only for teams in Favorite teams, not baseball"},
     {"id": "news", "name": "News headlines", "on": false, "ok": true, "hint": ""},
@@ -485,6 +485,7 @@
   },
   "ages": {
     "wx_read_s": 312,
+    "wx_wait_s": 0,
     "fl_read_s": -1,
     "fl_wait_s": 0,
     "f1_read_s": 4,

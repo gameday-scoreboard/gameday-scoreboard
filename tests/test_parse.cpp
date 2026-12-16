@@ -6781,6 +6781,146 @@ static void test_cup_backoff() {
   CHECK_EQ(b.fail(false, 0, 300000), 600000u);
 }
 
+
+// One night of Install updates automatically, driven the way auto_update_tick_
+// drives it: a look every 10 s from 2:50 to 5:10 AM, with a model of
+// ESPHome's updater (http_request_update.cpp, 2026.11): a check does nothing
+// with no network, a check the server fails publishes nothing, and one it
+// answers publishes 3 s later. Slot minute 15.
+struct NightRun {
+  int64_t net_down_from{0}, net_down_to{0};      // seconds after 3:00, [from, to)
+  int64_t server_down_from{0}, server_down_to{0};  // the manifest server fails, network up
+  int64_t answered{0};                            // the last answer before the night, seconds after 3:00
+  bool had_answer{true};
+  // Results
+  int checks{0}, installs{0};
+  int64_t install_at{-1};
+  bool install_net{false};
+  bool install_fresh{false};  // the answer it went on came after 3:00 or within kAutoUpdateFreshS
+};
+
+static void run_night(NightRun &r) {
+  r.checks = 0;
+  r.installs = 0;
+  r.install_at = -1;
+  r.install_net = false;
+  r.install_fresh = false;
+  const int64_t t0 = 1760338800;  // a clock reading taken as 3:00:00 local
+  AutoUpdateInputs in;
+  in.enabled = true;
+  in.clock_valid = true;
+  in.today = auto_update_day(2026, 286);
+  in.tried_day = auto_update_day(2026, 280);
+  in.slot = 15;
+  in.available = true;  // 2026.12.2 is out and was out all afternoon
+  in.newer = true;
+  in.answered = r.had_answer ? t0 + r.answered : 0;
+  int64_t pending = 0;  // when a check's answer lands, 0 = none out
+  for (int64_t s = -600; s <= 2 * 3600 + 600; s += 10) {
+    const int64_t now = t0 + s;
+    const bool net = !(s >= r.net_down_from && s < r.net_down_to);
+    if (pending != 0 && now >= pending) {
+      in.answered = pending;
+      pending = 0;
+    }
+    int64_t local = 3 * 3600 + s;
+    in.hour = (int) (local / 3600);
+    in.minute = (int) (local % 3600 / 60);
+    in.now = now;
+    in.network = net;
+    switch (auto_update_step(in)) {
+      case AutoUpdateStep::CHECK:
+        r.checks++;
+        in.checked = now;
+        if (net && !(s >= r.server_down_from && s < r.server_down_to))
+          pending = now + 3;
+        break;
+      case AutoUpdateStep::INSTALL:
+        r.installs++;
+        r.install_at = s;
+        r.install_net = net;
+        r.install_fresh = in.answered != 0 && now - in.answered < kAutoUpdateFreshS;
+        in.tried_day = in.today;
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+static void test_auto_update_nights() {
+  // The review's night: the afternoon's answer (9:30 PM), the router down
+  // from 3:15 to 3:20. Before, INSTALL ran at 3:18 with no network and the
+  // night was spent. Now: nothing while it's down, a read at 3:20, the
+  // install on its answer.
+  NightRun a;
+  a.answered = -(5 * 3600 + 1800);
+  a.net_down_from = 15 * 60;
+  a.net_down_to = 20 * 60;
+  run_night(a);
+  CHECK(a.installs == 1);
+  CHECK(a.install_net);
+  CHECK(a.install_fresh);
+  CHECK(a.install_at >= 20 * 60 && a.install_at < 21 * 60);
+  CHECK(a.checks == 1);
+
+  // The network comes back late in the window: still tonight.
+  NightRun b = a;
+  b.net_down_to = 4 * 3600 + 40 * 60 - 3 * 3600;  // until 4:40
+  run_night(b);
+  CHECK(b.installs == 1);
+  CHECK(b.install_net);
+  CHECK(b.install_at >= 100 * 60 && b.install_at < 101 * 60);
+
+  // Down all window: no read, no try, so tomorrow night is a fresh start.
+  NightRun c = a;
+  c.net_down_to = 3 * 3600;
+  run_night(c);
+  CHECK(c.installs == 0);
+  CHECK(c.checks == 0);
+
+  // The manifest server fails from 3:15 to 3:40 with the network up: asked
+  // again every 10 minutes, installed on the 3:45 answer, never on the
+  // afternoon's.
+  NightRun d;
+  d.answered = -(5 * 3600 + 1800);
+  d.server_down_from = 15 * 60;
+  d.server_down_to = 40 * 60;
+  run_night(d);
+  CHECK(d.checks == 4);  // 3:15, 3:25, 3:35, 3:45
+  CHECK(d.installs == 1);
+  CHECK(d.install_fresh);
+  CHECK(d.install_at >= 45 * 60 && d.install_at < 46 * 60);
+
+  // A server that never answers: a read every 10 minutes to the end of the
+  // window, no install.
+  NightRun e = d;
+  e.server_down_to = 3 * 3600;
+  run_night(e);
+  CHECK(e.installs == 0);
+  CHECK(e.checks == 11);  // 3:15 to 4:55
+
+  // The scheduled check answered at 1:30, inside 2 hours of the slot: no
+  // night read, the install at the panel's minute.
+  NightRun f;
+  f.answered = -90 * 60;
+  run_night(f);
+  CHECK(f.checks == 0);
+  CHECK(f.installs == 1);
+  CHECK(f.install_at == 15 * 60);
+
+  // Nothing read since boot (a restart at 2 AM with no network until 3:30).
+  NightRun g;
+  g.had_answer = false;
+  g.net_down_from = -600;
+  g.net_down_to = 30 * 60;
+  run_night(g);
+  CHECK(g.checks == 1);
+  CHECK(g.installs == 1);
+  CHECK(g.install_net);
+  CHECK(g.install_at >= 30 * 60 && g.install_at < 31 * 60);
+}
+
 static void test_auto_update() {
   CHECK(version_newer("2026.10.0", "1.5.5"));
   CHECK(version_newer("1.5.6", "1.5.5"));
@@ -6810,7 +6950,9 @@ static void test_auto_update() {
   CHECK(auto_update_day(2026, 286) != auto_update_day(2026, 287));
   CHECK(auto_update_day(2026, 365) != auto_update_day(2027, 1));
 
-  // 3:20 AM, slot minute 15, tonight's read done, a newer release out
+  // 3:20 AM, slot minute 15, network up, tonight's read answered a minute
+  // ago, a newer release out
+  const int64_t three_twenty = 1760343600;  // a clock reading taken as 3:20:00 local
   AutoUpdateInputs in;
   in.enabled = true;
   in.clock_valid = true;
@@ -6818,9 +6960,11 @@ static void test_auto_update() {
   in.minute = 20;
   in.today = auto_update_day(2026, 286);
   in.tried_day = auto_update_day(2026, 280);
-  in.checked_day = in.today;
   in.slot = 15;
-  in.check_done = true;
+  in.network = true;
+  in.now = three_twenty;
+  in.checked = three_twenty - 64;
+  in.answered = three_twenty - 60;
   in.available = true;
   in.newer = true;
   CHECK(auto_update_step(in) == AutoUpdateStep::INSTALL);
@@ -6841,7 +6985,9 @@ static void test_auto_update() {
   t.tried_day = in.today;  // tried tonight already (failed, or cut off)
   CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
   t.today = auto_update_day(2026, 287);  // the next night it goes again
-  t.checked_day = t.today;
+  t.now += 24 * 3600;
+  t.checked = t.now - 64;
+  t.answered = t.now - 60;
   CHECK(auto_update_step(t) == AutoUpdateStep::INSTALL);
   t = in;
   t.minute = 14;  // before this panel's minute
@@ -6860,11 +7006,34 @@ static void test_auto_update() {
   t.minute = 30;
   CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
   t = in;
-  t.checked_day = auto_update_day(2026, 285);  // not read tonight yet
+  t.answered = 0;  // nothing read since boot
+  t.checked = 0;
   CHECK(auto_update_step(t) == AutoUpdateStep::CHECK);
   t = in;
-  t.check_done = false;  // read still out
+  t.answered = three_twenty - 6 * 3600 + 600;  // the afternoon's answer, 5 h 50 min old
+  t.checked = 0;
+  CHECK(auto_update_step(t) == AutoUpdateStep::CHECK);
+  t.answered = three_twenty - kAutoUpdateFreshS;  // exactly 2 hours old: read again
+  CHECK(auto_update_step(t) == AutoUpdateStep::CHECK);
+  t.answered = three_twenty - kAutoUpdateFreshS + 1;  // just inside 2 hours: spares the read
+  CHECK(auto_update_step(t) == AutoUpdateStep::INSTALL);
+  t = in;
+  t.answered = three_twenty - 3 * 3600;  // stale, and tonight's read is out
+  t.checked = three_twenty - 5;
   CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
+  t.checked = three_twenty - kAutoUpdateRecheckS + 1;  // no answer yet, 9:59 on
+  CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
+  t.checked = three_twenty - kAutoUpdateRecheckS;  // 10 minutes with no answer: ask again
+  CHECK(auto_update_step(t) == AutoUpdateStep::CHECK);
+  t = in;
+  t.network = false;  // a fresh answer, but nothing can download it now
+  CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
+  t.answered = 0;  // nor read the manifest
+  CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
+  t = in;
+  t.answered = three_twenty + 3600;  // the clock went back past the answer: not fresh
+  t.checked = 0;
+  CHECK(auto_update_step(t) == AutoUpdateStep::CHECK);
   t = in;
   t.available = false;
   CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
@@ -6908,10 +7077,44 @@ static void test_auto_update() {
   CHECK(auto_update_step(t) == AutoUpdateStep::SKIP_FAILED);
   t.live = false;
   t.today = auto_update_day(2026, 293);  // a week later, still skipped
-  t.checked_day = t.today;
+  t.now += 7 * 24 * 3600;
+  t.checked = t.now - 64;
+  t.answered = t.now - 60;
   CHECK(auto_update_step(t) == AutoUpdateStep::SKIP_FAILED);
-  t.check_done = false;  // nothing to say before tonight's read is back
+  t.answered = t.now - 7 * 24 * 3600;  // nothing to say before tonight's read is back
   CHECK(auto_update_step(t) == AutoUpdateStep::IDLE);
+
+  test_auto_update_nights();
+
+  // A rollback after the new firmware restarted in its first minute counts
+  // against the release only when the firmware restarted itself: a crash or
+  // a watchdog. A power cut, a brownout or a power glitch is the supply's.
+  CHECK(!rollback_counts(kResetPowerOn));
+  CHECK(!rollback_counts(kResetBrownout));
+  CHECK(!rollback_counts(kResetPowerGlitch));
+  CHECK(rollback_counts(kResetPanic));
+  CHECK(rollback_counts(kResetTaskWdt));
+  CHECK(rollback_counts(kResetIntWdt));
+  CHECK(rollback_counts(kResetWdt));
+  CHECK(rollback_counts(kResetSoftware));
+  {
+    // The brownout night through the boot mark: the new image was written
+    // (a clean restart into it), then a brownout in its first minute and the
+    // bootloader put 2026.12.1 back. Not marked failed, so tonight's try
+    // goes ahead again.
+    UpdateMark m{};
+    update_mark_set(m.installing, "2026.12.2");
+    m.written = 1;
+    CHECK(update_mark_boot(m, "2026.12.1", rollback_counts(kResetBrownout)) == UpdateOutcome::NOT_INSTALLED);
+    CHECK(m.failed[0] == '\0');
+    CHECK(!update_failed_here(m, "2026.12.2"));
+    // The same night with a crash instead: the release is skipped.
+    UpdateMark c{};
+    update_mark_set(c.installing, "2026.12.2");
+    c.written = 1;
+    CHECK(update_mark_boot(c, "2026.12.1", rollback_counts(kResetPanic)) == UpdateOutcome::ROLLED_BACK);
+    CHECK(update_failed_here(c, "2026.12.2"));
+  }
 }
 
 static void test_update_nudge() {
@@ -7356,6 +7559,41 @@ static void test_read_age() {
   CHECK_EQ(read_age_s(1000, 2592001000u), 2592000);
 }
 
+// The weather's "tries again in" countdown. The cached state document is
+// built once, with a failure 60 s old and a 600 s wait; the ages object is
+// built fresh for each answer, so 300 s later with no rebuild its wait has
+// dropped by those 300 s.
+static void test_backoff_wait() {
+  CHECK_EQ(backoff_wait_s(0, 600000, 70000), 0u);  // no failure
+  CHECK_EQ(backoff_wait_s(10000, 600000, 70000), 540u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 370000), 240u);
+  CHECK_EQ(backoff_wait_s(10000, 600000, 609999), 0u);  // under a second left
+  CHECK_EQ(backoff_wait_s(10000, 600000, 610000), 0u);  // the wait is over
+  CHECK_EQ(backoff_wait_s(10000, 600000, 4000000), 0u);
+  // millis() starts over at 4,294,967,296: a failure 296 ms before it, 9,704 ms after
+  CHECK_EQ(backoff_wait_s(4294967000u, 600000, 9704), 590u);
+
+  char at_build[152], later[152];
+  ages_json(at_build, sizeof(at_build), -1, backoff_wait_s(10000, 600000, 70000), -1, 0);
+  ages_json(later, sizeof(later), -1, backoff_wait_s(10000, 600000, 370000), -1, 0);
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, at_build));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 540);
+  doc.clear();
+  CHECK(!deserializeJson(doc, later));
+  CHECK_EQ(doc["wx_wait_s"].as<int>(), 240);
+  CHECK_EQ(doc["fl_wait_s"].as<int>(), 0);
+
+  // Every number at its widest fits the firmware's 152-byte buffer.
+  char wide[152];
+  const int n = ages_json(wide, sizeof(wide), INT32_MIN, UINT32_MAX, INT32_MIN, UINT32_MAX, INT32_MIN, INT32_MIN);
+  CHECK_EQ(n, 144);
+  doc.clear();
+  CHECK(!deserializeJson(doc, wide));
+  CHECK_EQ(doc["wx_wait_s"].as<uint32_t>(), UINT32_MAX);
+  CHECK_EQ(doc["ufc_read_s"].as<int32_t>(), INT32_MIN);
+}
+
 static void test_heat_guard() {
   HeatGuard g;
   CHECK(!g.feed(NAN));
@@ -7460,9 +7698,54 @@ static std::string golf_head(const GolfBoard &b) {
   golf_header(b, out);
   return out;
 }
+// A parsed row as one line of text, in fixed columns, for checking what the
+// read found: the place ("T10", "CUT"), the name, the total, and while a
+// round is played today's score and the hole the golfer is through. 13
+// columns for a single panel, " 1 Greyse -16", 25 for a wide one,
+// " T1 M. Penge   -16  -5  F". The panel showed rows this way until the
+// card became the top three (golf_card); the tests keep it as the read's
+// summary.
+constexpr int kGolfNarrow = 13;
+constexpr int kGolfWide = 25;
 static std::string golf_line(const GolfBoard &b, const GolfRow &r, bool wide) {
-  char out[kGolfWide + 1];
-  golf_row(b, r, wide, out);
+  char out[kGolfWide + 1], place[8], thru[4] = "", tail[9] = "";
+  if (r.gone != GolfGone::NO)
+    snprintf(place, sizeof(place), "%s", r.gone == GolfGone::CUT ? "CUT" : "OUT");
+  else if (r.place == 0)
+    snprintf(place, sizeof(place), "-");
+  else
+    snprintf(place, sizeof(place), "%s%u", wide && r.tied ? "T" : "", (unsigned) r.place);
+  bool today = false, holes = false;
+  if (wide && b.state == GolfState::IN && !b.playoff) {
+    for (const GolfRow &g : b.rows) {
+      today = today || g.today[0] != '\0';
+      holes = holes || g.thru != 0;
+    }
+  }
+  if (r.thru == 18)
+    snprintf(thru, sizeof(thru), "F");
+  else if (r.thru != 0)
+    snprintf(thru, sizeof(thru), "%u", (unsigned) r.thru);
+  if (holes)
+    snprintf(tail, sizeof(tail), " %3.3s %2s", r.today, thru);
+  else if (today)
+    snprintf(tail, sizeof(tail), " %3.3s", r.today);
+  const int pw = wide ? 3 : 2;
+  const int len = (int) strlen(place);
+  const int nw = (wide ? kGolfWide : kGolfNarrow) - (len > pw ? len : pw) - 5 - (int) strlen(tail);
+  const char *name = r.name[0] != '\0' && (r.last[0] == '\0' || (wide && (int) strlen(r.name) <= nw)) ? r.name : r.last;
+  snprintf(out, sizeof(out), "%*s %-*.*s %3.3s%s", pw, place, nw, nw, name, r.score[0] != '\0' ? r.score : "-", tail);
+  return out;
+}
+// The card between games at one step: each line's place, name and total,
+// "|" between the lines, and each line's colours where the check asks.
+static std::string golf_card_line(const GolfBoard &b, uint32_t step, bool wide, const uint32_t *follow = nullptr,
+                                  size_t nfollow = 0) {
+  GolfCardText t;
+  golf_card(b, step, wide, follow, nfollow, t);
+  std::string out;
+  for (uint8_t i = 0; i < t.n; i++)
+    out += std::string(i ? "|" : "") + t.line[i].place + " " + t.line[i].name + " " + t.line[i].score;
   return out;
 }
 
@@ -7508,15 +7791,29 @@ static void test_golf() {
   CHECK_EQ(golf_head(b), std::string("PGA R2"));
   CHECK_EQ(golf_line(b, b.rows[0], false), std::string(" 1 James  -11"));
   CHECK_EQ(golf_line(b, b.rows[0], true), std::string("  1 B. James   -11  -4  9"));
-  CHECK_EQ(golf_pages(b), 2u);
-  char page[kGolfText];
-  golf_page(b, 1, true, page);
-  CHECK_EQ(std::string(page).substr(0, 25), golf_line(b, b.rows[5], true));
-  // Every row fits its display: 13 columns of the 5x8 font on a single
-  // panel, 25 on a wide one.
-  for (bool wide : {false, true})
-    for (const GolfRow &r : b.rows)
-      CHECK_EQ(golf_line(b, r, wide).size(), (size_t) (wide ? kGolfWide : kGolfNarrow));
+  // The card between games: the top three, James alone at -11 and
+  // Yellamaraju and Eckroat tied at -9 (the document's order 1 to 3). With
+  // nobody followed it is one step of six seconds.
+  CHECK_EQ(golf_card_line(b, 0, true), std::string("1 JAMES -11|T2 YELLAMA -9|T2 ECKROAT -9"));
+  CHECK_EQ(golf_card_line(b, 0, false), std::string("1 JAMES -11|2 YELLA -9|2 ECKRO -9"));
+  CHECK_EQ(golf_card_steps(b), 1u);
+  CHECK_EQ(golf_card_step_ms(b), 6000u);
+  CHECK_EQ(golf_card_line(b, 3, true), golf_card_line(b, 0, true));
+  {
+    GolfCardText t;
+    golf_card(b, 0, true, nullptr, 0, t);
+    CHECK_EQ((int) t.n, 3);
+    CHECK_EQ((int) t.name_x, 28);
+    CHECK_EQ(t.line[0].place_rgb, kGolfGold);  // the leader's place
+    CHECK_EQ(t.line[1].place_rgb, kGolfDim);
+    CHECK_EQ(t.line[0].score_rgb, kGolfRed);  // under par
+    CHECK_EQ(t.line[0].name_rgb, kGolfWhite);
+    char col[kGolfCardCol];
+    golf_card_col(t, 0, col);
+    CHECK_EQ(std::string(col), std::string("#FFB000 1#\n#5A5A5A T2#\n#5A5A5A T2#"));
+    golf_card_col(t, 2, col);
+    CHECK_EQ(std::string(col), std::string("#FF2828 -11#\n#FF2828 -9#\n#FF2828 -9#"));
+  }
 
   // A followed golfer past the top is pinned in, in position order, and
   // one inside the top is only marked.
@@ -7531,6 +7828,25 @@ static void test_golf() {
   CHECK(fisk.favorite);
   CHECK_EQ(std::string(fisk.score), std::string("E"));
   CHECK_EQ(std::string(fisk.today), std::string("-1"));
+  // On the card Fisk, 97th on E with two others (96 golfers under par in
+  // the document), takes the third row on every other step of 1.5 s, four
+  // steps a turn; James, followed too, is in the top three in his colour.
+  CHECK_EQ(golf_card_extras(fb), 1u);
+  CHECK_EQ(golf_card_steps(fb), 4u);
+  CHECK_EQ(golf_card_step_ms(fb), 1500u);
+  CHECK_EQ(golf_card_line(fb, 0, true, favs, 2), std::string("1 JAMES -11|T2 YELLAMA -9|T2 ECKROAT -9"));
+  CHECK_EQ(golf_card_line(fb, 1, true, favs, 2), std::string("1 JAMES -11|T2 YELLAMA -9|T97 FISK E"));
+  CHECK_EQ(golf_card_line(fb, 1, false, favs, 2), std::string("1 JAMES -11|2 YELLA -9|97 FISK E"));
+  CHECK_EQ(golf_card_line(fb, 2, true, favs, 2), golf_card_line(fb, 0, true, favs, 2));
+  CHECK_EQ(golf_card_line(fb, 3, true, favs, 2), golf_card_line(fb, 1, true, favs, 2));
+  {
+    GolfCardText t;
+    golf_card(fb, 1, true, favs, 2, t);
+    CHECK_EQ(t.line[0].name_rgb, kGolferColours[1]);  // James, the second followed
+    CHECK_EQ(t.line[2].name_rgb, kGolferColours[0]);  // Fisk, the first
+    CHECK_EQ(t.line[2].score_rgb, kGolfWhite);        // level par
+    CHECK_EQ(t.line[2].place_rgb, kGolfDim);
+  }
 
   // The firmware's path, a stream through espn_parse.cpp, reads the same,
   // and with the field kept for the moments it holds every golfer.
@@ -13310,6 +13626,7 @@ int main() {
   test_boot_log();
   test_health_json();
   test_read_age();
+  test_backoff_wait();
   test_heat_guard();
   test_power_log();
   test_power_dip();

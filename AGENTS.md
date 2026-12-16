@@ -113,7 +113,10 @@ people; this file is the short version.
   tag is a later release tag and that the baseline matches what its Build
   run measured.
 - Device page tests: in `tests/web`, `npm ci` and
-  `npx playwright install chromium` once, then `npm test`.
+  `npx playwright install chromium` once, then `npm test`. The mock
+  answers every request at once; `"serial": true` in a test's reset body
+  has it answer one at a time on 7 sockets, as a panel does, for a change
+  to what the page asks for and when (`mock_device.py` explains it).
 - After editing `firmware/web/app.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.

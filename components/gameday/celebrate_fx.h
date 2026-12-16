@@ -6,8 +6,8 @@
 // panel hands it the LVGL canvas buffer (celebrate_lvgl.h), the host tests
 // and tests/render_celebrations.cpp hand it a plain array, so the GIFs in a
 // review are the firmware's own frames. Fixed-size, no allocation after
-// start(): a particle pool of kCelebParticles and the big plays' 8 KB
-// frame index (celeb_art.h), nothing else.
+// start(): a particle pool of kCelebParticles (twice that on a 128x128
+// screen) and the big plays' 8 KB frame index (celeb_art.h), nothing else.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -18,7 +18,7 @@
 
 namespace espn {
 
-constexpr int kCelebParticles = 256;
+constexpr int kCelebParticles = 256;  // a 64 tall board's; a tall one (celeb_tall) has twice the room
 
 inline uint16_t rgb565(uint32_t rgb) {
   return (uint16_t) (((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
@@ -159,6 +159,7 @@ class Celebration {
     count_ = 0;
     rng_.s = seed ? seed : 1;
     next_rocket_ = 0;
+    cap_ = celeb_tall(w, h) ? 2 * kCelebParticles : kCelebParticles;
     ball_done_ = false;
     art_.reset();
     switch (plan.kind) {
@@ -169,8 +170,9 @@ class Celebration {
         next_rocket_ = 0.35f;
         break;
       case CelebKind::WIN:
-        // Confetti for the board's area: a single panel gets half as much.
-        for (int i = 0, n = kCelebParticles * 5 / 6 * (w < 128 ? w : 128) / 128; i < n; i++)
+        // Confetti for the board's area: a single panel gets half as much,
+        // a 128x128 screen twice as much.
+        for (int i = 0, n = cap_ * 5 / 6 * (w < 128 ? w : 128) / 128; i < n; i++)
           confetti_(rng_.range(0, (float) h));
         break;
       default:
@@ -219,12 +221,22 @@ class Celebration {
   void render(CelebFrame &f) const {
     if (celeb_is_art(plan_.kind)) {
       // The big plays: their frames for this width, recolored to the team.
-      if (const CelebArt *art = celeb_art_for(plan_.kind, f.w)) {
-        art_.render(f.px, f.w, f.h, f.stride, *art, t_, plan_.color, plan_.alt, fade_());
+      // A 128x128 screen gets the 64x64 frames at twice the size, so the
+      // play fills it.
+      const bool twice = celeb_tall(f.w, f.h);
+      CelebFrame g = f;
+      if (twice) {
+        g.w = f.w / 2;
+        g.h = f.h / 2;
+      }
+      if (const CelebArt *art = celeb_art_for(plan_.kind, g.w)) {
+        art_.render(g.px, g.w, g.h, g.stride, *art, t_, plan_.color, plan_.alt, fade_());
         // The words that change from game to game, over the frames.
-        if (const CelebCaption *c = celeb_caption_for(plan_.kind, f.w))
-          celeb_caption_draw(f.px, f.w, f.h, f.stride, *c, plan_.line2, art_.frame(), t_, plan_.color, plan_.alt,
+        if (const CelebCaption *c = celeb_caption_for(plan_.kind, g.w))
+          celeb_caption_draw(g.px, g.w, g.h, g.stride, *c, plan_.line2, art_.frame(), t_, plan_.color, plan_.alt,
                              fade_());
+        if (twice)
+          twice_size_(f, g.w, g.h);
       } else
         f.clear();
       return;
@@ -274,9 +286,30 @@ class Celebration {
   float next_rocket_{0};
   bool ball_done_{false};
   CelebRng rng_;
-  CelebParticle p_[kCelebParticles];
+  CelebParticle p_[2 * kCelebParticles];
+  int cap_{kCelebParticles};  // the pool's room for this screen
   int count_{0};
   mutable CelebArtPlayer art_;  // decodes forward from the last frame it drew
+
+  // The w x h picture in f's top left corner, drawn again at twice the size
+  // over the whole of f. In place: from the bottom right corner back, every
+  // pixel is read before a write lands on it.
+  static void twice_size_(CelebFrame &f, int w, int h) {
+    for (int y = h - 1; y >= 0; y--)
+      for (int x = w - 1; x >= 0; x--) {
+        const uint16_t v = f.px[y * f.stride + x];
+        for (int dy = 0; dy < 2; dy++) {
+          const int yy = 2 * y + dy;
+          if (yy >= f.h)
+            continue;
+          uint16_t *row = f.px + yy * f.stride;
+          if (2 * x < f.w)
+            row[2 * x] = v;
+          if (2 * x + 1 < f.w)
+            row[2 * x + 1] = v;
+        }
+      }
+  }
 
   float fade_() const {
     // The last 0.6 s dims everything out so the board comes back softly.
@@ -285,7 +318,7 @@ class Celebration {
   }
 
   CelebParticle *alloc_() {
-    if (count_ < kCelebParticles)
+    if (count_ < cap_)
       return &p_[count_++];
     // Full: recycle the oldest spark so a late burst still shows.
     int oldest = 0;

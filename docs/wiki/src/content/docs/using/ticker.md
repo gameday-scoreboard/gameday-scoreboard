@@ -81,6 +81,8 @@ Each time the line comes around, the next three games take their place, so a bus
 
 The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
 
+When a league's day can't be read, its scores stay up for 6 minutes from its last good read while one of its games is on, and 30 minutes otherwise, then leave the ticker until a read gets through, so an old score never shows as live. The panel tries that league again after a minute, then less and less often, until it tries about every 5 to 10 minutes. When ESPN turns the panel away it waits longer: a few minutes at first, then longer each time up to about an hour, or as long as ESPN asks when that is longer, up to about an hour.
+
 In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. On **Alternate** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
 
 The scores show while the board has a game up, before, during and after it. They wait while a recap or the demo plays. During a basketball game on a 128-wide board, the row under the clock takes the ticker's place as usual (see [The switches](#the-switches)), so the scores show at breaks and before and after the game.
@@ -102,7 +104,7 @@ A panel that runs warm, or restarted because its power dipped, says so on its bo
 
 ## Ticker speed
 
-**Ticker speed** under **Screen** on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+**Ticker speed** in the **Ticker** card on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
 
 | Ticker speed | About how many letters a second |
 | --- | --- |

@@ -85,7 +85,7 @@ constexpr CardRow kCards[] = {
     {Card::MESSAGE,   "message",     "Message card",               true,  "Add text or a list in the Message card first"},
     {Card::PICTURE,   "picture",     "Pictures",                   true,  "Add a picture in the Pictures card first"},
     {Card::LEADERS,   "gameleaders", "Game leaders",               true,  ""},
-    {Card::TOP25,     "top25",       "College Top 25",             true,  "Only while you follow a college football or basketball team"},
+    {Card::TOP25,     "top25",       "College Top 25",             true,  "Only while you follow a college football or men's college basketball team"},
     {Card::SCHEDULE,  "schedule",    "Schedule",                   true,  "Only for teams in Favorite teams, not baseball"},
     {Card::RECAP,     "seasonrecap", "Season recap",               true,  "Only for teams in Favorite teams, not baseball"},
     {Card::NEWS,      "news",        "News headlines",             false, ""},

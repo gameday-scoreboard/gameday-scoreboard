@@ -5,20 +5,20 @@ sidebar:
   order: 13.6
 ---
 
-**Flights** shows the planes flying near your home in place of the scoreboard: the callsign of the one highest in your sky, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's the fifth page under **Showing**, after the Scoreboard, the Clock, Effects and the Smart board. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
+**Flights** shows the planes flying near your home in place of the scoreboard: the callsign of the one highest in your sky, airline, route and aircraft type, how high and fast it's going, and how far away it is and in which direction. It's one of the pages under **Showing**. It needs no account and no setup beyond the town you already gave [Weather](/using/weather/).
 
 ## Turning it on
 
 - **All the time:** set **Showing** to **Flights** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
-- **Between games:** set **After the game** to **Show flights** (under **Screen** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **Between games:** set **After the game** to **Show flights** (under **Schedule** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Customize tab keeps **Look** and **Within**, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
 
-The **Flights** card on the device page's Customize tab has these settings:
+The **Flights** card under **Pages** on the device page's Display tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
@@ -112,7 +112,7 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 ## Faster updates
 
 - **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads every 30 seconds, still about 8 hours of Flights on screen a day. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
-- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like **192.168.1.50**, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like **http://192.168.1.50/tar1090/** or **http://192.168.1.50/skyaware/**, or ends in the map's page file, like **http://192.168.1.50/dump1090/gmap.html** or **http://192.168.1.50:8080/index.html**. For a map with neither, like SkyAware on port 8080 shown as **http://192.168.1.50:8080/**, give the whole address of its `aircraft.json`: **http://192.168.1.50:8080/data/aircraft.json**. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
 

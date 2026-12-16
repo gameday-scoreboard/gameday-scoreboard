@@ -43,15 +43,6 @@ static const char *const TAG = "gameday.library";
 
 namespace {
 
-bool storage_free(size_t &free) {
-  size_t total, used;
-  free = 0;
-  if (!storage::space(total, used))
-    return false;
-  free = total > used ? total - used : 0;
-  return true;
-}
-
 // The request's query and one value from it. ESPHome's hasParam() and arg()
 // copy each value they find into a new std::string (hasParam keeps it in a
 // new AsyncWebParameter too), so this handler reads the query itself. The
@@ -162,7 +153,7 @@ void GamedayComponent::library_setup_() {
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
   this->media_ = new (mem) MediaStore();
-  if (!this->media_->setup(dir, storage_free, pic_png_ok)) {
+  if (!this->media_->setup(dir, storage::space, pic_png_ok)) {
     ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
     return;
   }
@@ -183,6 +174,15 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   httpd_req_t *req = *request;
   const Query query(req);
   const BelowMainLoop below;
+  if (store != nullptr) {
+    // Files a delete couldn't remove while the main loop read them go
+    // now, before the list's free space is read.
+    store->retry_removes();
+    // An upload's body and its POST run in one handler call, so an upload
+    // still open at a GET is one that broke off: its file goes.
+    if (request->method() == HTTP_GET)
+      store->drop_broken_upload();
+  }
   if (request->method() == HTTP_GET && query.has("file")) {
     ::espn::LibItem it;
     if (store == nullptr || !store->find(query.id("file"), it)) {
@@ -220,8 +220,9 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     ::espn::PsString out;
     const int count = store != nullptr ? store->count() : 0;
     out.reserve(160 + (size_t) count * 120);
+    // The store's kept figure: no walk of the storage area per list.
     size_t total = 0, used = 0;
-    if (store == nullptr || !storage::space(total, used))
+    if (store == nullptr || !store->space(total, used))
       total = used = 0;
     char head[160];
     snprintf(head, sizeof(head),

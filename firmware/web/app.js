@@ -128,9 +128,8 @@ const homeColleges = (state) => {
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
-      <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
-      <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
       <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
+      <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -198,7 +197,7 @@ const homeColleges = (state) => {
           <div class="pgsub" id="flEmptySub">When the sky is empty</div>
           <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
           <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
-          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Customize</button>
+          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Display</button>
         </div>
         <div id="wxpCtls" hidden>
           <div id="wxpSet">
@@ -246,6 +245,15 @@ const homeColleges = (state) => {
     <div class="teambar sportsfold" id="sportsFold" hidden>
       <div class="lg" id="sportsFoldText"></div>
       <button class="linkbtn" id="sportsBack">Back to scores</button>
+    </div>
+    <div class="card saycard" id="sayCard" hidden>
+      <h2>Banner</h2>
+      <div class="cbody">
+        <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
+        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+        <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
+        <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
+      </div>
     </div>
     </section>
 
@@ -344,38 +352,30 @@ const homeColleges = (state) => {
     </div>
     </section>
 
-    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
-    <div class="grid">
-      <div class="card">
-        <h2>Screen</h2>
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+      <div class="card libcard">
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
         <div class="cbody">
-          <div id="panelCtls"></div>
-          <div id="nightCtls" hidden>
-            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
-            <div id="nightSet" hidden>
-              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
-              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
-              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
-              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
-            </div>
-          </div>
-          <div id="wakeCtls" hidden>
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
-            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
-              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
-              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
-            </select></div>
-            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
-              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
-            </select></div>
-            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
-          </div>
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
+          <div class="libgrid" id="libGrid"></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
+          <p class="hint" id="libNote" hidden></p>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
         </div>
       </div>
+    </section>
+
+    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
+    <div class="group">
+    <h2 class="grouph">During a game</h2>
+    <div class="grid">
       <div class="card">
         <h2>Ticker</h2>
         <div class="cbody">
           <p class="hint">What scrolls along the bottom of the panel during a game.</p>
+          <div id="panelCtls"></div>
           <div id="tickerCtls">
             <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
             <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
@@ -392,7 +392,7 @@ const homeColleges = (state) => {
         <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
-          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
+          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: when it comes up and on a swing).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
       </div>
       <div class="card">
@@ -416,8 +416,13 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Between games</h2>
+    <div class="grid">
       <div class="card" id="cdCard" hidden>
-        <h2>Between games</h2>
+        <h2>Cards</h2>
         <div class="cbody">
           <p class="hint">What shows when no game is on. The cards take turns.</p>
           <div id="cardList"></div>
@@ -450,20 +455,6 @@ const homeColleges = (state) => {
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
           </div>
-        </div>
-      </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-customize" data-tab="customize" role="tabpanel" aria-labelledby="tab-customize" hidden>
-    <div class="grid">
-      <div class="card" id="sayCard" hidden>
-        <h2>Banner</h2>
-        <div class="cbody">
-          <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-          <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
-          <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
-          <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
         </div>
       </div>
       <div class="card" id="msgCard" hidden>
@@ -503,6 +494,22 @@ const homeColleges = (state) => {
           <button class="btn" id="cdClear" hidden>Clear the countdown</button>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group" id="whenGroup" hidden>
+    <h2 class="grouph">What plays when</h2>
+    <div class="grid">
+      <div class="card" id="whenCard">
+        <div class="cbody">
+          <div id="whenList"></div>
+          <p class="hint">Read only. Each picture's turns are set on the Pictures tab.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Pages</h2>
+    <div class="grid">
       <div class="card" id="fxCard" hidden>
         <h2>Effect playlists</h2>
         <div class="cbody">
@@ -535,21 +542,43 @@ const homeColleges = (state) => {
         </div>
       </div>
     </div>
-    </section>
-
-    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
-      <div class="card libcard">
-        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Schedule</h2>
+    <div class="grid">
+      <div class="card" id="nightCtls" hidden>
+        <h2>Night schedule</h2>
         <div class="cbody">
-          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
-          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
-          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
-          <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
-          <p class="hint" id="libNote" hidden></p>
-          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
+            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
+            <div id="nightSet" hidden>
+              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
+              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
+              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
+              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
+            </div>
         </div>
       </div>
+      <div class="card" id="wakeCtls" hidden>
+        <h2>Game-day wake</h2>
+        <div class="cbody">
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
+              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
+            </select></div>
+        </div>
+      </div>
+      <div class="card" id="afterCard" hidden>
+        <h2>After the game</h2>
+        <div class="cbody">
+            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
+              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
+            </select></div>
+            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
+        </div>
+      </div>
+    </div>
+    </div>
     </section>
 
     <section class="pane" id="pane-device" data-tab="device" role="tabpanel" aria-labelledby="tab-device" hidden>
@@ -596,10 +625,10 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
-          <div id="backup" hidden>
+          <div id="backup">
             <div class="sub">Backup</div>
             <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
@@ -739,7 +768,7 @@ const homeColleges = (state) => {
       <details class="card fold" id="fccCard">
         <summary><h2>FCC information</h2><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <div class="ctl"><label>Shows the FCC ID on the panel for a minute.</label><button class="btn" id="fccShow">Show on panel</button></div>
+          <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>
         </div>
       </details>
     </div>
@@ -849,14 +878,15 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize, Pictures (only on a panel with a
-  // picture library) and Device. The open one is in the address (#teams),
-  // so a reload stays on it.
+  // Home, Teams, Pictures (only on a panel with a picture library), Display
+  // and Device, the apps' tabs. The open one is in the address (#teams), so a
+  // reload stays on it; an old #customize opens Display, where its cards went.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
   const showPane = (k) => {
+    if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
@@ -972,6 +1002,7 @@ const homeColleges = (state) => {
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
+    flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
@@ -1031,14 +1062,29 @@ const homeColleges = (state) => {
     game = S.game || null;
   };
 
+  // Each read is a copy of the whole document on the panel's one web server
+  // task, the one that also takes saves, so the page reads only when it needs
+  // to. The board's events ask for most reads; the poll is the fallback for a
+  // missed one, so it runs only after 15 s with no read. A hidden tab reads
+  // nothing and catches up once when it's shown again.
+  const POLL_MS = 15000;
   let stateTimer = null;
+  let stateTimerPost = false;
+  let pollTimer = null;
   let stateInflight = false;
   let stateAgain = false;
-  const fetchState = async () => {
+  let stateLanded = 0;
+  let stateMissed = false;
+  // post: this read is to read back a post the panel answered.
+  const fetchState = async (post = false) => {
     if (stopped) return;
-    // A read asked for during another one runs after it, so it sees the latest post.
-    if (stateInflight) { stateAgain = true; return; }
+    if (document.hidden) { stateMissed = true; return; }
+    // A read asked for during another one runs after it only to read back a
+    // post: the one in flight may have left before the panel applied it.
+    // Anything else gets what the read in flight brings back.
+    if (stateInflight) { if (post) stateAgain = true; return; }
     stateInflight = true;
+    clearTimeout(pollTimer);
     const left = Date.now();
     // A panel that lost power never closes the connection, so give up on it.
     const ctl = new AbortController();
@@ -1057,6 +1103,7 @@ const homeColleges = (state) => {
         const ages = D.ages;
         if (ages) {
           if (D.wx && D.wx.read_s !== undefined && ages.wx_read_s !== undefined) D.wx.read_s = ages.wx_read_s;
+          if (D.wx && ages.wx_wait_s !== undefined) D.wx.wait_s = ages.wx_wait_s;
           if (D.fl && ages.fl_read_s !== undefined) {
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;
@@ -1070,7 +1117,11 @@ const homeColleges = (state) => {
         }
         overlay();
         renderAll();
-        if (Object.values(held).some((h) => h.ack)) scheduleState(APPLY_MS + 100);
+        // A follow-up read already on its way (stateAgain) left after the post too.
+        if (Object.values(held).some((h) => h.ack)) { if (!stateAgain) scheduleState(APPLY_MS + 100); }
+        // A panel just started answers before its first build, without the
+        // settings, and the board may say nothing new for a while.
+        else if (D.mode === undefined) scheduleState(1000, false);
       }
     } catch (_) {
       // The poll comes back around.
@@ -1078,9 +1129,27 @@ const homeColleges = (state) => {
     }
     clearTimeout(timer);
     stateInflight = false;
-    if (stateAgain) { stateAgain = false; fetchState(); }
+    stateLanded = Date.now();
+    pollTimer = setTimeout(fetchState, POLL_MS);
+    if (stateAgain) { stateAgain = false; fetchState(true); }
   };
-  const scheduleState = (ms) => { clearTimeout(stateTimer); stateTimer = setTimeout(fetchState, ms); };
+  // A read in ms. Every call reads back a post except the board's events,
+  // which pass post false. A post's read-back survives an event read
+  // scheduled over it.
+  const scheduleState = (ms, post = true) => {
+    clearTimeout(stateTimer);
+    stateTimerPost = stateTimerPost || post;
+    stateTimer = setTimeout(() => {
+      const p = stateTimerPost;
+      stateTimerPost = false;
+      fetchState(p);
+    }, ms);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !stateMissed) return;
+    stateMissed = false;
+    fetchState();
+  });
   // Playlists run to about 5 KB, past the 512 bytes the panel takes in a URL
   // (and ESPHome reads a form body in one piece, so a long one can arrive cut
   // short). They go to the settings import instead, which reads a JSON body
@@ -1190,6 +1259,11 @@ const homeColleges = (state) => {
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
+        // The playlist, effect playlist and remote cards redraw only when
+        // their signature changes, and they skipped the redraw the tap made
+        // (the focus was in them). Back on the panel's value, the signature
+        // matches again, so forget it or they'd keep the tapped choice.
+        listSig = fxSig = remoteSig = "";
         redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
@@ -1674,7 +1748,18 @@ const homeColleges = (state) => {
     if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
     if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
-    if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
+    if (document.activeElement !== releaseSelect) {
+      // The app, a backup or a request can save any time from 30 s to an
+      // hour (45, 240): shown as its own choice, in order, not as a blank.
+      const v = String(S.release || 30);
+      if (!Array.from(releaseSelect.options).some((o) => o.value === v)) {
+        const w = Number(v);
+        const o = el("option", null, w < 60 ? w + " s" : Math.floor(w / 60) + " min" + (w % 60 ? " " + (w % 60) + " s" : ""));
+        o.value = v;
+        releaseSelect.insertBefore(o, Array.from(releaseSelect.options).find((x) => Number(x.value) > w) || null);
+      }
+      releaseSelect.value = v;
+    }
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
@@ -1729,8 +1814,8 @@ const homeColleges = (state) => {
   // order the panel shows them), and the rest behind Add a card. A card newer
   // firmware adds shows with no change here. A card with nothing to show yet
   // is greyed with what it needs. The cards you make (the date countdown, the
-  // message card, pictures) are switched on the Customize tab, where they are
-  // made, and only named here.
+  // message card, pictures) are switched on their own cards below the list,
+  // where they are made, and only named here.
   const cardAbout = {
     next: "The next game's board: the teams, the day and the time.",
     clock: "The time in your team's colors, when no game is coming up for weeks. With Next game off, the clock shows instead of the next game.",
@@ -1743,6 +1828,7 @@ const homeColleges = (state) => {
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
+  const OWN_CARD_EL = { custom: "#cdOwnCard", message: "#msgCard", picture: "#picCard" };
   const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news", "golf"]]];
   const CARD_ICONS = {
     next: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -1895,9 +1981,13 @@ const homeColleges = (state) => {
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
       // A picture library has its own tab, with the pictures' switch on it.
-      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "customize";
-      const go = el("button", "linkbtn", "Change them under " + (tab === "pictures" ? "Pictures" : "Customize"));
-      go.onclick = () => { showPane(tab); window.scrollTo(0, 0); };
+      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "display";
+      const go = el("button", "linkbtn", tab === "pictures" ? "Change them under Pictures" : "Change them below");
+      go.onclick = () => {
+        if (tab === "pictures") { showPane(tab); window.scrollTo(0, 0); return; }
+        const first = cards.find((c) => c.on && OWN_CARDS[c.id] && !$(OWN_CARD_EL[c.id]).hidden);
+        if (first) $(OWN_CARD_EL[first.id]).scrollIntoView({ block: "start" });
+      };
       also.appendChild(go);
       host.appendChild(also);
     }
@@ -1915,7 +2005,7 @@ const homeColleges = (state) => {
       if (sel) had.setSelectionRange(sel[0], sel[1]);
     }
   };
-  // The Show between games switch on each Customize card.
+  // The Show between games switch on the cards you make.
   const renderOwnCards = (cards) => {
     for (const row of document.querySelectorAll(".cardsw")) {
       const c = cards.find((x) => x.id === row.dataset.card);
@@ -2043,13 +2133,13 @@ const homeColleges = (state) => {
   };
   $("#flTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
-  $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+  $("#flGo").onclick = () => { showPane("display"); $("#flCard").scrollIntoView({ block: "start" }); };
 
   // ---- Weather and Flights set up under Showing ---------------------------
   // The page picked is set up where it was picked: its town (found by the
   // panel from its internet address, townguess, or asked for here) and its
   // settings as chips that post as they're tapped, the panel redrawing at
-  // once. The same settings stay in their cards under Customize and Display.
+  // once. The same settings stay in their cards under Display.
   // A row of chips for one setting: opts [value, label]; get reads the
   // state's value, post sends a new one.
   const chipRow = (host, opts, get, post) => {
@@ -3589,7 +3679,7 @@ const homeColleges = (state) => {
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
-        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
+        (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -3752,7 +3842,7 @@ const homeColleges = (state) => {
   const renderWake = () => {
     if (!S) return;
     // Older firmware has no wake.
-    $("#wakeCtls").hidden = S.wake === undefined;
+    $("#wakeCtls").hidden = $("#afterCard").hidden = S.wake === undefined;
     if (S.wake === undefined) return;
     // The lead also ends After the game's clock, and keeps Off from turning
     // the panel off just before the next game, so it shows for those too.
@@ -3825,12 +3915,40 @@ const homeColleges = (state) => {
       : "Added. It's up next between games.");
     picAdded = true;
   };
+  // Display's What plays when, on a panel with a picture library: when the
+  // library's pictures come up, read only. They play in the picture card's
+  // turns between games; each is changed on the Pictures tab.
+  const renderWhen = () => {
+    $("#whenGroup").hidden = !libOn();
+    if (!libOn()) return;
+    const host = $("#whenList");
+    host.textContent = "";
+    const items = L.items || [];
+    const card = (S.cards || []).find((c) => c.id === "picture");
+    const row = el("div", "ctl");
+    const label = el("label", "", items.length ? "Between games" : "No pictures yet");
+    const names = items.map((it) => it.n).join(", ");
+    label.appendChild(el("small", "", !items.length ? "Add them on the Pictures tab."
+      : card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+        : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+          : names));
+    // One picture opens its sheet; several open the tab.
+    const open = el("button", "linkbtn", "Open");
+    open.onclick = () => {
+      if (items.length === 1) return libSheet(items[0].id);
+      showPane("pictures");
+      window.scrollTo(0, 0);
+    };
+    row.append(label, open);
+    host.appendChild(row);
+  };
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
     // A library with pictures takes the card's turns, so the four sit out
     // and their card hides; an empty one leaves them on and in view.
     $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
+    renderWhen();
     $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
@@ -3933,8 +4051,8 @@ const homeColleges = (state) => {
 
   // ---- picture library (GET /gameday/library) ------------------------------------
   // On a panel with a storage area, the owner's own GIFs and pictures live in
-  // a library on a tab of their own, and the Customize tab's four-picture card
-  // goes away. Firmware without the area answers "present": false, or nothing.
+  // a library on a tab of their own, and Display's four-picture card goes
+  // away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
   let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
@@ -4596,32 +4714,28 @@ const homeColleges = (state) => {
 
   // ---- settings backup ---------------------------------------------------------
   // GET /gameday/settings is the file; POST takes one back, checked whole on
-  // the panel before anything changes. Firmware without it answers 404 and the
-  // section stays hidden.
+  // the panel before anything changes. The page ships in the same firmware as
+  // the route, so the file is read only for Export. A 404 there (firmware
+  // without it) hides the section.
   // The panel takes a backup of up to 16384 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
   const BACKUP_MAX = 16384;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
-  // tries: how many more times to ask when the panel doesn't answer.
-  const probeBackup = async (tries = 0) => {
+  const readBackup = async () => {
     try {
       const r = await fetch("/gameday/settings?_=" + Date.now(), { cache: "no-store" });
       // Only a 404 is firmware without it; a 500 is a panel still starting.
       if (r.status === 404) { $("#backup").hidden = true; return null; }
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const doc = await r.json();
-      $("#backup").hidden = false;
-      return doc;
+      return await r.json();
     } catch (_) {
-      // A panel still starting or busy, or a dropped request: ask again.
-      if (tries > 0) setTimeout(() => probeBackup(tries - 1), 5000);
       return null;
     }
   };
   $("#bkExport").onclick = async () => {
-    const doc = await probeBackup();
+    const doc = await readBackup();
     if (!doc) { toast("Device did not respond. Try again."); return; }
     const day = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -5405,7 +5519,13 @@ const homeColleges = (state) => {
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#modal").classList.contains("open")) closePicker(); });
+  // Escape closes only the chooser: setup, which can open it, listens for
+  // Escape on the document after this and would close too.
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !$("#modal").classList.contains("open")) return;
+    closePicker();
+    ev.stopImmediatePropagation();
+  });
 
   // ---- timezone suggestion from the browser --------------------------------
   // Browsers report an IANA zone; the device's list carries one IANA name per
@@ -5738,7 +5858,9 @@ const homeColleges = (state) => {
   // took it (landedAs). The panel answers a set before it saves, and a save
   // that fails skips the restart, so a panel still up 5 seconds on without it
   // never took it. One that went down is checked again after the reload.
-  const waitForReboot = (fromVersion, line, want) => {
+  // gaveUp, if given, runs when the page stops waiting without a reload: the
+  // change didn't save, the update didn't install, or five minutes passed.
+  const waitForReboot = (fromVersion, line, want, gaveUp) => {
     // The 5 second read assumes a panel that took the change is down by then:
     // panel_layout restarts 1 second after the save. A panel still up then,
     // without the change, never took it.
@@ -5793,6 +5915,7 @@ const homeColleges = (state) => {
             renderGone();
             toast("The panel didn't save that change, so it isn't restarting. Try again.");
             connect();
+            if (gaveUp) gaveUp();
             return;
           }
           if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
@@ -5802,6 +5925,7 @@ const homeColleges = (state) => {
             renderGone();
             toast("The update didn't install. Try again.");
             connect();
+            if (gaveUp) gaveUp();
             return;
           }
         }
@@ -5813,6 +5937,7 @@ const homeColleges = (state) => {
       restart = "";
       renderGone();
       connect();
+      if (gaveUp) gaveUp();
     };
     setTimeout(tick, 3000);
   };
@@ -5824,7 +5949,7 @@ const homeColleges = (state) => {
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
@@ -5978,12 +6103,24 @@ const homeColleges = (state) => {
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
+  let fwStateVer = "";      // S.version as it last drew
+  // Diagnostics' ticker row shows while a release waits, so it follows the box.
   const renderUpdate = (u) => {
+    const was = fwWaiting;
+    drawUpdate(u);
+    if (fwWaiting !== was && S) renderHealth();
+  };
+  const drawUpdate = (u) => {
     const box = $("#fw");
     box.hidden = false;
     box.classList.remove("important");
     fwWaiting = false;
-    const cur = u.current_version ? "v" + u.current_version : "";
+    fwStateVer = (S && S.version) || "";
+    // The update entity has no current_version until its first check, up to
+    // a few minutes after a restart (update_interval: never); the state's
+    // version ("v2026.12.1") is the same build's number.
+    const curVer = u.current_version || fwStateVer.replace(/^v/, "");
+    const cur = curVer ? "v" + curVer : "";
     const latest = u.value ? "v" + u.value : "";
     const st = String(u.state || "").toUpperCase();
     const btn = $("#fwInstall");
@@ -6000,7 +6137,7 @@ const homeColleges = (state) => {
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
-    } else if (st.includes("AVAILABLE") && isNewer(u.value, u.current_version) === false) {
+    } else if (st.includes("AVAILABLE") && isNewer(u.value, curVer) === false) {
       // The device offers any different version; a lower one is a downgrade.
       $("#fwText").textContent = "You're ahead of the latest release, " + cur;
       sub.textContent = "The newest published version is " + latest + ". Nothing to install.";
@@ -6036,7 +6173,7 @@ const homeColleges = (state) => {
           renderUpdate(ents[u.id] || u);
           return;
         }
-        waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
+        waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
     } else if (fwUnreached) {
       $("#fwText").textContent = "Firmware " + cur;
@@ -6046,7 +6183,7 @@ const homeColleges = (state) => {
       sub.textContent = "";
     } else {
       $("#fwText").textContent = "Firmware " + cur;
-      sub.textContent = "Not checked yet. It checks a few seconds after the clock syncs, or tap Check for updates.";
+      sub.textContent = "Not checked yet. The panel checks once its first scores and logos are in, within 2 minutes of starting, or tap Check for updates.";
     }
     const notesUrl = notesLink(u);
     if (notesUrl && !st.includes("INSTALLING")) {
@@ -6094,7 +6231,11 @@ const homeColleges = (state) => {
           const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
           const j = r.ok ? await r.json().catch(() => ({})) : null;
           if (!j) toast("Could not forget " + n.ssid);
-          else if (j.moving) toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+          else if (j.moving) {
+            toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+            followMove();
+            return;
+          }
           else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
           else toast("Forgot " + n.ssid);
         } catch (_) {
@@ -6145,6 +6286,24 @@ const homeColleges = (state) => {
   };
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const bytes = (s) => new TextEncoder().encode(s).length;
+  // After a forget that moves the panel, it's off Wi-Fi a few seconds and
+  // lists no network as connected until it joins the next. Ask again until
+  // one is, so Connected shows and the next Forget warns about the right one.
+  let moveRun = 0;  // a newer forget ends the one before
+  const followMove = async () => {
+    const run = ++moveRun;
+    const until = Date.now() + 90000;
+    while (Date.now() < until) {
+      try {
+        const j = await wifiDoc(3000);
+        if (run !== moveRun) return;
+        renderNetworks(j);
+        if ((j.networks || []).some((x) => x.connected)) return;
+      } catch (_) {}
+      await nap(3000);
+      if (run !== moveRun) return;
+    }
+  };
   // Networks nearby: opening the form asks the panel to scan (POST scan=1,
   // about 4 s, the panel stays on its network) and lists what GET then names
   // under "nearby", strongest first. Tapping one fills in the name. The
@@ -6156,8 +6315,19 @@ const homeColleges = (state) => {
   };
   // The same line as the Wi-Fi card's: weak below -75 dBm.
   const signalWord = (rssi) => (rssi >= -60 ? "Strong" : rssi >= -75 ? "Good" : "Weak");
+  // The name as typed loses spaces at its ends; one picked from the nearby
+  // list, or the same as a saved one, keeps them, since a network's name can
+  // start or end with a space and the panel needs it exactly. A pick stays
+  // exact after Look again misses that network.
+  let netPicked = "";  // the name last tapped in Networks nearby, this form
+  const netNameValue = () => {
+    const raw = $("#netName").value;
+    const exact = raw === netPicked || [...document.querySelectorAll("#netNearby .netpick")].some((b) => b.dataset.ssid === raw) ||
+      (netsDoc.networks || []).some((n) => n.ssid === raw);
+    return exact ? raw : raw.trim();
+  };
   const markNetPick = () => {
-    const name = $("#netName").value.trim();
+    const name = netNameValue();
     document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
   };
   const renderNearby = (j) => {
@@ -6177,6 +6347,7 @@ const homeColleges = (state) => {
       b.appendChild(name);
       b.appendChild(el("span", "val", n.open ? "Open, " + signalWord(n.rssi).toLowerCase() : signalWord(n.rssi)));
       b.onclick = () => {
+        netPicked = n.ssid;
         $("#netName").value = n.ssid;
         $("#netPass").value = "";
         markNetPick();
@@ -6219,6 +6390,7 @@ const homeColleges = (state) => {
     $("#netAddRow").hidden = open;
     scanRun++;
     if (!open) return;
+    netPicked = "";
     $("#netName").value = "";
     $("#netPass").value = "";
     $("#netNearby").innerHTML = "";
@@ -6291,7 +6463,7 @@ const homeColleges = (state) => {
   };
 
   $("#netSave").onclick = async () => {
-    const ssid = $("#netName").value.trim();
+    const ssid = netNameValue();
     const pass = $("#netPass").value;
     if (!ssid || bytes(ssid) > 32) return netMsg("A network name is 1 to 32 characters.");
     if (pass && (pass.length < 8 || bytes(pass) > 64 || (pass.length === 64 && !/^[0-9a-f]{64}$/i.test(pass))))
@@ -6473,7 +6645,15 @@ const homeColleges = (state) => {
     const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
     show();
     r.oninput = show;
-    r.onchange = () => onSet(Number(r.value));
+    // A level the panel didn't take goes back to the last one it did (an
+    // onSet that answers false; Brightness answers nothing and sends again).
+    let known = r.value;
+    r.onchange = async () => {
+      const v = r.value;
+      const ok = await onSet(Number(v));
+      if (ok === false && r.value === v) { r.value = known; show(); }
+      else if (ok === true) known = v;
+    };
     row.append(l, r, val);
     return row;
   };
@@ -6882,20 +7062,30 @@ const homeColleges = (state) => {
         const z = SIZES.find((x) => x.v === wiz.size);
         if (!z || z.v === sizeNow()) return true;
         const path = wiz.path, i = wiz.i;
-        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
-        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        const here = () => wiz && wiz.path === path && wiz.i === i;
+        const hold = (on) => {
+          for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = on;
+          $("#wizNext").disabled = $("#wizSkip").disabled = on;
+        };
+        hold(true);
         setGD({ panels: z.v }).then((ok) => {
-          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!here()) return;
           if (!ok) {
-            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
-            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            hold(false);
             toast("The panel didn't take the size. Try again.");
             return;
           }
           // The restart reloads this page; setup opens again at the screen after this one.
           saveResume(path, i + 1);
           $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
-          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+          // The size is read back: a save that failed, or a panel not back in
+          // five minutes, leaves this screen as it was to try again.
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.", { panels: z.v }, () => {
+            takeResume();
+            if (!here()) return;
+            hold(false);
+            $("#wizSizeLine").textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+          });
         });
         return false;
       },
@@ -7240,6 +7430,12 @@ const homeColleges = (state) => {
 
   // ---- event stream ------------------------------------------------------
   const onState = (e) => {
+    // An entity's first event on each stream lists it whole, with its name
+    // (ESPHome's detail=all); a change after that carries only its state.
+    // The page reads the state document as the stream opens, so the first
+    // look at the board needs no read of its own.
+    const first = e.name !== undefined && (stateInflight || (!!D && D.mode !== undefined));
+    const was = ents[e.id] ? ents[e.id].state + "\n" + ents[e.id].value : "";
     ents[e.id] = Object.assign(ents[e.id] || {}, e);
     if (e.name) byName[e.name] = e.id;
     const name = ents[e.id].name;
@@ -7256,14 +7452,21 @@ const homeColleges = (state) => {
     switch (name) {
       // Sent on every board update: re-read the state document. Its value is
       // Home Assistant's shorter line, so the ticker and last play come from there.
-      case "Game Status": scheduleState(150); break;
+      case "Game Status": if (!first) scheduleState(150, false); break;
       // The panel publishes it whenever an effect playlist starts or stops
       // (a hand pick, Showing leaving Effects): re-read which one plays.
-      case "Effect playlist": if (S && S.fxlists !== undefined) scheduleState(150); break;
+      case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;
       // Flights reads only while it is up: re-read whether it is.
       // So does F1.
-      case "Select Page": if (S && (S.fl || S.f1)) scheduleState(500); break;
-      case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
+      case "Select Page": if (!first && S && (S.fl || S.f1)) scheduleState(500, false); break;
+      // The detail (current_version, the notes) is read when the stream
+      // lists the update and when its state or the version offered changes.
+      // An install sends the same state with each step of its progress, and
+      // that needs no read.
+      case "Firmware":
+        renderUpdate(ents[e.id]);
+        if (e.name !== undefined || was !== e.state + "\n" + e.value) refreshFirmwareDetail(e.id);
+        break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
         // While the panel listens the status says Listening whether or not a
@@ -7610,6 +7813,7 @@ const homeColleges = (state) => {
     reportSend.textContent = "Try again";
   };
 
+  let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -7627,7 +7831,16 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    es.onopen = () => { setConn(true); answered(); fetchState(); };
+    // A stream that opens again follows a restart or a move to another
+    // network, either of which can change the saved networks list.
+    es.onopen = () => {
+      setConn(true);
+      answered();
+      // At page open the first read is usually still on its way.
+      if (Date.now() - stateLanded > 1000) fetchState();
+      if (streamOpened) loadNetworks(2);
+      streamOpened = true;
+    };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
     es.onerror = () => { setConn(false); fetchState(); };
@@ -7635,7 +7848,4 @@ const homeColleges = (state) => {
   connect();
   fetchState();
   loadNetworks(3);
-  probeBackup(3);
-  // Fallback poll in case an event is missed; the ticker event is the fast path.
-  const pollTimer = setInterval(fetchState, 15000);
 })();

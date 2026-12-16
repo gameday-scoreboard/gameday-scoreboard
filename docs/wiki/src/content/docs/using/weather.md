@@ -31,10 +31,10 @@ At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
 
-**Weather** is also a page of its own under **Showing**, after Flights. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
+**Weather** is also one of the pages under **Showing**. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
 - **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
-- **Between games:** set **After the game** to **Show the weather** (under **Screen** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **Between games:** set **After the game** to **Show the weather** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 The page works whether the weather card's switch is on or off.
 
@@ -142,7 +142,7 @@ The panel reads the forecast every 30 minutes, and once right after you set a to
 
 The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the forecast comes from
 

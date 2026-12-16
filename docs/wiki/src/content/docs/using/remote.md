@@ -71,7 +71,7 @@ To change what a button does, reorder your favorites on the device page or in th
 
 **Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
-The picker lists your playlists first, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
+The picker starts with **Its own favorite**, then your playlists, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
 - **All NFL live games** (one for each league in the sport): Live games in that league only. See [One league's live games](#one-leagues-live-games).
 - **My football teams**: your favorites in that sport, the same as that sport's row under Playing. It's listed when you have two or more favorites in the sport and favorites in another sport too.
@@ -122,6 +122,6 @@ When you pick **Effects** for a button, it saves what **Effects** is set to righ
 
 A button set to an effect playlist switches **Showing** to **Effects** and plays that playlist from its first effect, or from a random one when **Shuffle** is on. Pressing it again while the playlist plays starts it over. It's the same as tapping **Play** on the playlist: picking an effect, palette, speed or intensity yourself afterwards stops it and keeps what you picked, and so does anything that takes **Showing** off **Effects**, like a button set to a team.
 
-Under **Effect playlists** on the Customize tab, a playlist a button plays shows **Button 2** (or whichever) beside its name. The picker lists only effect playlists that have effects in them.
+Under **Effect playlists** on the device page's Display tab, a playlist a button plays shows **Button 2** (or whichever) beside its name. The picker lists only effect playlists that have effects in them.
 
 A button set to a team you later remove, a playlist you delete or a sport you no longer have favorites in goes back to its own favorite for now, and **Remote** on the device page says so. So does a button on an effect playlist you delete or take every effect out of, and a button whose effect the panel's firmware doesn't have, after going back to an older version. Set it to something else, or bring the team or playlist back, and it works again. A button set to a playlist or an effect playlist follows it when you rename it. A settings backup carries the four buttons. A team on a button only comes back with its button when you restore one.

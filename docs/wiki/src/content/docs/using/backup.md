@@ -30,12 +30,13 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 
 - The panel's **Nickname**.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
-- Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
+- Your favorites in their order, and what the WiZmote's buttons 1 to 4 are set to: a team, a playlist, a league's live games or a page
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
+- The **Live pictures** switches, like **Field strip** and **Win chance**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
@@ -52,7 +53,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
 - **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
-- **Your pictures**. On a panel with the [picture library](/using/pictures/#the-picture-library), they stay on the panel through a factory reset, so a backup restored onto the same panel finds them there. On a new panel, or for the pictures on the Customize tab, add them again from your own files. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
+- **Your pictures**. On a panel with the [picture library](/using/pictures/#the-picture-library), they stay on the panel through a factory reset, so a backup restored onto the same panel finds them there. On a new panel, or for the pictures on the Display tab's **Pictures** card, add them again from your own files. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
 - **Your adsb.lol key** for Flights. Paste it in again. See [Faster updates](/using/flights/#faster-updates).
 
 ## When it won't restore
@@ -69,7 +70,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
 
-**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Screen** if you like. See [Ticker speed](/using/ticker/#ticker-speed).
+**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again in the **Ticker** card if you like. See [Ticker speed](/using/ticker/#ticker-speed).
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 
@@ -84,4 +85,4 @@ curl -X POST -H "Content-Type: application/json" --data-binary @backup.json http
 
 The restore answers `{"ok":true,"restart":false,"skipped":[]}`, or an `error` with the reason and nothing changed. Send it as `application/json`, as above.
 
-The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel, `nick` and `panels`.
+The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel: `nick`, `panels` and `serpentine`.

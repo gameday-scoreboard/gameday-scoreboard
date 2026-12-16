@@ -28,7 +28,7 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
   for (const library of [undefined, { present: false }]) {
     await reset(request, library);
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
@@ -50,7 +50,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#pane-pictures")).toBeVisible();
   // An empty library leaves the four-picture card in view: its pictures
   // still take turns until the library has one.
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeVisible();
   await tab(page, "pictures");
@@ -58,7 +58,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await expect(page.locator("#libSelect")).toBeHidden();
-  // The Customize card's Show between games switch moves here with the pictures.
+  // The four-picture card's Show between games switch moves here with the pictures.
   const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
   await expect(sw).toBeVisible();
   const was = await sw.getAttribute("aria-checked");
@@ -78,7 +78,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#toast")).toHaveText("Added box_d2. Turn on Show between games to give it a turn.");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#picCard")).toBeHidden();
   await tab(page, "pictures");
   const [up] = await libPosts(request);
@@ -292,11 +292,33 @@ test("a panel that can't read its storage area's size says so instead of 0 MB", 
 
 test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
   await reset(request);
-  await page.goto("/#customize");
-  await page.locator("#tab-customize").focus();
+  await page.goto("/#teams");
+  await page.locator("#tab-teams").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#tab-device")).toBeFocused();
-  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#tab-display")).toBeFocused();
+  await expect(page.locator("#pane-display")).toBeVisible();
+});
+
+test("the tabs put Pictures before Display, and Display's What plays when lists the library", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/");
+  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Pictures", "Display", "Device"]);
+  await tab(page, "display");
+  const when = page.locator("#whenGroup");
+  await expect(when).toBeVisible();
+  await expect(when.locator(".grouph")).toHaveText("What plays when");
+  await expect(when.locator("#whenList label")).toHaveText(/^Between games\s*Fireworks, Cheers$/);
+  // The pictures' switch is on the Pictures tab; off, the list says so.
+  await when.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await page.locator('#pane-pictures .cardsw[data-card="picture"] .sw').click();
+  await tab(page, "display");
+  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games on the Pictures tab.");
+  // One picture: Open brings up its sheet.
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.reload();
+  await page.locator("#whenList").getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("dialog", { name: "Picture" })).toBeVisible();
 });
 
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
@@ -384,7 +406,7 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   await expect(page.locator("#libCount")).toHaveText("Yours (40)");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
-  for (const name of ["teams", "display", "customize", "device", "board"]) {
+  for (const name of ["teams", "display", "device", "board"]) {
     await tab(page, name);
     await expect(page.locator("#libGrid img")).toHaveCount(0);
   }
@@ -412,11 +434,86 @@ test("the cards' link names the Pictures tab when the library answers after the 
   await tab(page, "display");
   const go = page.locator("#cardList .also .linkbtn");
   await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
-  await expect(go).toHaveText("Change them under Customize");
+  await expect(go).toHaveText("Change them below");
   release();
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(go).toHaveText("Change them under Pictures");
   await go.click();
   await expect(page.locator("#pane-pictures")).toBeVisible();
   await expect(page.locator('#pane-pictures .cardsw[data-card="picture"]')).toBeVisible();
+});
+
+// The panel's web server answers one request at a time (mock "serial"), so
+// every request the page sends stands in line ahead of a save.
+const served = async (request) => (await (await request.get("/_serial")).json()).served;
+// What the page reads as it opens, which may still be in line at the tap.
+const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_="];
+
+test("on a panel that answers one at a time, a switch tapped at load is saved and read back next", async ({ page, request }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
+  await request.post("/_reset", { data: { library: { present: true, items }, serial: true } });
+  try {
+    await page.goto("/");
+    await tab(page, "display");
+    const sw = page.locator('#pane-display .sw[data-set="play"]');
+    await expect(sw).toBeVisible();
+    const from = (await served(request)).length;
+    await sw.click();
+    // The save, then the first state read after it.
+    let after = [];
+    let save = -1;
+    let back = -1;
+    await expect.poll(async () => {
+      after = (await served(request)).slice(from);
+      save = after.findIndex((s) => s.startsWith("POST /gameday/set?play="));
+      back = save < 0 ? -1 : after.findIndex((s, i) => i > save && s.startsWith("GET /gameday/state?"));
+      return back;
+    }, { timeout: 20000 }).toBeGreaterThan(0);
+    // Ahead of the read back: the save and what the page was still reading as
+    // it opened. A picture file, or anything else the page didn't need yet,
+    // would stand in line there, and on a panel each one is sent whole.
+    const ahead = after.slice(0, back).filter((s, i) => i !== save);
+    expect(ahead.filter((s) => !OPENING_READS.some((p) => s.startsWith(p))),
+      "answered between the tap and the read back: " + after.slice(0, back + 1).join(", ")).toEqual([]);
+  } finally {
+    await request.post("/_reset", { data: {} });
+  }
+});
+
+test("on a panel that answers one at a time, an eighth connection closes the oldest one waiting, unanswered", async ({ playwright, baseURL, request }) => {
+  // One request the panel never finishes holds the handler; seven
+  // connections are all its sockets.
+  await request.post("/_reset", { data: { serial: true, hang: "/gameday/wifi" } });
+  const open = async () => (await (await request.get("/_serial")).json()).open;
+  const clients = [];
+  const client = async () => {
+    const c = await playwright.request.newContext({ baseURL });
+    clients.push(c);
+    return c;
+  };
+  try {
+    // The last test's page and its event stream have gone.
+    await expect.poll(open).toBe(0);
+    const stuck = (await client()).get("/gameday/wifi").catch(() => "dropped");
+    await expect.poll(open).toBe(1);
+    const reads = [];
+    for (let i = 1; i <= 6; i++) {
+      reads.push((await client()).get("/gameday/state?n=" + i).then((r) => r.status(), () => "dropped"));
+      // Each counted in before the next, so the first is the oldest.
+      await expect.poll(open).toBe(1 + i);
+    }
+    const eighth = (await client()).get("/gameday/state?n=8").then((r) => r.status(), () => "dropped");
+    expect(await reads[0]).toBe("dropped");
+    expect(await open()).toBe(7);
+    // The stuck one lets go, and the rest are answered in turn.
+    await clients[0].dispose();
+    await stuck;
+    expect(await Promise.all([...reads.slice(1), eighth])).toEqual([200, 200, 200, 200, 200, 200]);
+    const served = (await (await request.get("/_serial")).json()).served;
+    expect(served.filter((s) => s.startsWith("GET /gameday/state")).sort()).toEqual(
+      [2, 3, 4, 5, 6, 8].map((n) => "GET /gameday/state?n=" + n));
+  } finally {
+    for (const c of clients) await c.dispose();
+    await request.post("/_reset", { data: {} });
+  }
 });

@@ -176,4 +176,12 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
   return true;
 }
 
+// Whether a sport that is up needs its page put back: Showing is on the
+// Scoreboard and the board's own page is on the screen. Picking Scoreboard
+// again (Home Assistant's select, an app) makes the page manager load the
+// board's page over the sport's, though nothing about the turn changed.
+inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
+  return up != SportUp::NONE && on_board && board_page_shown;
+}
+
 }  // namespace espn

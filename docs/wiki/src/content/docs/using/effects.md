@@ -5,7 +5,7 @@ sidebar:
   order: 13
 ---
 
-**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Showing**, after the Scoreboard and the Clock. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
+**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Showing**. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** (**Loading** on a 64x64 panel) and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the game** puts up between games keep watching for your next game, so the scoreboard comes back in time.
 
 Nothing plays an effect unless you pick it. Effects you picked comes back after a restart (see [below](#what-the-panel-does-while-an-effect-runs)), and the panel never switches to Effects on its own unless you set **After the game** to **Show effects** (see [Between games](#between-games)).
 
@@ -36,7 +36,7 @@ Pick any other palette and the effect keeps it until the panel restarts. Every r
 The panel can play an effect by itself whenever no game of yours is on, and go back to the scoreboard for the next one. It's off on a new panel. To turn it on:
 
 1. Set **Showing** to **Effects** and pick the effect, palette, speed and intensity you want (see [Turning it on](#turning-it-on)), then set **Showing** back to **Scoreboard**.
-2. On the device page's Display tab, under **Screen**, set **After the game** to **Show effects**.
+2. On the device page's Display tab, under **Schedule**, set **After the game** to **Show effects**.
 
 From then on, once your game's final has been up a while (30 minutes, 10 for baseball), the panel switches **Showing** to **Effects** and plays that effect. It does the same whenever no game of your team or your favorites is on and the next one isn't close, so a panel with no game coming up for months plays it instead of the off-season clock and "No upcoming game". It goes back to the scoreboard by itself:
 
@@ -65,7 +65,7 @@ The holiday's effect plays all day, from midnight to midnight on the panel's own
 
 An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/favorites/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
 
-To make one, open the device page's **Customize** tab and find **Effect playlists**:
+To make one, open the device page's **Display** tab and find **Effect playlists** under **Pages**:
 
 1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist.
 2. Tap **Add an effect**. The new effect starts as whatever the panel is showing now, so you can try an effect, palette, speed and intensity on the Home tab first and then add it. Change any of them in the row after: the effect and palette from their lists, the speed and intensity with their sliders.
@@ -73,7 +73,7 @@ To make one, open the device page's **Customize** tab and find **Effect playlist
 4. Use the arrows to put the effects in order, and the **✕** to take one out.
 5. Turn on **Shuffle** to play them in a random order instead. Shuffle shows every effect once before any of them comes round again, and never the same one twice in a row.
 
-Tap **Play** to start it. The panel switches **Showing** to **Effects** if it isn't there already, and the card says **Playing now**. On the Home tab, the **Effect playlist** picker under the effect controls shows which one is playing and starts or stops one too (**None** stops it).
+Tap **Play** to start it. The panel switches **Showing** to **Effects** if it isn't there already, and the card says **Playing now**. On the Home tab, the **Effect playlist** picker above **Effect**, **Palette**, **Speed** and **Intensity** (below them in the app) shows which one is playing and starts or stops one too (**None** stops it).
 
 The playlist stops, and the panel stays on the effect it was showing, when:
 
