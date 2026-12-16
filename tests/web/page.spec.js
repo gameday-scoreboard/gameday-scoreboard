@@ -1957,6 +1957,44 @@ test("Live games chips match the panel through taps, a slow re-read, mode switch
   await expect(chipsOn(page)).toHaveText(["MLB"]);
 });
 
+// The state document names the favorite on the board (shown) only in Favorite
+// teams with no sport playlist playing, but lists the team's upcoming games
+// in next in every mode: rows with no slot and no team (rebuild_state_).
+const upcomingOnly = [{ id: "401772099", kick: 1893456000, oi: 21, oa: "PHI", on: "Philadelphia Eagles", home: true, neutral: false, tv: "FOX" }];
+
+test("a Favorite teams tap from Live games with only upcoming games listed posts, and so does the next tap", async ({ page, request }) => {
+  await reset(request, { mode: 5, fallback: true, shown: null, locked: null, next: upcomingOnly });
+  await page.goto("/");
+  await expect(page.locator("#livebar")).toBeVisible();
+  await page.locator('#modes button[data-mode="4"]').click();
+  await expectSet(request, { mode: "4" });
+  await expect.poll(async () => (await deviceState(request)).mode).toBe(4);
+  await expect(page.locator("#favbar")).toBeVisible();
+  const was = (await deviceState(request)).down;
+  await tab(page, "display");
+  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await expectSet(request, { down: was ? "0" : "1" });
+  await expect.poll(async () => (await deviceState(request)).down).toBe(!was);
+});
+
+test("Favorite teams playing a sport playlist with only upcoming games listed draws its bar and saves taps", async ({ page, request }) => {
+  await reset(request, {
+    mode: 4,
+    favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}],
+    lists: [{ n: "Sunday", f: [0], lg: ["nfl"] }],
+    list: 1,
+    shown: null,
+    locked: null,
+    next: upcomingOnly,
+  });
+  await page.goto("/");
+  await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL games, and its teams while they play");
+  const was = (await deviceState(request)).down;
+  await tab(page, "display");
+  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await expectSet(request, { down: was ? "0" : "1" });
+});
+
 test("chip taps faster than the page re-reads each save the list on screen", async ({ page, request }) => {
   await reset(request, { mode: 5, live: ["mlb"], live_auto: false });
   await page.goto("/");
