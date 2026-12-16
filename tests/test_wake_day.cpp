@@ -485,8 +485,219 @@ static void test_take_over() {
   CHECK(wake_defaults().notake == 0);
 }
 
+// Games take over and After the game at the same final, for each After the
+// game choice and each picked page. The page select and its callbacks follow
+// pages/*.yaml: a page change the panel makes sets that page's own flag,
+// which keeps its pick, and the change clears the pick of any other page
+// that isn't up. After the game's moves are the pages' actions
+// (after_game_move), the Effects page goes up over the Scoreboard as
+// fx_between_tick_ puts it, and a tick runs the take-over and After the
+// game through wake_page_moves as wake_tick_ does.
+enum class Pg : uint8_t { BOARD, FLIGHTS, WEATHER, SMART, EFFECTS };
+
+static const char *pg_name(Pg p) {
+  return p == Pg::BOARD     ? "Scoreboard"
+         : p == Pg::FLIGHTS ? "Flights"
+         : p == Pg::WEATHER ? "Weather"
+         : p == Pg::SMART   ? "Smart board"
+                            : "Effects";
+}
+
+struct TakePanel {
+  WakePrefs wake = wake_defaults();
+  WakeState state;
+  bool power_on{true};
+  Pg page{Pg::BOARD};
+  bool fl_picked{false}, wx_picked{false}, sb_picked{false};
+  uint8_t take_from{0};
+  bool take_was_game{false};
+  bool smart{false}, flights{false}, weather{false};  // wake_smart_, wake_fl_, wake_wxp_
+  bool reversed{false};  // After the game before the take-over, the order before the fix
+
+  // The page select's callbacks in pages/smart_board.yaml, flights.yaml and
+  // weather.yaml. own is the page whose own flag was set for this change,
+  // BOARD for none.
+  void show(Pg to, Pg own) {
+    this->page = to;
+    if (own != Pg::FLIGHTS)
+      this->fl_picked = to == Pg::FLIGHTS;
+    if (own != Pg::WEATHER)
+      this->wx_picked = to == Pg::WEATHER;
+    if (own != Pg::SMART)
+      this->sb_picked = to == Pg::SMART;
+  }
+
+  // The owner picks a page under Showing.
+  void pick(Pg to) { this->show(to, Pg::BOARD); }
+
+  // take_tick_: the take-over's page moves.
+  void take_over(const WakeInputs &in) {
+    TakeInputs t;
+    t.on = this->wake.notake == 0;
+    t.game_time = take_game_time(this->wake, this->state, in);
+    t.picked = this->page == Pg::FLIGHTS && this->fl_picked   ? 1
+               : this->page == Pg::WEATHER && this->wx_picked ? 2
+                                                              : 0;
+    t.on_board = this->page == Pg::BOARD;
+    t.still_picked = this->take_from == 1 ? this->fl_picked : this->take_from == 2 ? this->wx_picked : false;
+    uint8_t back = 0;
+    switch (take_over_step(this->take_from, this->take_was_game, t, back)) {
+      case TakeStep::TAKE:
+        this->show(Pg::BOARD, this->take_from == 1 ? Pg::FLIGHTS : Pg::WEATHER);
+        break;
+      case TakeStep::GIVE_BACK:
+        this->show(back == 1 ? Pg::FLIGHTS : Pg::WEATHER, back == 1 ? Pg::FLIGHTS : Pg::WEATHER);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // One After the game page's action, fired when its flag changes.
+  void after_one(bool now, bool &was, Pg own, bool own_picked) {
+    if (now == was)
+      return;
+    was = now;
+    switch (after_game_move(now, this->page == Pg::BOARD, this->page == own, own_picked)) {
+      case AfterMove::UP:
+        this->show(own, own);
+        break;
+      case AfterMove::DOWN:
+        this->show(Pg::BOARD, own);
+        break;
+      case AfterMove::NONE:
+        break;
+    }
+  }
+
+  // wake_tick_'s After the game moves, in its order.
+  void after_game(const WakeInputs &in) {
+    this->after_one(wake_smart(this->wake, this->state, in), this->smart, Pg::SMART, this->sb_picked);
+    this->after_one(wake_flights(this->wake, this->state, in), this->flights, Pg::FLIGHTS, this->fl_picked);
+    this->after_one(wake_weather(this->wake, this->state, in), this->weather, Pg::WEATHER, this->wx_picked);
+  }
+
+  // A minute: the wake, its page moves, then fx_between_tick_.
+  void tick(int m, bool in_game, int64_t kick) {
+    WakeFacts f;
+    f.clock_valid = true;
+    f.now = at_minute(m);
+    f.minute = m % 1440;
+    f.has_team = true;
+    f.favorites = true;
+    f.power_on = this->power_on;
+    f.standby = !this->power_on;
+    f.showing = showing_now(pg_name(this->page), false, this->sb_picked, this->fl_picked, this->wx_picked);
+    f.weather = this->page == Pg::WEATHER;
+    f.fav_in = in_game;
+    f.board_in = in_game;
+    f.kick = kick;
+    WakeInputs in = wake_inputs(f);
+    in.linger_s = linger_of(League::NFL);
+    in.kick_linger_s = linger_of(League::NFL);
+    const WakeStep step = wake_step(this->wake, this->state, in);
+    if (step == WakeStep::WAKE)
+      this->power_on = true;
+    if (step == WakeStep::SLEEP)
+      this->power_on = false;
+    auto take = [&]() { this->take_over(in); };
+    auto after = [&]() { this->after_game(in); };
+    if (this->reversed)
+      wake_page_moves(after, take);
+    else
+      wake_page_moves(take, after);
+    if (wake_effects(this->wake, this->state, in) && this->page == Pg::BOARD)
+      this->show(Pg::EFFECTS, Pg::BOARD);
+  }
+
+  bool picked(Pg p) const {
+    return p == Pg::FLIGHTS ? this->fl_picked : p == Pg::WEATHER ? this->wx_picked : false;
+  }
+};
+
+// Two games of the owner's NFL team (a 30-minute linger): noon to 3:10 PM,
+// so between games from 3:40 PM, and 6:05 PM to 9:00 PM. The owner picks
+// Flights or Weather at 8 AM. Returns the page up at each checked minute.
+struct TakeWalk {
+  Pg at_1130, at_1300, at_1600, at_1800, at_2200;
+  bool picked_1600, picked_2200;
+};
+
+static TakeWalk walk_take_over(After after, Pg pick, bool reversed) {
+  const int k1 = 12 * 60, f1 = 15 * 60 + 10, k2 = 18 * 60 + 5, f2 = 21 * 60;
+  TakePanel p;
+  p.wake.on = 1;
+  p.wake.after = (uint8_t) after;
+  p.reversed = reversed;
+  TakeWalk w{};
+  for (int m = 0; m < 23 * 60; m++) {
+    if (m == 8 * 60)
+      p.pick(pick);
+    const bool in_game = (m >= k1 && m < f1) || (m >= k2 && m < f2);
+    const int64_t kick = m < k1 ? at_minute(k1) : m < k2 ? at_minute(k2) : 0;
+    p.tick(m, in_game, kick);
+    if (m == 11 * 60 + 30)
+      w.at_1130 = p.page;
+    if (m == 13 * 60)
+      w.at_1300 = p.page;
+    if (m == 16 * 60) {
+      w.at_1600 = p.page;
+      w.picked_1600 = p.picked(pick);
+    }
+    if (m == 18 * 60)
+      w.at_1800 = p.page;
+    if (m == 22 * 60) {
+      w.at_2200 = p.page;
+      w.picked_2200 = p.picked(pick);
+    }
+  }
+  return w;
+}
+
+static void test_take_over_after_game() {
+  const After afters[] = {After::SCOREBOARD, After::OFF,     After::CLOCK,  After::SMART,
+                          After::EFFECTS,    After::FLIGHTS, After::WEATHER};
+  for (Pg pick : {Pg::FLIGHTS, Pg::WEATHER}) {
+    for (After a : afters) {
+      const TakeWalk w = walk_take_over(a, pick, false);
+      const bool ok = w.at_1130 == pick && w.at_1300 == Pg::BOARD && w.at_1600 == pick && w.picked_1600 &&
+                      w.at_1800 == Pg::BOARD && w.at_2200 == pick && w.picked_2200;
+      checks++;
+      if (!ok) {
+        failures++;
+        printf("FAIL take over, %s picked, After the game %s: 11:30 %s, 1 PM %s, 4 PM %s%s, 6 PM %s, 10 PM %s%s\n",
+               pg_name(pick), after_word((uint8_t) a), pg_name(w.at_1130), pg_name(w.at_1300), pg_name(w.at_1600),
+               w.picked_1600 ? "" : " (not picked)", pg_name(w.at_1800), pg_name(w.at_2200),
+               w.picked_2200 ? "" : " (not picked)");
+      }
+    }
+  }
+  // The order is what keeps the pick: After the game first puts the Smart
+  // board, or the other page, over the Scoreboard and the pick is gone.
+  for (Pg pick : {Pg::FLIGHTS, Pg::WEATHER}) {
+    const TakeWalk sb = walk_take_over(After::SMART, pick, true);
+    CHECK(sb.at_1600 == Pg::SMART && !sb.picked_1600);
+    const TakeWalk other = walk_take_over(pick == Pg::FLIGHTS ? After::WEATHER : After::FLIGHTS, pick, true);
+    CHECK(other.at_1600 == (pick == Pg::FLIGHTS ? Pg::WEATHER : Pg::FLIGHTS) && !other.picked_1600);
+  }
+}
+
+// After the game's page moves: up only over the Scoreboard, down only from
+// its own page and only when nobody picked it.
+static void test_after_game_move() {
+  CHECK(after_game_move(true, true, false, false) == AfterMove::UP);
+  CHECK(after_game_move(true, false, false, false) == AfterMove::NONE);  // a page somebody picked stays
+  CHECK(after_game_move(true, false, true, true) == AfterMove::NONE);    // already up
+  CHECK(after_game_move(false, false, true, false) == AfterMove::DOWN);
+  CHECK(after_game_move(false, false, true, true) == AfterMove::NONE);   // picked under Showing: stays
+  CHECK(after_game_move(false, true, false, false) == AfterMove::NONE);
+  CHECK(after_game_move(false, false, false, false) == AfterMove::NONE);  // another page up
+}
+
 int main() {
   test_take_over();
+  test_after_game_move();
+  test_take_over_after_game();
   test_facts();
   test_favorites_day();
   test_live_games_night();

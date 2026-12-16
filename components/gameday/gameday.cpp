@@ -4177,43 +4177,46 @@ void GamedayComponent::wake_tick_() {
   const bool weather = ::espn::wake_weather(this->wake_, this->wake_state_, in) && !live_other;
   const bool changed = clock != this->wake_clock_ || smart != this->wake_smart_ || fx != this->wake_fx_ ||
                        flights != this->wake_fl_ || weather != this->wake_wxp_ || was_asleep != this->wake_state_.asleep;
-  if (fx != this->wake_fx_) {
-    // fx_between_tick_ puts the page up or takes it down on its next check.
-    ESP_LOGI(TAG, fx ? "After the game: effects until the next game is near"
-                     : "After the game: back to the scoreboard");
-    this->wake_fx_ = fx;
-    // The next game's countdown waits while the effect has the screen.
-    if (this->board_ready_)
-      this->emit_({});
-  }
-  if (smart != this->wake_smart_) {
-    ESP_LOGI(TAG, smart ? "After the game: the Smart board until the next game is near"
-                        : "After the game: back to the scoreboard");
-    this->wake_smart_ = smart;
-    this->fire_action_("smartboard");
-  }
-  if (flights != this->wake_fl_) {
-    ESP_LOGI(TAG, flights ? "After the game: Flights until the next game is near"
+  // Games take over first, so a page it took comes back at the final before
+  // After the game looks (wake_page_moves).
+  ::espn::wake_page_moves([&]() { this->take_tick_(in); }, [&]() {
+    if (fx != this->wake_fx_) {
+      // fx_between_tick_ puts the page up or takes it down on its next check.
+      ESP_LOGI(TAG, fx ? "After the game: effects until the next game is near"
+                       : "After the game: back to the scoreboard");
+      this->wake_fx_ = fx;
+      // The next game's countdown waits while the effect has the screen.
+      if (this->board_ready_)
+        this->emit_({});
+    }
+    if (smart != this->wake_smart_) {
+      ESP_LOGI(TAG, smart ? "After the game: the Smart board until the next game is near"
                           : "After the game: back to the scoreboard");
-    this->wake_fl_ = flights;
-    this->fire_action_("flights");
-  }
-  if (weather != this->wake_wxp_) {
-    ESP_LOGI(TAG, weather ? "After the game: the Weather page until the next game is near"
+      this->wake_smart_ = smart;
+      this->fire_action_("smartboard");
+    }
+    if (flights != this->wake_fl_) {
+      ESP_LOGI(TAG, flights ? "After the game: Flights until the next game is near"
+                            : "After the game: back to the scoreboard");
+      this->wake_fl_ = flights;
+      this->fire_action_("flights");
+    }
+    if (weather != this->wake_wxp_) {
+      ESP_LOGI(TAG, weather ? "After the game: the Weather page until the next game is near"
+                            : "After the game: back to the scoreboard");
+      this->wake_wxp_ = weather;
+      this->fire_action_("weather");
+    }
+    if (clock != this->wake_clock_) {
+      ESP_LOGI(TAG, clock ? "After the game: the clock until the next game is near"
                           : "After the game: back to the scoreboard");
-    this->wake_wxp_ = weather;
-    this->fire_action_("weather");
-  }
-  if (clock != this->wake_clock_) {
-    ESP_LOGI(TAG, clock ? "After the game: the clock until the next game is near"
-                        : "After the game: back to the scoreboard");
-    this->wake_clock_ = clock;
-    if (this->board_ready_)
-      this->emit_({});
-  }
+      this->wake_clock_ = clock;
+      if (this->board_ready_)
+        this->emit_({});
+    }
+  });
   if (changed)
     this->rebuild_state_(&this->last_fields_);
-  this->take_tick_(in);
 }
 
 void GamedayComponent::take_tick_(const ::espn::WakeInputs &in) {
