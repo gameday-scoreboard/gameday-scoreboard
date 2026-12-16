@@ -27,6 +27,8 @@ runs:
         DIGEST: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       run: |
         set -uo pipefail
+        # TEST ONLY: Docker Hub unreachable.
+        printf '0.0.0.0 %s\n' registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com | sudo tee -a /etc/hosts
         for i in 1 2 3; do
           for src in mirror.gcr.io/moby/buildkit moby/buildkit; do
             if docker pull -q "$src@$DIGEST"; then
