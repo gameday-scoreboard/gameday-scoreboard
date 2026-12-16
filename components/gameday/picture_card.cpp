@@ -217,7 +217,7 @@ bool PictureCard::remove(int slot) {
   return true;
 }
 
-bool PictureCard::read(int slot, ::espn::PsBytes &out) const {
+bool PictureCard::read(int slot, ::espn::PsVector<uint8_t> &out) const {
   if (slot < 0 || slot >= kPicSlots)
     return false;
   size_t bytes;
@@ -232,16 +232,12 @@ bool PictureCard::read(int slot, ::espn::PsBytes &out) const {
     return false;
   char fk[4];
   file_key(slot, fk);
-  if (!out.alloc(bytes)) {
-    nvs_close(h);
-    ESP_LOGW(TAG, "Picture %d: no %u-byte block free", slot + 1, (unsigned) bytes);
-    return false;
-  }
+  out.resize(bytes);
   size_t len = bytes;
   esp_err_t err = nvs_get_blob(h, fk, out.data(), &len);
   nvs_close(h);
   if (err != ESP_OK || len != bytes) {
-    out.reset();
+    ::espn::PsVector<uint8_t>().swap(out);
     return false;
   }
   return true;
@@ -261,7 +257,7 @@ bool PictureCard::show(int slot) {
   return this->show_loaded_(slot, info);
 }
 
-bool PictureCard::show_file(const PicInfo &info, ::espn::PsBytes &file) {
+bool PictureCard::show_file(const PicInfo &info, ::espn::PsVector<uint8_t> &file) {
   this->hide();
   if (info.kind == (uint8_t) PicKind::NONE || file.empty())
     return false;
@@ -290,7 +286,7 @@ bool PictureCard::show_loaded_(int slot, const PicInfo &info) {
   if (!this->playing_) {
     // A still picture needs only its canvas.
     this->gif_ = ::espn::GifPlayer{};
-    this->file_.reset();
+    ::espn::PsVector<uint8_t>().swap(this->file_);
   }
   if (!ok) {
     ESP_LOGW(TAG, "Picture %d didn't decode", slot + 1);
@@ -308,7 +304,7 @@ void PictureCard::hide() {
   this->shown_id_ = 0;
   this->playing_ = false;
   this->gif_ = ::espn::GifPlayer{};
-  this->file_.reset();
+  ::espn::PsVector<uint8_t>().swap(this->file_);
   ::espn::PsVector<uint16_t>().swap(this->canvas_);
 }
 

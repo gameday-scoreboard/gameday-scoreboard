@@ -74,7 +74,7 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 
 The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones.
 
-If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order. If they don't, deleting the pictures on the tab clears the ones it can't list too: their space comes back at the next restart.
+If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
 
 ### Add a video clip
 

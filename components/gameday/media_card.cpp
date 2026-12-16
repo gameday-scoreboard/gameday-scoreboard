@@ -70,7 +70,7 @@ bool GamedayComponent::library_playing_() const {
 // The file into PictureCard, for the card or Show now. The card's own
 // picture comes down first.
 static bool load(MediaStore *store, PictureCard &card, uint32_t id, LibItem &it) {
-  ::espn::PsBytes file;
+  ::espn::PsVector<uint8_t> file;
   if (!store->find(id, it) || !store->read(id, file)) {
     ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) id);
     return false;
