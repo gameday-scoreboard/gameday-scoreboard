@@ -93,6 +93,8 @@ In [Home Assistant](/using/home-assistant/), the **Effect playlist** select list
 
 The effect has the whole screen, so the things the panel draws on the board wait until you leave the Effects page: a score and its celebration, the countdown, the line score, another favorite's score banner and your [message card](/using/messages/). Home Assistant gets nothing about games either: no score, no [game event](/using/game-events/), and each game entity keeps its last state until the Scoreboard is back. An automation that waits for a score doesn't run while an effect is up. The board on the device page says **Showing effects** instead of the game.
 
+A picture you send with [**Show now**](/using/pictures/) is the one thing that shows over an effect without leaving it. The effect pauses for the picture's time and carries on after it, **Showing** stays on **Effects**, and an effect playlist picks up where it stopped. Putting Effects up while a picture is on the screen, by picking it, playing a playlist or **After the game**, starts the effect once the picture is done.
+
 When the panel has something to tell you, or you ask it for the screen, it switches **Showing** back to **Scoreboard** itself. The device page and Home Assistant show the change, and the panel's log says why. That happens for:
 
 - **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).

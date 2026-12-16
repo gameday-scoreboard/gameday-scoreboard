@@ -4196,7 +4196,7 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   // Reset Wi-Fi keeps the saved networks (reset_wifi in gameday-common.yaml); only a factory reset clears them.
   await expect(cards.nth(-2).locator(".hint")).toHaveText(
     "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
-      "Factory reset erases every setting and the saved networks.");
+      "Factory reset erases every setting and the saved networks.", { useInnerText: true });
   await expect(page.locator("#fccShow")).toBeHidden();
   await page.getByText("FCC information", { exact: true }).click();
   await page.locator("#fccShow").click();
@@ -5129,6 +5129,84 @@ test("Showing and Brightness go back when the panel never got them", async ({ pa
   await expectPage(page, "Scoreboard");
   await bright.fill("100");
   await expect(bright).toHaveValue(was);
+});
+
+// A slider, a time box and a day box keep the focus after a change, like a
+// dropdown. fill() focuses the box and sends its change.
+for (const { id, on, state, was, pick, sent, shown } of [
+  { id: "#nightLevel", on: "display", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
+  { id: "#nightStart", on: "display", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
+  { id: "#nightEnd", on: "display", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
+  { id: "#cddate", on: "customize", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
+]) {
+  test(`${id}: a change the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
+    await reset(request, state, ["set"]);
+    await page.goto("/");
+    await tab(page, on);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    await toastLog(page);
+    await box.fill(pick);
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+    await expect(box).toHaveValue(was);
+    if (shown) await expect(page.locator(shown)).toHaveText(was);
+    await expect(box).toBeFocused();
+
+    await reset(request, state);
+    await box.fill(pick);
+    await expectSet(request, sent);
+    await expect(box).toHaveValue(pick);
+    if (shown) await expect(page.locator(shown)).toHaveText(pick);
+  });
+}
+
+test("a fighter, team or golfer follow the panel never got isn't called done", async ({ page, request }) => {
+  await reset(request, {}, ["set"]);
+  await page.route("https://site.web.api.espn.com/apis/common/v3/search*", (route) => {
+    const sport = new URL(route.request().url()).searchParams.get("sport");
+    return route.fulfill({ json: { items: sport === "golf"
+      ? [{ id: "9478", displayName: "Scottie Scheffler", sport: "golf", league: "pga" }]
+      : [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } });
+  });
+  await page.goto("/");
+  await tab(page, "teams");
+  await toastLog(page);
+  await page.locator("#ufcQ").fill("adesanya");
+  const fighter = page.locator("#ufcFound .tile");
+  await fighter.click();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(fighter).toHaveAttribute("aria-pressed", "false");
+
+  await page.locator("#favAdd").click();
+  await page.locator(".tabs button", { hasText: "NFL" }).click();
+  const gb = page.locator("#tiles .tile", { hasText: "Green Bay Packers" });
+  await page.evaluate(() => { window.toastLog = []; });
+  await gb.click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(gb).toHaveAttribute("aria-pressed", "false");
+
+  await page.locator(".tabs button", { hasText: "PGA" }).first().click();
+  await page.locator("#q").fill("schef");
+  const golfer = page.locator("#tiles .tile");
+  await page.evaluate(() => { window.toastLog = []; });
+  await golfer.click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
+  await expect(golfer).toHaveAttribute("aria-pressed", "false");
+
+  // Once the panel answers, each says so.
+  await reset(request);
+  await golfer.click();
+  await expectSet(request, { favs: "nfl:6,nfl:34,ncaa:145,pga:9478:Scottie Scheffler" });
+  await expect(page.locator("#toast")).toHaveText("Following Scottie Scheffler");
+  await page.locator(".tabs button", { hasText: "NFL" }).click();
+  await gb.click();
+  await expect(page.locator("#toast")).toHaveText("Added the Green Bay Packers");
+  await page.locator("#close").click();
+  await fighter.click();
+  await expectSet(request, { ufcfighters: "4285679:Israel Adesanya" });
+  await expect(page.locator("#toast")).toHaveText("Following Israel Adesanya");
 });
 
 // Every on/off switch that posts its own key (app.js `.sw[data-set]`): the tab
@@ -6138,6 +6216,37 @@ test("a setup the panel never got goes again with Next", async ({ page, request 
   // The panel answers again
   await reset(request, teams);
   await page.locator("#wizNext").click();
+  await expectSet(request, { mode: "4", wake: "1", after: "off" });
+  expect((await deviceState(request)).wake).toBe(true);
+});
+
+test("a setup that fails after a quick Next goes again", async ({ page, request }) => {
+  const teams = { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT };
+  await reset(request, teams);
+  // The pick's post and the page's own second try fail, both only after
+  // Next is tapped; every other post reaches the mock.
+  let tapped;
+  const nextTapped = new Promise((res) => (tapped = res));
+  let failed = 0;
+  await page.route("**/gameday/set?*", async (route) => {
+    if (failed < 2 && new URL(route.request().url()).searchParams.get("wake") === "1") {
+      failed++;
+      await nextTapped;
+      return route.fulfill({ status: 500, body: "" });
+    }
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  await page.getByRole("radio", { name: /^Game days only/ }).click();
+  await expect.poll(() => failed).toBe(1);
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("You're all set");
+  tapped();
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  expect(failed).toBe(2);
   await expectSet(request, { mode: "4", wake: "1", after: "off" });
   expect((await deviceState(request)).wake).toBe(true);
 });

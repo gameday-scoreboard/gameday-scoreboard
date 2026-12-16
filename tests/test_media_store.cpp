@@ -21,6 +21,8 @@
 
 using namespace espn;
 using esphome::gameday::MediaStore;
+using esphome::gameday::file_send_end;
+using esphome::gameday::FileSendEnd;
 
 static int failures = 0;
 static int checks = 0;
@@ -119,6 +121,24 @@ static bool sink(void *ctx, const uint8_t *data, size_t len) {
     return false;
   k->calls++;
   k->got.insert(k->got.end(), data, data + len);
+  return true;
+}
+
+// A sink that stands for the web server's send_chunk (media_http.cpp): it
+// records a failed send to the client the way FileOut does.
+struct ClientSink {
+  size_t sent{0};
+  bool send_failed{false};
+  int fail_at{-1};  // the call whose send fails, counted from 0
+  int calls{0};
+};
+static bool client_sink(void *ctx, const uint8_t *, size_t len) {
+  ClientSink *c = static_cast<ClientSink *>(ctx);
+  if (c->calls++ == c->fail_at) {
+    c->send_failed = true;
+    return false;
+  }
+  c->sent += len;
   return true;
 }
 
@@ -702,6 +722,52 @@ static void test_strays() {
   CHECK(id > ia + 1);
 }
 
+// How a GET ?file= ends (file_send_end), through the store's real send().
+// A client that goes away on the first piece sends 0 bytes, the same count
+// as a file that can't be opened, and must not be blamed on the file.
+static void test_file_send_end() {
+  wipe_dir();
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), free_bytes, png_check));
+  std::vector<uint8_t> noise = load("noise.gif");  // more than one 4 KB piece
+  CHECK(noise.size() > 4096 + 100);
+  uint32_t id = 0;
+  CHECK(upload(s, noise, "Noise", id, 4096) == "");
+
+  ClientSink all;
+  CHECK(file_send_end(s.send(id, client_sink, &all), all.send_failed, all.sent) == FileSendEnd::SENT);
+  CHECK(all.sent == noise.size());
+
+  // The client went away on the first piece: nothing counted as sent.
+  ClientSink first;
+  first.fail_at = 0;
+  const bool ok_first = s.send(id, client_sink, &first);
+  CHECK(!ok_first && first.sent == 0);
+  CHECK(file_send_end(ok_first, first.send_failed, first.sent) == FileSendEnd::CLIENT_GONE);
+  // And on the second.
+  ClientSink second;
+  second.fail_at = 1;
+  const bool ok_second = s.send(id, client_sink, &second);
+  CHECK(!ok_second && second.sent == 4096);
+  CHECK(file_send_end(ok_second, second.send_failed, second.sent) == FileSendEnd::CLIENT_GONE);
+
+  // The file cut short after its first piece: the read fails part way.
+  char path[64];
+  snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) id);
+  CHECK(truncate(path, 4096 + 100) == 0);
+  ClientSink part;
+  const bool ok_part = s.send(id, client_sink, &part);
+  CHECK(!ok_part && part.sent == 4096 && !part.send_failed);
+  CHECK(file_send_end(ok_part, part.send_failed, part.sent) == FileSendEnd::UNREAD_PART);
+
+  // The file gone: nothing read, nothing sent, an error reply.
+  CHECK(unlink(path) == 0);
+  ClientSink none;
+  const bool ok_none = s.send(id, client_sink, &none);
+  CHECK(!ok_none && none.sent == 0 && none.calls == 0);
+  CHECK(file_send_end(ok_none, none.send_failed, none.sent) == FileSendEnd::UNREAD);
+}
+
 static void test_no_storage() {
   // A store that was never set up (a board with no storage area) refuses
   // everything without touching a file.
@@ -752,6 +818,7 @@ int main() {
   test_newer_index();
   test_index_not_set_aside();
   test_many_strays();
+  test_file_send_end();
   test_no_storage();
   wipe_dir();
   rmdir(dir);

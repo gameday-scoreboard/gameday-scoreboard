@@ -107,10 +107,16 @@ void GamedayComponent::library_hide_() {
   this->fire_action_("picture");
 }
 
+bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr && this->lib_view_->now_id != 0; }
+
 // Show now takes the one decoded picture from whatever has it: the
 // picture card, or an earlier Show now. Its file is read before anything
 // comes down, and when it doesn't decode the picture it took is put back,
 // so a bad file leaves the screen as it was.
+//
+// Over the Effects page, "show_now" pauses the effect and "show_now_done"
+// starts it again (pages/effects.yaml gd_fx_hold, gd_fx_unhold): the
+// effect draws with LVGL paused, so the picture would play unseen.
 void GamedayComponent::library_now_(uint32_t id) {
   LibView *v = this->lib_view_;
   if (v == nullptr)
@@ -174,6 +180,7 @@ void GamedayComponent::library_now_(uint32_t id) {
   this->library_now_up_(it, millis());
   ESP_LOGI(TAG, "Show now: \"%s\" (%u), %ux%u on %dx%d, for %u s", it.name, (unsigned) id, it.w, it.h,
            (int) screen_w(), (int) screen_h(), (unsigned) (this->pictures_.page_ms() / 1000));
+  this->fire_action_("show_now");
 }
 
 // The picture in PictureCard over the whole screen, whatever its shape,
@@ -222,7 +229,7 @@ bool GamedayComponent::library_reload_(int slot, const LibItem &it) {
   return it.id != 0 && read_file(this->media_, it, file) && decode(this->pictures_, it, file);
 }
 
-void GamedayComponent::library_now_end_() {
+void GamedayComponent::library_now_end_(bool tell) {
   LibView *v = this->lib_view_;
   if (v == nullptr || v->now_id == 0)
     return;
@@ -232,6 +239,8 @@ void GamedayComponent::library_now_end_() {
   this->pictures_.hide();
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
   ESP_LOGI(TAG, "Show now: done");
+  if (tell)
+    this->fire_action_("show_now_done");
 }
 
 void GamedayComponent::library_tick_() {

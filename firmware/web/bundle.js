@@ -548,11 +548,11 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
           <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
-          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF or picture here. GIF, PNG, JPEG or WebP.</small></button>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
           <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libSelDone">Done</button></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
           <p class="hint" id="libNote" hidden></p>
-          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
         </div>
       </div>
     </section>
@@ -606,7 +606,7 @@ const homeColleges = (state) => {
           </div>
           <div id="backup" hidden>
             <div class="sub">Backup</div>
-            <p class="hint">Save settings to a file, or copy them to another panel.</p>
+            <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
             <input type="file" id="bkFile" accept=".json,application/json" hidden>
             <p class="hint" id="bkNote" role="status" hidden></p>
@@ -737,7 +737,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It keeps the pictures on the Pictures tab; to clear those too, delete them there first.</span></p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -1153,9 +1153,11 @@ const homeColleges = (state) => {
       }
       if (!ok) {
         // A redraw skips the box with the focus, and a dropdown keeps it after
-        // a choice (a number box after Enter). So the box this came from gives
-        // it up for the redraw, or it would keep what the panel never got.
-        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        // a choice (a number box after Enter, a slider, time or day box after
+        // a change). So the box this came from gives it up for the redraw, or
+        // it would keep what the panel never got.
+        const box = from === document.activeElement
+          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
         overlay();
         renderAll();
@@ -2387,8 +2389,8 @@ const homeColleges = (state) => {
     const on = mine.some((f) => f.id === id);
     if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
     const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
-    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
-    toast((on ? "Stopped following " : "Following ") + name);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") })
+      .then((ok) => { if (ok) toast((on ? "Stopped following " : "Following ") + name); });
   };
   // ESPN's search covers every sport unless asked for one; its fighters have
   // sport "mma". Two can share a name, so a tile has the fighter's picture
@@ -2653,16 +2655,15 @@ const homeColleges = (state) => {
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
-      setGD({ keepfav: key });
-      return toast("The " + t[3] + " are a favorite now");
+      setGD({ keepfav: key }).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
+      return;
     }
     if (favKeys.includes(key)) {
-      postFavs(favKeys.filter((k) => k !== key));
-      return toast("Removed the " + t[3]);
+      postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Removed the " + t[3]); });
+      return;
     }
     if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-    postFavs(favKeys.concat([key]));
-    toast("Added the " + t[3]);
+    postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
   // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
   // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
@@ -3912,6 +3913,7 @@ const homeColleges = (state) => {
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
+    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
@@ -3933,6 +3935,8 @@ const homeColleges = (state) => {
     $("#libSelBar").hidden = !libPick;
     $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
     $("#libDel").disabled = !libPick || !libPick.size;
+    const all = !!libPick && items.length > 0 && libPick.size === items.length;
+    $("#libAll").textContent = all ? "Select none" : "Select all";
     const grid = $("#libGrid");
     grid.textContent = "";
     grid.classList.toggle("picking", !!libPick);
@@ -3969,6 +3973,13 @@ const homeColleges = (state) => {
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  // The whole library at once, to clear it before the panel goes to someone
+  // else: Factory Reset keeps the pictures.
+  $("#libAll").onclick = () => {
+    const items = (L && L.items) || [];
+    libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
+    libRender();
+  };
   $("#libDel").onclick = async () => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
@@ -4031,11 +4042,15 @@ const homeColleges = (state) => {
     };
     q("x").focus();
   };
+  // The biggest picture this panel shows: its shape, within the library's limit.
+  const libFit = () => [Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), Math.min(L.h || 64, 64 * ((S && S.rows) || 1))];
   // A file into the library. A GIF that fits the panel goes as it is; a
-  // still picture is fitted to the panel here and sent as a PNG.
+  // still picture is fitted to the panel here and sent as a PNG; a video
+  // clip opens the clip sheet, which makes it a GIF.
   const libAdd = async (f) => {
-    const maxW = Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), maxH = Math.min(L.h || 64, 64 * ((S && S.rows) || 1));
+    const [maxW, maxH] = libFit();
     const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+    if (/^video\//.test(f.type)) { libNote(""); clipSheet(f, name); return; }
     let body = f;
     if (f.type === "image/gif") {
       const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
@@ -4058,10 +4073,14 @@ const homeColleges = (state) => {
       }
     }
     if (body.size > L.max) { libNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to " + Math.round(L.max / 1048576) + " MB."); return; }
-    libNote("Sending...");
+    libSend(name, body);
+  };
+  // Sends one picture and says how it will come up; false when the panel refused it.
+  const libSend = async (name, body, note = libNote) => {
+    note("Sending...");
     const j = await libPost(qs({ name }), body);
-    if (j.error) { libNote("Not added: " + j.error); return; }
-    libNote("");
+    if (j.error) { note("Not added: " + j.error); return false; }
+    note("");
     // S is null until the panel's state first reads.
     const card = ((S && S.cards) || []).find((c) => c.id === "picture");
     toast(S && msgHolds()
@@ -4070,6 +4089,265 @@ const homeColleges = (state) => {
         ? "Added " + name + ". Turn on Show between games to give it a turn."
         : "Added " + name + ". It takes turns between games.");
     libLoad();
+    return true;
+  };
+
+  // ---- video clips: a few seconds of a video, made into a GIF here --------------
+  // The panel can't read video, so the page draws the clip a frame at a time
+  // from a <video>, cuts the colors to one table of 256 for the whole clip
+  // and writes a GIF at the panel's size. No dithering: its dots crawl from
+  // frame to frame on LEDs.
+  const CLIP_FPS = 10;  // a frame every 10 hundredths of a second, the GIF delay
+  const CLIP_LENS = [1, 2, 3, 4, 5, 6, 8, 10];  // seconds the owner can pick
+  // One table of up to 256 colors for every frame, by median cut over colors
+  // counted at 5 bits a channel. Returns the table (r, g, b in a row) and
+  // each 15-bit color's index in it.
+  const clipColors = (frames) => {
+    const count = new Uint32Array(32768);
+    for (const f of frames) for (let i = 0; i < f.length; i += 4) count[((f[i] >> 3) << 10) | ((f[i + 1] >> 3) << 5) | (f[i + 2] >> 3)]++;
+    const all = [];
+    for (let c = 0; c < 32768; c++) if (count[c]) all.push(c);
+    const part = (c, k) => (c >> (10 - 5 * k)) & 31;
+    const boxes = [all];
+    while (boxes.length < 256) {
+      // Split the box that spans most on one channel, weighted by how many
+      // pixels it holds, at the pixel count's middle.
+      let pick = -1, along = 0, most = 0;
+      boxes.forEach((b, i) => {
+        if (b.length < 2) return;
+        let px = 0;
+        for (const c of b) px += count[c];
+        for (let k = 0; k < 3; k++) {
+          let lo = 31, hi = 0;
+          for (const c of b) { const v = part(c, k); if (v < lo) lo = v; if (v > hi) hi = v; }
+          if ((hi - lo) * px > most) { most = (hi - lo) * px; pick = i; along = k; }
+        }
+      });
+      if (pick < 0) break;
+      const b = boxes[pick].sort((x, y) => part(x, along) - part(y, along));
+      let half = 0, at = 0;
+      for (const c of b) half += count[c];
+      half /= 2;
+      for (let seen = 0; at < b.length - 1 && seen + count[b[at]] <= half; at++) seen += count[b[at]];
+      // A cut between two colors of the same value would leave a box with
+      // no width on that channel to split again; move it to a change.
+      while (at > 0 && part(b[at - 1], along) === part(b[at], along)) at--;
+      if (at === 0) at = b.findIndex((c) => part(c, along) !== part(b[0], along));
+      boxes.splice(pick, 1, b.slice(0, at), b.slice(at));
+    }
+    const table = new Uint8Array(768), index = new Uint8Array(32768);
+    boxes.forEach((b, i) => {
+      let px = 0, r = 0, g = 0, bl = 0;
+      for (const c of b) { const n = count[c]; px += n; r += part(c, 0) * n; g += part(c, 1) * n; bl += part(c, 2) * n; index[c] = i; }
+      // 5-bit averages back to 8 bits, 31 to 255.
+      table.set([r, g, bl].map((v) => Math.round((v / px) * 255 / 31)), i * 3);
+    });
+    return [table, index];
+  };
+  // A frame's color indexes as GIF LZW data in sub-blocks, 8-bit codes.
+  const clipLzw = (px, out) => {
+    out.push(8);
+    const bytes = [];
+    let acc = 0, bits = 0, size = 9, next = 258, dict = new Map();
+    const put = (code) => {
+      acc |= code << bits;
+      for (bits += size; bits >= 8; bits -= 8) { bytes.push(acc & 255); acc >>>= 8; }
+    };
+    put(256);
+    let cur = px[0];
+    for (let i = 1; i < px.length; i++) {
+      const k = px[i], key = (cur << 8) | k, hit = dict.get(key);
+      if (hit !== undefined) { cur = hit; continue; }
+      put(cur);
+      if (next === 4096) {
+        put(256);
+        size = 9; next = 258; dict = new Map();
+      } else {
+        if (next >= 1 << size) size++;
+        dict.set(key, next++);
+      }
+      cur = k;
+    }
+    put(cur);
+    put(257);
+    if (bits > 0) bytes.push(acc & 255);
+    for (let i = 0; i < bytes.length; i += 255) {
+      const n = Math.min(255, bytes.length - i);
+      out.push(n);
+      for (let j = 0; j < n; j++) out.push(bytes[i + j]);
+    }
+    out.push(0);
+  };
+  // RGBA frames of w x h as a looping GIF, delay in hundredths of a second.
+  // A frame the same as the one before only makes that one last longer.
+  const clipGif = (frames, w, h, delay) => {
+    const [table, index] = clipColors(frames);
+    const shown = [];
+    for (const f of frames) {
+      const px = new Uint8Array(w * h);
+      for (let i = 0; i < px.length; i++) px[i] = index[((f[i * 4] >> 3) << 10) | ((f[i * 4 + 1] >> 3) << 5) | (f[i * 4 + 2] >> 3)];
+      const last = shown[shown.length - 1];
+      if (last && last.px.every((v, i) => v === px[i])) last.delay += delay;
+      else shown.push({ px, delay });
+    }
+    const le = (v) => [v & 255, v >> 8];
+    const out = [...new TextEncoder().encode("GIF89a"), ...le(w), ...le(h), 0xf7, 0, 0, ...table,
+      0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1, 0, 0, 0];
+    for (const f of shown) {
+      out.push(0x21, 0xf9, 4, 4, ...le(f.delay), 0, 0, 0x2c, 0, 0, 0, 0, ...le(w), ...le(h), 0);
+      clipLzw(f.px, out);
+    }
+    out.push(0x3b);
+    return { blob: new Blob([new Uint8Array(out)], { type: "image/gif" }), frames: shown.length };
+  };
+  // Waits for the video to show time t; a browser that never says gives up after 3 s.
+  const clipSeek = (v, t) => new Promise((ok) => {
+    const done = () => { clearTimeout(wait); v.removeEventListener("seeked", done); ok(); };
+    const wait = setTimeout(done, 3000);
+    v.addEventListener("seeked", done);
+    v.currentTime = t;
+  });
+  // Calls grab() for the frame on screen at each of n times a tenth of a
+  // second apart from `from`, and resolves when done or when stop() turns
+  // true. Plays the clip and takes frames as they show, which costs the
+  // clip's own length; a seek per frame decodes from the last key frame
+  // every time (about half a second a frame for a 1080p clip in Chrome), so
+  // it is only for a browser that can't say when a frame shows, or a play
+  // that stalls.
+  const clipFrames = async (v, from, n, grab, stop) => {
+    await clipSeek(v, from);
+    let i = 0;
+    if (v.requestVideoFrameCallback) {
+      await new Promise((ok) => {
+        let quiet = 0;
+        const end = () => { clearInterval(watch); v.pause(); ok(); };
+        // Played muted, a phone may still refuse; then no frame comes.
+        const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
+        const shown = (_, meta) => {
+          quiet = 0;
+          if (stop()) { end(); return; }
+          // This frame stands for every time up to halfway to the next one.
+          while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+          if (i >= n || v.ended) end();
+          else v.requestVideoFrameCallback(shown);
+        };
+        v.requestVideoFrameCallback(shown);
+        v.play().catch(end);
+      });
+    }
+    for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
+      await clipSeek(v, from + i / CLIP_FPS);
+      if (!stop()) grab(i / n);
+    }
+  };
+  // The clip sheet: where the clip starts, how long it runs and whether it
+  // fills the screen, the GIF as the panel will show it, and Add.
+  const clipSheet = async (file, name) => {
+    const ar = $("#libGrid").style.getPropertyValue("--ar") || "2/1";
+    const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
+      <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
+      <p class="hint" data-info>Opening the clip...</p>
+      <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
+      <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
+      <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
+      <div class="actions"><button class="btn primary" data-add disabled>Add to panel</button></div>`);
+    const info = (t) => { q("info").textContent = t; };
+    const v = el("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    const url = URL.createObjectURL(file);
+    let made = null, turn = 0, gifUrl = "";  // turn: the newest make() asked for
+    const gone = () => !sh.isConnected;
+    const shut = () => { turn++; close(); URL.revokeObjectURL(url); if (gifUrl) URL.revokeObjectURL(gifUrl); v.removeAttribute("src"); v.load(); };
+    q("x").onclick = shut;
+    sh.onclick = (ev) => { if (ev.target === sh) shut(); };
+    sh.onkeydown = (ev) => { if (ev.key === "Escape") shut(); };
+    q("x").focus();
+    const opened = await new Promise((ok) => {
+      v.onloadedmetadata = () => ok(true);
+      v.onerror = () => ok(false);
+      v.src = url;
+    });
+    if (gone()) return;
+    if (!opened || !v.videoWidth) { info("This browser can't play that clip. Try another browser, or save it as an MP4."); return; }
+    // Some phones load no frame until the video has played; muted, it may.
+    await v.play().then(() => v.pause(), () => {});
+    // A recording that doesn't say its length learns it at its end.
+    if (!isFinite(v.duration)) await clipSeek(v, 1e7);
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    const len = CLIP_LENS.filter((s) => s <= Math.max(1, Math.ceil(dur)));
+    q("len").innerHTML = len.map((s) => `<option value="${s}">${s} s</option>`).join("");
+    q("len").value = String(Math.min(3, len[len.length - 1]));
+    // One GIF at a time: one being made stops at its next frame when a
+    // newer one is asked for, and the newer one starts after it.
+    let busy = Promise.resolve();
+    const make = () => {
+      const mine = ++turn;
+      made = null;
+      q("add").disabled = true;
+      busy = busy.then(() => (mine === turn ? build(mine) : null)).catch(() => info("Couldn't make a GIF of that clip."));
+    };
+    const build = async (mine) => {
+      const secs = +q("len").value;
+      const from = Math.min(+q("start").value, Math.max(0, dur - secs));
+      q("start").max = String(Math.max(0, dur - secs).toFixed(1));
+      q("at").textContent = from.toFixed(1) + " s of " + dur.toFixed(1) + " s";
+      info("Making the GIF...");
+      // Fill crops the middle of the clip to the panel's shape; off, all of
+      // the clip is drawn as big as fits, as a still picture is.
+      const [maxW, maxH] = libFit();
+      const fill = q("fill").classList.contains("on");
+      const vw = v.videoWidth, vh = v.videoHeight;
+      const s = Math.min(maxW / vw, maxH / vh);
+      const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
+      const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
+      const [cw, ch] = fill ? [maxW * cut, maxH * cut] : [vw, vh];
+      const c = el("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.imageSmoothingQuality = "high";
+      const frames = [];
+      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+        g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+        frames.push(g.getImageData(0, 0, w, h).data);
+        info("Making the GIF... " + Math.round(done * 100) + "%");
+      }, () => mine !== turn);
+      if (mine !== turn) return;
+      if (!frames.length) { info("This browser can't play that clip. Try another browser, or save it as an MP4."); return; }
+      const n = frames.length;
+      const gif = clipGif(frames, w, h, 100 / CLIP_FPS);
+      if (mine !== turn) return;
+      if (gifUrl) URL.revokeObjectURL(gifUrl);
+      gifUrl = URL.createObjectURL(gif.blob);
+      q("gif").src = gifUrl;
+      const kb = Math.round(gif.blob.size / 1024);
+      if (gif.blob.size > L.max) {
+        info(n / CLIP_FPS + " s makes a GIF of " + kb + " KB, and a picture can be up to " + (L.max >= 1048576 ? Math.round(L.max / 1048576) + " MB" : Math.round(L.max / 1024) + " KB") + ". Pick a shorter length.");
+        return;
+      }
+      made = gif.blob;
+      info(w + " by " + h + ", " + n / CLIP_FPS + " s, " + plural(gif.frames, "frame") + ", " + kb + " KB");
+      q("add").disabled = false;
+    };
+    let wait = 0;
+    const soon = () => { clearTimeout(wait); wait = setTimeout(make, 300); };
+    q("start").oninput = () => { q("at").textContent = (+q("start").value).toFixed(1) + " s of " + dur.toFixed(1) + " s"; soon(); };
+    q("len").onchange = make;
+    q("fill").onclick = () => {
+      const on = !q("fill").classList.contains("on");
+      q("fill").classList.toggle("on", on);
+      q("fill").setAttribute("aria-checked", String(on));
+      make();
+    };
+    q("add").onclick = async () => {
+      if (!made) return;
+      q("add").disabled = true;
+      if (await libSend(name, made, info)) shut();
+      else q("add").disabled = false;
+    };
+    make();
   };
   libLoad(2);
 
@@ -4931,13 +5209,13 @@ const homeColleges = (state) => {
     tile.appendChild(el("div", "a", LEAGUES[tour].name));
     tile.onclick = () => {
       if (favKeys.includes(key)) {
-        postFavs(favKeys.filter((k) => k !== key));
-        return toast("Stopped following " + name);
+        postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Stopped following " + name); });
+        return;
       }
       if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
       // The name goes with the follow; the panel keeps it (fav_names.h).
-      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]));
-      toast("Following " + name);
+      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
+        .then((ok) => { if (ok) toast("Following " + name); });
     };
     return tile;
   };
@@ -6052,19 +6330,35 @@ const homeColleges = (state) => {
   // A setup other than the one the panel ran undoes those. A second one picked
   // in the same run also puts back what the first one set and it doesn't, as
   // it was when the walkthrough opened.
-  const applySetup = (k) => {
+  const applySetup = (k, w = wiz) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
-    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
-    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    const from = SETUPS.find((s) => s.k === w.applied && s.k !== k);
+    const base = k === w.was ? w.before : Object.assign({}, w.before, w.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== w.was ? Object.keys(w.left) : []);
     for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    const w = wiz;
     const was = w.applied;
     w.setup = w.applied = k;
     // One the panel never got isn't applied, so Next sends it again.
-    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
+    const sent = setGD(params).then((ok) => {
+      if (!ok && w.applied === k) w.applied = was;
+      return ok;
+    });
+    w.sending = { k, sent };
+  };
+  // Next sends the marked setup unless the panel has it. A Next tapped before
+  // the panel answered the pick sends it again once the panel says it never
+  // got it, though the walkthrough has moved on (or closed), unless another
+  // setup was picked or another walkthrough opened in the meantime.
+  const setupNext = () => {
+    const w = wiz;
+    if (w.setup !== w.applied) return applySetup(w.setup);
+    const s = w.sending;
+    if (!s) return;
+    s.sent.then((ok) => {
+      if (!ok && w.setup === s.k && w.applied !== s.k && (!wiz || wiz === w)) applySetup(s.k, w);
+    });
   };
   // onPick can return its post's answer: one the panel never got puts the mark
   // back on the last choice it has.
@@ -6605,7 +6899,7 @@ const homeColleges = (state) => {
         body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
         body.appendChild(brightnessRow());
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y1: {
       title: "What you watch",
@@ -6700,7 +6994,7 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
         body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y4: {
       title: "Big moments",

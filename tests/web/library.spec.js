@@ -32,6 +32,10 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
+    // Factory reset erases the four-picture card's pictures with the settings.
+    await tab(page, "device");
+    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting");
+    await expect(page.locator("#resetLib")).toBeHidden();
   }
   // An address that asks for the tab lands on Home.
   await page.goto("about:blank");
@@ -186,6 +190,41 @@ test("a delete of many goes 25 to a request, so the address stays short", async 
   expect(dels).toEqual([25, 5]);
 });
 
+test("Select all clears the whole library, and the Device tab says Factory reset keeps it", async ({ page, request }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
+  await reset(request, { present: true, items });
+  await page.goto("/#device");
+  await expect(page.locator("#resetLib")).toBeVisible();
+  await expect(page.locator("#resetLib")).toHaveText(" It keeps the pictures on the Pictures tab; to clear those too, delete them there first.");
+  await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
+  await tab(page, "pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (30)");
+  await page.locator("#libSelect").click();
+  const all = page.locator("#libAll");
+  await expect(all).toHaveText("Select all");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 30");
+  await expect(all).toHaveText("Select none");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 0");
+  await expect(page.locator("#libDel")).toBeDisabled();
+  // One left out: the button offers all again.
+  await all.click();
+  await page.getByRole("checkbox", { name: /P7/ }).click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 29");
+  await expect(all).toHaveText("Select all");
+  await all.click();
+  await expect(page.locator("#libDel")).toHaveText("Delete 30");
+  let asked = "";
+  page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+  await page.locator("#libDel").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  expect(asked).toBe("Delete 30 pictures from the panel?");
+  expect(await libDoc(request)).toMatchObject({ present: true, items: [] });
+  const dels = (await libPosts(request)).filter((p) => p.q.delete).map((p) => p.q.delete.split(",").length);
+  expect(dels).toEqual([25, 5]);
+});
+
 test("a delete that stops on a failed save says so and shows what's left", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
   await page.goto("/#pictures");
@@ -258,4 +297,78 @@ test("the arrow keys skip the Pictures tab when the panel has no library", async
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#tab-device")).toBeFocused();
   await expect(page.locator("#pane-device")).toBeVisible();
+});
+
+// A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
+const clip = () => pic("clip.webm", "video/webm");
+
+test("a video clip becomes a GIF at the panel's size, with a start, a length and Fill the screen", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libEmpty")).toBeVisible();
+  await page.setInputFiles("#libFile", clip());
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  const gif = sheet.locator("[data-gif]");
+  // 160 by 90 drawn as big as fits in 128 by 64 is 114 by 64; 3 s to start.
+  await expect(info).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+  await expect(sheet.locator("[data-len] option")).toHaveText(["1 s", "2 s", "3 s", "4 s"]);
+  await expect(gif).toHaveJSProperty("naturalWidth", 114);
+  await expect(gif).toHaveJSProperty("naturalHeight", 64);
+  await expect(sheet.locator("[data-at]")).toHaveText("0.0 s of 4.0 s");
+  await expect(sheet.locator("[data-start]")).toHaveAttribute("max", "1.0");
+
+  // 2 s from 1.5 s in.
+  await sheet.locator("[data-len]").selectOption("2");
+  await expect(sheet.locator("[data-start]")).toHaveAttribute("max", "2.0");
+  await sheet.locator("[data-start]").fill("1.5");
+  await expect(sheet.locator("[data-at]")).toHaveText("1.5 s of 4.0 s");
+  await expect(info).toHaveText(/^114 by 64, 2 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+
+  // Fill the screen crops it to the panel's whole shape.
+  await sheet.getByRole("switch", { name: "Fill the screen" }).click();
+  await expect(sheet.getByRole("switch", { name: "Fill the screen" })).toHaveAttribute("aria-checked", "true");
+  await expect(info).toHaveText(/^128 by 64, 2 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+  await expect(gif).toHaveJSProperty("naturalWidth", 128);
+  const shown = Number((await info.textContent()).match(/(\d+) frames/)[1]);
+  // Ten a second, less any frame the same as the one before it.
+  expect(shown).toBeGreaterThan(10);
+  expect(shown).toBeLessThanOrEqual(20);
+
+  await sheet.getByRole("button", { name: "Add to panel" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("#toast")).toHaveText("Added clip. It takes turns between games.");
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  const [up] = await libPosts(request);
+  expect(up).toMatchObject({ q: { name: "clip" }, type: "image/gif" });
+  // The mock reads the GIF's size and frames from the file the page sent.
+  const item = (await libDoc(request)).items[0];
+  expect(item).toMatchObject({ n: "clip", k: "gif", w: 128, h: 64, f: shown, b: up.bytes });
+  // Every frame waits a tenth of a second; a frame kept for two waits two.
+  expect(item.ms).toBe(2000);
+  await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, " + shown + " frames");
+});
+
+test("a clip the browser can't play, or one too big for the panel, says so and sends nothing", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await page.setInputFiles("#libFile", { name: "phone.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText("This browser can't play that clip. Try another browser, or save it as an MP4.");
+  await expect(sheet.getByRole("button", { name: "Add to panel" })).toBeDisabled();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
+
+  // A panel whose pictures can be up to 4 KB.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), max: 4096 } });
+  });
+  await page.reload();
+  await page.setInputFiles("#libFile", clip());
+  await expect(sheet.locator("[data-info]")).toHaveText(/^3 s makes a GIF of \d+ KB, and a picture can be up to 4 KB\. Pick a shorter length\.$/, { timeout: 20000 });
+  await expect(sheet.getByRole("button", { name: "Add to panel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(0);
 });

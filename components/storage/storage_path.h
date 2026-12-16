@@ -77,19 +77,52 @@ inline AreaRead read_area(const unsigned char *block0, const unsigned char *bloc
   return AreaRead::BLANK;
 }
 
-// Whether the area has mounted on this panel since its settings were last
-// erased (a flag in NVS, storage.cpp). UNKNOWN when NVS couldn't say.
-enum class MountedBefore : unsigned char { NO, YES, UNKNOWN };
+// What the note in NVS says about the area (storage.cpp). The note is a
+// byte written before the first format (0) and after the first mount (1),
+// so formatting a file system needs the note to say so: a note that is
+// missing proves nothing, because something other than the owner can erase
+// NVS. ESPHome's preferences erase all of it at boot when it is damaged or
+// out of pages (esp32/preferences.cpp open(), ESPHome 2026.11), before any
+// setup() runs.
+// - NO: the note is 0. A format began and the area hasn't mounted since, or
+//   a Factory Reset ran while it wouldn't mount.
+// - YES: the note is 1. It has mounted here, so owner files may be in it.
+// - NO_NOTE: no note at all. NVS was erased (by ESPHome's recovery, or a
+//   Factory Reset cut off before it wrote the note back), or the area last
+//   mounted under a build that wrote no note.
+// - UNKNOWN: NVS couldn't be read.
+enum class MountedBefore : unsigned char { NO, YES, UNKNOWN, NO_NOTE };
+
+// How the read of the note went, for mounted_from_note.
+enum class NoteRead : unsigned char {
+  FOUND,    // the byte was read
+  MISSING,  // its namespace or key isn't there
+  FAILED,   // NVS answered with another error
+};
+
+inline MountedBefore mounted_from_note(NoteRead read, unsigned char value) {
+  switch (read) {
+    case NoteRead::FOUND:
+      return value == 0 ? MountedBefore::NO : MountedBefore::YES;
+    case NoteRead::MISSING:
+      return MountedBefore::NO_NOTE;
+    case NoteRead::FAILED:
+      return MountedBefore::UNKNOWN;
+  }
+  return MountedBefore::UNKNOWN;
+}
 
 // Whether a mount that just failed may format the area.
 // - BLANK: yes. A new unit, a panel moved to this map, or an area whose
 //   superblocks were erased has nothing a format could lose.
-// - FILE_SYSTEM: only when it has never mounted here. A first boot's format
-//   cut off by a power loss leaves a superblock's name with no file system
-//   behind it, and nothing was ever kept there. Once it has mounted, owner
-//   files may be in it (or a later build wrote it), so it is left as it is.
-//   Factory Reset erases the flag, so it is the way back for an area that
-//   still won't mount.
+// - FILE_SYSTEM: only when the note says it hasn't mounted (NO). A first
+//   format cut off by a power loss leaves a superblock's name with no file
+//   system behind it, and nothing was ever kept there; storage.cpp writes
+//   the note before that format starts. A Factory Reset while the area won't
+//   mount writes the same note, so it is the way back for an area that still
+//   won't mount (storage.cpp note_after_reset). Any other answer leaves it
+//   as it is: owner files may be in it, a later build may have written it,
+//   or the note was erased along with the rest of NVS.
 // - UNREADABLE: never. A format after a failed read could erase files.
 inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
   switch (area) {
@@ -101,6 +134,13 @@ inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
       return false;
   }
   return false;
+}
+
+// Whether a mount that just succeeded writes the note of 1: when the note
+// doesn't already say so, and after a format, which wrote 0 first even over
+// a note of 1 (a blank area on a panel where it had mounted before).
+inline bool note_after_mount(MountedBefore before, bool formatted) {
+  return formatted || before != MountedBefore::YES;
 }
 
 }  // namespace esphome::storage

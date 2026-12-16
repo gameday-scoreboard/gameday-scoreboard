@@ -245,11 +245,15 @@ void step(Input &in, NetworkList &list, Model &m) {
         const uint32_t h = model_hash(ssid, password);
         if (h != m.slot_hash) {
           want = true;
+          // Nothing saved, or the last one forgotten: the slot's network
+          // worked. Otherwise a new name or password waits until it connects.
+          const bool trusted = m.nets.empty() || m.slot_hash == 0;
           m.slot_hash = h;
           const int at = m.find(ssid);
-          if (at < 0) {
+          if (at < 0 && trusted) {
             model_put_front(m, ssid, password);
-          } else if (m.nets[at].password != password && password.size() < PASSWORD_SIZE) {
+          } else if ((at < 0 || m.nets[at].password != password) && ssid.size() < SSID_SIZE &&
+                     password.size() < PASSWORD_SIZE) {
             want_pending_ssid = ssid;
             want_pending_password = password;
           }
