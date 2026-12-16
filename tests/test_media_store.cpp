@@ -328,6 +328,31 @@ static void test_space_recheck() {
   g_space_reads = true;
   CHECK(t.space(total, used) && used == kArea - 300 * 1024 + 2 * 4096 + 256);
   CHECK(t.remove(id));
+
+  // Rounds of uploads and deletes with no restart: LittleFS may keep the
+  // folder metadata each delete took a share off for, so those shares count
+  // as used in the near-full check until the next read. Under 336 KB free
+  // is close for noise.gif; start 8 KB above it.
+  const size_t room = 336 * 1024 + 8 * 1024;
+  g_used = kArea - room;
+  MediaStore u;
+  CHECK(u.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 7);
+  std::vector<uint8_t> still = load("still.gif");  // 150 bytes: no block
+  for (int i = 0; i < 40; i++) {
+    CHECK(upload(u, still, "Still", id) == "");
+    CHECK(u.remove(id));
+  }
+  CHECK(g_space_calls == 7);  // still.gif needs less: never close
+  CHECK(u.space(total, used) && used == kArea - room);
+  // By the kept figure 344 KB is free, not close, but 40 deletes took
+  // 10 KB of shares off: counted as used, it is close, so it reads. The
+  // area shows the 10 KB LittleFS kept.
+  g_used = kArea - room + 40 * 256;
+  CHECK(upload(u, noise, "Rounds", id) == "");
+  CHECK(g_space_calls == 8);
+  CHECK(u.space(total, used) && used == kArea - room + 40 * 256 + 2 * 4096 + 256);
+  CHECK(u.remove(id));
   g_used = 0;
 }
 

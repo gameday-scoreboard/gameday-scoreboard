@@ -319,6 +319,7 @@ bool MediaStore::read_space_() {
   this->total_ = t;
   this->used_ = u < t ? u : t;
   this->space_read_ = true;
+  this->shares_off_ = 0;
   return true;
 }
 
@@ -435,9 +436,17 @@ void MediaStore::begin(size_t total) {
   this->up_failed_ = false;
   size_t room = 0;
   this->up_unread_ = this->ready_ && !this->free_(room);
-  // Close to full by the kept figure: read the area afresh, since the kept
-  // figure may have drifted low (lib_tight). A read that fails keeps it.
-  if (this->ready_ && !this->up_unread_ && total > 0 && ::espn::lib_tight(total, room) && this->read_space_())
+  // Close to full: read the area afresh (lib_tight). The kept figure is low
+  // by at most the metadata shares deletes took off since the last read
+  // (LittleFS may keep that metadata), so the check counts them as used.
+  // A read that fails keeps the figure.
+  size_t off = 0;
+  {
+    std::lock_guard<std::mutex> guard(this->lock_);
+    off = this->shares_off_;
+  }
+  if (this->ready_ && !this->up_unread_ && total > 0 && ::espn::lib_tight(total, room > off ? room - off : 0) &&
+      this->read_space_())
     this->free_(room);
   if (!this->ready_ || total == 0 || total > ::espn::kLibMaxBytes || this->up_unread_ ||
       !::espn::lib_fits(total, room)) {
@@ -651,19 +660,22 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
   // A file left behind keeps its room until the next start removes it.
-  size_t freed = 0;
+  size_t freed = 0, shares = 0;
   for (int j = 0; j < found; j++) {
     char path[64];
     this->path_(gone[j], kind[j], path, sizeof(path));
     if (::unlink(path) != 0)
       ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
-    else
+    else {
       freed += ::espn::lib_file_bytes(bytes[j]) + ::espn::kLibMetaShare;
+      shares += ::espn::kLibMetaShare;
+    }
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
   }
   if (freed > 0) {
     std::lock_guard<std::mutex> guard(this->lock_);
     this->used_ = this->used_ > freed ? this->used_ - freed : 0;
+    this->shares_off_ += shares;
   }
   return found;
 }

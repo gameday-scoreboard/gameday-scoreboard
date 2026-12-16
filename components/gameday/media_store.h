@@ -37,9 +37,10 @@ namespace esphome::gameday {
 // as it fills and empties, so the figure can be a few blocks off what a
 // walk would say (the 64 KB reserve covers that); it assumes the library
 // is the only writer in the area, and a restart reads it afresh. Folder
-// metadata that stays after deletes can leave it low, more so with each
-// round of uploads and deletes, so an upload that would come close to
-// full by the kept figure reads the area afresh first (lib_tight).
+// metadata that stays after deletes can leave it low, by at most the
+// shares deletes took off since the last read, so an upload that would
+// come close to full with those counted as used reads the area afresh
+// first (lib_tight).
 class MediaStore {
  public:
   // The storage area's size and used bytes, or false when they couldn't be
@@ -150,6 +151,7 @@ class MediaStore {
   bool space_read_{false};
   size_t total_{0}, used_{0};
   size_t index_bytes_{0};  // index.bin's size as last saved
+  size_t shares_off_{0};   // metadata shares deletes took off since the last read
 
   int up_fd_{-1};
   size_t up_total_{0}, up_bytes_{0};
