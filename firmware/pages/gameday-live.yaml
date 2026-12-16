@@ -18,8 +18,8 @@ esphome:
             id(shared_scroll_speed).add_on_state_callback([](float sp) { id(gameday_ctl).ticker_speed(sp); });
 
 # The celebrations (components/gameday/celebrate_fx.h) draw on tt_fx_canvas
-# behind the splash words. The canvas is allocated at the widest layout and
-# simply clips on a single panel.
+# behind the splash words. The canvas is allocated at the largest layout
+# (128x128) and simply clips on a smaller screen.
 script:
   - id: tt_hide_splash
     mode: restart
@@ -274,11 +274,12 @@ script:
                                  id(tt_news), id(tt_season)})
             lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
           lv_obj_set_size(id(tt_no_game_container), W, 64);
-          // A celebration covers the middle too, over the card under it and,
-          // on the square, over the bottom of the big game's logos and its
-          // scores, the same place on every page so no card peeks out.
-          lv_obj_set_size(id(tt_splash), W, 64);
-          lv_obj_set_pos(id(tt_splash), strip_big ? 64 : 0, tall ? 32 : 0);
+          // A celebration covers the card in the middle of a 256x64 screen,
+          // and the whole of a 128x128 one in either Big screen choice,
+          // over the card, the big game or the other scores.
+          const bool square = wide && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          lv_obj_set_size(id(tt_splash), W, square ? 128 : 64);
+          lv_obj_set_pos(id(tt_splash), strip_big ? 64 : 0, 0);
           lv_obj_set_width(id(tt_splash_lbl), W);
           lv_obj_set_width(id(tt_no_game_msg_lbl), W);
           // Centered both ways, so a message that wraps to three lines on a
@@ -1127,17 +1128,18 @@ script:
           then:
             - lambda: |-
                 // The celebration the component picked (celebrate.h): the words
-                // where celeb_text_place puts them, the animation on the canvas
+                // where celeb_label puts them, the animation on the canvas
                 // behind them for the animated kinds, a solid flash otherwise.
+                // The splash is 128 tall on a 128x128 screen (tt_apply_layout).
                 const int W = gameday::card_w();
+                const int H = W >= 128 && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128 ? 128 : 64;
                 const auto kind = (::espn::CelebKind) celeb_kind;
-                const ::espn::CelebTextPlace place = ::espn::celeb_text_place(kind, W, 64);
+                const ::espn::CelebLabel words = ::espn::celeb_label(kind, splash_text, celeb_line2, W, H);
+                const ::espn::CelebTextPlace &place = words.place;
                 lv_obj_t *lbl = id(tt_splash_lbl);
-                std::string words = splash_text;
-                if (!celeb_line2.empty())
-                  words += "\n" + celeb_line2;
-                lv_label_set_text(lbl, words.c_str());
-                const lv_font_t *font = place.font == 16 ? id(spleen_16)->get_lv_font()
+                lv_label_set_text(lbl, words.words.c_str());
+                const lv_font_t *font = place.font == 24   ? id(spleen_24)->get_lv_font()
+                                        : place.font == 16 ? id(spleen_16)->get_lv_font()
                                         : place.font == 12 ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
                 lv_obj_set_style_text_font(lbl, font, 0);
                 lv_obj_set_style_text_line_space(lbl, 2, 0);
@@ -2300,7 +2302,7 @@ lvgl:
                   x: 0
                   y: 0
                   width: 128
-                  height: 64
+                  height: 128
                   hidden: true
               - label:
                   id: tt_splash_lbl
