@@ -2418,7 +2418,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;
     // On fight day before the card, its two fighters' documents as well.
-    // ufc_tape starts as the ones the page has, and only others are read.
+    // ufc_tape starts as the ones the page has, and only others, or ones
+    // read for another card (ufc_tape_for), are read.
     int64_t ufc_now{0};  // epoch seconds when the job started, 0 with no clock
     ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
