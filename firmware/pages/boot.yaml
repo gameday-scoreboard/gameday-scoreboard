@@ -137,16 +137,9 @@ globals:
   - id: boot_last_connected_ms
     type: uint32_t
     initial_value: '0'
-  # millis() when the current run of text/QR turns started, 0 while the QR
-  # is not wanted. Restarting from 0 means every run opens on the text.
-  - id: boot_qr_since_ms
-    type: uint32_t
-    initial_value: '0'
-  # Who owns the current run of turns (see boot_qr_cycle), so a change of
-  # state or of its extra turn starts the run again from the first frame.
-  - id: boot_qr_key
-    type: int
-    initial_value: '0'
+  # The run of text/QR turns under way and who owns it (see boot_qr_cycle).
+  - id: boot_qr_turns
+    type: espn::BootQrTurns
   # True once the panel has had a real saved network this boot. A failed
   # handover from the app calls clear_sta(), which makes has_sta() false
   # while the panel is still in an outage; this keeps it in the Wi-Fi lost
@@ -369,35 +362,17 @@ script:
           if (busy) lv_obj_set_hidden(id(boot_bar), false);
           else lv_obj_set_hidden(id(boot_bar), true);
 
-  # The timing for states that take turns. Sets boot_qr_frame: 0 for the
-  # first 5 s, 1 for the next 8 s, then 2 for 5 s when extra is true, and for
-  # owner 4 a last 5 s as 3, round and round. boot_refresh decides what each
-  # frame shows. owner says whose run it is (1 invited, 2 wifi lost, 3
-  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0
-  # none): a new owner, or
-  # the same one gaining or losing its extra turn, starts again at frame 0,
-  # so a run never opens partway through. 0 stops the turns.
+  # The timing for states that take turns (espn::BootQrTurns in
+  # components/gameday/startup.h): sets boot_qr_frame to 0 for the state's
+  # text, 1 for the QR, 2 for the extra turn and 3 for the unplug turn.
+  # boot_refresh decides what each frame shows. owner is an espn::BootQrOwner;
+  # 0 stops the turns.
   - id: boot_qr_cycle
     parameters:
       owner: int
       extra: bool
     then:
-      - lambda: |-
-          static const uint32_t TEXT_MS = 5000, QR_MS = 8000, EXTRA_MS = 5000, UNPLUG_MS = 5000;
-          int frame = 0;
-          const int key = owner == 0 ? 0 : owner * 2 + (extra ? 1 : 0);
-          if (key == 0) {
-            id(boot_qr_since_ms) = 0;
-          } else {
-            if (key != id(boot_qr_key) || id(boot_qr_since_ms) == 0)
-              id(boot_qr_since_ms) = millis() == 0 ? 1 : millis();
-            const uint32_t extra_ms = extra ? EXTRA_MS : 0;
-            const uint32_t period = TEXT_MS + QR_MS + extra_ms + (owner == 4 ? UNPLUG_MS : 0);
-            const uint32_t t = (millis() - id(boot_qr_since_ms)) % period;
-            frame = t < TEXT_MS ? 0 : t < TEXT_MS + QR_MS ? 1 : t < TEXT_MS + QR_MS + extra_ms ? 2 : 3;
-          }
-          id(boot_qr_key) = key;
-          id(boot_qr_frame) = frame;
+      - lambda: 'id(boot_qr_frame) = id(boot_qr_turns).frame(millis(), owner, extra);'
 
   - id: boot_refresh
     parameters:
@@ -450,9 +425,8 @@ script:
           // sent a wrong password is still in setup, not lost.
           //
           // Nor does one typed on the hotspot page or sent over USB, until the
-          // panel has joined it: any network that turns up in memory during
-          // setup, and in an outage one that isn't saved and that the panel
-          // wasn't on this boot. typed_join.h says what to show for it.
+          // panel has joined it (espn::boot_typed_network). typed_join.h says
+          // what to show for it.
           static ::espn::TypedJoin typed_join;
           auto typed_show = ::espn::TypedJoin::Show::NONE;
           const wifi::WiFiAP sta = w->get_sta();
@@ -461,13 +435,14 @@ script:
           if (provisioning) {
             typed_join.clear();
           } else if (!w->is_connected()) {
-            typed = have_creds && id(boot_was_setup);
-            if (have_creds && !typed && id(gd_networks).count() > 0 && sta.get_ssid() != id(boot_joined_ssid)) {
-              typed = true;
-              id(gd_networks).each_saved([&](const char *ssid) {
-                if (sta.get_ssid() == ssid) typed = false;
-              });
-            }
+            typed = ::espn::boot_typed_network(have_creds, id(boot_was_setup), id(gd_networks).count() > 0,
+                                               sta.get_ssid() == id(boot_joined_ssid), [&]() {
+                                                 bool saved = false;
+                                                 id(gd_networks).each_saved([&](const char *ssid) {
+                                                   if (sta.get_ssid() == ssid) saved = true;
+                                                 });
+                                                 return saved;
+                                               });
             typed_show = typed_join.update(millis(), w->has_sta(), sta.get_ssid().c_str(), sta.get_password().c_str(), typed);
           }
           if (have_creds && !provisioning && !typed) id(boot_had_creds) = true;

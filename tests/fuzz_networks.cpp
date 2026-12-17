@@ -178,8 +178,30 @@ void step(Input &in, NetworkList &list, Model &m) {
   const char *p = has_password ? password.c_str() : nullptr;
   switch (op) {
     case 0: {  // The panel joins a network (note_connected)
+      const Front kind = front_change(list, s, p);
+      const NetworkList before = list;
       const bool changed = put_front(list, s, p);
       require(changed == (has_ssid && model_put_front(m, ssid, password)), "put_front()'s result");
+      // The firmware defers the save of a reorder, so a reorder must hold
+      // the same networks and passwords, only moved.
+      require(changed || kind != Front::ORDER, "front_change() said reorder where put_front() changed nothing");
+      require(!changed || kind != Front::SAME, "front_change() said same where put_front() changed the list");
+      if (changed && kind == Front::ORDER) {
+        // The same entries, moved: each one appears as often after as
+        // before. A list from flash can hold a name twice.
+        require(list.count == before.count, "a reorder changed the count");
+        for (size_t i = 0; i < before.count; i++) {
+          auto same = [&before, i](const Network &n) {
+            return strcmp(n.ssid, before.nets[i].ssid) == 0 && strcmp(n.password, before.nets[i].password) == 0;
+          };
+          int was = 0, now = 0;
+          for (size_t j = 0; j < before.count; j++) {
+            was += same(before.nets[j]);
+            now += same(list.nets[j]);
+          }
+          require(was == now, "a reorder lost a network or changed a password");
+        }
+      }
       break;
     }
     case 1: {  // Switch now to a saved network, which then connects

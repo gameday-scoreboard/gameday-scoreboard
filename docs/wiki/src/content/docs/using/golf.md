@@ -48,7 +48,7 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 The card looks like the hand-run leaderboards at the majors: a dark green board with **LEADERS** across the top, then the top three. Each golfer's place sits on the board in cream (gold for the leader), their surname is painted on a cream plate, and their score hangs on a white tile, in red under par and blue over par, with no minus sign, the way those boards write it. On a 128x64 display a dark slot between the plate and the score shows how many holes they've played today (**F** once they've finished the round).
 
-A golfer you follow has their plate in their own color, and one who stands below the top three takes the third row: their row flips in for a second and a half, then flips back. With more than one, they take turns, so each comes up once a turn.
+A golfer you follow has their plate in their own color, and one who stands below the top three flips into the third row, stays a second and a half, then flips back out. With more than one, they take turns, so each comes up once a turn.
 
 When the board has moved since its last turn, the turn opens on the board as it was, then only what changed flips over, tile by tile, from the top row down:
 
