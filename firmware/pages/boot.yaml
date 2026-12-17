@@ -448,38 +448,33 @@ script:
             return name;
           };
           if (w->is_connected()) {
-            // On Wi-Fi: which screen, its turns and its lines are
-            // espn::on_wifi_screen and espn::on_wifi_lines
-            // (components/gameday/startup.h, tests/test_boot_screen.cpp).
-            // This reads the facts, does what they change here and draws it.
+            // On Wi-Fi: what this join shows, which screen, its turns and
+            // its lines are espn::boot_join, espn::on_wifi_screen and
+            // espn::on_wifi_lines (components/gameday/startup.h,
+            // tests/test_boot_screen.cpp). This reads the facts, does what
+            // they change here and draws it.
             bool moment = false;
+            ::espn::Join join{};
             if (id(boot_ip_shown_ms) == 0) {
-              // A new join: every boot, and any network the panel was not on
-              // before this boot (the app handing over a new router's
-              // network mid-outage). Coming back to the same network after a
-              // drop is not one.
               char buf[wifi::SSID_BUFFER_SIZE];
-              const std::string ssid = w->wifi_ssid_to(buf);
-              const bool same = !id(boot_joined_ssid).empty() && ssid == id(boot_joined_ssid);
-              // A network setup just handed over: by the app, or on the
-              // hotspot page (the panel was in setup this boot). A switch
-              // on its own, such as a fallback to another saved network
-              // mid-game, is not one.
-              const bool app = !id(boot_app_ssid).empty() && ssid == id(boot_app_ssid);
-              // In an outage the hotspot page is open too, with no setup
-              // screen before it.
-              const bool given = id(boot_was_setup) || (!ssid.empty() && ssid == typed_join.ssid());
-              moment = !same && (app || given);
-              // Set up on the hotspot page: given a network this boot, and
-              // not the app's. Saved, so an invitation put off by a drop, a
-              // sign-in page or a restart still gets the QR, and nothing else
-              // does. The app's handover clears it.
-              const bool hotspot = given && !app;
-              if (hotspot != id(boot_hotspot_setup) && (hotspot || app)) {
-                id(boot_hotspot_setup) = hotspot;
+              const char *ssid = w->wifi_ssid_to(buf);
+              ::espn::JoinFacts jf;
+              jf.ssid = ssid;
+              jf.joined_ssid = id(boot_joined_ssid).c_str();
+              jf.app_ssid = id(boot_app_ssid).c_str();
+              jf.typed_ssid = typed_join.ssid();
+              jf.was_setup = id(boot_was_setup);
+              jf.hotspot_setup = id(boot_hotspot_setup);
+              jf.invited = id(boot_invited);
+              jf.setup_done = id(gameday_ctl).setup_done();
+              jf.show_address = id(gameday_ctl).show_boot_address();
+              join = ::espn::boot_join(jf);
+              moment = join.moment;
+              if (join.save) {
+                id(boot_hotspot_setup) = join.hotspot_setup;
                 id(boot_invited_save).execute();
               }
-              id(boot_join_qr) = id(boot_hotspot_setup);
+              id(boot_join_qr) = join.qr;
               // Used up by this join: a later switch this boot (the device
               // page, a fallback to another saved network) is not one,
               // unless the panel goes back into setup or the app hands over
@@ -489,18 +484,16 @@ script:
               id(boot_joined_ssid) = ssid;
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
-              // keeps it for the next. After a hotspot setup it shows even
-              // on a panel with a team: the phone's last screen there points
-              // at its QR.
-              id(boot_join_invite) = id(boot_join_qr) || (!id(gameday_ctl).setup_done() && !id(boot_invited));
-              id(boot_join_addr) = !same && id(gameday_ctl).show_boot_address();
-              ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", same ? "same network" : "new join",
-                       app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
-                       id(boot_join_invite) ? (id(boot_join_qr) ? "the invitation with the panel's QR code" : "the invitation, no QR")
-                       : id(boot_join_addr) ? "the address"
-                                            : "the board");
+              // keeps it for the next.
+              id(boot_join_invite) = join.invite;
+              id(boot_join_addr) = join.addr;
+              ESP_LOGI("boot", "On Wi-Fi (%s%s): %s%s", join.same ? "same network" : "new join",
+                       join.app ? ", from the app" : moment ? ", just given" : "", moment ? "joined, then " : "",
+                       join.invite ? (join.qr ? "the invitation with the panel's QR code" : "the invitation, no QR")
+                       : join.addr ? "the address"
+                                   : "the board");
               if (moment)
-                id(boot_joined_show).execute(ssid);
+                id(boot_joined_show).execute(std::string(ssid));
             }
             id(boot_last_connected_ms) = millis() == 0 ? 1 : millis();
             typed_join.clear();
@@ -550,13 +543,9 @@ script:
             }
             if (id(boot_ip_shown_ms) == 0) {
               id(boot_ip_shown_ms) = millis() == 0 ? 1 : millis();
-              const uint32_t joined = moment ? ::espn::BOOT_JOINED_MS : 0;
-              if (id(boot_join_invite))
-                id(boot_hide_later).execute(joined + 45000);
-              else if (id(boot_join_addr))
-                id(boot_hide_later).execute(joined + 8000);
-              else if (moment)
-                id(boot_hide_later).execute(joined);
+              const uint32_t hide_ms = ::espn::join_hide_ms(join);
+              if (hide_ms != 0)
+                id(boot_hide_later).execute(hide_ms);
               else
                 id(boot_hide).execute();
             }
