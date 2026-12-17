@@ -541,6 +541,36 @@ constexpr uint32_t kClockGraceMs = 30 * 1000;
 inline bool clock_late(bool clock_set, uint32_t since_join_ms) {
   return !clock_set && since_join_ms >= kClockGraceMs;
 }
+// On a network that blocks the time server, the clock is ESPN's Date header,
+// or the time a restart kept, and only the crystal keeps it after that:
+// about a second a day off by Espressif's 10 ppm, and a restart can add a
+// step. So while no time server has answered this boot, the header is read
+// again kClockRereadMs after the last read that set the clock, and
+// kClockKeptMs into a boot that kept the clock without reading it (a time
+// server that works answers well before then). A failed read is tried
+// again after kClockRereadRetryMs.
+constexpr uint32_t kClockRereadMs = 24u * 3600u * 1000u;
+constexpr uint32_t kClockKeptMs = 5u * 60u * 1000u;
+constexpr uint32_t kClockRereadRetryMs = 10u * 60u * 1000u;
+struct ClockReread {
+  bool clock_set{false};
+  bool server_answered{false};  // a time server answered this boot
+  uint32_t up_ms{0};            // millis() since boot
+  bool read{false};             // the Date header set the clock this boot
+  uint32_t since_read_ms{0};    // since it last did
+  bool tried{false};            // the header was asked for once the clock was set
+  uint32_t since_try_ms{0};     // since the last ask
+};
+inline bool clock_reread_due(const ClockReread &c) {
+  if (!c.clock_set || c.server_answered)
+    return false;
+  if (c.tried && c.since_try_ms < kClockRereadRetryMs)
+    return false;
+  return c.read ? c.since_read_ms >= kClockRereadMs : c.up_ms >= kClockKeptMs;
+}
+// A millis() time stamp where 0 means never: the one millisecond every
+// 49.7 days when millis() reads 0 is stored as 1, so it isn't taken for never.
+inline uint32_t ms_stamp(uint32_t now) { return now == 0 ? 1 : now; }
 // The board and ticker with no game on the board, in place of the page's
 // "No upcoming game": "Getting ready" until the clock is set (nothing can
 // be read from ESPN before it), "No internet" once that has taken

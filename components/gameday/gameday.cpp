@@ -794,6 +794,16 @@ void GamedayComponent::setup() {
       // After a power cut the clock starts here: the night schedule
       // applies now, not at the next tick.
       this->night_tick_();
+#ifdef USE_ESP32
+      // ESPHome 2026.11's SNTP also calls this from its first loop when a
+      // restart kept the clock, with no server asked (sntp_component.cpp,
+      // loop()); seen on a bench with the time server at an address that
+      // never answers. Only a server's answer leaves ESP-IDF's status
+      // COMPLETED (lwip/apps/sntp/sntp.c, sntp_sync_time()).
+      if (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED)
+        return;
+#endif
+      this->time_server_answered_ = true;  // the Date header is no longer read again (clock_reread_due_)
       if (!this->clock_approx_)
         return;
       ESP_LOGI(TAG, "Time server answered: clock no longer approximate");
@@ -1594,6 +1604,7 @@ void GamedayComponent::fx_between_tick_() {
   if (now - this->fx_between_ms_ < 250)
     return;
   this->fx_between_ms_ = now;
+  this->say_up_(now);  // ends a banner whose seconds are over, clock or not (message.h say_up)
   this->fx_between_check_(now);
   // After the check, so a holiday is on an effect the panel just put up
   // before its first frame.
@@ -3349,6 +3360,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
+  // The clock checked against ESPN's Date header while no time server has
+  // answered this boot, the same way, whatever page is up: the clock is on
+  // every one, and the board's next read can be hours off.
+  if (!side_wait && network::is_connected() && this->clock_reread_due_() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->clock_reread_ms_ = ::espn::ms_stamp(millis());
+    this->start_clock_job_();
+    this->clock_check_ = true;
+    return;
+  }
   if ((int32_t) (millis() - this->next_fetch_ms_) < 0)
     return;
   if (!network::is_connected() || !this->clock_set_()) {
@@ -3450,26 +3471,60 @@ void GamedayComponent::start_clock_job_() {
   this->start_worker_();
 }
 
+// Once at boot with no clock, and again once a day while no time server
+// has answered this boot (clock_reread_due_).
 void GamedayComponent::apply_clock_job_() {
   const Job &j = this->job_;
-  this->schedule_next_(0);
-  if (this->clock_set_())
+  const bool again = this->clock_check_;  // a check of a set clock, not the boot's read
+  this->clock_check_ = false;
+  if (!again)
+    this->schedule_next_(0);  // the board's first read, now there is a clock; a check leaves its time be
+  if (this->time_server_answered_)
     return;  // a time server answered meanwhile
   if (j.clock_epoch == 0) {
-    ESP_LOGW(TAG, "Clock not set yet and no date from ESPN; trying again in %us",
-             (unsigned) (HTTP_CLOCK_RETRY / 1000));
+    if (again)
+      ESP_LOGW(TAG, "No date from ESPN to check the clock against; trying again in %u min",
+               (unsigned) (::espn::kClockRereadRetryMs / 60000));
+    else
+      ESP_LOGW(TAG, "Clock not set yet and no date from ESPN; trying again in %us",
+               (unsigned) (HTTP_CLOCK_RETRY / 1000));
     return;
   }
   // The header is in whole seconds, so on average half a second behind when
   // it was sent. Add that and the time since it arrived.
   int64_t ms = j.clock_epoch * 1000 + 500 + (int64_t) (millis() - j.clock_got_ms);
   struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  const int64_t step = ms - ((int64_t) tv.tv_sec * 1000 + tv.tv_usec / 1000);
   tv.tv_sec = (time_t) (ms / 1000);
   tv.tv_usec = (suseconds_t) ((ms % 1000) * 1000);
   settimeofday(&tv, nullptr);
-  this->clock_approx_ = true;
-  ESP_LOGI(TAG, "No time server answer %us after Wi-Fi: clock set from ESPN's Date header until one answers",
-           (unsigned) ((millis() - this->wifi_up_ms_) / 1000));
+  this->clock_read_ms_ = ::espn::ms_stamp(millis());
+  if (!again) {
+    this->clock_approx_ = true;
+    ESP_LOGI(TAG, "No time server answer %us after Wi-Fi: clock set from ESPN's Date header until one answers",
+             (unsigned) ((millis() - this->wifi_up_ms_) / 1000));
+    return;
+  }
+  ESP_LOGI(TAG, "No time server answer this boot: clock set from ESPN's Date header again, moved %lld ms",
+           (long long) step);
+  if (!this->clock_approx_) {
+    this->clock_approx_ = true;  // a restart kept the clock; it is ESPN's now
+    this->rebuild_state_(&this->last_fields_);
+  }
+}
+
+bool GamedayComponent::clock_reread_due_() const {
+  const uint32_t now = millis();
+  ::espn::ClockReread c;
+  c.clock_set = this->clock_set_();
+  c.server_answered = this->time_server_answered_;
+  c.up_ms = now;
+  c.read = this->clock_read_ms_ != 0;
+  c.since_read_ms = now - this->clock_read_ms_;
+  c.tried = this->clock_reread_ms_ != 0;
+  c.since_try_ms = now - this->clock_reread_ms_;
+  return ::espn::clock_reread_due(c);
 }
 
 void GamedayComponent::fire_action_(const std::string &name) {
@@ -6182,7 +6237,7 @@ void GamedayComponent::apply_job_() {
   // on it (followed_game_live_). On a picked page the night schedule and the
   // wake go by the game on the board instead (owner_live_night).
   if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
-    this->game_read_ms_ = millis();
+    this->game_read_ms_ = ::espn::ms_stamp(millis());
     // A job that read no game (a cup's team read, the season list, the
     // leaders, a day of finals, golf, a switch from the kept list) says
     // nothing about the last one that did.
@@ -8210,6 +8265,15 @@ void GamedayComponent::fl_tick_() {
     return;
   this->fl_on_ = on;
   this->fl_on_ms_ = now;
+  if (!on) {
+    this->fl_down_ms_ = millis_64();
+  } else if (::espn::fl_up_forgets(this->fl_down_ms_, millis_64())) {
+    // The old reads are stale, and their stamps would read as fresh again
+    // 49.7 days on: read anew now.
+    this->fl_read_ms_ = 0;
+    this->fl_rx_ms_ = 0;
+    this->fl_lol_ms_ = 0;
+  }
   ESP_LOGI(TAG, on ? "Flights: up, reading the planes near home" : "Flights: down, no more reads");
   this->rebuild_state_(&this->last_fields_);
 }
@@ -10151,6 +10215,7 @@ void GamedayComponent::say(const std::string &text, int secs, uint8_t mark) {
   this->say_secs_ = ::espn::clamp_say_secs(secs);
   this->say_mark_ = mark;
   this->say_ms_ = millis();
+  this->say_on_ = !this->say_text_.empty();
   if (this->say_text_.empty())
     ESP_LOGI(TAG, "Banner down");
   else
@@ -10763,7 +10828,7 @@ void GamedayComponent::top25_hide_() {
   this->top25_head_.clear();
   this->top25_col_[0].clear();
   this->top25_col_[1].clear();
-  this->top25_since_ms_ = millis();
+  this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");  // gd_top25_card in firmware/pages/gameday-live.yaml
 }
 
@@ -10775,7 +10840,7 @@ void GamedayComponent::top25_show_() {
   for (uint32_t c = 0; c < 2; c++)
     this->top25_col_[c] = c < this->top25_cols_ ? ::espn::top25_column(l, p, this->top25_page_, this->top25_cols_, c)
                                                 : std::string();
-  this->top25_since_ms_ = millis();
+  this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");
 }
 
@@ -11250,7 +11315,7 @@ void GamedayComponent::golf_hide_() {
   GolfCard &c = *this->golf_;
   c.shown = false;
   c.head[0] = '\0';
-  c.since_ms = millis();
+  c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
   this->fire_action_("golf");  // gd_golf_card in firmware/pages/gameday-live.yaml
 }
 
@@ -11270,7 +11335,7 @@ void GamedayComponent::golf_show_() {
   for (int k = 0; k < 3; k++)
     ::espn::golf_card_col(t, k, c.col[k]);
   c.name_x = t.name_x;
-  c.since_ms = millis();
+  c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
   this->fire_action_("golf");
 }
 

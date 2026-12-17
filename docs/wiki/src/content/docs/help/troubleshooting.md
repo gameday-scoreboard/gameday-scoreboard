@@ -63,7 +63,7 @@ Try another network, like your home Wi-Fi or a phone hotspot.
 
 **Why:** the panel needs the time before it can read any scores, and it gets the time from the internet. Some guest, office and school networks block that.
 
-On a network that blocks time servers, the panel sets its clock from ESPN a few seconds after joining and shows today's games instead of **Getting ready**.
+On a network that blocks time servers, the panel sets its clock from ESPN a few seconds after joining and shows today's games instead of **Getting ready**. It checks the clock against ESPN again once a day, and a few minutes after a restart, so the clock stays right for as long as the panel runs there.
 
 **Getting ready** shows only for the first 30 seconds after the panel joins Wi-Fi. If it still has no clock by then, it says why: **Wi-Fi needs a sign-in** on a network that wants you to sign in on a web page, otherwise **No internet**. See the next section.
 

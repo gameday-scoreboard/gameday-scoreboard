@@ -3,6 +3,7 @@
 // it, and Switch, Forget and Add network. ESPHome's Wi-Fi component and the
 // ESP-IDF calls are the stand-ins in wifi_stubs/.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -395,6 +396,77 @@ static void test_failed_switch_goes_home() {
   CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
 }
 
+// A panel left on its network for weeks scans when the Add network form
+// opens and maybe never again, and millis() comes round every 49.7 days. The
+// scan and a failed switch are forgotten once their time is up, so they
+// don't read as new when millis() reaches their stamps again. The stamps
+// here sit just before the wrap, and setting the clock back to just after a
+// stamp is the same 32-bit millis() as 49.7 days later.
+static size_t nearby(Panel &p) {
+  size_t n = 0;
+  p.nets->each_nearby([&](const saved_networks::Nearby &) { n++; });
+  return n;
+}
+
+static bool seen(Panel &p, const char *ssid) {
+  for (const auto &e : p.nets->list())
+    if (e.ssid == ssid)
+      return e.seen;
+  return false;
+}
+
+// To 0xFFFF0000, a minute or so before millis() comes round, in steps the
+// timers can follow.
+static void near_the_wrap(Panel &p) {
+  while (fake_clock::now_ms < 0xFFFF0000u)
+    p.nets->run_until(fake_clock::now_ms + std::min<uint32_t>(0x40000000u, 0xFFFF0000u - fake_clock::now_ms));
+}
+
+static void test_old_scan_at_the_wrap() {
+  Panel p;
+  five_saved(p);
+  near_the_wrap(p);
+  const uint32_t at = fake_clock::now_ms;
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Library", -60), wifi::WiFiScanResult("Cafe", -70)});
+  CHECK(nearby(p) == 2);
+  CHECK(seen(p, "Library"));
+  CHECK(!seen(p, "Cabin"));
+  p.run(SavedNetworks::SEEN_MS - 1);  // across the wrap
+  CHECK(nearby(p) == 2);
+  p.run(1);
+  CHECK(nearby(p) == 0);
+  CHECK(!seen(p, "Library"));
+  // 49.7 days on, a minute after the scan's millis() comes round again.
+  fake_clock::now_ms = at + 60000u;
+  CHECK(nearby(p) == 0);
+  CHECK(!seen(p, "Library"));
+  // A new scan counts as usual.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Cabin", -50)});
+  CHECK(nearby(p) == 1);
+  CHECK(seen(p, "Cabin"));
+}
+
+static void test_old_failed_switch_at_the_wrap() {
+  Panel p;
+  five_saved(p);
+  near_the_wrap(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.nets->switch_failed() == "Library");
+  const uint32_t at = p.nets->switch_failed_ms();
+  CHECK(at != 0);
+  p.join();  // back on Home
+  p.run(SavedNetworks::FAILED_MS);
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.nets->switch_failed_ms() == 0);  // firmware/pages/boot.yaml reads it against millis()
+  // 49.7 days on, a second after the failure's millis() comes round again.
+  fake_clock::now_ms = at + 1000u;
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.nets->switch_failed_ms() == 0);
+}
+
 // The same, with Home gone at that moment too: after FALLBACK_MS every saved
 // network is tried again, and whichever joins brings the list back as usual.
 static void test_failed_switch_home_gone() {
@@ -497,6 +569,8 @@ int main() {
   test_hotspot_save_that_joins();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
+  test_old_scan_at_the_wrap();
+  test_old_failed_switch_at_the_wrap();
   test_failed_switch_home_gone();
   test_failed_switch_joins_late();
   test_failed_switch_drops_a_link();
