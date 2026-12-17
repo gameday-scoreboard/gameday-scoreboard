@@ -443,6 +443,10 @@ The Android app's panel list does the same, and suggests turning Wi-Fi off and o
 :::
 
 :::note[Coming in the next app update]
+On iPhone, when Local Network is off for Game Day, the top of the panel list says **Local Network is off for Game Day, so this phone can't reach your panels, even by their address.**, with **Open Settings** to turn it on. The list doesn't suggest turning Wi-Fi off and on then, since that doesn't help.
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 :::
 
