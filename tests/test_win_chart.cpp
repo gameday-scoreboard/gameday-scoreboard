@@ -275,9 +275,10 @@ static void test_plot() {
   CHECK(p.y[65] == -1 && p.y[127] == -1);
   // Quarter lines at 32, 64 and 96
   CHECK(p.nticks == 3 && p.ticks[0] == 32 && p.ticks[1] == 64 && p.ticks[2] == 96);
-  // The final carries the last point to the right edge
+  // A final whose last reading is at halftime: the second half was never
+  // seen, so the line stops at the half instead of running flat to the edge
   WinPlot f = win_plot(*c, false, 128, 42, true);
-  CHECK(f.y[127] == win_row(30, 42));
+  CHECK(f.ok && f.y[64] == win_row(30, 42) && f.y[65] == -1 && f.y[127] == -1);
   // Q4 5:37 at 2%: column 116
   cs->read(football("p", 4, "5:37", 2), fc);
   p = win_plot(*c, false, 128, 42, false);
@@ -351,6 +352,41 @@ static void test_sides() {
   delete cs;
 }
 
+// At the final the line runs to the right edge only when the panel saw the
+// game to its end. Columns worked out by hand: NFL, 3600 s over 128 columns.
+static void test_final_edge() {
+  WinCharts *cs = new WinCharts();
+  WinClock fc = win_clock(League::NFL, football("e", 1, "15:00", 50));
+  // Last read late in the 3rd: Q3 5:00 is 1800 + 600 = 2400 s, column 85
+  cs->read(football("e", 1, "14:00", 60), fc);  // 60 s, column 2
+  cs->read(football("e", 1, "10:00", 70), fc);  // 300 s, column 10
+  cs->read(football("e", 2, "15:00", 40), fc);  // 900 s, column 32
+  cs->read(football("e", 3, "5:00", 80), fc);   // 2400 s, column 85
+  WinPlot f = win_plot(*cs->find("e"), false, 128, 42, true);
+  CHECK(f.ok && f.y[85] == win_row(80, 42) && f.y[86] == -1 && f.y[127] == -1);
+  // Read again with 1:30 left: 2700 + 810 = 3510 s, within 90 s of the end
+  cs->read(football("e", 4, "1:30", 75), fc);   // column 124
+  f = win_plot(*cs->find("e"), false, 128, 42, true);
+  CHECK(f.y[85] == win_row(80, 42) && f.y[124] == win_row(75, 42));
+  CHECK(f.y[125] == win_row(75, 42) && f.y[127] == win_row(75, 42));
+  // Not yet over: the line stops at the last reading
+  WinPlot p = win_plot(*cs->find("e"), false, 128, 42, false);
+  CHECK(p.y[124] == win_row(75, 42) && p.y[125] == -1);
+  // One second more left, 3509 s: 91 s short of the end, the line stops
+  cs->read(football("o", 1, "14:00", 60), fc);
+  cs->read(football("o", 1, "10:00", 70), fc);
+  cs->read(football("o", 2, "15:00", 40), fc);
+  cs->read(football("o", 4, "1:31", 25), fc);   // column 124
+  f = win_plot(*cs->find("o"), false, 128, 42, true);
+  CHECK(f.y[124] == win_row(25, 42) && f.y[125] == -1 && f.y[127] == -1);
+  // An overtime the panel saw can end on a score before its clock runs out:
+  // OT 12:00 is 3600 + 300 = 3900 s of a 4500 s game, column 110
+  cs->read(football("o", 5, "12:00", 90), fc);
+  f = win_plot(*cs->find("o"), false, 128, 42, true);
+  CHECK(f.y[110] == win_row(90, 42) && f.y[111] == win_row(90, 42) && f.y[127] == win_row(90, 42));
+  delete cs;
+}
+
 int main() {
   test_game_secs();
   test_out_of_range();
@@ -360,6 +396,7 @@ int main() {
   test_games();
   test_plot();
   test_sides();
+  test_final_edge();
   test_due();
   printf("win chart: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

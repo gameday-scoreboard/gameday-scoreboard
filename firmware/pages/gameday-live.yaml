@@ -2424,6 +2424,9 @@ lvgl:
                         text_align: RIGHT
                         long_mode: CLIP
                         text: ""
+                    # Its 11.8 KB RGB565 buffer comes from ESPHome's LVGL
+                    # allocator, PSRAM first (lv_malloc_core in ESPHome
+                    # 2026.11.3), so the chart takes no internal RAM.
                     - canvas:
                         id: tt_wpc_canvas
                         x: 0

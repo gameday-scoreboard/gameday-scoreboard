@@ -196,9 +196,18 @@ struct WinPlot {
 // turn: fewer is a game the panel joined at the half.
 constexpr int kWinPlotMinCols = 4;
 
+// At the final the line runs on to the right edge only when the panel read
+// the game this close to the end of the clock (game seconds). A live game is
+// read every 10 s, so this allows for a few missed reads; a longer gap is
+// play the panel never saw (Wi-Fi down, another game on the board), and the
+// line stops where it last saw the game instead of drawing a flat guess.
+constexpr int kWinPlotEndSlack = 90;
+
 // Lays the chart out for the side the board follows now (home): our side
 // above the middle. A column takes the last point in it; the line carries
-// on between points, and to the right edge once the game is over (final).
+// on between points, and to the right edge once the game is over (final)
+// if the panel saw its end: within kWinPlotEndSlack of the clock running
+// out, or in an overtime, which can end on a score before its clock does.
 inline WinPlot win_plot(const WinChart &c, bool home, int w, int h, bool final) {
   WinPlot p;
   for (int8_t &v : p.y)
@@ -225,8 +234,10 @@ inline WinPlot win_plot(const WinChart &c, bool home, int w, int h, bool final) 
   }
   if (filled < kWinPlotMinCols)
     return p;
+  const int last_secs = c.secs[c.n - 1];
+  const bool saw_end = last_secs + kWinPlotEndSlack >= span || last_secs >= c.clock.periods * c.clock.period_s;
   int8_t carry = -1;
-  const int end = final ? w - 1 : last;
+  const int end = final && saw_end ? w - 1 : last;
   for (int x = first; x <= end; x++) {
     if (p.y[x] >= 0)
       carry = p.y[x];
