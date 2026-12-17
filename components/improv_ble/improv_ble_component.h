@@ -5,7 +5,8 @@
 // (ESPHome is GPLv3 for C++, MIT for Python; https://github.com/esphome/esphome).
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
-// and says in the advert whether the panel has a saved network.
+// and says in the advert whether the panel has a saved network and why it can't
+// get back on it.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "esphome/core/component.h"
@@ -42,6 +43,12 @@
 #include "esphome/components/esp32_ble_server/ble_server.h"
 
 #include <improv.h>
+
+// GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/lost_reason.h"
+#endif
+// GAMEDAY: end
 
 namespace esphome::improv_ble {
 
@@ -108,6 +115,16 @@ class ImprovBLEComponent final : public Component,
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
   void set_restore_networks(std::function<void()> &&restore) { this->restore_networks_ = std::move(restore); }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks
+  // was in it; hidden: a network that hides its name was. From
+  // components/saved_networks, on the main loop.
+  void note_lost_scan(bool seen, bool hidden) {
+    this->lost_note_(seen     ? wifi_list::LostEvent::SCAN_SEEN
+                     : hidden ? wifi_list::LostEvent::SCAN_ONLY_HIDDEN
+                              : wifi_list::LostEvent::SCAN_NOT_SEEN);
+  }
+#endif
   // GAMEDAY: end
   void set_wifi_timeout(uint32_t wifi_timeout) { this->wifi_timeout_ = wifi_timeout; }
   uint32_t get_wifi_timeout() const { return this->wifi_timeout_; }
@@ -144,6 +161,29 @@ class ImprovBLEComponent final : public Component,
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<void()> restore_networks_;  // see set_restore_networks()
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Why the panel can't get back on (components/saved_networks/lost_reason.h),
+  // as a wifi_list::lost_step() state. Stepped by note_lost_scan() and the
+  // handover on the main loop, and by on_wifi_event_() on the event task (a
+  // failed join, a scan that found nothing), so atomic; lost_event_() steps it
+  // with compare-exchange.
+  std::atomic<uint8_t> lost_state_{0};
+  // The wifi_list::LostGate fields, each written by one task and read by both:
+  // handover and quiet by the main loop (the handover's start, its timeout, a
+  // join), link_up by the event task (station connected and disconnected).
+  std::atomic<bool> lost_handover_{false};
+  std::atomic<bool> lost_link_up_{false};
+  std::atomic<uint32_t> lost_quiet_until_{0};
+  // The reason in the advert now. Main loop only.
+  wifi_list::LostReason advertised_lost_{wifi_list::LostReason::UNKNOWN};
+  void lost_event_(wifi_list::LostEvent e);
+  // lost_event_() for the events wifi_list::lost_counts() lets through.
+  void lost_note_(wifi_list::LostEvent e);
+  // Puts a new reason in the advert. Main loop only.
+  void check_lost_reason_();
+  // Every Wi-Fi driver event, on the event task.
+  static void on_wifi_event_(void *arg, const char *base, int32_t id, void *data);
+#endif
   // The panel joined a network since the handover began. Until then a
   // connection is the one it already had, still up for a moment.
   bool joined_since_handover_{false};

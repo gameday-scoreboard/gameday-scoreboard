@@ -25,6 +25,13 @@ class ImprovBLEComponent {
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &) {}
   improv::State get_improv_state() const { return this->state_; }
+  // What each scan off Wi-Fi told the advert (lost_reason.h), counted.
+  void note_lost_scan(bool seen, bool hidden) {
+    (seen ? this->scans_seen : hidden ? this->scans_only_hidden : this->scans_not_seen)++;
+  }
+  int scans_seen{0};
+  int scans_not_seen{0};
+  int scans_only_hidden{0};
 
   void send(const char *ssid, const char *password) {
     auto *w = wifi::global_wifi_component;

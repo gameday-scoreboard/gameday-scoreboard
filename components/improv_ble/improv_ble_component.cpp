@@ -3,7 +3,8 @@
 // (ESPHome is GPLv3 for C++, MIT for Python; https://github.com/esphome/esphome).
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
-// says in the advert whether the panel has a saved network, and hangs up on
+// says in the advert whether the panel has a saved network and why it can't
+// get back on it, and hangs up on
 // phones and counts open links so Bluetooth can be turned off without a stall.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
@@ -92,10 +93,12 @@ static void on_scan_done(void *arg, esp_event_base_t base, int32_t id, void *dat
 }
 // GAMEDAY: end
 
-// GAMEDAY: begin (saved-network flag in the advert)
+// GAMEDAY: begin (saved-network flag and lost reason in the advert)
 // The last reserved service data byte. Bit 7 says this firmware fills the
 // byte, so the app can tell "no saved network" from older firmware that
-// leaves it 0. Bit 0 says the panel has a saved network it is trying to reach.
+// leaves it 0. Bit 0 says the panel has a saved network it is trying to reach,
+// and bits 1 and 2 why it can't (wifi_list::advert_flags() in
+// components/saved_networks/lost_reason.h).
 static constexpr uint8_t ADV_FLAGS_INDEX = 7;
 static constexpr uint8_t ADV_FLAGS_PRESENT = 0x80;
 static constexpr uint8_t ADV_FLAG_SAVED_NETWORK = 0x01;
@@ -126,6 +129,14 @@ void ImprovBLEComponent::setup() {
   // GAMEDAY: begin
   wifi::global_wifi_component->add_scan_results_listener(this);
   wifi::global_wifi_component->add_connect_state_listener(this);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Failed joins and empty scans, for the advert's reason. The Wi-Fi
+  // component tells no listener why a join failed, nor about a scan that
+  // found nothing.
+  if (esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &ImprovBLEComponent::on_wifi_event_, this,
+                                          nullptr) != ESP_OK)
+    ESP_LOGW(TAG, "No Wi-Fi events; the advert won't say why Wi-Fi is lost");
+#endif
   // GAMEDAY: end
 
 #ifdef USE_PROVISIONING
@@ -214,6 +225,9 @@ void ImprovBLEComponent::loop() {
   }
   if (this->networks_pending_)
     this->send_next_wifi_network_(now);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  this->check_lost_reason_();
+#endif
   // GAMEDAY: end
 
   // Check if we need to update advertising type
@@ -508,6 +522,15 @@ void ImprovBLEComponent::process_incoming_data_() {
           this->restore_sta_ = current.get_ssid().empty() ? wifi::WiFiAP{} : current;
         }
         this->joined_since_handover_ = false;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+        // Joins that fail from here are the app's network, not the saved one.
+        this->lost_handover_ = true;
+        this->lost_quiet_until_ = 0;
+        this->lost_event_(wifi_list::LostEvent::START_OVER);
+        // Before set_state_() below sends the provisioning advert, so it
+        // doesn't carry the reason from before.
+        this->check_lost_reason_();
+#endif
         // GAMEDAY: end
 
         wifi::global_wifi_component->set_sta(sta);
@@ -546,6 +569,14 @@ void ImprovBLEComponent::process_incoming_data_() {
 
 void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // The failed joins were the app's network. Back to the saved ones, with
+  // nothing known about them yet, and the app's last try kept out a moment.
+  this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  this->lost_handover_ = false;
+  this->lost_event_(wifi_list::LostEvent::START_OVER);
+  this->check_lost_reason_();
+#endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
   this->handover_failed_ = true;
@@ -672,7 +703,11 @@ void ImprovBLEComponent::advertise_service_data_() {
   service_data[3] = capabilities;
   // service_data[4-7] are already 0 (Reserved)
   // GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  service_data[ADV_FLAGS_INDEX] = wifi_list::advert_flags(this->has_saved_network_, this->advertised_lost_);
+#else
   service_data[ADV_FLAGS_INDEX] = ADV_FLAGS_PRESENT | (this->has_saved_network_ ? ADV_FLAG_SAVED_NETWORK : 0);
+#endif
   // GAMEDAY: end
 
   // Atomically set service data and disable name in advertising
@@ -818,9 +853,75 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
 }
 
 void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const uint8_t, 6> bssid) {
-  if (!ssid.empty())
+  if (!ssid.empty()) {
     this->joined_since_handover_ = true;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    this->lost_handover_ = false;
+    this->lost_event_(wifi_list::LostEvent::START_OVER);
+    this->check_lost_reason_();
+#endif
+  }
 }
+
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+// ESP-IDF's numbers, which lost_reason.h copies so the host tests build.
+static_assert(wifi_list::REASON_AUTH_EXPIRE == WIFI_REASON_AUTH_EXPIRE);
+static_assert(wifi_list::REASON_MIC_FAILURE == WIFI_REASON_MIC_FAILURE);
+static_assert(wifi_list::REASON_4WAY_HANDSHAKE_TIMEOUT == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT);
+static_assert(wifi_list::REASON_802_1X_AUTH_FAILED == WIFI_REASON_802_1X_AUTH_FAILED);
+static_assert(wifi_list::REASON_AUTH_FAIL == WIFI_REASON_AUTH_FAIL);
+static_assert(wifi_list::REASON_ASSOC_FAIL == WIFI_REASON_ASSOC_FAIL);
+static_assert(wifi_list::REASON_HANDSHAKE_TIMEOUT == WIFI_REASON_HANDSHAKE_TIMEOUT);
+static_assert(wifi_list::REASON_CONNECTION_FAIL == WIFI_REASON_CONNECTION_FAIL);
+static_assert(wifi_list::REASON_NO_AP_W_COMPATIBLE_SECURITY == WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY);
+static_assert(wifi_list::REASON_NO_AP_IN_AUTHMODE_THRESHOLD == WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD);
+
+void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
+  uint8_t s = this->lost_state_.load();
+  while (!this->lost_state_.compare_exchange_weak(s, wifi_list::lost_step(s, e))) {
+  }
+}
+
+void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
+  wifi_list::LostGate g;
+  g.handover = this->lost_handover_.load();
+  g.link_up = this->lost_link_up_.load();
+  g.quiet_until_ms = this->lost_quiet_until_.load();
+  if (wifi_list::lost_counts(g, e, millis()))
+    this->lost_event_(e);
+}
+
+void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_t id, void *data) {
+  auto *self = static_cast<ImprovBLEComponent *>(arg);
+  if (id == WIFI_EVENT_STA_CONNECTED) {
+    self->lost_link_up_ = true;
+  } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
+    self->lost_link_up_ = false;
+    const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
+    if (d != nullptr && wifi_list::join_failure(d->reason))
+      self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
+  } else if (id == WIFI_EVENT_SCAN_DONE) {
+    // A scan with results reaches components/saved_networks, which knows the
+    // saved names; one that found nothing reaches no listener.
+    const auto *done = static_cast<const wifi_event_sta_scan_done_t *>(data);
+    if (done != nullptr && done->status == 0 && done->number == 0)
+      self->lost_note_(wifi_list::LostEvent::SCAN_NOT_SEEN);
+  }
+}
+
+void ImprovBLEComponent::check_lost_reason_() {
+  const wifi_list::LostReason reason = wifi_list::lost_reason(this->lost_state_.load());
+  if (reason == this->advertised_lost_)
+    return;
+  this->advertised_lost_ = reason;
+  static const char *const NAMES[] = {"not known yet", "saved network not in range", "saved network in range, join fails"};
+  ESP_LOGI(TAG, "Why Wi-Fi is lost: %s", NAMES[(uint8_t) reason < 3 ? (uint8_t) reason : 0]);
+  // Already advertising: send it now rather than at the next state change
+  if (this->state_ != improv::STATE_STOPPED && this->state_ != improv::STATE_PROVISIONED &&
+      !this->advertising_device_name_)
+    this->advertise_service_data_();
+}
+#endif
 
 void ImprovBLEComponent::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results) {
   this->networks_results_at_ = millis();
