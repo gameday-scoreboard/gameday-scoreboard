@@ -80,7 +80,7 @@ void SavedNetworks::setup() {
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_restore_networks([this]() { this->reapply(); });
+    improv_ble::global_improv_component->set_restore_networks([this]() { return this->app_gave_up_(); });
 #endif
   if (w->has_sta()) {
     // ESPHome's own slot, loaded by WiFiComponent::start() a moment ago with
@@ -135,13 +135,33 @@ void SavedNetworks::setup() {
   }
 }
 
-void SavedNetworks::reapply() {
+bool SavedNetworks::reapply() {
   // In setup mode the blank network is what keeps the panel in setup. After
   // a failed switch the network the panel was on is tried alone until it
   // joins or FALLBACK_MS pass, and both of those hand the list back
   // (switch_timeout_()).
-  if (!this->in_setup_ && !this->falling_back_)
-    this->apply_();
+  if (this->in_setup_ || this->falling_back_)
+    return false;
+  return this->apply_();
+}
+
+// A failed setup from the app narrowed the live list to its network. During
+// a failed switch's fallback that goes back to the fallback's network, which
+// the setup may have begun before (improv's restore_sta_ is then the switch's
+// target), until fallback_timeout_() hands the whole list over. False when
+// nothing was handed over (setup, nothing saved): improv puts back the
+// network the setup began on. With nothing saved, a network saved on the
+// hotspot page while the setup ran is the live list already and newer than
+// that one, so it stays (true).
+bool SavedNetworks::app_gave_up_() {
+  auto *w = wifi::global_wifi_component;
+  const bool hotspot = this->hotspot_during_app_;
+  this->hotspot_during_app_ = false;
+  if (this->falling_back_ && !this->in_setup_ && w != nullptr) {
+    w->set_sta(this->fallback_ap_());
+    return true;
+  }
+  return this->reapply() || hotspot;
 }
 
 // The network or password from the slot has had its minute and the panel
@@ -166,7 +186,7 @@ void SavedNetworks::pending_timeout_() {
   this->reapply();
 }
 
-void SavedNetworks::apply_() {
+bool SavedNetworks::apply_() {
   auto *w = wifi::global_wifi_component;
   // Copied out under the lock: the HTTP task may change the list meanwhile.
   NetworkList list{};
@@ -178,7 +198,7 @@ void SavedNetworks::apply_() {
   // after "Reset Wi-Fi" (a blank network that still counts as has_sta())
   // enter setup mode exactly as before.
   if (w == nullptr || list.count == 0)
-    return;
+    return false;
   // The order they are tried in: a pending network first, in place of the
   // saved entry for a network with a new password (ESPHome joins a scanned
   // network with the first entry that matches it, so two entries for one
@@ -247,6 +267,7 @@ void SavedNetworks::apply_() {
     improv_ble::global_improv_component->remember_sta(front);
   }
 #endif
+  return true;
 }
 
 // The network and password the driver last joined, or is joining; false
@@ -267,6 +288,7 @@ static bool driver_network(wifi_list::Network *out) {
 }
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
+  this->hotspot_during_app_ = false;
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
   // The network the join used, from the driver. ap is what is selected in
@@ -385,6 +407,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       return;
     trying_unsaved(true);
     w->save_wifi_sta(ssid.c_str(), password.c_str());
+    this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
   });
   return true;

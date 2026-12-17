@@ -612,6 +612,88 @@ static void test_hotspot_typo_not_tried_after_its_try() {
   CHECK(o.saved() == "Home");
 }
 
+// A failed setup from the app hands the saved list back, and with every
+// saved network forgotten there is no list to hand back. The live list goes
+// back to the network the panel was on, not the app's failed one: ESPHome
+// retries only what the live list holds, so the panel stayed off Wi-Fi after
+// its next drop until a restart.
+static void test_app_setup_fails_with_nothing_saved() {
+  // The only saved network was forgotten on the device page; the panel stays
+  // on it.
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.nets->forget("Home");
+  p.run(0);
+  CHECK(p.saved().empty());
+  CHECK(p.live_pw() == "Home:pw-home");
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live_pw() == "Hotel:pw-wrong");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.radio.get_ssid().str() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+  CHECK(p.saved().empty());
+
+  // The same with a typo saved on the hotspot page since, whose try goes on
+  // with nothing saved: the live list goes back to the typo, under the gate.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.nets->forget("Home");
+  o.run(0);
+  o.wifi.on_air.clear();  // the router goes down
+  o.hotspot_save("Home", "typo");
+  o.run(15000);
+  CHECK(o.app.unsaved);
+  CHECK(o.live_pw() == "Home:typo");
+  o.app.send("Hotel", "pw-wrong");
+  o.app.give_up();
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.wifi.radio.get_password().str() == "typo");
+  CHECK(o.app.unsaved);
+  CHECK(o.saved().empty());
+
+  // With nothing saved, the hotspot page saves a network while the app's
+  // setup runs. It is the live list from then on, newer than the network the
+  // setup began on, so the app giving up leaves it there, and its try goes
+  // on past the hotspot minute until it joins.
+  Panel c;
+  c.wifi.save_wifi_sta("Home", "pw-home");
+  c.boot();
+  c.join();
+  c.nets->forget("Home");
+  c.run(0);
+  c.wifi.on_air.clear();
+  c.app.send("Hotel", "pw-wrong");
+  c.hotspot_save("Cabin", "pw-cabin");
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  c.app.give_up();
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  c.run(SavedNetworks::PENDING_MS);
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  CHECK(c.saved().empty());
+
+  // A hotspot Save before the setup began doesn't count: the setup began on
+  // it, and goes back to it as the network it began on.
+  Panel b;
+  b.wifi.save_wifi_sta("Home", "pw-home");
+  b.boot();
+  b.join();
+  b.nets->forget("Home");
+  b.run(0);
+  b.wifi.on_air.clear();
+  b.hotspot_save("Cabin", "pw-cabin");
+  b.app.send("Hotel", "pw-wrong");
+  b.app.give_up();
+  CHECK(b.live_pw() == "Cabin:pw-cabin");
+  CHECK(b.wifi.radio.get_ssid().str() == "Cabin");
+}
+
 // Save on the hotspot page with no network picked, or with more than a
 // network name or password can hold, saves nothing. A blank name with no
 // BSSID matches any open network in range (WiFiScanResult::matches()), so a
@@ -895,6 +977,28 @@ static void test_app_setup_fails_during_fallback() {
   CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
 }
 
+// A setup from the app sent during a switch to a network that doesn't answer
+// began on the switch's target, and fails a second into the fallback that
+// follows (improv's 30 s against SWITCH_MS). The live list stays the network
+// the panel was on, not the target that just failed, until the fallback ends.
+static void test_app_setup_from_a_switch_fails_in_its_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.wifi.on_air.clear();
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live() == "Hotel");
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.nets->switch_failed() == "Library");
+  CHECK(p.live_pw() == "Home:pw-Home");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-Home");
+  // The fallback's end hands the whole list over.
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+}
+
 // Off Wi-Fi, each scan tells improv_ble whether one of the saved networks was
 // in it, half of why the Bluetooth advert says the panel can't get back on
 // (lost_reason.h). On Wi-Fi it says nothing.
@@ -958,6 +1062,7 @@ int main() {
   test_hotspot_save_that_joins();
   test_hotspot_try_kept_out_of_the_advert();
   test_hotspot_typo_not_tried_after_its_try();
+  test_app_setup_fails_with_nothing_saved();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
   test_old_scan_at_the_wrap();
@@ -969,6 +1074,7 @@ int main() {
   test_failed_switch_unknown_home();
   test_app_setup_during_fallback();
   test_app_setup_fails_during_fallback();
+  test_app_setup_from_a_switch_fails_in_its_fallback();
   test_scans_tell_the_advert();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
