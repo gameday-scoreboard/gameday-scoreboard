@@ -427,6 +427,80 @@ inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, ui
   }
 }
 
+// On Wi-Fi (boot_refresh's other half). What a join shows after the joined
+// moment is decided once, at its first poll on the network: the invitation
+// to pick a team, with the QR to the panel's page only after a setup on the
+// hotspot page, or the address alone with "Show address at boot" on, or
+// nothing and the board. The invitation holds BOOT_INVITE_MS, the address
+// BOOT_ADDRESS_MS, both after the joined moment when there is one.
+static const uint32_t BOOT_INVITE_MS = 45 * 1000;
+static const uint32_t BOOT_ADDRESS_MS = 8 * 1000;
+
+struct JoinFacts {
+  const char *ssid;         // the network it is on
+  const char *joined_ssid;  // the one it last joined this boot, "" before the first
+  const char *app_ssid;     // the one the app last handed over, "" for none
+  const char *typed_ssid;   // one typed on the hotspot page in an outage (TypedJoin), "" for none
+  bool was_setup;           // in setup this boot (the hotspot page open) and not joined since
+  bool hotspot_setup;       // saved: set up on the hotspot page, the invitation not drawn since
+  bool invited;             // saved: the invitation has drawn
+  bool setup_done;          // the panel has a team or another pick
+  bool show_address;        // "Show address at boot"
+};
+
+struct Join {
+  bool same;           // back on the network it was on this boot: not a new join
+  bool app;            // the network the app handed over
+  bool moment;         // the joined moment plays (boot_joined_show)
+  bool hotspot_setup;  // the saved flag after this join
+  bool save;           // it changed: write it now
+  bool invite;         // the invitation
+  bool qr;             // with the QR to the panel's page
+  bool addr;           // the address ("Show address at boot")
+};
+
+inline Join boot_join(const JoinFacts &f) {
+  Join j{};
+  // A new join is every boot, and any network the panel was not on before
+  // this boot (the app handing over a new router's network mid-outage).
+  j.same = f.joined_ssid[0] != '\0' && strcmp(f.ssid, f.joined_ssid) == 0;
+  // A network setup just handed over, by the app or on the hotspot page,
+  // which in an outage is open with no setup screen before it. A switch on
+  // its own, such as a fallback to another saved network mid-game, is not
+  // one.
+  j.app = f.app_ssid[0] != '\0' && strcmp(f.ssid, f.app_ssid) == 0;
+  const bool given = f.was_setup || (f.ssid[0] != '\0' && strcmp(f.ssid, f.typed_ssid) == 0);
+  j.moment = !j.same && (j.app || given);
+  // Set up on the hotspot page: given a network this boot, and not the
+  // app's. Saved, so an invitation put off by a drop, a sign-in page or a
+  // restart still gets the QR, and nothing else does. The app's handover
+  // clears it.
+  const bool hotspot = given && !j.app;
+  j.hotspot_setup = f.hotspot_setup;
+  if (hotspot != f.hotspot_setup && (hotspot || j.app)) {
+    j.hotspot_setup = hotspot;
+    j.save = true;
+  }
+  j.qr = j.hotspot_setup;
+  // After a hotspot setup it shows even on a panel with a team: the
+  // phone's last screen there points at its QR.
+  j.invite = j.qr || (!f.setup_done && !f.invited);
+  j.addr = !j.same && f.show_address;
+  return j;
+}
+
+// How long after this join's first poll the screen hides; 0 hides it at
+// once. A panel with nothing to show, or back on its network after a drop,
+// goes straight to the board, or to Loading until it is ready.
+inline uint32_t join_hide_ms(const Join &j) {
+  const uint32_t joined = j.moment ? BOOT_JOINED_MS : 0;
+  if (j.invite)
+    return joined + BOOT_INVITE_MS;
+  if (j.addr)
+    return joined + BOOT_ADDRESS_MS;
+  return joined;
+}
+
 // What the boot screen shows on Wi-Fi, in the order boot_refresh tests them.
 enum class OnWifi : uint8_t {
   JOINED,   // the joined moment covers the lines
@@ -442,7 +516,7 @@ struct OnWifiFacts {
   bool button;         // the boot button's 20 s
   bool captive;        // the Wi-Fi wants a sign-in (components/gameday/captive.h)
   bool holding;        // holding for the first scoreboard (boot_hide)
-  bool invite, qr, addr;  // what this join shows: the invitation, its QR, the address
+  bool invite, qr, addr;  // this join's, from boot_join
   bool invited;        // saved: the invitation has drawn
   bool hotspot_setup;  // saved: set up on the hotspot page
   bool screen_dark;    // the night schedule or the panel turned off has the screen dark
