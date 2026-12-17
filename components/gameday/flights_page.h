@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "flights.h"
+#include "poll_timing.h"
 
 // Built for size, as flights.h is.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -56,6 +57,15 @@ constexpr uint32_t kFlStaleMs = 150 * 1000;
 // again and they would pass for fresh. down_ms and now_ms are 64-bit
 // millis_64() times, which don't come round.
 inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlStaleMs; }
+// A failed read's wait forgotten: no failure, no wait left, no failures in
+// a row. The page coming up after fl_up_forgets does it for adsb.lol's wait,
+// a route's and the Space Station's, which would otherwise run again 49.7
+// days on, as the reads' stamps would pass for fresh.
+inline void fl_forget_wait(uint32_t &fail_ms, uint32_t &backoff_ms, Backoff &streak) {
+  fail_ms = 0;
+  backoff_ms = 0;
+  streak.clear();
+}
 // Routes: one lookup per 15 s at most, only for the card's plane, kept for
 // 3 hours (1 hour for a callsign adsbdb doesn't know).
 constexpr uint32_t kFlRouteGapMs = 15 * 1000;
