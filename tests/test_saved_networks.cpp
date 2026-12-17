@@ -612,6 +612,51 @@ static void test_hotspot_typo_not_tried_after_its_try() {
   CHECK(o.saved() == "Home");
 }
 
+// A failed setup from the app hands the saved list back, and with every
+// saved network forgotten there is no list to hand back. The live list goes
+// back to the network the panel was on, not the app's failed one: ESPHome
+// retries only what the live list holds, so the panel stayed off Wi-Fi after
+// its next drop until a restart.
+static void test_app_setup_fails_with_nothing_saved() {
+  // The only saved network was forgotten on the device page; the panel stays
+  // on it.
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.nets->forget("Home");
+  p.run(0);
+  CHECK(p.saved().empty());
+  CHECK(p.live_pw() == "Home:pw-home");
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live_pw() == "Hotel:pw-wrong");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.radio.get_ssid().str() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+  CHECK(p.saved().empty());
+
+  // The same with a typo saved on the hotspot page since, whose try goes on
+  // with nothing saved: the live list goes back to the typo, under the gate.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.nets->forget("Home");
+  o.run(0);
+  o.wifi.on_air.clear();  // the router goes down
+  o.hotspot_save("Home", "typo");
+  o.run(15000);
+  CHECK(o.app.unsaved);
+  CHECK(o.live_pw() == "Home:typo");
+  o.app.send("Hotel", "pw-wrong");
+  o.app.give_up();
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.wifi.radio.get_password().str() == "typo");
+  CHECK(o.app.unsaved);
+  CHECK(o.saved().empty());
+}
+
 // Save on the hotspot page with no network picked, or with more than a
 // network name or password can hold, saves nothing. A blank name with no
 // BSSID matches any open network in range (WiFiScanResult::matches()), so a
@@ -958,6 +1003,7 @@ int main() {
   test_hotspot_save_that_joins();
   test_hotspot_try_kept_out_of_the_advert();
   test_hotspot_typo_not_tried_after_its_try();
+  test_app_setup_fails_with_nothing_saved();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
   test_old_scan_at_the_wrap();

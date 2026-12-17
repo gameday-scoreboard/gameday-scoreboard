@@ -80,7 +80,7 @@ void SavedNetworks::setup() {
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_restore_networks([this]() { this->reapply(); });
+    improv_ble::global_improv_component->set_restore_networks([this]() { return this->reapply(); });
 #endif
   if (w->has_sta()) {
     // ESPHome's own slot, loaded by WiFiComponent::start() a moment ago with
@@ -135,13 +135,14 @@ void SavedNetworks::setup() {
   }
 }
 
-void SavedNetworks::reapply() {
+bool SavedNetworks::reapply() {
   // In setup mode the blank network is what keeps the panel in setup. After
   // a failed switch the network the panel was on is tried alone until it
   // joins or FALLBACK_MS pass, and both of those hand the list back
   // (switch_timeout_()).
-  if (!this->in_setup_ && !this->falling_back_)
-    this->apply_();
+  if (this->in_setup_ || this->falling_back_)
+    return false;
+  return this->apply_();
 }
 
 // The network or password from the slot has had its minute and the panel
@@ -166,7 +167,7 @@ void SavedNetworks::pending_timeout_() {
   this->reapply();
 }
 
-void SavedNetworks::apply_() {
+bool SavedNetworks::apply_() {
   auto *w = wifi::global_wifi_component;
   // Copied out under the lock: the HTTP task may change the list meanwhile.
   NetworkList list{};
@@ -178,7 +179,7 @@ void SavedNetworks::apply_() {
   // after "Reset Wi-Fi" (a blank network that still counts as has_sta())
   // enter setup mode exactly as before.
   if (w == nullptr || list.count == 0)
-    return;
+    return false;
   // The order they are tried in: a pending network first, in place of the
   // saved entry for a network with a new password (ESPHome joins a scanned
   // network with the first entry that matches it, so two entries for one
@@ -247,6 +248,7 @@ void SavedNetworks::apply_() {
     improv_ble::global_improv_component->remember_sta(front);
   }
 #endif
+  return true;
 }
 
 // The network and password the driver last joined, or is joining; false

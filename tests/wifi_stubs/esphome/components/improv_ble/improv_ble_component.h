@@ -20,7 +20,7 @@ namespace esphome::improv_ble {
 
 class ImprovBLEComponent {
  public:
-  void set_restore_networks(std::function<void()> &&restore) { this->restore_networks_ = std::move(restore); }
+  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
   void set_setup_mode(bool) {}
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &) {}
@@ -53,14 +53,18 @@ class ImprovBLEComponent {
     w->radio = this->connecting_;  // start_connecting()
     this->state_ = improv::STATE_PROVISIONING;
   }
+  // Keep in step with on_wifi_connect_timeout_() in
+  // components/improv_ble/improv_ble_component.cpp.
   void give_up() {
     auto *w = wifi::global_wifi_component;
     wifi::WiFiAP back = this->restore_;
     if (this->restore_networks_) {
       // A hand-back that ended the hotspot page's try goes to the front
-      // saved network, not the network typed there.
+      // saved network, not the network typed there. No list handed back:
+      // the network the setup began on becomes the live list.
       const bool was_unsaved = this->unsaved;
-      this->restore_networks_();
+      if (!this->restore_networks_())
+        w->set_sta(this->restore_);
       if (was_unsaved && !this->unsaved && !w->get_sta().get_ssid().empty())
         back = w->get_sta();
     } else {
@@ -79,7 +83,7 @@ class ImprovBLEComponent {
   improv::State state_{improv::STATE_AUTHORIZED};
   wifi::WiFiAP connecting_;
   wifi::WiFiAP restore_;
-  std::function<void()> restore_networks_;
+  std::function<bool()> restore_networks_;
 };
 
 inline ImprovBLEComponent *global_improv_component = nullptr;

@@ -185,8 +185,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   size_t count();
   static constexpr size_t max() { return MAX_NETWORKS; }
   // Hands the whole saved list to the Wi-Fi component again, after something
-  // narrowed it to one network. Main loop only.
-  void reapply();
+  // narrowed it to one network. False when it left the live list as it was:
+  // in setup, during a failed switch's fallback, or with nothing saved.
+  // Main loop only.
+  bool reapply();
   // The hotspot page's Save: into ESPHome's slot and the live list, as
   // ESPHome's own page does, and if the panel is not on Wi-Fi PENDING_MS
   // later the saved networks go back in memory. False, saving nothing, for a
@@ -218,7 +220,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
-  void apply_();  // hands the list to the Wi-Fi component; main loop only
+  bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
   void save_();   // main loop only
   // note_connected() once it knows the network the driver joined.
   void note_joined_(const std::string &ssid, const std::string &password);

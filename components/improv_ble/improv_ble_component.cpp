@@ -602,11 +602,18 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     // gameday-common.yaml from firing. The handover narrowed the live list
     // to the new network, so the other saved networks come back too.
     wifi::WiFiAP back = this->restore_sta_;
+    // Keep in step with give_up() in the host stub
+    // (tests/wifi_stubs/.../improv_ble_component.h), which test_saved_networks
+    // runs this decision through.
     if (this->restore_networks_) {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
       const bool unsaved = this->lost_unsaved_.load();
 #endif
-      this->restore_networks_();
+      // No list handed back (every saved network forgotten, or a failed
+      // switch's fallback): the live list is still the app's failed network,
+      // and ESPHome's retries after the one below would try only that.
+      if (!this->restore_networks_())
+        wifi::global_wifi_component->set_sta(this->restore_sta_);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
       // The handover began during the hotspot page's minute, so restore_sta_
       // is the network typed there. Handing the list back ended that try
