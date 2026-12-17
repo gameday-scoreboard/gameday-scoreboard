@@ -137,16 +137,9 @@ globals:
   - id: boot_last_connected_ms
     type: uint32_t
     initial_value: '0'
-  # millis() when the current run of text/QR turns started, 0 while the QR
-  # is not wanted. Restarting from 0 means every run opens on the text.
-  - id: boot_qr_since_ms
-    type: uint32_t
-    initial_value: '0'
-  # Who owns the current run of turns (see boot_qr_cycle), so a change of
-  # state or of its extra turn starts the run again from the first frame.
-  - id: boot_qr_key
-    type: int
-    initial_value: '0'
+  # The run of text/QR turns under way and who owns it (see boot_qr_cycle).
+  - id: boot_qr_turns
+    type: espn::BootQrTurns
   # True once the panel has had a real saved network this boot. A failed
   # handover from the app calls clear_sta(), which makes has_sta() false
   # while the panel is still in an outage; this keeps it in the Wi-Fi lost
@@ -369,35 +362,17 @@ script:
           if (busy) lv_obj_set_hidden(id(boot_bar), false);
           else lv_obj_set_hidden(id(boot_bar), true);
 
-  # The timing for states that take turns. Sets boot_qr_frame: 0 for the
-  # first 5 s, 1 for the next 8 s, then 2 for 5 s when extra is true, and for
-  # owner 4 a last 5 s as 3, round and round. boot_refresh decides what each
-  # frame shows. owner says whose run it is (1 invited, 2 wifi lost, 3
-  # setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0
-  # none): a new owner, or
-  # the same one gaining or losing its extra turn, starts again at frame 0,
-  # so a run never opens partway through. 0 stops the turns.
+  # The timing for states that take turns (espn::BootQrTurns in
+  # components/gameday/startup.h): sets boot_qr_frame to 0 for the state's
+  # text, 1 for the QR, 2 for the extra turn and 3 for the unplug turn.
+  # boot_refresh decides what each frame shows. owner is an espn::BootQrOwner;
+  # 0 stops the turns.
   - id: boot_qr_cycle
     parameters:
       owner: int
       extra: bool
     then:
-      - lambda: |-
-          static const uint32_t TEXT_MS = 5000, QR_MS = 8000, EXTRA_MS = 5000, UNPLUG_MS = 5000;
-          int frame = 0;
-          const int key = owner == 0 ? 0 : owner * 2 + (extra ? 1 : 0);
-          if (key == 0) {
-            id(boot_qr_since_ms) = 0;
-          } else {
-            if (key != id(boot_qr_key) || id(boot_qr_since_ms) == 0)
-              id(boot_qr_since_ms) = millis() == 0 ? 1 : millis();
-            const uint32_t extra_ms = extra ? EXTRA_MS : 0;
-            const uint32_t period = TEXT_MS + QR_MS + extra_ms + (owner == 4 ? UNPLUG_MS : 0);
-            const uint32_t t = (millis() - id(boot_qr_since_ms)) % period;
-            frame = t < TEXT_MS ? 0 : t < TEXT_MS + QR_MS ? 1 : t < TEXT_MS + QR_MS + extra_ms ? 2 : 3;
-          }
-          id(boot_qr_key) = key;
-          id(boot_qr_frame) = frame;
+      - lambda: 'id(boot_qr_frame) = id(boot_qr_turns).frame(millis(), owner, extra);'
 
   - id: boot_refresh
     parameters:
@@ -423,26 +398,14 @@ script:
               (improv_ble::global_improv_component != nullptr &&
                improv_ble::global_improv_component->get_improv_state() ==
                    improv::STATE_PROVISIONING);
-          // Lost means: there is a real saved network and the panel is not on
-          // it. Derived from the live Wi-Fi state every time rather than
-          // latched, so it is still right after the offline restart
-          // and on a cold boot with the router already down.
-          //
-          // Two cases, deliberately different. Connected at some point this
-          // boot and not now is a drop: say so immediately, the owner is
-          // watching a board that just stopped updating. Never connected this
-          // boot could just be a panel still coming up, so wait out a grace
-          // period first. Association normally takes a few seconds, and 30
-          // leaves room for a scan and a retry without ever flashing the alarm
-          // on a healthy boot.
-          //
-          // After a power cut the panel is up in seconds and the router takes
-          // minutes, so a boot that may be one (boot_power_cut_grace) says it
-          // is waiting for the network until 3 minutes in, and only then that
-          // Wi-Fi is lost. Bluetooth and the hotspot still start on time.
+          // Lost, waiting for the router and the rest of the off-Wi-Fi
+          // screens are worked out from the live Wi-Fi state on every poll
+          // (espn::off_wifi_screen, components/gameday/startup.h), so they
+          // are still right after the offline restart and on a cold boot
+          // with the router already down. These are the facts they read.
           //
           // The blank-SSID half of have_creds is what keeps a panel out of
-          // here after "Reset Wi-Fi": that panel boots with an empty network in
+          // Wi-Fi lost after "Reset Wi-Fi": that panel boots with an empty network in
           // memory, which still counts as has_sta(), and is in setup, not in
           // trouble. boot_had_creds carries a real network through a failed
           // handover from the app, which clears the one in memory. A network
@@ -450,9 +413,8 @@ script:
           // sent a wrong password is still in setup, not lost.
           //
           // Nor does one typed on the hotspot page or sent over USB, until the
-          // panel has joined it: any network that turns up in memory during
-          // setup, and in an outage one that isn't saved and that the panel
-          // wasn't on this boot. typed_join.h says what to show for it.
+          // panel has joined it (espn::boot_typed_network). typed_join.h says
+          // what to show for it.
           static ::espn::TypedJoin typed_join;
           auto typed_show = ::espn::TypedJoin::Show::NONE;
           const wifi::WiFiAP sta = w->get_sta();
@@ -461,21 +423,17 @@ script:
           if (provisioning) {
             typed_join.clear();
           } else if (!w->is_connected()) {
-            typed = have_creds && id(boot_was_setup);
-            if (have_creds && !typed && id(gd_networks).count() > 0 && sta.get_ssid() != id(boot_joined_ssid)) {
-              typed = true;
-              id(gd_networks).each_saved([&](const char *ssid) {
-                if (sta.get_ssid() == ssid) typed = false;
-              });
-            }
+            typed = ::espn::boot_typed_network(have_creds, id(boot_was_setup), id(gd_networks).count() > 0,
+                                               sta.get_ssid() == id(boot_joined_ssid), [&]() {
+                                                 bool saved = false;
+                                                 id(gd_networks).each_saved([&](const char *ssid) {
+                                                   if (sta.get_ssid() == ssid) saved = true;
+                                                 });
+                                                 return saved;
+                                               });
             typed_show = typed_join.update(millis(), w->has_sta(), sta.get_ssid().c_str(), sta.get_password().c_str(), typed);
           }
           if (have_creds && !provisioning && !typed) id(boot_had_creds) = true;
-          static const uint32_t GRACE_MS = 30000, ROUTER_MS = 3 * 60 * 1000;
-          const bool never = id(boot_last_connected_ms) == 0;
-          const bool waiting = id(boot_had_creds) && never && id(boot_power_cut_grace) &&
-                               millis() > GRACE_MS && millis() <= ROUTER_MS;
-          const bool lost = id(boot_had_creds) && !waiting && (!never || millis() > GRACE_MS);
           const bool wide = gameday::card_w() >= 128;
           // The network it is trying to join. wifi_ssid_to() stays blank until
           // the panel is on one, so name the saved network that worked last,
@@ -666,109 +624,71 @@ script:
             if (id(boot_hold_since_ms) != 0 && !via_button && !id(boot_show_address).is_running() &&
                 !id(gameday_ctl).boot_hold(id(boot_hold_since_ms)))
               id(boot_hide).execute();
-          } else if (typed_show == ::espn::TypedJoin::Show::JOINING) {
-            id(boot_qr_cycle).execute(0, false);
-            id(boot_view).execute(false, false);
-            id(boot_set_lines).execute("Joining", typed_join.ssid(), "", "", true);
-          } else if (!provisioning &&
-                     (typed_show == ::espn::TypedJoin::Show::FAILED ||
-                      (improv_ble::global_improv_component != nullptr &&
-                       improv_ble::global_improv_component->failed_ms() != 0 &&
-                       millis() - improv_ble::global_improv_component->failed_ms() < 30000) ||
-                      (id(gd_networks).switch_failed_ms() != 0 &&
-                       millis() - id(gd_networks).switch_failed_ms() < 30000))) {
-            // The network the app just handed over, the one typed on the
-            // hotspot page or sent over USB, or the one a switch went to,
-            // didn't work. Say so for 30 s, ahead of setup and
-            // Wi-Fi lost, so someone watching the panel rather than the
-            // phone knows why it is back where it was. The app asks for the
-            // name and password again; a switch rejoins the old network.
-            id(boot_qr_cycle).execute(0, false);
-            id(boot_view).execute(false, false);
-            const bool by_switch = id(gd_networks).switch_failed_ms() != 0 &&
-                                   millis() - id(gd_networks).switch_failed_ms() < 30000;
-            const bool by_hand = !by_switch && typed_show == ::espn::TypedJoin::Show::FAILED;
-            const std::string tried = by_switch ? id(gd_networks).switch_failed()
-                                      : by_hand ? std::string(typed_join.ssid())
-                                                : improv_ble::global_improv_component->failed_ssid();
-            id(boot_set_lines).execute("Can't join", tried.empty() ? std::string("Wi-Fi") : tried,
-                                       wide ? "Check the name and" : "Check name",
-                                       !wide ? "and password" : by_hand ? "password" : "password in the app", false);
-          } else if (waiting) {
-            // Maybe a power cut, router still starting. Ahead of the setup
-            // branch for the same reason as lost below: the hotspot comes up
-            // inside these 3 minutes. No QR: nothing needs the app yet. On a
-            // 64 px panel the network name and the power cut take turns.
-            id(boot_qr_cycle).execute(0, false);
-            id(boot_view).execute(false, false);
-            if (provisioning) {
-              const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
-            } else if (wide)
-              id(boot_set_lines).execute("Waiting for", network(), "Power cut? Routers take",
-                                         "a few minutes to start", true);
-            else if ((millis() - GRACE_MS) % 10000 < 5000)
-              id(boot_set_lines).execute("Waiting for", network(), "", "", true);
-            else
-              id(boot_set_lines).execute("Power cut?", "Routers take", "a few", "minutes", true);
-          } else if (lost) {
-            // Tested before the setup branch below on purpose. The fallback AP
-            // starts 90 seconds into any outage, so that branch would otherwise
-            // take over for the rest of the outage and tell an owner whose
-            // settings are perfectly fine to go re-provision the panel.
-            //
-            // Wi-Fi we already had went away. Keep saying so rather than
-            // "Connecting to <network>", which reads like a first boot and
-            // does not tell the customer what to do about it. No hotspot turn
-            // here, even once the fallback AP is up, for the same reason.
-            id(boot_qr_cycle).execute(provisioning ? 0 : 2, false);
-            id(boot_view).execute(wide && !provisioning,
-                                  !provisioning && (wide || id(boot_qr_frame) == 1));
-            if (provisioning) {
-              const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
-            } else {
-              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
-              // Only when the lines change: boot_set_lines takes copies of
-              // its strings, and an outage can last hours.
-              if (strcmp(lv_label_get_text(id(boot_la)), "Lost Wi-Fi") != 0 ||
-                  strcmp(lv_label_get_text(id(boot_lb)), id(boot_lost_name).c_str()) != 0 ||
-                  strcmp(lv_label_get_text(id(boot_lc)), "Trying again") != 0)
-                id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
-            }
-          } else if (!w->has_sta() || w->is_ap_active()) {
-            // Setup: no saved network, or a blank one after "Reset Wi-Fi".
-            // Lead with the app, then the hotspot for anyone without an
-            // iPhone. The hotspot turn waits until the AP is really up, so it
-            // never points at a network that is not there yet. On a 128 px
-            // chain the QR stays up throughout; on 64 it is frame 1. After
-            // "Reset Wi-Fi" (owner 4) a last turn says that unplugging the
-            // panel takes it back to the networks it already knows.
-            id(boot_was_setup) = true;
-            // Back in setup: the next join decides again how it was set up.
-            if (id(boot_hotspot_setup)) {
-              id(boot_hotspot_setup) = false;
-              id(boot_invited_save).execute();
-            }
-            id(boot_qr_cycle).execute(provisioning ? 0 : id(gd_networks).in_setup() ? 4 : 3, w->is_ap_active());
-            const int frame = id(boot_qr_frame);
-            id(boot_view).execute(wide && !provisioning,
-                                  !provisioning && (wide || frame == 1));
-            if (provisioning) {
-              const std::string joining = w->get_sta().get_ssid().str();
-              id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
-            } else if (frame == 3) {
-              id(boot_set_lines).execute("Unplug it to", "use saved", "Wi-Fi again", "", true);
-            } else if (frame == 2) {
-              // The hotspot is "Game Day <suffix>", named in on_boot.
-              const std::string &name = App.get_name();
-              id(boot_set_lines).execute("Join Wi-Fi", "Game Day", name.substr(name.rfind('-') + 1), "to set up", true);
-            } else
-              id(boot_set_lines).execute("Scan to", "set up", "or open the", "Game Day app", true);
           } else {
-            id(boot_qr_cycle).execute(0, false);
-            id(boot_view).execute(false, false);
-            id(boot_set_lines).execute(wide ? "Connecting to" : "Connecting", network(), "", "", true);
+            // Off Wi-Fi: which screen, its turns and its lines are
+            // espn::off_wifi_screen and espn::off_wifi_lines
+            // (components/gameday/startup.h, tests/test_boot_screen.cpp).
+            // This reads the facts, does what a screen changes here and
+            // draws it.
+            auto *imp = improv_ble::global_improv_component;
+            ::espn::OffWifiFacts f;
+            f.now_ms = millis();
+            f.provisioning = provisioning;
+            f.typed = typed_show;
+            f.app_failed_ms = imp != nullptr ? imp->failed_ms() : 0;
+            f.switch_failed_ms = id(gd_networks).switch_failed_ms();
+            f.had_creds = id(boot_had_creds);
+            f.ever_connected = id(boot_last_connected_ms) != 0;
+            f.power_cut_grace = id(boot_power_cut_grace);
+            f.has_sta = w->has_sta();
+            f.ap_active = w->is_ap_active();
+            f.in_setup = id(gd_networks).in_setup();
+            const ::espn::OffWifiScreen s = ::espn::off_wifi_screen(f, wide);
+            using ::espn::CantJoin;
+            using ::espn::OffWifi;
+            if (s.what == OffWifi::SETUP) {
+              id(boot_was_setup) = true;
+              // Back in setup: the next join decides again how it was set up.
+              if (id(boot_hotspot_setup)) {
+                id(boot_hotspot_setup) = false;
+                id(boot_invited_save).execute();
+              }
+            }
+            id(boot_qr_cycle).execute(s.owner, s.extra);
+            const int frame = id(boot_qr_frame);
+            // The one network the screen names, fetched only for the screen
+            // that names it: some are copies of the saved list.
+            std::string name;
+            const bool lost = s.what == OffWifi::LOST && !s.joining;
+            if (s.what == OffWifi::TYPED_JOINING) {
+              name = typed_join.ssid();
+            } else if (s.what == OffWifi::CANT_JOIN) {
+              name = s.cant_join == CantJoin::SWITCH ? id(gd_networks).switch_failed()
+                     : s.cant_join == CantJoin::TYPED ? std::string(typed_join.ssid())
+                     : imp != nullptr                 ? imp->failed_ssid()
+                                                      : std::string();
+            } else if (s.joining) {
+              name = w->get_sta().get_ssid().str();
+            } else if (lost) {
+              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
+            } else if (s.what == OffWifi::SETUP) {
+              // The hotspot is "Game Day <suffix>", named in on_boot.
+              if (frame == 2) {
+                const std::string &app_name = App.get_name();
+                name = app_name.substr(app_name.rfind('-') + 1);
+              }
+            } else {
+              name = network();
+            }
+            const ::espn::BootLines l =
+                ::espn::off_wifi_lines(s, frame, wide, f.now_ms, lost ? id(boot_lost_name).c_str() : name.c_str());
+            id(boot_view).execute(s.side, l.qr);
+            // Lost only when the lines change: boot_set_lines takes copies of
+            // its strings, and an outage can last hours.
+            if (!lost || strcmp(lv_label_get_text(id(boot_la)), l.line[0]) != 0 ||
+                strcmp(lv_label_get_text(id(boot_lb)), l.line[1]) != 0 ||
+                strcmp(lv_label_get_text(id(boot_lc)), l.line[2]) != 0)
+              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
           }
 
   # Keep the address up for a while after connecting, then clear the overlay

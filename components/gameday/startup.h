@@ -10,6 +10,7 @@
 #include <string>
 
 #include "espn_parse.h"
+#include "typed_join.h"
 
 namespace espn {
 
@@ -210,6 +211,219 @@ static const uint32_t BOOT_JOINED_MS = 4 * 1000;
 // Unsigned subtraction keeps the age right across the millis() wrap.
 inline bool boot_hold(bool board_ready, uint32_t since_ms, uint32_t now_ms) {
   return !board_ready && since_ms != 0 && (uint32_t) (now_ms - since_ms) < BOOT_HOLD_CAP_MS;
+}
+
+// The boot screen's turns (boot_qr_cycle in firmware/pages/boot.yaml): a
+// state's own text for 5 s, the QR for 8 s, then an extra 5 s turn when the
+// state has one (the hotspot), and for setup after "Reset Wi-Fi" a last 5 s
+// saying that unplugging the panel goes back to its saved networks, round and
+// round. The owner says whose run it is (1 invited, 2 Wi-Fi lost, 3 setup, 4
+// setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0 none). A new
+// owner, or the same one gaining or losing its extra turn, starts again at
+// the text, so a run never opens partway through. Owner 0 stops the turns.
+enum BootQrOwner : int {
+  QR_NONE = 0,
+  QR_INVITED = 1,
+  QR_LOST = 2,
+  QR_SETUP = 3,
+  QR_SETUP_RESET = 4,
+  QR_SIGN_IN = 5,
+  QR_BUTTON = 6,
+};
+
+// The turns: 0 the state's text, 1 the QR, 2 the extra turn, 3 unplug.
+class BootQrTurns {
+ public:
+  static constexpr uint32_t TEXT_MS = 5000, QR_MS = 8000, EXTRA_MS = 5000, UNPLUG_MS = 5000;
+
+  int frame(uint32_t now_ms, int owner, bool extra) {
+    int frame = 0;
+    const int key = owner == QR_NONE ? 0 : owner * 2 + (extra ? 1 : 0);
+    if (key == 0) {
+      this->since_ms_ = 0;
+    } else {
+      if (key != this->key_ || this->since_ms_ == 0)
+        this->since_ms_ = now_ms == 0 ? 1 : now_ms;
+      const uint32_t extra_ms = extra ? EXTRA_MS : 0;
+      const uint32_t period = TEXT_MS + QR_MS + extra_ms + (owner == QR_SETUP_RESET ? UNPLUG_MS : 0);
+      const uint32_t t = (now_ms - this->since_ms_) % period;
+      frame = t < TEXT_MS ? 0 : t < TEXT_MS + QR_MS ? 1 : t < TEXT_MS + QR_MS + extra_ms ? 2 : 3;
+    }
+    this->key_ = key;
+    return frame;
+  }
+
+ private:
+  uint32_t since_ms_{0};
+  int key_{0};
+};
+
+// A network in the Wi-Fi component's memory that was typed on the hotspot
+// page or sent over USB and that the panel hasn't joined yet: any network
+// that turns up during setup, and in an outage one that isn't saved and that
+// the panel wasn't on this boot. is_saved() is only asked when it matters,
+// since it walks the saved list.
+template <typename IsSaved>
+inline bool boot_typed_network(bool have_creds, bool was_setup, bool any_saved, bool same_as_joined,
+                               IsSaved is_saved) {
+  if (!have_creds)
+    return false;
+  if (was_setup)
+    return true;
+  return any_saved && !same_as_joined && !is_saved();
+}
+
+// What the boot screen shows while the panel is off Wi-Fi, in the order
+// boot_refresh tests them.
+enum class OffWifi : uint8_t {
+  TYPED_JOINING,  // a network typed on the hotspot page or sent over USB, for up to 30 s
+  CANT_JOIN,      // the network just tried didn't work, for 30 s
+  WAITING,        // maybe a power cut, the router still starting
+  LOST,           // the network the panel had went away
+  SETUP,          // no saved network, or the hotspot is up
+  CONNECTING,     // starting up, before the 30 s grace runs out
+};
+
+// Which network Can't join names.
+enum class CantJoin : uint8_t { APP, TYPED, SWITCH };
+
+struct OffWifiFacts {
+  uint32_t now_ms;              // millis()
+  bool provisioning;            // the app is handing over a network, or a switch to one is running
+  TypedJoin::Show typed;        // what TypedJoin says about a network typed by hand
+  uint32_t app_failed_ms;       // millis() when the app's last handover failed, 0 for none
+  uint32_t switch_failed_ms;    // millis() when the last switch failed, 0 for none
+  bool had_creds;               // the panel has had a real saved network this boot
+  bool ever_connected;          // the panel has been on its network this boot
+  bool power_cut_grace;         // this boot may follow a power cut (not a software restart)
+  bool has_sta;                 // the Wi-Fi component has a network in memory
+  bool ap_active;               // the hotspot is up
+  bool in_setup;                // setup after "Reset Wi-Fi"
+};
+
+struct OffWifiScreen {
+  OffWifi what;
+  // The app's handover or a switch is running: Joining over the state's
+  // own lines, no QR and no turns.
+  bool joining;
+  CantJoin cant_join;  // CANT_JOIN only
+  int owner;           // BootQrOwner, for BootQrTurns
+  bool extra;          // the hotspot turn
+  bool side;           // on a 128 px chain, the QR on the left and the lines on the right
+};
+
+// Lost means there is a real saved network and the panel is not on it, in
+// two cases, deliberately different. On it at some point this boot and not
+// now is a drop: say so at once, the owner is watching a board that just
+// stopped updating. Never on it this boot could just be a panel still coming
+// up, so wait out BOOT_GRACE_MS first: joining takes a few seconds, and 30
+// leaves room for a scan and a retry without ever flashing the alarm on a
+// healthy boot.
+//
+// After a power cut the panel is up in seconds and the router takes minutes,
+// so a boot that may follow one (not a software restart: the offline
+// restart, an update, the Reboot button) says it is waiting for the network
+// until BOOT_ROUTER_MS, and only then that Wi-Fi is lost. Bluetooth and the
+// hotspot still start on time.
+//
+// A network the app, the hotspot page or a switch just tried says Can't join
+// for BOOT_CANT_JOIN_MS.
+static const uint32_t BOOT_GRACE_MS = 30 * 1000;
+static const uint32_t BOOT_ROUTER_MS = 3 * 60 * 1000;
+static const uint32_t BOOT_CANT_JOIN_MS = 30 * 1000;
+
+inline bool boot_waiting(const OffWifiFacts &f) {
+  return f.had_creds && !f.ever_connected && f.power_cut_grace && f.now_ms > BOOT_GRACE_MS &&
+         f.now_ms <= BOOT_ROUTER_MS;
+}
+
+inline bool boot_lost(const OffWifiFacts &f) {
+  return f.had_creds && !boot_waiting(f) && (f.ever_connected || f.now_ms > BOOT_GRACE_MS);
+}
+
+inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
+  OffWifiScreen s{OffWifi::CONNECTING, false, CantJoin::APP, QR_NONE, false, false};
+  const bool switch_failed = f.switch_failed_ms != 0 && f.now_ms - f.switch_failed_ms < BOOT_CANT_JOIN_MS;
+  const bool app_failed = f.app_failed_ms != 0 && f.now_ms - f.app_failed_ms < BOOT_CANT_JOIN_MS;
+  if (f.typed == TypedJoin::Show::JOINING) {
+    s.what = OffWifi::TYPED_JOINING;
+  } else if (!f.provisioning && (f.typed == TypedJoin::Show::FAILED || app_failed || switch_failed)) {
+    // Ahead of setup and Wi-Fi lost, so someone watching the panel rather
+    // than the phone knows why it is back where it was.
+    s.what = OffWifi::CANT_JOIN;
+    s.cant_join = switch_failed                          ? CantJoin::SWITCH
+                  : f.typed == TypedJoin::Show::FAILED ? CantJoin::TYPED
+                                                       : CantJoin::APP;
+  } else if (boot_waiting(f)) {
+    // Ahead of setup for the same reason as lost: the hotspot comes up
+    // inside these 3 minutes. No QR: nothing needs the app yet.
+    s.what = OffWifi::WAITING;
+    s.joining = f.provisioning;
+  } else if (boot_lost(f)) {
+    // Ahead of setup on purpose. The hotspot starts 90 s into any outage,
+    // and setup would then tell an owner whose settings are fine to set the
+    // panel up again. No hotspot turn here for the same reason.
+    s.what = OffWifi::LOST;
+    s.joining = f.provisioning;
+    s.owner = f.provisioning ? QR_NONE : QR_LOST;
+    s.side = wide && !f.provisioning;
+  } else if (!f.has_sta || f.ap_active) {
+    // Lead with the app, then the hotspot once it is really up.
+    s.what = OffWifi::SETUP;
+    s.joining = f.provisioning;
+    s.owner = f.provisioning ? QR_NONE : f.in_setup ? QR_SETUP_RESET : QR_SETUP;
+    s.extra = f.ap_active;
+    s.side = wide && !f.provisioning;
+  }
+  return s;
+}
+
+// The four lines and the QR for one turn. name is the one network the
+// screen names: the one typed (TYPED_JOINING), the one tried (CANT_JOIN),
+// the one it is trying (WAITING, CONNECTING), the saved one it lost (LOST),
+// the one the app or a switch hands over (joining), or for SETUP the panel's
+// suffix, which names its hotspot.
+struct BootLines {
+  const char *line[4];
+  bool qr;
+  bool busy;  // the bar moves
+};
+
+inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, uint32_t now_ms, const char *name) {
+  const char *net = name[0] != '\0' ? name : "Wi-Fi";
+  const bool qr = s.owner != QR_NONE && (wide || frame == 1);
+  if (s.what == OffWifi::TYPED_JOINING)
+    return {{"Joining", name, "", ""}, false, true};
+  if (s.what == OffWifi::CANT_JOIN)
+    return {{"Can't join", net, wide ? "Check the name and" : "Check name",
+             !wide                           ? "and password"
+             : s.cant_join == CantJoin::TYPED ? "password"
+                                              : "password in the app"},
+            false,
+            false};
+  if (s.joining)
+    return {{"Joining", net, "", ""}, false, true};
+  switch (s.what) {
+    case OffWifi::WAITING:
+      // On a 64 px panel the network and the power cut take turns.
+      if (wide)
+        return {{"Waiting for", name, "Power cut? Routers take", "a few minutes to start"}, false, true};
+      if ((now_ms - BOOT_GRACE_MS) % 10000 < 5000)
+        return {{"Waiting for", name, "", ""}, false, true};
+      return {{"Power cut?", "Routers take", "a few", "minutes"}, false, true};
+    case OffWifi::LOST:
+      // Not "Connecting to", which reads like a first boot and doesn't say
+      // what to do.
+      return {{"Lost Wi-Fi", name, "Trying again", "Scan to fix"}, qr, true};
+    case OffWifi::SETUP:
+      if (frame == 3)
+        return {{"Unplug it to", "use saved", "Wi-Fi again", ""}, qr, true};
+      if (frame == 2)
+        return {{"Join Wi-Fi", "Game Day", name, "to set up"}, qr, true};
+      return {{"Scan to", "set up", "or open the", "Game Day app"}, qr, true};
+    default:
+      return {{wide ? "Connecting to" : "Connecting", name, "", ""}, false, true};
+  }
 }
 
 }  // namespace espn
