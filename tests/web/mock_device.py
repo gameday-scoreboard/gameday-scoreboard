@@ -38,7 +38,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          204 when ?seq= is the current one. The picture is a frame
                          in a color for the page in Select Page with a bar that
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
-                         exists (for screenshots). fail "screen" is firmware
+                         exists (for screenshots). {"drawn":"dark"} while the light
+                         is off or night_now is "off", {"drawn":"effects"} on
+                         Effects. fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
                          or "128x128", draws a bigger panel's screen
@@ -2622,6 +2624,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown route"})
             if "screen_starting" in FAIL:
                 return self._json(409, {"error": "starting"})
+            # screen_answer.h: a dark screen first, then Effects
+            light = next(e for e in ENTITIES if e["domain"] == "light")
+            if light["state"] != "ON" or STATE.get("night_now") == "off":
+                return self._json(200, {"drawn": "dark"})
             if entity("Select Page")["value"] == "Effects":
                 return self._json(200, {"drawn": "effects"})
             seq = str(int(time.time() * 2))

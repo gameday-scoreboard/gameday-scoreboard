@@ -43,6 +43,7 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "screen_answer.h"
 #include "screen_mirror.h"
 #include "countdown.h"
 #include "espn_parse.h"
@@ -537,6 +538,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The screen shows nothing: Power off, or the night schedule's screen-off.
   // pages/guard.yaml pauses LVGL on the "screen" action while it is.
   bool screen_dark() { return !(this->power_on_ && this->display_on()) || this->guard_brightness(255) == 0; }
+#ifdef USE_LVGL
+  // pages/guard.yaml, as it pauses LVGL for a dark screen (true) or resumes
+  // it: GET /gameday/screen says the panel is dark in place of the last lit
+  // picture while it is paused (screen_answer.h).
+  void set_screen_paused_dark(bool dark) { this->mirror_.set_dark(dark); }
+#endif
   // pages/smart_board.yaml's gd_sb_pinned, read for showing_now_().
   void set_sb_pinned_ref(const bool *pinned) { this->sb_pinned_ = pinned; }
   // The address at boot, off unless the owner turns it on (PrefsBoot).
