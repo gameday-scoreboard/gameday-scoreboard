@@ -94,6 +94,7 @@
 #include "set_request.h"
 #include "settings_doc.h"
 #include "settings_change.h"
+#include "offline_restart.h"
 #include "startup.h"
 #include "typed_join.h"
 #include "wake.h"
