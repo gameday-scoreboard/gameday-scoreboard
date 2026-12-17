@@ -468,8 +468,8 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
 #ifdef USE_IMPROV_BLE
   // Off Wi-Fi, whether a saved network was in range is half of what the
   // Bluetooth advert says about why the panel can't get back on
-  // (saved_networks/lost_reason.h). A network that hides its name could be
-  // a saved one, so a scan that holds one and no saved name says neither.
+  // (saved_networks/lost_reason.h), with whether a network that hides its
+  // name was in it, which could be a saved one.
   auto *w = wifi::global_wifi_component;
   if (improv_ble::global_improv_component != nullptr && w != nullptr && !w->is_connected()) {
     bool seen = false;
@@ -485,8 +485,7 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
         }
       }
     }
-    if (seen || !hidden)
-      improv_ble::global_improv_component->note_lost_scan(seen);
+    improv_ble::global_improv_component->note_lost_scan(seen, hidden);
   }
 #endif
   this->forget_scan_later_();

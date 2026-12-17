@@ -703,6 +703,18 @@ static void test_lost_reason() {
   CHECK(!join_failure(255));
   CHECK(!join_failure(15 + 256));  // ESP-IDF's reason is 16 bits; no wrap onto 15
 
+  // A network that hides its name, and no saved name: on its own it reads as
+  // not seen (a neighbor's hidden network beside a router that is off), and
+  // after a failed join it keeps the count (the saved network may be the
+  // hidden one, and the failure proved it in range).
+  CHECK(after({E::SCAN_ONLY_HIDDEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_SEEN, E::SCAN_ONLY_HIDDEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::JOIN_FAILS);
+  // A scan with nothing at all still starts over: the hidden one is gone too.
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+
   // The advert's flags byte, worked out by hand: 0x80 always, 0x01 with a
   // saved network, the reason times 2 on top.
   CHECK(advert_flags(false, R::UNKNOWN) == 0x80);
@@ -753,6 +765,7 @@ static void test_lost_gate() {
   on.link_up = true;
   CHECK(!lost_counts(on, E::SCAN_SEEN, 5000));
   CHECK(!lost_counts(on, E::SCAN_NOT_SEEN, 5000));
+  CHECK(!lost_counts(on, E::SCAN_ONLY_HIDDEN, 5000));
   CHECK(lost_counts(on, E::JOIN_FAILED, 5000));
   CHECK(lost_counts(on, E::START_OVER, 5000));
 }

@@ -21,7 +21,11 @@
 // can drop a handshake once. It takes JOIN_FAILS_NEEDED in a row, with no
 // scan between them that lost every saved network. A failed join only ever
 // follows a scan that showed the network, so a scan that shows it keeps the
-// count, and a scan without it starts the count again.
+// count, and a scan without it starts the count again. A network that hides
+// its name could be the saved one: a scan that shows one and no saved name
+// keeps a count already started (a failed join proved a saved network in
+// range) and otherwise reads as not seen, so a neighbor's hidden network
+// doesn't hide a router that is off.
 //
 // Plain C++ with no ESPHome in it, so tests/test_networks.cpp builds it on a PC.
 
@@ -38,6 +42,7 @@ enum class LostReason : uint8_t {
 enum class LostEvent : uint8_t {
   SCAN_SEEN,      // a scan showed one of the saved networks
   SCAN_NOT_SEEN,  // a scan finished without any of them, or found nothing at all
+  SCAN_ONLY_HIDDEN,  // without any of them, but with a network that hides its name
   JOIN_FAILED,    // a join failed for a reason join_failure() accepts
   START_OVER,     // on a network again, or the app's handover began or ended:
                   // what came before is about other networks
@@ -62,6 +67,8 @@ inline uint8_t lost_step(uint8_t state, LostEvent e) {
       return (uint8_t) ((fails << LOST_FAILS_SHIFT) | LOST_SCAN_SEEN);
     case LostEvent::SCAN_NOT_SEEN:
       return LOST_SCAN_NOT_SEEN;
+    case LostEvent::SCAN_ONLY_HIDDEN:
+      return fails > 0 ? (uint8_t) ((fails << LOST_FAILS_SHIFT) | LOST_SCAN_SEEN) : LOST_SCAN_NOT_SEEN;
     case LostEvent::JOIN_FAILED: {
       const uint8_t more = fails < JOIN_FAILS_NEEDED ? fails + 1 : fails;
       return (uint8_t) ((more << LOST_FAILS_SHIFT) | LOST_SCAN_SEEN);
@@ -142,6 +149,7 @@ inline bool lost_counts(const LostGate &g, LostEvent e, uint32_t now_ms) {
       return g.quiet_until_ms == 0 || (int32_t) (g.quiet_until_ms - now_ms) <= 0;
     case LostEvent::SCAN_SEEN:
     case LostEvent::SCAN_NOT_SEEN:
+    case LostEvent::SCAN_ONLY_HIDDEN:
       return !g.link_up;
     case LostEvent::START_OVER:
     default:

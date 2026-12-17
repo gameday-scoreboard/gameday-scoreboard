@@ -117,9 +117,12 @@ class ImprovBLEComponent final : public Component,
   void set_restore_networks(std::function<void()> &&restore) { this->restore_networks_ = std::move(restore); }
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks
-  // was in it. From components/saved_networks, on the main loop.
-  void note_lost_scan(bool seen) {
-    this->lost_note_(seen ? wifi_list::LostEvent::SCAN_SEEN : wifi_list::LostEvent::SCAN_NOT_SEEN);
+  // was in it; hidden: a network that hides its name was. From
+  // components/saved_networks, on the main loop.
+  void note_lost_scan(bool seen, bool hidden) {
+    this->lost_note_(seen     ? wifi_list::LostEvent::SCAN_SEEN
+                     : hidden ? wifi_list::LostEvent::SCAN_ONLY_HIDDEN
+                              : wifi_list::LostEvent::SCAN_NOT_SEEN);
   }
 #endif
   // GAMEDAY: end
