@@ -889,17 +889,25 @@ void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
 }
 
 void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
-  const uint32_t now = millis();
-  // A quiet that is over is cleared, so a turn of millis() later it can't
-  // read as ahead again (wifi_list::quiet_over()). Only the value read here:
-  // a new one set meanwhile stays.
-  uint32_t quiet = this->lost_quiet_until_.load();
-  if (quiet != 0 && wifi_list::quiet_over(quiet, now) && this->lost_quiet_until_.compare_exchange_strong(quiet, 0))
-    quiet = 0;
+  // Read in this order: the tries' flags, then the quiet, then the time. A
+  // try's end sets the quiet before it clears its flag (on_wifi_connect_timeout_(),
+  // set_trying_unsaved()), so a failed join that races it sees one or the
+  // other, and a quiet set a moment ago is never read against an older time.
   wifi_list::LostGate g;
   g.handover = this->lost_handover_.load();
   g.unsaved = this->lost_unsaved_.load();
   g.link_up = this->lost_link_up_.load();
+  uint32_t quiet = this->lost_quiet_until_.load();
+  uint32_t now = millis();
+  // A quiet that is over is cleared, so a turn of millis() later it can't
+  // read as ahead again (wifi_list::quiet_over()). Only the value read here:
+  // a new one set meanwhile stays, and is read against the time now.
+  if (quiet != 0 && wifi_list::quiet_over(quiet, now)) {
+    if (this->lost_quiet_until_.compare_exchange_strong(quiet, 0))
+      quiet = 0;
+    else
+      now = millis();
+  }
   g.quiet_until_ms = quiet;
   if (wifi_list::lost_counts(g, e, now))
     this->lost_event_(e);
