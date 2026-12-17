@@ -334,6 +334,9 @@ jobs:
           fi
           echo "summary=$summary" >> "$GITHUB_OUTPUT"
           echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: buildkit from a mirror, pinned
+        if: needs.changes.outputs.firmware == 'true'
+        uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         if: needs.changes.outputs.firmware == 'true'
         id: esphome
@@ -593,6 +596,8 @@ jobs:
             yaml: firmware/gameday-demo.yaml
     steps:
       - uses: actions/checkout@v7
+      - name: buildkit from a mirror, pinned
+        uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
         uses: esphome/build-action@v7

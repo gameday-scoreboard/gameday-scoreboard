@@ -61,6 +61,24 @@ static int find_hex(const Sky &s, const char *hex) {
   return -1;
 }
 
+// The page coming up after a long time down forgets the reads from before:
+// their millis() stamps come round again 49.7 days on and would read as
+// fresh (in.fresh, fl_due_'s adsb.lol gap). The time down is 64-bit.
+static void test_up_forgets() {
+  const uint32_t read = 0xFFFF0000u;           // the last read, just before the wrap
+  const uint64_t down = (uint64_t) read + 5000;  // the page went down 5 s later
+  // Back after 20 s: the read is still fresh and kept.
+  CHECK(!fl_up_forgets(down, down + 20000));
+  CHECK(!fl_up_forgets(down, down + kFlStaleMs - 1));
+  CHECK(fl_up_forgets(down, down + kFlStaleMs));
+  // Back 49.7 days later, a minute past the read's millis(): the 32-bit sum
+  // calls it fresh, the 64-bit time down forgets it.
+  const uint64_t up = (uint64_t) read + (1ull << 32) + 60000;
+  const uint32_t now = (uint32_t) up;
+  CHECK(now - read < kFlStaleMs);
+  CHECK(fl_up_forgets(down, up));
+}
+
 static void test_urls() {
   CHECK_STR(point_url(32.95457, -97.01501, 25), "https://api.adsb.lol/v2/point/32.95/-97.02/25");
   CHECK_STR(point_url(-0.001, 0.004, 5), "https://api.adsb.lol/v2/point/0.00/0.00/5");
@@ -856,6 +874,7 @@ static void test_look_pick() {
 
 int main() {
   test_look_pick();
+  test_up_forgets();
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();

@@ -87,8 +87,8 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // A skipped night (night.h) outlives a restart inside it, the nightly update's
-// among them, but not a power cut, which leaves this memory random: hence
-// the mark.
+// among them, but not a power cut: forget_rtc_after_power() drops it then,
+// and the mark catches memory a cut left random.
 struct NightSkipRtc {
   uint32_t mark;
   int64_t until;
@@ -128,9 +128,25 @@ static bool wake_mark_known(uint32_t mark) {
 }
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
+// ESP-IDF never clears RTC_NOINIT memory, and a short power cut can leave a
+// mark whole (health.h, rtc_state_kept). A start from power drops both
+// records, so the panel comes on and a skipped night ends, as after any
+// power cut. Runs from on_boot and from setup(); the second call finds
+// nothing left to clear.
+static void forget_rtc_after_power() {
+  if (::espn::rtc_state_kept((int) esp_reset_reason()))
+    return;
+  night_skip_rtc.mark = 0;
+  wake_rtc.mark = 0;
+}
+
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
 // them, but accepts curl.
 static const char *const USER_AGENT = "curl/8.0";
+// What every ESPN read accepts, and the reply headers it keeps (lower case,
+// as the readers ask for them).
+static const char *const ESPN_ACCEPT = "application/json";
+static const char *const ESPN_KEEP[] = {"retry-after", "content-encoding"};
 // adsb.lol and adsbdb ask callers to say who they are.
 #ifdef ESPHOME_PROJECT_VERSION
 static const char *const FL_USER_AGENT = "GameDayScoreboard/" ESPHOME_PROJECT_VERSION " (+https://gameday-scoreboard.com)";
@@ -255,12 +271,12 @@ class EspnConn {
   EspnConn(const EspnConn &) = delete;
   EspnConn &operator=(const EspnConn &) = delete;
 
-  // Sends a GET. Returns the reply once its headers are in, whatever its
+  // Sends a GET, asking for gzip when gzip is set, with open_()'s headers
+  // (ESPN_ACCEPT, the client's USER_AGENT) and keeping the reply headers
+  // ESPN_KEEP names. Returns the reply once its headers are in, whatever its
   // status, or nullptr when no answer came. A request on a connection the
   // server had already closed gets one more try on a new connection.
-  std::shared_ptr<http_request::HttpContainer> get(const std::string &url,
-                                                   const std::vector<http_request::Header> &headers,
-                                                   const std::vector<std::string> &collect, uint32_t timeout_ms);
+  std::shared_ptr<http_request::HttpContainer> get(const std::string &url, bool gzip, uint32_t timeout_ms);
   // Connections opened so far.
   uint32_t connects() const { return this->connects_; }
   // A client is set up, open or not: its buffers are held.
@@ -278,9 +294,11 @@ class EspnConn {
   static esp_err_t event_(esp_http_client_event_t *evt);
 
   esp_http_client_handle_t client_{nullptr};
-  // While a reply's headers come in: the reply, and the headers to keep.
+  // While a reply's headers come in, the reply that keeps them.
   Reply *reply_{nullptr};
-  const std::vector<std::string> *collect_{nullptr};
+  // Whether client_ asks for gzip now; set with the client, changed only when
+  // a read wants the other (setting a header frees and copies its value).
+  bool gzip_set_{false};
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
   uint32_t connects_{0};
@@ -345,22 +363,18 @@ esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
     return ESP_OK;
   if (evt->event_id == HTTP_EVENT_ON_CONNECTED)
     self->connects_++;
-  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && self->collect_ != nullptr &&
-           evt->header_key != nullptr && evt->header_value != nullptr) {
-    std::string name = str_lower_case(evt->header_key);
-    for (const auto &c : *self->collect_)
-      if (c == name) {
-        self->reply_->add_header(std::move(name), evt->header_value);
+  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && evt->header_key != nullptr &&
+           evt->header_value != nullptr) {
+    for (const char *keep : ESPN_KEEP)
+      if (strcasecmp(evt->header_key, keep) == 0) {
+        self->reply_->add_header(keep, evt->header_value);
         break;
       }
   }
   return ESP_OK;
 }
 
-std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &url,
-                                                           const std::vector<http_request::Header> &headers,
-                                                           const std::vector<std::string> &collect,
-                                                           uint32_t timeout_ms) {
+std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &url, bool gzip, uint32_t timeout_ms) {
   if (!network::is_connected())
     return nullptr;
   // The client changes host by itself (esp_http_client_set_url closes the
@@ -388,23 +402,29 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       if (this->client_ == nullptr)
         return nullptr;
       this->https_ = https;
+      esp_http_client_set_header(this->client_, "Accept", ESPN_ACCEPT);
+      this->gzip_set_ = false;
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
-    // Headers stay set on the client from one read to the next.
-    esp_http_client_delete_header(this->client_, "Accept-Encoding");
-    for (const auto &h : headers)
-      esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
+    // Headers stay set on the client from one read to the next, so only a
+    // change of gzip touches them: setting one frees its value and copies it
+    // anew (IDF's http_header_set), in internal RAM.
+    if (gzip != this->gzip_set_) {
+      if (gzip)
+        esp_http_client_set_header(this->client_, "Accept-Encoding", "gzip");
+      else
+        esp_http_client_delete_header(this->client_, "Accept-Encoding");
+      this->gzip_set_ = gzip;
+    }
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
     auto reply = std::make_shared<Reply>(this->client_, &this->live_);
     this->reply_ = reply.get();
-    this->collect_ = &collect;
     const bool reused = this->live_;
     int64_t length = -1;
     if (esp_http_client_open(this->client_, 0) == ESP_OK)
       length = esp_http_client_fetch_headers(this->client_);
     this->reply_ = nullptr;
-    this->collect_ = nullptr;
     const int status = esp_http_client_get_status_code(this->client_);
     if (length >= 0 && status > 0) {
       this->live_ = true;
@@ -788,6 +808,16 @@ void GamedayComponent::setup() {
       // After a power cut the clock starts here: the night schedule
       // applies now, not at the next tick.
       this->night_tick_();
+#ifdef USE_ESP32
+      // ESPHome 2026.11's SNTP also calls this from its first loop when a
+      // restart kept the clock, with no server asked (sntp_component.cpp,
+      // loop()); seen on a bench with the time server at an address that
+      // never answers. Only a server's answer leaves ESP-IDF's status
+      // COMPLETED (lwip/apps/sntp/sntp.c, sntp_sync_time()).
+      if (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED)
+        return;
+#endif
+      this->time_server_answered_ = true;  // the Date header is no longer read again (clock_reread_due_)
       if (!this->clock_approx_)
         return;
       ESP_LOGI(TAG, "Time server answered: clock no longer approximate");
@@ -805,6 +835,7 @@ void GamedayComponent::setup() {
   // A restart keeps the clock, and the nightly update restarts inside the
   // default hours: the boot screen goes to the night's brightness on the
   // first loop rather than at full brightness until the first tick, 10 s on.
+  forget_rtc_after_power();
   if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
     this->night_skip_until_ = night_skip_rtc.until;
   this->defer([this]() { this->night_tick_(); });
@@ -1587,6 +1618,7 @@ void GamedayComponent::fx_between_tick_() {
   if (now - this->fx_between_ms_ < 250)
     return;
   this->fx_between_ms_ = now;
+  this->say_up_(now);  // ends a banner whose seconds are over, clock or not (message.h say_up)
   this->fx_between_check_(now);
   // After the check, so a holiday is on an effect the panel just put up
   // before its first frame.
@@ -3342,6 +3374,16 @@ void GamedayComponent::loop() {
       return;
     }
   }
+  // The clock checked against ESPN's Date header while no time server has
+  // answered this boot, the same way, whatever page is up: the clock is on
+  // every one, and the board's next read can be hours off.
+  if (!side_wait && network::is_connected() && this->clock_reread_due_() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->clock_reread_ms_ = ::espn::ms_stamp(millis());
+    this->start_clock_job_();
+    this->clock_check_ = true;
+    return;
+  }
   if ((int32_t) (millis() - this->next_fetch_ms_) < 0)
     return;
   if (!network::is_connected() || !this->clock_set_()) {
@@ -3443,26 +3485,60 @@ void GamedayComponent::start_clock_job_() {
   this->start_worker_();
 }
 
+// Once at boot with no clock, and again once a day while no time server
+// has answered this boot (clock_reread_due_).
 void GamedayComponent::apply_clock_job_() {
   const Job &j = this->job_;
-  this->schedule_next_(0);
-  if (this->clock_set_())
+  const bool again = this->clock_check_;  // a check of a set clock, not the boot's read
+  this->clock_check_ = false;
+  if (!again)
+    this->schedule_next_(0);  // the board's first read, now there is a clock; a check leaves its time be
+  if (this->time_server_answered_)
     return;  // a time server answered meanwhile
   if (j.clock_epoch == 0) {
-    ESP_LOGW(TAG, "Clock not set yet and no date from ESPN; trying again in %us",
-             (unsigned) (HTTP_CLOCK_RETRY / 1000));
+    if (again)
+      ESP_LOGW(TAG, "No date from ESPN to check the clock against; trying again in %u min",
+               (unsigned) (::espn::kClockRereadRetryMs / 60000));
+    else
+      ESP_LOGW(TAG, "Clock not set yet and no date from ESPN; trying again in %us",
+               (unsigned) (HTTP_CLOCK_RETRY / 1000));
     return;
   }
   // The header is in whole seconds, so on average half a second behind when
   // it was sent. Add that and the time since it arrived.
   int64_t ms = j.clock_epoch * 1000 + 500 + (int64_t) (millis() - j.clock_got_ms);
   struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  const int64_t step = ms - ((int64_t) tv.tv_sec * 1000 + tv.tv_usec / 1000);
   tv.tv_sec = (time_t) (ms / 1000);
   tv.tv_usec = (suseconds_t) ((ms % 1000) * 1000);
   settimeofday(&tv, nullptr);
-  this->clock_approx_ = true;
-  ESP_LOGI(TAG, "No time server answer %us after Wi-Fi: clock set from ESPN's Date header until one answers",
-           (unsigned) ((millis() - this->wifi_up_ms_) / 1000));
+  this->clock_read_ms_ = ::espn::ms_stamp(millis());
+  if (!again) {
+    this->clock_approx_ = true;
+    ESP_LOGI(TAG, "No time server answer %us after Wi-Fi: clock set from ESPN's Date header until one answers",
+             (unsigned) ((millis() - this->wifi_up_ms_) / 1000));
+    return;
+  }
+  ESP_LOGI(TAG, "No time server answer this boot: clock set from ESPN's Date header again, moved %lld ms",
+           (long long) step);
+  if (!this->clock_approx_) {
+    this->clock_approx_ = true;  // a restart kept the clock; it is ESPN's now
+    this->rebuild_state_(&this->last_fields_);
+  }
+}
+
+bool GamedayComponent::clock_reread_due_() const {
+  const uint32_t now = millis();
+  ::espn::ClockReread c;
+  c.clock_set = this->clock_set_();
+  c.server_answered = this->time_server_answered_;
+  c.up_ms = now;
+  c.read = this->clock_read_ms_ != 0;
+  c.since_read_ms = now - this->clock_read_ms_;
+  c.tried = this->clock_reread_ms_ != 0;
+  c.since_try_ms = now - this->clock_reread_ms_;
+  return ::espn::clock_reread_due(c);
 }
 
 void GamedayComponent::fire_action_(const std::string &name) {
@@ -4041,6 +4117,7 @@ void GamedayComponent::save_night_skip_() {
 }
 
 bool GamedayComponent::asleep_at_boot() {
+  forget_rtc_after_power();
   if (!wake_mark_known(wake_rtc.mark))
     return false;
   ::espn::WakeState s;
@@ -5049,22 +5126,26 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
 
 std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
                                                                      EspnConn *conn) {
-  std::vector<http_request::Header> headers = {
-      {"User-Agent", USER_AGENT},
-      {"Accept", "application/json"},
-  };
-  if (fetch != nullptr && fetch->work() != nullptr)
-    headers.push_back({"Accept-Encoding", "gzip"});
+  const bool gzip = fetch != nullptr && fetch->work() != nullptr;
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two
   // are never open at once.
   EspnConn *kept = this->kept_conn_();
   if (kept != nullptr && kept != conn)
     kept->close();
-  const std::vector<std::string> collect = {"retry-after", "content-encoding"};
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
-  auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
-                                   : this->http_->get(url, headers, collect);
+  std::shared_ptr<http_request::HttpContainer> container;
+  if (conn != nullptr) {
+    // A kept connection sets its headers from constants (EspnConn::get), so
+    // the reads of a live game build no header lists.
+    container = conn->get(url, gzip, this->http_->get_timeout());
+  } else {
+    // http_request takes lists; it sets up a new client for each read anyway.
+    std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", ESPN_ACCEPT}};
+    if (gzip)
+      headers.push_back({"Accept-Encoding", "gzip"});
+    container = this->http_->get(url, headers, {ESPN_KEEP[0], ESPN_KEEP[1]});
+  }
   // A read through http_request opens its own connection, when it gets an
   // answer; a kept one counts each connect it made (EspnConn::event_).
   this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
@@ -6179,7 +6260,7 @@ void GamedayComponent::apply_job_() {
   // on it (followed_game_live_). On a picked page the night schedule and the
   // wake go by the game on the board instead (owner_live_night).
   if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
-    this->game_read_ms_ = millis();
+    this->game_read_ms_ = ::espn::ms_stamp(millis());
     // A job that read no game (a cup's team read, the season list, the
     // leaders, a day of finals, golf, a switch from the kept list) says
     // nothing about the last one that did.
@@ -7614,15 +7695,18 @@ void GamedayComponent::run_wx_job_() {
   Job &j = this->job_;
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}};
   this->wx_requests_++;
-  ESP_LOGD(TAG, "Weather: %s", j.wx_url.c_str());
+  // The address carries the town's coordinates, so it stays out of the log,
+  // which the device page streams to the network and the problem report
+  // keeps.
+  ESP_LOGD(TAG, "Weather: reading the forecast");
   auto container = this->http_->get(j.wx_url, headers, {"retry-after"});
   if (container == nullptr) {
-    ESP_LOGW(TAG, "Weather: no answer from %s", j.wx_url.c_str());
+    ESP_LOGW(TAG, "Weather: no answer from Open-Meteo");
     return;
   }
   j.wx_status = container->status_code;
   if (container->status_code != 200) {
-    ESP_LOGW(TAG, "Weather: HTTP %d for %s", container->status_code, j.wx_url.c_str());
+    ESP_LOGW(TAG, "Weather: HTTP %d from Open-Meteo", container->status_code);
     j.wx_retry_after_ms = ::espn::parse_retry_after_ms(container->get_response_header("retry-after"));
     container->end();
     return;
@@ -7690,9 +7774,9 @@ void GamedayComponent::apply_wx_job_() {
       memcpy(this->wx_.country, j.wx_place.country.data(), 2);
     this->wx_.lat = j.wx_place.lat;
     this->wx_.lon = j.wx_place.lon;
-    ESP_LOGI(TAG, "Weather: %s is %s (%.4f, %.4f)", this->wx_.town,
-             this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows", (double) this->wx_.lat,
-             (double) this->wx_.lon);
+    // The town, not its coordinates: the log is streamed to the network.
+    ESP_LOGI(TAG, "Weather: %s is %s", this->wx_.town,
+             this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows");
     this->save_wx_();  // rebuilds the state; the forecast read is due now
     if (this->walk_home_up_())
       this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
@@ -7751,8 +7835,7 @@ void GamedayComponent::apply_where_job_() {
   this->wx_lookup_status_ = 200;
   this->wx_page_.town_by = kTownByGuess;
   this->wx_page_pref_.save(&this->wx_page_);
-  ESP_LOGI(TAG, "Weather: guessed %s from the internet address (%.4f, %.4f)", this->wx_.place,
-           (double) this->wx_.lat, (double) this->wx_.lon);
+  ESP_LOGI(TAG, "Weather: guessed %s from the internet address", this->wx_.place);
   this->save_wx_();  // rebuilds the state; the forecast read is due now
 }
 
@@ -7987,8 +8070,7 @@ void GamedayComponent::apply_kick_job_() {
     const ::espn::WxKicks::Venue &v =
         this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
     if (v.found)
-      ESP_LOGI(TAG, "Kickoff forecast: %s is %s (%.4f, %.4f)", v.place.c_str(), j.wx_place.name.c_str(),
-               (double) v.lat, (double) v.lon);
+      ESP_LOGI(TAG, "Kickoff forecast: %s is %s", v.place.c_str(), j.wx_place.name.c_str());
     else {
       // The town in an info line only: warnings go into the problem report.
       ESP_LOGW(TAG, "Kickoff forecast: Open-Meteo doesn't know the panel's town, so no forecast of its own");
@@ -8206,6 +8288,15 @@ void GamedayComponent::fl_tick_() {
     return;
   this->fl_on_ = on;
   this->fl_on_ms_ = now;
+  if (!on) {
+    this->fl_down_ms_ = millis_64();
+  } else if (::espn::fl_up_forgets(this->fl_down_ms_, millis_64())) {
+    // The old reads are stale, and their stamps would read as fresh again
+    // 49.7 days on: read anew now.
+    this->fl_read_ms_ = 0;
+    this->fl_rx_ms_ = 0;
+    this->fl_lol_ms_ = 0;
+  }
   ESP_LOGI(TAG, on ? "Flights: up, reading the planes near home" : "Flights: down, no more reads");
   this->rebuild_state_(&this->last_fields_);
 }
@@ -9154,8 +9245,8 @@ std::string GamedayComponent::live_word_() const {
 // The cards for the leagues this mode reads. The card on the board stays up
 // until its time is over; a rotation with nothing up yet starts now.
 void GamedayComponent::recap_rebuild_() {
-  this->recap_cards_ = ::espn::recap_cards(this->recap_days_, this->recap_leagues_(), this->recap_next_kickoff_() != 0,
-                                           (int64_t) this->time_->timestamp_now());
+  ::espn::recap_fill_cards(this->recap_cards_, this->recap_days_, this->recap_leagues_(),
+                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now());
   if (!this->recap_on_)
     return;
   if (this->recap_step_ >= this->recap_cards_.size())
@@ -10152,6 +10243,7 @@ void GamedayComponent::say(const std::string &text, int secs, uint8_t mark) {
   this->say_secs_ = ::espn::clamp_say_secs(secs);
   this->say_mark_ = mark;
   this->say_ms_ = millis();
+  this->say_on_ = !this->say_text_.empty();
   if (this->say_text_.empty())
     ESP_LOGI(TAG, "Banner down");
   else
@@ -10225,8 +10317,10 @@ void GamedayComponent::set_hook_(const std::string *url, int pregame) {
   p.pregame = this->pregame_min_;
   this->hook_pref_.save(&p);
   this->sync_prefs_();
+  // "set", never the address: a Home Assistant webhook's address is all it
+  // takes to post to it, and the log is streamed to the network.
   ESP_LOGI(TAG, "Game events: webhook %s, reminder %u min before the start",
-           this->hook_url_.empty() ? "off" : this->hook_url_.c_str(), (unsigned) this->pregame_min_);
+           this->hook_url_.empty() ? "off" : "set", (unsigned) this->pregame_min_);
   this->rebuild_state_(&this->last_fields_);
 }
 
@@ -10295,7 +10389,7 @@ void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
   auto *api = api::global_api_server;
   if (api != nullptr && api->is_connected()) {
     ::espn::HaFields fields = ::espn::ha_event_fields(e);
-    fields.emplace_back("panel", panel);
+    fields.emplace_back("panel", ::espn::ha_text(panel));
     const std::string name = std::string("esphome.gameday_") + kind;
     api::HomeassistantActionRequest req;
     // ESPHome 2026.11 turned these fields into ProgmemStringRef, which takes a
@@ -10308,7 +10402,7 @@ void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
     for (const auto &kv : fields) {
       auto &m = req.data.emplace_back();
       m.key = Field(StringRef(kv.first));
-      m.value = Field(StringRef(kv.second));
+      m.value = Field(StringRef(kv.second.data(), kv.second.size()));
     }
     api->send_homeassistant_action(req);
   }
@@ -10372,7 +10466,8 @@ void GamedayComponent::send_test_event_() {
   this->send_game_event_(e);
 }
 
-void GamedayComponent::queue_hook_(std::string body) {
+void GamedayComponent::queue_hook_(PsString body) {
+  this->hook_queue_.reserve(kHookQueueMax);  // once: the queue never grows past it
   if (this->hook_queue_.size() >= kHookQueueMax) {
     this->hook_queue_.erase(this->hook_queue_.begin());
     this->hook_dropped_++;
@@ -10391,13 +10486,12 @@ void GamedayComponent::hook_tick_() {
     if (status >= 200 && status < 300) {
       ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
     } else if (status == 0) {
-      ESP_LOGW(TAG, "Webhook: no answer from %s (%u bytes of the post's stack unused)", this->hook_task_url_.c_str(),
-               stack_left);
+      ESP_LOGW(TAG, "Webhook: no answer from the webhook address (%u bytes of the post's stack unused)", stack_left);
     } else {
-      ESP_LOGW(TAG, "Webhook: HTTP %d from %s (%u bytes of the post's stack unused)", status,
-               this->hook_task_url_.c_str(), stack_left);
+      ESP_LOGW(TAG, "Webhook: HTTP %d from the webhook address (%u bytes of the post's stack unused)", status,
+               stack_left);
     }
-    std::string().swap(this->hook_task_body_);
+    PsString().swap(this->hook_task_body_);
     this->rebuild_state_(&this->last_fields_);  // the page shows how the last post went
   }
   if (this->hook_queue_.empty())
@@ -10422,7 +10516,7 @@ void GamedayComponent::hook_tick_() {
   if (!this->hook_task_.create(&GamedayComponent::hook_task_fn_, "gameday_hook", 6144, this, 1, true)) {
     ESP_LOGW(TAG, "Webhook: could not start the post task (largest free PSRAM block %u bytes)",
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
-    std::string().swap(this->hook_task_body_);
+    PsString().swap(this->hook_task_body_);
     this->hook_running_ = false;
     this->hook_dropped_++;
   }
@@ -10504,7 +10598,8 @@ void GamedayComponent::set_msg_(const std::string *text, const std::string *url,
   p.every = this->msg_every_;
   this->msg_pref_.save(&p);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Message card: %s, every %u min", !this->msg_url_.empty() ? this->msg_url_.c_str()
+  // A list address can carry a sharing key, so the log only says one is set.
+  ESP_LOGI(TAG, "Message card: %s, every %u min", !this->msg_url_.empty() ? "a list address"
                                                   : !this->msg_text_.empty() ? "own text" : "off",
            (unsigned) this->msg_every_);
   this->msg_reset_();
@@ -10663,12 +10758,12 @@ void GamedayComponent::run_msg_job_() {
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "text/plain"}};
   auto container = this->http_->get(j.msg_url, headers);
   if (container == nullptr) {
-    ESP_LOGW(TAG, "Message list: no answer from %s", j.msg_url.c_str());
+    ESP_LOGW(TAG, "Message list: no answer from the list address");
     return;
   }
   j.msg_status = container->status_code;
   if (container->status_code != 200) {
-    ESP_LOGW(TAG, "Message list: HTTP %d for %s", container->status_code, j.msg_url.c_str());
+    ESP_LOGW(TAG, "Message list: HTTP %d from the list address", container->status_code);
     container->end();
     return;
   }
@@ -10762,7 +10857,7 @@ void GamedayComponent::top25_hide_() {
   this->top25_head_.clear();
   this->top25_col_[0].clear();
   this->top25_col_[1].clear();
-  this->top25_since_ms_ = millis();
+  this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");  // gd_top25_card in firmware/pages/gameday-live.yaml
 }
 
@@ -10774,7 +10869,7 @@ void GamedayComponent::top25_show_() {
   for (uint32_t c = 0; c < 2; c++)
     this->top25_col_[c] = c < this->top25_cols_ ? ::espn::top25_column(l, p, this->top25_page_, this->top25_cols_, c)
                                                 : std::string();
-  this->top25_since_ms_ = millis();
+  this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");
 }
 
@@ -11249,7 +11344,7 @@ void GamedayComponent::golf_hide_() {
   GolfCard &c = *this->golf_;
   c.shown = false;
   c.head[0] = '\0';
-  c.since_ms = millis();
+  c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
   this->fire_action_("golf");  // gd_golf_card in firmware/pages/gameday-live.yaml
 }
 
@@ -11269,7 +11364,7 @@ void GamedayComponent::golf_show_() {
   for (int k = 0; k < 3; k++)
     ::espn::golf_card_col(t, k, c.col[k]);
   c.name_x = t.name_x;
-  c.since_ms = millis();
+  c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
   this->fire_action_("golf");
 }
 

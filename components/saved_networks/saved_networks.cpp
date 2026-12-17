@@ -430,6 +430,7 @@ void SavedNetworks::scan() {
         this->scanned_n_ = 0;
         this->scanned_ms_ = std::max<uint32_t>(millis(), 1);
       }
+      this->forget_scan_later_();
       this->end_scan_();
     });
   });
@@ -444,6 +445,7 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->fill_scanned_(results);
   }
+  this->forget_scan_later_();
   if (this->scanning_) {
     this->cancel_timeout("scan");
     this->end_scan_();
@@ -495,6 +497,18 @@ void SavedNetworks::fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanR
   }
   this->scanned_n_ = n;
   this->scanned_ms_ = std::max<uint32_t>(millis(), 1);
+}
+
+// The scan and the failed switch are judged by their age in millis(), which
+// comes round every 49.7 days: a scan seven weeks old would read as new for
+// SEEN_MS. So each is forgotten once its time is up, on ESPHome's timers,
+// which don't come round.
+void SavedNetworks::forget_scan_later_() {
+  this->set_timeout("seen", SEEN_MS, [this]() {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->scanned_n_ = 0;
+    this->scanned_ms_ = 0;
+  });
 }
 
 void SavedNetworks::end_scan_() {
@@ -610,6 +624,7 @@ void SavedNetworks::switch_timeout_() {
     this->switch_from_ = {};
   }
   this->switch_failed_ms_ = std::max<uint32_t>(millis(), 1);
+  this->set_timeout("failed", FAILED_MS, [this]() { this->switch_failed_ms_ = 0; });  // as forget_scan_later_()
   this->switching_ = false;
   // The names in info lines only, as in pending_timeout_().
   if (from.ssid[0] != '\0') {

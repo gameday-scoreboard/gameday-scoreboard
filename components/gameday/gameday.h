@@ -636,8 +636,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Game-day wake and After the game (wake.h). The Power switch tells the
   // component when it turns on or off; the component asks for a turn with
   // the "wake_on" and "wake_off" actions. A panel After the game turned off
-  // stays off through a restart (the nightly update): on_boot asks
-  // asleep_at_boot() before the panel lights.
+  // stays off through a restart (the nightly update), not a power cut:
+  // on_boot asks asleep_at_boot() before the panel lights.
   void set_power(bool on);
   static bool asleep_at_boot();
   // "Follow beta": the update entity reads the beta manifest instead of the
@@ -953,11 +953,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int say_secs_{::espn::kSayDefaultSecs};
   // When the banner went up. say_text_ keeps its words after
   // firmware/pages/message.yaml takes it down, so this says whether it is
-  // still up (say_up_).
+  // still up (say_up_). say_on_ is false once its seconds have passed.
   uint32_t say_ms_{0};
-  bool say_up_(uint32_t now) const {
-    return !this->say_text_.empty() && now - this->say_ms_ < (uint32_t) this->say_secs_ * 1000u;
-  }
+  bool say_on_{false};
+  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_secs_); }
   uint8_t say_mark_{0};
   // The entries on hand, [msg_from_, msg_from_ + msg_n_), one per line:
   // the saved text, or one read's window of the list (PSRAM).
@@ -1228,9 +1227,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void library_start_();          // makes lib_view_, once the store is ready
   bool library_playing_() const;  // the library, not the four slots, has the picture card
   void library_tick_();
-  bool library_show_(const ::espn::LibItem &it);  // the picture card
+  bool library_show_(const ::espn::LibItem &it);  // the picture card: starts reading its file
+  void library_show_in_();                        // the card's file is in: puts it up
   void library_hide_();
-  void library_now_(uint32_t id);   // Show now
+  void library_now_(uint32_t id);   // Show now: starts reading its file
+  bool library_now_in_();           // Show now's file is in: puts it up
+  void library_load_tick_();        // a piece of the file loading, each loop pass
+  size_t library_load_held_() const;  // web server task: the block that load holds
+  // Show now's picture: written by the web server task (media_http.cpp),
+  // taken by the main loop (library_tick_) with exchange, so the last tap
+  // wins and taps before the loop takes one make one load. 0 when none waits.
+  std::atomic<uint32_t> now_want_{0};
   void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms);
   bool library_reload_(int slot, const ::espn::LibItem &it);  // a picture Show now took down
   void library_now_end_(bool tell = true);  // tell: fire "show_now_done" for pages/effects.yaml
@@ -1601,6 +1608,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
   uint32_t fl_on_ms_{0};   // when it came up, for the card's and the list's turns
+  uint64_t fl_down_ms_{0};  // millis_64() when it last went down, 0 before the first time
   uint32_t fl_tick_ms_{0};
   // millis() of the last good read of the planes, 0 = none. Written by the
   // main loop, as fl_fail_ms_ and fl_backoff_ms_ are; the web server task
@@ -2656,16 +2664,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with the first post and then waits for the next: a task started and
   // ended per post kept about 42 bytes of internal RAM each time.
   static constexpr size_t kHookQueueMax = 6;
-  std::vector<std::string> hook_queue_;  // main loop only
+  ::espn::PsVector<PsString> hook_queue_;  // main loop only; bodies in PSRAM (ha_webhook_json)
   StaticTask hook_task_;  // stack in PSRAM
-  std::string hook_task_url_, hook_task_body_;  // set before the task is woken, read only by it
+  std::string hook_task_url_;  // set before the task is woken, read only by it
+  PsString hook_task_body_;    // the same
   std::atomic<bool> hook_running_{false};
   std::atomic<bool> hook_task_done_{false};
   std::atomic<int> hook_task_status_{0};
   std::atomic<uint32_t> hook_task_stack_{0};  // bytes of the task's stack it never used
   int hook_status_{-1};  // the last post's HTTP status, 0 no answer, -1 none yet
   uint32_t hook_sent_{0}, hook_dropped_{0};
-  void queue_hook_(std::string body);
+  void queue_hook_(PsString body);
   void hook_tick_();  // main loop: starts the next post, collects the last
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
@@ -2903,6 +2912,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t sntp_asked_ms_{0};   // millis() of the last nudge to the time server, 0 = none since Wi-Fi came up
   uint32_t http_clock_ms_{0};   // millis() of the last Date header read, 0 = none since Wi-Fi came up
   bool clock_approx_{false};    // the clock came from ESPN's Date header and no time server has answered since
+  bool time_server_answered_{false};  // a time server has set the clock this boot (on_time_sync)
+  uint32_t clock_read_ms_{0};   // millis() when the Date header last set the clock, 0 = not this boot
+  uint32_t clock_reread_ms_{0};  // millis() of the last read of it once the clock was set, 0 = none
+  bool clock_reread_due_() const;
+  bool clock_check_{false};     // the clock job running is clock_reread_due_()'s, not the boot's
   bool clock_wait_shown_{false};
   bool clock_late_shown_{false};  // the board has said "No internet" since Wi-Fi came up
   // millis() since the loop saw Wi-Fi come up with no clock, 0 off Wi-Fi.
@@ -3034,8 +3048,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with no team. Finals are kept across live spells and only re-read for a
   // day the panel has not seen; the cards are rebuilt from them.
   bool recap_on_{false};
-  std::vector<::espn::RecapDay> recap_days_;    // every league seen, newest day first
-  std::vector<::espn::RecapCard> recap_cards_;  // the leagues this mode reads; index into recap_days_
+  ::espn::RecapDays recap_days_;    // every league seen, newest day first
+  ::espn::RecapCards recap_cards_;  // the leagues this mode reads; index into recap_days_
   size_t recap_step_{0};
   uint32_t recap_step_ms_{0};  // when the card on the board went up, 0 = none yet
   std::string recap_message_, recap_ticker_;
