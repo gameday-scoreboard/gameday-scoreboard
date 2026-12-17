@@ -395,6 +395,33 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
   expect(await libPosts(request)).toHaveLength(0);
 });
 
+// A file dropped on the Pictures tab, made in the page so its type can be empty.
+const drop = (page, name, buffer) => page.evaluate(([name, b64]) => {
+  const dt = new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: "" }));
+  document.querySelector("#pane-pictures").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+}, [name, buffer.toString("base64")]);
+
+test("a video dropped with no type opens the clip sheet by its ending, and other untyped files still say why", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libEmpty")).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  // A desktop browser can hand over a .mov or .mkv with no type at all.
+  for (const name of ["Beach day.MOV", "clip.mkv"]) {
+    await drop(page, name, clip().buffer);
+    await expect(sheet.locator("[data-info]")).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await expect(sheet).toBeHidden();
+  }
+  await expect(page.locator("#libNote")).toBeHidden();
+  // No type and no video ending: tried as a picture, which it isn't.
+  await drop(page, "notes.txt", Buffer.from("not a picture"));
+  await expect(page.locator("#libNote")).toHaveText("That file isn't a picture the browser can open.");
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(0);
+});
+
 test("the library's pictures load only once the Pictures tab opens, each once", async ({ page, request }) => {
   const items = Array.from({ length: 40 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
