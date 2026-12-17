@@ -98,6 +98,10 @@ Under the preview, the sheet says the GIF's size in pixels, its length, frames a
 
 The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
 
+:::note[Coming in the next app update]
+On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
+:::
+
 ### When the library's pictures show
 
 Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round. Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.

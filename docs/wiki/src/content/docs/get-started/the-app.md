@@ -329,6 +329,10 @@ On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library
 :::
 
 :::note[Coming in the next app update]
+On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video clip**, which turns a few seconds of it into a GIF, as the device page does: **Starts at**, **Length** (1 to 10 seconds, 3 to start with), **Fill the screen** and a name, with the GIF playing as the panel will show it and its size, length, frames and file size under it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
+:::
+
+:::note[Coming in the next app update]
 On Android, **Flights** under **Display > Pages** has the device page's Flights settings: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, it shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line and the page's settings show right under it. Flights shows once the panel runs firmware with the Flights page.
 :::
 
