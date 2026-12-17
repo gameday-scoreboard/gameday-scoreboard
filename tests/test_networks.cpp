@@ -712,6 +712,51 @@ static void test_lost_reason() {
   CHECK(advert_flags(true, R::JOIN_FAILS) == 0x85);
 }
 
+// Which events count, by hand: the app's handover and the quiet after it keep
+// failed joins out, and a scan counts only off Wi-Fi.
+static void test_lost_gate() {
+  using E = LostEvent;
+  LostGate off;  // off Wi-Fi, no handover
+  CHECK(lost_counts(off, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(off, E::SCAN_SEEN, 5000));
+  CHECK(lost_counts(off, E::SCAN_NOT_SEEN, 5000));
+  CHECK(lost_counts(off, E::START_OVER, 5000));
+
+  LostGate app = off;  // the app's network is being tried
+  app.handover = true;
+  CHECK(!lost_counts(app, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(app, E::SCAN_NOT_SEEN, 5000));  // scans still say whether a saved one is there
+  CHECK(lost_counts(app, E::START_OVER, 5000));
+
+  // The handover failed at 40000 ms: quiet until 43000.
+  LostGate quiet = off;
+  quiet.quiet_until_ms = 40000 + HANDOVER_QUIET_MS;
+  CHECK(quiet.quiet_until_ms == 43000);
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 40000));
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 42999));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 43000));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 100000));
+  CHECK(lost_counts(quiet, E::SCAN_SEEN, 41000));
+  // Across millis() coming round: failed at 0xFFFFFC00, 1024 ms before it,
+  // so quiet until 3000 - 1024 = 1976 = 0x7B8.
+  LostGate wrap = off;
+  wrap.quiet_until_ms = 0xFFFFFC00u + HANDOVER_QUIET_MS;
+  CHECK(wrap.quiet_until_ms == 0x000007B8u);
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0xFFFFFE00u));
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x00000100u));
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x000007B7u));
+  CHECK(lost_counts(wrap, E::JOIN_FAILED, 0x000007B8u));
+
+  // On a network: scans say nothing; a failed join (the link dropping into a
+  // wrong password) still counts, and the disconnect clears link_up first.
+  LostGate on = off;
+  on.link_up = true;
+  CHECK(!lost_counts(on, E::SCAN_SEEN, 5000));
+  CHECK(!lost_counts(on, E::SCAN_NOT_SEEN, 5000));
+  CHECK(lost_counts(on, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(on, E::START_OVER, 5000));
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -732,6 +777,7 @@ int main() {
   test_forget_leaves_now();
   test_setup_window();
   test_lost_reason();
+  test_lost_gate();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -117,6 +117,38 @@ inline bool join_failure(uint16_t reason) {
   }
 }
 
+// Which events count, given what else the panel is doing:
+// - While the app hands the panel a network (improv_ble's 30 seconds), a
+//   failed join is the app's network, not a saved one.
+// - For HANDOVER_QUIET_MS after the app's network fails, the failure of its
+//   last try can still be on its way from the event task.
+// - On a network, a scan says nothing about why it would be lost.
+// improv_ble keeps each field in a std::atomic, read on whichever task the
+// event arrives.
+static constexpr uint32_t HANDOVER_QUIET_MS = 3000;
+
+struct LostGate {
+  bool handover = false;        // the app's network is being tried
+  bool link_up = false;         // the station is connected to a network
+  uint32_t quiet_until_ms = 0;  // 0, or when the quiet after a failed handover ends
+};
+
+inline bool lost_counts(const LostGate &g, LostEvent e, uint32_t now_ms) {
+  switch (e) {
+    case LostEvent::JOIN_FAILED:
+      if (g.handover)
+        return false;
+      // Signed difference, so the quiet holds across millis() coming round.
+      return g.quiet_until_ms == 0 || (int32_t) (g.quiet_until_ms - now_ms) <= 0;
+    case LostEvent::SCAN_SEEN:
+    case LostEvent::SCAN_NOT_SEEN:
+      return !g.link_up;
+    case LostEvent::START_OVER:
+    default:
+      return true;
+  }
+}
+
 // The Game Day flags byte of the Improv advert (the last byte of its service
 // data, which Improv reserves). Bit 7: this firmware fills the byte, so the
 // app can tell a clear bit from older firmware that leaves it 0. Bit 0: the

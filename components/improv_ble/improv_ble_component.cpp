@@ -524,7 +524,12 @@ void ImprovBLEComponent::process_incoming_data_() {
         this->joined_since_handover_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
         // Joins that fail from here are the app's network, not the saved one.
+        this->lost_handover_ = true;
+        this->lost_quiet_until_ = 0;
         this->lost_event_(wifi_list::LostEvent::START_OVER);
+        // Before set_state_() below sends the provisioning advert, so it
+        // doesn't carry the reason from before.
+        this->check_lost_reason_();
 #endif
         // GAMEDAY: end
 
@@ -566,8 +571,11 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // The failed joins were the app's network. Back to the saved ones, with
-  // nothing known about them yet.
+  // nothing known about them yet, and the app's last try kept out a moment.
+  this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  this->lost_handover_ = false;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
+  this->check_lost_reason_();
 #endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
@@ -848,6 +856,7 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
   if (!ssid.empty()) {
     this->joined_since_handover_ = true;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+    this->lost_handover_ = false;
     this->lost_event_(wifi_list::LostEvent::START_OVER);
     this->check_lost_reason_();
 #endif
@@ -873,18 +882,30 @@ void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
   }
 }
 
+void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
+  wifi_list::LostGate g;
+  g.handover = this->lost_handover_.load();
+  g.link_up = this->lost_link_up_.load();
+  g.quiet_until_ms = this->lost_quiet_until_.load();
+  if (wifi_list::lost_counts(g, e, millis()))
+    this->lost_event_(e);
+}
+
 void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_t id, void *data) {
   auto *self = static_cast<ImprovBLEComponent *>(arg);
-  if (id == WIFI_EVENT_STA_DISCONNECTED) {
+  if (id == WIFI_EVENT_STA_CONNECTED) {
+    self->lost_link_up_ = true;
+  } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
+    self->lost_link_up_ = false;
     const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
     if (d != nullptr && wifi_list::join_failure(d->reason))
-      self->lost_event_(wifi_list::LostEvent::JOIN_FAILED);
+      self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
   } else if (id == WIFI_EVENT_SCAN_DONE) {
     // A scan with results reaches components/saved_networks, which knows the
     // saved names; one that found nothing reaches no listener.
     const auto *done = static_cast<const wifi_event_sta_scan_done_t *>(data);
     if (done != nullptr && done->status == 0 && done->number == 0)
-      self->lost_event_(wifi_list::LostEvent::SCAN_NOT_SEEN);
+      self->lost_note_(wifi_list::LostEvent::SCAN_NOT_SEEN);
   }
 }
 

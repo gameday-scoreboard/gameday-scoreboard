@@ -626,19 +626,26 @@ static void test_scans_tell_the_advert() {
   p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Library", -70)});
   CHECK(p.app.scans_seen == 1);
   CHECK(p.app.scans_not_seen == 0);
-  // Only other people's networks, a hidden one, and a name that only starts
-  // like a saved one.
-  p.nets->on_wifi_scan_results(
-      {wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("", -50), wifi::WiFiScanResult("Home 5G", -45)});
+  // Only other people's networks, and a name that only starts like a saved
+  // one.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Home 5G", -45)});
   CHECK(p.app.scans_seen == 1);
   CHECK(p.app.scans_not_seen == 1);
   p.nets->on_wifi_scan_results({});
+  CHECK(p.app.scans_not_seen == 2);
+  // A network that hides its name could be a saved one: such a scan says
+  // nothing, unless a saved name is in it too.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("", -40), wifi::WiFiScanResult("Neighbor", -60)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 2);
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("", -40), wifi::WiFiScanResult("Cabin", -60)});
+  CHECK(p.app.scans_seen == 2);
   CHECK(p.app.scans_not_seen == 2);
   p.join();
   CHECK(p.wifi.is_connected());
   p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
   p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Home", -40)});
-  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_seen == 2);
   CHECK(p.app.scans_not_seen == 2);
 }
 
