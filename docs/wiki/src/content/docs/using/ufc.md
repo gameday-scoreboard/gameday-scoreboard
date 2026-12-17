@@ -81,7 +81,7 @@ The flags board fills the screen too: a taller row for each fighter, with the ba
 
 Before the card, the countdown and the tale of the tape show the fighters' faces too. On the square the countdown has the event at the top, the faces with **VS** between them and the names under them, then the weight class, the part of the card and when it starts, and the time to go (hours and minutes, or words like **3 DAYS**) in letters twice the size. The tale of the tape on the square puts the names, records, heights, reaches and ages under the faces. On the strip both go between the faces at its two ends.
 
-When a bout ends, the result splash keeps both faces up: under them on the square and between them on the strip. A gold bar appears under the winner's face once the word has flashed, and a draw or no contest gets no bar. A knockdown still flashes the whole screen gold, with **KNOCK** and **DOWN**, the round and the clock in letters twice the size on the square, and **KNOCKDOWN** twice the size across the strip.
+When a bout ends, the result splash keeps both faces up: under them on the square and between them on the strip. A gold bar appears under the winner's face once the word has flashed, and a draw or no contest gets no bar. A knockdown hits harder there: a gold burst with a white-hot center flares behind **KNOCK** and **DOWN** on the square, or **KNOCKDOWN** across the strip, and the whole screen shakes for about a second. Then the burst dims and the word turns gold over the round and the clock until the bout comes back.
 
 The messages (**Loading the fight card** and the others) sit in the middle of the screen.
 
@@ -93,7 +93,7 @@ When a bout first comes up, the faces can take a few seconds to appear.
 
 ## Knockdowns and submission attempts
 
-When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock, then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
+When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock (on a 256x64 or 128x128 screen it bursts and shakes instead, as above), then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
 
 One that happened before you turned the page on, or while the panel couldn't reach ESPN for more than about a minute, isn't shown late. A knockdown that ends the fight can go straight to the result.
 
