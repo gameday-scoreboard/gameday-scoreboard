@@ -482,6 +482,44 @@ static void stories() {
   }
 }
 
+// The QR links off Wi-Fi, written out by hand.
+static void qr_links() {
+  char url[48];
+  check(espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a70") &&
+            std::strcmp(url, "https://app.gameday-scoreboard.com/w2f6a70") == 0,
+        "Lost Wi-Fi's link names the panel by its suffix");
+  check(std::strlen(url) == 42, "and is 42 bytes, the most a 2 px a module QR fits");
+  check(std::strlen(espn::QR_APP_LINK) == 40, "the setup link stays 40 bytes");
+  check(espn::lost_wifi_link(url, sizeof(url), "gameday-000000") &&
+            std::strcmp(url, "https://app.gameday-scoreboard.com/w000000") == 0,
+        "an all-digit suffix");
+  check(espn::lost_wifi_link(url, sizeof(url), "a-abcdef"), "any name ending in a suffix");
+  // Names that don't end in a panel suffix keep the app link.
+  std::strcpy(url, "untouched");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2F6A70"), "uppercase is not a suffix");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a7"), "five characters");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a700"), "seven characters");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday_2f6a70"), "no dash");
+  check(!espn::lost_wifi_link(url, sizeof(url), "-2f6a7g"), "not hex");
+  check(!espn::lost_wifi_link(url, sizeof(url), "2f6a70"), "nothing before the suffix");
+  check(!espn::lost_wifi_link(url, sizeof(url), ""), "empty");
+  check(!espn::lost_wifi_link(url, sizeof(url), nullptr), "null");
+  check(!espn::lost_wifi_link(url, 42, "gameday-2f6a70"), "no room for the end byte");
+  check(std::strcmp(url, "untouched") == 0, "a refusal writes nothing");
+  check(espn::lost_wifi_link(url, 43, "gameday-2f6a70"), "exactly room");
+
+  // The QR's owner is whoever the last turn was for, which is how the QR
+  // knows it is Lost Wi-Fi's.
+  BootQrTurns t;
+  check(t.owner() == espn::QR_NONE, "no run yet");
+  t.frame(1000, espn::QR_LOST, false);
+  check(t.owner() == espn::QR_LOST, "Lost Wi-Fi's run");
+  t.frame(1500, espn::QR_SETUP, true);
+  check(t.owner() == espn::QR_SETUP, "setup's run, with the hotspot turn");
+  t.frame(2000, espn::QR_NONE, false);
+  check(t.owner() == espn::QR_NONE, "no run");
+}
+
 static void joins() {
   // A join's first poll: what it shows after the joined moment, and when the
   // screen hides.
@@ -911,6 +949,7 @@ int main() {
   typed_rule();
   screens();
   stories();
+  qr_links();
   joins();
   on_wifi_screens();
   on_wifi_text();

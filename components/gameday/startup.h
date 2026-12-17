@@ -254,10 +254,52 @@ class BootQrTurns {
     return frame;
   }
 
+  // Whose run the last frame() was for (BootQrOwner).
+  int owner() const { return this->key_ / 2; }
+
  private:
   uint32_t since_ms_{0};
   int key_{0};
 };
+
+// The QR codes off Wi-Fi. Setup's opens the app, or the setup guide in a
+// browser without it. Lost Wi-Fi's names the panel too, by the six
+// characters that end its network name (gameday-2f6a70), so the app can
+// open Fix for that panel: https://app.gameday-scoreboard.com/w2f6a70. The
+// "w" keeps it apart from the site's own pages. 42 bytes, the most a QR
+// code drawn 2 px a module fits (firmware/pages/boot.yaml); "/setup?2f6a70"
+// would take 47.
+static constexpr char QR_APP_LINK[] = "https://app.gameday-scoreboard.com/setup";
+static constexpr char QR_LOST_LINK[] = "https://app.gameday-scoreboard.com/w";
+static constexpr size_t QR_LINK_MAX = 42;
+static constexpr size_t PANEL_SUFFIX_LEN = 6;
+
+// Writes Lost Wi-Fi's link for the panel named panel_name into out. False,
+// writing nothing, when the name doesn't end in a dash and six lowercase hex
+// characters (a build renamed by hand), or out is too small: the QR then
+// opens the app link.
+inline bool lost_wifi_link(char *out, size_t out_size, const char *panel_name) {
+  if (panel_name == nullptr)
+    return false;
+  const size_t len = strlen(panel_name);
+  if (len < PANEL_SUFFIX_LEN + 1 || panel_name[len - PANEL_SUFFIX_LEN - 1] != '-')
+    return false;
+  const char *suffix = panel_name + len - PANEL_SUFFIX_LEN;
+  for (size_t i = 0; i < PANEL_SUFFIX_LEN; i++) {
+    const char c = suffix[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+      return false;
+  }
+  const size_t need = sizeof(QR_LOST_LINK) - 1 + PANEL_SUFFIX_LEN + 1;
+  if (out == nullptr || out_size < need)
+    return false;
+  memcpy(out, QR_LOST_LINK, sizeof(QR_LOST_LINK) - 1);
+  memcpy(out + sizeof(QR_LOST_LINK) - 1, suffix, PANEL_SUFFIX_LEN);
+  out[need - 1] = '\0';
+  return true;
+}
+static_assert(sizeof(QR_LOST_LINK) - 1 + PANEL_SUFFIX_LEN <= QR_LINK_MAX, "Lost Wi-Fi's QR link must fit QR version 3");
+static_assert(sizeof(QR_APP_LINK) - 1 <= QR_LINK_MAX, "the app link must fit QR version 3");
 
 // A network in the Wi-Fi component's memory that was typed on the hotspot
 // page or sent over USB and that the panel hasn't joined yet: any network

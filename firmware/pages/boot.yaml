@@ -8,12 +8,14 @@
 #
 # Off Wi-Fi (wifi lost, setup, sign-in) the QR code is an app link,
 # https://app.gameday-scoreboard.com/setup: the phone opens the Game Day app
-# when it is installed and the setup web page when it is not. On Wi-Fi
+# when it is installed and the setup web page when it is not. Wi-Fi lost's
+# names the panel, https://app.gameday-scoreboard.com/w2f6a70, so the app
+# opens Fix for it (lost_wifi_link in components/gameday/startup.h). On Wi-Fi
 # (invited, the boot button) it is the panel's own page by IP,
 # http://192.168.1.63/ (boot_view picks). The IP and not the .local name,
 # which needs Bonjour on the phone and wasn't tried from a camera on an
-# iPhone. Keep either at 42 bytes or less (the app link is 40, an IP link
-# 23 at most): LVGL encodes at error correction M, so 42 bytes is the most
+# iPhone. Keep each at 42 bytes or less (the app link is 40, Wi-Fi lost's
+# 42, an IP link 23 at most): LVGL encodes at error correction M, so 42 bytes is the most
 # that fits QR version 3, the largest that draws 2 px a module in 64 px. On
 # a 128 px chain the code sits on the left half and the lines move to the
 # right half, so the code never takes turns. On a single 64 px panel there
@@ -297,9 +299,13 @@ script:
             // RAM where a std::string took 32, and nothing allocated on the
             // twice-a-second repaint. 0 is the app link the QR starts with.
             static uint32_t shown = 0;
-            static const char APP[] = "https://app.gameday-scoreboard.com/setup";
+            const char *const APP = ::espn::QR_APP_LINK;
             char url[48];
-            snprintf(url, sizeof(url), "%s", APP);
+            // Lost Wi-Fi's names the panel, so the app opens Fix for it
+            // (startup.h, lost_wifi_link). boot_qr_cycle ran just before.
+            if (id(boot_qr_turns).owner() != ::espn::QR_LOST ||
+                !::espn::lost_wifi_link(url, sizeof(url), App.get_name().c_str()))
+              snprintf(url, sizeof(url), "%s", APP);
             auto *w = wifi::global_wifi_component;
             if (w != nullptr && w->is_connected() && !id(gameday_ctl).captive()) {
               for (auto &a : w->wifi_sta_ip_addresses()) {
@@ -904,6 +910,9 @@ script:
                   id(boot_set_lines).execute("Joining", joining.empty() ? std::string("Wi-Fi") : joining, "", "", true);
                   return;
                 }
+                // Lost Wi-Fi's run from its first frame, so a 128 px chain's
+                // QR names the panel from the start (boot_view).
+                id(boot_qr_cycle).execute(::espn::QR_LOST, false);
                 id(boot_view).execute(wide, wide);
                 id(boot_lost_pick).execute();
                 id(boot_set_lines).execute("Lost Wi-Fi", id(boot_lost_name), "Trying again", "Scan to fix", true);
