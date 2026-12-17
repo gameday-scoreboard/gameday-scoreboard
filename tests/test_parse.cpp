@@ -1623,13 +1623,13 @@ static void test_ha_fields() {
   HaFields f = ha_event_fields(e[0]);
   std::string keys;
   for (const auto &kv : f)
-    keys += std::string(kv.first) + "=" + kv.second + ";";
+    keys += std::string(kv.first) + "=" + kv.second.c_str() + ";";
   CHECK_EQ(keys, std::string("kind=score;league=nfl;sport=football;team=DAL;opponent=PHI;team_score=7;"
                              "opponent_score=0;my_team=true;team_color=#002A5C;team_rgb=0,42,92;"
                              "opponent_color=#004C54;opponent_rgb=0,76,84;game_id=1;play=touchdown;points=7;"));
   f = ha_event_fields(e[1]);
   CHECK_EQ(std::string(f.back().first), std::string("previous_leader"));
-  CHECK_EQ(ha_webhook_json(e[0], "gameday-\"x\""),
+  CHECK_EQ(std::string(ha_webhook_json(e[0], "gameday-\"x\"").c_str()),
            std::string("{\"event\":\"gameday_score\",\"panel\":\"gameday-\\\"x\\\"\",\"kind\":\"score\","
                        "\"league\":\"nfl\",\"sport\":\"football\",\"team\":\"DAL\",\"opponent\":\"PHI\","
                        "\"team_score\":\"7\",\"opponent_score\":\"0\",\"my_team\":\"true\","
@@ -5819,7 +5819,7 @@ static void test_recap() {
   }
 
   // Merge: newest day first, ranked games first, a rescan replaces the day
-  std::vector<RecapDay> days;
+  RecapDays days;
   RecapDay d1;
   d1.league = NCAA;
   d1.day = sat;
@@ -5882,7 +5882,7 @@ static void test_recap() {
 
   // Cards: header, finals, then the next kickoff. The cap is split between
   // the leagues that have finals.
-  std::vector<RecapDay> two;
+  RecapDays two;
   RecapDay c;
   c.league = NCAA;
   c.day = sat;
@@ -5891,7 +5891,7 @@ static void test_recap() {
   recap_merge(two, c);
   CHECK_EQ(two[0].finals.size(), (size_t) 22);  // a day keeps what one loop can show
   const uint8_t both = kRecapNfl | kRecapCollege;
-  std::vector<RecapCard> cards = recap_cards(two, both, true);
+  RecapCards cards = recap_cards(two, both, true);
   CHECK_EQ(cards.size(), (size_t) (1 + 22 + 1));
   CHECK(cards.front().kind == RecapKind::HEADER);
   CHECK(cards[1].kind == RecapKind::FINAL);
@@ -6202,7 +6202,7 @@ static void test_later_today() {
   // Three leagues at noon Thursday: seven games to come and yesterday's
   // finals.
   const int64_t h = 3600;
-  std::vector<RecapDay> days;
+  RecapDays days;
   auto finals_day = [](uint8_t league, int32_t day, int n) {
     RecapDay d;
     d.league = league;
@@ -6222,7 +6222,7 @@ static void test_later_today() {
   };
   recap_absorb(days, {}, later, noon);
   const uint16_t three = recap_bit(NBA) | recap_bit(NHL) | recap_bit(MLB);
-  std::vector<RecapCard> cards = recap_cards(days, three, true, noon);
+  RecapCards cards = recap_cards(days, three, true, noon);
   // "Later today" and the seven in kickoff order, then the finals: the
   // other 15 of the 22 shared out one by one (NBA has only 3), no Next card
   CHECK_EQ(cards.size(), (size_t) (1 + 7 + 3 + 15));
@@ -6306,7 +6306,7 @@ static void test_later_today() {
   // Every league with two to come and a full NFL day of finals: eight
   // games to come, one from each of the first eight leagues, and the
   // finals come down to the 14 left of the 22
-  std::vector<RecapDay> all;
+  RecapDays all;
   PendingList two_each;
   uint16_t every = 0;
   for (const auto &info : kLeagues) {
