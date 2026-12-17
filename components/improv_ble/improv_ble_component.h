@@ -127,8 +127,9 @@ class ImprovBLEComponent final : public Component,
   // A network that isn't saved yet is being tried (true), or that try is
   // over (false): the hotspot page's Save, or one saved there before a
   // restart. Its failed joins are kept out of the advert's reason, which is
-  // about the saved networks only. Joining any network ends it too. From
-  // components/saved_networks, on the main loop.
+  // about the saved networks only. From components/saved_networks, on the
+  // main loop, which ends it once that network is out of the live list or
+  // saved.
   void set_trying_unsaved(bool trying);
 #endif
   // GAMEDAY: end

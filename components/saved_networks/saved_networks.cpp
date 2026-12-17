@@ -323,6 +323,12 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
     this->pending_ = {};
     this->cancel_timeout("pending");
   }
+  // Joined, and no network that isn't saved is tried first any more: a
+  // hotspot page network that joined is saved below. A pending one still
+  // first in the live list (the panel joined a saved network in its
+  // minute) keeps its try until pending_timeout_().
+  if (this->pending_.ssid[0] == '\0')
+    trying_unsaved(false);
   bool changed;
   wifi_list::Front kind;
   {
@@ -831,10 +837,10 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
     } else if (ends_fallback) {
       this->apply_();
     } else if (was_pending) {
+      // apply_() ends the try. With no saved network left it does nothing,
+      // and the network still tried keeps its try until it joins.
       this->reapply();
     }
-    if (was_pending)
-      trying_unsaved(false);
     this->save_();
     // A second for the HTTP reply to reach the page or the app first.
     if (leaves)

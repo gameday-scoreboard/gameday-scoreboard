@@ -69,7 +69,6 @@ struct Panel {
   // then, and on_connect reports get_sta() as always.
   void land() {
     this->wifi.on_air = this->wifi.radio.get_ssid().str();
-    this->app.joined();
     this->nets->note_connected(this->wifi.get_sta());
   }
   // The hotspot page's Save, as components/gameday/hotspot_save.cpp does it.
@@ -451,6 +450,49 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   f.run(SavedNetworks::PENDING_MS);
   CHECK(!f.app.unsaved);
   CHECK(f.live_pw() == "Cabin:pw-cabin");
+
+  // Home is the only saved network and is forgotten while its typo is still
+  // tried first: no saved network is left to hand back, so the typo stays
+  // the one tried, and so does its try, until it joins.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.boot();
+  o.hotspot_save("Home", "typo");
+  o.boot();
+  CHECK(o.app.unsaved);
+  o.nets->forget("Home");
+  o.run(SavedNetworks::PENDING_MS);
+  CHECK(o.saved().empty());
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.app.unsaved);
+  o.join();
+  CHECK(!o.app.unsaved);
+
+  // In the minute a restart tries the typo first, the panel joins a saved
+  // network instead. The typo is still first in the live list, so a drop
+  // tries it first again: its try lasts the minute.
+  Panel s;
+  s.wifi.save_wifi_sta("Cabin", "pw-cabin");
+  s.boot();
+  s.join();
+  s.wifi.save_wifi_sta("Home", "pw-home");
+  s.boot();
+  s.join();
+  s.boot();
+  s.hotspot_save("Hoem", "pw-home");
+  s.boot();
+  CHECK(s.live() == "Hoem,Home,Cabin");
+  CHECK(s.app.unsaved);
+  s.wifi.radio = s.wifi.live[2];  // Cabin answers first
+  s.land();
+  CHECK(s.wifi.on_air == "Cabin");
+  CHECK(s.app.unsaved);
+  CHECK(s.live() == "Hoem,Home,Cabin");
+  s.run(SavedNetworks::PENDING_MS);
+  CHECK(!s.app.unsaved);
+  CHECK(s.live() == "Cabin,Home");  // the join put Cabin first
 
   // A network added on the device page during the hotspot page's minute
   // hands the saved networks back, so the typo's try ends there, not at the

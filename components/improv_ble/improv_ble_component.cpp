@@ -861,7 +861,9 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
     this->joined_since_handover_ = true;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     this->lost_handover_ = false;
-    this->lost_unsaved_ = false;
+    // Not lost_unsaved_: components/saved_networks ends that try once the
+    // network not saved yet is out of the live list or saved, and a join of
+    // a saved network can leave it first in the list for its minute.
     this->lost_quiet_until_ = 0;
     this->lost_event_(wifi_list::LostEvent::START_OVER);
     this->check_lost_reason_();
