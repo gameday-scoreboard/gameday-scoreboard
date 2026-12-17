@@ -10621,6 +10621,17 @@ static void test_kickoff_weather() {
   CHECK(!wx_live_holds(true, false, true));   // the new town's first
   CHECK(!wx_live_holds(true, true, false));   // the Weather page up
   CHECK(!wx_live_holds(false, false, false)); // no game live
+
+  // Flights with When the sky is empty on Show the weather shows the
+  // forecast too, so a long followed game doesn't hold its read past the
+  // fresh limit and turn the empty sky into "No planes" (Flights docs, When
+  // the sky is empty). Its other two choices show no weather and wait.
+  CHECK(!wx_live_holds(true, wx_page_up(false, true, 1), false));  // Flights, Show the weather
+  CHECK(wx_live_holds(true, wx_page_up(false, true, 0), false));   // Flights, look farther out
+  CHECK(wx_live_holds(true, wx_page_up(false, true, 2), false));   // Flights, the clock
+  CHECK(wx_live_holds(true, wx_page_up(false, false, 1), false));  // Flights not on screen
+  CHECK(!wx_live_holds(true, wx_page_up(true, false, 0), false));  // the Weather page
+  CHECK(!wx_page_up(false, false, 0));
 }
 
 // The FCC screen (regulatory.h): every page fits its board, and the words

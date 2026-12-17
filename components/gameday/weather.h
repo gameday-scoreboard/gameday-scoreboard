@@ -1130,4 +1130,13 @@ inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool now) { return ga
 // the town's lookup does.
 inline bool wx_live_holds(bool live, bool page_up, bool first) { return live && !page_up && !first; }
 
+// Whether a page on screen shows the forecast, so wx_live_holds lets its
+// read go during a live game: the Weather page, or Flights with When the
+// sky is empty set to Show the weather (fl_empty 1), whose empty sky would
+// otherwise turn to "No planes" once the last forecast is past its fresh
+// limit in a long game.
+inline bool wx_page_up(bool weather_page, bool flights_page, uint8_t fl_empty) {
+  return weather_page || (flights_page && fl_empty == 1);
+}
+
 }  // namespace espn

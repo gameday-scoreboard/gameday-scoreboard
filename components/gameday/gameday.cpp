@@ -3358,8 +3358,8 @@ void GamedayComponent::loop() {
   // Flights up with the weather picked for an empty sky reads it the way the
   // Weather page does, or a picked page's forecast runs out of date.
   const bool wx_new = this->wx_new_town_due_();
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
-  if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
+  if ((!paused || wx_new || ::espn::wx_page_up(this->wxp_on_, this->fl_on_, this->fl_.empty)) &&
+      network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const bool wx = this->wx_due_();
@@ -7599,12 +7599,13 @@ bool GamedayComponent::wx_due_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights reads it too while it is up with the weather picked for an empty sky.
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
-  if (!(this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) || !this->wx_place_known_() ||
+  // Flights reads it the same way while it is up with the weather picked
+  // for an empty sky (weather.h wx_page_up).
+  const bool page_up = ::espn::wx_page_up(this->wxp_on_, this->fl_on_, this->fl_.empty);
+  if (!(this->weather_on() || page_up || this->walk_home_up_()) || !this->wx_place_known_() ||
       !this->clock_set_() ||
       this->demo_playing_() ||
-      ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
+      ::espn::wx_live_holds(this->followed_game_live_(), page_up, this->wx_read_ms_ == 0))
     return false;
   return this->wx_reread_ || this->wx_read_ms_ == 0 || now - this->wx_read_ms_ >= ::espn::kWxReadMs;
 }
@@ -9829,7 +9830,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     if (this->wx_fail_ms_ != 0)
       wx["wait_s"] = this->wx_wait_s_();
     if (this->weather_on() &&
-        ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
+        ::espn::wx_live_holds(this->followed_game_live_(),
+                              ::espn::wx_page_up(this->wxp_on_, this->fl_on_, this->fl_.empty),
+                              this->wx_read_ms_ == 0))
       wx["held"] = true;
     if (this->wx_forecast_.valid) {
       const ::espn::WxForecast &f = this->wx_forecast_;
