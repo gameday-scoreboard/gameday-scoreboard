@@ -110,6 +110,22 @@ inline bool put_front(NetworkList &list, const char *ssid, const char *password)
   return true;
 }
 
+// What put_front() would change for this network.
+enum class Front {
+  SAME,     // it is first already, with this password: nothing
+  ORDER,    // it is saved further down with this password: only the order
+  CONTENT,  // a network or password the list does not have
+};
+
+inline Front front_change(const NetworkList &list, const char *ssid, const char *password) {
+  if (password == nullptr)
+    password = "";
+  const int at = find(list, ssid);
+  if (at < 0 || strncmp(list.nets[at].password, password, PASSWORD_SIZE) != 0)
+    return Front::CONTENT;
+  return at == 0 ? Front::SAME : Front::ORDER;
+}
+
 enum class Added { NONE, NEW, UPDATED };
 
 // Saves a network typed in on the device page or in the app, which the panel

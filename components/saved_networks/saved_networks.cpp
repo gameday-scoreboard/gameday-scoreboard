@@ -262,6 +262,10 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   }
   if (ssid.empty())
     return;
+  this->note_joined_(ssid, password);
+}
+
+void SavedNetworks::note_joined_(const std::string &ssid, const std::string &password) {
   // Joining a network finishes setup after "Reset Wi-Fi". This must be
   // cleared here because nothing restarts the panel afterward, and Switch,
   // Forget and Add network are held off while it is set. The live list may
@@ -300,13 +304,29 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     this->cancel_timeout("pending");
   }
   bool changed;
+  wifi_list::Front kind;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    kind = wifi_list::front_change(this->list_, ssid.c_str(), password.c_str());
     changed = wifi_list::put_front(this->list_, ssid.c_str(), password.c_str());
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
-    this->save_();
+    // Save a new network or password, or the owner's pick (a switch, a
+    // setup), now. Save a rejoin that only reorders the list within
+    // ORDER_SAVE_MS, so a flaky network with two saved in range costs one
+    // flash write an hour. A restart before then loses the new order, and
+    // the next boot tries the old front network once first (apply_()).
+    // There is no save at shutdown because ESPHome's saves fail after
+    // Factory Reset until the restart.
+    if (kind == wifi_list::Front::ORDER && !switched && !was_setup && !fell_back) {
+      if (!this->order_unsaved_) {
+        this->order_unsaved_ = true;
+        this->set_timeout("save-order", ORDER_SAVE_MS, [this]() { this->save_(); });
+      }
+    } else {
+      this->save_();
+    }
   }
   if (switched || was_setup || fell_back)
     this->apply_();
@@ -803,6 +823,11 @@ size_t SavedNetworks::count() {
 }
 
 void SavedNetworks::save_() {
+  // The whole list goes, so a reorder waiting for its hour goes with it.
+  if (this->order_unsaved_) {
+    this->order_unsaved_ = false;
+    this->cancel_timeout("save-order");
+  }
   std::lock_guard<std::mutex> lock(this->mutex_);
   this->pref_.save(&this->list_);
   global_preferences->sync();
