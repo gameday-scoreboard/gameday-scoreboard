@@ -428,6 +428,49 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   CHECK(!a.app.unsaved);
   CHECK(a.live_pw() == "Home:pw-home2");
 
+  // Home forgotten on the device page, over the hotspot, while the typo from
+  // before the restart is still tried first: that try ends at once, and the
+  // network left is tried.
+  Panel f;
+  f.wifi.save_wifi_sta("Cabin", "pw-cabin");
+  f.boot();
+  f.join();
+  f.wifi.save_wifi_sta("Home", "pw-home");
+  f.boot();
+  f.join();
+  f.boot();  // the router is down: nothing joins
+  CHECK(f.saved() == "Home,Cabin");
+  f.hotspot_save("Home", "typo");
+  f.boot();
+  CHECK(f.app.unsaved);
+  CHECK(f.live_pw() == "Home:typo,Cabin:pw-cabin");
+  CHECK(f.nets->forget("Home") == Forgot::STAYS);
+  f.run(0);
+  CHECK(!f.app.unsaved);
+  CHECK(f.live_pw() == "Cabin:pw-cabin");
+  f.run(SavedNetworks::PENDING_MS);
+  CHECK(!f.app.unsaved);
+  CHECK(f.live_pw() == "Cabin:pw-cabin");
+
+  // A network added on the device page during the hotspot page's minute
+  // hands the saved networks back, so the typo's try ends there, not at the
+  // minute.
+  Panel n;
+  n.wifi.save_wifi_sta("Home", "pw-home");
+  n.boot();
+  n.join();
+  n.boot();
+  n.hotspot_save("Home", "typo");
+  n.run(1000);
+  CHECK(n.app.unsaved);
+  CHECK(n.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  n.run(100);
+  CHECK(!n.app.unsaved);
+  CHECK(n.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+  n.run(SavedNetworks::PENDING_MS);
+  CHECK(!n.app.unsaved);
+  CHECK(n.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+
   // In setup after Reset Wi-Fi only the typo is tried after the minute too
   // (the setup window restarts the panel), so its try goes on.
   Panel q;

@@ -229,6 +229,13 @@ void SavedNetworks::apply_() {
   char names[NAMES_SIZE];
   names_to(list, names, sizeof(names));
   ESP_LOGI(TAG, "Saved networks (%u), in order: %s", list.count, names);
+  // Only the saved networks are tried now, so a try of one that isn't saved
+  // yet is over: the hotspot page's (whatever handed the list back before
+  // its minute was up) or the restart's minute on it.
+  if (!pending) {
+    this->cancel_timeout("hotspot");
+    trying_unsaved(false);
+  }
 #ifdef USE_IMPROV_BLE
   // The network a failed setup from the app goes back to, until the panel
   // connects to something this boot. Without it a wrong password typed
@@ -779,8 +786,13 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
     return Forgot::NOT_SAVED;
   ESP_LOGI(TAG, "Forgot %s%s", ssid.c_str(), leaves ? "; leaving it for the next saved network" : "");
   this->defer([this, rewrite_slot, leaves, ssid]() {
-    if (ssid == this->pending_.ssid)
+    // The network a restart is trying first for a minute: that try ends, and
+    // the networks left are tried at once.
+    const bool was_pending = ssid == this->pending_.ssid;
+    if (was_pending) {
       this->pending_ = {};
+      this->cancel_timeout("pending");
+    }
     // Forgetting the network a failed switch is going back to ends that:
     // every network left is tried, and joining that one would save it again.
     bool ends_fallback = false;
@@ -818,7 +830,11 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
       }
     } else if (ends_fallback) {
       this->apply_();
+    } else if (was_pending) {
+      this->reapply();
     }
+    if (was_pending)
+      trying_unsaved(false);
     this->save_();
     // A second for the HTTP reply to reach the page or the app first.
     if (leaves)

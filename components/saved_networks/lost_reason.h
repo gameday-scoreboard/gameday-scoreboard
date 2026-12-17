@@ -147,15 +147,19 @@ struct LostGate {
 };
 
 // The quiet is over: none set, its end reached, or an end further away than
-// a quiet ever is. A deadline is never set more than HANDOVER_QUIET_MS ahead,
-// so one further off is one that passed long ago: about 24.9 days on, the
-// signed difference alone reads it as ahead again, for half of each turn of
-// millis(). Signed, so a quiet across millis() coming round still holds.
+// a quiet ever is. A deadline is set HANDOVER_QUIET_MS ahead (1 ms more where
+// that sum comes to 0, which means none), so one well past that is one that
+// passed long ago: about 24.9 days on, the signed difference alone reads it
+// as ahead again, for half of each turn of millis(). Twice the quiet leaves
+// room for a time read a moment before the deadline was set. Signed, so a
+// quiet across millis() coming round still holds.
+static constexpr int32_t QUIET_FURTHEST_MS = 2 * (int32_t) HANDOVER_QUIET_MS;
+
 inline bool quiet_over(uint32_t quiet_until_ms, uint32_t now_ms) {
   if (quiet_until_ms == 0)
     return true;
   const int32_t left = (int32_t) (quiet_until_ms - now_ms);
-  return left <= 0 || left > (int32_t) HANDOVER_QUIET_MS;
+  return left <= 0 || left > QUIET_FURTHEST_MS;
 }
 
 inline bool lost_counts(const LostGate &g, LostEvent e, uint32_t now_ms) {

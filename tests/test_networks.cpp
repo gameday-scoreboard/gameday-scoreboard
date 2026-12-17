@@ -771,10 +771,10 @@ static void test_lost_gate() {
   //   which read as 24.9 days still to wait until the quiet's end is bounded;
   // - at 0xFFFFA7F8, 2^32 - 2^16 ms on, the difference is 0x10000 = 65536 ms,
   //   more than a quiet ever is: over;
-  // - at 0x0000A7F8 + 0xFFFFF448 = 0x00009C40 (40000), a whole turn on less
-  //   3000 ms, it is 3000 ms ahead again, which no bound can tell from a real
-  //   quiet. improv_ble clears a quiet once it is over (any event, a join),
-  //   so a stale one is never read that late.
+  // - at 0x0000A7F8 + 0xFFFFE890 = 0x00009088 (37000), a whole turn on less
+  //   6000 ms, it is 6000 ms ahead again, which the bound can't tell from a
+  //   real quiet. improv_ble clears a quiet once it is over (any event, a
+  //   join), so a stale one is never read that late.
   CHECK(quiet_over(0, 5000));
   CHECK(!quiet_over(43000, 42999));
   CHECK(quiet_over(43000, 43000));
@@ -783,9 +783,16 @@ static void test_lost_gate() {
   CHECK(lost_counts(quiet, E::JOIN_FAILED, 0x8000A7F9u));
   CHECK(lost_counts(quiet, E::JOIN_FAILED, 0xFFFFA7F8u));
   CHECK(!lost_counts(quiet, E::JOIN_FAILED, 40000u));
-  // The furthest a quiet is ever set, exactly HANDOVER_QUIET_MS ahead, holds.
+  // The furthest a quiet is ever set, HANDOVER_QUIET_MS ahead, holds, and so
+  // does 1 ms more: where millis() + 3000 comes to 0 (millis() 0xFFFFF448)
+  // it is set to 1, which means 1 rather than none. So does one read against
+  // a time taken a moment before it was set. Twice the quiet, 6000 ms, is the
+  // furthest that still holds.
   CHECK(!quiet_over(43000, 40000));
-  CHECK(quiet_over(43001, 40000));
+  CHECK(!quiet_over(1, 0xFFFFF448u));
+  CHECK(!quiet_over(43001, 40000));
+  CHECK(!quiet_over(46000, 40000));
+  CHECK(quiet_over(46001, 40000));
   // Across the wrap the bound still holds the real quiet: 0x7B8 at
   // 0xFFFFFE00 is 2488 ms ahead.
   CHECK(!quiet_over(0x000007B8u, 0xFFFFFE00u));
