@@ -100,6 +100,8 @@ class LogoCache {
     State state{State::QUEUED};
     bool own_size{false};  // decoded at the PNG's size, not px_
     uint8_t fails{0};  // failures in a row, for the wait
+    // ESPN answered 404 for the dark logo: ask for the plain one alone.
+    bool no_dark{false};
     uint32_t used_ms{0};
     uint32_t failed_ms{0};
     uint32_t wait_ms{0};  // how long after failed_ms to ask again
@@ -107,7 +109,7 @@ class LogoCache {
 
   static void task_fn_(void *arg);
   void run_();
-  bool download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms);
+  bool download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms, int &status);
   bool decode_(std::optional<Logo> &image, const Bytes &body, int px);
   void make_room_();
   void start_task_();

@@ -95,6 +95,7 @@
 #include "set_request.h"
 #include "settings_doc.h"
 #include "settings_change.h"
+#include "offline_restart.h"
 #include "startup.h"
 #include "typed_join.h"
 #include "wake.h"
@@ -1688,6 +1689,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // and of the last whose order and status both read. Written by the main
     // loop; the web server task reads it for the ages (ages_json_).
     uint32_t round_ok_ms{0};
+    // The driver whose statistics reply was cut off in the last round, read
+    // last in the next (f1_pick_reads), 0 = none. Main loop only.
+    uint32_t cut_id{0};
     // Each read's failures: the rounds' and the weekend read's own, so one
     // that works mid-session doesn't reset a failing round's wait, nor a
     // failing one hold the rounds back
@@ -1783,6 +1787,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
     bool big_tried{false};  // a screen-sized picture for the strip or the square was asked for (ufc_frame_)
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
@@ -2406,6 +2413,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int f1_http{0};                    // the last failed read's HTTP status, 0 for no answer
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
+    uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
     // The UFC page (ufc.h): the card from the site scoreboard, then the
     // document of the bout the board will show when ufc_have isn't it, and
     // how that bout ended once it is final (ufc_result.h).

@@ -506,6 +506,9 @@ class ContainerReader {
   }
   bool timed_out() const { return this->timed_out_; }
   bool aborted() const { return this->aborted_; }
+  // The socket gave out before the reply's end: its timeout, or a dropped
+  // connection, not a document that ended early.
+  bool cut() const { return this->cut_; }
 
  private:
   // The socket, for gz::Inflate.
@@ -527,6 +530,8 @@ class ContainerReader {
     int n = this->container_->read(buf, max);
     if (n > 0)
       this->total_ += (size_t) n;
+    else if (!this->container_->is_read_complete())
+      this->cut_ = true;
     return n;
   }
 
@@ -566,6 +571,7 @@ class ContainerReader {
   bool eof_{false};
   bool timed_out_{false};
   bool aborted_{false};
+  bool cut_{false};
 };
 
 // ---- GamedaySelect ---------------------------------------------------------
@@ -6181,9 +6187,14 @@ void GamedayComponent::run_job_() {
           watch.push_back(f.id);
       const size_t had = j.live.size();
       const int64_t fav_kick_was = j.fav_kickoff;
-      j.scan_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
-                                          watch.empty() ? nullptr : &watch, &j.fav_kickoff) &&
-                  j.scan_ok;
+      const bool read_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
+                                                   watch.empty() ? nullptr : &watch, &j.fav_kickoff);
+      j.scan_ok = read_ok && j.scan_ok;
+      if (::espn::scan_stops(read_ok, this->espn_status_)) {
+        ESP_LOGW(TAG, "Scan stopped at %s: no answer, so the %u leagues after it would wait out the timeout too",
+                 ::espn::league_key(l), (unsigned) (j.scan_leagues.size() - li - 1));
+        return;
+      }
       if (j.fav_kickoff != fav_kick_was)
         j.fav_kick_league = (uint8_t) l;
       if (j.sport_lg != 0 && !((j.sport_lg >> (uint8_t) l) & 1u)) {
@@ -8859,7 +8870,8 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
       // A bigger screen, or three in a row with its tower, shows every car's
       // gap at once, whatever scenes are picked
       const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;
-      j.f1_nids = ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads);
+      j.f1_nids =
+          ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads, d.cut_id);
     }
     this->f1_data_.round_ms = now;
   }
@@ -8878,14 +8890,15 @@ struct F1Source : ::espn::WxSource {
 
 // Worker task. A round reads the order and the status, then each driver's
 // statistics, all on one connection; a round whose order failed reads no
-// statistics, and one that ESPN refused or that got no answer stops there
-// (f1_round_stops).
+// statistics, and one that ESPN refused, that got no answer or whose reply
+// was cut off stops there (f1_round_stops).
 void GamedayComponent::run_f1_job_() {
   Job &j = this->job_;
   EspnConn conn;
-  bool stop = false;
+  bool stop = false, cut = false;
+  j.f1_cut = 0;
   // One read: true when it answered and parsed.
-  auto one = [this, &j, &stop](const char *url, EspnConn *on, auto parse) -> bool {
+  auto one = [this, &j, &stop, &cut](const char *url, EspnConn *on, auto parse) -> bool {
     EspnFetch fetch;
     auto container = this->open_(url, &fetch, on);
     if (container == nullptr) {
@@ -8897,8 +8910,14 @@ void GamedayComponent::run_f1_job_() {
     F1Source source(reader);
     const bool ok = parse(source);
     container->end();
-    if (!ok)
-      ESP_LOGW(TAG, "F1: %s didn't parse after %u bytes", url, (unsigned) reader.total());
+    if (!ok) {
+      ESP_LOGW(TAG, "F1: %s didn't parse after %u bytes%s", url, (unsigned) reader.total(),
+               reader.cut() ? ", cut off" : "");
+      // The cut closed the connection, so each driver left would open a new
+      // one and could wait out the timeout too: up to 24 minutes a round.
+      cut = reader.cut();
+      stop = ::espn::f1_round_stops(j.throttled, container->status_code, cut);
+    }
     return ok;
   };
   char url[160];
@@ -8923,6 +8942,8 @@ void GamedayComponent::run_f1_job_() {
     ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i]);
     if (one(url, &conn, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
       ::espn::f1_stat_mark(j.f1_stat_ok, i);
+    else if (cut)
+      j.f1_cut = j.f1_ids[i];  // read last next round, so one reply that keeps being cut can't hold up the rest
   }
   j.f1_ms = millis() - start;
   j.f1_conns = (uint8_t) std::min<uint32_t>(conn.connects(), 255);
@@ -9022,6 +9043,8 @@ void GamedayComponent::apply_f1_job_() {
   const bool failed =
       week ? !j.f1_week_ok
            : j.f1_comp != 0 && ::espn::f1_round_failed(j.f1_order_ok, j.f1_status_ok, j.throttled, j.f1_nids, stats);
+  if (!week)
+    d.cut_id = j.f1_cut;
   if (failed) {
     f.ms = now;
     f.backoff_ms = f.b.fail(j.throttled, j.retry_after_ms, random_uint32());
