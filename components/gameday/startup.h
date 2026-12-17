@@ -212,4 +212,64 @@ inline bool boot_hold(bool board_ready, uint32_t since_ms, uint32_t now_ms) {
   return !board_ready && since_ms != 0 && (uint32_t) (now_ms - since_ms) < BOOT_HOLD_CAP_MS;
 }
 
+// The boot screen's turns (boot_qr_cycle in firmware/pages/boot.yaml): a
+// state's own text for 5 s, the QR for 8 s, then an extra 5 s turn when the
+// state has one (the hotspot), and for setup after "Reset Wi-Fi" a last 5 s
+// saying that unplugging the panel goes back to its saved networks, round and
+// round. The owner says whose run it is (1 invited, 2 Wi-Fi lost, 3 setup, 4
+// setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0 none). A new
+// owner, or the same one gaining or losing its extra turn, starts again at
+// the text, so a run never opens partway through. Owner 0 stops the turns.
+enum BootQrOwner : int {
+  QR_NONE = 0,
+  QR_INVITED = 1,
+  QR_LOST = 2,
+  QR_SETUP = 3,
+  QR_SETUP_RESET = 4,
+  QR_SIGN_IN = 5,
+  QR_BUTTON = 6,
+};
+
+// The turns: 0 the state's text, 1 the QR, 2 the extra turn, 3 unplug.
+class BootQrTurns {
+ public:
+  static constexpr uint32_t TEXT_MS = 5000, QR_MS = 8000, EXTRA_MS = 5000, UNPLUG_MS = 5000;
+
+  int frame(uint32_t now_ms, int owner, bool extra) {
+    int frame = 0;
+    const int key = owner == QR_NONE ? 0 : owner * 2 + (extra ? 1 : 0);
+    if (key == 0) {
+      this->since_ms_ = 0;
+    } else {
+      if (key != this->key_ || this->since_ms_ == 0)
+        this->since_ms_ = now_ms == 0 ? 1 : now_ms;
+      const uint32_t extra_ms = extra ? EXTRA_MS : 0;
+      const uint32_t period = TEXT_MS + QR_MS + extra_ms + (owner == QR_SETUP_RESET ? UNPLUG_MS : 0);
+      const uint32_t t = (now_ms - this->since_ms_) % period;
+      frame = t < TEXT_MS ? 0 : t < TEXT_MS + QR_MS ? 1 : t < TEXT_MS + QR_MS + extra_ms ? 2 : 3;
+    }
+    this->key_ = key;
+    return frame;
+  }
+
+ private:
+  uint32_t since_ms_{0};
+  int key_{0};
+};
+
+// A network in the Wi-Fi component's memory that was typed on the hotspot
+// page or sent over USB and that the panel hasn't joined yet: any network
+// that turns up during setup, and in an outage one that isn't saved and that
+// the panel wasn't on this boot. is_saved() is only asked when it matters,
+// since it walks the saved list.
+template <typename IsSaved>
+inline bool boot_typed_network(bool have_creds, bool was_setup, bool any_saved, bool same_as_joined,
+                               IsSaved is_saved) {
+  if (!have_creds)
+    return false;
+  if (was_setup)
+    return true;
+  return any_saved && !same_as_joined && !is_saved();
+}
+
 }  // namespace espn
