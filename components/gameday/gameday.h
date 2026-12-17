@@ -3220,14 +3220,26 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the probe task, read by the main loop once probe_done_ is set.
   std::atomic<bool> probe_done_{false};
   std::atomic<uint8_t> probe_result_{0};
+  std::atomic<bool> probe_heard_{false};  // anything answered the probe, even an error page
+  // Joined Wi-Fi that carries nothing: leave it once (captive.h, DeadLink).
+  // Main loop only.
+  ::espn::DeadLink dead_link_;
+  bool dead_link_blocked_() const;
+  bool reads_failing_(uint32_t now) const;
   // ESPN answered 200 over HTTPS (open_), from any task: the network is open,
   // whatever the probe said.
   std::atomic<uint32_t> espn_ok_reads_{0};
+  // ESPN answered with any HTTP status (open_), from any task: the link
+  // carries traffic. The dead-link check's mark (captive.h, DeadLink).
+  std::atomic<uint32_t> espn_answers_{0};
   // The loop task, for its stack reading in /gameday/heap (set in setup()).
   TaskHandle_t loop_task_{nullptr};
   // The least stack any fetch task left untouched, read as each job ends; UINT32_MAX
   // until one has run.
   std::atomic<uint32_t> fetch_stack_low_{UINT32_MAX};
+  // The same for the Wi-Fi check: written by the probe task after each
+  // check, read by the web server task.
+  std::atomic<uint32_t> probe_stack_low_{UINT32_MAX};
 };
 
 class UpdateTrigger : public Trigger<const UpdateFields &> {
