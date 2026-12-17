@@ -463,8 +463,8 @@ build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
 
-# The boot screen's text and QR turns, and which network counts as typed by hand.
-build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h
+# What the boot screen shows off Wi-Fi, and its text and QR turns.
+build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_screen.cpp -o $@ $(LDFLAGS)
 
