@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The picture the size of the screen that the pages drawn as one picture
-// draw into: the Flights radar (pages/flights.yaml) and the Weather page's
-// sky (pages/weather.yaml). RGB565 in PSRAM, made the first time a page
-// needs it, so a panel that never shows either pays nothing. Only one page
-// is up at a time and each draws every pixel of every frame before it is
-// shown, so they share the one picture, each on a canvas of its own.
+// draw into: the Flights radar (pages/flights.yaml), the Weather page's sky
+// (pages/weather.yaml) and F1 (pages/f1.yaml). RGB565 in PSRAM, made the
+// first time a page needs it, so a panel that never shows one pays nothing.
+// Only one page is up at a time and each draws every pixel of every frame
+// before it is shown, so they share the one picture, each on a canvas of
+// its own.
 // A frame goes to the screen through screen_picture_send, which marks only
 // the rows that changed (frame_rows.h). Anything else that makes LVGL draw
 // the canvas (a page opening, the canvas shown, the screen lit) draws it from

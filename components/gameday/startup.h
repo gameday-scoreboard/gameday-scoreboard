@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -465,6 +466,149 @@ inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, ui
       return {{"Scan to", "set up", "or open the", "Game Day app"}, qr, true};
     default:
       return {{wide ? "Connecting to" : "Connecting", name, "", ""}, false, true};
+  }
+}
+
+// What the boot screen shows on Wi-Fi, in the order boot_refresh tests them.
+enum class OnWifi : uint8_t {
+  JOINED,   // the joined moment covers the lines
+  BUTTON,   // the boot button's 20 s: the panel's QR, then the address
+  SIGN_IN,  // the Wi-Fi holds everything behind a sign-in page
+  LOADING,  // holding for the first scoreboard
+  INVITE,   // the invitation to pick a team
+  ADDRESS,  // the address alone
+};
+
+struct OnWifiFacts {
+  bool joined_on;      // the joined moment plays
+  bool button;         // the boot button's 20 s
+  bool captive;        // the Wi-Fi wants a sign-in (components/gameday/captive.h)
+  bool holding;        // holding for the first scoreboard (boot_hide)
+  bool invite, qr, addr;  // what this join shows: the invitation, its QR, the address
+  bool invited;        // saved: the invitation has drawn
+  bool hotspot_setup;  // saved: set up on the hotspot page
+  bool screen_dark;    // the night schedule or the panel turned off has the screen dark
+};
+
+struct OnWifiScreen {
+  OnWifi what;
+  int owner;  // BootQrOwner, for BootQrTurns
+  bool extra;
+  bool side;  // on a 128 px chain, the QR on the left and the lines on the right
+  // The invitation draws where someone can see it: save boot_invited, and
+  // clear boot_hotspot_setup with it, also on a panel invited before (it
+  // gets the invitation again after a hotspot setup), so it shows once;
+  // this join keeps its QR. Not while the screen is dark (the night
+  // schedule, the panel turned off): nobody saw it, so it waits for a later
+  // boot.
+  bool mark_invited;
+};
+
+inline OnWifiScreen on_wifi_screen(const OnWifiFacts &f, bool wide) {
+  OnWifiScreen s{OnWifi::LOADING, QR_NONE, false, false, false};
+  if (f.joined_on && !f.button) {
+    s.what = OnWifi::JOINED;
+  } else if (f.button) {
+    // A Wi-Fi that wants a sign-in often keeps phones from reaching the
+    // panel, so there the address alone, full width.
+    s.what = OnWifi::BUTTON;
+    s.owner = f.captive ? QR_NONE : QR_BUTTON;
+    s.extra = !f.captive;
+    s.side = wide && !f.captive;
+  } else if (f.captive) {
+    // The panel can't sign in, so the QR opens the app, which hands it a
+    // home network or a phone hotspot.
+    s.what = OnWifi::SIGN_IN;
+    s.owner = QR_SIGN_IN;
+    s.side = wide;
+  } else if (f.holding) {
+    s.what = OnWifi::LOADING;
+  } else if (f.invite) {
+    s.what = OnWifi::INVITE;
+    s.owner = f.qr ? QR_INVITED : QR_NONE;
+    s.side = wide && f.qr;
+    s.mark_invited = (!f.invited || f.hotspot_setup) && !f.screen_dark;
+  } else if (f.addr) {
+    s.what = OnWifi::ADDRESS;
+  }
+  return s;
+}
+
+// The panel's address as the boot screen writes it: whole, and split after
+// the dash into two lines of up to 12 characters (gameday- / 2f6a70.local).
+// A name that will not split that way stays in h1 and scrolls, slowly, with
+// h2 empty.
+struct BootAddress {
+  char host[40];  // ESPHome caps the name at 31 characters, then ".local"
+  char h1[40];
+  char h2[13];
+  char ip[16];     // the panel's IPv4 address
+  char or_ip[20];  // "or <ip>"
+};
+
+inline void boot_address(BootAddress &a, const char *name, const char *ip) {
+  snprintf(a.host, sizeof(a.host), "%s.local", name);
+  snprintf(a.h1, sizeof(a.h1), "%s", a.host);
+  a.h2[0] = '\0';
+  const size_t n = strlen(a.host);
+  const char *dash = strrchr(a.host, '-');
+  if (n > 12 && dash != nullptr) {
+    const size_t at = (size_t) (dash - a.host) + 1;
+    if (at <= 12 && n - at <= 12) {
+      snprintf(a.h1, sizeof(a.h1), "%.*s", (int) at, a.host);
+      snprintf(a.h2, sizeof(a.h2), "%s", a.host + at);
+    }
+  }
+  snprintf(a.ip, sizeof(a.ip), "%s", ip);
+  snprintf(a.or_ip, sizeof(a.or_ip), "or %s", a.ip);
+}
+
+// Waiting for the first scoreboard, at boot or after a team change
+// (boot_hold_view): full width, no QR, the bar moving. what is
+// GamedayComponent::looking_for(): the team, "live NFL games", "your teams".
+inline BootLines loading_lines(bool wide, const char *what) {
+  return {{"", wide ? "Loading scores" : "Loading", what, ""}, false, true};
+}
+
+// The lines and the QR for one turn on Wi-Fi. what is as for loading_lines.
+inline BootLines on_wifi_lines(const OnWifiScreen &s, int frame, bool wide, const BootAddress &a, const char *what) {
+  const bool h2 = a.h2[0] != '\0';
+  switch (s.what) {
+    case OnWifi::JOINED:
+      return {{"", "", "", ""}, false, false};
+    case OnWifi::BUTTON: {
+      // The panel's QR, then the address and IP to type. On 64 they take
+      // turns: the words (5 s), the QR (8 s), the address (5 s). On 128 the
+      // QR stays on the left and the right half goes from the words to the
+      // address.
+      const bool qr = s.owner != QR_NONE;
+      const bool show = qr && (wide || frame == 1);
+      if (!qr && wide)
+        return {{"In a browser, open", a.host, a.or_ip, ""}, false, false};
+      if (!qr)
+        return {{h2 ? a.h1 : "Open", h2 ? a.h2 : a.h1, a.ip, ""}, false, false};
+      if (frame == 1 && !wide)
+        return {{"", "", "", ""}, show, false};
+      if (frame == 0)
+        return {{"Scan to open", "settings", "or type the", "address"}, show, false};
+      return {{a.h1, h2 ? a.h2 : a.ip, h2 ? a.ip : "", ""}, show, false};
+    }
+    case OnWifi::SIGN_IN:
+      return {{"Wi-Fi needs", "sign-in", "use home or", "a hotspot"}, wide || frame == 1, false};
+    case OnWifi::INVITE:
+      if (s.owner == QR_NONE)
+        // Set up from the app, which is open on the phone that did it: no
+        // QR and no address.
+        return {{"Next:", "Pick a team", wide ? "in the Game Day app" : "in the app", ""}, false, false};
+      // The panel's own page: on 64 the words (5 s), then the QR (8 s); on
+      // 128 the QR stays beside them.
+      if (!wide && frame == 1)
+        return {{"", "", "", ""}, true, false};
+      return {{"Scan to", "pick a team", "", ""}, wide || frame == 1, false};
+    case OnWifi::ADDRESS:
+      return {{wide ? "Open in a browser" : "Browser:", wide ? a.host : a.h1, wide ? "" : a.h2, ""}, false, false};
+    default:
+      return loading_lines(wide, what);
   }
 }
 
