@@ -561,6 +561,16 @@ static void test_live_scan() {
   CHECK(scan_show_now(true, 2, 7));    // a game: show it, 7 leagues to go
   CHECK(!scan_show_now(true, 2, 0));   // the last league: that is the whole scan
   CHECK(!scan_show_now(false, 2, 7));  // a game is already up
+  // Worker, after each league: a read with no answer ends the scan; one
+  // that answered, even with an error, lets the rest be read.
+  CHECK(scan_stops(false, 0));    // no connection, or none within the timeout
+  CHECK(scan_stops(false, -1));   // the connection failed
+  CHECK(!scan_stops(false, 404));
+  CHECK(!scan_stops(false, 500));
+  CHECK(!scan_stops(false, 429)); // a refusal backs off through the job, as before
+  CHECK(!scan_stops(false, 200)); // answered but didn't parse
+  CHECK(!scan_stops(true, 200));
+  CHECK(!scan_stops(true, 0));    // read fine (a status left by another task)
 
   // The rest of the scan, Pick the best game off: the game shown stays,
   // whatever else turned up, so there is no switch on screen.
@@ -5278,6 +5288,31 @@ static void test_logo_backoff() {
   for (int i = 0; i < 20; i++)
     espn::logo_failed(fails, wait, true, 0, 1800000);
   CHECK_EQ(wait, 3600000u);
+  // A 404 (ESPN has no such logo) waits like a refusal: 5 min to an hour.
+  fails = 0;
+  espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 150000u);
+  for (int i = 0; i < 20; i++)
+    espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 1800000u);
+  // A logo ESPN doesn't have, on screen for two hours at the shortest waits
+  // (rnd 0). Worked out by hand: before, tries at 0, 15, 45, 105, 225 and
+  // 465 s, then every 300 s to 7065 s, 28 tries of two requests (dark, then
+  // plain); now tries at 0, 150, 450, 1050, 2250, 4050 and 5850 s, the
+  // first two requests and the rest the plain one alone: 56 against 8.
+  for (int missing = 0; missing < 2; missing++) {
+    uint8_t n = 0;
+    uint32_t w8 = 0, failed_at = 0;
+    int requests = 0;
+    for (uint32_t t = 0; t < 7200000u; t += 1000) {
+      if (t != 0 && !espn::logo_retry_due(failed_at, w8, t))
+        continue;
+      requests += missing && t != 0 ? 1 : 2;
+      espn::logo_failed(n, w8, false, 0, 0, missing != 0);
+      failed_at = t;
+    }
+    CHECK_EQ(requests, missing ? 8 : 56);
+  }
   // Retry-After longer than the schedule is honored, up to the hour.
   fails = 0;
   espn::logo_failed(fails, wait, true, 900000, 0);
