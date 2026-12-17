@@ -57,15 +57,6 @@ constexpr uint32_t kFlStaleMs = 150 * 1000;
 // again and they would pass for fresh. down_ms and now_ms are 64-bit
 // millis_64() times, which don't come round.
 inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlStaleMs; }
-// A failed read's wait forgotten: no failure, no wait left, no failures in
-// a row. The page coming up after fl_up_forgets does it for adsb.lol's wait,
-// a route's and the Space Station's, which would otherwise run again 49.7
-// days on, as the reads' stamps would pass for fresh.
-inline void fl_forget_wait(uint32_t &fail_ms, uint32_t &backoff_ms, Backoff &streak) {
-  fail_ms = 0;
-  backoff_ms = 0;
-  streak.clear();
-}
 // Routes: one lookup per 15 s at most, only for the card's plane, kept for
 // 3 hours (1 hour for a callsign adsbdb doesn't know).
 constexpr uint32_t kFlRouteGapMs = 15 * 1000;
@@ -74,6 +65,21 @@ constexpr uint32_t kFlRouteMissMs = 3600 * 1000;
 constexpr size_t kFlRouteCache = 16;
 // A daily limit's wait is kept up to a day.
 constexpr uint32_t kFlLimitMaxMs = 24 * 3600 * 1000;
+// The waits after failed reads (adsb.lol's, a route's, the Space Station's)
+// are kept through a shorter time down, since one may still be running: a
+// limit's wait goes up to a day (kFlLimitMaxMs). Down longer than that and
+// the fetch task's deadline for a read still running when the page went
+// down, every one has run out; 49.7 days on, millis() comes round to the old
+// failure and its wait would run again, so the page coming up forgets them.
+constexpr uint32_t kFlWaitsForgetMs = kFlLimitMaxMs + 10 * 60 * 1000;
+inline bool fl_up_forgets_waits(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlWaitsForgetMs; }
+// A failed read's wait forgotten: no failure, no wait left, no failures in
+// a row.
+inline void fl_forget_wait(uint32_t &fail_ms, uint32_t &backoff_ms, Backoff &streak) {
+  fail_ms = 0;
+  backoff_ms = 0;
+  streak.clear();
+}
 // With more than one plane, the card and the list of the nearest take turns
 // this long each. A plane about to pass overhead keeps the card.
 constexpr uint32_t kFlTurnMs = 8000;

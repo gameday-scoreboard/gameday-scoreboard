@@ -8342,18 +8342,21 @@ void GamedayComponent::fl_tick_() {
   if (!on) {
     this->fl_down_ms_ = millis_64();
   } else if (::espn::fl_up_forgets(this->fl_down_ms_, millis_64())) {
-    // The old reads and the waits after old failures are stale, and their
-    // stamps would read as fresh again 49.7 days on: read anew now, with no
-    // old error on the page.
+    // The old reads are stale, and their stamps would read as fresh again
+    // 49.7 days on: read anew now.
     this->fl_read_ms_ = 0;
     this->fl_rx_ms_ = 0;
     this->fl_lol_ms_ = 0;
     this->fl_route_ms_ = 0;
     this->fl_data_.iss_try_ms = 0;
-    this->fl_err_ = ::espn::FlErr::NONE;
-    ::espn::fl_forget_wait(this->fl_fail_ms_, this->fl_backoff_ms_, this->fl_fail_);
-    ::espn::fl_forget_wait(this->fl_route_fail_ms_, this->fl_route_backoff_ms_, this->fl_route_fail_);
-    ::espn::fl_forget_wait(this->fl_data_.iss_fail_ms, this->fl_data_.iss_backoff_ms, this->fl_data_.iss_fail);
+    if (::espn::fl_up_forgets_waits(this->fl_down_ms_, millis_64())) {
+      // Every wait after an old failure has run out too, and with it the
+      // error it left on the page.
+      this->fl_err_ = ::espn::FlErr::NONE;
+      ::espn::fl_forget_wait(this->fl_fail_ms_, this->fl_backoff_ms_, this->fl_fail_);
+      ::espn::fl_forget_wait(this->fl_route_fail_ms_, this->fl_route_backoff_ms_, this->fl_route_fail_);
+      ::espn::fl_forget_wait(this->fl_data_.iss_fail_ms, this->fl_data_.iss_backoff_ms, this->fl_data_.iss_fail);
+    }
   }
   ESP_LOGI(TAG, on ? "Flights: up, reading the planes near home" : "Flights: down, no more reads");
   this->rebuild_state_(&this->last_fields_);
