@@ -685,6 +685,12 @@ static void test_reads() {
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
   CHECK_EQ(ids[19], 100u);
+  // The driver whose reply was cut off last round goes last, after the
+  // leader, so the next round starts with the one after it
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, 101);
+  CHECK_EQ(ids[0], 102u);
+  CHECK_EQ(ids[18], 100u);
+  CHECK_EQ(ids[19], 101u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);
@@ -864,6 +870,9 @@ static void test_round_rules() {
   CHECK(!f1_round_stops(false, 404));
   CHECK(!f1_round_stops(false, 500));
   CHECK(!f1_round_stops(false, 200));
+  // A reply cut off (its timeout, a dropped connection) stops the round too
+  CHECK(f1_round_stops(false, 200, true));
+  CHECK(!f1_round_stops(false, 200, false));  // a whole reply that didn't parse
 
   // The backoff a refused round starts is the refusal's: 5 minutes at least
   Backoff b;
