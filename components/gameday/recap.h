@@ -62,6 +62,10 @@ struct RecapDay {
   RecapList<Pending> later;  // today only, best first (pending_before)
 };
 
+// Every league's days, newest first. In PSRAM like the lists inside: a scan
+// and a walk read rebuild it, all day on a panel with no team.
+using RecapDays = PsVector<RecapDay>;
+
 // Walking back for older finals stops once a league has this many.
 static const size_t kRecapMinFinals = 4;
 // How far back the walk, and the forward search for the next kickoff, look.
@@ -220,7 +224,7 @@ inline void recap_sort(RecapList<Final> &finals) {
 // for that league and day (a scan later the same day has more finals and
 // fewer games to come), newest day first. A day keeps only what one loop
 // could show; an empty day is not stored.
-inline void recap_merge(std::vector<RecapDay> &days, RecapDay fresh) {
+inline void recap_merge(RecapDays &days, RecapDay fresh) {
   for (auto it = days.begin(); it != days.end(); ++it) {
     if (it->league == fresh.league && it->day == fresh.day) {
       days.erase(it);
@@ -244,11 +248,13 @@ inline void recap_merge(std::vector<RecapDay> &days, RecapDay fresh) {
 // Drops days a week old or more, and per league every day older than the
 // ones that already make up kRecapMinFinals: a new game day pushes out the
 // last one instead of piling up behind it. Games to come are only kept for
-// the league's today.
-inline void recap_trim(std::vector<RecapDay> &days, int64_t now) {
+// the league's today. In place, newest first still: a kept day moves down
+// over the dropped ones, so the list never takes a new block.
+inline void recap_trim(RecapDays &days, int64_t now) {
   size_t have[kLeagueCount] = {};
-  std::vector<RecapDay> kept;
-  for (auto &d : days) {
+  size_t kept = 0;
+  for (size_t i = 0; i < days.size(); i++) {
+    RecapDay &d = days[i];
     if (d.league >= kLeagueCount)
       continue;
     int32_t today = espn_day(now, d.league);
@@ -259,9 +265,11 @@ inline void recap_trim(std::vector<RecapDay> &days, int64_t now) {
     if (d.finals.empty() && d.later.empty())
       continue;
     have[d.league] += d.finals.size();
-    kept.push_back(std::move(d));
+    if (kept != i)
+      days[kept] = std::move(d);
+    kept++;
   }
-  days = std::move(kept);
+  days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());
 }
 
 // Shares cap between the leagues one card at a time, round and round, until
@@ -289,7 +297,7 @@ inline void recap_share(const size_t (&have)[kLeagueCount], size_t cap, size_t (
 // that started. A league with neither keeps its days, so a scan that failed
 // for one league never empties it. Each league keeps only the games to come
 // its share of a loop could show.
-inline void recap_absorb(std::vector<RecapDay> &days, const FinalList &finals, const PendingList &pending,
+inline void recap_absorb(RecapDays &days, const FinalList &finals, const PendingList &pending,
                          int64_t now) {
   size_t have[kLeagueCount] = {}, keep[kLeagueCount];
   auto today = [now](const Pending &p) {
@@ -331,7 +339,7 @@ inline int64_t recap_scan_next(int64_t next_kickoff, const PendingList &pending,
   return best;
 }
 
-inline size_t recap_count(const std::vector<RecapDay> &days, uint8_t league) {
+inline size_t recap_count(const RecapDays &days, uint8_t league) {
   size_t n = 0;
   for (const auto &d : days)
     if (d.league == league)
@@ -374,9 +382,13 @@ inline uint32_t recap_card_ms(RecapKind k) {
 // per day a header and its finals; then the next kickoff when there is one
 // and nothing is left today. The cap is shared evenly between the leagues
 // that have cards, later today first; a day the cap leaves empty gets no
-// header.
-inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uint16_t leagues, bool have_next,
-                                          int64_t now = 0, size_t cap = kRecapCap) {
+// header. Into out, in place of what it held: the panel keeps one list in
+// PSRAM and reuses its block on every scan and walk read.
+using RecapCards = PsVector<RecapCard>;
+
+inline void recap_fill_cards(RecapCards &out, const RecapDays &days, uint16_t leagues, bool have_next,
+                             int64_t now = 0, size_t cap = kRecapCap) {
+  out.clear();
   size_t later_have[kLeagueCount] = {}, final_have[kLeagueCount] = {};
   for (const auto &d : days) {
     if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
@@ -393,7 +405,9 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
     used += later_left[l];
   recap_share(final_have, cap - used, final_left);
 
-  std::vector<RecapCard> later;
+  // The later-today cards go in after their header, which comes out again
+  // when there are none.
+  out.push_back({RecapKind::LATER_HEADER, 0, 0});
   for (size_t i = 0; i < days.size(); i++) {
     const RecapDay &d = days[i];
     if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
@@ -402,18 +416,16 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
     for (size_t f = 0; f < d.later.size() && later_left[d.league] > 0; f++) {
       if (d.later[f].kickoff_epoch <= now)
         continue;  // under way, or over: the next scan has it
-      later.push_back({RecapKind::LATER, (uint8_t) i, (uint16_t) f});
+      out.push_back({RecapKind::LATER, (uint8_t) i, (uint16_t) f});
       later_left[d.league]--;
     }
   }
-  recap_stable_sort(later.begin(), later.end(), [&days](const RecapCard &a, const RecapCard &b) {
+  recap_stable_sort(out.begin() + 1, out.end(), [&days](const RecapCard &a, const RecapCard &b) {
     return days[a.day].later[a.final].kickoff_epoch < days[b.day].later[b.final].kickoff_epoch;
   });
-  std::vector<RecapCard> out;
-  if (!later.empty()) {
-    out.push_back({RecapKind::LATER_HEADER, 0, 0});
-    out.insert(out.end(), later.begin(), later.end());
-  }
+  const bool later = out.size() > 1;
+  if (!later)
+    out.clear();
   for (size_t i = 0; i < days.size(); i++) {
     const RecapDay &d = days[i];
     if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
@@ -426,8 +438,14 @@ inline std::vector<RecapCard> recap_cards(const std::vector<RecapDay> &days, uin
       out.push_back({RecapKind::FINAL, (uint8_t) i, (uint16_t) f});
     final_left[d.league] -= take;
   }
-  if (have_next && later.empty())
+  if (have_next && !later)
     out.push_back({RecapKind::NEXT, 0, 0});
+}
+
+inline RecapCards recap_cards(const RecapDays &days, uint16_t leagues, bool have_next, int64_t now = 0,
+                              size_t cap = kRecapCap) {
+  RecapCards out;
+  recap_fill_cards(out, days, leagues, have_next, now, cap);
   return out;
 }
 

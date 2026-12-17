@@ -1623,13 +1623,13 @@ static void test_ha_fields() {
   HaFields f = ha_event_fields(e[0]);
   std::string keys;
   for (const auto &kv : f)
-    keys += std::string(kv.first) + "=" + kv.second + ";";
+    keys += std::string(kv.first) + "=" + kv.second.c_str() + ";";
   CHECK_EQ(keys, std::string("kind=score;league=nfl;sport=football;team=DAL;opponent=PHI;team_score=7;"
                              "opponent_score=0;my_team=true;team_color=#002A5C;team_rgb=0,42,92;"
                              "opponent_color=#004C54;opponent_rgb=0,76,84;game_id=1;play=touchdown;points=7;"));
   f = ha_event_fields(e[1]);
   CHECK_EQ(std::string(f.back().first), std::string("previous_leader"));
-  CHECK_EQ(ha_webhook_json(e[0], "gameday-\"x\""),
+  CHECK_EQ(std::string(ha_webhook_json(e[0], "gameday-\"x\"").c_str()),
            std::string("{\"event\":\"gameday_score\",\"panel\":\"gameday-\\\"x\\\"\",\"kind\":\"score\","
                        "\"league\":\"nfl\",\"sport\":\"football\",\"team\":\"DAL\",\"opponent\":\"PHI\","
                        "\"team_score\":\"7\",\"opponent_score\":\"0\",\"my_team\":\"true\","
@@ -2140,6 +2140,112 @@ static void test_captive() {
   // every two while reads fail on one that looked open
   CHECK(!probe_due(true, false, true, kProbeFailingRecheckMs - 1));
   CHECK(probe_due(true, false, true, kProbeFailingRecheckMs));
+}
+
+// Joined Wi-Fi that carries nothing (captive.h, DeadLink). The panel probes
+// every 2 minutes while ESPN reads fail; the times below are worked out by
+// hand on that 2-minute step.
+static void test_dead_link() {
+  const uint64_t MIN = 60 * 1000;
+  // Probes every 2 minutes from `from` to `to` (both included), all silent
+  // with reads failing; the minute of the first drop, or -1.
+  auto first_drop = [&](DeadLink &d, uint64_t base, int from, int to, bool blocked = false, uint32_t ok = 0) {
+    for (int m = from; m <= to; m += 2)
+      if (d.probe(base + m * MIN, false, true, ok, blocked))
+        return m;
+    return -1;
+  };
+  {
+    // The first silent probe at minute 0 starts the run; the one at 30 leaves.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(d.probe(30 * MIN, false, true, 0, false));
+    // Still silent after the rejoin: a new run starts at 32, and at 62 it is
+    // 30 minutes old, but the hold-off runs 4 hours from the drop at 30.
+    CHECK_EQ(first_drop(d, 0, 32, 268), -1);
+    CHECK(d.probe(270 * MIN, false, true, 0, false));
+    // and the next one 4 hours after that
+    CHECK_EQ(first_drop(d, 0, 272, 508), -1);
+    CHECK(d.probe(510 * MIN, false, true, 0, false));
+  }
+  {
+    // Never during an install, a switch or a setup: it waits, then leaves at
+    // the first probe after.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 120, true), -1);
+    CHECK(d.probe(122 * MIN, false, true, 0, false));
+  }
+  {
+    // Anything that answers the probe, even an error page, starts it over:
+    // a run from the next silent probe at 22 leaves at 52.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 18), -1);
+    CHECK(!d.probe(20 * MIN, true, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 22, 50), -1);
+    CHECK(d.probe(52 * MIN, false, true, 0, false));
+  }
+  {
+    // So does an ESPN read that got any answer between two probes, a refusal
+    // too (the count is of answers, whatever the status).
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28, false, 7), -1);
+    CHECK(!d.probe(30 * MIN, false, true, 8, false));
+    CHECK_EQ(first_drop(d, 0, 32, 58, false, 8), -1);
+    CHECK(d.probe(60 * MIN, false, true, 8, false));
+  }
+  {
+    // Reads that stopped failing end the run.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(!d.probe(30 * MIN, false, false, 0, false));
+    CHECK_EQ(first_drop(d, 0, 32, 60), -1);
+    CHECK(d.probe(62 * MIN, false, true, 0, false));
+  }
+  {
+    // Probes 5 minutes apart or less are one run; further apart, two.
+    DeadLink d;
+    CHECK(!d.probe(0, false, true, 0, false));
+    CHECK(!d.probe(5 * MIN, false, true, 0, false));
+    CHECK(!d.probe(10 * MIN, false, true, 0, false));
+    CHECK(!d.probe(30 * MIN, false, true, 0, false));  // 20 minutes apart: a new run from 30
+    CHECK(!d.probe(59 * MIN, false, true, 0, false));          // 29 minutes apart: a new run from 59
+    CHECK_EQ(first_drop(d, 0, 61, 87), -1);
+    CHECK(d.probe(89 * MIN, false, true, 0, false));
+  }
+  {
+    // Wi-Fi going down ends the run, as a rejoin starts a new one.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    d.link_down();
+    CHECK(!d.probe(30 * MIN, false, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 32, 58), -1);
+    CHECK(d.probe(60 * MIN, false, true, 0, false));
+  }
+  {
+    // A leave that failed asks again at the next silent probe, and the
+    // hold-off runs from the leave that went through.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(d.probe(30 * MIN, false, true, 0, false));
+    d.undo_drop();
+    CHECK(d.probe(32 * MIN, false, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 34, 270), -1);
+    CHECK(d.probe(272 * MIN, false, true, 0, false));
+  }
+  {
+    // Past the 32-bit millisecond wrap (49.7 days): a run across it still
+    // counts 30 minutes, and a drop 2^32 ms ago doesn't hold off a new one.
+    const uint64_t wrap = 1ULL << 32;
+    DeadLink d;
+    CHECK_EQ(first_drop(d, wrap - 10 * MIN, 0, 28), -1);
+    CHECK(d.probe(wrap + 20 * MIN, false, true, 0, false));
+    DeadLink e;
+    CHECK_EQ(first_drop(e, 0, 0, 28), -1);
+    CHECK(e.probe(30 * MIN, false, true, 0, false));
+    // 32-bit times would read this run's end as 30 minutes after that drop
+    CHECK_EQ(first_drop(e, wrap + 30 * MIN, 0, 28), -1);
+    CHECK(e.probe(wrap + 60 * MIN, false, true, 0, false));
+  }
 }
 
 static struct tm mk(int year, int yday, int wday, int hour, int min, int mon = 8, int mday = 5) {
@@ -5819,7 +5925,7 @@ static void test_recap() {
   }
 
   // Merge: newest day first, ranked games first, a rescan replaces the day
-  std::vector<RecapDay> days;
+  RecapDays days;
   RecapDay d1;
   d1.league = NCAA;
   d1.day = sat;
@@ -5882,7 +5988,7 @@ static void test_recap() {
 
   // Cards: header, finals, then the next kickoff. The cap is split between
   // the leagues that have finals.
-  std::vector<RecapDay> two;
+  RecapDays two;
   RecapDay c;
   c.league = NCAA;
   c.day = sat;
@@ -5891,7 +5997,7 @@ static void test_recap() {
   recap_merge(two, c);
   CHECK_EQ(two[0].finals.size(), (size_t) 22);  // a day keeps what one loop can show
   const uint8_t both = kRecapNfl | kRecapCollege;
-  std::vector<RecapCard> cards = recap_cards(two, both, true);
+  RecapCards cards = recap_cards(two, both, true);
   CHECK_EQ(cards.size(), (size_t) (1 + 22 + 1));
   CHECK(cards.front().kind == RecapKind::HEADER);
   CHECK(cards[1].kind == RecapKind::FINAL);
@@ -6202,7 +6308,7 @@ static void test_later_today() {
   // Three leagues at noon Thursday: seven games to come and yesterday's
   // finals.
   const int64_t h = 3600;
-  std::vector<RecapDay> days;
+  RecapDays days;
   auto finals_day = [](uint8_t league, int32_t day, int n) {
     RecapDay d;
     d.league = league;
@@ -6222,7 +6328,7 @@ static void test_later_today() {
   };
   recap_absorb(days, {}, later, noon);
   const uint16_t three = recap_bit(NBA) | recap_bit(NHL) | recap_bit(MLB);
-  std::vector<RecapCard> cards = recap_cards(days, three, true, noon);
+  RecapCards cards = recap_cards(days, three, true, noon);
   // "Later today" and the seven in kickoff order, then the finals: the
   // other 15 of the 22 shared out one by one (NBA has only 3), no Next card
   CHECK_EQ(cards.size(), (size_t) (1 + 7 + 3 + 15));
@@ -6306,7 +6412,7 @@ static void test_later_today() {
   // Every league with two to come and a full NFL day of finals: eight
   // games to come, one from each of the first eight leagues, and the
   // finals come down to the 14 left of the 22
-  std::vector<RecapDay> all;
+  RecapDays all;
   PendingList two_each;
   uint16_t every = 0;
   for (const auto &info : kLeagues) {
@@ -13675,6 +13781,7 @@ int main() {
   test_clock_reread();
   test_wrap_stamps();
   test_captive();
+  test_dead_link();
   test_ha_status_text();
   test_short_game_name();
   test_kickoff_label();

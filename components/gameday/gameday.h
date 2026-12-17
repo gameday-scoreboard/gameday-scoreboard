@@ -2688,16 +2688,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with the first post and then waits for the next: a task started and
   // ended per post kept about 42 bytes of internal RAM each time.
   static constexpr size_t kHookQueueMax = 6;
-  std::vector<std::string> hook_queue_;  // main loop only
+  ::espn::PsVector<PsString> hook_queue_;  // main loop only; bodies in PSRAM (ha_webhook_json)
   StaticTask hook_task_;  // stack in PSRAM
-  std::string hook_task_url_, hook_task_body_;  // set before the task is woken, read only by it
+  std::string hook_task_url_;  // set before the task is woken, read only by it
+  PsString hook_task_body_;    // the same
   std::atomic<bool> hook_running_{false};
   std::atomic<bool> hook_task_done_{false};
   std::atomic<int> hook_task_status_{0};
   std::atomic<uint32_t> hook_task_stack_{0};  // bytes of the task's stack it never used
   int hook_status_{-1};  // the last post's HTTP status, 0 no answer, -1 none yet
   uint32_t hook_sent_{0}, hook_dropped_{0};
-  void queue_hook_(std::string body);
+  void queue_hook_(PsString body);
   void hook_tick_();  // main loop: starts the next post, collects the last
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
@@ -3071,8 +3072,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with no team. Finals are kept across live spells and only re-read for a
   // day the panel has not seen; the cards are rebuilt from them.
   bool recap_on_{false};
-  std::vector<::espn::RecapDay> recap_days_;    // every league seen, newest day first
-  std::vector<::espn::RecapCard> recap_cards_;  // the leagues this mode reads; index into recap_days_
+  ::espn::RecapDays recap_days_;    // every league seen, newest day first
+  ::espn::RecapCards recap_cards_;  // the leagues this mode reads; index into recap_days_
   size_t recap_step_{0};
   uint32_t recap_step_ms_{0};  // when the card on the board went up, 0 = none yet
   std::string recap_message_, recap_ticker_;
@@ -3242,9 +3243,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the probe task, read by the main loop once probe_done_ is set.
   std::atomic<bool> probe_done_{false};
   std::atomic<uint8_t> probe_result_{0};
+  std::atomic<bool> probe_heard_{false};  // anything answered the probe, even an error page
+  // Joined Wi-Fi that carries nothing: leave it once (captive.h, DeadLink).
+  // Main loop only.
+  ::espn::DeadLink dead_link_;
+  bool dead_link_blocked_() const;
+  bool reads_failing_(uint32_t now) const;
   // ESPN answered 200 over HTTPS (open_), from any task: the network is open,
   // whatever the probe said.
   std::atomic<uint32_t> espn_ok_reads_{0};
+  // ESPN answered with any HTTP status (open_), from any task: the link
+  // carries traffic. The dead-link check's mark (captive.h, DeadLink).
+  std::atomic<uint32_t> espn_answers_{0};
   // The loop task, for its stack reading in /gameday/heap (set in setup()).
   TaskHandle_t loop_task_{nullptr};
   // The least stack any fetch task left untouched, read as each job ends; UINT32_MAX
