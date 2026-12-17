@@ -221,6 +221,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
 
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
+  bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
   void save_();   // main loop only
   // note_connected() once it knows the network the driver joined.
   void note_joined_(const std::string &ssid, const std::string &password);

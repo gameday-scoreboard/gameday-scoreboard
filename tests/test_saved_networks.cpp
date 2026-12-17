@@ -940,6 +940,28 @@ static void test_app_setup_fails_during_fallback() {
   CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
 }
 
+// A setup from the app sent during a switch to a network that doesn't answer
+// began on the switch's target, and fails a second into the fallback that
+// follows (improv's 30 s against SWITCH_MS). The live list stays the network
+// the panel was on, not the target that just failed, until the fallback ends.
+static void test_app_setup_from_a_switch_fails_in_its_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.wifi.on_air.clear();
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live() == "Hotel");
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.nets->switch_failed() == "Library");
+  CHECK(p.live_pw() == "Home:pw-Home");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-Home");
+  // The fallback's end hands the whole list over.
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+}
+
 // Off Wi-Fi, each scan tells improv_ble whether one of the saved networks was
 // in it, half of why the Bluetooth advert says the panel can't get back on
 // (lost_reason.h). On Wi-Fi it says nothing.
@@ -1015,6 +1037,7 @@ int main() {
   test_failed_switch_unknown_home();
   test_app_setup_during_fallback();
   test_app_setup_fails_during_fallback();
+  test_app_setup_from_a_switch_fails_in_its_fallback();
   test_scans_tell_the_advert();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

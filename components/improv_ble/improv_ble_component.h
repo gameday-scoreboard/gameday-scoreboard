@@ -114,8 +114,8 @@ class ImprovBLEComponent final : public Component,
   static void hang_up();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
-  // It returns false when it left the live list alone (nothing saved, setup,
-  // a failed switch's fallback), and the network put back becomes the list.
+  // It returns false when it left the live list alone (nothing saved), and
+  // the network put back becomes the list.
   void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks

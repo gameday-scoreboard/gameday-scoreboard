@@ -609,9 +609,9 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
       const bool unsaved = this->lost_unsaved_.load();
 #endif
-      // No list handed back (every saved network forgotten, or a failed
-      // switch's fallback): the live list is still the app's failed network,
-      // and ESPHome's retries after the one below would try only that.
+      // No list handed back (every saved network forgotten): the live list
+      // is still the app's failed network, and ESPHome's retries after the
+      // one below would try only that.
       if (!this->restore_networks_())
         wifi::global_wifi_component->set_sta(this->restore_sta_);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS

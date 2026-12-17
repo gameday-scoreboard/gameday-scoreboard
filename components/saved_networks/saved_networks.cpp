@@ -80,7 +80,7 @@ void SavedNetworks::setup() {
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_restore_networks([this]() { return this->reapply(); });
+    improv_ble::global_improv_component->set_restore_networks([this]() { return this->app_gave_up_(); });
 #endif
   if (w->has_sta()) {
     // ESPHome's own slot, loaded by WiFiComponent::start() a moment ago with
@@ -143,6 +143,21 @@ bool SavedNetworks::reapply() {
   if (this->in_setup_ || this->falling_back_)
     return false;
   return this->apply_();
+}
+
+// A failed setup from the app narrowed the live list to its network. During
+// a failed switch's fallback that goes back to the fallback's network, which
+// the setup may have begun before (improv's restore_sta_ is then the switch's
+// target), until fallback_timeout_() hands the whole list over. False when
+// nothing was handed over (setup, nothing saved): improv puts back the
+// network the setup began on.
+bool SavedNetworks::app_gave_up_() {
+  auto *w = wifi::global_wifi_component;
+  if (this->falling_back_ && !this->in_setup_ && w != nullptr) {
+    w->set_sta(this->fallback_ap_());
+    return true;
+  }
+  return this->reapply();
 }
 
 // The network or password from the slot has had its minute and the panel
