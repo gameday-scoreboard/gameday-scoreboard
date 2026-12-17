@@ -11,7 +11,9 @@
 
 #include "flights.h"
 #include "flights_looks.h"
+#include "flights_iss.h"
 #include "flights_page.h"
+#include "health.h"
 
 using namespace espn;
 
@@ -77,6 +79,47 @@ static void test_up_forgets() {
   const uint32_t now = (uint32_t) up;
   CHECK(now - read < kFlStaleMs);
   CHECK(fl_up_forgets(down, up));
+}
+
+// Back after a day or more, it forgets the waits after old failures too. An
+// hour's adsb.lol wait that began just before millis() came round would run
+// again 49.7 days on: the page would show the old error with its wait_s and
+// skip the reads.
+static void test_up_forgets_wait() {
+  const uint32_t fail = 0xFFFF0000u;
+  uint32_t fail_ms = fail, backoff_ms = 3600u * 1000;
+  Backoff streak;
+  streak.fail(true, 0, 0);  // refused, as a 429 is
+  const uint64_t down = (uint64_t) fail + 5000;
+  // Back 5 minutes after the failure, the hour's wait is still running and
+  // is kept, though the reads are forgotten: 3,600 - 300 = 3,300 s left.
+  const uint64_t soon = (uint64_t) fail + 300000;
+  CHECK(fl_up_forgets(down, soon));
+  CHECK(!fl_up_forgets_waits(down, soon));
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, (uint32_t) soon), 3300u);
+  CHECK(!iss_read_due((uint32_t) soon, 0, kIssFarMs, fail_ms, backoff_ms));
+  // A day's limit, the longest wait, ends before the waits are forgotten:
+  // down 24 hours and 10 minutes (a 2-minute read still running when the
+  // page went down and 8 more to spare).
+  CHECK_EQ(kFlWaitsForgetMs, 24u * 3600 * 1000 + 600u * 1000);
+  CHECK(!fl_up_forgets_waits(down, down + 24ull * 3600 * 1000));
+  CHECK(fl_up_forgets_waits(down, down + 24ull * 3600 * 1000 + 600u * 1000));
+  const uint64_t up = (uint64_t) fail + (1ull << 32) + 60000;  // a minute past the failure's millis()
+  const uint32_t now = (uint32_t) up;
+  CHECK(fl_up_forgets_waits(down, up));
+  // Kept, the wait reads as a minute old: 3,600 - 60 = 3,540 s left, and
+  // no read is due (the same test as fl_due_'s and the Space Station's).
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 3540u);
+  CHECK(!iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  fl_forget_wait(fail_ms, backoff_ms, streak);
+  CHECK_EQ(fail_ms, 0u);
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 0u);
+  CHECK(iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  CHECK_EQ((int) streak.streak, 0);
+  CHECK(!streak.throttled);
+  // The next failure waits as a first one does, not the refusal's longer one.
+  Backoff first;
+  CHECK_EQ(streak.fail(false, 0, 7), first.fail(false, 0, 7));
 }
 
 static void test_urls() {
@@ -875,6 +918,7 @@ static void test_look_pick() {
 int main() {
   test_look_pick();
   test_up_forgets();
+  test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();

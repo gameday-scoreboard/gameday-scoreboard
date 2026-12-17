@@ -703,9 +703,22 @@ wifi::WiFiAP SavedNetworks::fallback_ap_() {
 // The network the panel was on has not rejoined since the switch failed:
 // the router may have gone at the same moment. The whole list goes back, so
 // any saved network in range can be joined.
+//
+// Not over a setup from the app, which owns the live list until it ends, as
+// in pending_timeout_(): with the router down Bluetooth comes on 30 s after
+// the drop (gd_ble_grace), so the owner can send a network inside this
+// window. The saved list doesn't have that network yet, so handing it over
+// here left ESPHome's retries without it. The fallback just ends: if the
+// app's network fails, improv_ble's timeout hands the whole list back
+// through reapply().
 void SavedNetworks::fallback_timeout_() {
   if (!this->falling_back_.exchange(false))
     return;
+  if (app_provisioning()) {
+    ESP_LOGI(TAG, "Not back on its network after a failed switch; a setup from the app has the Wi-Fi, which tries "
+                  "every saved network if it fails");
+    return;
+  }
   ESP_LOGW(TAG, "Not back on its network after a failed switch; trying every saved network");
   this->apply_();
 }

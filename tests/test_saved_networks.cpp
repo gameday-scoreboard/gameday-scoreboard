@@ -9,6 +9,7 @@
 #include <string>
 
 #include "esp_wifi.h"
+#include "esphome/components/improv_ble/improv_ble_component.h"
 #include "saved_networks.h"
 
 using namespace esphome;
@@ -28,14 +29,21 @@ static int checks = 0;
     }                                                                          \
   } while (0)
 
-// A panel: the Wi-Fi component and the saved list over it. Flash and the
-// saved slot outlive a restart.
+// A panel: the Wi-Fi component and the saved list over it, and Bluetooth
+// setup from the app. Flash and the saved slot outlive a restart.
 struct Panel {
   wifi::WiFiComponent wifi;
+  improv_ble::ImprovBLEComponent app;
   std::unique_ptr<SavedNetworks> nets;
 
-  Panel() { fake_flash::blobs.clear(); }
-  ~Panel() { wifi::global_wifi_component = nullptr; }
+  Panel() {
+    fake_flash::blobs.clear();
+    improv_ble::global_improv_component = &this->app;
+  }
+  ~Panel() {
+    wifi::global_wifi_component = nullptr;
+    improv_ble::global_improv_component = nullptr;
+  }
 
   void boot() {
     fake_clock::now_ms = 1000;
@@ -555,6 +563,58 @@ static void test_failed_switch_unknown_home() {
   CHECK(p.nets->switch_failed() == "Library");
 }
 
+// A failed switch while the router went down too, and the owner sends a
+// network from the app before FALLBACK_MS are up: Bluetooth comes back 30 s
+// after the drop. The app's setup has the live list until it ends, as with a
+// network from the slot or the hotspot page, so the fallback's deadline
+// doesn't hand ESPHome the saved list, which doesn't have the app's network.
+// The fallback is over: the app's network joins and goes to the front.
+static void test_app_setup_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.wifi.on_air.clear();  // Home's router is down
+  p.run(15000);
+  p.app.send("Hotel", "pw-hotel");
+  CHECK(p.live() == "Hotel");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live_pw() == "Hotel:pw-hotel");
+  // ESPHome's next try is Hotel, and it joins.
+  p.join();
+  p.app.succeeded();
+  CHECK(p.wifi.on_air == "Hotel");
+  CHECK(p.saved() == "Hotel,Home,iPhone,Library,Friend");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
+// The same, and the app's network doesn't join either: improv_ble gives up
+// 30 s after the send and every saved network is tried, not the one the
+// panel was on alone, as the fallback's deadline has passed.
+static void test_app_setup_fails_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  p.wifi.on_air.clear();
+  p.run(15000);
+  p.app.send("Hotel", "pw-wrong");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Hotel");
+  p.run(30000 - SavedNetworks::FALLBACK_MS);
+  p.app.give_up();
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // Home's router is back.
+  p.wifi.radio = p.wifi.live[0];
+  p.land();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -576,6 +636,8 @@ int main() {
   test_failed_switch_drops_a_link();
   test_forget_during_fallback();
   test_failed_switch_unknown_home();
+  test_app_setup_during_fallback();
+  test_app_setup_fails_during_fallback();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
