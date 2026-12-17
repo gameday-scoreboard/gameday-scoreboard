@@ -58,6 +58,14 @@ inline bool scan_show_now(bool may_show_early, size_t live_found, size_t leagues
   return may_show_early && live_found > 0 && leagues_left > 0;
 }
 
+// Worker, after each league: stop the scan when the league's read got no
+// answer at all (status 0 or below: no connection, or none in the timeout).
+// The next league would only wait out the same 20 s timeout, so a scan of
+// 13 leagues on a network that stopped answering held the fetch task for
+// over four minutes, and the board's backoff started only after it. A read
+// that answered with an error (a 404, a 500, a refusal) goes on as before.
+inline bool scan_stops(bool read_ok, int status) { return !read_ok && status <= 0; }
+
 // Where a game sits in the list, -1 when it isn't there.
 inline int live_index(const LiveList &games, const std::string &event_id) {
   if (event_id.empty())
