@@ -150,14 +150,18 @@ bool SavedNetworks::reapply() {
 // the setup may have begun before (improv's restore_sta_ is then the switch's
 // target), until fallback_timeout_() hands the whole list over. False when
 // nothing was handed over (setup, nothing saved): improv puts back the
-// network the setup began on.
+// network the setup began on. With nothing saved, a network saved on the
+// hotspot page while the setup ran is the live list already and newer than
+// that one, so it stays (true).
 bool SavedNetworks::app_gave_up_() {
   auto *w = wifi::global_wifi_component;
+  const bool hotspot = this->hotspot_during_app_;
+  this->hotspot_during_app_ = false;
   if (this->falling_back_ && !this->in_setup_ && w != nullptr) {
     w->set_sta(this->fallback_ap_());
     return true;
   }
-  return this->reapply();
+  return this->reapply() || hotspot;
 }
 
 // The network or password from the slot has had its minute and the panel
@@ -284,6 +288,7 @@ static bool driver_network(wifi_list::Network *out) {
 }
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
+  this->hotspot_during_app_ = false;
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
   // The network the join used, from the driver. ap is what is selected in
@@ -402,6 +407,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       return;
     trying_unsaved(true);
     w->save_wifi_sta(ssid.c_str(), password.c_str());
+    this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
   });
   return true;

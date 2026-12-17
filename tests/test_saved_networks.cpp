@@ -655,6 +655,43 @@ static void test_app_setup_fails_with_nothing_saved() {
   CHECK(o.wifi.radio.get_password().str() == "typo");
   CHECK(o.app.unsaved);
   CHECK(o.saved().empty());
+
+  // With nothing saved, the hotspot page saves a network while the app's
+  // setup runs. It is the live list from then on, newer than the network the
+  // setup began on, so the app giving up leaves it there, and its try goes
+  // on past the hotspot minute until it joins.
+  Panel c;
+  c.wifi.save_wifi_sta("Home", "pw-home");
+  c.boot();
+  c.join();
+  c.nets->forget("Home");
+  c.run(0);
+  c.wifi.on_air.clear();
+  c.app.send("Hotel", "pw-wrong");
+  c.hotspot_save("Cabin", "pw-cabin");
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  c.app.give_up();
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  c.run(SavedNetworks::PENDING_MS);
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  CHECK(c.saved().empty());
+
+  // A hotspot Save before the setup began doesn't count: the setup began on
+  // it, and goes back to it as the network it began on.
+  Panel b;
+  b.wifi.save_wifi_sta("Home", "pw-home");
+  b.boot();
+  b.join();
+  b.nets->forget("Home");
+  b.run(0);
+  b.wifi.on_air.clear();
+  b.hotspot_save("Cabin", "pw-cabin");
+  b.app.send("Hotel", "pw-wrong");
+  b.app.give_up();
+  CHECK(b.live_pw() == "Cabin:pw-cabin");
+  CHECK(b.wifi.radio.get_ssid().str() == "Cabin");
 }
 
 // Save on the hotspot page with no network picked, or with more than a

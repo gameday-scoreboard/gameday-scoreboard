@@ -248,6 +248,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   ESPPreferenceObject setup_pref_;
   // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
   std::atomic<bool> in_setup_{false};
+  // The hotspot page saved a network while a setup from the app ran, and
+  // nothing has joined since (app_gave_up_()). Main loop only.
+  bool hotspot_during_app_{false};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
