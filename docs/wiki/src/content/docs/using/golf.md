@@ -46,29 +46,21 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 ## What it looks like
 
-The leader stands on a strip of green course across the top: their surname in big letters, their place under it in gold, and their score twice the size on the right. A red pin flag waves on the green at the left, with the hole they're on (**F** once they've finished the round). A gold line runs under the strip, then second and third place below it, each with place, surname and score.
+The top three, each with their place, surname and score in big type, and under the name a stripe of 18 small cells: their round today, hole by hole, in the order they played it. A birdie is red, a bogey blue, an eagle or better gold, a double bogey or worse purple, and a par grey. The hole they're on blinks white, and the holes still to play are dark.
 
-A golfer you follow is in their own color, and one who stands below the top three slides into the third row, stays a second and a half, then gives the row back. With more than one, they take turns, so each comes up once a turn.
+A golfer you follow is in their own color, and one who stands below the top three rolls up into the third row, stays a second and a half, then gives the row back. With more than one, they take turns, so each comes up once a turn.
 
 When the board has moved since its last turn, the turn opens on the board as it was and changes in front of you:
 
-- A new leader rolls into the strip, and a glint of light crosses their name.
-- A golfer who moved rolls to their new row.
-- A score that went up (a bogey) flashes blue twice.
+- The holes each golfer has played since flash in white at the end of their stripe, and their score ticks to the new one.
+- The rows slide into their new order, a golfer who climbed passing over the one they caught.
+- A new leader gets a glint of light across their row.
 
-That turn runs a second and a half longer. A new tournament, or the first turn after the panel starts, opens on the board as it is.
+That turn runs a second and a half longer. A new tournament, or the first turn after the panel starts, opens on the board as it is. Each turn starts with the stripes filling in from the left.
 
-A single 64x64 panel shows five letters of the leader's surname, the place in small type and the leader's score in big type. A 128x64 display has room for seven letters and a **T** on a tied place:
+A single 64x64 panel shows the place in small type, five letters of the surname and the score, with each cell 2 pixels wide. A 128x64 display has room for seven letters, a **T** on a tied place and cells twice as wide, with a small gap after the ninth hole.
 
-```
-[flag 15]  GREYSER        -16
-           1
--------------------------------
- 2 LI                     -15
-T3 SMALLEY                -13
-```
-
-The hole on the flag needs ESPN to say where each golfer started their round, which it does for the PGA Tour. On a tour where it doesn't, and on a final, the flag has no number.
+The holes' scores need ESPN to send them, which it does for the PGA Tour. On the LPGA and the DP World Tour the stripe shows how many holes each golfer has played, in grey.
 
 Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
 
