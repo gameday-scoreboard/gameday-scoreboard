@@ -124,6 +124,13 @@ class ImprovBLEComponent final : public Component,
                      : hidden ? wifi_list::LostEvent::SCAN_ONLY_HIDDEN
                               : wifi_list::LostEvent::SCAN_NOT_SEEN);
   }
+  // A network that isn't saved yet is being tried (true), or that try is
+  // over (false): the hotspot page's Save, or one saved there before a
+  // restart. Its failed joins are kept out of the advert's reason, which is
+  // about the saved networks only. From components/saved_networks, on the
+  // main loop, which ends it once that network is out of the live list or
+  // saved.
+  void set_trying_unsaved(bool trying);
 #endif
   // GAMEDAY: end
   void set_wifi_timeout(uint32_t wifi_timeout) { this->wifi_timeout_ = wifi_timeout; }
@@ -168,10 +175,14 @@ class ImprovBLEComponent final : public Component,
   // failed join, a scan that found nothing), so atomic; lost_event_() steps it
   // with compare-exchange.
   std::atomic<uint8_t> lost_state_{0};
-  // The wifi_list::LostGate fields, each written by one task and read by both:
-  // handover and quiet by the main loop (the handover's start, its timeout, a
-  // join), link_up by the event task (station connected and disconnected).
+  // The wifi_list::LostGate fields, read by both tasks: handover and unsaved
+  // written by the main loop (the handover's start, its timeout, a join,
+  // set_trying_unsaved()), link_up by the event task (station connected and
+  // disconnected). quiet is set by the main loop when a try ends and cleared
+  // by either: on a join, and by lost_note_() once it is over, with
+  // compare-exchange so a quiet set meanwhile stays.
   std::atomic<bool> lost_handover_{false};
+  std::atomic<bool> lost_unsaved_{false};
   std::atomic<bool> lost_link_up_{false};
   std::atomic<uint32_t> lost_quiet_until_{0};
   // The reason in the advert now. Main loop only.

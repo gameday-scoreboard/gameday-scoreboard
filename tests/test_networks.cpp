@@ -714,6 +714,11 @@ static void test_lost_reason() {
   CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::JOIN_FAILS);
   // A scan with nothing at all still starts over: the hidden one is gone too.
   CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  // The app's Look again with a hidden saved network whose password changed,
+  // after two failed joins. Its scan left hidden networks out, so it read as
+  // the scan above, without the saved network: not in range. It lists them
+  // now, as the Wi-Fi component's own scans do, and the count stays.
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::JOIN_FAILS);
 
   // The advert's flags byte, worked out by hand: 0x80 always, 0x01 with a
   // saved network, the reason times 2 on top.
@@ -758,6 +763,58 @@ static void test_lost_gate() {
   CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x00000100u));
   CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x000007B7u));
   CHECK(lost_counts(wrap, E::JOIN_FAILED, 0x000007B8u));
+
+  // A quiet left set after it passed, read half a turn of millis() (2^31 ms,
+  // about 24.9 days) or more later. Its end at 43000 = 0xA7F8:
+  // - at 0x8000A7F8 the difference is -2^31: over;
+  // - at 0x8000A7F9, 2^31 + 1 ms on, the difference is 0x7FFFFFFF, positive,
+  //   which read as 24.9 days still to wait until the quiet's end is bounded;
+  // - at 0xFFFFA7F8, 2^32 - 2^16 ms on, the difference is 0x10000 = 65536 ms,
+  //   more than a quiet ever is: over;
+  // - at 0x0000A7F8 + 0xFFFFE890 = 0x00009088 (37000), a whole turn on less
+  //   6000 ms, it is 6000 ms ahead again, which the bound can't tell from a
+  //   real quiet. improv_ble clears a quiet once it is over (any event, a
+  //   join), so a stale one is never read that late.
+  CHECK(quiet_over(0, 5000));
+  CHECK(!quiet_over(43000, 42999));
+  CHECK(quiet_over(43000, 43000));
+  CHECK(quiet_over(43000, 43000u + 0x80000000u));
+  CHECK(quiet_over(43000, 0x8000A7F9u));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 0x8000A7F9u));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 0xFFFFA7F8u));
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 40000u));
+  // The furthest a quiet is ever set, HANDOVER_QUIET_MS ahead, holds, and so
+  // does 1 ms more: where millis() + 3000 comes to 0 (millis() 0xFFFFF448)
+  // it is set to 1, which means 1 rather than none. So does one read against
+  // a time taken a moment before it was set. Twice the quiet, 6000 ms, is the
+  // furthest that still holds.
+  CHECK(!quiet_over(43000, 40000));
+  CHECK(!quiet_over(1, 0xFFFFF448u));
+  CHECK(!quiet_over(43001, 40000));
+  CHECK(!quiet_over(46000, 40000));
+  CHECK(quiet_over(46001, 40000));
+  // Across the wrap the bound still holds the real quiet: 0x7B8 at
+  // 0xFFFFFE00 is 2488 ms ahead.
+  CHECK(!quiet_over(0x000007B8u, 0xFFFFFE00u));
+
+  // A network not saved yet is being tried (the hotspot page): its failed
+  // joins are not the saved networks', scans still are, and either try on
+  // its own is enough to keep failed joins out.
+  LostGate unsaved = off;
+  unsaved.unsaved = true;
+  CHECK(!lost_counts(unsaved, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_SEEN, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_NOT_SEEN, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_ONLY_HIDDEN, 5000));
+  CHECK(lost_counts(unsaved, E::START_OVER, 5000));
+  LostGate both = unsaved;
+  both.handover = true;
+  CHECK(!lost_counts(both, E::JOIN_FAILED, 5000));
+  // Over, with the quiet after it: 43000 as above.
+  LostGate after_try = off;
+  after_try.quiet_until_ms = 43000;
+  CHECK(!lost_counts(after_try, E::JOIN_FAILED, 42000));
+  CHECK(lost_counts(after_try, E::JOIN_FAILED, 43000));
 
   // On a network: scans say nothing; a failed join (the link dropping into a
   // wrong password) still counts, and the disconnect clears link_up first.
